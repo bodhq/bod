@@ -114,8 +114,9 @@ PostgreSQL tento postup neaktualizuje.
 ## Vývojová VPS
 
 První instance používá `https://10.202.30.201` ve školní síti.
-Caddy pro privátní IP vytváří vlastní certifikační autoritu. Její veřejný
-kořenový certifikát ověř a přidej do důvěryhodných na testovacích počítačích.
+Caddy pro privátní IP vytváří vlastní certifikační autoritu a nastaví výchozí
+SNI pro klienty, kteří se připojí přímo na IP. Její veřejný kořenový
+certifikát ověř a přidej do důvěryhodných na testovacích počítačích.
 Samotné přeskočení varování prohlížeče nezajistí důvěryhodný HTTPS kontext.
 
 ### Nasazení vývojového balíčku na VPS

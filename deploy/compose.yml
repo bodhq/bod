@@ -20,6 +20,7 @@ services:
       - caddy-config:/config
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS}
+      CADDY_DEFAULT_SNI: ${CADDY_DEFAULT_SNI:-localhost}
     depends_on:
       api:
         condition: service_healthy

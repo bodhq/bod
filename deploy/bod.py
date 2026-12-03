@@ -124,6 +124,7 @@ class School:
                     "BOD_BIND": "127.0.0.1" if proxy else "0.0.0.0",
                     "BOD_HTTP_PORT": "8080" if proxy else "80",
                     "BOD_HTTPS_PORT": "8443" if proxy else "443",
+                    "CADDY_DEFAULT_SNI": domain,
                     "SITE_ADDRESS": "http://:80" if proxy else domain,
                     "POSTGRES_USER": "bod",
                     "POSTGRES_DB": "bod",
