@@ -19,7 +19,19 @@ from server.core.domain.schemas import DomainRead
 from server.core.domain.services import require
 from server.core.exceptions import ErrorCode
 
-from .repository import assignment_workloads, referenced_rows
+from .checks import (
+    TimetableIssue,
+    block_occurrence_issues,
+    lesson_issues,
+    summarize_issues,
+)
+from .preferences import (
+    assignment_structure_issues,
+    consecutive_occurrence_issues,
+    preference_issues,
+)
+from .priorities import PlanningPriority, planning_priorities
+from .repository import assignment_workloads, referenced_rows, resolved_lessons
 from .resources import RESOURCES
 from .schemas import (
     TeachingCycleWeeksRead,
@@ -89,10 +101,29 @@ class PublicationCheck(DomainRead):
     )
 
 
+class VersionDiagnostics(DomainRead):
+    timetable_version_id: UUID
+    publication: PublicationCheck
+    issues: list[TimetableIssue]
+    soft_penalty: float = Field(
+        default=0, description="Součet vážených měkkých porušení; menší je lepší."
+    )
+
+
 def version_service(session: Any) -> TimetableService:
     return TimetableService(
         session, next(r for r in RESOURCES if r.name == "timetable_versions")
     )
+
+
+@router.get("/{version_id}/planning-priorities", response_model=list[PlanningPriority])
+def priorities(
+    version_id: UUID, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    current = version_service(session)
+    current.access.require(actor, "timetable.edit")
+    version = current.repo.one("timetable_versions", id=version_id)
+    return planning_priorities(current.repo, version)
 
 
 @router.get("/{version_id}/overview", response_model=VersionOverview)
@@ -170,9 +201,11 @@ def overview(version_id: UUID, actor: CurrentContextDep, session: SessionDep) ->
     week_positions = {week["id"]: week["position"] for week in weeks}
     entries.sort(
         key=lambda row: (
-            week_positions[row["cycle_week_id"]],
+            week_positions.get(
+                row["cycle_week_id"], max(week_positions.values(), default=0) + 1
+            ),
             row["day_of_week"],
-            positions[row["time_slot_id"]],
+            positions.get(row["time_slot_id"], max(positions.values(), default=0) + 1),
             str(row["id"]),
         )
     )
@@ -216,6 +249,12 @@ def publication_check(
     current = version_service(session)
     current.access.require(actor, "timetable.edit")
     version = current.repo.one("timetable_versions", id=version_id)
+    return check_publication(current, version)
+
+
+def check_publication(
+    current: TimetableService, version: dict[str, Any]
+) -> PublicationCheck:
     try:
         require(version["status"] == "draft", "Publikovat lze pouze návrh.")
         current.validate_publication(version)
@@ -225,3 +264,204 @@ def publication_check(
             issues=[PublicationIssue(code=error.code, message=error.message)],
         )
     return PublicationCheck(can_publish=True, issues=[])
+
+
+@router.get("/{version_id}/diagnostics", response_model=VersionDiagnostics)
+def diagnostics(
+    version_id: UUID, actor: CurrentContextDep, session: SessionDep
+) -> VersionDiagnostics:
+    """Konkrétní problémy návrhu bez přesunů hodin nebo jiných zápisů.
+
+    Kolize a kapacity se posuzují po dnech včetně změn členství, cyklů,
+    kalendářních výjimek a suplování. Opakování mají první datum a počet.
+    Publikační kontrola navíc zahrnuje pravidla platnosti a zmrazení.
+    """
+    current = version_service(session)
+    current.access.require(actor, "timetable.edit")
+    repo = current.repo
+    version = repo.one("timetable_versions", id=version_id)
+    publication = check_publication(current, version)
+    entries = repo.rows("timetable_entries", timetable_version_id=version_id)
+    assignments = repo.rows(
+        "teaching_assignments", teaching_plan_id=version["teaching_plan_id"]
+    )
+    weeks = repo.rows(
+        "teaching_cycle_weeks", teaching_plan_id=version["teaching_plan_id"]
+    )
+    required = assignment_workloads(repo, {a["id"] for a in assignments})
+    counts = Counter((e["teaching_assignment_id"], e["cycle_week_id"]) for e in entries)
+    issues = []
+    for assignment in assignments:
+        if not any(key[0] == assignment["id"] for key in required):
+            issues.append(
+                TimetableIssue(
+                    code="workload_mismatch",
+                    message="Zadání nemá žádné úvazky.",
+                    teaching_assignment_ids=[assignment["id"]],
+                )
+            )
+        for week in weeks:
+            key = (assignment["id"], week["id"])
+            expected, scheduled = required.get(key, 0), counts[key]
+            if expected != scheduled:
+                issues.append(
+                    TimetableIssue(
+                        code="workload_mismatch",
+                        message=(
+                            f"Úvazek vyžaduje {expected} hodin, "
+                            f"rozvrženo je {scheduled}."
+                        ),
+                        teaching_assignment_ids=[assignment["id"]],
+                        cycle_week_id=week["id"],
+                        entry_ids=[
+                            e["id"]
+                            for e in entries
+                            if (e["teaching_assignment_id"], e["cycle_week_id"]) == key
+                        ],
+                    )
+                )
+    for block in repo.rows("teaching_blocks"):
+        if block["cycle_week_id"] not in {w["id"] for w in weeks}:
+            continue
+        members = repo.rows("teaching_block_members", block_id=block["id"])
+        block_context = dict(
+            block_id=block["id"],
+            cycle_week_id=block["cycle_week_id"],
+            teaching_assignment_ids=sorted(
+                [m["teaching_assignment_id"] for m in members], key=str
+            ),
+        )
+        if len(members) < 2:
+            issues.append(
+                TimetableIssue(
+                    code="block_members",
+                    message="Synchronizační blok musí mít alespoň dvě zadání.",
+                    **block_context,
+                )
+            )
+        terms = [
+            {
+                (e["day_of_week"], e["time_slot_id"])
+                for e in entries
+                if e["teaching_assignment_id"] == member["teaching_assignment_id"]
+                and e["cycle_week_id"] == block["cycle_week_id"]
+            }
+            for member in members
+        ]
+        if terms and any(term != terms[0] for term in terms):
+            issues.append(
+                TimetableIssue(
+                    code="block_terms",
+                    message=(
+                        "Výuky v synchronizačním bloku mají různé termíny nebo délku."
+                    ),
+                    **block_context,
+                )
+            )
+    valid_entries = True
+    for entry in entries:
+        try:
+            current.validate_entry(entry, check_room_active=False)
+        except AccessError as error:
+            valid_entries = False
+            issues.append(
+                TimetableIssue(
+                    code="entry_integrity",
+                    message=error.message,
+                    entry_ids=[entry["id"]],
+                    teaching_assignment_ids=[entry["teaching_assignment_id"]],
+                    cycle_week_id=entry["cycle_week_id"],
+                )
+            )
+    all_lessons = (
+        resolved_lessons(repo, [version], include_cancelled=True)
+        if valid_entries
+        else []
+    )
+    lessons = [r for r in all_lessons if r["change_type"] != "cancelled"]
+    issues.extend(lesson_issues(repo, lessons, include_warnings=True))
+    issues.extend(block_occurrence_issues(repo, all_lessons))
+    if valid_entries:
+        issues.extend(consecutive_occurrence_issues(repo, lessons))
+    issues.extend(assignment_structure_issues(repo, version))
+    if valid_entries:
+        issues.extend(preference_issues(repo, version, lessons))
+    from server.modules.school.repository import division_completeness
+
+    plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
+    year = repo.one("school_years", id=plan["school_year_id"])
+    groups = {g["id"]: g for g in repo.rows("teaching_groups")}
+    for division_id in {groups[a["group_id"]]["division_id"] for a in assignments} - {
+        None
+    }:
+        for interval in division_completeness(
+            repo,
+            division_id,
+            version["valid_from"] or year["starts_on"],
+            version["valid_to"] or year["ends_on"],
+        ):
+            issues.append(
+                TimetableIssue(
+                    code="division_incomplete",
+                    division_id=division_id,
+                    first_date=interval["valid_from"],
+                    student_ids=sorted(
+                        set(
+                            interval["missing_student_ids"]
+                            + interval["extra_student_ids"]
+                            + interval["duplicate_student_ids"]
+                        ),
+                        key=str,
+                    ),
+                    message="Dělení skupin není úplné pro celou platnost rozvrhu.",
+                )
+            )
+    resolved_ids = {row["timetable_entry_id"] for row in lessons}
+    assignment_by_id = {a["id"]: a for a in assignments}
+    rooms = referenced_rows(
+        repo, "rooms", {e["room_id"] for e in entries if e["room_id"]}
+    )
+    for entry in entries:
+        if entry["id"] in resolved_ids:
+            continue
+        assignment = assignment_by_id.get(entry["teaching_assignment_id"], {})
+        required_type = assignment.get("required_room_type_code")
+        context = dict(
+            entry_ids=[entry["id"]],
+            teaching_assignment_ids=[entry["teaching_assignment_id"]],
+            cycle_week_id=entry["cycle_week_id"],
+            room_id=entry["room_id"],
+        )
+        if entry["room_id"] is None:
+            issues.append(
+                TimetableIssue(
+                    code="room_missing",
+                    severity="error" if required_type is not None else "warning",
+                    message="Výuka nemá přiřazenou místnost.",
+                    **context,
+                )
+            )
+        else:
+            room = rooms[entry["room_id"]]
+            if not room["is_active"]:
+                issues.append(
+                    TimetableIssue(
+                        code="room_inactive",
+                        message="Místnost není aktivní.",
+                        **context,
+                    )
+                )
+            if required_type is not None and room["room_type_code"] != required_type:
+                issues.append(
+                    TimetableIssue(
+                        code="room_type",
+                        message="Nesprávný typ místnosti.",
+                        **context,
+                    )
+                )
+    return VersionDiagnostics(
+        timetable_version_id=version_id,
+        publication=publication,
+        issues=summarize_issues(issues),
+        soft_penalty=sum(i.penalty for i in issues),
+    )

@@ -60,18 +60,21 @@ class SpecializationsRead(StudyFieldsRead):
 
 
 class ClassesCreate(DomainInput):
+    grade_level: StrictInt | None = Field(default=None, ge=1, le=13)
     school_year_id: UUID = Field(default=...)
     name: str = Field(default=..., max_length=30, min_length=1)
     class_teacher_id: UUID | None = Field(default=None)
 
 
 class ClassesPatch(DomainInput):
+    grade_level: StrictInt | None = Field(default=None, ge=1, le=13)
     school_year_id: UUID | None = Field(default=None)
     name: str | None = Field(default=None, max_length=30, min_length=1)
     class_teacher_id: UUID | None = Field(default=None)
 
 
 class ClassesRead(DomainRead):
+    grade_level: int | None
     id: UUID
     school_year_id: UUID
     name: str
@@ -121,16 +124,19 @@ class ParentStudentsRead(DomainRead):
 
 
 class SubjectsCreate(DomainInput):
+    is_vocational: StrictBool = False
     code: str = Field(default=..., max_length=20, min_length=1)
     name: str = Field(default=..., max_length=100, min_length=1)
 
 
 class SubjectsPatch(DomainInput):
+    is_vocational: StrictBool | None = None
     code: str | None = Field(default=None, max_length=20, min_length=1)
     name: str | None = Field(default=None, max_length=100, min_length=1)
 
 
 class SubjectsRead(DomainRead):
+    is_vocational: bool
     id: UUID
     code: str
     name: str

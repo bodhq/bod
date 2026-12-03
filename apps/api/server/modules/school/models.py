@@ -95,6 +95,7 @@ class Classes(SQLModel, table=True):
         ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
         ForeignKeyConstraint(["class_teacher_id"], ["users.id"]),
         UniqueConstraint("school_year_id", "name"),
+        CheckConstraint("grade_level BETWEEN 1 AND 13", name="classes_grade_valid"),
     )
     id: UUID = Field(
         default_factory=uuid4,
@@ -106,6 +107,7 @@ class Classes(SQLModel, table=True):
         ),
     )
     school_year_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    grade_level: int | None = Field(default=None, sa_column=Column(Integer))
     name: str = Field(sa_column=Column(String(30), nullable=False))
     class_teacher_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, nullable=True)
@@ -176,6 +178,10 @@ class Subjects(SQLModel, table=True):
     )
     code: str = Field(sa_column=Column(String(20), nullable=False, unique=True))
     name: str = Field(sa_column=Column(String(100), nullable=False))
+    is_vocational: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default=text("false")),
+    )
 
 
 class GroupDivisions(SQLModel, table=True):

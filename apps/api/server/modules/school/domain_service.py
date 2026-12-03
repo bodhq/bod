@@ -99,22 +99,24 @@ class SchoolDomainService(DomainService):
             "class_enrollments",
             "teaching_group_memberships",
         }:
-            from server.modules.timetable.repository import SCHOOL_ZONE
-            from server.modules.timetable.services import validate_published
+            self.validate_roster_changes([row for row in (data, old) if row])
 
-            rows = [row for row in (data, old) if row]
-            start = min(row["valid_from"] for row in rows)
-            end = max(row["valid_to"] or date.max for row in rows)
-            # Historical roster changes must still preserve student collisions,
-            # but today's room properties cannot rewrite historical requirements.
-            validate_published(
-                self.repo, date_from=start, date_to=end, check_resources=False
-            )
-            validate_published(
-                self.repo,
-                date_from=max(start, utcnow().astimezone(SCHOOL_ZONE).date()),
-                date_to=end,
-            )
+    def validate_roster_changes(self, rows: list[dict[str, Any]]) -> None:
+        from server.modules.timetable.repository import SCHOOL_ZONE
+        from server.modules.timetable.services import validate_published
+
+        start = min(row["valid_from"] for row in rows)
+        end = max(row["valid_to"] or date.max for row in rows)
+        # Generated and manual roster changes must protect the same history.
+        # Today's room properties must not rewrite historical requirements.
+        validate_published(
+            self.repo, date_from=start, date_to=end, check_resources=False
+        )
+        validate_published(
+            self.repo,
+            date_from=max(start, utcnow().astimezone(SCHOOL_ZONE).date()),
+            date_to=end,
+        )
 
     def validate_school(self) -> None:
         years = self.repo.rows("school_years")

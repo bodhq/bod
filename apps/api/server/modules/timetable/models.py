@@ -75,6 +75,11 @@ class TeachingAssignments(SQLModel, table=True):
         UniqueConstraint("teaching_plan_id", "group_id", "subject_id", "teacher_id"),
         Index("ix_teaching_assignments_group_id", "group_id"),
         Index("ix_teaching_assignments_teacher_id", "teacher_id"),
+        CheckConstraint(
+            "consecutive_periods BETWEEN 1 AND 16",
+            name="assignments_consecutive_valid",
+        ),
+        CheckConstraint("preferred_start_position > 0", name="assignments_start_valid"),
     )
     id: UUID = Field(
         default_factory=uuid4,
@@ -89,6 +94,12 @@ class TeachingAssignments(SQLModel, table=True):
     group_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     subject_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     teacher_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    consecutive_periods: int = Field(
+        default=1, sa_column=Column(Integer, nullable=False, server_default=text("1"))
+    )
+    preferred_start_position: int | None = Field(
+        default=None, sa_column=Column(Integer)
+    )
     required_room_type_code: str | None = Field(
         default=None, sa_column=Column(String(50), nullable=True)
     )

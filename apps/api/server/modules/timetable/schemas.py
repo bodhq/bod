@@ -33,6 +33,8 @@ class TeachingPlansRead(DomainRead):
 
 
 class TeachingAssignmentsCreate(DomainInput):
+    consecutive_periods: StrictInt = Field(default=1, ge=1, le=16)
+    preferred_start_position: StrictInt | None = Field(default=None, ge=1)
     teaching_plan_id: UUID = Field(default=...)
     group_id: UUID = Field(default=...)
     subject_id: UUID = Field(default=...)
@@ -41,6 +43,8 @@ class TeachingAssignmentsCreate(DomainInput):
 
 
 class TeachingAssignmentsPatch(DomainInput):
+    consecutive_periods: StrictInt | None = Field(default=None, ge=1, le=16)
+    preferred_start_position: StrictInt | None = Field(default=None, ge=1)
     teaching_plan_id: UUID | None = Field(default=None)
     group_id: UUID | None = Field(default=None)
     subject_id: UUID | None = Field(default=None)
@@ -49,6 +53,8 @@ class TeachingAssignmentsPatch(DomainInput):
 
 
 class TeachingAssignmentsRead(DomainRead):
+    consecutive_periods: int
+    preferred_start_position: int | None
     id: UUID
     teaching_plan_id: UUID
     group_id: UUID
@@ -324,17 +330,34 @@ class TimetableEntriesRead(DomainRead):
     is_locked: StrictBool
 
 
+PreferenceCode = Literal[
+    "minimize_gaps",
+    "minimize_transfers",
+    "prefer_home_room",
+    "spread_subjects",
+    "avoid_late_ends",
+    "teacher_time",
+    "prefer_near_office",
+]
+
+
 class TimetablePreferencesCreate(DomainInput):
     timetable_version_id: UUID = Field(default=...)
-    code: str = Field(default=..., max_length=100, min_length=1)
-    weight: StrictInt = Field(default=...)
-    parameters: dict[str, Any] | None = Field(default=None)
+    code: PreferenceCode
+    weight: StrictInt = Field(ge=0, le=1000000)
+    parameters: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "Parametry podle code; neznámé klíče a neplatné vazby "
+            "server odmítá. Viz README API. Váha 0 vypne vyhodnocování."
+        ),
+    )
 
 
 class TimetablePreferencesPatch(DomainInput):
     timetable_version_id: UUID | None = Field(default=None)
-    code: str | None = Field(default=None, max_length=100, min_length=1)
-    weight: StrictInt | None = Field(default=None)
+    code: PreferenceCode | None = None
+    weight: StrictInt | None = Field(default=None, ge=0, le=1000000)
     parameters: dict[str, Any] | None = Field(default=None)
 
 
