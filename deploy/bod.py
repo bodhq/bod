@@ -340,7 +340,9 @@ class School:
             )
         except subprocess.CalledProcessError:
             raise ValueError(
-                f"Aktualizace selhala. Nové obrazy zůstávají zvolené; záloha: {folder}"
+                f"Aktualizace selhala. Nové obrazy zůstávají zvolené; záloha: {folder}. "
+                f"Pro obnovu spusť: python3 {self.root / 'bod.py'} --root {self.root} "
+                f"restore {folder}"
             ) from None
 
 

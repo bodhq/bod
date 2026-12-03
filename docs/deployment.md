@@ -31,10 +31,14 @@ větví. Přes přihlášené GitHub CLI:
 
 ```sh
 gh workflow run ci.yml --ref develop
+gh run list --workflow ci.yml --branch develop --limit 5 --json databaseId,headSha,status,conclusion
+gh run download <ID-běhu> --name deployment-<SHA-commitu> --dir deployment
 ```
 
-V GitHub Actions stáhni artefakt `deployment-<commit>`; uchovává se jeden
-den. GitLab připravuje stejný balíček při ručním spuštění pipeline.
+Počkej na úspěšné dokončení běhu. Ve výpisu `gh run list` použij jeho ID a SHA
+commitu pro stažení artefaktu `deployment-<SHA-commitu>`; uchovává se jeden den.
+Alternativně jej stáhni v GitHub Actions na stránce tohoto běhu. GitLab
+připravuje stejný balíček při ručním spuštění pipeline.
 
 Ze školní sítě přenes archiv a checksum na VPS přes SCP nebo SFTP.
 Přístup přes eduroam nezpřístupňuje server GitHub runnerům z internetu.
@@ -62,10 +66,11 @@ jen pro správce. Archiv instalace a jeho checksum si ponech pro obnovu.
 ## Aktualizace
 
 Nový balíček rozbal do samostatného adresáře. Spusť nový nástroj nad
-stávající instalací:
+stávajícím instalačním adresářem. Pokud jsi archiv rozbalil do `/srv/bod`,
+instalační adresář je `/srv/bod/deploy`:
 
 ```sh
-python3 /srv/bod-new/deploy/bod.py --root /srv/bod update /srv/bod-new/deploy/images.env --offline
+python3 /srv/bod-new/deploy/bod.py --root /srv/bod/deploy update /srv/bod-new/deploy/images.env --offline
 ```
 
 Původní `images.env` před příkazem nepřepisuj. Aktualizace načte nové obrazy,
@@ -74,7 +79,17 @@ vytvoří zálohu databáze a médií a čeká na zdravé služby. Vyžaduje ale
 Konkrétní změny Compose nebo Caddyfile přebírej podle pokynů vydání.
 
 Po neúspěšné migraci se starý obraz automaticky nespouští nad změněnou
-databází. Zálohy ani staré obrazy se automaticky nemažou.
+databází. Nástroj vypíše cestu k záloze a příkaz pro obnovu. Obnova vytvoří
+nový Docker projekt z předaktualizační zálohy, ověří jeho zdraví a teprve potom
+přepne konfiguraci instalace. Původní volumes zůstanou zachované:
+
+```sh
+python3 /srv/bod/deploy/bod.py --root /srv/bod/deploy restore /srv/bod/deploy/backups/<časová-značka>
+```
+
+U vzdálené obnovy předej `images.tar` původního vydání do Dockeru před
+příkazem `restore`, pokud jeho obrazy na serveru chybí. Zálohy ani staré
+obrazy se automaticky nemažou.
 
 ## Správa
 
@@ -102,6 +117,52 @@ První instance používá `https://10.202.30.201` ve školní síti.
 Caddy pro privátní IP vytváří vlastní certifikační autoritu. Její veřejný
 kořenový certifikát ověř a přidej do důvěryhodných na testovacích počítačích.
 Samotné přeskočení varování prohlížeče nezajistí důvěryhodný HTTPS kontext.
+
+### Nasazení vývojového balíčku na VPS
+
+Na počítači, kde je přihlášené GitHub CLI, spusť workflow nad `develop`
+podle části [Instalační balíček](#instalační-balíček) a stáhni jeho artefakt.
+Ověř běh workflow jako úspěšný. V adresáři se staženým artefaktem zjisti název
+archivu a ověř checksum:
+
+```sh
+ls -lh deployment
+cd deployment
+sha256sum -c bod-<commit>-linux-amd64.tar.gz.sha256
+scp bod-<commit>-linux-amd64.tar.gz bod-<commit>-linux-amd64.tar.gz.sha256 <uživatel>@10.202.30.201:/tmp/
+```
+
+Na VPS předpokládej instalační adresář `/srv/bod/deploy`; pokud už instalace
+leží jinde, použij její skutečnou cestu. Rozbal nový balíček bokem, ověř
+checksum na serveru a spusť aktualizaci. Při prvním nasazení místo aktualizace
+spusť příkaz `install`:
+
+```sh
+sudo mkdir -p /srv/bod/releases/<commit>
+cd /tmp
+sudo sha256sum -c bod-<commit>-linux-amd64.tar.gz.sha256
+sudo tar -xzf bod-<commit>-linux-amd64.tar.gz -C /srv/bod/releases/<commit>
+cd /srv/bod/releases/<commit>/deploy
+sudo python3 bod.py --root /srv/bod/deploy update "$PWD/images.env" --offline
+sudo python3 bod.py --root /srv/bod/deploy status
+```
+
+U první instalace vytvoř trvalý adresář `/srv/bod/deploy`, zkopíruj do něj
+obsah rozbaleného `deploy/` a spusť:
+
+```sh
+sudo mkdir -p /srv/bod/deploy
+sudo cp -a /srv/bod/releases/<commit>/deploy/. /srv/bod/deploy/
+sudo chmod 700 /srv/bod/deploy
+cd /srv/bod/deploy
+sudo python3 bod.py install --offline --domain 10.202.30.201
+```
+
+Pro vývojovou IP adresu Caddy vytvoří vlastní certifikační autoritu. Po
+aktualizaci ověř stav přes `status`, pak otevři `https://10.202.30.201`;
+kořenový certifikát nastav na testovacích počítačích podle následující části.
+Neprováděj `install` nad už používanou instancí: zachová její konfiguraci,
+ale instalace nových obrazů se dělá příkazem `update`.
 
 Certifikát zkopíruj z Caddy kontejneru zvoleného podle `bod.py status`:
 
