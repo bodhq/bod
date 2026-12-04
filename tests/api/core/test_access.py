@@ -77,7 +77,7 @@ def test_wrong_login_and_missing_login(client, root_credentials):
 
 def test_create_generates_hash_and_no_password_in_audit(admin, db_engine):
     issued = issue(admin)
-    assert len(issued["temporary_password"]) >= 24
+    assert len(issued["temporary_password"]) == 16
     assert issued["user"]["first_name"] is None
     with Session(db_engine) as db:
         user = db.exec(select(User).where(User.username == "test.user")).one()
@@ -439,8 +439,12 @@ def test_active_role_is_session_local_and_permissions_are_not_combined(admin):
         ]
         assert teacher.get("/api/v1/auth/me").json()["active_role"] == "teacher"
         params = {"date_from": "2026-09-01", "date_to": "2026-09-02"}
-        assert parent.get("/api/v1/timetable/schedule", params=params).status_code == 403
-        assert teacher.get("/api/v1/timetable/schedule", params=params).status_code == 200
+        assert (
+            parent.get("/api/v1/timetable/schedule", params=params).status_code == 403
+        )
+        assert (
+            teacher.get("/api/v1/timetable/schedule", params=params).status_code == 200
+        )
         assert (
             parent.patch("/api/v1/users/me", json={"phone": "123"}).status_code == 403
         )

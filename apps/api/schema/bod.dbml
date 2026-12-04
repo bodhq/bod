@@ -240,6 +240,7 @@ Table classes {
   school_year_id uuid [not null]
   name varchar(30) [not null]
   class_teacher_id uuid
+  grade_level integer [note: 'Volitelný explicitní ročník 1–13; neodvozuje se z názvu.']
 
   indexes {
     (school_year_id, name) [unique]
@@ -288,6 +289,7 @@ Table subjects {
   id uuid [pk, default: `gen_random_uuid()`]
   code varchar(20) [not null, unique]
   name varchar(100) [not null]
+  is_vocational boolean [not null, default: false]
 }
 
 // ========================================
@@ -537,6 +539,8 @@ Table teaching_assignments {
   teacher_id uuid [not null]
 
   required_room_type_code varchar(50)
+  consecutive_periods integer [not null, default: 1, note: 'Požadovaná délka souvislé výuky 1–16 hodin.']
+  preferred_start_position integer [note: 'Měkká preference nejdřívější hodiny začátku.']
 
   indexes {
     (teaching_plan_id, group_id, subject_id, teacher_id) [unique]

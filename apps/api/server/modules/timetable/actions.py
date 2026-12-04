@@ -18,9 +18,12 @@ from server.core.domain.services import authorize, instant, overlaps, require
 from server.modules.classbook.domain_service import ClassbookDomainService
 from server.modules.classbook.resources import RESOURCES as CLASSBOOK
 
+from .models import LessonChanges
 from .repository import referenced_rows, resolved_lessons
 from .resources import RESOURCES
 from .schemas import (
+    LessonChangesCreate,
+    LessonChangesRead,
     LessonOccurrencesCreate,
     LessonOccurrencesRead,
     TeachingPlanCalendarWeeksRead,
@@ -72,6 +75,49 @@ class ScheduleLesson(DomainRead):
 
 def service(session: Any, name: str) -> TimetableService:
     return TimetableService(session, next(r for r in RESOURCES if r.name == name))
+
+
+class BatchLessonChanges(DomainInput):
+    changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
+
+
+@router.post("/lesson-changes/batch", response_model=list[LessonChangesRead])
+def batch_lesson_changes(
+    payload: BatchLessonChanges, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    """Atomically create or replace changes, then check the resulting whole block."""
+    current = service(session, "lesson_changes")
+
+    def action(fresh: Any) -> object:
+        ids = [row.lesson_occurrence_id for row in payload.changes]
+        require(len(set(ids)) == len(ids), "Dávka obsahuje stejnou hodinu vícekrát.")
+        pending = []
+        for item in payload.changes:
+            existing = current.repo.rows(
+                "lesson_changes", lesson_occurrence_id=item.lesson_occurrence_id
+            )
+            old = existing[0] if existing else None
+            data = (old or {}) | item.model_dump()
+            for field in ("created_by", "updated_by"):
+                if field not in data or field == "updated_by":
+                    data[field] = fresh.user.id
+            current.validate(data, old, fresh)
+            if old:
+                entity = current.repo.entity(LessonChanges, {"id": old["id"]})
+                for field in LessonChangesCreate.model_fields:
+                    setattr(entity, field, data[field])
+                current.touch(entity, fresh)
+            else:
+                entity = LessonChanges.model_validate(data)
+                current.repo.add(entity)
+            pending.append((entity, old))
+        current.repo.flush()
+        for entity, old in pending:
+            current.after_write(entity.model_dump(), old, fresh)
+            current.audit(fresh, entity, "updated" if old else "created", old)
+        return [entity for entity, _old in pending]
+
+    return current.transaction(actor, "timetable.substitute", action)
 
 
 @router.post(

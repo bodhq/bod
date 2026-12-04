@@ -752,6 +752,25 @@
         "title": "BatchCreate",
         "type": "object"
       },
+      "BatchLessonChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/LessonChangesCreate"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Changes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "title": "BatchLessonChanges",
+        "type": "object"
+      },
       "BuildingFloorLayoutRead": {
         "properties": {
           "building_id": {
@@ -1736,6 +1755,19 @@
             ],
             "title": "Class Teacher Id"
           },
+          "grade_level": {
+            "anyOf": [
+              {
+                "maximum": 13.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Level"
+          },
           "name": {
             "maxLength": 30,
             "minLength": 1,
@@ -1769,6 +1801,19 @@
               }
             ],
             "title": "Class Teacher Id"
+          },
+          "grade_level": {
+            "anyOf": [
+              {
+                "maximum": 13.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Level"
           },
           "name": {
             "anyOf": [
@@ -1813,6 +1858,17 @@
             ],
             "title": "Class Teacher Id"
           },
+          "grade_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Level"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1829,6 +1885,7 @@
           }
         },
         "required": [
+          "grade_level",
           "id",
           "school_year_id",
           "name",
@@ -1903,6 +1960,85 @@
           "decision"
         ],
         "title": "Decision",
+        "type": "object"
+      },
+      "DivisionCompleteness": {
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "division_id": {
+            "format": "uuid",
+            "title": "Division Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/DivisionInterval"
+            },
+            "title": "Issues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "division_id",
+          "complete",
+          "issues"
+        ],
+        "title": "DivisionCompleteness",
+        "type": "object"
+      },
+      "DivisionInterval": {
+        "properties": {
+          "duplicate_student_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Duplicate Student Ids",
+            "type": "array"
+          },
+          "extra_student_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Extra Student Ids",
+            "type": "array"
+          },
+          "group_count": {
+            "title": "Group Count",
+            "type": "integer"
+          },
+          "missing_student_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing Student Ids",
+            "type": "array"
+          },
+          "valid_from": {
+            "format": "date",
+            "title": "Valid From",
+            "type": "string"
+          },
+          "valid_to": {
+            "format": "date",
+            "title": "Valid To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "valid_from",
+          "valid_to",
+          "missing_student_ids",
+          "extra_student_ids",
+          "duplicate_student_ids",
+          "group_count"
+        ],
+        "title": "DivisionInterval",
         "type": "object"
       },
       "EntryOverview": {
@@ -2228,6 +2364,103 @@
           "effective_from"
         ],
         "title": "GenerateDivision",
+        "type": "object"
+      },
+      "GroupCandidate": {
+        "properties": {
+          "class_id": {
+            "format": "uuid",
+            "title": "Class Id",
+            "type": "string"
+          },
+          "class_name": {
+            "title": "Class Name",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "is_member": {
+            "title": "Is Member",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "specialization_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialization Id"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "study_field_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study Field Id"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "username",
+          "first_name",
+          "last_name",
+          "display_name",
+          "class_id",
+          "class_name",
+          "study_field_id",
+          "specialization_id",
+          "is_member"
+        ],
+        "title": "GroupCandidate",
         "type": "object"
       },
       "GroupDivisionsCreate": {
@@ -3178,6 +3411,77 @@
           "description"
         ],
         "title": "PermissionRead",
+        "type": "object"
+      },
+      "PlanningPriority": {
+        "properties": {
+          "consecutive_periods": {
+            "title": "Consecutive Periods",
+            "type": "integer"
+          },
+          "grade_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Level"
+          },
+          "is_vocational": {
+            "title": "Is Vocational",
+            "type": "boolean"
+          },
+          "preferred_start_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Start Position"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "suitable_room_count": {
+            "title": "Suitable Room Count",
+            "type": "integer"
+          },
+          "synchronized": {
+            "title": "Synchronized",
+            "type": "boolean"
+          },
+          "teaching_assignment_id": {
+            "format": "uuid",
+            "title": "Teaching Assignment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "teaching_assignment_id",
+          "rank",
+          "grade_level",
+          "synchronized",
+          "suitable_room_count",
+          "is_vocational",
+          "consecutive_periods",
+          "preferred_start_position",
+          "reasons"
+        ],
+        "title": "PlanningPriority",
         "type": "object"
       },
       "ProfilePatch": {
@@ -4794,6 +5098,11 @@
             "title": "Code",
             "type": "string"
           },
+          "is_vocational": {
+            "default": false,
+            "title": "Is Vocational",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -4824,6 +5133,17 @@
             ],
             "title": "Code"
           },
+          "is_vocational": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Vocational"
+          },
           "name": {
             "anyOf": [
               {
@@ -4852,12 +5172,17 @@
             "title": "Id",
             "type": "string"
           },
+          "is_vocational": {
+            "title": "Is Vocational",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
           }
         },
         "required": [
+          "is_vocational",
           "id",
           "code",
           "name"
@@ -5073,10 +5398,29 @@
       "TeachingAssignmentsCreate": {
         "additionalProperties": false,
         "properties": {
+          "consecutive_periods": {
+            "default": 1,
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Consecutive Periods",
+            "type": "integer"
+          },
           "group_id": {
             "format": "uuid",
             "title": "Group Id",
             "type": "string"
+          },
+          "preferred_start_position": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Start Position"
           },
           "required_room_type_code": {
             "anyOf": [
@@ -5118,6 +5462,19 @@
       "TeachingAssignmentsPatch": {
         "additionalProperties": false,
         "properties": {
+          "consecutive_periods": {
+            "anyOf": [
+              {
+                "maximum": 16.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consecutive Periods"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -5129,6 +5486,18 @@
               }
             ],
             "title": "Group Id"
+          },
+          "preferred_start_position": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Start Position"
           },
           "required_room_type_code": {
             "anyOf": [
@@ -5184,6 +5553,10 @@
       },
       "TeachingAssignmentsRead": {
         "properties": {
+          "consecutive_periods": {
+            "title": "Consecutive Periods",
+            "type": "integer"
+          },
           "group_id": {
             "format": "uuid",
             "title": "Group Id",
@@ -5193,6 +5566,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "preferred_start_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Start Position"
           },
           "required_room_type_code": {
             "anyOf": [
@@ -5222,6 +5606,8 @@
           }
         },
         "required": [
+          "consecutive_periods",
+          "preferred_start_position",
           "id",
           "teaching_plan_id",
           "group_id",
@@ -6910,12 +7296,210 @@
         "title": "TimetableEntryState",
         "type": "object"
       },
+      "TimetableIssue": {
+        "properties": {
+          "block_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Id"
+          },
+          "code": {
+            "enum": [
+              "teacher_collision",
+              "room_collision",
+              "group_collision",
+              "student_collision",
+              "teacher_unavailable",
+              "room_unavailable",
+              "room_missing",
+              "room_capacity",
+              "room_type",
+              "room_inactive",
+              "empty_group",
+              "workload_mismatch",
+              "block_members",
+              "block_terms",
+              "entry_integrity",
+              "division_incomplete",
+              "block_substitution",
+              "gaps",
+              "late_end",
+              "subject_distribution",
+              "consecutive_periods",
+              "consecutive_substitution",
+              "preferred_start",
+              "teacher_preference",
+              "office_distance",
+              "home_room",
+              "room_transfer",
+              "preference_invalid"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "cycle_week_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle Week Id"
+          },
+          "division_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Division Id"
+          },
+          "entry_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Entry Ids",
+            "type": "array"
+          },
+          "first_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Date"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "occurrences": {
+            "default": 1,
+            "title": "Occurrences",
+            "type": "integer"
+          },
+          "penalty": {
+            "default": 0,
+            "title": "Penalty",
+            "type": "number"
+          },
+          "preference_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preference Id"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "room_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Id"
+          },
+          "severity": {
+            "default": "error",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "shared_student_count": {
+            "default": 0,
+            "title": "Shared Student Count",
+            "type": "integer"
+          },
+          "student_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Student Ids",
+            "type": "array"
+          },
+          "teacher_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Id"
+          },
+          "teaching_assignment_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Teaching Assignment Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TimetableIssue",
+        "type": "object"
+      },
       "TimetablePreferencesCreate": {
         "additionalProperties": false,
         "properties": {
           "code": {
-            "maxLength": 100,
-            "minLength": 1,
+            "enum": [
+              "minimize_gaps",
+              "minimize_transfers",
+              "prefer_home_room",
+              "spread_subjects",
+              "avoid_late_ends",
+              "teacher_time",
+              "prefer_near_office"
+            ],
             "title": "Code",
             "type": "string"
           },
@@ -6929,6 +7513,7 @@
                 "type": "null"
               }
             ],
+            "description": "Parametry podle code; nezn\u00e1m\u00e9 kl\u00ed\u010de a neplatn\u00e9 vazby server odm\u00edt\u00e1. Viz README API. V\u00e1ha 0 vypne vyhodnocov\u00e1n\u00ed.",
             "title": "Parameters"
           },
           "timetable_version_id": {
@@ -6937,6 +7522,8 @@
             "type": "string"
           },
           "weight": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
             "title": "Weight",
             "type": "integer"
           }
@@ -6955,8 +7542,15 @@
           "code": {
             "anyOf": [
               {
-                "maxLength": 100,
-                "minLength": 1,
+                "enum": [
+                  "minimize_gaps",
+                  "minimize_transfers",
+                  "prefer_home_room",
+                  "spread_subjects",
+                  "avoid_late_ends",
+                  "teacher_time",
+                  "prefer_near_office"
+                ],
                 "type": "string"
               },
               {
@@ -6992,6 +7586,8 @@
           "weight": {
             "anyOf": [
               {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
@@ -7912,6 +8508,38 @@
           "type"
         ],
         "title": "ValidationIssue",
+        "type": "object"
+      },
+      "VersionDiagnostics": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/TimetableIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "publication": {
+            "$ref": "#/components/schemas/PublicationCheck"
+          },
+          "soft_penalty": {
+            "default": 0,
+            "description": "Sou\u010det v\u00e1\u017een\u00fdch m\u011bkk\u00fdch poru\u0161en\u00ed; men\u0161\u00ed je lep\u0161\u00ed.",
+            "title": "Soft Penalty",
+            "type": "number"
+          },
+          "timetable_version_id": {
+            "format": "uuid",
+            "title": "Timetable Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timetable_version_id",
+          "publication",
+          "issues"
+        ],
+        "title": "VersionDiagnostics",
         "type": "object"
       },
       "VersionOverview": {
@@ -27417,6 +28045,211 @@
         ]
       }
     },
+    "/api/v1/school/group-divisions/{division_id}/completeness": {
+      "get": {
+        "operationId": "completeness_api_v1_school_group_divisions__division_id__completeness_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "division_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Division Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DivisionCompleteness"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Completeness",
+        "tags": [
+          "school workflows"
+        ]
+      }
+    },
     "/api/v1/school/group-divisions/{division_id}/generate": {
       "post": {
         "operationId": "generate_api_v1_school_group_divisions__division_id__generate_post",
@@ -34955,6 +35788,286 @@
         ]
       }
     },
+    "/api/v1/school/teaching-groups/{group_id}/candidates": {
+      "get": {
+        "operationId": "candidates_api_v1_school_teaching_groups__group_id__candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "On Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "class_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Class Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "study_field_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Study Field Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "specialization_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Specialization Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_members",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Exclude Members",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupCandidate"
+                  },
+                  "title": "Response Candidates Api V1 School Teaching Groups  Group Id  Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Candidates",
+        "tags": [
+          "school workflows"
+        ]
+      }
+    },
     "/api/v1/school/teaching-groups/{id}": {
       "delete": {
         "operationId": "delete_teaching_groups_api_v1_school_teaching_groups__id__delete",
@@ -35822,6 +36935,182 @@
         "summary": "Create Lesson Changes",
         "tags": [
           "timetable"
+        ]
+      }
+    },
+    "/api/v1/timetable/lesson-changes/batch": {
+      "post": {
+        "description": "Atomically create or replace changes, then check the resulting whole block.",
+        "operationId": "batch_lesson_changes_api_v1_timetable_lesson_changes_batch_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchLessonChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LessonChangesRead"
+                  },
+                  "title": "Response Batch Lesson Changes Api V1 Timetable Lesson Changes Batch Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Batch Lesson Changes",
+        "tags": [
+          "timetable workflows"
         ]
       }
     },
@@ -51488,6 +52777,178 @@
         ]
       }
     },
+    "/api/v1/timetable/timetable-versions/{version_id}/diagnostics": {
+      "get": {
+        "description": "Konkr\u00e9tn\u00ed probl\u00e9my n\u00e1vrhu bez p\u0159esun\u016f hodin nebo jin\u00fdch z\u00e1pis\u016f.\n\nKolize a kapacity se posuzuj\u00ed po dnech v\u010detn\u011b zm\u011bn \u010dlenstv\u00ed, cykl\u016f,\nkalend\u00e1\u0159n\u00edch v\u00fdjimek a suplov\u00e1n\u00ed. Opakov\u00e1n\u00ed maj\u00ed prvn\u00ed datum a po\u010det.\nPublika\u010dn\u00ed kontrola nav\u00edc zahrnuje pravidla platnosti a zmrazen\u00ed.",
+        "operationId": "diagnostics_api_v1_timetable_timetable_versions__version_id__diagnostics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDiagnostics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Diagnostics",
+        "tags": [
+          "timetable management"
+        ]
+      }
+    },
     "/api/v1/timetable/timetable-versions/{version_id}/overview": {
       "get": {
         "description": "\u00dapln\u00fd p\u0159ehled jedn\u00e9 varianty v\u010detn\u011b \u00favazk\u016f a popisk\u016f pro editor rozvrhu.",
@@ -51655,6 +53116,181 @@
           }
         },
         "summary": "Overview",
+        "tags": [
+          "timetable management"
+        ]
+      }
+    },
+    "/api/v1/timetable/timetable-versions/{version_id}/planning-priorities": {
+      "get": {
+        "operationId": "priorities_api_v1_timetable_timetable_versions__version_id__planning_priorities_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanningPriority"
+                  },
+                  "title": "Response Priorities Api V1 Timetable Timetable Versions  Version Id  Planning Priorities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Priorities",
         "tags": [
           "timetable management"
         ]

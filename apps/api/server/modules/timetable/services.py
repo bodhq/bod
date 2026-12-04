@@ -7,12 +7,12 @@ from server.core.domain.repository import DomainRepository
 from server.core.domain.services import (
     DomainService,
     conflict,
-    instant,
     overlaps,
     require,
 )
 from server.core.users.models import utcnow
 
+from .checks import block_occurrence_issues, lesson_issues
 from .cycles import cycle_type, mondays
 from .models import TeachingPlanCalendarWeeks
 from .repository import SCHOOL_ZONE, filtered_page, resolved_lessons
@@ -25,65 +25,15 @@ def validate_collisions(
     check_unavailability: bool = True,
     check_resources: bool = True,
 ) -> None:
-    rooms = {r["id"]: r for r in repo.rows("rooms")}
-    assignments = {a["id"]: a for a in repo.rows("teaching_assignments")}
-    entry_assignments = {
-        e["id"]: e["teaching_assignment_id"] for e in repo.rows("timetable_entries")
-    }
-    teacher_unavailable = repo.rows("teacher_unavailability")
-    room_unavailable = repo.rows("room_unavailability")
-    ordered = sorted(lessons, key=lambda row: row["starts_at"])
-    for index, row in enumerate(ordered):
-        assignment = assignments[entry_assignments[row["timetable_entry_id"]]]
-        required_type = assignment["required_room_type_code"]
-        require(
-            not check_resources or required_type is None or row["room_id"] is not None,
-            "Výuka s požadovaným typem místnosti musí mít přiřazenou místnost.",
-        )
-        if row["room_id"] and check_resources:
-            room = rooms[row["room_id"]]
-            require(room["is_active"], "Místnost není aktivní.")
-            require(room["capacity"] >= len(row["students"]), "Místnost nemá kapacitu.")
-            require(
-                required_type is None or room["room_type_code"] == required_type,
-                "Nesprávný typ místnosti.",
-            )
-        for absence in teacher_unavailable if check_unavailability else []:
-            conflict(
-                absence["teacher_id"] == row["teacher_id"]
-                and overlaps(
-                    row["starts_at"],
-                    row["ends_at"],
-                    instant(absence["starts_at"]),
-                    instant(absence["ends_at"]),
-                ),
-                "Učitel je v tomto termínu nedostupný.",
-            )
-        for absence in room_unavailable if check_unavailability else []:
-            conflict(
-                row["room_id"] is not None
-                and absence["room_id"] == row["room_id"]
-                and overlaps(
-                    row["starts_at"],
-                    row["ends_at"],
-                    instant(absence["starts_at"]),
-                    instant(absence["ends_at"]),
-                ),
-                "Místnost je v tomto termínu nedostupná.",
-            )
-        next_index = index + 1
-        while next_index < len(ordered):
-            other = ordered[next_index]
-            if other["starts_at"] >= row["ends_at"]:
-                break
-            shared = (
-                row["teacher_id"] == other["teacher_id"]
-                or (row["room_id"] is not None and row["room_id"] == other["room_id"])
-                or row["group_id"] == other["group_id"]
-                or bool(row["students"] & other["students"])
-            )
-            conflict(shared, "Kolize učitele, místnosti nebo žáků v termínu výuky.")
-            next_index += 1
+    for issue in lesson_issues(
+        repo,
+        lessons,
+        check_unavailability=check_unavailability,
+        check_resources=check_resources,
+    ):
+        if issue.code.endswith(("_collision", "_unavailable")):
+            conflict(True, issue.message)
+        require(False, issue.message)
 
 
 def validate_published(
@@ -171,6 +121,58 @@ class TimetableService(DomainService):
         self.frozen(data)
         if old:
             self.frozen(old)
+            if (
+                name == "teaching_plans"
+                and data["school_year_id"] != old["school_year_id"]
+            ):
+                conflict(
+                    any(
+                        self.repo.rows(table, teaching_plan_id=old["id"])
+                        for table in (
+                            "teaching_assignments",
+                            "timetable_versions",
+                            "teaching_plan_calendar_days",
+                        )
+                    )
+                    or bool(
+                        self.repo.rows(
+                            "teaching_plan_calendar_weeks",
+                            teaching_plan_id=old["id"],
+                            is_override=True,
+                        )
+                    ),
+                    "Plánu se zadáním, variantami nebo kalendářními výjimkami "
+                    "nelze změnit školní rok.",
+                )
+            if name == "teaching_assignments" and (
+                data["teaching_plan_id"] != old["teaching_plan_id"]
+            ):
+                conflict(
+                    bool(
+                        self.repo.rows(
+                            "teaching_assignment_weeks",
+                            teaching_assignment_id=old["id"],
+                        )
+                    ),
+                    "Zadání s úvazky nelze přesunout do jiného plánu.",
+                )
+            if name == "time_slots" and data["time_grid_id"] != old["time_grid_id"]:
+                conflict(
+                    bool(self.repo.rows("timetable_entries", time_slot_id=old["id"])),
+                    "Používaný slot nelze přesunout do jiného zvonění.",
+                )
+            if name == "timetable_versions" and any(
+                data[key] != old[key] for key in ("teaching_plan_id", "time_grid_id")
+            ):
+                conflict(
+                    bool(
+                        self.repo.rows(
+                            "timetable_entries", timetable_version_id=old["id"]
+                        )
+                    ),
+                    "Verzi s položkami nelze změnit plán ani zvonění. "
+                    "Nejdřív vypořádej její položky nebo založ novou variantu.",
+                )
         if name == "teaching_plans":
             self.repo.one("school_years", id=data["school_year_id"])
         if name in {"teaching_cycle_steps", "teaching_plan_calendar_weeks"}:
@@ -285,11 +287,9 @@ class TimetableService(DomainService):
                 )
             self.validate_entry(data)
         if name == "timetable_preferences":
-            require(
-                data["code"]
-                in {"minimize_gaps", "minimize_transfers", "prefer_home_room"},
-                "Nepodporovaná preference.",
-            )
+            from .preferences import validate_preference
+
+            validate_preference(self, data)
             require(
                 data["weight"] is not None and data["weight"] >= 0,
                 "Váha musí být nezáporná.",
@@ -321,7 +321,9 @@ class TimetableService(DomainService):
             self.access.require(actor, "timetable.substitute")
             self.validate_change(data, old)
 
-    def validate_entry(self, data: dict[str, Any]) -> None:
+    def validate_entry(
+        self, data: dict[str, Any], *, check_room_active: bool = True
+    ) -> None:
         version = self.repo.one("timetable_versions", id=data["timetable_version_id"])
         assignment = self.repo.one(
             "teaching_assignments", id=data["teaching_assignment_id"]
@@ -343,7 +345,7 @@ class TimetableService(DomainService):
             teaching_assignment_id=assignment["id"],
             cycle_week_id=week["id"],
         )
-        if data["room_id"]:
+        if data["room_id"] and check_room_active:
             room = self.repo.one("rooms", id=data["room_id"])
             require(room["is_active"], "Místnost není aktivní.")
 
@@ -448,6 +450,31 @@ class TimetableService(DomainService):
             occurrence = self.repo.one(
                 "lesson_occurrences", id=change["lesson_occurrence_id"]
             )
+            entry = self.repo.one(
+                "timetable_entries", id=occurrence["timetable_entry_id"]
+            )
+            version = self.repo.one(
+                "timetable_versions", id=entry["timetable_version_id"]
+            )
+            all_lessons = resolved_lessons(self.repo, [version], include_cancelled=True)
+            for issue in block_occurrence_issues(
+                self.repo,
+                all_lessons,
+            ):
+                conflict(
+                    entry["id"] in issue.entry_ids
+                    and issue.first_date == occurrence["scheduled_date"],
+                    issue.message + " Přesuň nebo zruš všechny členy dávkovou změnou.",
+                )
+            from .preferences import consecutive_occurrence_issues
+
+            for issue in consecutive_occurrence_issues(
+                self.repo, [r for r in all_lessons if r["change_type"] != "cancelled"]
+            ):
+                conflict(
+                    entry["teaching_assignment_id"] in issue.teaching_assignment_ids,
+                    issue.message,
+                )
             dates = {occurrence["scheduled_date"]}
             dates.update(
                 row["replacement_date"]
@@ -460,13 +487,12 @@ class TimetableService(DomainService):
             validate_collisions(
                 self.repo, lessons, check_unavailability=False, check_resources=False
             )
-            if data and data["change_type"] != "cancelled":
-                affected = [
-                    row
-                    for row in lessons
-                    if row["lesson_occurrence_id"] == occurrence["id"]
-                ]
-                validate_collisions(self.repo, affected)
+            affected = [
+                row
+                for row in lessons
+                if row["lesson_occurrence_id"] == occurrence["id"]
+            ]
+            validate_collisions(self.repo, affected)
 
     def regenerate_calendar(
         self, plan_id: Any, *, allow_incomplete: bool = False
@@ -551,6 +577,18 @@ class TimetableService(DomainService):
             "timetable_entries", timetable_version_id=version["id"]
         )
         require(bool(assignments), "Plán musí obsahovat zadání výuky.")
+        from server.modules.school.repository import division_completeness
+
+        groups = {g["id"]: g for g in self.repo.rows("teaching_groups")}
+        for division_id in {
+            groups[a["group_id"]]["division_id"] for a in assignments
+        } - {None}:
+            require(
+                not division_completeness(
+                    self.repo, division_id, start, end or year["ends_on"]
+                ),
+                "Dělení skupin není úplné pro celou platnost rozvrhu.",
+            )
         counts = Counter(
             (e["teaching_assignment_id"], e["cycle_week_id"]) for e in entries
         )
@@ -573,6 +611,25 @@ class TimetableService(DomainService):
         )
         for entry in entries:
             self.validate_entry(entry)
+            # Validate the template as well as concrete teaching dates. A cycle
+            # outside this version's short validity must not hide a missing lab.
+            assignment = next(
+                a for a in assignments if a["id"] == entry["teaching_assignment_id"]
+            )
+            required_type = assignment["required_room_type_code"]
+            require(
+                required_type is None or entry["room_id"] is not None,
+                "Výuka s požadovaným typem místnosti musí mít přiřazenou místnost.",
+            )
+            if entry["room_id"] is not None and required_type is not None:
+                room = self.repo.one("rooms", id=entry["room_id"])
+                require(
+                    room["room_type_code"] == required_type, "Nesprávný typ místnosti."
+                )
+        from .preferences import assignment_structure_issues
+
+        for issue in assignment_structure_issues(self.repo, version):
+            require(issue.severity != "error", issue.message)
         for block in self.repo.rows("teaching_blocks"):
             week = self.repo.one("teaching_cycle_weeks", id=block["cycle_week_id"])
             if week["teaching_plan_id"] != plan["id"]:
@@ -599,7 +656,12 @@ class TimetableService(DomainService):
             for v in self.repo.rows("timetable_versions")
             if v["status"] != "draft" and v["id"] != version["id"]
         ]
-        validate_collisions(self.repo, resolved_lessons(self.repo, [version]))
+        lessons = resolved_lessons(self.repo, [version])
+        from .preferences import consecutive_occurrence_issues
+
+        for issue in consecutive_occurrence_issues(self.repo, lessons):
+            require(False, issue.message)
+        validate_collisions(self.repo, lessons)
         validate_collisions(
             self.repo,
             resolved_lessons(self.repo, [*others, version]),

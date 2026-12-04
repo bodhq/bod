@@ -266,7 +266,7 @@ ručně upravené role se nepřepisují. Vlastní roli lze přes API přiřadit
 `school_role_code` (`student`, `parent`, `teacher`); identita určuje školní
 vztahy, oprávnění dál pocházejí výhradně z aktivní role. Oprávnění
 `timetable.generate` bylo odstraněno, protože generátor není implementovaný.
-Preference a graf vzdáleností jsou zatím uložené podklady pro budoucí výpočet.
+Preference se vyhodnocují v diagnostice; graf vzdáleností zůstává starším podkladem. Generátor rozvrhu není implementovaný.
 
 Migrace `20261113_07_annual_intervals` ohraničí dříve otevřená zařazení,
 členství a verze rozvrhu koncem jejich školního roku. Nové zápisy používají
@@ -278,3 +278,143 @@ neimplementované oprávnění generování. Všechny kroky jsou transakční.
 
 Změna katalogových údajů nevyhodnocuje historickou výuku podle současné
 kapacity nebo aktivity místnosti. Kontroly budoucí výuky zůstávají zachované.
+
+## Diagnostika a pravidla ručního plánování
+
+`GET /api/v1/timetable/timetable-versions/{id}/diagnostics` vyžaduje
+`timetable.edit`. Vrací `publication` se stejným výsledkem jako
+`publication-check`, seznam `issues` a `soft_penalty` (nižší je lepší).
+Nic nezapisuje, nepřesouvá ani nezamyká. Návrh bez platnosti se posuzuje
+v hranicích školního roku; publikace nadále vyžaduje začátek platnosti.
+
+Tvrdé kontroly zahrnují úvazky podle typu týdne, členy a termíny
+synchronizačních bloků, kolize učitelů, místností, skupin i konkrétních žáků,
+nedostupnosti, typ a kapacitu učebny, úplnost dělení a požadovanou délku
+navazující výuky. Povinná chybějící učebna je chyba, ostatní chybějící učebny
+a prázdné skupiny varování. Poškozené vazby položek vracejí `entry_integrity`;
+konkrétní výuka se v takovém případě nerozvíjí. Přehled přesto zůstane čitelný.
+Změna rodičovského plánu či zvonění nesmí zanechat neplatné vazby položek.
+Plánu se zadáním výuky, variantami nebo ručními kalendářními výjimkami nelze
+změnit školní rok; pro jiný rok založ nový plán. Prázdný návrh lze přeřadit.
+
+Kolize se počítají po skutečných datech včetně cyklu, kalendářních výjimek,
+časově platného členství a suplování. `publication` zachycuje první blokující
+problém celkových pravidel včetně platnosti a rolí; `issues` není vyčerpávající
+seznam všech publikačních pravidel. Historické kontroly učeben v diagnostice
+popisují současný katalog. Změny členství chrání také historické kolize osob,
+ale současné kapacity učeben se při takové změně neaplikují zpětně.
+
+Problém má stálý `code`, `severity`, českou `message`, dotčená `entry_ids`,
+`teaching_assignment_ids` a podle druhu identitu učitele, místnosti, bloku,
+dělení či žáků. Opakování stejného problému se slučují: `first_date` je první
+konkrétní datum, `occurrences` počet výskytů a `shared_student_count` nejvyšší
+počet společných žáků. Měkké porušení může mít `preference_id`, váženou
+`penalty` a textové `recommendation` k ruční úpravě. Součet `penalty` všech
+problémů je `soft_penalty`; při sloučení se penalizace sčítají. Počty učitelů
+a jednotlivých žáků se u scope `both` záměrně sčítají. Doporučený konkrétní
+volný termín se zatím automaticky nehledá a doporučení nezaručuje bezkoliznost.
+
+### Preference
+
+Stávající CRUD `/timetable/timetable-preferences` ukládá preference jedné
+verze. `weight` je celé číslo 0–1 000 000, nula vyhodnocování vypne. Parametry
+se ověřují i při PATCH proti výslednému stavu; neznámé klíče, chybné typy,
+časová pásma v místním čase a neplatné vazby se odmítnou. Osobní preference
+vyžaduje existujícího učitele; kabinet existující aktivní místnost. Vazba na
+kabinet patří konkrétní variantě rozvrhu a při klonování se zachová. Dodatečně
+odstraněné vazby či neplatná starší konfigurace se hlásí jako
+`preference_invalid`, nikoli chybou serveru.
+
+| `code` | `parameters` a výchozí hodnoty | Vyhodnocení |
+| --- | --- | --- |
+| `minimize_gaps` | `scope`: `teacher`, `student` nebo `both` (výchozí), `max_gaps`: 0 | Počet neobsazených slotů zvonění mezi první a poslední výukou osoby; běžné přestávky nejsou mezery. |
+| `avoid_late_ends` | `scope`: `both`, `latest_end`: `15:00` | Pozdní konec osoby v konkrétním dni. |
+| `spread_subjects` | `min_day_distance`: 2 (1–6), `max_periods_per_day`: 2 (1–16) | Seskupuje stejný předmět skupiny napříč zadáními v konkrétním kalendářním týdnu; penalizuje koncentraci a malé odstupy dnů. Zadaná délka odborného bloku může zvýšit denní limit. |
+| `teacher_time` | povinné `teacher_id`, volitelné `earliest_start`, `latest_end`; `preferred_days`: [1,2,3,4,5] | Výuka mimo preferované dny a časové okno. |
+| `prefer_near_office` | povinné `teacher_id`, `office_room_id`; `max_distance`: 200 | Preferuje stejné patro a vzdálenost středů místností v jednotkách půdorysu. Jiné patro je porušení. Bez polohy se vrátí upozornění s nulovou penalizací. Nejde o výpočet průchozí trasy. |
+| `prefer_home_room` | prázdný objekt nebo `null` | Využití některé kmenové místnosti skupiny. |
+| `minimize_transfers` | `scope`: `both` | Počet změn přiřazených učeben mezi navazujícími hodinami osoby. |
+
+Příklad: `{"timetable_version_id":"UUID","code":"teacher_time","weight":3,
+"parameters":{"teacher_id":"UUID","earliest_start":"08:55",
+"latest_end":"14:00","preferred_days":[1,2,4]}}`.
+Měkké preference ani jejich nenulová penalizace neblokují publikaci a nikdy
+samovolně nepřesunují ručně zadané hodiny. Zrušená výuka se nehodnotí.
+
+### Ročníky, odborné hodiny a pořadí plánování
+
+Třídy mají volitelný explicitní `grade_level` (1–13); neodvozuje se z názvu.
+Předměty mají `is_vocational` (výchozí false). Zadání výuky mají
+`consecutive_periods` (1–16, výchozí 1) a volitelný
+`preferred_start_position` (kladná pozice zvonění). První pole vyžaduje
+násobky požadované délky navazujících slotů v jednom dni a typu týdne;
+nevyhovující šablona blokuje publikaci. Druhé je měkké doporučení začátku
+nejdříve v uvedené hodině (`preferred_start`, jednotková penalizace za každou
+pozici před preferovaným začátkem). Délku a začátek zadává správce explicitně,
+nevymýšlejí se pouze podle názvu nebo označení odborného předmětu.
+
+`GET /timetable/timetable-versions/{id}/planning-priorities` vyžaduje
+`timetable.edit` a vrací úplný seřazený seznam zadání s `rank` a českými
+`reasons`. Řadí podle vyššího známého ročníku, synchronizovaných hodin,
+menšího počtu vhodných učeben, odborného předmětu a delšího bloku; shody
+rozhoduje UUID. Neznámý ročník je až za známými. U smíšené explicitní skupiny
+se použije nejvyšší známý ročník z členství během platnosti verze. Vhodnost
+učebny znamená aktivitu, typ a kapacitu pro největší platný počet žáků;
+nezaručuje časovou dostupnost ani bezkolizní umístění. To je doporučené pořadí
+ruční práce, nikoli generátor rozvrhu.
+
+### Kandidáti skupin a úplnost dělení
+
+`GET /school/teaching-groups/{id}/candidates?on_date=2026-09-01` vyžaduje
+`school.manage`. Vrací aktivní účty žáků s platným zařazením ve školním roce
+skupiny, jména, třídu, obor, zaměření a `is_member`. Volitelné filtry `q`
+(hledá ve jménu i username, bez ohledu na velikost písmen a diakritiku),
+`class_id`, `study_field_id`, `specialization_id`, `exclude_members`, `offset`
+a `limit` (1–100, výchozí 50) se kombinují před stránkováním. U dělení je
+zdrojová třída povinným omezením; u celé třídy se použije její zdroj. Samostatná
+explicitní skupina může vybírat z více tříd. Řazení je stabilní podle příjmení,
+jména, username a UUID. Datum musí spadat do školního roku a platnosti dělení.
+
+`GET /school/group-divisions/{id}/completeness` s `school.manage` vrací
+`complete` a vadné intervaly s `missing_student_ids`, `extra_student_ids`,
+`duplicate_student_ids`, `group_count`. Posuzuje každou změnu členství nebo
+zařazení od začátku dělení do konce školního roku. Volitelné `date_from` a
+výlučné `date_to` rozsah zúží. Dělení vyžaduje alespoň dvě výsledné skupiny
+a každého žáka zdrojové třídy právě v jedné skupině. Návrh smí být průběžně
+neúplný; publikace ověřuje všechna použitá dělení po celou platnost verze,
+včetně budoucích příchodů žáků. Následné změny evidence se znovu projeví
+v diagnostice; při příchodu žáka je nutné doplnit jeho členství v dělení.
+
+### Synchronizované suplování
+
+Samostatný POST/PATCH/DELETE suplování nesmí rozpojit termíny členů bloku:
+částečné přesunutí či zrušení vrací 409 a vrátí změnu včetně auditu zpět.
+Výměna učitele či místnosti při zachování společného času je možná, pokud
+projde běžnými kontrolami. Diagnostika také odhaluje dříve uložené rozpojené
+bloky (`block_substitution`).
+Smazání suplování znovu ověří dostupnost učitele a učebny i požadavky na
+obnovenou výuku. Neplatný návrat odmítne a zachová změnu i dosavadní audit.
+
+`POST /timetable/lesson-changes/batch` s `timetable.substitute` přijímá
+`{"changes":[...LessonChangesCreate]}` (1–100 unikátních konkrétních hodin).
+Změny vytvoří nebo úplně nahradí existující změnu dané hodiny a teprve poté
+zkontroluje výslednou synchronizaci, kolize, nedostupnost a učebny. Nejde o
+PATCH: vynechané náhrady se při nahrazení vymažou. Selhání jediné položky
+vrátí celou dávku i audit zpět. Pro přesun společného termínu pošli všechny
+jeho členy. Pro návrat na původní termín lze všem členům dávkově nastavit
+`replacement_date` a `replacement_time_slot_id` na původní hodnoty.
+
+### Migrace a ověření
+
+Migrace `20261203_11_timetable_planning` transakčně doplňuje sloupce a CHECK
+constraints; zachovává existující školní data. Stávající ročníky zůstanou
+`null`, předměty neodborné a délka zadání 1. Nová dočasná hesla mají 16 znaků
+místo 32, generují se ze 12 náhodných bajtů (96 bitů). Zkrácení platí pro nově
+vydaná hesla včetně resetů; existující hesla se nemění. Povinná změna hesla,
+hashování a omezení pokusů o přihlášení zůstávají zachované.
+
+Regresní scénáře jsou v `tests/api/domain/test_timetable_audit.py` a
+`tests/api/domain/test_timetable_planning.py`: souběh tří zaměření ze dvou
+zdrojových tříd, tvrdá i měkká pravidla, intervalová úplnost dělení, filtrování
+před stránkováním, atomické suplování, oprávnění, neměnnost diagnostiky a
+opakovaná migrace starého schématu na PostgreSQL. Frontend se nemění.

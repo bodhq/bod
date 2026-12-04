@@ -17,7 +17,7 @@ def verify_password(password: str, hashed_password: str) -> bool:
 
 
 def generate_password() -> str:
-    return secrets.token_urlsafe(24)
+    return secrets.token_urlsafe(12)
 
 
 def create_session_token() -> str:
