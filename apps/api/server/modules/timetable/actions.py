@@ -27,6 +27,7 @@ from .schemas import (
     LessonOccurrencesCreate,
     LessonOccurrencesRead,
     TeachingPlanCalendarWeeksRead,
+    TimeSlotsRead,
     TimetableVersionsRead,
 )
 from .services import TimetableService
@@ -71,6 +72,46 @@ class ScheduleLesson(DomainRead):
     original_starts_at: datetime
     original_ends_at: datetime
     unresolved_reasons: list[Literal["teacher_unavailable", "room_unavailable"]]
+
+
+class ScheduleBellSchedule(DomainRead):
+    timetable_version_id: UUID
+    time_slots: list[TimeSlotsRead]
+
+
+@router.get("/schedule-bell-schedule", response_model=list[ScheduleBellSchedule])
+def schedule_bell_schedule(
+    actor: CurrentContextDep,
+    session: SessionDep,
+    date_from: Annotated[date, Query()],
+    date_to: Annotated[date, Query()],
+) -> object:
+    current = service(session, "timetable_versions")
+    current.access.require(actor, "timetable.read")
+    require(
+        date_from < date_to <= date_from + timedelta(days=93),
+        "Rozsah musí mít 1 až 93 dní; konec je výlučný.",
+    )
+    result = []
+    for version in current.repo.rows("timetable_versions"):
+        if version["status"] not in {"published", "archived"}:
+            continue
+        if version["valid_from"] >= date_to or (
+            version["valid_to"] and version["valid_to"] <= date_from
+        ):
+            continue
+        result.append(
+            {
+                "timetable_version_id": version["id"],
+                "time_slots": sorted(
+                    current.repo.rows(
+                        "time_slots", time_grid_id=version["time_grid_id"]
+                    ),
+                    key=lambda slot: slot["position"],
+                ),
+            }
+        )
+    return result
 
 
 def service(session: Any, name: str) -> TimetableService:
