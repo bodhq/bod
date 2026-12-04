@@ -50,33 +50,27 @@ Web: `http://localhost:3000`. API: `http://localhost:8000`.
 ## Architektura
 
 Monorepo odděluje web, API a sdílený kontrakt. `core` obsahuje společné UI
-a infrastrukturu. `modules` skládají konkrétní agendy a obrazovky.
+a infrastrukturu. `modules` obsahují rozšiřitelné školní agendy;
+`application` je zapojuje a skládá jejich společný přehled.
 TypeScript klient vzniká z OpenAPI; typy API se ručně nepřepisují.
 
 [Struktura projektu a pravidla závislostí](docs/architecture.md).
 
-## Tým
-
-| Oblast | Autor | Technologie |
-| --- | --- | --- |
-| Frontend a UI | Eliáš Jan Procházka — @prochazkaelias23 | Next.js, React, TypeScript, Tailwind CSS |
-| Backend a databáze | Filip Nagy — @nagyfilip23 | FastAPI, Python, SQLModel, PostgreSQL, Redis |
-| Infrastruktura a CI | Eliáš Jan Procházka | Docker, Caddy, Ubuntu Server, GitHub Actions |
-
-Analýza a architektura jsou společné.
-Vedoucí: @haut. Oponent: @svitek1. Konzultant: @olsavska.
-
 ## Dokumentace
 
-- [Vývoj](docs/development.md) a [testování](docs/testing.md).
+- [Vývoj](docs/development.md), [testování](docs/testing.md) a [CI/vydávání](docs/ci.md).
 - [Instalace na školní server](docs/deployment.md), aktualizace a zálohy.
-- [Vizuální identita a UI](docs/design-system.md).
-- [Pravidla spolupráce](CONTRIBUTING.md) a [sprint reviews](docs/project/sprint-reviews/README.md).
+- [Design system](docs/design-system.md) a [směr produktu](docs/roadmap.md).
+- [Pravidla spolupráce a přispívání](CONTRIBUTING.md).
+
+Správce instalace lze nainstalovat ze zdrojů příkazem `uv tool install ./deploy`.
+Příkaz `bod doctor` ověří Docker a volné místo. Balíček zatím není publikovaný na PyPI.
 
 Školní instalace používá hotové obrazy. Požadavky a správu instalace
 popisuje [nasazení](docs/deployment.md#příprava).
 
-| Maturitní zadání | PDF | DOCX |
-| --- | --- | --- |
-| Eliáš Jan Procházka | [PDF](docs/project/assignments/prochazkaelias23-zadani.pdf) | [DOCX](docs/project/assignments/prochazkaelias23-zadani.docx) |
-| Filip Nagy | [PDF](docs/project/assignments/nagyfilip23-zadani.pdf) | [DOCX](docs/project/assignments/nagyfilip23-zadani.docx) |
+## Autoři
+
+Frontend a infrastruktura: [Eliáš Jan Procházka](https://github.com/prochazkaelias23).
+Backend: [Filip Nagy](https://github.com/nagyfilip23). Analýza a architektura jsou společné.
+Školní podklady jsou oddělené v [docs/project](docs/project/).

@@ -1,7 +1,8 @@
 # Nasazení na školní server
 
-Instalace je ruční. CI připraví hotové Docker obrazy; na školním serveru
-se aplikace nesestavuje. Stejný instalační balíček funguje bez přístupu
+Správce instalace je balíček `bod-school` s příkazem `bod`. CI připraví
+hotové Docker obrazy; na školním serveru se aplikace nesestavuje.
+Stejný instalační balíček funguje bez přístupu
 k registry. GitHub a GitLab runner nejsou na školním serveru potřeba.
 
 ## Příprava
@@ -19,6 +20,49 @@ Jde o výchozí odhad, ne ověřenou kapacitu celé školy.
 Databáze, Redis a API nemají veřejné porty. Aplikace používá kořen domény.
 Bez internetu zajisti školní HTTPS proxy nebo interní certifikát.
 Veřejný certifikát Caddy potřebuje přístup k certifikační autoritě.
+
+## Instalace správce přes správce balíčků
+
+Balíček zatím není publikovaný na PyPI. Ze zdrojového checkoutu jej lze
+nainstalovat přes uv; neinstaluje závislosti webu ani API:
+
+```sh
+uv tool install ./deploy
+bod doctor
+```
+
+Z připraveného vydání použij přiložený wheel a ověř jeho checksum:
+
+```sh
+sha256sum -c bod-installer.sha256
+uv tool install ./bod_school-0.1.0-py3-none-any.whl
+bod doctor
+```
+
+`doctor` ověří Docker, Compose a volné místo bez změny školních služeb.
+Instalace správce se drží odděleně od instalace školy. Samotné obrazy
+příkaz `uv tool install` nestahuje ani neaktualizuje.
+
+### Online instalace školy
+
+Po zveřejnění odpovídajících obrazů v GHCR:
+
+```sh
+bod install --domain bod.skola.cz
+bod status
+```
+
+Bez `--domain` se instalátor na doménu zeptá. Za školní HTTPS proxy přidej
+`--proxy`. Výchozí trvalý adresář je `~/.local/share/bod`; vlastní umístění
+nastav přes `BOD_ROOT` nebo společný argument `--root` před příkazem:
+
+```sh
+bod --root /srv/bod install --domain bod.skola.cz
+```
+
+Adresář musí být přístupný správci, který příkaz spouští. Všechny pozdější
+příkazy musejí použít stejný adresář a účet. Balíček má pevné odkazy na obrazy
+v `deploy/images.env`; verzi balíčku a odkazy udržuj společně při vydání.
 
 ## Instalační balíček
 
@@ -40,12 +84,12 @@ commitu pro stažení artefaktu `deployment-<SHA-commitu>`; uchovává se jeden 
 Alternativně jej stáhni v GitHub Actions na stránce tohoto běhu. GitLab
 připravuje stejný balíček při ručním spuštění pipeline.
 
-Ze školní sítě přenes archiv a checksum na VPS přes SCP nebo SFTP.
-Přístup přes eduroam nezpřístupňuje server GitHub runnerům z internetu.
+Archiv a checksum přenes na školní server přes ověřené SSH spojení.
 
-## První instalace
+## Offline instalace školy
 
-Ověř checksum a rozbal archiv do nového trvalého adresáře:
+Ověř checksum a rozbal archiv do nového trvalého adresáře. Archiv lze
+spustit i bez správce Python balíčků:
 
 ```sh
 sha256sum -c bod-v0.1.0-linux-amd64.tar.gz.sha256
@@ -55,6 +99,14 @@ cd deploy
 python3 bod.py install --offline --domain bod.skola.cz
 ```
 
+Pokud už máš příkaz `bod`, můžeš místo přímého spuštění použít:
+
+```sh
+bod --root /srv/bod install --bundle ./deploy --offline --domain bod.skola.cz
+```
+
+Tento příkaz spouštěj z adresáře nad rozbaleným `deploy/`. Provozní soubory
+se zkopírují do trvalého adresáře, velký `images.tar` se načte přímo z balíčku.
 Za školní HTTPS proxy přidej `--proxy`. Instalátor načte přiložené obrazy,
 vytvoří soukromý `config.env`, spustí služby a vypíše dočasné heslo správce.
 Při prvním přihlášení heslo změň. Konfigurace se při opakované instalaci
@@ -65,12 +117,34 @@ jen pro správce. Archiv instalace a jeho checksum si ponech pro obnovu.
 
 ## Aktualizace
 
+### Online přes nainstalovaného správce
+
+Nainstaluj wheel nového vydání. Potom příkaz `bod update` převezme odkazy
+na jeho obrazy, vytvoří zálohu a provede aktualizaci školy:
+
+```sh
+uv tool install --force /cesta/bod_school-<verze>-py3-none-any.whl
+bod update
+bod status
+```
+
+Použij stejné `BOD_ROOT` nebo `--root` jako při první instalaci.
+Aktualizace nástroje sama školní kontejnery ani data nemění.
+
+### Z offline balíčku
+
 Nový balíček rozbal do samostatného adresáře. Spusť nový nástroj nad
 stávajícím instalačním adresářem. Pokud jsi archiv rozbalil do `/srv/bod`,
 instalační adresář je `/srv/bod/deploy`:
 
 ```sh
 python3 /srv/bod-new/deploy/bod.py --root /srv/bod/deploy update /srv/bod-new/deploy/images.env --offline
+```
+
+S nainstalovaným správcem je ekvivalentní příkaz:
+
+```sh
+bod --root /srv/bod/deploy update /srv/bod-new/deploy --offline
 ```
 
 Původní `images.env` před příkazem nepřepisuj. Aktualizace načte nové obrazy,
@@ -111,78 +185,28 @@ příkazem `docker image load --input images.tar`. Obnova zachová původní
 volumes; správce je odstraní až po ověření nového projektu. Hlavní verzi
 PostgreSQL tento postup neaktualizuje.
 
-## Vývojová VPS
-
-První instance používá `https://10.202.30.201` ve školní síti.
-Caddy pro privátní IP vytváří vlastní certifikační autoritu a nastaví výchozí
-SNI pro klienty, kteří se připojí přímo na IP. Její veřejný kořenový
-certifikát ověř a přidej do důvěryhodných na testovacích počítačích.
-Samotné přeskočení varování prohlížeče nezajistí důvěryhodný HTTPS kontext.
-
-### Nasazení vývojového balíčku na VPS
-
-Na počítači, kde je přihlášené GitHub CLI, spusť workflow nad `develop`
-podle části [Instalační balíček](#instalační-balíček) a stáhni jeho artefakt.
-Ověř běh workflow jako úspěšný. V adresáři se staženým artefaktem zjisti název
-archivu a ověř checksum:
-
-```sh
-ls -lh deployment
-cd deployment
-sha256sum -c bod-<commit>-linux-amd64.tar.gz.sha256
-scp bod-<commit>-linux-amd64.tar.gz bod-<commit>-linux-amd64.tar.gz.sha256 <uživatel>@10.202.30.201:/tmp/
-```
-
-Na VPS předpokládej instalační adresář `/srv/bod/deploy`; pokud už instalace
-leží jinde, použij její skutečnou cestu. Rozbal nový balíček bokem, ověř
-checksum na serveru a spusť aktualizaci. Při prvním nasazení místo aktualizace
-spusť příkaz `install`:
-
-```sh
-sudo mkdir -p /srv/bod/releases/<commit>
-cd /tmp
-sudo sha256sum -c bod-<commit>-linux-amd64.tar.gz.sha256
-sudo tar -xzf bod-<commit>-linux-amd64.tar.gz -C /srv/bod/releases/<commit>
-cd /srv/bod/releases/<commit>/deploy
-sudo python3 bod.py --root /srv/bod/deploy update "$PWD/images.env" --offline
-sudo python3 bod.py --root /srv/bod/deploy status
-```
-
-U první instalace vytvoř trvalý adresář `/srv/bod/deploy`, zkopíruj do něj
-obsah rozbaleného `deploy/` a spusť:
-
-```sh
-sudo mkdir -p /srv/bod/deploy
-sudo cp -a /srv/bod/releases/<commit>/deploy/. /srv/bod/deploy/
-sudo chmod 700 /srv/bod/deploy
-cd /srv/bod/deploy
-sudo python3 bod.py install --offline --domain 10.202.30.201
-```
-
-Pro vývojovou IP adresu Caddy vytvoří vlastní certifikační autoritu. Po
-aktualizaci ověř stav přes `status`, pak otevři `https://10.202.30.201`;
-kořenový certifikát nastav na testovacích počítačích podle následující části.
-Neprováděj `install` nad už používanou instancí: zachová její konfiguraci,
-ale instalace nových obrazů se dělá příkazem `update`.
-
-Certifikát zkopíruj z Caddy kontejneru zvoleného podle `bod.py status`:
-
-```sh
-docker cp <caddy-kontejner>:/data/caddy/pki/authorities/local/root.crt ./development-root.crt
-```
-
-Přenášej pouze veřejný certifikát přes ověřené SSH spojení. Porovnej jeho
-otisk a důvěru nastav ručně. Pro stálou adresu lze později použít
-`dev.bodhq.cz`; DNS samo nezajistí veřejný přístup ani HTTPS.
-
 ## Vydávání
 
-Obě CI používají [stejné příkazy](testing.md#github-a-gitlab).
+Obě CI používají [stejné příkazy](ci.md).
 Push tagu `vX.Y.Z` na GitHub sestaví a otestuje obrazy, připraví offline
-archiv a založí draft vydání. Obrazy se publikují také do GHCR; stejná
+archiv, instalační wheel s checksumem a založí draft vydání. Obrazy se publikují také do GHCR; stejná
 publikace stabilních větví slouží k vývoji. Balíček před zveřejněním projde
 také instalací a aktualizací z přiloženého `images.tar`. Ruční instalace veřejné
 GHCR balíčky nevyžaduje. Draft před zveřejněním zkontroluje vydavatel.
 
 CI na školní server nic nenasazuje. Výběrová instalace modulů zatím
 není podporovaná; stav popisuje [architektura](architecture.md#moduly).
+
+## Ověření nasazení
+
+```sh
+pnpm deploy:check
+scripts/ci production
+```
+
+Unit testy v `tests/deploy` pokrývají souběh údržby, neúplné zálohy,
+nebezpečné archivy, obnovení služeb po chybě a zachování původních dat při
+neúspěšné obnově. Smoke test používá skutečný Docker a dočasná data:
+HTTPS, statické soubory, secure cookie, změnu hesla, SSR, aktualizaci, zálohu médií
+a obnovu do jiného projektu. Aktualizační test používá stejné obrazy; ověřuje
+mechanismus, nikoli migraci mezi dvěma skutečnými vydáními. Nejde o kapacitní test celé školy.
