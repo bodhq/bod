@@ -131,6 +131,47 @@ nedostanou. Správce účtů je může přiřadit vlastní provozní roli přes 
 API rolí. Výchozí administrátor zůstává účtem pro správu účtů a oprávnění.
 Měnící požadavky používají dosavadní ochranu Origin / `X-Requested-With: bod`.
 
+## Skupiny z filtrovaných žáků
+
+`GET /api/v1/school/teaching-groups/{id}/candidates` přijímá povinné `on_date`
+a filtry `q`, `class_id`, `study_field_id`, `specialization_id`, `gender`
+(`female`, `male`, `other`) a `exclude_members`. Kandidát obsahuje také `gender`;
+nezadané pohlaví se vrací jako `null`. Filtry se kombinují před stránkováním
+pomocí `offset` a `limit`. Hledání jména ignoruje velikost písmen a diakritiku.
+Samostatná skupina vybírá napříč třídami svého školního roku; skupina v dělení
+jen ze zdrojové třídy. Výběr zahrnuje aktivní účty s platným zařazením k datu.
+
+`POST /api/v1/school/teaching-groups/from-filter` vytvoří explicitní skupinu
+a její členství najednou. Tělo obsahuje `group` ve formátu běžného založení
+skupiny, `filters` se stejnými filtry jako náhled a volitelné `valid_to`:
+
+```json
+{
+  "group": {
+    "school_year_id": "ddf14a2a-a29e-4424-af65-f486af36f680",
+    "name": "Dívky napříč třídami",
+    "membership_mode": "explicit"
+  },
+  "filters": { "on_date": "2026-10-01", "gender": "female" }
+}
+```
+
+`POST /api/v1/school/teaching-groups/{id}/memberships/from-filter` naplní
+existující explicitní skupinu. Přijímá `filters` a volitelné `valid_to`.
+Obě operace zpracují celý výběr; stránkovací parametry v těle nejsou povolené.
+Vrací `group`, nově vytvořená `memberships` a `skipped_student_ids` pro žáky,
+kteří už jsou k `on_date` členy. Existující členství se neprodlužují ani nemění.
+Při `exclude_members=true` nejsou stávající členové součástí výběru ani seznamu
+přeskočených. Prázdný výběr při naplnění nic nezmění; založení nové skupiny
+z prázdného výběru vrátí 422.
+
+Členství má původ `manual`, začíná na `filters.on_date` a končí na `valid_to`
+(výlučně), jinak koncem školního roku. U dělení se výchozí konec omezí také
+koncem zařazení do zdrojové třídy. Filtry jsou jednorázový výběr, pozdější změny
+údajů žáka členství automaticky neupravují. Obě operace vyžadují `school.manage`
+a ověřují role žáků, intervaly, překryvy a publikované rozvrhy. Zápis skupiny,
+všech členství a auditu probíhá v jedné transakci; konflikt vrátí celou dávku zpět.
+
 ## Vlastní týdenní cyklus
 
 `teaching_cycle_weeks` pojmenovává typy týdnů. Jejich `position` je pořadí

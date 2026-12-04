@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from server.core.domain.schemas import DomainInput, DomainRead
 
@@ -228,6 +228,47 @@ class TeachingGroupMembershipsRead(DomainRead):
     origin: Literal["generated", "manual"]
     created_by: UUID | None
     created_at: datetime
+
+
+class GroupCandidate(DomainRead):
+    student_id: UUID
+    username: str
+    first_name: str | None
+    last_name: str | None
+    display_name: str | None
+    gender: Literal["female", "male", "other"] | None
+    class_id: UUID
+    class_name: str
+    study_field_id: UUID | None
+    specialization_id: UUID | None
+    is_member: bool
+
+
+class GroupCandidateFilters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    on_date: date
+    q: str = Field(default="", max_length=100)
+    class_id: UUID | None = None
+    study_field_id: UUID | None = None
+    specialization_id: UUID | None = None
+    gender: Literal["female", "male", "other"] | None = None
+    exclude_members: StrictBool = False
+
+
+class PopulateGroupFromFilter(DomainInput):
+    filters: GroupCandidateFilters
+    valid_to: date | None = None
+
+
+class CreateGroupFromFilter(PopulateGroupFromFilter):
+    group: TeachingGroupsCreate
+
+
+class FilteredGroupResult(DomainRead):
+    group: TeachingGroupsRead
+    memberships: list[TeachingGroupMembershipsRead]
+    skipped_student_ids: list[UUID]
 
 
 class GroupSpecializationRulesCreate(DomainInput):

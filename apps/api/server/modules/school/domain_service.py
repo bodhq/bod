@@ -1,13 +1,91 @@
 from collections import defaultdict
 from datetime import date
 from typing import Any
+from uuid import UUID
 
 from server.core.access.services import AccessContext
 from server.core.domain.services import DomainService, conflict, overlaps, require
 from server.core.users.models import utcnow
 
+from .models import TeachingGroupMemberships, TeachingGroups
+from .repository import group_candidates
+from .resources import RESOURCES
+from .schemas import CreateGroupFromFilter, PopulateGroupFromFilter
+
 
 class SchoolDomainService(DomainService):
+    def create_from_filter(
+        self, actor: AccessContext, payload: CreateGroupFromFilter
+    ) -> dict[str, Any]:
+        def action(fresh: AccessContext) -> dict[str, Any]:
+            resource = next(r for r in RESOURCES if r.name == "teaching_groups")
+            groups = SchoolDomainService(self.repo.db, resource)
+            data = payload.group.model_dump()
+            groups.validate(data, None, fresh)
+            group = TeachingGroups.model_validate(data)
+            self.repo.add(group)
+            self.repo.flush()
+            groups.after_write(group.model_dump(), None, fresh)
+            groups.audit(fresh, group, "created", None)
+            result = self._populate_filtered_group(group.model_dump(), payload, fresh)
+            require(bool(result["memberships"]), "Filtru neodpovídají žádní žáci.")
+            return result
+
+        return self.transaction(actor, "school.manage", action)
+
+    def populate_from_filter(
+        self,
+        actor: AccessContext,
+        group_id: UUID,
+        payload: PopulateGroupFromFilter,
+    ) -> dict[str, Any]:
+        def action(fresh: AccessContext) -> dict[str, Any]:
+            group = self.repo.one("teaching_groups", id=group_id)
+            return self._populate_filtered_group(group, payload, fresh)
+
+        return self.transaction(actor, "school.manage", action)
+
+    def _populate_filtered_group(
+        self,
+        group: dict[str, Any],
+        payload: PopulateGroupFromFilter,
+        actor: AccessContext,
+    ) -> dict[str, Any]:
+        require(
+            group["membership_mode"] == "explicit",
+            "Celá třída odvozuje členství z evidence tříd.",
+        )
+        selected = group_candidates(self.repo, group, payload.filters)
+        year = self.repo.one("school_years", id=group["school_year_id"])
+        self.within_year(payload.filters.on_date, payload.valid_to, year)
+        created = []
+        skipped = []
+        for candidate in selected:
+            if candidate["is_member"]:
+                skipped.append(candidate["student_id"])
+                continue
+            end = payload.valid_to or year["ends_on"]
+            if group["division_id"] and payload.valid_to is None:
+                end = min(end, candidate["valid_to"] or year["ends_on"])
+            data = dict(
+                group_id=group["id"],
+                student_id=candidate["student_id"],
+                valid_from=payload.filters.on_date,
+                valid_to=end,
+                origin="manual",
+                created_by=actor.user.id,
+            )
+            self.validate(data, None, actor)
+            entity = TeachingGroupMemberships.model_validate(data)
+            self.repo.add(entity)
+            self.repo.flush()
+            self.audit(actor, entity, "created", None)
+            created.append(entity)
+        self.validate_school()
+        if created:
+            self.validate_roster_changes([entity.model_dump() for entity in created])
+        return dict(group=group, memberships=created, skipped_student_ids=skipped)
+
     def validate(
         self,
         data: dict[str, Any],

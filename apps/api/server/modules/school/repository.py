@@ -1,11 +1,95 @@
 """School membership queries over the shared domain repository."""
 
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import date
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
+
 from server.core.domain.repository import DomainRepository
+from server.core.domain.services import require
+
+from .schemas import GroupCandidateFilters
+
+
+def normalized(value: str) -> str:
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFKD", value.casefold())
+        if not unicodedata.combining(c)
+    )
+
+
+def group_candidates(
+    repo: DomainRepository,
+    group: dict[str, Any],
+    filters: GroupCandidateFilters,
+) -> list[dict[str, Any]]:
+    """Return the complete filtered selection before any preview pagination."""
+    day = filters.on_date
+    year = repo.one("school_years", id=group["school_year_id"])
+    require(year["starts_on"] <= day < year["ends_on"], "Datum je mimo školní rok.")
+    source = group["source_class_id"]
+    if group["division_id"]:
+        division = repo.one("group_divisions", id=group["division_id"])
+        require(day >= division["effective_from"], "Dělení ještě neplatí.")
+        source = division["class_id"]
+    enrollments, classes, users = (
+        repo.table(t) for t in ("class_enrollments", "classes", "users")
+    )
+    query = (
+        select(
+            enrollments,
+            classes.c.name.label("class_name"),
+            users.c.username,
+            users.c.first_name,
+            users.c.last_name,
+            users.c.display_name,
+            users.c.gender,
+        )
+        .join(classes, enrollments.c.class_id == classes.c.id)
+        .join(users, enrollments.c.student_id == users.c.id)
+        .where(
+            classes.c.school_year_id == group["school_year_id"],
+            enrollments.c.valid_from <= day,
+            (enrollments.c.valid_to.is_(None)) | (enrollments.c.valid_to > day),
+            users.c.is_active.is_(True),
+        )
+    )
+    for column, value in (
+        (enrollments.c.class_id, source),
+        (enrollments.c.class_id, filters.class_id),
+        (enrollments.c.study_field_id, filters.study_field_id),
+        (enrollments.c.specialization_id, filters.specialization_id),
+        (users.c.gender, filters.gender),
+    ):
+        if value is not None:
+            query = query.where(column == value)
+    members = group_students(repo, group["id"], day)
+    tokens = normalized(filters.q).split()
+    result = []
+    for row in repo.db.execute(query).mappings():
+        if filters.exclude_members and row["student_id"] in members:
+            continue
+        name = normalized(
+            " ".join(
+                row[k] or ""
+                for k in ("first_name", "last_name", "display_name", "username")
+            )
+        )
+        if all(token in name for token in tokens):
+            result.append(dict(row) | {"is_member": row["student_id"] in members})
+    result.sort(
+        key=lambda r: (
+            normalized(r["last_name"] or ""),
+            normalized(r["first_name"] or ""),
+            r["username"],
+            str(r["student_id"]),
+        )
+    )
+    return result
 
 
 def active_on(row: dict[str, Any], day: date) -> bool:
