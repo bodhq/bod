@@ -18,7 +18,7 @@ metadata:
     - scripts/ci metadata
 check:
   stage: check
-  timeout: 30m
+  timeout: 60m
   script:
     - scripts/ci install
     - scripts/ci check
@@ -45,21 +45,21 @@ documentation:
     expire_in: 30 days
 production:
   stage: production
-  timeout: 30m
+  timeout: 60m
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web" || $CI_COMMIT_TAG'
       when: never
     - when: on_success
   script:
-    - scripts/ci production
+    - scripts/ci production-all
 package:
   stage: production
-  timeout: 30m
+  timeout: 60m
   rules:
     - if: '$CI_PIPELINE_SOURCE == "web" || $CI_COMMIT_TAG'
   script:
-    - scripts/ci production
-    - BOD_VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHA}" scripts/ci package
+    - scripts/ci production-all
+    - BOD_VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHA}" scripts/ci package-all
     - BOD_VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHA}" scripts/ci installer
   artifacts:
     name: deployment-$CI_COMMIT_SHA

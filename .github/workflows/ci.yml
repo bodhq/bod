@@ -44,7 +44,7 @@ jobs:
   production:
     needs: [check, integration]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
       packages: write
@@ -58,8 +58,8 @@ jobs:
         with:
           version: "0.11.0"
           python-version: "3.12"
-      - run: scripts/ci production
-      - run: scripts/ci package
+      - run: scripts/ci production-all
+      - run: scripts/ci package-all
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
       - run: scripts/ci installer
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
@@ -80,7 +80,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - run: scripts/ci publish
+      - run: scripts/ci publish-all
         if: github.event_name == 'push'
       - run: scripts/ci release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')

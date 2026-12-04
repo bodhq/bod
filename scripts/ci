@@ -51,22 +51,33 @@ case "${1:-check}" in
     : "${TEST_REDIS_URL:?Set an isolated test Redis URL}"
     uv run --frozen pytest -m 'postgres or redis' --no-cov
     ;;
+  production-all|package-all|publish-all)
+    operation=${1%-all}
+    profiles=$(python3 -c 'import json; print(" ".join(json.load(open("packages/modules/manifest.json"))["profiles"]))')
+    for profile in $profiles; do
+      BOD_PROFILE="$profile" scripts/ci "$operation"
+    done
+    ;;
   production)
-    docker build -f apps/api/Dockerfile -t bod-ci-api:verify .
-    docker build -f apps/web/Dockerfile -t bod-ci-web:verify .
-    uv run --frozen python tests/deploy/smoke.py
+    profile=${BOD_PROFILE:-full}
+    modules=$(python3 -c 'import json,sys; print(",".join(json.load(open("packages/modules/manifest.json"))["profiles"][sys.argv[1]]) or "none")' "$profile")
+    docker build --build-arg "BOD_MODULES=$modules" -f apps/api/Dockerfile -t bod-ci-api:verify -t "bod-ci-api:$profile" .
+    docker build --build-arg "BOD_MODULES=$modules" -f apps/web/Dockerfile -t bod-ci-web:verify -t "bod-ci-web:$profile" .
+    BOD_MODULES="$modules" uv run --frozen python tests/deploy/smoke.py
     ;;
   package)
+    profile=${BOD_PROFILE:-full}
     : "${BOD_VERSION:?Set a release tag or commit SHA}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$BOD_VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid version' >&2; exit 1; }
     rm -rf dist/deploy
     mkdir -p dist/deploy
     cp deploy/bod.py deploy/compose.yml deploy/Caddyfile dist/deploy/
+    cp packages/modules/manifest.json dist/deploy/module-manifest.json
     for service in api web; do
-      identifier=$(docker image inspect --format '{{.Id}}' "bod-ci-$service:verify")
+      identifier=$(docker image inspect --format '{{.Id}}' "bod-ci-$service:$profile")
       [[ "$identifier" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
       image="bod-$service:$BOD_VERSION-${identifier#sha256:}"
-      docker tag "bod-ci-$service:verify" "$image"
+      docker tag "bod-ci-$service:$profile" "$image"
       key="$(printf '%s' "$service" | tr '[:lower:]' '[:upper:]')_IMAGE"
       export "$key=$image"
       printf '%s=%s\n' "$key" "$image" >> dist/deploy/images.env
@@ -83,19 +94,33 @@ case "${1:-check}" in
       'First install: python3 bod.py install --offline --domain bod.school.cz' \
       'Update: python3 /path/to/new/deploy/bod.py --root /path/to/current/deploy update /path/to/new/deploy/images.env --offline' \
       'Before updating, verify the archive checksum and keep the previous release.' > dist/deploy/README.txt
-    architecture=$(docker image inspect --format '{{.Architecture}}' bod-ci-api:verify)
-    archive="bod-$BOD_VERSION-linux-$architecture.tar.gz"
+    mkdir -p dist/releases
+    python3 - "$profile" <<'PYPROFILE'
+import json, sys
+from pathlib import Path
+profile = sys.argv[1]
+modules = json.loads(Path("packages/modules/manifest.json").read_text())["profiles"][profile]
+refs = dict(line.split("=", 1) for line in Path("dist/deploy/images.env").read_text().splitlines())
+Path("dist/deploy/modules.json").write_text(json.dumps({"modules": modules}))
+Path(f"dist/releases/{profile}.json").write_text(json.dumps({"modules": modules, "images": refs}))
+PYPROFILE
+    suffix=""
+    if [[ "$profile" != full ]]; then suffix="-$profile"; fi
+    architecture=$(docker image inspect --format '{{.Architecture}}' "bod-ci-api:$profile")
+    archive="bod-$BOD_VERSION$suffix-linux-$architecture.tar.gz"
     tar -czf "dist/$archive" -C dist deploy
     (cd dist && sha256sum "$archive" > "$archive.sha256")
     uv run --frozen python tests/deploy/smoke.py --bundle dist/deploy
     ;;
   installer)
     rm -rf dist/installer
-    mkdir -p dist/installer/deploy dist/installer/wheels
-    cp deploy/bod.py deploy/compose.yml deploy/Caddyfile deploy/pyproject.toml deploy/images.env dist/installer/deploy/
+    mkdir -p dist/installer/deploy dist/installer/wheels dist/installer/packages/modules
+    cp deploy/bod.py deploy/compose.yml deploy/Caddyfile deploy/pyproject.toml deploy/images.env deploy/profiles.json dist/installer/deploy/
+    cp packages/modules/manifest.json dist/installer/packages/modules/manifest.json
     cp LICENSE dist/installer/LICENSE
     python3 - <<'PYINSTALLER'
 import os
+import json
 import re
 import shutil
 import tomllib
@@ -105,16 +130,27 @@ root = Path("dist/installer/deploy")
 metadata = root / "pyproject.toml"
 base = tomllib.loads(metadata.read_text())["project"]["version"]
 release = os.environ.get("BOD_VERSION", "")
+catalog = json.loads((root / "profiles.json").read_text())
+manifest = json.loads((root.parent / "packages/modules/manifest.json").read_text())
+if {name: entry["modules"] for name, entry in catalog.items()} != manifest["profiles"]:
+    raise SystemExit("Release profiles must match the shared module manifest.")
 if release.startswith("v"):
     if release != "v" + base:
         raise SystemExit("Installer version must match the release tag.")
     registry = os.environ.get("BOD_REGISTRY", "ghcr.io/bodhq/bod")
-    (root / "images.env").write_text(
-        f"API_IMAGE={registry}/api:{release}\nWEB_IMAGE={registry}/web:{release}\n"
-    )
+    profiles = json.loads((root / "profiles.json").read_text())
+    for profile, entry in profiles.items():
+        suffix = "" if profile == "full" else "-" + profile
+        entry["images"] = {key: f"{registry}/{service}:{release}{suffix}" for key, service in (("API_IMAGE", "api"), ("WEB_IMAGE", "web"))}
+    (root / "profiles.json").write_text(json.dumps(profiles))
+    (root / "images.env").write_text("".join(f"{key}={value}\n" for key,value in profiles["full"]["images"].items()))
 elif release:
     if not re.fullmatch(r"[0-9a-f]{40}", release):
         raise SystemExit("Invalid installer release.")
+    profiles = {path.stem: json.loads(path.read_text()) for path in Path("dist/releases").glob("*.json")}
+    if set(profiles) != set(json.loads((root / "profiles.json").read_text())):
+        raise SystemExit("Build all module profiles before packaging a development installer.")
+    (root / "profiles.json").write_text(json.dumps(profiles))
     shutil.copyfile("dist/deploy/images.env", root / "images.env")
     metadata.write_text(metadata.read_text().replace(
         f'version = "{base}"', f'version = "{base}+{release[:12]}"', 1
@@ -129,19 +165,22 @@ PYINSTALLER
     done
     ;;
   publish)
+    profile=${BOD_PROFILE:-full}
+    suffix=""
+    if [[ "$profile" != full ]]; then suffix="-$profile"; fi
     : "${BOD_VERSION:?Set a release tag or commit SHA}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$BOD_VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid version' >&2; exit 1; }
     : "${BOD_REGISTRY:=ghcr.io/bodhq/bod}"
     for service in api web; do
-      image="$BOD_REGISTRY/$service:$BOD_VERSION"
-      docker tag "bod-ci-$service:verify" "$image"
+      image="$BOD_REGISTRY/$service:$BOD_VERSION$suffix"
+      docker tag "bod-ci-$service:$profile" "$image"
       docker push "$image"
     done
     ;;
   release)
     : "${BOD_VERSION:?Set a release tag}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-    gh release create "$BOD_VERSION" dist/bod-"$BOD_VERSION"-linux-*.tar.gz dist/bod-"$BOD_VERSION"-linux-*.sha256 dist/bod_school-*.whl dist/bod-installer.sha256 --draft --verify-tag --generate-notes
+    gh release create "$BOD_VERSION" dist/bod-"$BOD_VERSION"-*.tar.gz dist/bod-"$BOD_VERSION"-*.sha256 dist/bod_school-*.whl dist/bod-installer.sha256 --draft --verify-tag --generate-notes
     ;;
   mirror)
     : "${GITLAB_TOKEN:?Missing GitLab mirror token}"
@@ -158,5 +197,5 @@ PYINSTALLER
       ghcr.io/xu-cheng/texlive-full:20260701@sha256:11383430b9a3e48c0b79339f34d8092f942f897d91ab3749d4899d06731fea7f \
       scripts/docs
     ;;
-  *) echo 'Usage: scripts/ci {metadata|install|check|integration|production|package|installer|publish|release|mirror|docs}' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/ci {metadata|install|check|integration|production|production-all|package|package-all|installer|publish|publish-all|release|mirror|docs}' >&2; exit 2 ;;
 esac

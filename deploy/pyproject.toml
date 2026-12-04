@@ -25,4 +25,6 @@ only-include = []
 "compose.yml" = "bod_installer/compose.yml"
 "Caddyfile" = "bod_installer/Caddyfile"
 "images.env" = "bod_installer/images.env"
+"profiles.json" = "bod_installer/profiles.json"
+"../packages/modules/manifest.json" = "bod_installer/module-manifest.json"
 "../LICENSE" = "bod_installer/LICENSE"

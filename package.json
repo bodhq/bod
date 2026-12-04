@@ -21,7 +21,7 @@
     "gen:api": "pnpm api:openapi && pnpm gen:client",
     "web:dev": "pnpm --filter @bod/web dev",
     "gen:client": "openapi-ts --file packages/api-client/openapi-ts.config.ts",
-    "deploy:check": "uv run ruff check deploy tests/deploy && uv run ruff format --check deploy tests/deploy && uv run python -m unittest discover -s tests/deploy -v"
+    "deploy:check": "uv run ruff check deploy tests/deploy scripts/modules.py && uv run ruff format --check deploy tests/deploy scripts/modules.py && uv run python -m unittest discover -s tests/deploy -v"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",

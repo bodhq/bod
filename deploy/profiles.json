@@ -1,0 +1,51 @@
+{
+  "core": {
+    "modules": [],
+    "images": {
+      "API_IMAGE": "ghcr.io/bodhq/bod/api:v0.1.0-core",
+      "WEB_IMAGE": "ghcr.io/bodhq/bod/web:v0.1.0-core"
+    }
+  },
+  "school": {
+    "modules": [
+      "school"
+    ],
+    "images": {
+      "API_IMAGE": "ghcr.io/bodhq/bod/api:v0.1.0-school",
+      "WEB_IMAGE": "ghcr.io/bodhq/bod/web:v0.1.0-school"
+    }
+  },
+  "rooms": {
+    "modules": [
+      "school",
+      "rooms"
+    ],
+    "images": {
+      "API_IMAGE": "ghcr.io/bodhq/bod/api:v0.1.0-rooms",
+      "WEB_IMAGE": "ghcr.io/bodhq/bod/web:v0.1.0-rooms"
+    }
+  },
+  "timetable": {
+    "modules": [
+      "school",
+      "rooms",
+      "timetable"
+    ],
+    "images": {
+      "API_IMAGE": "ghcr.io/bodhq/bod/api:v0.1.0-timetable",
+      "WEB_IMAGE": "ghcr.io/bodhq/bod/web:v0.1.0-timetable"
+    }
+  },
+  "full": {
+    "modules": [
+      "school",
+      "rooms",
+      "timetable",
+      "classbook"
+    ],
+    "images": {
+      "API_IMAGE": "ghcr.io/bodhq/bod/api:v0.1.0",
+      "WEB_IMAGE": "ghcr.io/bodhq/bod/web:v0.1.0"
+    }
+  }
+}

@@ -17,6 +17,11 @@ class Bundle(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "scripts").mkdir()
+            (root / "packages/modules").mkdir(parents=True)
+            shutil.copyfile(
+                source / "packages/modules/manifest.json",
+                root / "packages/modules/manifest.json",
+            )
             (root / "deploy").mkdir()
             (root / "bin").mkdir()
             shutil.copy2(source / "scripts/ci", root / "scripts/ci")
