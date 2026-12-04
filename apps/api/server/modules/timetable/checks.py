@@ -11,6 +11,8 @@ from server.core.domain.repository import DomainRepository
 from server.core.domain.schemas import DomainRead
 from server.core.domain.services import instant, overlaps
 
+from .room_selection import room_type_matches
+
 IssueCode = Literal[
     "teacher_collision",
     "room_collision",
@@ -83,7 +85,7 @@ def lesson_issues(
         entry = entries[row["timetable_entry_id"]]
         assignment = assignments[entry["teaching_assignment_id"]]
         required_type = assignment["required_room_type_code"]
-        context = dict(
+        context: dict[str, Any] = dict(
             entry_ids=[entry["id"]],
             teaching_assignment_ids=[assignment["id"]],
             cycle_week_id=entry["cycle_week_id"],
@@ -109,8 +111,7 @@ def lesson_issues(
                     "Místnost nemá kapacitu.",
                 ),
                 (
-                    required_type is not None
-                    and room["room_type_code"] != required_type,
+                    not room_type_matches(assignment, room),
                     "room_type",
                     "Nesprávný typ místnosti.",
                 ),
@@ -156,7 +157,7 @@ def lesson_issues(
             if other["starts_at"] >= row["ends_at"]:
                 break
             shared_students = len(row["students"] & other["students"])
-            pair_context = context | dict(
+            pair_context: dict[str, Any] = context | dict(
                 entry_ids=sorted([entry["id"], other["timetable_entry_id"]], key=str),
                 teaching_assignment_ids=sorted(
                     {

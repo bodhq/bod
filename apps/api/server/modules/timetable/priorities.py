@@ -8,6 +8,8 @@ from server.core.domain.repository import DomainRepository
 from server.core.domain.schemas import DomainRead
 from server.modules.school.repository import RosterSnapshot, active_on
 
+from .room_selection import roster_boundaries, suitable_rooms
+
 
 class PlanningPriority(DomainRead):
     teaching_assignment_id: UUID
@@ -38,12 +40,7 @@ def planning_priorities(
     }
     roster = RosterSnapshot(repo)
     enrollments = repo.rows("class_enrollments")
-    boundaries = {start} | {
-        day
-        for row in [*enrollments, *repo.rows("teaching_group_memberships")]
-        for day in (row["valid_from"], row["valid_to"])
-        if day is not None and start <= day < end
-    }
+    boundaries = roster_boundaries(repo, start, end)
     if start < end:
         boundaries.add(end - timedelta(days=1))
     group_info: dict[Any, tuple[int | None, int]] = {}
@@ -70,15 +67,7 @@ def planning_priorities(
                 max_size,
             )
         grade, size = group_info[group["id"]]
-        count = sum(
-            1
-            for room in rooms
-            if room["capacity"] >= size
-            and (
-                assignment["required_room_type_code"] is None
-                or room["room_type_code"] == assignment["required_room_type_code"]
-            )
-        )
+        count = len(suitable_rooms(assignment, rooms, size))
         sync = assignment["id"] in synchronized
         vocational = subjects[assignment["subject_id"]]["is_vocational"]
         reasons = [

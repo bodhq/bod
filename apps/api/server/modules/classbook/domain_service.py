@@ -11,7 +11,7 @@ from server.core.domain.services import (
     require,
 )
 from server.core.users.models import utcnow
-from server.modules.school.repository import active_on, group_students
+from server.modules.school.repository import group_students
 from server.modules.timetable.repository import SCHOOL_ZONE, resolved_lessons
 
 from .models import (
@@ -499,74 +499,93 @@ class ClassbookDomainService(DomainService):
         decision: str,
         note: str | None,
     ) -> Any:
-        def action(fresh: AccessContext) -> Any:
+        return self.decide_many(actor, request_id, [record_id], decision, note)[0]
+
+    def decide_many(
+        self,
+        actor: AccessContext,
+        request_id: Any,
+        record_ids: list[Any],
+        decision: str,
+        note: str | None,
+    ) -> list[Any]:
+        from .repository import ClassbookRepository
+        from .resources import RESOURCES
+
+        require(
+            1 <= len(record_ids) <= 100 and len(record_ids) == len(set(record_ids)),
+            "Dávka musí obsahovat 1–100 unikátních absencí.",
+        )
+        require(decision in {"approved", "rejected"}, "Neplatné rozhodnutí.")
+
+        def action(fresh: AccessContext) -> list[Any]:
             request_data = self.repo.one("absence_excuse_requests", id=request_id)
-            record_data = self.repo.one("attendance_records", id=record_id)
+            records = [
+                self.repo.one("attendance_records", id=record_id)
+                for record_id in record_ids
+            ]
+            # Acquire the complete lock set in the same order as single decisions.
+            # This also serializes decisions with withdrawal and attendance edits.
             self.repo.lock_records(
                 "student:" + str(request_data["student_id"]),
-                "entry:" + str(record_data["classbook_entry_id"]),
+                *("entry:" + str(record["classbook_entry_id"]) for record in records),
             )
             request = self.repo.entity(AbsenceExcuseRequests, {"id": request_id})
             require(request.status == "open", "Žádost už je uzavřená.")
-            item = self.repo.entity(
-                AbsenceExcuseItems,
-                {"request_id": request_id, "attendance_record_id": record_id},
-            )
-            conflict(item.decision != "pending", "Položka už má rozhodnutí.")
-            record = self.repo.entity(AttendanceRecords, {"id": record_id})
-            lesson = self.repo.one("classbook_entries", id=record.classbook_entry_id)
-            group = self.repo.one("teaching_groups", id=lesson["group_id"])
-            day = instant(lesson["starts_at"]).astimezone(SCHOOL_ZONE).date()
-            classes = {
-                c["id"]
-                for c in self.repo.rows("classes", class_teacher_id=fresh.user.id)
-                if c["school_year_id"] == group["school_year_id"]
-            }
-            allowed = any(
-                e["class_id"] in classes and active_on(e, day)
-                for e in self.repo.rows(
-                    "class_enrollments", student_id=record.student_id
+            repo = ClassbookRepository(self.repo.db)
+            pending = []
+            # Validate the entire batch before changing any item.
+            for record_id in record_ids:
+                item = self.repo.entity(
+                    AbsenceExcuseItems,
+                    {"request_id": request_id, "attendance_record_id": record_id},
                 )
-            )
-            authorize(
-                "classbook.manage" in fresh.permissions
-                or (fresh.school_role_code == "teacher" and allowed),
-                "Absenci může omluvit třídní učitel žáka.",
-            )
-            require(
-                record.student_id == request.student_id and record.status != "present",
-                "Absence nepatří žádosti.",
-            )
+                conflict(item.decision != "pending", "Položka už má rozhodnutí.")
+                record = self.repo.entity(AttendanceRecords, {"id": record_id})
+                authorize(
+                    repo.can_decide(fresh, record_id),
+                    "Absenci může omluvit třídní učitel žáka.",
+                )
+                require(
+                    record.student_id == request.student_id
+                    and record.status != "present",
+                    "Absence nepatří žádosti.",
+                )
+                if decision == "approved":
+                    conflict(
+                        record.is_excused, "Absence už byla omluvena jiným rozhodnutím."
+                    )
+                pending.append((item, record))
+
             old_request = request.model_dump()
-            old_record = record.model_dump()
-            old_item = item.model_dump()
-            item.decision, item.decision_note = decision, note
-            item.decided_by, item.decided_at = fresh.user.id, utcnow()
-            if decision == "approved":
-                conflict(
-                    record.is_excused, "Absence už byla omluvena jiným rozhodnutím."
-                )
-                record.is_excused, record.excuse_reason = True, request.reason
-                record.excused_by, record.excused_at = fresh.user.id, utcnow()
-                record.updated_at = utcnow()
+            for item, record in pending:
+                old_item, old_record = item.model_dump(), record.model_dump()
+                item.decision, item.decision_note = decision, note
+                item.decided_by, item.decided_at = fresh.user.id, utcnow()
+                if decision == "approved":
+                    record.is_excused, record.excuse_reason = True, request.reason
+                    record.excused_by, record.excused_at = fresh.user.id, utcnow()
+                    record.updated_at = utcnow()
+                for name, entity, before in (
+                    ("absence_excuse_items", item, old_item),
+                    ("attendance_records", record, old_record),
+                ):
+                    service = ClassbookDomainService(
+                        self.repo.db, next(r for r in RESOURCES if r.name == name)
+                    )
+                    service.audit(fresh, entity, "updated", before)
             self.repo.flush()
             items = self.repo.rows("absence_excuse_items", request_id=request_id)
             if all(i["decision"] != "pending" for i in items):
                 request.status, request.closed_at = "closed", utcnow()
                 request.updated_at = utcnow()
-            from .resources import RESOURCES
-
-            for name, entity, before in (
-                ("absence_excuse_items", item, old_item),
-                ("attendance_records", record, old_record),
-                ("absence_excuse_requests", request, old_request),
-            ):
-                service = ClassbookDomainService(
-                    self.repo.db, next(r for r in RESOURCES if r.name == name)
-                )
-                service.audit(fresh, entity, "updated", before)
+            service = ClassbookDomainService(
+                self.repo.db,
+                next(r for r in RESOURCES if r.name == "absence_excuse_requests"),
+            )
+            service.audit(fresh, request, "updated", old_request)
             self.repo.flush()
-            return item
+            return [item for item, _ in pending]
 
         return self.transaction(actor, "attendance.excuse", action)
 

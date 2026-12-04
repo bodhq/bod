@@ -131,6 +131,47 @@ nedostanou. Správce účtů je může přiřadit vlastní provozní roli přes 
 API rolí. Výchozí administrátor zůstává účtem pro správu účtů a oprávnění.
 Měnící požadavky používají dosavadní ochranu Origin / `X-Requested-With: bod`.
 
+## Skupiny z filtrovaných žáků
+
+`GET /api/v1/school/teaching-groups/{id}/candidates` přijímá povinné `on_date`
+a filtry `q`, `class_id`, `study_field_id`, `specialization_id`, `gender`
+(`female`, `male`, `other`) a `exclude_members`. Kandidát obsahuje také `gender`;
+nezadané pohlaví se vrací jako `null`. Filtry se kombinují před stránkováním
+pomocí `offset` a `limit`. Hledání jména ignoruje velikost písmen a diakritiku.
+Samostatná skupina vybírá napříč třídami svého školního roku; skupina v dělení
+jen ze zdrojové třídy. Výběr zahrnuje aktivní účty s platným zařazením k datu.
+
+`POST /api/v1/school/teaching-groups/from-filter` vytvoří explicitní skupinu
+a její členství najednou. Tělo obsahuje `group` ve formátu běžného založení
+skupiny, `filters` se stejnými filtry jako náhled a volitelné `valid_to`:
+
+```json
+{
+  "group": {
+    "school_year_id": "ddf14a2a-a29e-4424-af65-f486af36f680",
+    "name": "Dívky napříč třídami",
+    "membership_mode": "explicit"
+  },
+  "filters": { "on_date": "2026-10-01", "gender": "female" }
+}
+```
+
+`POST /api/v1/school/teaching-groups/{id}/memberships/from-filter` naplní
+existující explicitní skupinu. Přijímá `filters` a volitelné `valid_to`.
+Obě operace zpracují celý výběr; stránkovací parametry v těle nejsou povolené.
+Vrací `group`, nově vytvořená `memberships` a `skipped_student_ids` pro žáky,
+kteří už jsou k `on_date` členy. Existující členství se neprodlužují ani nemění.
+Při `exclude_members=true` nejsou stávající členové součástí výběru ani seznamu
+přeskočených. Prázdný výběr při naplnění nic nezmění; založení nové skupiny
+z prázdného výběru vrátí 422.
+
+Členství má původ `manual`, začíná na `filters.on_date` a končí na `valid_to`
+(výlučně), jinak koncem školního roku. U dělení se výchozí konec omezí také
+koncem zařazení do zdrojové třídy. Filtry jsou jednorázový výběr, pozdější změny
+údajů žáka členství automaticky neupravují. Obě operace vyžadují `school.manage`
+a ověřují role žáků, intervaly, překryvy a publikované rozvrhy. Zápis skupiny,
+všech členství a auditu probíhá v jedné transakci; konflikt vrátí celou dávku zpět.
+
 ## Vlastní týdenní cyklus
 
 `teaching_cycle_weeks` pojmenovává typy týdnů. Jejich `position` je pořadí
@@ -223,19 +264,41 @@ Používají izolované databázové fixtures ze společné backendové sady.
 
 ## Dokončené postupy třídnice a suplování
 
+- `GET /admin/user-directory` vyžaduje `users.manage` a vrací `{items, total}`.
+  Přijímá `offset`, `limit` (1–100), `search`, `active` a `role`; `role=none`
+  vybírá účty bez přiřazené role. Hledání ignoruje velikost písmen i českou
+  diakritiku v username, zobrazovaném jménu, jménu, příjmení a e-mailu.
+  Všechna hledaná slova musí odpovídat některému z těchto údajů. Filtry se
+  aplikují před stránkováním a `total` je počet po filtrech.
 - `GET /classbook/lessons/{id}` vrací zápis, historický seznam účastníků,
   jejich jména a docházku. Učitel čte vlastní hodinu, správce všechny. Žák a
   propojený rodič vidí jen podepsanou hodinu a své účastníky. Pole `note` je
   interní: veřejné přehledy je vracejí jako `null`.
+  `my-lessons` i detail vlastní hodiny jsou dostupné také učiteli s pouhým
+  `attendance.mark`, včetně vlastních návrhů. Tento přístup vrací `note` hodiny
+  i docházky jako `null`; interní poznámky vyžadují `classbook.read` učitele
+  nebo `classbook.manage`. Ostatní oprávnění a rozsah hodin se nerozšiřují.
 - `PUT /classbook/lessons/{id}/attendance` přijímá `records` (1–500 položek)
   a uloží celou dávku atomicky. Duplicitní žáci a žáci mimo seznam se odmítnou.
   Celá absence má délku hodiny; vynechané `missed_minutes` ji automaticky doplní.
 - `DELETE /classbook/lessons/{id}` odstraní vlastní prázdný návrh i s odvozenými
   účastníky. Zápis s docházkou a podepsanou výuku nelze smazat.
 - `GET /classbook/excuse-inbox` stránkuje otevřené žádosti s položkami čekajícími
-  na rozhodnutí přihlášeného třídního učitele. `GET /classbook/excuse-requests/{id}`
+  na rozhodnutí přihlášeného třídního učitele. Vyžaduje `attendance.excuse`.
+  Každá žádost obsahuje také `student_name`, `pending_count`, `starts_at` a
+  `ends_at`. Počet i nejčasnější začátek a nejpozdější konec zahrnují výhradně
+  čekající položky, které smí přihlášený uživatel rozhodnout.
+  `GET /classbook/excuse-requests/{id}`
   vrací oprávněnému žadateli nebo učiteli detail položek, absencí a rozhodnutí.
   Učitel v detailu vidí pouze položky, ke kterým má vztah třídního učitele.
+- `POST /classbook/excuse-requests/{id}/decide` vyžaduje `attendance.excuse`.
+  Přijímá `record_ids` (1–100 unikátních ID docházky), `decision` (`approved`
+  nebo `rejected`) a volitelnou `note`. Všechny položky musí patřit otevřené
+  žádosti, čekat na rozhodnutí a spadat do rozsahu přihlášeného uživatele.
+  Rozhodnutí, změny docházky, uzavření žádosti i audit se uloží atomicky;
+  chyba jediné položky vrátí celou dávku zpět. Odpověď je pole rozhodnutých
+  položek. Endpoint `/excuse-requests/{id}/items/{record_id}/decide` pro jednu
+  položku zůstává dostupný a používá stejnou transakční logiku.
 - `GET /classbook/my-children` vrací identifikátory a jména propojených dětí.
 - `my-lessons` a `my-attendance` podporují `date_from`, výlučný `date_to`,
   `offset` a `limit`. Docházka žáka se zveřejní až s podpisem hodiny.
@@ -418,3 +481,35 @@ Regresní scénáře jsou v `tests/api/domain/test_timetable_audit.py` a
 zdrojových tříd, tvrdá i měkká pravidla, intervalová úplnost dělení, filtrování
 před stránkováním, atomické suplování, oprávnění, neměnnost diagnostiky a
 opakovaná migrace starého schématu na PostgreSQL. Frontend se nemění.
+
+## Typy učeben při plánování rozvrhu
+
+Požadavek na typ učebny se zadává přes `required_room_type_code` u zadání
+výuky (`teaching-assignments`). Kód odkazuje na katalog `/rooms/room-types`;
+`null` dovoluje libovolný typ. Při POST i PATCH položky rozvrhu backend odmítne
+přiřazenou učebnu jiného typu (HTTP 422). Rozpracovaný návrh může mít učebnu
+nevyplněnou, ale s požadovaným typem jej nelze publikovat. Publikování,
+diagnostika a kontrola skutečné výuky po suplování používají stejné pravidlo.
+
+`GET /api/v1/timetable/timetable-versions/{version_id}/teaching-assignments/{assignment_id}/suitable-rooms`
+vrací aktivní učebny odpovídající požadovanému typu a kapacitě. Kapacita musí
+stačit pro nejvyšší počet žáků ve skupině během celé platnosti varianty,
+včetně budoucích změn členství; varianta bez dat používá školní rok. Zadání
+musí patřit do plánu varianty. Endpoint vyžaduje `timetable.edit`, řadí podle
+kódu a ID a stránkuje až po filtrování (`offset`, `limit`, nejvýše 100).
+Prázdný seznam znamená, že vhodná učebna není k dispozici; nedochází k náhradě
+jiným typem. Stejný výběr používá `planning-priorities` pro počet vhodných učeben.
+
+Výběr je podklad pro plánování a budoucí generátor, sám rozvrh negeneruje.
+Obsazenost a nedostupnost v konkrétním termínu musí plánovač ověřit zvlášť;
+existující kontroly kolizí a publikování zůstávají platné. Databázová migrace
+není nutná, používají se existující typy a požadavky zadání.
+
+## Volitelné pohlaví v profilu
+
+API uživatelů podporuje volitelné `gender`: `female`, `male`, `other` nebo
+`null`. Stávající klienti jej mohou při vytváření i úpravách vynechat; nový
+účet pak má `null`, PATCH zachová dosavadní hodnotu. Explicitní `null` údaj
+vymaže. Migrace `20261204_12_student_gender` doplní nullable sloupec a CHECK
+constraint; existující účty a přihlašování zůstanou zachované. Tyto změny
+nevyžadují úpravy frontendu, výběr vhodných učeben je samostatný endpoint API.

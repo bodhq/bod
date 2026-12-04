@@ -72,6 +72,7 @@ class ProfileFields(InputModel):
     display_name: ProfileName | None = Field(
         default=None, description="Zobrazované jméno."
     )
+    gender: Literal["female", "male", "other"] | None = None
     email: Annotated[EmailStr, Field(max_length=254)] | None = None
     phone: PhoneNumber | None = Field(default=None, examples=["+420 123 456 789"])
 
@@ -142,12 +143,18 @@ class UserRead(BaseModel):
     first_name: str | None
     last_name: str | None
     display_name: str | None
+    gender: Literal["female", "male", "other"] | None = None
     email: str | None
     phone: str | None
     avatar_url: str | None = None
     created_at: datetime
     updated_at: datetime
     roles: list[str] = Field(default_factory=list)
+
+
+class UserDirectoryRead(BaseModel):
+    items: list[UserRead]
+    total: int
 
 
 class MeRead(UserRead):

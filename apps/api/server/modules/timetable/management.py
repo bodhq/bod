@@ -4,7 +4,7 @@ from collections import Counter
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 
 from server.core.access.repository import AccessError
@@ -18,6 +18,7 @@ from server.core.domain.router import ERROR_RESPONSES
 from server.core.domain.schemas import DomainRead
 from server.core.domain.services import require
 from server.core.exceptions import ErrorCode
+from server.modules.rooms.schemas import RoomsRead
 
 from .checks import (
     TimetableIssue,
@@ -33,6 +34,7 @@ from .preferences import (
 from .priorities import PlanningPriority, planning_priorities
 from .repository import assignment_workloads, referenced_rows, resolved_lessons
 from .resources import RESOURCES
+from .room_selection import assignment_rooms, room_type_matches
 from .schemas import (
     TeachingCycleWeeksRead,
     TeachingPlansRead,
@@ -124,6 +126,33 @@ def priorities(
     current.access.require(actor, "timetable.edit")
     version = current.repo.one("timetable_versions", id=version_id)
     return planning_priorities(current.repo, version)
+
+
+@router.get(
+    "/{version_id}/teaching-assignments/{assignment_id}/suitable-rooms",
+    response_model=list[RoomsRead],
+)
+def rooms_for_assignment(
+    version_id: UUID,
+    assignment_id: UUID,
+    actor: CurrentContextDep,
+    session: SessionDep,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=100),
+) -> object:
+    """Aktivní učebny podle typu a maximální velikosti skupiny v platnosti verze.
+
+    Výsledek neověřuje obsazenost ani nedostupnost v konkrétním termínu.
+    """
+    current = version_service(session)
+    current.access.require(actor, "timetable.edit")
+    version = current.repo.one("timetable_versions", id=version_id)
+    assignment = current.repo.one("teaching_assignments", id=assignment_id)
+    require(
+        assignment["teaching_plan_id"] == version["teaching_plan_id"],
+        "Zadání patří do jiného plánu.",
+    )
+    return assignment_rooms(current.repo, version, assignment)[offset : offset + limit]
 
 
 @router.get("/{version_id}/overview", response_model=VersionOverview)
@@ -324,7 +353,7 @@ def diagnostics(
         if block["cycle_week_id"] not in {w["id"] for w in weeks}:
             continue
         members = repo.rows("teaching_block_members", block_id=block["id"])
-        block_context = dict(
+        block_context: dict[str, Any] = dict(
             block_id=block["id"],
             cycle_week_id=block["cycle_week_id"],
             teaching_assignment_ids=sorted(
@@ -361,7 +390,9 @@ def diagnostics(
     valid_entries = True
     for entry in entries:
         try:
-            current.validate_entry(entry, check_room_active=False)
+            current.validate_entry(
+                entry, check_room_active=False, check_room_type=False
+            )
         except AccessError as error:
             valid_entries = False
             issues.append(
@@ -426,7 +457,7 @@ def diagnostics(
             continue
         assignment = assignment_by_id.get(entry["teaching_assignment_id"], {})
         required_type = assignment.get("required_room_type_code")
-        context = dict(
+        context: dict[str, Any] = dict(
             entry_ids=[entry["id"]],
             teaching_assignment_ids=[entry["teaching_assignment_id"]],
             cycle_week_id=entry["cycle_week_id"],
@@ -451,7 +482,7 @@ def diagnostics(
                         **context,
                     )
                 )
-            if required_type is not None and room["room_type_code"] != required_type:
+            if assignment and not room_type_matches(assignment, room):
                 issues.append(
                     TimetableIssue(
                         code="room_type",

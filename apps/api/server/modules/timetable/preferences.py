@@ -131,7 +131,7 @@ def assignment_structure_issues(
                 runs.append([])
             runs[-1].append(entry)
         for run in runs:
-            context = dict(
+            context: dict[str, Any] = dict(
                 entry_ids=[r["id"] for r in run],
                 teaching_assignment_ids=[assignment_id],
                 cycle_week_id=week_id,
@@ -249,7 +249,7 @@ def preference_issues(
                         daily[("student", student, day)].append(row)
             for (kind, identity, _day), rows in daily.items():
                 rows.sort(key=lambda r: r["starts_at"])
-                context = (
+                context: dict[str, Any] = (
                     {"teacher_id": identity}
                     if kind == "teacher"
                     else {"student_ids": [identity]}

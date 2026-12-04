@@ -14,6 +14,10 @@ class User(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "users"
     __table_args__ = (
         CheckConstraint(
+            "gender IS NULL OR gender IN ('female', 'male', 'other')",
+            name="ck_users_gender",
+        ),
+        CheckConstraint(
             "username = lower(btrim(username)) AND length(username) BETWEEN 3 AND 64"
         ),
     )
@@ -25,6 +29,7 @@ class User(SQLModel, table=True):
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     display_name: str | None = Field(default=None, max_length=100)
+    gender: str | None = Field(default=None, max_length=16)
     email: str | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=32)
     # Relativní URL autorizovaného API; samotný obrázek je na disku školy.

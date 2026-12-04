@@ -5,7 +5,7 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "lint": "biome check --error-on-warnings .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --coverage --passWithNoTests",
     "start": "next start"
   },

@@ -86,6 +86,7 @@ def engine(tmp_path, monkeypatch, request):
         pytest.skip("Set TEST_POSTGRES_URL to an isolated PostgreSQL test server.")
     schema = "bod_api_test_" + uuid4().hex
     control = None
+    release_listener = None
     if postgres_url:
         control = create_engine(postgres_url, connect_args={"connect_timeout": 5})
         with control.begin() as connection:
@@ -145,7 +146,8 @@ def engine(tmp_path, monkeypatch, request):
                 lock.release()
 
         monkeypatch.setattr(AccessRepository, "lock_management", lock_management)
-        event.listen(Session, "after_transaction_end", release)
+        release_listener = release
+        event.listen(Session, "after_transaction_end", release_listener)
         event.listen(Session, "before_flush", normalize_utc)
         SQLModel.metadata.create_all(current)
     models = list(SQLModel._sa_registry.mappers)
@@ -166,8 +168,8 @@ def engine(tmp_path, monkeypatch, request):
         for mapper in models:
             event.remove(mapper.class_, "load", restore_utc)
             event.remove(mapper.class_, "refresh", restore_utc)
-        if not postgres_url:
-            event.remove(Session, "after_transaction_end", release)
+        if release_listener is not None:
+            event.remove(Session, "after_transaction_end", release_listener)
             event.remove(Session, "before_flush", normalize_utc)
         if not control:
             current.dispose()
