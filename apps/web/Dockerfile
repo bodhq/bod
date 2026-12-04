@@ -25,7 +25,6 @@ COPY apps/web apps/web/
 COPY packages/api-client packages/api-client/
 COPY packages/config-typescript packages/config-typescript/
 COPY apps/api/schema/openapi.json apps/api/schema/
-COPY openapi-ts.config.ts ./
 RUN pnpm gen:client
 RUN pnpm --filter @bod/web build
 

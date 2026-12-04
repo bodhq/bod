@@ -8,7 +8,7 @@ const { default: AxeBuilder } = require("@axe-core/playwright");
 async function main() {
   const [fixturePath, output] = process.argv.slice(2);
   if (!fixturePath || !output)
-    throw new Error("Usage: node tests/e2e/mobile-workflows.cjs access.json output-directory");
+    throw new Error("Usage: node tests/e2e/scenarios/mobile-workflows.cjs access.json output-directory");
   const fixture = JSON.parse(await fs.readFile(fixturePath, "utf8"));
   assert(
     fixture.project.startsWith("bod-preview-") && new URL(fixture.origin).hostname === "127.0.0.1",

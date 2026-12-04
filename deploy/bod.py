@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""School operations over Docker Compose. Python 3.12+, no extra packages."""
+"""Instalace a správa bod na školním Linux serveru s Docker Compose."""
 
 import argparse
 import contextlib
@@ -17,6 +17,39 @@ from pathlib import Path
 
 APP = ("caddy", "web", "api")
 BACKUP = ("config.env", "images.env", "database.dump", "media.tar.gz")
+ASSETS = ("compose.yml", "Caddyfile", "images.env")
+
+
+def doctor(root):
+    """Check prerequisites without starting or changing school services."""
+    if shutil.which("docker") is None:
+        raise ValueError("Chybí Docker Engine. Nainstaluj jej včetně Compose pluginu.")
+    for command in (("compose", "version"), ("info", "--format", "{{.ServerVersion}}")):
+        subprocess.run(
+            ["docker", *command], check=True, capture_output=True, timeout=30
+        )
+    disk = root.resolve()
+    while not disk.exists():
+        disk = disk.parent
+    if shutil.disk_usage(disk).free < 3 * 1024**3:
+        raise ValueError(
+            "Na instalačním disku jsou potřeba alespoň 3 GiB volného místa."
+        )
+    print("Docker, Compose a volné místo jsou v pořádku.")
+
+
+def prepare(root, bundle):
+    """Seed a new installation; never replace an existing school's configuration."""
+    for name in ASSETS:
+        if not (bundle / name).is_file():
+            raise ValueError(f"V instalačním balíčku chybí {name}.")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for name in ASSETS:
+        target = root / name
+        if not target.exists():
+            with target.open("xb") as output:
+                os.chmod(target, 0o600)
+                output.write((bundle / name).read_bytes())
 
 
 def read_env(path):
@@ -97,7 +130,7 @@ class School:
             timeout=300,
         )
 
-    def install(self, domain, proxy, offline=False):
+    def install(self, domain, proxy, offline=False, archive=None):
         self.require_space()
         if (self.root / "installation.json").exists():
             raise ValueError("Starší offline instalace vyžaduje samostatný převod.")
@@ -136,7 +169,7 @@ class School:
                 },
             )
         if offline:
-            self.load_images(self.root / "images.tar")
+            self.load_images(archive or self.root / "images.tar")
         else:
             self.compose("pull", "--policy", "missing")
         self.compose(
@@ -342,41 +375,76 @@ class School:
         except subprocess.CalledProcessError:
             raise ValueError(
                 f"Aktualizace selhala. Nové obrazy zůstávají zvolené; záloha: {folder}. "
-                f"Pro obnovu spusť: python3 {self.root / 'bod.py'} --root {self.root} "
-                f"restore {folder}"
+                "Spusť příkaz restore nad touto instalací a uvedenou zálohou."
             ) from None
 
 
-def main():
+def main(argv=None, *, default_root=None):
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=default_root or Path(__file__).resolve().parent,
+        help="Trvalý adresář instalace, konfigurace a záloh",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     installer = commands.add_parser("install")
     installer.add_argument("--domain")
     installer.add_argument("--proxy", action="store_true")
     installer.add_argument("--offline", action="store_true")
+    installer.add_argument(
+        "--bundle", type=Path, help="Adresář rozbaleného offline vydání"
+    )
+    commands.add_parser("doctor", help="Ověření Dockeru, Compose a volného místa")
     commands.add_parser("status")
     commands.add_parser("backup").add_argument("destination", type=Path)
     updater = commands.add_parser("update")
-    updater.add_argument("images", type=Path)
+    updater.add_argument(
+        "images",
+        type=Path,
+        nargs="?",
+        default=Path(__file__).resolve().parent / "images.env",
+        help="Nový balíček nebo images.env; výchozí je vydání nainstalovaného správce",
+    )
     updater.add_argument("--offline", action="store_true")
     restorer = commands.add_parser("restore")
     restorer.add_argument("source", type=Path)
     restorer.add_argument("--yes", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     school = School(args.root)
     try:
-        if args.command == "status":
+        if args.command not in {"install", "doctor"} and not school.config.is_file():
+            raise ValueError(
+                "V tomto adresáři není instalace bod. Ověř --root, nebo spusť install."
+            )
+        if args.command == "doctor":
+            doctor(school.root)
+        elif args.command == "status":
             school.compose("ps")
         else:
+            if args.command == "install":
+                doctor(school.root)
+                bundle = (args.bundle or Path(__file__).resolve().parent).resolve()
+                school.root.mkdir(parents=True, exist_ok=True, mode=0o700)
             with school.lock():
                 if args.command == "install":
-                    school.install(args.domain, args.proxy, args.offline)
+                    prepare(school.root, bundle)
+                    school.install(
+                        args.domain,
+                        args.proxy,
+                        args.offline,
+                        archive=bundle / "images.tar" if args.bundle else None,
+                    )
                 elif args.command == "backup":
                     school.backup(args.destination)
                 elif args.command == "update":
-                    school.update(args.images, args.offline)
+                    images = (
+                        args.images / "images.env"
+                        if args.images.is_dir()
+                        else args.images
+                    )
+                    school.update(images, args.offline)
                 elif args.command == "restore":
                     if (
                         not args.yes
@@ -407,6 +475,12 @@ def main():
             file=sys.stderr,
         )
         return 1
+
+
+def cli():
+    """Installed command keeps mutable school files outside the Python package."""
+    root = Path(os.environ.get("BOD_ROOT", Path.home() / ".local/share/bod"))
+    return main(default_root=root)
 
 
 if __name__ == "__main__":

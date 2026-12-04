@@ -89,6 +89,14 @@ case "${1:-check}" in
     (cd dist && sha256sum "$archive" > "$archive.sha256")
     uv run --frozen python tests/deploy/smoke.py --bundle dist/deploy
     ;;
+  installer)
+    if [[ "${BOD_VERSION:-}" == v* ]]; then
+      version=$(python3 -c 'import tomllib; print(tomllib.load(open("deploy/pyproject.toml", "rb"))["project"]["version"])')
+      [[ "$BOD_VERSION" == "v$version" ]] || { echo 'Installer version must match the release tag.' >&2; exit 1; }
+    fi
+    uv build --wheel --no-sources deploy --out-dir dist
+    (cd dist && sha256sum bod_school-*.whl > bod-installer.sha256)
+    ;;
   publish)
     : "${BOD_VERSION:?Set a release tag or commit SHA}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$BOD_VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid version' >&2; exit 1; }
@@ -102,7 +110,7 @@ case "${1:-check}" in
   release)
     : "${BOD_VERSION:?Set a release tag}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-    gh release create "$BOD_VERSION" dist/bod-"$BOD_VERSION"-linux-*.tar.gz dist/bod-"$BOD_VERSION"-linux-*.sha256 --draft --verify-tag --generate-notes
+    gh release create "$BOD_VERSION" dist/bod-"$BOD_VERSION"-linux-*.tar.gz dist/bod-"$BOD_VERSION"-linux-*.sha256 dist/bod_school-*.whl dist/bod-installer.sha256 --draft --verify-tag --generate-notes
     ;;
   mirror)
     : "${GITLAB_TOKEN:?Missing GitLab mirror token}"
@@ -119,5 +127,5 @@ case "${1:-check}" in
       ghcr.io/xu-cheng/texlive-full:20260701@sha256:11383430b9a3e48c0b79339f34d8092f942f897d91ab3749d4899d06731fea7f \
       scripts/docs
     ;;
-  *) echo 'Usage: scripts/ci {metadata|install|check|integration|production|package|publish|release|mirror|docs}' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/ci {metadata|install|check|integration|production|package|installer|publish|release|mirror|docs}' >&2; exit 2 ;;
 esac

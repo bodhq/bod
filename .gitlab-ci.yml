@@ -60,7 +60,8 @@ package:
   script:
     - scripts/ci production
     - BOD_VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHA}" scripts/ci package
+    - BOD_VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHA}" scripts/ci installer
   artifacts:
     name: deployment-$CI_COMMIT_SHA
-    paths: [dist/bod-*.tar.gz, dist/bod-*.sha256]
+    paths: [dist/bod-*.tar.gz, dist/bod-*.sha256, dist/bod_school-*.whl]
     expire_in: 1 day

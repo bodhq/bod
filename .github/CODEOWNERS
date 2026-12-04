@@ -10,3 +10,9 @@
 /.github/       @ejaprrr
 /deploy/         @ejaprrr
 /packages/      @ejaprrr
+/scripts/       @ejaprrr
+/tests/web/     @ejaprrr
+/tests/e2e/     @ejaprrr
+/tests/deploy/  @ejaprrr
+/tests/api/     @zorkonator
+/docs/          @ejaprrr @zorkonator

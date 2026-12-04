@@ -7,7 +7,7 @@ const { chromium, expect } = require("@playwright/test");
 async function main() {
   const [fixtureFile, outputDirectory] = process.argv.slice(2);
   if (!fixtureFile || !outputDirectory)
-    throw new Error("Usage: node tests/e2e/audit-school.cjs access.json output-directory");
+    throw new Error("Usage: node tests/e2e/scenarios/school-workflows.cjs access.json output-directory");
   const fixture = JSON.parse(await fs.readFile(fixtureFile, "utf8"));
   await fs.mkdir(outputDirectory, { recursive: true });
   const browser = await chromium.launch();

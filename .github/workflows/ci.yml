@@ -61,6 +61,8 @@ jobs:
       - run: scripts/ci production
       - run: scripts/ci package
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+      - run: scripts/ci installer
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch'
         with:
@@ -68,6 +70,7 @@ jobs:
           path: |
             dist/bod-*.tar.gz
             dist/bod-*.sha256
+            dist/bod_school-*.whl
           if-no-files-found: error
           compression-level: 0
           retention-days: 1

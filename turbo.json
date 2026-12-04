@@ -1,6 +1,11 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": [".env", ".env.*", "apps/api/schema/openapi.json", "openapi-ts.config.ts"],
+  "globalDependencies": [
+    ".env",
+    ".env.*",
+    "apps/api/schema/openapi.json",
+    "packages/api-client/openapi-ts.config.ts"
+  ],
   "tasks": {
     "dev": {
       "cache": false,
@@ -29,7 +34,6 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/tests/api/**",
-        "$TURBO_ROOT$/pytest.ini",
         "$TURBO_ROOT$/pyproject.toml",
         "$TURBO_ROOT$/uv.lock",
         "!$TURBO_ROOT$/tests/api/**/__pycache__/**"
