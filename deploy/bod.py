@@ -4,10 +4,12 @@
 import argparse
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -17,7 +19,80 @@ from pathlib import Path
 
 APP = ("caddy", "web", "api")
 BACKUP = ("config.env", "images.env", "database.dump", "media.tar.gz")
-ASSETS = ("compose.yml", "Caddyfile", "images.env")
+TEMPLATES = ("compose.yml", "Caddyfile")
+ASSETS = (*TEMPLATES, "images.env")
+
+
+def runtime_files(folder):
+    paths = [folder / name for name in TEMPLATES]
+    if not any(path.exists() for path in paths):
+        return []  # Older image-only updates and backups.
+    if any(
+        path.is_symlink() or not path.is_file() or not path.stat().st_size
+        for path in paths
+    ):
+        raise ValueError("Vydání musí obsahovat platné compose.yml i Caddyfile.")
+    return paths
+
+
+def write_file(path, data):
+    temporary = path.with_suffix(path.suffix + ".partial")
+    with temporary.open("wb") as output:
+        os.chmod(temporary, 0o600)
+        output.write(data)
+    temporary.replace(path)
+
+
+def checksum(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def school_domain(value):
+    domain = value.strip().rstrip(".").encode("idna").decode("ascii").lower()
+    if (
+        len(domain) > 253
+        or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", domain)
+        or any(
+            not part or len(part) > 63 or part.startswith("-") or part.endswith("-")
+            for part in domain.split(".")
+        )
+    ):
+        raise ValueError("Zadej doménu bez protokolu, portu a cesty.")
+    return domain
+
+
+def installation_options(school, args):
+    if school.config.exists():
+        print("Pokračuji se stávající konfigurací instalace.")
+        return
+    interactive = sys.stdin.isatty()
+    if not args.domain:
+        if not interactive:
+            raise ValueError("Bez interaktivního terminálu zadej doménu přes --domain.")
+        args.domain = input("Doména školy, například bod.skola.cz: ")
+    args.domain = school_domain(args.domain)
+    if args.proxy is None and interactive:
+        choice = (
+            input("HTTPS: [1] automaticky přes Caddy, [2] školní proxy (1): ").strip()
+            or "1"
+        )
+        if choice not in {"1", "2"}:
+            raise ValueError("Zvol 1 pro automatické HTTPS nebo 2 pro školní proxy.")
+        args.proxy = choice == "2"
+    print(f"Adresa: https://{args.domain}\nInstalace: {school.root}")
+    print(
+        "HTTPS zajišťuje školní proxy."
+        if args.proxy
+        else "HTTPS zajistí Caddy na portech 80/443."
+    )
+    print("Nainstaluji současnou úplnou sestavu školních agend.")
+    if (
+        interactive
+        and not args.yes
+        and input("Pokračovat? [ano/ne]: ").strip().lower() != "ano"
+    ):
+        raise ValueError("Instalace nebyla potvrzena.")
 
 
 def doctor(root):
@@ -66,11 +141,9 @@ def read_env(path):
 
 
 def write_env(path, values):
-    temporary = path.with_suffix(".partial")
-    with temporary.open("w") as output:
-        os.chmod(temporary, 0o600)
-        output.write("".join(f"{key}={value}\n" for key, value in values.items()))
-    temporary.replace(path)
+    write_file(
+        path, "".join(f"{key}={value}\n" for key, value in values.items()).encode()
+    )
 
 
 class School:
@@ -79,7 +152,9 @@ class School:
         self.config = self.root / "config.env"
         self.images = self.root / "images.env"
 
-    def compose(self, *args, project=None, config=None, images=None, **kwargs):
+    def compose(
+        self, *args, project=None, config=None, images=None, definition=None, **kwargs
+    ):
         # Ambient development variables must never override the school's files.
         env = dict(os.environ)
         env.pop("COOKIE_SECURE", None)
@@ -89,12 +164,14 @@ class School:
         command = [
             "docker",
             "compose",
+            "--project-directory",
+            str(self.root),
             "--env-file",
             str(config or self.config),
             "--env-file",
             str(images or self.images),
             "-f",
-            str(self.root / "compose.yml"),
+            str(definition or self.root / "compose.yml"),
         ]
         command += ["-p", project or read_env(config or self.config)["BOD_PROJECT"]]
         kwargs.setdefault("timeout", 300)
@@ -135,20 +212,7 @@ class School:
         if (self.root / "installation.json").exists():
             raise ValueError("Starší offline instalace vyžaduje samostatný převod.")
         if not self.config.exists():
-            domain = domain or input("Doména, například bod.skola.cz: ").strip()
-            domain = domain.rstrip(".").encode("idna").decode("ascii").lower()
-            if (
-                len(domain) > 253
-                or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", domain)
-                or any(
-                    not part
-                    or len(part) > 63
-                    or part.startswith("-")
-                    or part.endswith("-")
-                    for part in domain.split(".")
-                )
-            ):
-                raise ValueError("Zadej doménu bez protokolu, portu a cesty.")
+            domain = school_domain(domain or input("Doména, například bod.skola.cz: "))
             password = secrets.token_hex(24)
             write_env(
                 self.config,
@@ -186,7 +250,9 @@ class School:
                 "exec", "-T", "api", "python", "-m", "server.scripts.bootstrap_admin"
             )
             marker.touch(mode=0o600)
-        print("Instalace běží. Dočasné heslo správce změň při prvním přihlášení.")
+        origins = json.loads(read_env(self.config).get("ALLOWED_ORIGINS", "[]"))
+        print(f"Instalace běží: {origins[0]}" if origins else "Instalace běží.")
+        print("Dočasné heslo správce změň při prvním přihlášení.")
 
     def backup(self, destination):
         destination = destination.resolve()
@@ -200,6 +266,9 @@ class School:
                 self.compose("stop", *running)
             for name in ("config.env", "images.env"):
                 shutil.copyfile(self.root / name, destination / name)
+            templates = runtime_files(self.root)
+            for path in templates:
+                shutil.copyfile(path, destination / path.name)
             with (destination / "database.dump").open("wb") as output:
                 self.compose(
                     "exec",
@@ -226,9 +295,20 @@ class School:
                     ".",
                     stdout=output,
                 )
-            for name in BACKUP:
+            names = (*BACKUP, *(path.name for path in templates))
+            for name in names:
                 os.chmod(destination / name, 0o600)
-            (destination / ".complete").touch(mode=0o600)
+            write_file(
+                destination / ".complete",
+                json.dumps(
+                    {
+                        "format": 1,
+                        "sha256": {
+                            name: checksum(destination / name) for name in names
+                        },
+                    }
+                ).encode(),
+            )
         finally:
             if running:
                 self.compose("start", *running)
@@ -242,6 +322,29 @@ class School:
             path = source / name
             if path.is_symlink() or not path.is_file() or not path.stat().st_size:
                 raise ValueError(f"Chybí platná část zálohy: {name}")
+        templates = runtime_files(source)
+        marker = (source / ".complete").read_text()
+        if marker:  # Empty markers belong to the original backup format.
+            try:
+                manifest = json.loads(marker)
+            except json.JSONDecodeError:
+                raise ValueError(
+                    "Záloha má neplatný záznam kontrolních součtů."
+                ) from None
+            expected = {*BACKUP, *(path.name for path in templates)}
+            if (
+                not isinstance(manifest, dict)
+                or manifest.get("format") != 1
+                or not isinstance(manifest.get("sha256"), dict)
+                or set(manifest["sha256"]) != expected
+                or any(
+                    checksum(source / name) != digest
+                    for name, digest in manifest["sha256"].items()
+                )
+            ):
+                raise ValueError(
+                    "Kontrolní součty zálohy nesouhlasí. Použij nepoškozenou zálohu."
+                )
         with tarfile.open(source / "media.tar.gz") as archive:
             for member in archive:
                 parts = Path(member.name).parts
@@ -268,6 +371,9 @@ class School:
             "config": source / "config.env",
             "images": source / "images.env",
         }
+        templates = runtime_files(source)
+        if templates:
+            arguments["definition"] = source / "compose.yml"
         print(f"Projekt obnovy: {candidate}")
         try:
             self.compose("pull", "--policy", "missing", **arguments)
@@ -309,12 +415,20 @@ class School:
             path: read_env(path) if path.exists() else None
             for path in (self.config, self.images)
         }
+        previous_templates = {
+            self.root / path.name: (self.root / path.name).read_bytes()
+            if (self.root / path.name).exists()
+            else None
+            for path in templates
+        }
         running = self.running() if self.config.exists() else []
         marker = self.root / ".initialized"
         initialized = marker.exists()
         try:
             if running:
                 self.compose("stop", *running)
+            for path in templates:
+                write_file(self.root / path.name, path.read_bytes())
             self.compose("up", "-d", "--wait", "--wait-timeout", "180", **arguments)
             config["BOD_PROJECT"] = candidate
             write_env(self.images, read_env(source / "images.env"))
@@ -329,6 +443,11 @@ class School:
                         path.unlink(missing_ok=True)
                     else:
                         write_env(path, values)
+                for path, data in previous_templates.items():
+                    if data is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        write_file(path, data)
                 if not initialized:
                     marker.unlink(missing_ok=True)
                 if running:
@@ -356,14 +475,30 @@ class School:
         refs = read_env(images)
         if set(refs) != {"API_IMAGE", "WEB_IMAGE"}:
             raise ValueError("images.env musí obsahovat pouze API_IMAGE a WEB_IMAGE.")
+        templates = runtime_files(images.parent)
+        if templates:
+            try:
+                self.compose(
+                    "config",
+                    "--quiet",
+                    images=images,
+                    definition=images.parent / "compose.yml",
+                    capture_output=True,
+                )
+            except subprocess.CalledProcessError:
+                raise ValueError(
+                    "Nová Compose konfigurace není platná. Instalace se nezměnila."
+                ) from None
         if offline:
             self.load_images(images.parent / "images.tar")
         else:
             self.compose("pull", "--policy", "missing", "api", "web", images=images)
         folder = self.root / "backups" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         self.backup(folder)
-        write_env(self.images, refs)
         try:
+            for path in templates:
+                write_file(self.root / path.name, path.read_bytes())
+            write_env(self.images, refs)
             self.compose(
                 "up",
                 "-d",
@@ -371,12 +506,35 @@ class School:
                 "--wait-timeout",
                 "180",
                 *(["--pull", "never"] if offline else []),
+                "api",
+                "web",
             )
-        except subprocess.CalledProcessError:
+            # Compose cannot detect changes to the contents of a bind-mounted file.
+            self.compose(
+                "up",
+                "-d",
+                "--wait",
+                "--wait-timeout",
+                "180",
+                "--no-deps",
+                "--force-recreate",
+                *(["--pull", "never"] if offline else []),
+                "caddy",
+            )
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            command = (
+                ["bod"]
+                if __package__
+                else [sys.executable, str(Path(__file__).resolve())]
+            )
+            recovery = shlex.join(
+                [*command, "--root", str(self.root), "restore", str(folder)]
+            )
             raise ValueError(
-                f"Aktualizace selhala. Nové obrazy zůstávají zvolené; záloha: {folder}. "
-                "Spusť příkaz restore nad touto instalací a uvedenou zálohou."
+                f"Aktualizace selhala. Nové obrazy mohou zůstat zvolené; záloha: {folder}. "
+                f"Pro obnovu spusť: {recovery}"
             ) from None
+        print(f"Aktualizace dokončena. Předchozí stav: {folder}")
 
 
 def main(argv=None, *, default_root=None):
@@ -391,14 +549,32 @@ def main(argv=None, *, default_root=None):
     commands = parser.add_subparsers(dest="command", required=True)
     installer = commands.add_parser("install")
     installer.add_argument("--domain")
-    installer.add_argument("--proxy", action="store_true")
+    https = installer.add_mutually_exclusive_group()
+    https.add_argument(
+        "--proxy", action="store_true", default=None, help="HTTPS ukončuje školní proxy"
+    )
+    https.add_argument(
+        "--direct",
+        action="store_false",
+        dest="proxy",
+        help="Automatické HTTPS přes Caddy",
+    )
+    installer.add_argument(
+        "--yes", action="store_true", help="Přeskočit potvrzení instalačního souhrnu"
+    )
     installer.add_argument("--offline", action="store_true")
     installer.add_argument(
         "--bundle", type=Path, help="Adresář rozbaleného offline vydání"
     )
     commands.add_parser("doctor", help="Ověření Dockeru, Compose a volného místa")
     commands.add_parser("status")
+    logs = commands.add_parser("logs", help="Poslední provozní zprávy vybrané služby")
+    logs.add_argument("service", choices=("api", "web", "caddy", "db", "redis"))
+    logs.add_argument("--tail", type=int, default=100, metavar="1–1000")
     commands.add_parser("backup").add_argument("destination", type=Path)
+    commands.add_parser(
+        "verify", help="Ověření souborů zálohy bez Dockeru"
+    ).add_argument("source", type=Path)
     updater = commands.add_parser("update")
     updater.add_argument(
         "images",
@@ -414,16 +590,34 @@ def main(argv=None, *, default_root=None):
     args = parser.parse_args(argv)
     school = School(args.root)
     try:
-        if args.command not in {"install", "doctor"} and not school.config.is_file():
+        if (
+            args.command not in {"install", "doctor", "verify"}
+            and not school.config.is_file()
+        ):
             raise ValueError(
                 "V tomto adresáři není instalace bod. Ověř --root, nebo spusť install."
             )
         if args.command == "doctor":
             doctor(school.root)
+            if school.config.exists():
+                school.compose("config", "--quiet", capture_output=True)
+                print("Konfigurace instalace je v pořádku.")
         elif args.command == "status":
             school.compose("ps")
+        elif args.command == "logs":
+            if not 1 <= args.tail <= 1000:
+                raise ValueError("Počet řádků musí být mezi 1 a 1000.")
+            school.compose("logs", "--tail", str(args.tail), args.service)
+        elif args.command == "verify":
+            school.validate_backup(args.source)
+            print(
+                "Záloha je kompletní a kontrolní součty souhlasí."
+                if (args.source / ".complete").stat().st_size
+                else "Záloha staršího formátu je čitelná; neobsahuje kontrolní součty."
+            )
         else:
             if args.command == "install":
+                installation_options(school, args)
                 doctor(school.root)
                 bundle = (args.bundle or Path(__file__).resolve().parent).resolve()
                 school.root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -459,6 +653,12 @@ def main(argv=None, *, default_root=None):
             "Operace byla přerušena. Ověř stav služeb příkazem status.", file=sys.stderr
         )
         return 130
+    except EOFError:
+        print(
+            "Chybí interaktivní odpověď. Použij --domain, --direct nebo --proxy a --yes.",
+            file=sys.stderr,
+        )
+        return 1
     except (
         ValueError,
         OSError,

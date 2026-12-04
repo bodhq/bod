@@ -40,6 +40,7 @@ bod doctor
 ```
 
 `doctor` ověří Docker, Compose a volné místo bez změny školních služeb.
+U existující instalace zkontroluje také syntaxi její Compose konfigurace.
 Instalace správce se drží odděleně od instalace školy. Samotné obrazy
 příkaz `uv tool install` nestahuje ani neaktualizuje.
 
@@ -48,12 +49,19 @@ příkaz `uv tool install` nestahuje ani neaktualizuje.
 Po zveřejnění odpovídajících obrazů v GHCR:
 
 ```sh
-bod install --domain bod.skola.cz
+bod install
 bod status
 ```
 
-Bez `--domain` se instalátor na doménu zeptá. Za školní HTTPS proxy přidej
-`--proxy`. Výchozí trvalý adresář je `~/.local/share/bod`; vlastní umístění
+Průvodce se zeptá na doménu, nabídne automatické HTTPS nebo školní proxy
+a před spuštěním ukáže souhrn. Pro automatizaci použij:
+
+```sh
+bod install --domain bod.skola.cz --direct --yes
+```
+
+Za školní HTTPS proxy použij `--proxy` místo `--direct`.
+Výchozí trvalý adresář je `~/.local/share/bod`; vlastní umístění
 nastav přes `BOD_ROOT` nebo společný argument `--root` před příkazem:
 
 ```sh
@@ -150,7 +158,10 @@ bod --root /srv/bod/deploy update /srv/bod-new/deploy --offline
 Původní `images.env` před příkazem nepřepisuj. Aktualizace načte nové obrazy,
 vytvoří zálohu databáze a médií a čeká na zdravé služby. Vyžaduje alespoň
 3 GiB volného místa, další místo potřebují načítané obrazy a záloha.
-Konkrétní změny Compose nebo Caddyfile přebírej podle pokynů vydání.
+Je-li součástí balíčku Compose a Caddyfile, nástroj je převezme také.
+Caddy se znovu vytvoří, aby načetl nový připojený soubor. Při předání samotného
+`images.env` bez provozních souborů zůstane současná konfigurace zachovaná.
+Hlavní verze PostgreSQL se tímto postupem neaktualizuje.
 
 Po neúspěšné migraci se starý obraz automaticky nespouští nad změněnou
 databází. Nástroj vypíše cestu k záloze a příkaz pro obnovu. Obnova vytvoří
@@ -172,13 +183,26 @@ Příkazy spouštěj v instalačním adresáři:
 | Příkaz | Výsledek |
 | --- | --- |
 | `python3 bod.py status` | Stav služeb |
+| `python3 bod.py doctor` | Kontrola předpokladů a konfigurace |
+| `python3 bod.py logs api --tail 100` | Poslední provozní zprávy API |
 | `python3 bod.py backup /mnt/skolni-nas/bod/zaloha` | Záloha do prázdného adresáře |
+| `python3 bod.py verify /cesta/zaloha` | Kontrola struktury a součtů zálohy bez Dockeru |
 | `python3 bod.py restore /cesta/zaloha` | Obnova do nového Docker projektu |
 
-Záloha obsahuje databázi, média, konfiguraci a odkazy na obrazy.
+Záloha obsahuje databázi, média, konfiguraci, odkazy na obrazy a provozní
+soubory Compose a Caddyfile. Soubor `.complete` obsahuje kontrolní součty;
+obnova je ověří před spuštěním nového projektu. Ověření součtů nenahrazuje
+skutečný průchod obnovou.
 Aplikační služby se během zálohování krátce zastaví. Dokončenou zálohu
 poznáš podle `.complete`. Ukládej ji na chráněné úložiště mimo server;
 není šifrovaná. Retenci nastav ve školním zálohování nebo cronu.
+
+Starší zálohy s prázdným `.complete` zůstávají podporované. Pokud neobsahují
+Compose a Caddyfile, obnova používá současné provozní soubory instalace;
+jejich kompatibilitu se starým vydáním musí ověřit správce.
+
+`/health` kontroluje databázi i nakonfigurovaný Redis. Výpadek některé
+z těchto služeb vrací HTTP 503; diagnostika je dostupná přes `bod logs`.
 
 Při obnově bez internetu nejdřív načti `images.tar` odpovídajícího vydání
 příkazem `docker image load --input images.tar`. Obnova zachová původní

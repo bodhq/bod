@@ -90,12 +90,43 @@ case "${1:-check}" in
     uv run --frozen python tests/deploy/smoke.py --bundle dist/deploy
     ;;
   installer)
-    if [[ "${BOD_VERSION:-}" == v* ]]; then
-      version=$(python3 -c 'import tomllib; print(tomllib.load(open("deploy/pyproject.toml", "rb"))["project"]["version"])')
-      [[ "$BOD_VERSION" == "v$version" ]] || { echo 'Installer version must match the release tag.' >&2; exit 1; }
-    fi
-    uv build --wheel --no-sources deploy --out-dir dist
-    (cd dist && sha256sum bod_school-*.whl > bod-installer.sha256)
+    rm -rf dist/installer
+    mkdir -p dist/installer/deploy dist/installer/wheels
+    cp deploy/bod.py deploy/compose.yml deploy/Caddyfile deploy/pyproject.toml deploy/images.env dist/installer/deploy/
+    cp LICENSE dist/installer/LICENSE
+    python3 - <<'PYINSTALLER'
+import os
+import re
+import shutil
+import tomllib
+from pathlib import Path
+
+root = Path("dist/installer/deploy")
+metadata = root / "pyproject.toml"
+base = tomllib.loads(metadata.read_text())["project"]["version"]
+release = os.environ.get("BOD_VERSION", "")
+if release.startswith("v"):
+    if release != "v" + base:
+        raise SystemExit("Installer version must match the release tag.")
+    registry = os.environ.get("BOD_REGISTRY", "ghcr.io/bodhq/bod")
+    (root / "images.env").write_text(
+        f"API_IMAGE={registry}/api:{release}\nWEB_IMAGE={registry}/web:{release}\n"
+    )
+elif release:
+    if not re.fullmatch(r"[0-9a-f]{40}", release):
+        raise SystemExit("Invalid installer release.")
+    shutil.copyfile("dist/deploy/images.env", root / "images.env")
+    metadata.write_text(metadata.read_text().replace(
+        f'version = "{base}"', f'version = "{base}+{release[:12]}"', 1
+    ))
+PYINSTALLER
+    uv build --wheel --no-sources dist/installer/deploy --out-dir dist/installer/wheels
+    cp dist/installer/wheels/*.whl dist/
+    : > dist/bod-installer.sha256
+    for wheel in dist/installer/wheels/*.whl; do
+      filename=${wheel##*/}
+      (cd dist && sha256sum "$filename") >> dist/bod-installer.sha256
+    done
     ;;
   publish)
     : "${BOD_VERSION:?Set a release tag or commit SHA}"

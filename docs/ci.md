@@ -27,6 +27,12 @@ Před tagem aktualizuj verzi v `deploy/pyproject.toml` a odpovídající
 odkazy na GHCR v `deploy/images.env`. Balení instalátoru odmítne tag,
 který neodpovídá jeho verzi. Wheel se přikládá k vydání; na PyPI se automaticky nepublikuje.
 
+Při balení tagu CI vloží do wheelu odkazy na obrazy stejného tagu v cílové
+registry. Ruční sestavení z commitu dostane verzi s příponou `+<krátký-SHA>`
+a přesné odkazy z offline balíčku tohoto běhu. Tento vývojový wheel se používá
+s odpovídajícím offline archivem; samotná instalace nástroje nesmí vybrat
+starší stabilní obrazy. Zdrojová konfigurace při balení zůstává beze změn.
+
 GitLab vyžaduje Linux shell runner `bod-linux`, Node.js podle `.nvmrc`,
 Corepack, uv, Python 3.12 a Docker Compose. Runner pro ověřování nesdílí
 provozní školní server. Mirror sám runner nezřizuje.
