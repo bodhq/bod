@@ -1,6 +1,7 @@
 """Timetable audit: cross-plan integrity and parallel, mixed-class teaching."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from sqlalchemy import text
@@ -183,7 +184,7 @@ def test_parent_changes_cannot_orphan_existing_placements(
         publish(api, data)
 
 
-def parallel_plan(api, teacher, student, clients):
+def parallel_plan(api, teacher, student, clients) -> dict[str, Any]:
     """Three specializations, each mixing students from two registration classes."""
     data = setup_plan(api, teacher, student)
     other_class = post(

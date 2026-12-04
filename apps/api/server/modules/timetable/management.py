@@ -324,7 +324,7 @@ def diagnostics(
         if block["cycle_week_id"] not in {w["id"] for w in weeks}:
             continue
         members = repo.rows("teaching_block_members", block_id=block["id"])
-        block_context = dict(
+        block_context: dict[str, Any] = dict(
             block_id=block["id"],
             cycle_week_id=block["cycle_week_id"],
             teaching_assignment_ids=sorted(
@@ -426,7 +426,7 @@ def diagnostics(
             continue
         assignment = assignment_by_id.get(entry["teaching_assignment_id"], {})
         required_type = assignment.get("required_room_type_code")
-        context = dict(
+        context: dict[str, Any] = dict(
             entry_ids=[entry["id"]],
             teaching_assignment_ids=[entry["teaching_assignment_id"]],
             cycle_week_id=entry["cycle_week_id"],

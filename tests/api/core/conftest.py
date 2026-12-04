@@ -2,10 +2,12 @@ import os
 from collections.abc import Generator
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from redis import Redis
 from sqlalchemy import Engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import Session, SQLModel, create_engine
@@ -131,7 +133,7 @@ def db_engine(
             monkeypatch.setattr(main, "engine", engine)
             monkeypatch.setattr(settings, "cookie_secure", False)
             monkeypatch.setattr(settings, "media_root", tmp_path / "media")
-            limiter = LoginAttemptLimiter(FakeRedis())
+            limiter = LoginAttemptLimiter(cast(Redis, FakeRedis()))
             main.app.dependency_overrides[get_login_attempt_limiter] = lambda: limiter
             try:
                 if postgres:

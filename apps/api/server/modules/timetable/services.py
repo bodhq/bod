@@ -532,8 +532,10 @@ class TimetableService(DomainService):
         plan = self.repo.one("teaching_plans", id=version["teaching_plan_id"])
         year = self.repo.one("school_years", id=plan["school_year_id"])
         start, end = version["valid_from"], version["valid_to"]
+        require(start is not None, "Neplatný začátek platnosti.")
+        assert start is not None
         require(
-            start is not None and year["starts_on"] <= start < year["ends_on"],
+            year["starts_on"] <= start < year["ends_on"],
             "Neplatný začátek platnosti.",
         )
         require(

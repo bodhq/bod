@@ -63,7 +63,9 @@ def test_upload_normalizes_image_and_stores_only_url(
     assert response.headers["cache-control"] == "no-store"
     with Session(db_engine) as db:
         user = db.get(User, UUID(me["id"]))
+        assert user is not None
         assert user.avatar_url == avatar_url
+        assert user.avatar_url is not None
         key = LocalAvatarStorage.key_from_url(user.id, user.avatar_url)
         assert len(key) == 37 and key.endswith(".webp")
         assert not Path(key).is_absolute()
@@ -360,6 +362,7 @@ def test_cleanup_removes_orphans_and_preserves_referenced_files(admin, db_engine
             select(AuditEvent).where(AuditEvent.event_code == "avatar.updated")
         ).all()
         assert len(events) == 1
+        assert events[0].after_data is not None
         assert events[0].after_data["avatar_url"].endswith("/" + referenced.name)
         assert "avatar_key" not in events[0].after_data
     assert referenced.exists()
@@ -459,7 +462,9 @@ def test_migration_replaces_key_with_working_url_without_moving_file(admin, db_e
         c["name"] for c in inspect(db_engine).get_columns("users")
     }
     with Session(db_engine) as db:
-        assert db.get(User, UUID(me["id"])).avatar_url == url
+        user = db.get(User, UUID(me["id"]))
+        assert user is not None
+        assert user.avatar_url == url
 
 
 @pytest.mark.postgres
@@ -514,7 +519,9 @@ def test_webp_uses_quality_85_and_preserves_transparency(monkeypatch):
     assert options[0][1]["quality"] == 85
     with Image.open(BytesIO(data)) as image:
         assert image.format == "WEBP"
-        assert image.getpixel((0, 0))[3] == 100
+        pixel = image.getpixel((0, 0))
+        assert isinstance(pixel, tuple)
+        assert pixel[3] == 100
         assert not image.getexif()
 
 
@@ -526,7 +533,9 @@ def test_existing_png_is_readable_and_replaced_by_webp(admin, db_engine):
     storage.path(key).write_bytes(picture())
     url = storage.url_for(UUID(me["id"]), key)
     with Session(db_engine) as db:
-        db.get(User, UUID(me["id"])).avatar_url = url
+        user = db.get(User, UUID(me["id"]))
+        assert user is not None
+        user.avatar_url = url
         db.commit()
     response = admin.get(url)
     assert response.status_code == 200
@@ -559,7 +568,9 @@ def test_legacy_conversion_updates_url_preserves_metadata_and_is_idempotent(
     storage.path(key).write_bytes(picture())
     old_url = storage.url_for(UUID(me["id"]), key)
     with Session(db_engine) as db:
-        db.get(User, UUID(me["id"])).avatar_url = old_url
+        user = db.get(User, UUID(me["id"]))
+        assert user is not None
+        user.avatar_url = old_url
         db.commit()
         service = AvatarService(AccessService(AccessRepository(db)))
         assert service.convert_legacy() == 1
@@ -585,7 +596,9 @@ def test_legacy_conversion_conflict_keeps_original_png_and_url(
     storage.path(key).write_bytes(picture())
     url = storage.url_for(UUID(me["id"]), key)
     with Session(db_engine) as db:
-        db.get(User, UUID(me["id"])).avatar_url = url
+        user = db.get(User, UUID(me["id"]))
+        assert user is not None
+        user.avatar_url = url
         db.commit()
 
         def conflict(repo):

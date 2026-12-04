@@ -29,6 +29,7 @@ from .schemas import (
     ProfilePatch,
     RoleWrite,
     UserCreate,
+    UserDirectoryRead,
     UserPatch,
     UserRead,
 )
@@ -424,6 +425,19 @@ class AccessService:
     def read_user(self, actor: AccessContext, user_id: UUID) -> UserRead:
         self.require(actor, "users.manage")
         return self.present_user(self.repo.user(user_id))
+
+    def user_directory(
+        self,
+        actor: AccessContext,
+        offset: int,
+        limit: int,
+        search: str,
+        active: bool | None,
+        role: str | None,
+    ) -> UserDirectoryRead:
+        self.require(actor, "users.manage")
+        users, total = self.repo.user_directory(offset, limit, search, active, role)
+        return UserDirectoryRead(items=self.present_users(users), total=total)
 
     def list_roles(self, actor: AccessContext) -> list[dict[str, object]]:
         self.require(actor, "roles.manage")

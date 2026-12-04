@@ -90,13 +90,17 @@ def test_migration_preserves_users_passwords_and_sessions(db_engine):
     migrate(db_engine)
     with Session(db_engine) as db:
         admin = db.get(User, admin_id)
+        assert admin is not None
         assert admin.username == "admin"
         assert verify_password("MojePuvodniHeslo123", admin.hashed_password)
         assert not admin.must_change_password
         assert db.get(UserRole, (admin_id, "admin")) is not None
         assert db.get(UserRole, (teacher_id, "teacher")) is not None
-        assert not db.get(User, teacher_id).is_active
+        teacher = db.get(User, teacher_id)
+        assert teacher is not None
+        assert not teacher.is_active
         session = db.get(AuthSession, session_id)
+        assert session is not None
         assert session.active_role_code == "admin"
         assert session.token_hash == "hash"
         assert session.created_at == now.replace(tzinfo=UTC)

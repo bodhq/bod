@@ -223,19 +223,41 @@ Používají izolované databázové fixtures ze společné backendové sady.
 
 ## Dokončené postupy třídnice a suplování
 
+- `GET /admin/user-directory` vyžaduje `users.manage` a vrací `{items, total}`.
+  Přijímá `offset`, `limit` (1–100), `search`, `active` a `role`; `role=none`
+  vybírá účty bez přiřazené role. Hledání ignoruje velikost písmen i českou
+  diakritiku v username, zobrazovaném jménu, jménu, příjmení a e-mailu.
+  Všechna hledaná slova musí odpovídat některému z těchto údajů. Filtry se
+  aplikují před stránkováním a `total` je počet po filtrech.
 - `GET /classbook/lessons/{id}` vrací zápis, historický seznam účastníků,
   jejich jména a docházku. Učitel čte vlastní hodinu, správce všechny. Žák a
   propojený rodič vidí jen podepsanou hodinu a své účastníky. Pole `note` je
   interní: veřejné přehledy je vracejí jako `null`.
+  `my-lessons` i detail vlastní hodiny jsou dostupné také učiteli s pouhým
+  `attendance.mark`, včetně vlastních návrhů. Tento přístup vrací `note` hodiny
+  i docházky jako `null`; interní poznámky vyžadují `classbook.read` učitele
+  nebo `classbook.manage`. Ostatní oprávnění a rozsah hodin se nerozšiřují.
 - `PUT /classbook/lessons/{id}/attendance` přijímá `records` (1–500 položek)
   a uloží celou dávku atomicky. Duplicitní žáci a žáci mimo seznam se odmítnou.
   Celá absence má délku hodiny; vynechané `missed_minutes` ji automaticky doplní.
 - `DELETE /classbook/lessons/{id}` odstraní vlastní prázdný návrh i s odvozenými
   účastníky. Zápis s docházkou a podepsanou výuku nelze smazat.
 - `GET /classbook/excuse-inbox` stránkuje otevřené žádosti s položkami čekajícími
-  na rozhodnutí přihlášeného třídního učitele. `GET /classbook/excuse-requests/{id}`
+  na rozhodnutí přihlášeného třídního učitele. Vyžaduje `attendance.excuse`.
+  Každá žádost obsahuje také `student_name`, `pending_count`, `starts_at` a
+  `ends_at`. Počet i nejčasnější začátek a nejpozdější konec zahrnují výhradně
+  čekající položky, které smí přihlášený uživatel rozhodnout.
+  `GET /classbook/excuse-requests/{id}`
   vrací oprávněnému žadateli nebo učiteli detail položek, absencí a rozhodnutí.
   Učitel v detailu vidí pouze položky, ke kterým má vztah třídního učitele.
+- `POST /classbook/excuse-requests/{id}/decide` vyžaduje `attendance.excuse`.
+  Přijímá `record_ids` (1–100 unikátních ID docházky), `decision` (`approved`
+  nebo `rejected`) a volitelnou `note`. Všechny položky musí patřit otevřené
+  žádosti, čekat na rozhodnutí a spadat do rozsahu přihlášeného uživatele.
+  Rozhodnutí, změny docházky, uzavření žádosti i audit se uloží atomicky;
+  chyba jediné položky vrátí celou dávku zpět. Odpověď je pole rozhodnutých
+  položek. Endpoint `/excuse-requests/{id}/items/{record_id}/decide` pro jednu
+  položku zůstává dostupný a používá stejnou transakční logiku.
 - `GET /classbook/my-children` vrací identifikátory a jména propojených dětí.
 - `my-lessons` a `my-attendance` podporují `date_from`, výlučný `date_to`,
   `offset` a `limit`. Docházka žáka se zveřejní až s podpisem hodiny.

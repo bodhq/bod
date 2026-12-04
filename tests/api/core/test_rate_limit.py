@@ -1,4 +1,5 @@
 import os
+from typing import cast
 from uuid import uuid4
 
 import pytest
@@ -23,7 +24,7 @@ def test_redis_failure_rejects_login(monkeypatch):
 
     monkeypatch.setattr(redis, "get", unavailable)
     with pytest.raises(LoginRateLimitUnavailable):
-        LoginAttemptLimiter(redis).assert_allowed("student", "school")
+        LoginAttemptLimiter(cast(Redis, redis)).assert_allowed("student", "school")
 
 
 @pytest.mark.redis

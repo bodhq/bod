@@ -150,6 +150,11 @@ class UserRead(BaseModel):
     roles: list[str] = Field(default_factory=list)
 
 
+class UserDirectoryRead(BaseModel):
+    items: list[UserRead]
+    total: int
+
+
 class MeRead(UserRead):
     active_role: str | None = None
     permissions: list[str] = Field(default_factory=list)

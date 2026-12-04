@@ -1,3 +1,4 @@
+import unicodedata
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -111,6 +112,60 @@ class AccessRepository:
             ).all():
                 result[item.user_id].append(item.role_code)
         return result
+
+    def user_directory(
+        self,
+        offset: int,
+        limit: int,
+        search: str,
+        active: bool | None,
+        role: str | None,
+    ) -> tuple[list[User], int]:
+        query = select(User)
+        if active is not None:
+            query = query.where(col(User.is_active) == active)
+        if role is not None:
+            assigned = select(UserRole).where(col(UserRole.user_id) == User.id)
+            if role == "none":
+                query = query.where(~assigned.exists())
+            else:
+                query = query.where(
+                    assigned.where(col(UserRole.role_code) == role).exists()
+                )
+        query = query.order_by(col(User.username), col(User.id))
+
+        def normalized(value: str) -> str:
+            return "".join(
+                c
+                for c in unicodedata.normalize("NFKD", value.casefold())
+                if not unicodedata.combining(c)
+            )
+
+        tokens = normalized(search).split()
+        if not tokens:
+            total = self.db.exec(
+                select(func.count()).select_from(query.subquery())
+            ).one()
+            return list(self.db.exec(query.offset(offset).limit(limit)).all()), total
+        # Normalize on the server without requiring a PostgreSQL unaccent extension.
+        # Search and count both precede pagination, including multi-field names.
+        users = []
+        for user in self.db.exec(query):
+            text = normalized(
+                " ".join(
+                    value or ""
+                    for value in (
+                        user.username,
+                        user.display_name,
+                        user.first_name,
+                        user.last_name,
+                        user.email,
+                    )
+                )
+            )
+            if all(token in text for token in tokens):
+                users.append(user)
+        return users[offset : offset + limit], len(users)
 
     def session(self, token_hash: str) -> AuthSession | None:
         return self.db.exec(

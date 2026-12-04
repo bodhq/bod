@@ -17,7 +17,14 @@ from server.core.domain.schemas import DomainInput
 from server.core.domain.services import authorize, require
 
 from .domain_service import ClassbookDomainService
-from .queries import excuse_detail, lesson_detail, person_name, public_record
+from .queries import (
+    can_read_internal_notes,
+    excuse_detail,
+    lesson_detail,
+    person_name,
+    public_record,
+    require_lesson_read,
+)
 from .repository import ClassbookRepository
 from .resources import RESOURCES
 from .schemas import (
@@ -29,6 +36,7 @@ from .schemas import (
     ClassbookEntriesPatch,
     ClassbookEntriesRead,
     ExcuseDetail,
+    ExcuseInboxRead,
     LessonDetail,
 )
 
@@ -61,6 +69,10 @@ class MarkAttendanceBatch(DomainInput):
 class Decision(DomainInput):
     decision: Literal["approved", "rejected"]
     note: str | None = Field(default=None, max_length=10000)
+
+
+class DecisionBatch(Decision):
+    record_ids: list[UUID] = Field(min_length=1, max_length=100)
 
 
 def service(
@@ -153,6 +165,21 @@ def decide(
 
 
 @router.post(
+    "/excuse-requests/{request_id}/decide",
+    response_model=list[AbsenceExcuseItemsRead],
+)
+def decide_batch(
+    request_id: UUID,
+    payload: DecisionBatch,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    return service(session, "absence_excuse_items").decide_many(
+        actor, request_id, payload.record_ids, payload.decision, payload.note
+    )
+
+
+@router.post(
     "/excuse-requests/{request_id}/withdraw", response_model=AbsenceExcuseRequestsRead
 )
 def withdraw(request_id: UUID, actor: CurrentContextDep, session: SessionDep) -> object:
@@ -210,14 +237,12 @@ def my_lessons(
     date_to: date | None = None,
 ) -> object:
     current = service(session, "classbook_entries")
-    current.access.require(actor, "classbook.read")
+    require_lesson_read(current, actor)
     require(
         date_from is None or date_to is None or date_from < date_to,
         "Začátek musí být před koncem.",
     )
-    internal = (
-        actor.school_role_code == "teacher" or "classbook.manage" in actor.permissions
-    )
+    internal = can_read_internal_notes(actor)
     return [
         public_record(row, internal=internal)
         for row in ClassbookRepository(session).lessons(
@@ -242,7 +267,7 @@ def delete_lesson(
     )
 
 
-@router.get("/excuse-inbox", response_model=list[AbsenceExcuseRequestsRead])
+@router.get("/excuse-inbox", response_model=list[ExcuseInboxRead])
 def excuse_inbox(
     actor: CurrentContextDep,
     session: SessionDep,
@@ -250,9 +275,15 @@ def excuse_inbox(
 ) -> object:
     current = service(session, "absence_excuse_requests")
     current.access.require(actor, "attendance.excuse")
-    return ClassbookRepository(session).requests(
-        actor, page.offset, page.limit, inbox=True
-    )
+    repo = ClassbookRepository(session)
+    requests = repo.requests(actor, page.offset, page.limit, inbox=True)
+    from server.modules.timetable.repository import referenced_rows
+
+    users = referenced_rows(repo, "users", {row["student_id"] for row in requests})
+    return [
+        row | {"student_name": person_name(users[row["student_id"]])}
+        for row in requests
+    ]
 
 
 @router.get("/excuse-requests/{request_id}", response_model=ExcuseDetail)

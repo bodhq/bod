@@ -77,6 +77,17 @@ class ClassbookRepository(DomainRepository):
             ).mappings()
         ]
 
+    def can_read_lesson(self, actor: AccessContext, entry_id: UUID) -> bool:
+        entries = self.table("classbook_entries")
+        return (
+            self.db.execute(
+                select(entries.c.id).where(
+                    entries.c.id == entry_id, self.lesson_scope(actor)
+                )
+            ).first()
+            is not None
+        )
+
     def local_day(self, column: Any) -> Any:
         if self.db.get_bind().dialect.name == "postgresql":
             return cast(func.timezone("Europe/Prague", column), Date)
@@ -172,25 +183,34 @@ class ClassbookRepository(DomainRepository):
         requests = self.table("absence_excuse_requests")
         query = select(requests)
         if inbox:
-            items, records = (
+            items, records, entries = (
                 self.table("absence_excuse_items"),
                 self.table("attendance_records"),
+                self.table("classbook_entries"),
             )
-            query = query.where(
-                exists(
-                    select(1)
-                    .select_from(
-                        items.join(
-                            records, records.c.id == items.c.attendance_record_id
-                        )
-                    )
-                    .where(
-                        items.c.request_id == requests.c.id,
-                        items.c.decision == "pending",
-                        self.decision_scope(actor),
-                    )
-                ),
-                requests.c.status == "open",
+            # Aggregate only actionable pending items, never the whole request.
+            summary = (
+                select(
+                    items.c.request_id,
+                    func.count().label("pending_count"),
+                    func.min(entries.c.starts_at).label("starts_at"),
+                    func.max(entries.c.ends_at).label("ends_at"),
+                )
+                .select_from(
+                    items.join(
+                        records, records.c.id == items.c.attendance_record_id
+                    ).join(entries, entries.c.id == records.c.classbook_entry_id)
+                )
+                .where(items.c.decision == "pending", self.decision_scope(actor))
+                .group_by(items.c.request_id)
+                .subquery()
+            )
+            query = (
+                query.join(summary, summary.c.request_id == requests.c.id)
+                .add_columns(
+                    summary.c.pending_count, summary.c.starts_at, summary.c.ends_at
+                )
+                .where(requests.c.status == "open")
             )
         else:
             query = query.where(requests.c.requested_by == actor.user.id)

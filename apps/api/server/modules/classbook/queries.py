@@ -24,31 +24,42 @@ def public_record(row: dict[str, Any], *, internal: bool = False) -> dict[str, A
     return row if internal else row | {"note": None}
 
 
+def require_lesson_read(current: ClassbookDomainService, actor: AccessContext) -> None:
+    if "classbook.manage" in actor.permissions:
+        current.access.require(actor, "classbook.manage")
+    elif "classbook.read" in actor.permissions:
+        current.access.require(actor, "classbook.read")
+    else:
+        current.access.require(actor, "attendance.mark")
+        authorize(
+            actor.school_role_code == "teacher",
+            "Přístup k vlastním hodinám je určen učitelům.",
+        )
+
+
+def can_read_internal_notes(actor: AccessContext) -> bool:
+    return "classbook.manage" in actor.permissions or (
+        actor.school_role_code == "teacher" and "classbook.read" in actor.permissions
+    )
+
+
 def lesson_detail(
     current: ClassbookDomainService,
     actor: AccessContext,
     entry_id: UUID,
 ) -> dict[str, Any]:
-    current.access.require(
-        actor,
-        "classbook.manage"
-        if "classbook.manage" in actor.permissions
-        else "classbook.read",
-    )
+    require_lesson_read(current, actor)
     repo = ClassbookRepository(current.repo.db)
     lesson = repo.one("classbook_entries", id=entry_id)
-    internal = "classbook.manage" in actor.permissions or (
+    authorize(repo.can_read_lesson(actor, entry_id), "Nemáš přístup k této hodině.")
+    staff = "classbook.manage" in actor.permissions or (
         actor.school_role_code == "teacher"
         and lesson["actual_teacher_id"] == actor.user.id
     )
+    internal = staff and can_read_internal_notes(actor)
     participants = repo.rows("classbook_participants", classbook_entry_id=entry_id)
-    if not internal:
+    if not staff:
         students = repo.students(actor)
-        authorize(
-            lesson["status"] == "signed"
-            and any(row["student_id"] in students for row in participants),
-            "Nemáš přístup k této hodině.",
-        )
         participants = [row for row in participants if row["student_id"] in students]
     records = {
         row["student_id"]: public_record(row, internal=internal)

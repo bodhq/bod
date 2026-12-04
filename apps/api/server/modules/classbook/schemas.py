@@ -166,6 +166,13 @@ class ExcuseDetail(AbsenceExcuseRequestsRead):
     items: list[ExcuseItemDetail]
 
 
+class ExcuseInboxRead(AbsenceExcuseRequestsRead):
+    student_name: str
+    pending_count: int = Field(ge=1)
+    starts_at: datetime
+    ends_at: datetime
+
+
 class ChildRead(DomainRead):
     student_id: UUID
     name: str

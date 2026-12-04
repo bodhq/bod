@@ -27,6 +27,7 @@ from .schemas import (
     RoleRead,
     RoleWrite,
     UserCreate,
+    UserDirectoryRead,
     UserPatch,
     UserRead,
 )
@@ -61,6 +62,28 @@ class Pagination(BaseModel):
     model_config = ConfigDict(extra="forbid")
     offset: int = Field(default=0, ge=0, le=2_147_483_647)
     limit: int = Field(default=50, ge=1, le=100)
+
+
+class UserDirectoryQuery(Pagination):
+    search: str = Field(default="", max_length=500)
+    active: bool | None = None
+    role: RoleCode | None = None
+
+
+@admin_router.get("/user-directory", response_model=UserDirectoryRead)
+def user_directory(
+    context: UsersManager,
+    service: ServiceDep,
+    filters: Annotated[UserDirectoryQuery, Query()],
+) -> UserDirectoryRead:
+    return service.user_directory(
+        context,
+        filters.offset,
+        filters.limit,
+        filters.search,
+        filters.active,
+        filters.role,
+    )
 
 
 @admin_router.get("/users", response_model=list[UserRead])
