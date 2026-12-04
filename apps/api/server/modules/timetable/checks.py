@@ -11,6 +11,8 @@ from server.core.domain.repository import DomainRepository
 from server.core.domain.schemas import DomainRead
 from server.core.domain.services import instant, overlaps
 
+from .room_selection import room_type_matches
+
 IssueCode = Literal[
     "teacher_collision",
     "room_collision",
@@ -109,8 +111,7 @@ def lesson_issues(
                     "Místnost nemá kapacitu.",
                 ),
                 (
-                    required_type is not None
-                    and room["room_type_code"] != required_type,
+                    not room_type_matches(assignment, room),
                     "room_type",
                     "Nesprávný typ místnosti.",
                 ),

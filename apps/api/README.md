@@ -440,3 +440,35 @@ Regresní scénáře jsou v `tests/api/domain/test_timetable_audit.py` a
 zdrojových tříd, tvrdá i měkká pravidla, intervalová úplnost dělení, filtrování
 před stránkováním, atomické suplování, oprávnění, neměnnost diagnostiky a
 opakovaná migrace starého schématu na PostgreSQL. Frontend se nemění.
+
+## Typy učeben při plánování rozvrhu
+
+Požadavek na typ učebny se zadává přes `required_room_type_code` u zadání
+výuky (`teaching-assignments`). Kód odkazuje na katalog `/rooms/room-types`;
+`null` dovoluje libovolný typ. Při POST i PATCH položky rozvrhu backend odmítne
+přiřazenou učebnu jiného typu (HTTP 422). Rozpracovaný návrh může mít učebnu
+nevyplněnou, ale s požadovaným typem jej nelze publikovat. Publikování,
+diagnostika a kontrola skutečné výuky po suplování používají stejné pravidlo.
+
+`GET /api/v1/timetable/timetable-versions/{version_id}/teaching-assignments/{assignment_id}/suitable-rooms`
+vrací aktivní učebny odpovídající požadovanému typu a kapacitě. Kapacita musí
+stačit pro nejvyšší počet žáků ve skupině během celé platnosti varianty,
+včetně budoucích změn členství; varianta bez dat používá školní rok. Zadání
+musí patřit do plánu varianty. Endpoint vyžaduje `timetable.edit`, řadí podle
+kódu a ID a stránkuje až po filtrování (`offset`, `limit`, nejvýše 100).
+Prázdný seznam znamená, že vhodná učebna není k dispozici; nedochází k náhradě
+jiným typem. Stejný výběr používá `planning-priorities` pro počet vhodných učeben.
+
+Výběr je podklad pro plánování a budoucí generátor, sám rozvrh negeneruje.
+Obsazenost a nedostupnost v konkrétním termínu musí plánovač ověřit zvlášť;
+existující kontroly kolizí a publikování zůstávají platné. Databázová migrace
+není nutná, používají se existující typy a požadavky zadání.
+
+## Volitelné pohlaví v profilu
+
+API uživatelů podporuje volitelné `gender`: `female`, `male`, `other` nebo
+`null`. Stávající klienti jej mohou při vytváření i úpravách vynechat; nový
+účet pak má `null`, PATCH zachová dosavadní hodnotu. Explicitní `null` údaj
+vymaže. Migrace `20261204_12_student_gender` doplní nullable sloupec a CHECK
+constraint; existující účty a přihlašování zůstanou zachované. Tyto změny
+nevyžadují úpravy frontendu, výběr vhodných učeben je samostatný endpoint API.

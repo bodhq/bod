@@ -16,6 +16,7 @@ from .checks import block_occurrence_issues, lesson_issues
 from .cycles import cycle_type, mondays
 from .models import TeachingPlanCalendarWeeks
 from .repository import SCHOOL_ZONE, filtered_page, resolved_lessons
+from .room_selection import room_type_matches
 
 
 def validate_collisions(
@@ -322,7 +323,11 @@ class TimetableService(DomainService):
             self.validate_change(data, old)
 
     def validate_entry(
-        self, data: dict[str, Any], *, check_room_active: bool = True
+        self,
+        data: dict[str, Any],
+        *,
+        check_room_active: bool = True,
+        check_room_type: bool = True,
     ) -> None:
         version = self.repo.one("timetable_versions", id=data["timetable_version_id"])
         assignment = self.repo.one(
@@ -345,9 +350,12 @@ class TimetableService(DomainService):
             teaching_assignment_id=assignment["id"],
             cycle_week_id=week["id"],
         )
-        if data["room_id"] and check_room_active:
+        if data["room_id"] is not None:
             room = self.repo.one("rooms", id=data["room_id"])
-            require(room["is_active"], "Místnost není aktivní.")
+            if check_room_active:
+                require(room["is_active"], "Místnost není aktivní.")
+            if check_room_type:
+                require(room_type_matches(assignment, room), "Nesprávný typ místnosti.")
 
     def validate_change(self, data: dict[str, Any], old: dict[str, Any] | None) -> None:
         occurrence = self.repo.one(
@@ -625,9 +633,7 @@ class TimetableService(DomainService):
             )
             if entry["room_id"] is not None and required_type is not None:
                 room = self.repo.one("rooms", id=entry["room_id"])
-                require(
-                    room["room_type_code"] == required_type, "Nesprávný typ místnosti."
-                )
+                require(room_type_matches(assignment, room), "Nesprávný typ místnosti.")
         from .preferences import assignment_structure_issues
 
         for issue in assignment_structure_issues(self.repo, version):

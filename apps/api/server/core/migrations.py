@@ -43,6 +43,7 @@ def migrate(engine: Engine) -> None:
             ("20261113_09_role_scopes", migrate_role_scopes),
             ("20261120_10_school_layout", migrate_school_layout),
             ("20261203_11_timetable_planning", migrate_planning),
+            ("20261204_12_student_gender", _migrate_gender),
         ):
             applied = connection.execute(
                 text("SELECT 1 FROM schema_migrations WHERE version = :version"),
@@ -221,3 +222,22 @@ def _migrate_audit_actor_delete(connection: Connection) -> None:
             "FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL"
         )
     )
+
+
+def _migrate_gender(connection: Connection) -> None:
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS gender varchar(16)")
+    )
+    exists = connection.execute(
+        text(
+            "SELECT 1 FROM pg_constraint WHERE conname = 'ck_users_gender' "
+            "AND conrelid = 'users'::regclass"
+        )
+    ).scalar()
+    if not exists:
+        connection.execute(
+            text(
+                "ALTER TABLE users ADD CONSTRAINT ck_users_gender "
+                "CHECK (gender IS NULL OR gender IN ('female', 'male', 'other'))"
+            )
+        )

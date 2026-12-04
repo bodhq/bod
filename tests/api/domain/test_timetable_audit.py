@@ -681,7 +681,7 @@ def test_required_room_is_checked_even_for_cycle_outside_version_validity(
             "rooms",
             {
                 "code": "L2",
-                "room_type_code": "STD" if problem == "type" else "LAB",
+                "room_type_code": "LAB",
                 "capacity": 10,
             },
         )
@@ -696,6 +696,15 @@ def test_required_room_is_checked_even_for_cycle_outside_version_validity(
             ).status_code
             == 200
         )
+        if problem == "type":
+            # A room may change type after a valid draft placement.
+            assert (
+                api.patch(
+                    "/api/v1/rooms/" + invalid_room["id"],
+                    json={"room_type_code": "STD"},
+                ).status_code
+                == 200
+            )
         if problem == "inactive":
             assert (
                 api.patch(
