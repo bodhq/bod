@@ -11,18 +11,17 @@ from server.core.access.models import (  # noqa: F401
 from server.core.audit.models import AuditEvent  # noqa: F401
 from server.core.auth.models import AuthSession  # noqa
 from server.core.config import settings
+from server.core.modules import register_models
 from server.core.users.models import User  # noqa
-from server.modules.classbook import models as classbook_models  # noqa: F401
-from server.modules.rooms import models as rooms_models  # noqa: F401
-from server.modules.school import models as school_models  # noqa: F401
-from server.modules.timetable import models as timetable_models  # noqa: F401
+
+register_models()
 
 engine = create_engine(settings.database_url, echo=False, hide_parameters=True)
 
 
 def init_db() -> None:
     """Inicializuje databázi a bezpečně převede starší auth schéma."""
-    from server.core.migrations import migrate
+    from server.core.module_migrations import migrate
 
     migrate(engine)
 

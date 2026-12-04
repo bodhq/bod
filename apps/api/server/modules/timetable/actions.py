@@ -15,8 +15,6 @@ from server.core.auth.dependencies import (
 from server.core.domain.router import ERROR_RESPONSES
 from server.core.domain.schemas import DomainInput, DomainRead
 from server.core.domain.services import authorize, instant, overlaps, require
-from server.modules.classbook.domain_service import ClassbookDomainService
-from server.modules.classbook.resources import RESOURCES as CLASSBOOK
 
 from .models import LessonChanges
 from .repository import referenced_rows, resolved_lessons
@@ -239,9 +237,19 @@ def schedule(
     )
     manager = "timetable.edit" in actor.permissions
     if student_id is not None and not manager:
-        checker = ClassbookDomainService(session, CLASSBOOK[0])
         authorize(
-            checker.owns_student(actor, student_id), "Nemáš přístup k rozvrhu žáka."
+            (actor.school_role_code == "student" and actor.user.id == student_id)
+            or (
+                actor.school_role_code == "parent"
+                and bool(
+                    current.repo.rows(
+                        "parent_students",
+                        parent_id=actor.user.id,
+                        student_id=student_id,
+                    )
+                )
+            ),
+            "Nemáš přístup k rozvrhu žáka.",
         )
     children = (
         {

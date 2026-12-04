@@ -14,7 +14,7 @@ from server.core.auth.dependencies import (
 )
 from server.core.domain.router import ERROR_RESPONSES
 from server.core.domain.schemas import DomainInput, DomainRead
-from server.core.domain.services import conflict, require
+from server.core.domain.services import authorize, conflict, require
 
 from .domain_service import SchoolDomainService
 from .models import TeachingGroupMemberships
@@ -260,3 +260,33 @@ def generate(
         return created
 
     return service.transaction(actor, "school.manage", action)
+
+
+class SchoolChildRead(DomainRead):
+    student_id: UUID
+    name: str
+
+
+@router.get("/my-children", response_model=list[SchoolChildRead])
+def my_children(actor: CurrentContextDep, session: SessionDep) -> object:
+    current = SchoolDomainService(
+        session, next(r for r in RESOURCES if r.name == "parent_students")
+    )
+    current.access.require(actor, "profile.self.read")
+    authorize(actor.school_role_code == "parent", "Přehled je určen rodičům.")
+    students = {
+        row["student_id"]
+        for row in current.repo.rows("parent_students", parent_id=actor.user.id)
+    }
+    result = []
+    for student in students:
+        user = current.repo.one("users", id=student)
+        result.append(
+            {
+                "student_id": student,
+                "name": user["display_name"]
+                or " ".join(p for p in (user["first_name"], user["last_name"]) if p)
+                or user["username"],
+            }
+        )
+    return sorted(result, key=lambda row: str(row["name"]).casefold())

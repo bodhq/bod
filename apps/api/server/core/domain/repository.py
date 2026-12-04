@@ -6,6 +6,7 @@ from sqlalchemy import Table, delete, select, text
 from sqlmodel import Session, SQLModel
 
 from server.core.access.repository import AccessError
+from server.core.modules import table_available
 
 M = TypeVar("M", bound=SQLModel)
 
@@ -33,6 +34,8 @@ class DomainRepository:
                 )
 
     def rows(self, name: str, **filters: Any) -> list[dict[str, Any]]:
+        if not table_available(name):
+            return []
         table = self.table(name)
         query = select(table)
         for key, value in filters.items():

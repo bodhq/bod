@@ -5,6 +5,7 @@ from uuid import UUID
 
 from server.core.access.services import AccessContext
 from server.core.domain.services import DomainService, conflict, overlaps, require
+from server.core.modules import enabled
 from server.core.users.models import utcnow
 
 from .models import TeachingGroupMemberships, TeachingGroups
@@ -180,6 +181,8 @@ class SchoolDomainService(DomainService):
             self.validate_roster_changes([row for row in (data, old) if row])
 
     def validate_roster_changes(self, rows: list[dict[str, Any]]) -> None:
+        if not enabled("timetable"):
+            return
         from server.modules.timetable.repository import SCHOOL_ZONE
         from server.modules.timetable.services import validate_published
 
