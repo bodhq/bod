@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { workspaceKey } from "@/core/records/api";
 
-import { getChildren, getExcuseDetail, getExcuseInbox, getMyExcuses, getMyLessons } from "./api";
+import { getExcuseDetail, getExcuseInbox, getMyExcuses, getMyLessons } from "./api";
 
 export const classbookQueries = {
   myExcuses: () =>
@@ -24,11 +24,6 @@ export const classbookQueries = {
         requests
           .filter((request) => request.status === "open" && request.pending_count > 0)
           .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)),
-    }),
-  children: () =>
-    queryOptions({
-      queryKey: [...workspaceKey, "my-children"],
-      queryFn: ({ signal }) => getChildren(signal),
     }),
   lessons: () =>
     queryOptions({

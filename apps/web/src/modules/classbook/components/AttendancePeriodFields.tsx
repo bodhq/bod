@@ -4,8 +4,7 @@ import type { useAttendanceData } from "../hooks/useAttendanceData";
 import { useId } from "react";
 
 import { Input } from "@/core/ui/forms/Input";
-
-import { ChildPicker } from "./ChildPicker";
+import { ChildPicker } from "@/modules/school/components/ChildPicker";
 
 type AttendanceScope = Pick<
   ReturnType<typeof useAttendanceData>,

@@ -10,9 +10,9 @@ import { ChoiceGroup } from "@/core/ui/forms/ChoiceGroup";
 import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
 import { Dialog } from "@/core/ui/overlays/Dialog";
 import { classbookQueries } from "@/modules/classbook/queries";
+import { ChildPicker } from "@/modules/school/components/ChildPicker";
 
 import { useOwnExcuses } from "../hooks/useOwnExcuses";
-import { ChildPicker } from "./ChildPicker";
 import { ExcuseHourList } from "./ExcuseHourList";
 import { ExcuseRequestRow } from "./ExcuseRequestRow";
 import { ExcuseSummary } from "./ExcuseSummary";

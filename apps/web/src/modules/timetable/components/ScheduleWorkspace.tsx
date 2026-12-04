@@ -10,7 +10,7 @@ import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { Input } from "@/core/ui/forms/Input";
 import { ModuleToolbar } from "@/core/ui/layout/Page";
-import { ChildPicker } from "@/modules/classbook/components/ChildPicker";
+import { ChildPicker } from "@/modules/school/components/ChildPicker";
 
 import { useScheduleWorkspace } from "../hooks/useScheduleWorkspace";
 import { ScheduleBoard } from "./ScheduleBoard";

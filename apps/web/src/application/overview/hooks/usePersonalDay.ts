@@ -8,8 +8,8 @@ import { usePermissions } from "@/core/records/hooks";
 import { addDays, schoolDay } from "@/core/time/school";
 import { useSchoolDay } from "@/core/time/useSchoolClock";
 import { getAttendanceView } from "@/modules/classbook/attendance-api";
-import { useChildren } from "@/modules/classbook/hooks/useChildren";
 import { classbookQueries } from "@/modules/classbook/queries";
+import { useChildren } from "@/modules/school/hooks/useChildren";
 import { timetableQueries } from "@/modules/timetable/queries";
 
 import { chronologicalSchedule, teachingDay, teachingDayTitle } from "../day";

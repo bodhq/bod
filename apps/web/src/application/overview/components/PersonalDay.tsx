@@ -4,7 +4,7 @@ import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { Panel } from "@/core/ui/layout/Panel";
-import { ChildPicker } from "@/modules/classbook/components/ChildPicker";
+import { ChildPicker } from "@/modules/school/components/ChildPicker";
 
 import { usePersonalDay } from "../hooks/usePersonalDay";
 import { PersonalAttendance } from "./PersonalAttendance";

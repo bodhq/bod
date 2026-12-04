@@ -13,7 +13,6 @@ import {
   excuseInboxApiV1ClassbookExcuseInboxGet,
   markBatchApiV1ClassbookLessonsEntryIdAttendancePut,
   myAttendanceApiV1ClassbookMyAttendanceGet,
-  myChildrenApiV1ClassbookMyChildrenGet,
   myExcusesApiV1ClassbookMyExcuseRequestsGet,
   myLessonsApiV1ClassbookMyLessonsGet,
   patchClassbookEntriesApiV1ClassbookClassbookEntriesIdPatch,
@@ -83,9 +82,6 @@ export async function getMyExcuses(signal?: AbortSignal) {
   );
 }
 
-export async function getChildren(signal?: AbortSignal) {
-  return apiData(await myChildrenApiV1ClassbookMyChildrenGet({ client: apiClient, signal }));
-}
 export async function getLessonDetail(id: string, signal?: AbortSignal) {
   return apiData(
     await readLessonApiV1ClassbookLessonsEntryIdGet({

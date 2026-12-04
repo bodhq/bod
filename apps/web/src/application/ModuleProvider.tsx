@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { schoolRole } from "@/core/auth/roles";
 import { useAuthUser } from "@/core/auth/store";
+import { ModuleExtensions } from "@/core/modules/Extensions";
 import { RecordCatalogProvider } from "@/core/records/catalog";
 import { usePermissions } from "@/core/records/hooks";
 import "@/core/records/records.css";
@@ -41,22 +42,24 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   );
   return (
     <RecordCatalogProvider catalog={catalog}>
-      <AppShell navigation={navigation} breadcrumbs={unavailable ? [] : breadcrumbs}>
-        {unavailable ? (
-          <ModuleLayout
-            title={navigationTitle(
-              currentModule.navigation,
-              role === "student" || role === "parent",
-            )}
-          >
-            <EmptyState title="K této agendě nemáte oprávnění">
-              Přístup nastavuje správce školy podle vaší aktivní role.
-            </EmptyState>
-          </ModuleLayout>
-        ) : (
-          children
-        )}
-      </AppShell>
+      <ModuleExtensions lessonDetail={modules.find((module) => module.lessonDetail)?.lessonDetail}>
+        <AppShell navigation={navigation} breadcrumbs={unavailable ? [] : breadcrumbs}>
+          {unavailable ? (
+            <ModuleLayout
+              title={navigationTitle(
+                currentModule.navigation,
+                role === "student" || role === "parent",
+              )}
+            >
+              <EmptyState title="K této agendě nemáte oprávnění">
+                Přístup nastavuje správce školy podle vaší aktivní role.
+              </EmptyState>
+            </ModuleLayout>
+          ) : (
+            children
+          )}
+        </AppShell>
+      </ModuleExtensions>
     </RecordCatalogProvider>
   );
 }

@@ -7,10 +7,10 @@ import { useAuthUser } from "@/core/auth/store";
 import { workspaceKey } from "@/core/records/api";
 import { usePermissions } from "@/core/records/hooks";
 import { addDays } from "@/core/time/school";
+import { useChildren } from "@/modules/school/hooks/useChildren";
 
 import { attendancePeriodError, initialAttendancePeriod } from "../attendance";
 import { getAttendanceView } from "../attendance-api";
-import { useChildren } from "./useChildren";
 
 /** Shared attendance source; statistics and excuse drafts keep separate screen state. */
 export function useAttendanceData() {

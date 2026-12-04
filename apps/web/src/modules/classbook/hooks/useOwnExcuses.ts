@@ -8,9 +8,9 @@ import { useWorkspaceRefresh } from "@/core/records/hooks";
 import { toast } from "@/core/ui/feedback/toast";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
 import { classbookQueries } from "@/modules/classbook/queries";
+import { useChildren } from "@/modules/school/hooks/useChildren";
 
 import { withdrawExcuse } from "../api";
-import { useChildren } from "./useChildren";
 
 export function useOwnExcuses() {
   const confirm = useConfirm();

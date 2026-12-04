@@ -9,7 +9,7 @@ import { useQueryValue } from "@/core/hooks/useQueryValue";
 import { workspaceKey } from "@/core/records/api";
 import { usePermissions, useWorkspaceRefresh } from "@/core/records/hooks";
 import { addDays, isSchoolDate, monday, today } from "@/core/time/school";
-import { useChildren } from "@/modules/classbook/hooks/useChildren";
+import { useChildren } from "@/modules/school/hooks/useChildren";
 
 import { getScheduleBellSchedule } from "../api";
 import { timetableQueries } from "../queries";
