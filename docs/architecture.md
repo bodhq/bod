@@ -14,6 +14,7 @@ Turborepo spouští kontroly a build. Verze prostředí určuje
 | `apps/web/src/modules` | Rozšiřitelné školní agendy: škola, učebny, rozvrh a třídnice |
 | `apps/api/server/core` | Účty, relace, oprávnění, audit a databázová infrastruktura |
 | `apps/api/server/modules` | Škola, učebny, rozvrh a třídnice |
+| `packages/modules` | Společný manifest instalovatelných agend a podporovaných sestav |
 | `packages/api-client` | Generované TypeScript typy a SDK |
 | `packages/config-typescript` | Sdílená konfigurace TypeScriptu |
 | `tests` | Testy API, webu, prohlížeče a nasazení |
@@ -50,7 +51,8 @@ Hranice hlídá [kontrola závislostí](../tests/web/application/frontend-bounda
 
 Frontend a backend mají vlastní odpovědnosti; jejich stromy souborů se
 nezrcadlí. Sdílejí API kontrakt, nikoli implementaci UI, stav obrazovek nebo
-backendové služby. Backendové členění se tímto refaktorem nemění.
+backendové služby. Společný manifest určuje vlastnictví tabulek, závislosti
+a sestavy; implementace každého modulu zůstává u své aplikace.
 
 | Co upravuješ | Kam to patří |
 | --- | --- |
@@ -141,75 +143,80 @@ v [`scripts/ci`](../scripts/ci). Postup popisuje [nasazení](deployment.md).
 
 ## Moduly
 
-### Současná frontendová registrace
+### Instalační kontrakt
 
-`application/catalog.ts` vlastní registr agend: identifikátor, položku navigace,
-evidence, operace a pravidlo dostupnosti pro aktivní roli. Katalog evidencí
-a operací vzniká z těchto registrací. Třídnice odvozuje dostupnost ze stejné
-funkce `classbookViews`, která nabízí její skutečné pohledy.
+[`packages/modules/manifest.json`](../packages/modules/manifest.json) je společný
+registr identifikátorů, závislostí, routerů, vlastnictví tabulek a distribučních
+sestav. Jádro je povinné a není volitelným modulem. Zůstáváme u jednoho
+repozitáře, modulárního monolitu a jedné databáze; modul nevyžaduje samostatnou
+službu ani vlastní proces.
 
-`ModuleProvider` vybírá dostupné agendy a předává jejich metadata shellu.
-Stejná navigace platí pro desktop, mobil a názvy v drobečkové navigaci.
-Při přímém otevření nepovolené agendy se její obrazovka nemountuje; zobrazí
-se sdílený stav bez oprávnění. Jde o chování klienta, autorizaci stále provádí API.
-
-Backend má samostatného vlastníka. Tento krok nemění jeho routery, tabulky,
-migrace ani oprávnění. Další kontrakt pro zapínání agend se nejdřív dohodne
-s backendářem. Výběr dostupných agend není fyzické odebrání backendového modulu.
-
-### Současná distribuce
-
-Samostatné složky zatím neznamenají samostatně instalovatelné moduly.
-API router i databázová infrastruktura importují všechny školní moduly.
-Mezi školou, rozvrhem a třídnicí existují vzájemné importy a vazby tabulek.
-Současné vydání proto obsahuje všechny moduly; konfigurace výběru se
-nenabízí, dokud ji backend a sestavení skutečně nepodporují.
-
-Pro výběrovou instalaci musí backend oddělit registraci routerů, modelů
-a migrací od společného jádra. Závislosti modulů musejí být výslovné a bez
-cyklů. Volitelné integrace nesmějí vyžadovat přítomnost druhého modulu.
-Frontend i distribuční obrazy pak musejí obsahovat jen vybranou sestavu.
-Skrytí navigace tuto vlastnost nezajišťuje.
-
-### Dlouhodobý návrh distribuce
-
-Následující rozdělení je návrh pro společnou dohodu s vlastníkem backendu,
-nikoli součást současného úklidu frontendu nebo instalační volba.
-
-Zůstáváme v jednom repozitáři a u modulárního monolitu. Druhý repozitář pro
-instalátor by nyní oddělil jeho vydání od obrazů a provozních souborů, které
-spravuje. `deploy` vlastní zdroje pro wheel i offline archiv; provozní
-logika v `bod.py` se neduplikuje do dalšího balíčku. `apps` obsahuje jen
-spustitelné aplikace, `packages` sdílené knihovny a kontrakty.
-
-| Část | Povinné závislosti v cílovém návrhu |
+| Sestava | Moduly kromě povinného jádra |
 | --- | --- |
-| Jádro | Účty, oprávnění, konfigurace, registr modulů a správa migrací |
-| Škola | Jádro; osoby, školní roky, třídy, předměty a členství skupin |
-| Učebny | Škola; místnosti, plán budovy a přesuny |
-| Rozvrh | Škola; místnosti přes volitelnou integraci |
-| Třídnice | Škola; převzetí hodin z rozvrhu přes volitelnou integraci |
-| Klasifikace | Škola; vazba na konkrétní hodinu přes volitelnou integraci |
+| `core` | Žádné; účty, přístupy, audit a konfigurace |
+| `school` | Evidence školy |
+| `rooms` | Evidence školy a učebny |
+| `timetable` | Evidence školy, učebny a rozvrh |
+| `full` | Evidence školy, učebny, rozvrh a třídnice |
 
-Jde o cílový návrh. Dnešní import `timetable/actions.py → classbook` a opačné
-čtení rozvrhu z třídnice tvoří cyklus. Nejdřív je potřeba oddělit synchronizaci
-skutečné výuky do integrační vrstvy a odstranit povinné cizí klíče na volitelné
-moduly. Třídnice bez rozvrhu musí umět vytvářet vlastní hodiny.
+Tyto sestavy pokrývají všechny kombinace povolené současnými závislostmi.
+Rozvrh nepotřebuje třídnici. Třídnice zatím vyžaduje rozvrh a jeho závislosti;
+pro samostatnou třídnici bude potřeba oddělit identitu hodin od rozvrhových
+výskytů a změnit odpovídající cizí klíče. Externí pluginy ani nezávislé verze
+jednotlivých agend tento kontrakt zatím nepodporuje.
 
-Potom každý modul vlastní manifest s identifikátorem, verzí, závislostmi,
-routery, modely a migracemi. Registr ověří závislosti a spustí migrace
-v určeném pořadí. Stejná zvolená sestava řídí OpenAPI, generování klienta,
-frontendový katalog, navigaci a sestavení obrazu. Obrazy ověřených sestav
-vznikají v CI, nikoli při instalaci ve škole.
+### Sestavení aplikací
 
-Instalátor pak nabídne doporučenou sestavu i vlastní výběr s vysvětlením
-závislostí a velikosti. Odebrání modulu vyžaduje export a rozhodnutí o jeho
-datech; vypnutí modulu nesmí samo smazat tabulky. Aktualizace celé sestavy
-musí ověřit kompatibilitu verzí a dokončit zálohu před migracemi.
+`scripts/modules.py` spočítá uzávěr závislostí a před sestavením odstraní
+nevybrané zdroje z obou aplikací. Neznámé neprázdné modulové adresáře odmítne.
+Docker build přijímá `BOD_MODULES=none|all|school,rooms,...`; výchozí vývojová
+sestava je úplná. Školní server obrazy pouze stahuje, nesestavuje je.
 
-První vydání nabídne několik ověřených sestav. Libovolné kombinace a externí
-pluginy mají smysl až s verzovanými integračními kontrakty. Jednotlivé moduly
-nepotřebují vlastní proces ani databázi, aby byly volitelné.
+API načte jen vybrané modely a routery. `/api/v1/system/modules` vrací skutečný
+obsah obrazu; jeho OpenAPI neobsahuje odinstalované agendy. Web má v sestavení
+vygenerovaný `application/installed-modules.ts` a pouze odpovídající Next.js
+routy. Dílčí sestavy používají přehled dostupných agend; úplná zachovává
+společný denní přehled. Generované SDK zůstává úplným typovým kontraktem; nepřidává serverové
+endpointy ani obrazovky nepřítomných modulů.
+
+Každý frontendový modul vlastní svůj `module.ts`: navigaci, evidence,
+workflow, pravidlo dostupnosti a případná rozšíření. `application/catalog.ts`
+registrace pouze skládá. Detail hodiny poskytuje rozvrh; třídnice do něj přes
+`core/modules` připojí docházku a poznámky. Rozvrh třídnici neimportuje.
+Výběr dětí a rodičovská vazba patří škole (`/school/my-children`).
+
+`ModuleProvider` předává dostupné agendy shellu a nepovolenou obrazovku
+nemountuje. Autorizaci stále provádí API. Neinstalované moduly se nenabízejí
+v katalogu oprávnění; jejich uložené granty se při úpravě rolí neztrácejí.
+
+### Databáze a aktualizace
+
+`core/module_migrations.py` vytváří na nové dílčí instalaci jen tabulky
+registrovaných modelů, jejich omezení a ochrany historie. Tabulka `bod_modules`
+eviduje instalované moduly a revize. Přidání modulu i jeho revize běží pod
+transakčním zámkem. Vynechání již instalovaného modulu se odmítne před změnou
+schématu; žádný modul se automaticky nemaže.
+
+Revize 1 je výchozí schéma současných modelů. Další změny existujících tabulek
+patří do append-only `UPGRADES` v `server/modules/<id>/migrations.py`; každá
+položka je funkce přijímající SQLAlchemy `Connection` a zvyšuje revizi o jedna.
+Migrace jádra vlastní `CORE_UPGRADES`. `create_all` existující tabulky nemění.
+Novější databázová revize odmítne starší aplikaci. Migrace nesmějí samy
+commitovat nebo používat jiný connection; při chybě se celý krok vrátí zpět.
+
+Existující úplné instalace si ponechávají původní řetězec `schema_migrations`;
+ten se také používá pro novou úplnou instalaci. Nové změny musejí pokrýt
+obě cesty: historický převod staré úplné instalace a upgrade příslušného
+modulu. `UPGRADES` proto musí být bezpečné i nad schématem aktualizovaným
+historickým řetězcem. Přechod z dílčí na úplnou sestavu pokračuje přes
+`bod_modules`, bez opakovaného provádění historických migrací.
+
+CI sestaví každou podporovanou sestavu jako pár obrazů ze stejné revize.
+`deploy/profiles.json` určuje odkazy na vydané páry, offline archiv navíc
+obsahuje `modules.json`. Instalátor před migracemi porovná zabudovaný seznam
+modulů v obou obrazech, ověří závislosti a vytvoří zálohu. Přidání agendy je
+aktualizací celé kompatibilní sestavy. Postup a obnovu popisuje
+[nasazení](deployment.md).
 
 ## Společné části frontendu
 

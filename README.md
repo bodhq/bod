@@ -65,6 +65,15 @@ TypeScript klient vzniká z OpenAPI; typy API se ručně nepřepisují.
 
 Správce instalace lze nainstalovat ze zdrojů příkazem `uv tool install ./deploy`.
 Příkaz `bod doctor` ověří Docker a volné místo. Balíček zatím není publikovaný na PyPI.
+Moduly vybíráš při instalaci a později je můžeš přidávat:
+
+```sh
+bod install --domain bod.skola.cz --modules timetable
+bod modules list
+bod modules add classbook
+```
+
+Závislosti se doplní automaticky; nevybrané agendy nejsou v obrazech ani v API.
 
 Školní instalace používá hotové obrazy. Požadavky a správu instalace
 popisuje [nasazení](docs/deployment.md#příprava).

@@ -46,6 +46,22 @@ opakované migrace starého schématu na izolovaném PostgreSQL.
 
 FastAPI služba pro školní informační systém bod. Python balíček se jmenuje `server`.
 
+## Modulární instalace
+
+Společný manifest `packages/modules/manifest.json` určuje závislosti a vlastnictví
+tabulek. Produkční obrazy vznikají s `BOD_MODULES`; samotné jádro, škola,
+učebny, rozvrh a úplná sestava mají vlastní obrazy. Hodnota se zpracuje při
+sestavení, nikoli změnou prostředí běžícího kontejneru. Nevybrané moduly se
+neimportují a jejich endpointy ani tabulky na dílčí instalaci nevzniknou.
+`GET /api/v1/system/modules` vrací seznam skutečně instalovaných agend.
+
+Přidání modulu používá transakční migrace s evidencí revizí v `bod_modules`.
+Původní úplné instalace zachovávají `schema_migrations`. Další změny schématu
+musejí pokrýt obě cesty; přesná pravidla jsou v
+[architektuře](../../docs/architecture.md#databáze-a-aktualizace).
+Rozvrh nepotřebuje třídnici; rodičovský výběr je dostupný pod
+`GET /api/v1/school/my-children` s vlastním rozsahem přihlášeného rodiče.
+
 ## ER model a rozdělení backendu
 
 Zdrojový ER návrh je uložený v `schema/bod.dbml`. Backend používá společné

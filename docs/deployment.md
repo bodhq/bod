@@ -53,11 +53,11 @@ bod install
 bod status
 ```
 
-Průvodce se zeptá na doménu, nabídne automatické HTTPS nebo školní proxy
+Průvodce nabídne moduly, zeptá se na doménu a nabídne automatické HTTPS nebo školní proxy
 a před spuštěním ukáže souhrn. Pro automatizaci použij:
 
 ```sh
-bod install --domain bod.skola.cz --direct --yes
+bod install --domain bod.skola.cz --modules timetable --direct --yes
 ```
 
 Za školní HTTPS proxy použij `--proxy` místo `--direct`.
@@ -69,13 +69,56 @@ bod --root /srv/bod install --domain bod.skola.cz
 ```
 
 Adresář musí být přístupný správci, který příkaz spouští. Všechny pozdější
-příkazy musejí použít stejný adresář a účet. Balíček má pevné odkazy na obrazy
-v `deploy/images.env`; verzi balíčku a odkazy udržuj společně při vydání.
+příkazy musejí použít stejný adresář a účet. Balíček má katalog obrazů sestav v `deploy/profiles.json`; verzi balíčku
+a odkazy udržuj společně při vydání. `images.env` je úplná výchozí sestava.
+
+## Výběr a doinstalování modulů
+
+```sh
+bod install --domain bod.skola.cz --modules none
+bod modules list
+bod modules add timetable
+bod modules add classbook
+```
+
+Jádro obsahuje účty, přihlášení, oprávnění a audit. `none` instaluje pouze
+jádro, `all` všechny agendy. `--modules` přijímá seznam oddělený čárkou;
+instalátor automaticky doplní povinné závislosti a vypíše výslednou sestavu.
+
+| Požadovaný modul | Co se skutečně nainstaluje |
+| --- | --- |
+| `school` | Evidence školy |
+| `rooms` | Evidence školy a učebny |
+| `timetable` | Evidence školy, učebny a rozvrh |
+| `classbook` | Evidence školy, učebny, rozvrh a třídnice |
+
+Nejde jen o skrytou navigaci: nevybrané moduly nemají zdroje v aplikaci,
+API endpointy ani nové databázové tabulky. Rozvrh funguje bez třídnice;
+třídnice samostatně bez rozvrhu zatím podporovaná není.
+
+`modules add` zachová stávající výběr a provede aktualizaci s automatickou
+zálohou. Ekvivalentem je `bod update --modules school,rooms,timetable`, kde
+musí být zahrnuté všechny již instalované moduly. Běžné `bod update` výběr
+zachová. Odebrání instalovaného modulu se odmítne; export a odstranění dat
+musí být samostatná řízená operace. Původní instalace bez výběru se považují
+za úplné.
+
+Doinstalování z offline vydání používá archiv cílové sestavy:
+
+```sh
+bod modules add timetable --bundle /srv/bod-new/deploy --offline
+```
+
+Web a API se aktualizují společně ze stejného vydání. Instalátor před
+změnou databáze zkontroluje seznam modulů zabudovaný v obou obrazech.
+Záloha zachovává také původní výběr modulů.
 
 ## Instalační balíček
 
 Z GitHub Releases stáhni `bod-<verze>-linux-<architektura>.tar.gz` a jeho
-`.sha256`. Archiv obsahuje `bod.py`, Compose, Caddyfile, `images.env` a
+`.sha256`. Dílčí sestavy mají před `-linux-` příponu `-core`, `-school`,
+`-rooms` nebo `-timetable`; úplná sestava ji nemá. Archiv obsahuje `bod.py`,
+Compose, Caddyfile, `images.env`, `modules.json`, `module-manifest.json` a
 `images.tar` s obrazy aplikace, PostgreSQL, Redis a Caddy.
 
 Vývojový balíček připravíš ručním spuštěním workflow **CI** nad vybranou
