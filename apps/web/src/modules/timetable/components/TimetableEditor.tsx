@@ -1,16 +1,17 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
+import { patchRow, request, resourcePath } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { WorkflowDialog } from "@/core/records/components/WorkflowDialog";
+import { rowLabel } from "@/core/records/format";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { Select } from "@/core/ui/forms/Select";
+import { ModuleToolbar } from "@/core/ui/layout/Page";
 import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import { patchRow, request, resourcePath } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { WorkflowDialog } from "@/modules/shared/records/components/WorkflowDialog";
-import { rowLabel } from "@/modules/shared/records/format";
 
 import { useTimetableStudio } from "../hooks/useTimetableStudio";
 import { PlacementDialog } from "./PlacementDialog";
@@ -36,7 +37,11 @@ export function TimetableEditor({
   onEdit?: () => void;
   onPrepare?: (step: string) => void;
 }) {
-  const studio = useTimetableStudio({ planId, version: initialVersion });
+  const studio = useTimetableStudio({
+    planId,
+    version: initialVersion,
+    diagnosticsEnabled: mode === "review",
+  });
   const {
     data,
     version,
@@ -85,17 +90,7 @@ export function TimetableEditor({
     publish,
   } = studio;
   if (data.loading) return <LoadingState>Připravuji pracovní plochu rozvrhu…</LoadingState>;
-  if (data.error)
-    return (
-      <ErrorState
-        error={data.error}
-        action={
-          <Button variant="outline" onClick={data.retry}>
-            Zkusit znovu
-          </Button>
-        }
-      />
-    );
+  if (data.error) return <ErrorState error={data.error} onRetry={data.retry} />;
   const workflow = workflows.find((row) => row.id === workflowId);
   return (
     <section className="min-w-0 space-y-3">
@@ -124,7 +119,7 @@ export function TimetableEditor({
           </div>
         }
       />
-      <div className="planner-summary">
+      <Panel as="section" className="planner-summary">
         <div>
           <strong>{entries.filter((row) => row.cycle_week_id === week?.id).length}</strong>
           <span>umístěných hodin</span>
@@ -132,8 +127,8 @@ export function TimetableEditor({
         <div>
           <strong>{remaining}</strong>
           <span>
-            zbývá podle úvazků{excess ? ` · ${excess} navíc` : ""}
-            {unset ? ` · ${unset} bez počtu` : ""}
+            zbývá podle úvazků{excess ? `, ${excess} navíc` : ""}
+            {unset ? `, ${unset} bez počtu` : ""}
           </span>
         </div>
         <button
@@ -150,92 +145,88 @@ export function TimetableEditor({
           <strong className={conflicts.length ? "text-(--color-destructive)" : ""}>
             {conflicts.length}
           </strong>
-          <span>
-            hodin s nálezem · {mode === "review" ? "zobrazit nálezy" : "otevřít kontrolu"}
-          </span>
+          <span>hodin s nálezem, {mode === "review" ? "zobrazit nálezy" : "otevřít kontrolu"}</span>
         </button>
         <div>
           <strong>{week ? String(week.code) : "—"}</strong>
           <span>týden cyklu</span>
         </div>
-      </div>
-      <Panel padded={false} as="div" className="flex flex-wrap items-end gap-3 p-3 sm:p-4">
-        <Select
-          label="Týden cyklu"
-          fieldWidth="short"
-          value={String(week?.id ?? "")}
-          onChange={(event) => {
-            setWeekId(event.target.value);
-            setMoving(null);
-          }}
-        >
-          {!weeks.length && <option value="">Nejprve nastavte cyklus</option>}
-          {weeks.map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>
-              {String(row.code)}
-              {row.name ? ` · ${row.name}` : ""}
-            </option>
-          ))}
-        </Select>
-        {mode === "edit" && (
-          <>
-            <Select
-              aria-label="Zobrazit skupinu"
-              fieldWidth="short"
-              value={groupId}
-              onChange={(event) => {
-                setGroupId(event.target.value);
-                setAssignmentId("");
-                setMoving(null);
-              }}
-            >
-              <option value="">Všechny skupiny</option>
-              {groups.map((id) => (
-                <option key={id} value={id}>
-                  {name(id, "teaching_groups", "Skupina")}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Zobrazit učitele"
-              fieldWidth="short"
-              value={teacherId}
-              onChange={(event) => {
-                setTeacherId(event.target.value);
-                setAssignmentId("");
-                setMoving(null);
-              }}
-            >
-              <option value="">Všichni vyučující</option>
-              {teachers.map((id) => (
-                <option key={id} value={id}>
-                  {name(id, "users", "Vyučující")}
-                </option>
-              ))}
-            </Select>
-            <Button
-              variant="choice"
-              size="sm"
-              aria-pressed={weekend}
-              onClick={() => setWeekend(!weekend)}
-            >
-              Víkend
-            </Button>
-            <p className="ml-auto pb-2 text-xs text-(--color-muted-foreground)">
-              Změny se ukládají do pracovního návrhu.
-            </p>
-          </>
-        )}
       </Panel>
+      <ModuleToolbar>
+        <div className="timetable-toolbar">
+          <Select
+            aria-label="Týden cyklu"
+            fieldWidth="short"
+            value={String(week?.id ?? "")}
+            onChange={(event) => {
+              setWeekId(event.target.value);
+              setMoving(null);
+            }}
+          >
+            {!weeks.length && <option value="">Nejprve nastavte cyklus</option>}
+            {weeks.map((row) => (
+              <option key={String(row.id)} value={String(row.id)}>
+                {String(row.code)}
+                {row.name ? `, ${row.name}` : ""}
+              </option>
+            ))}
+          </Select>
+          {mode === "edit" && (
+            <>
+              <Select
+                aria-label="Zobrazit skupinu"
+                fieldWidth="short"
+                value={groupId}
+                onChange={(event) => {
+                  setGroupId(event.target.value);
+                  setAssignmentId("");
+                  setMoving(null);
+                }}
+              >
+                <option value="">Všechny skupiny</option>
+                {groups.map((id) => (
+                  <option key={id} value={id}>
+                    {name(id, "teaching_groups", "Skupina")}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="Zobrazit učitele"
+                fieldWidth="short"
+                value={teacherId}
+                onChange={(event) => {
+                  setTeacherId(event.target.value);
+                  setAssignmentId("");
+                  setMoving(null);
+                }}
+              >
+                <option value="">Všichni vyučující</option>
+                {teachers.map((id) => (
+                  <option key={id} value={id}>
+                    {name(id, "users", "Vyučující")}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                variant="choice"
+                size="sm"
+                aria-pressed={weekend}
+                onClick={() => setWeekend(!weekend)}
+              >
+                Víkend
+              </Button>
+              <p className="ml-auto pb-2 text-xs text-(--color-muted-foreground)">
+                Změny se ukládají do pracovního návrhu.
+              </p>
+            </>
+          )}
+        </div>
+      </ModuleToolbar>
       {planning.errors.length > 0 && (
         <ErrorState
           title="Část podkladů se nepodařilo načíst"
           message="Kontrola skupin nebo učeben je neúplná."
-          action={
-            <Button variant="outline" onClick={planning.retry}>
-              Zkusit znovu
-            </Button>
-          }
+          onRetry={planning.retry}
         />
       )}
       {!planning.membershipAvailable && (
@@ -246,7 +237,12 @@ export function TimetableEditor({
         </p>
       )}
       {(mode === "review" || showChecks) && (
-        <PublicationChecks model={studio} onLocate={onEdit} dismissible={mode !== "review"} />
+        <PublicationChecks
+          onPrepare={onPrepare}
+          model={studio}
+          onLocate={onEdit}
+          dismissible={mode !== "review"}
+        />
       )}
       {mode === "review" ? (
         <div className="form-actions">

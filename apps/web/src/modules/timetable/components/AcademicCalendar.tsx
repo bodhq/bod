@@ -1,16 +1,16 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
+import { request, resourcePath } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { WorkflowDialog } from "@/core/records/components/WorkflowDialog";
+import { ReferenceScopeProvider } from "@/core/records/scope";
 import { addDays, dateLabel, monday } from "@/core/time/school";
 import { Button } from "@/core/ui/actions/Button";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { Input } from "@/core/ui/forms/Input";
 import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import { request, resourcePath } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { WorkflowDialog } from "@/modules/shared/records/components/WorkflowDialog";
-import { ReferenceScopeProvider } from "@/modules/shared/records/scope";
 
 import { cycleWeek } from "../cycle";
 import { useAcademicCalendar } from "../hooks/useAcademicCalendar";
@@ -40,14 +40,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
     return (
       <ErrorState
         error={queries.find((query) => query.isError)?.error}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => Promise.all(queries.map((query) => query.refetch()))}
-          >
-            Zkusit znovu
-          </Button>
-        }
+        onRetry={() => Promise.all(queries.map((query) => query.refetch()))}
       />
     );
   const start = `${month}-01`,
@@ -75,19 +68,17 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
       <PanelHeader
         eyebrow="Rok na jednom místě"
         title="Kalendář výuky"
-        description="Klikněte na den pro prázdniny, volno nebo mimořádnou výuku. Pod kalendářem lze změnit typ celého týdne."
+        description={`Klikněte na den pro prázdniny, volno nebo mimořádnou výuku. Pod kalendářem lze změnit typ celého týdne.${!locked && calendarAction ? " Přepočet týdnů zachová ruční výjimky." : ""}`}
+        actions={
+          !locked &&
+          calendarAction && (
+            <Button disabled={!phases.length} onClick={() => setGenerating(true)}>
+              {weekDates.length ? "Přepočítat týdny podle cyklu" : "Vytvořit týdny podle cyklu"}
+            </Button>
+          )
+        }
       />
-      {!locked && calendarAction && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-sm text-(--color-muted-foreground)">
-            Uložené opakování promítněte do kalendáře přepočtem. Ruční výjimky zůstanou zachované.
-          </p>
-          <Button disabled={!phases.length} onClick={() => setGenerating(true)}>
-            {weekDates.length ? "Přepočítat týdny podle cyklu" : "Vytvořit týdny podle cyklu"}
-          </Button>
-        </div>
-      )}
-      <div className="visual-calendar-toolbar">
+      <Panel as="div" className="visual-calendar-toolbar">
         <Button variant="outline" aria-label="Předchozí měsíc" onClick={() => move(-1)}>
           ←
         </Button>
@@ -105,7 +96,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
         <h3 className="text-lg font-semibold">
           {date.toLocaleDateString("cs-CZ", { month: "long", year: "numeric", timeZone: "UTC" })}
         </h3>
-      </div>
+      </Panel>
       <Panel as="div" className="ui-stack">
         <div className="visual-calendar" aria-hidden="true">
           {["Po", "Út", "St", "Čt", "Pá", "So", "Ne"].map((day) => (
@@ -129,7 +120,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
                 data-outside={!day.startsWith(month) || outside}
                 data-off={!teaching}
                 disabled={locked || outside}
-                aria-label={`${dateLabel(day)} · ${teaching ? "výuka" : "volno"}${record?.reason ? ` · ${record.reason}` : ""}`}
+                aria-label={`${dateLabel(day)}, ${teaching ? "výuka" : "volno"}${record?.reason ? `, ${record.reason}` : ""}`}
                 onClick={() => setEditing({ kind: "day", date: day })}
               >
                 <span className="flex flex-wrap justify-between gap-1 text-xs">

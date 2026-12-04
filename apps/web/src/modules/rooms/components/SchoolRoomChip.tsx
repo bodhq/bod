@@ -26,7 +26,7 @@ export function SchoolRoomChip({
       className="school-room-chip"
       contentClassName="min-w-0"
       data-muted={muted || undefined}
-      aria-label={`Učebna ${room.code}${room.name ? ` · ${room.name}` : ""}`}
+      aria-label={`Učebna ${room.code}${room.name ? `, ${room.name}` : ""}`}
       title={room.name || room.code}
       aria-pressed={selected}
       disabled={disabled}

@@ -1,34 +1,72 @@
 "use client";
-
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ReactNode } from "react";
+import type { ScheduleBellSchedule } from "../api";
 
 import { useState } from "react";
 
+import { addDays, timeLabel as lessonTime, schoolDay as localDay, today } from "@/core/time/school";
 import { Button } from "@/core/ui/actions/Button";
-import { addDays, today } from "@/modules/shared/records/format";
+import { Select } from "@/core/ui/forms/Select";
+import { Dialog } from "@/core/ui/overlays/Dialog";
 
-const localDay = (value: string) =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date(value));
-export const lessonTime = (value: string) =>
-  new Date(value).toLocaleTimeString("cs-CZ", {
-    timeZone: "Europe/Prague",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+import { TimetableGrid } from "./TimetableGrid";
 
 export function ScheduleBoard({
   start,
+  day,
+  onDayChange,
   lessons,
   renderLesson,
+  overview = false,
+  bellSchedules,
+  preferredTeacher,
 }: {
   start: string;
+  day: string;
+  onDayChange: (day: string) => void;
   lessons: ScheduleLesson[];
   renderLesson: (lesson: ScheduleLesson) => ReactNode;
+  overview?: boolean;
+  bellSchedules: ScheduleBellSchedule[];
+  preferredTeacher?: string;
 }) {
+  const [scope, setScope] = useState("");
+  const [multiple, setMultiple] = useState<ScheduleLesson[] | null>(null);
+  const groups = [
+    ...new Map(lessons.map((lesson) => [lesson.group_id, lesson.group_name])).entries(),
+  ].sort((a, b) => a[1].localeCompare(b[1], "cs", { numeric: true }));
+  const teachers = [
+    ...new Map(lessons.map((lesson) => [lesson.teacher_id, lesson.teacher_name])).entries(),
+  ].sort((a, b) => a[1].localeCompare(b[1], "cs"));
+  const options = [
+    ...groups.map(([id, name]) => ({ value: `group:${id}`, label: `Třída / skupina: ${name}` })),
+    ...teachers.map(([id, name]) => ({ value: `teacher:${id}`, label: `Vyučující: ${name}` })),
+    ...[
+      ...new Map(
+        lessons
+          .filter((lesson) => lesson.room_id)
+          .map((lesson) => [lesson.room_id, lesson.room_code ?? lesson.room_name ?? "Učebna"]),
+      ).entries(),
+    ]
+      .sort((a, b) => a[1].localeCompare(b[1], "cs", { numeric: true }))
+      .map(([id, name]) => ({ value: `room:${id}`, label: `Učebna: ${name}` })),
+  ];
+  const selectedScope = options.some((option) => option.value === scope)
+    ? scope
+    : (options.find((option) => option.value === `teacher:${preferredTeacher}`)?.value ??
+      options[0]?.value);
+  const visible = overview
+    ? lessons.filter(
+        (lesson) =>
+          selectedScope === `group:${lesson.group_id}` ||
+          selectedScope === `teacher:${lesson.teacher_id}` ||
+          selectedScope === `room:${lesson.room_id}`,
+      )
+    : lessons;
   const days = Array.from(
     {
-      length: lessons.some((lesson) =>
+      length: visible.some((lesson) =>
         [addDays(start, 5), addDays(start, 6)].includes(localDay(lesson.starts_at)),
       )
         ? 7
@@ -36,11 +74,13 @@ export function ScheduleBoard({
     },
     (_, index) => addDays(start, index),
   );
-  const [chosen, setChosen] = useState(today());
-  const selected = days.includes(chosen) ? chosen : days[0];
-  const times = [...new Set(lessons.map((lesson) => lessonTime(lesson.starts_at)))].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  const columns = [
+    ...new Map(
+      bellSchedules
+        .flatMap((schedule) => schedule.time_slots)
+        .map((slot) => [`${slot.position}:${slot.start_time}:${slot.end_time}`, slot]),
+    ).values(),
+  ].sort((a, b) => a.position - b.position || a.start_time.localeCompare(b.start_time));
   const dayTitle = (day: string) =>
     new Date(`${day}T12:00:00Z`).toLocaleDateString("cs-CZ", {
       timeZone: "Europe/Prague",
@@ -53,81 +93,70 @@ export function ScheduleBoard({
   );
   return (
     <>
-      <div className="xl:hidden space-y-4">
-        <nav aria-label="Dny rozvrhu" className="flex gap-1 overflow-x-auto pb-1">
-          {days.map((day) => (
-            <Button
-              key={day}
-              variant="choice"
-              size="sm"
-              aria-pressed={day === selected}
-              onClick={() => setChosen(day)}
-              className="shrink-0 capitalize"
+      <TimetableGrid
+        selectedDay={day}
+        onDayChange={onDayChange}
+        toolbar={
+          overview && options.length > 0 ? (
+            <Select
+              aria-label="Čí rozvrh zobrazit"
+              value={selectedScope ?? ""}
+              onChange={(event) => setScope(event.target.value)}
             >
-              {dayTitle(day)}
-            </Button>
-          ))}
-        </nav>
-        {lessons
-          .filter((lesson) => localDay(lesson.starts_at) === selected)
-          .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-          .map(render)}
-        {!lessons.some((lesson) => localDay(lesson.starts_at) === selected) && (
-          <p className="py-8 text-center text-sm text-(--color-muted-foreground)">
-            Dnes je v rozvrhu volno.
-          </p>
-        )}
-      </div>
-      <div className="ui-panel hidden overflow-x-auto xl:block">
-        <table
-          aria-label="Týdenní rozvrh"
-          className="w-full min-w-[720px] table-fixed border-collapse text-left"
-        >
-          <thead>
-            <tr>
-              <th scope="col" className="w-16 p-3 text-xs text-(--color-muted-foreground)">
-                Čas
-              </th>
-              {days.map((day) => (
-                <th
-                  key={day}
-                  scope="col"
-                  className={`p-3 text-center text-sm font-semibold capitalize ${day === today() ? "bg-(--color-primary)/10 text-(--color-primary-accessible)" : ""}`}
-                >
-                  {dayTitle(day)}
-                  {day === today() && <span className="mt-1 block text-xs font-normal">Dnes</span>}
-                </th>
+              {options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {times.map((time) => (
-              <tr key={time} className="border-t border-(--color-border)">
-                <th
-                  scope="row"
-                  className="px-2 py-4 align-top text-center text-xs font-medium tabular-nums text-(--color-muted-foreground)"
-                >
-                  {time}
-                </th>
-                {days.map((day) => {
-                  const cell = lessons.filter(
-                    (lesson) =>
-                      localDay(lesson.starts_at) === day && lessonTime(lesson.starts_at) === time,
-                  );
-                  return (
-                    <td
-                      key={day}
-                      className={`space-y-2 p-2 align-top ${day === today() ? "bg-(--color-primary)/5" : ""}`}
-                    >
-                      {cell.map(render)}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </Select>
+          ) : undefined
+        }
+        label="Týdenní rozvrh"
+        days={days.map((day) => ({
+          id: day,
+          label: new Date(`${day}T12:00:00Z`).toLocaleDateString("cs-CZ", {
+            weekday: "long",
+            timeZone: "Europe/Prague",
+          }),
+          detail: dayTitle(day).replace(/^\S+\s*/, ""),
+          current: day === today(),
+        }))}
+        periods={columns.map((slot) => ({
+          id: `${slot.position}:${slot.start_time}:${slot.end_time}`,
+          position: slot.position,
+          start: slot.start_time.slice(0, 5),
+          end: slot.end_time.slice(0, 5),
+        }))}
+        renderCell={(day, period) => {
+          const cell = visible.filter(
+            (lesson) =>
+              localDay(lesson.starts_at) === day.id &&
+              lessonTime(lesson.starts_at) === period.start &&
+              lessonTime(lesson.ends_at) === period.end,
+          );
+          if (cell.length > 1)
+            return (
+              <Button
+                variant="choice"
+                className="timetable-multiple"
+                onClick={() => setMultiple(cell)}
+              >
+                {cell.length} souběžných hodin
+              </Button>
+            );
+          return cell.length ? (
+            <div className="timetable-cell-stack">{cell.map(render)}</div>
+          ) : null;
+        }}
+      />
+      <Dialog
+        open={!!multiple}
+        onClose={() => setMultiple(null)}
+        title="Souběžné hodiny"
+        showCancel
+      >
+        <div className="timetable-multiple-list">{multiple?.map(render)}</div>
+      </Dialog>
     </>
   );
 }

@@ -1,18 +1,19 @@
 "use client";
-
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { useQueryValue } from "@/core/hooks/useQueryValue";
+import { workspaceKey } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { rowLabel, shortId } from "@/core/records/format";
+import { usePermissions, useWorkspaceRefresh } from "@/core/records/hooks";
+import { useRecordScope } from "@/core/records/scope";
+import { searchText } from "@/core/search";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { rowLabel, shortId } from "@/modules/shared/records/format";
-import { usePermissions, useWorkspaceRefresh } from "@/modules/shared/records/hooks";
-import { useRecordScope } from "@/modules/shared/records/scope";
 
-import { checkPublication } from "../api";
+import { checkPublication, getPlanningPriorities, getVersionDiagnostics } from "../api";
 import { assignmentProgress, weekdays } from "../editor";
 import { type PlanningContext, placementIssues } from "../planning";
 import { usePlanningData } from "./usePlanningData";
@@ -21,9 +22,11 @@ import { useTimetableEditor } from "./useTimetableEditor";
 export function useTimetableStudio({
   planId,
   version: requestedVersion,
+  diagnosticsEnabled = false,
 }: {
   planId: string;
   version: Row;
+  diagnosticsEnabled?: boolean;
 }) {
   const data = useTimetableEditor(String(requestedVersion.id ?? ""));
   const version = data.overview?.version ?? requestedVersion;
@@ -43,17 +46,18 @@ export function useTimetableStudio({
   const can = usePermissions();
   const refresh = useWorkspaceRefresh();
   const confirm = useConfirm();
+  const canDiagnose = can("timetable.edit");
   const [editingVersion, setEditingVersion] = useState(false);
   const [weekend, setWeekend] = useState(false);
-  const [weekId, setWeekId] = useState("");
-  const [groupId, setGroupId] = useState("");
-  const [teacherId, setTeacherId] = useState("");
+  const [weekId, setWeekId] = useQueryValue("cycleWeek");
+  const [groupId, setGroupId] = useQueryValue("group");
+  const [teacherId, setTeacherId] = useQueryValue("teacher");
   const [assignmentId, setAssignmentId] = useState("");
   const [search, setSearch] = useState("");
   const [remainingOnly, setRemainingOnly] = useState(false);
-  const [roomId, setRoomId] = useState("");
+  const [roomId, setRoomId] = useQueryValue("room");
   const [preferredTime, setPreferredTime] = useState("");
-  const [inspectedId, setInspectedId] = useState("");
+  const [inspectedId, setInspectedId] = useQueryValue("placement");
   const [editor, setEditor] = useState<{ initial: Row; existing?: Row } | null>(null);
   const [moving, setMoving] = useState<Row | null>(null);
   const [workflowId, setWorkflowId] = useState("");
@@ -62,6 +66,16 @@ export function useTimetableStudio({
   const publication = useQuery({
     queryKey: [...workspaceKey, "publication-check", version.id],
     queryFn: ({ signal }) => checkPublication(String(version.id), signal),
+    enabled: writable,
+  });
+  const diagnostics = useQuery({
+    queryKey: [...workspaceKey, "version-diagnostics", version.id],
+    queryFn: ({ signal }) => getVersionDiagnostics(String(version.id), signal),
+    enabled: canDiagnose && (diagnosticsEnabled || showChecks),
+  });
+  const priorities = useQuery({
+    queryKey: [...workspaceKey, "planning-priorities", version.id],
+    queryFn: ({ signal }) => getPlanningPriorities(String(version.id), signal),
     enabled: writable,
   });
   const weeks = data.weeks
@@ -91,7 +105,7 @@ export function useTimetableStudio({
   };
   const subject = (row: Row) => name(row.subject_id, "subjects", "Předmět");
   const group = (row: Row) => name(row.group_id, "teaching_groups", "Skupina");
-  const label = (row: Row) => `${subject(row)} · ${group(row)}`;
+  const label = (row: Row) => `${subject(row)}, ${group(row)}`;
   const groups = [...new Set(assignments.map((row) => String(row.group_id)))];
   const teachers = [...new Set(assignments.map((row) => String(row.teacher_id)))];
   const visibleAssignments = assignments.filter(
@@ -121,8 +135,11 @@ export function useTimetableStudio({
   const remaining = progress.reduce((sum, row) => sum + Math.max(0, row.remaining ?? 0), 0);
   const excess = progress.reduce((sum, row) => sum + Math.max(0, -(row.remaining ?? 0)), 0);
   const unset = progress.filter((row) => row.required === null).length;
+  const priorityRank = new Map(
+    (priorities.data ?? []).map((item) => [item.teaching_assignment_id, item.rank]),
+  );
   const backlog = visibleAssignments
-    .filter((row) => label(row).toLocaleLowerCase("cs").includes(search.toLocaleLowerCase("cs")))
+    .filter((row) => searchText(label(row)).includes(searchText(search)))
     .filter((row) => {
       const item = assignmentProgress(row.id, week?.id, data.workloads);
       return !remainingOnly || item.required === null || item.placed < item.required;
@@ -130,9 +147,13 @@ export function useTimetableStudio({
     .sort((a, b) => {
       const left = assignmentProgress(a.id, week?.id, data.workloads),
         right = assignmentProgress(b.id, week?.id, data.workloads);
-      return (
+      const completed =
         Number(left.required !== null && left.placed >= left.required) -
-        Number(right.required !== null && right.placed >= right.required)
+        Number(right.required !== null && right.placed >= right.required);
+      if (completed) return completed;
+      return (
+        (priorityRank.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER) -
+        (priorityRank.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER)
       );
     });
   const candidate = (day: number, slot: string): Row => ({
@@ -224,6 +245,9 @@ export function useTimetableStudio({
     unset,
     publicationReady,
     publication,
+    diagnostics,
+    canDiagnose,
+    priorities,
     backlog,
     candidate,
     place,

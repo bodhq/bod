@@ -1,17 +1,16 @@
 @layer components {
-  .visual-rooms {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-    gap: var(--section-gap);
-  }
-  .visual-rooms article {
-    min-width: 0;
-  }
   .visual-room-summary {
     padding: 0.75rem 1rem;
     border-radius: var(--radius-panel);
     background: var(--color-surface-100);
   }
+  .room-overview-card .visual-room-summary {
+    padding: 12px 0 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    background: transparent;
+  }
+
   .visual-room-filters {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr);
@@ -24,11 +23,15 @@
   .room-card.ui-stack {
     gap: 12px;
   }
-  .room-card-actions {
-    margin-top: auto;
+  .room-record-list {
+    list-style: none;
   }
-  .room-card-actions > .ui-button:first-child {
-    margin-right: auto;
+  .room-record-card {
+    align-items: center;
+  }
+  .room-record-actions {
+    align-items: center;
+    flex-shrink: 0;
   }
   .transfer-overview {
     padding: var(--section-gap);
@@ -44,5 +47,33 @@
     .visual-room-filters > .ui-field:first-child {
       grid-column: 1 / -1;
     }
+  }
+  @media (max-width: 767px) {
+    .room-record-card {
+      align-items: stretch;
+    }
+    .room-record-actions {
+      width: 100%;
+    }
+    .room-record-actions .ui-button {
+      flex: 1 1 auto;
+    }
+  }
+  .room-overview-card .visual-room-filters {
+    padding: 12px 0 0;
+    border-top: 1px solid var(--color-border);
+    background: transparent;
+  }
+}
+
+@layer components {
+  .room-editor-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 16px;
+    border-block: 1px solid var(--color-border);
   }
 }

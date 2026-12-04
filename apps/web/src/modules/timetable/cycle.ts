@@ -1,4 +1,4 @@
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { addDays, monday } from "@/core/time/school";
 

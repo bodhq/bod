@@ -1,10 +1,13 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useMutation } from "@tanstack/react-query";
+import { Users } from "lucide-react";
 import { useState } from "react";
 
 import { useUnsavedChanges } from "@/core/hooks/useUnsavedChanges";
+import { rowLabel } from "@/core/records/format";
+import { Badge } from "@/core/ui/feedback/Badge";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { Checkbox } from "@/core/ui/forms/Checkbox";
 import { FormActions } from "@/core/ui/forms/FormActions";
@@ -12,7 +15,6 @@ import { Input } from "@/core/ui/forms/Input";
 import { Select } from "@/core/ui/forms/Select";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
 import { Dialog } from "@/core/ui/overlays/Dialog";
-import { rowLabel } from "@/modules/shared/records/format";
 
 export function RoomEditor({
   initial,
@@ -31,6 +33,7 @@ export function RoomEditor({
     [type, setType] = useState(String(initial?.room_type_code ?? "")),
     [active, setActive] = useState(initial?.is_active !== false);
   const confirm = useConfirm();
+  const selectedType = types.find((row) => row.code === type);
   const changed =
     code !== String(initial?.code ?? "") ||
     name !== String(initial?.name ?? "") ||
@@ -60,7 +63,12 @@ export function RoomEditor({
     else onClose();
   };
   return (
-    <Dialog open title={initial ? "Upravit učebnu" : "Nová učebna"} onClose={close}>
+    <Dialog
+      open
+      title={initial ? "Upravit učebnu" : "Nová učebna"}
+      onClose={close}
+      busy={save.isPending}
+    >
       <form
         className="ui-stack mt-5"
         onSubmit={(event) => {
@@ -68,6 +76,23 @@ export function RoomEditor({
           save.mutate();
         }}
       >
+        <section className="room-editor-preview" aria-label="Náhled učebny">
+          <div>
+            <p className="font-semibold">{name.trim() || code.trim() || "Nová učebna"}</p>
+            <p className="text-sm text-(--color-text-secondary)">
+              {selectedType ? rowLabel(selectedType) : "Vyberte typ učebny"}
+            </p>
+          </div>
+          <span className="flex items-center gap-2">
+            <Users size={20} aria-hidden="true" />
+            {Number.isInteger(Number(capacity)) && Number(capacity) > 0
+              ? `${capacity} míst`
+              : "Kapacita neuvedena"}
+          </span>
+          <Badge tone={active ? "success" : "neutral"}>
+            {active ? "V provozu" : "Mimo provoz"}
+          </Badge>
+        </section>
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
             label="Zkratka"

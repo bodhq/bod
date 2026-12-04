@@ -3,10 +3,11 @@ import type { useRoomStudio } from "../hooks/useRoomStudio";
 
 import { Pencil, Trash2 } from "lucide-react";
 
+import { removeRow } from "@/core/records/api";
+import { rowLabel } from "@/core/records/format";
 import { Button } from "@/core/ui/actions/Button";
 import { Badge } from "@/core/ui/feedback/Badge";
-import { removeRow } from "@/modules/shared/records/api";
-import { rowLabel } from "@/modules/shared/records/format";
+import { Panel } from "@/core/ui/layout/Panel";
 
 type Model = Pick<
   ReturnType<typeof useRoomStudio>,
@@ -15,36 +16,44 @@ type Model = Pick<
 export function RoomList({ model }: { model: Model }) {
   const { visible, typeName, setSelectedId, setEditor, confirm, getResource, refresh } = model;
   return (
-    <ul className="record-list">
+    <ul className="ui-stack room-record-list">
       {visible.map((row) => (
-        <li className="record-list-item" key={String(row.id)}>
+        <Panel
+          as="li"
+          key={String(row.id)}
+          padded={false}
+          className="record-list-item room-record-card"
+        >
           <div className="record-list-content">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="ui-eyebrow">{typeName(row.room_type_code)}</p>
+                <Badge>{typeName(row.room_type_code)}</Badge>
                 <h3 className="mt-1 font-semibold">{rowLabel(row)}</h3>
               </div>
               <Badge>{String(row.capacity)} míst</Badge>
             </div>
-            <p className="text-xs text-(--color-muted-foreground)">
-              {row.is_active === false ? "Mimo provoz" : "Aktivní učebna"} · {String(row.code)}
+            <p className="flex flex-wrap items-center gap-2 text-sm text-(--color-muted-foreground)">
+              <Badge tone={row.is_active === false ? "neutral" : "success"}>
+                {row.is_active === false ? "Mimo provoz" : "Aktivní"}
+              </Badge>
+              <Badge>Kód {String(row.code)}</Badge>
             </p>
           </div>
-          <div className="flex flex-wrap gap-1">
-            <Button variant="outline" onClick={() => setSelectedId(String(row.id))}>
-              Otevřít
+          <div className="room-record-actions flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setSelectedId(String(row.id))}>
+              Zobrazit detail
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="secondary"
+              size="sm"
               aria-label={`Upravit učebnu ${rowLabel(row)}`}
               onClick={() => setEditor({ row })}
             >
-              <Pencil size={16} />
+              <Pencil size={15} /> Upravit
             </Button>
             <Button
-              variant="ghost"
-              size="icon"
+              variant="destructive"
+              size="sm"
               aria-label={`Odstranit učebnu ${rowLabel(row)}`}
               onClick={() =>
                 confirm({
@@ -59,10 +68,10 @@ export function RoomList({ model }: { model: Model }) {
                 })
               }
             >
-              <Trash2 size={16} />
+              <Trash2 size={15} /> Odstranit
             </Button>
           </div>
-        </li>
+        </Panel>
       ))}
     </ul>
   );

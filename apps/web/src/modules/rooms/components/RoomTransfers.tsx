@@ -36,11 +36,7 @@ export function RoomTransfers() {
       <ErrorState
         title="Přesuny se nepodařilo načíst"
         error={editor.error}
-        action={
-          <Button variant="outline" onClick={editor.retry}>
-            Zkusit znovu
-          </Button>
-        }
+        onRetry={editor.retry}
       />
     );
   if (rooms.length < 2)
@@ -91,7 +87,7 @@ export function RoomTransfers() {
                 {models.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
-                    {item.frozen_at ? " · uzamčené" : ""}
+                    {item.frozen_at ? ", uzamčené" : ""}
                   </option>
                 ))}
               </Select>

@@ -16,6 +16,7 @@ type Model = Pick<
   | "remainingOnly"
   | "setRemainingOnly"
   | "backlog"
+  | "priorities"
   | "week"
   | "data"
   | "selected"
@@ -35,6 +36,7 @@ export function TeachingBacklog({ model }: { model: Model }) {
     remainingOnly,
     setRemainingOnly,
     backlog,
+    priorities,
     week,
     data,
     selected,
@@ -75,6 +77,9 @@ export function TeachingBacklog({ model }: { model: Model }) {
       <div className="planner-backlog">
         {backlog.map((assignment) => {
           const item = assignmentProgress(assignment.id, week.id, data.workloads);
+          const priority = priorities.data?.find(
+            (entry) => entry.teaching_assignment_id === String(assignment.id),
+          );
           return (
             <Button
               key={String(assignment.id)}
@@ -101,6 +106,11 @@ export function TeachingBacklog({ model }: { model: Model }) {
               <span className="text-xs opacity-75">
                 {name(assignment.teacher_id, "users", "Vyučující")}
               </span>
+              {priority && (
+                <span className="block text-xs text-(--color-muted-foreground)">
+                  Pořadí návrhu {priority.rank}. {priority.reasons.join(" ")}
+                </span>
+              )}
               {!!assignment.required_room_type_code && (
                 <span className="planner-room-tag">
                   {name(assignment.required_room_type_code, "room_types", "Typ")}

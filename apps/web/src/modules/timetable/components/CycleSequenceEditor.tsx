@@ -1,6 +1,8 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
+import { request, resourcePath } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
 import { monday } from "@/core/time/school";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
@@ -8,8 +10,6 @@ import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { Input } from "@/core/ui/forms/Input";
 import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import { request, resourcePath } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
 
 import { cyclePhases } from "../cycle";
 import { useCycleSequence } from "../hooks/useCycleSequence";

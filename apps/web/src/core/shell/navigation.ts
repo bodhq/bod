@@ -1,46 +1,22 @@
-import { BookOpen, CalendarDays, DoorOpen, GraduationCap, LayoutDashboard } from "lucide-react";
+import type { NavItem } from "@/core/ui/navigation/NavList";
 
-export const NAV_ITEMS = [
-  { title: "Přehled", href: "/app", icon: LayoutDashboard, permissions: [] },
-  {
-    title: "Rozvrh",
-    href: "/app/timetable",
-    icon: CalendarDays,
-    permissions: ["timetable.read", "timetable.edit", "timetable.substitute"],
-  },
-  {
-    title: "Třídnice",
-    href: "/app/classbook",
-    icon: BookOpen,
-    permissions: [
-      "classbook.read",
-      "classbook.write",
-      "classbook.manage",
-      "attendance.mark",
-      "attendance.excuse",
-      "attendance.request",
-    ],
-  },
-  {
-    title: "Škola",
-    href: "/app/school",
-    icon: GraduationCap,
-    permissions: ["school.manage"],
-  },
-  {
-    title: "Učebny",
-    href: "/app/rooms",
-    icon: DoorOpen,
-    permissions: ["rooms.manage"],
-  },
+import { LayoutDashboard } from "lucide-react";
+
+export interface NavigationItem extends NavItem {
+  personalTitle?: string;
+}
+
+export const HOME_NAVIGATION: NavigationItem[] = [
+  { title: "Přehled", href: "/app", icon: LayoutDashboard },
 ];
 
-export const pageNames: Record<string, string> = {
+/** Labels belong to navigation metadata; consumers only choose the audience. */
+export function navigationTitle(item: NavigationItem, personal = false) {
+  return personal && "personalTitle" in item ? (item.personalTitle ?? item.title) : item.title;
+}
+
+const accountPageNames: Record<string, string> = {
   "/app": "Přehled",
-  "/app/timetable": "Rozvrh",
-  "/app/classbook": "Třídnice",
-  "/app/school": "Škola",
-  "/app/rooms": "Učebny",
   "/app/settings": "Můj účet",
   "/app/settings/profile": "Osobní údaje",
   "/app/settings/security": "Zabezpečení",
@@ -53,7 +29,15 @@ export interface BreadcrumbItem {
   href?: string;
 }
 
-export function pageBreadcrumbs(pathname: string): BreadcrumbItem[] {
+export function pageBreadcrumbs(
+  pathname: string,
+  personal = false,
+  navigation: readonly NavigationItem[] = HOME_NAVIGATION,
+): BreadcrumbItem[] {
+  const pageNames = {
+    ...Object.fromEntries(navigation.map((item) => [item.href, navigationTitle(item, personal)])),
+    ...accountPageNames,
+  };
   if (pathname === "/app") return [{ title: "Přehled" }];
   return [
     { title: "Přehled", href: "/app" },

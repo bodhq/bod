@@ -1,6 +1,11 @@
 "use client";
-import { createAccount } from "@/core/accounts/api";
-import { IssuedCredentials } from "@/core/accounts/components/IssuedCredentials";
+import { createAccount } from "@/core/access/api";
+import { IssuedCredentials } from "@/core/access/components/IssuedCredentials";
+import { removeRow } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { rowLabel } from "@/core/records/format";
+import { recordQueries } from "@/core/records/queries";
+import { searchText } from "@/core/search";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
@@ -8,13 +13,11 @@ import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { Input } from "@/core/ui/forms/Input";
 import { Select } from "@/core/ui/forms/Select";
 import { Panel } from "@/core/ui/layout/Panel";
-import { removeRow, workspaceKey } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { rowLabel } from "@/modules/shared/records/format";
 
 import { useStudentFamilies } from "../hooks/useStudentFamilies";
+import { StudentSchoolContext } from "./StudentSchoolContext";
 
-export function StudentFamilies() {
+export function StudentFamilies({ studentId: initialStudentId }: { studentId?: string } = {}) {
   const {
     queryClient,
     resource,
@@ -33,26 +36,23 @@ export function StudentFamilies() {
     accounts,
     links,
     assign,
-  } = useStudentFamilies();
+  } = useStudentFamilies(initialStudentId);
   if (accounts.isPending || links.isPending)
     return <LoadingState>Načítám žáky a rodinné vazby…</LoadingState>;
   if (accounts.isError || links.isError)
     return (
       <ErrorState
         error={accounts.error ?? links.error}
-        action={
-          <Button
-            onClick={() => {
-              accounts.refetch();
-              links.refetch();
-            }}
-          >
-            Zkusit znovu
-          </Button>
-        }
+        onRetry={() => {
+          accounts.refetch();
+          links.refetch();
+        }}
       />
     );
-  const students = accounts.data.filter((user) => user.roles?.includes("student"));
+  const students = accounts.data.filter(
+    (user) =>
+      user.roles?.includes("student") && (!initialStudentId || user.id === initialStudentId),
+  );
   const selected = students.find((user) => user.id === studentId);
   const relatives = links.data.filter((link) => link.student_id === studentId);
   const parents = accounts.data.filter(
@@ -62,9 +62,7 @@ export function StudentFamilies() {
       !relatives.some((link) => link.parent_id === user.id),
   );
   const filtered = students.filter((user) =>
-    `${rowLabel(user)} ${user.username}`
-      .toLocaleLowerCase("cs")
-      .includes(search.toLocaleLowerCase("cs")),
+    searchText(`${rowLabel(user)} ${user.username}`).includes(searchText(search)),
   );
   return (
     <section className="ui-stack">
@@ -105,10 +103,10 @@ export function StudentFamilies() {
             setIssued(account);
             setCreatingFor(null);
             setParentId(account.user.id);
-            queryClient.setQueryData(
-              [...workspaceKey, "family-directory"],
-              [...accounts.data, account.user],
-            );
+            queryClient.setQueryData(recordQueries.directory().queryKey, [
+              ...accounts.data,
+              account.user,
+            ]);
             assign.mutate({ student: creatingFor, parent: account.user.id });
           }}
           label="Vytvořit a přiřadit"
@@ -168,6 +166,7 @@ export function StudentFamilies() {
               <h3 className="text-lg font-semibold">{rowLabel(selected)}</h3>
               <p className="text-sm text-(--color-muted-foreground)">{selected.username}</p>
             </div>
+            <StudentSchoolContext studentId={selected.id} />
             <h4 className="font-semibold">Přiřazení rodiče</h4>
             {!relatives.length && (
               <p className="text-sm text-(--color-muted-foreground)">
@@ -187,7 +186,7 @@ export function StudentFamilies() {
                         {parent ? rowLabel(parent) : "Nedostupný účet rodiče"}
                       </p>
                       <p className="text-sm text-(--color-muted-foreground)">
-                        {[parent?.email, parent?.phone].filter(Boolean).join(" · ")}
+                        {[parent?.email, parent?.phone].filter(Boolean).join(", ")}
                       </p>
                     </div>
                     <Button
@@ -229,7 +228,7 @@ export function StudentFamilies() {
                 <option value="">Vyberte existujícího rodiče…</option>
                 {parents.map((parent) => (
                   <option key={parent.id} value={parent.id}>
-                    {rowLabel(parent)} · {parent.email ?? parent.username}
+                    {rowLabel(parent)}, {parent.email ?? parent.username}
                   </option>
                 ))}
               </Select>

@@ -1,10 +1,15 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { request, resourcePath } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { useWorkspaceRefresh } from "@/core/records/hooks";
 import { Button } from "@/core/ui/actions/Button";
+import { Badge } from "@/core/ui/feedback/Badge";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
@@ -12,10 +17,6 @@ import { Input } from "@/core/ui/forms/Input";
 import { Select } from "@/core/ui/forms/Select";
 import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
 import { Distribution, Quantity } from "@/core/ui/visuals/Quantity";
-import { request, resourcePath } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
 
 import { useTeachingLoads } from "../hooks/useTeachingLoads";
 
@@ -39,55 +40,47 @@ export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: 
     fields,
   } = useTeachingLoads({ planId });
   if (data.loading) return <LoadingState>Načítám úvazky…</LoadingState>;
-  if (data.error)
-    return (
-      <ErrorState
-        error={data.error}
-        action={
-          <Button variant="outline" onClick={data.retry}>
-            Zkusit znovu
-          </Button>
-        }
-      />
-    );
+  if (data.error) return <ErrorState error={data.error} onRetry={data.retry} />;
   return (
     <section className="ui-stack">
-      <PanelHeader
-        title="Úvazky výuky"
-        eyebrow="Podklady podle ŠVP"
-        description="Každá karta propojuje předmět se skupinou a vyučujícím. Body ukazují počet hodin v jednotlivých podobách týdne."
-        actions={!readOnly && <Button onClick={() => setEditor({})}>Přidat úvazek</Button>}
-      />
-      <div className="flex flex-wrap items-end gap-3">
-        <Input
-          label="Najít úvazek"
-          fieldWidth="standard"
-          placeholder="Předmět, skupina nebo učitel…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+      <Panel className="ui-stack">
+        <PanelHeader
+          title="Úvazky výuky"
+          eyebrow="Podklady podle ŠVP"
+          description="Každá karta propojuje předmět se skupinou a vyučujícím. Body ukazují počet hodin v jednotlivých podobách týdne."
+          actions={!readOnly && <Button onClick={() => setEditor({})}>Přidat úvazek</Button>}
         />
-        <Select
-          label="Vyučující"
-          fieldWidth="standard"
-          value={teacher}
-          onChange={(event) => setTeacher(event.target.value)}
-        >
-          <option value="">Všichni vyučující</option>
-          {[...new Set(assignments.map((row) => String(row.teacher_id)))].map((id) => (
-            <option key={id} value={id}>
-              {teacherName(id)}
-            </option>
-          ))}
-        </Select>
-        <p className="pb-2 text-sm text-(--color-muted-foreground)">
-          {assignments.length} přiřazení · {missing} bez úplné dotace
-        </p>
-      </div>
-      {!weeks.length && (
-        <p className="text-sm text-(--color-warning)">
-          Nejprve vytvořte typy týdnů v části Cyklus a společné bloky. Potom nastavte počty hodin.
-        </p>
-      )}
+        <div className="flex flex-wrap items-end gap-3">
+          <Input
+            label="Najít úvazek"
+            fieldWidth="standard"
+            placeholder="Předmět, skupina nebo učitel…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <Select
+            label="Vyučující"
+            fieldWidth="standard"
+            value={teacher}
+            onChange={(event) => setTeacher(event.target.value)}
+          >
+            <option value="">Všichni vyučující</option>
+            {[...new Set(assignments.map((row) => String(row.teacher_id)))].map((id) => (
+              <option key={id} value={id}>
+                {teacherName(id)}
+              </option>
+            ))}
+          </Select>
+          <p className="pb-2 text-sm text-(--color-muted-foreground)">
+            {assignments.length} přiřazení, {missing} bez úplné dotace
+          </p>
+        </div>
+        {!weeks.length && (
+          <p className="text-sm text-(--color-warning)">
+            Nejprve vytvořte typy týdnů v části Cyklus a společné bloky. Potom nastavte počty hodin.
+          </p>
+        )}
+      </Panel>
       {assignments.length > 0 && (
         <Panel as="div" className="ui-stack">
           <h3 className="font-semibold">Rozložení výuky mezi vyučující</h3>
@@ -142,6 +135,24 @@ export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: 
                 </strong>
               </div>
             </div>
+            {(Number(row.consecutive_periods ?? 1) > 1 || row.preferred_start_position != null) && (
+              <ul className="flex flex-wrap gap-2" aria-label="Pravidla umístění výuky">
+                {Number(row.consecutive_periods ?? 1) > 1 && (
+                  <li>
+                    <Badge tone="info">
+                      Navazující blok {String(row.consecutive_periods)} hodin
+                    </Badge>
+                  </li>
+                )}
+                {row.preferred_start_position != null && (
+                  <li>
+                    <Badge tone="neutral">
+                      Začátek nejdříve {String(row.preferred_start_position)}. hodinu
+                    </Badge>
+                  </li>
+                )}
+              </ul>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {weeks.map((week) => {
                 const load = data.loads.find(
@@ -163,7 +174,7 @@ export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: 
                       <LoadValue
                         key={`${row.id}:${week.id}:${load?.periods}`}
                         assignment={row}
-                        label={`${label(row.subject_id, "subjects", "Předmět")} · ${label(row.group_id, "teaching_groups", "Skupina")}`}
+                        label={`${label(row.subject_id, "subjects", "Předmět")}, ${label(row.group_id, "teaching_groups", "Skupina")}`}
                         week={week}
                         current={load}
                         readOnly={readOnly}

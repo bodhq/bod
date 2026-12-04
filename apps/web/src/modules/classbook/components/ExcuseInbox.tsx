@@ -1,140 +1,101 @@
 "use client";
-
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { useQueryValue } from "@/core/hooks/useQueryValue";
+import { searchText } from "@/core/search";
 import { Button } from "@/core/ui/actions/Button";
+import { Badge, BadgeGroup } from "@/core/ui/feedback/Badge";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { toast } from "@/core/ui/feedback/toast";
-import { Textarea } from "@/core/ui/forms/Textarea";
-import { Panel } from "@/core/ui/layout/Panel";
-import { workspaceKey } from "@/modules/shared/records/api";
-import { dateLabel, valueLabels } from "@/modules/shared/records/format";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
+import { Input } from "@/core/ui/forms/Input";
+import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
+import { classbookQueries } from "@/modules/classbook/queries";
 
-import { decideExcuse, getExcuseDetail, getExcuseInbox } from "../api";
-
-function ExcuseReview({ id }: { id: string }) {
-  const [note, setNote] = useState("");
-  const refresh = useWorkspaceRefresh();
-  const query = useQuery({
-    queryKey: [...workspaceKey, "excuse-detail", id],
-    queryFn: ({ signal }) => getExcuseDetail(id, signal),
-  });
-  const decide = useMutation({
-    mutationFn: ({ recordId, decision }: { recordId: string; decision: "approved" | "rejected" }) =>
-      decideExcuse(id, recordId, decision, note),
-    onSuccess: async () => {
-      setNote("");
-      await refresh();
-      toast.success("Rozhodnutí bylo uloženo.");
-    },
-  });
-  if (query.isPending) return <LoadingState>Načítám žádost…</LoadingState>;
-  if (query.isError)
-    return (
-      <ErrorState
-        error={query.error}
-        action={
-          <Button variant="outline" onClick={() => query.refetch()}>
-            Zkusit znovu
-          </Button>
-        }
-      />
-    );
-  const request = query.data;
-  return (
-    <Panel as="article" className="space-y-4">
-      <div>
-        <h3 className="font-semibold">{request.student_name}</h3>
-        <p className="text-sm text-(--color-muted-foreground)">
-          {dateLabel(request.created_at, true)} · {valueLabels[request.status]}
-        </p>
-      </div>
-      <p className="whitespace-pre-wrap">{request.reason}</p>
-      {request.items.some((item) => item.can_decide) && (
-        <Textarea
-          label={`Poznámka k rozhodnutí pro ${request.student_name}`}
-          value={note}
-          maxLength={10000}
-          disabled={decide.isPending}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      )}
-      {request.items.map((detail) => (
-        <div
-          key={detail.item.attendance_record_id}
-          className="space-y-2 border-t border-(--color-border) pt-3"
-        >
-          <p className="font-medium">
-            {detail.subject_name} · {dateLabel(detail.starts_at, true)}
-          </p>
-          <p className="text-sm">
-            {valueLabels[detail.attendance.status]} · {valueLabels[detail.item.decision]}
-          </p>
-          {detail.item.decision_note && <p className="text-sm">{detail.item.decision_note}</p>}
-          {detail.can_decide && (
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                disabled={decide.isPending}
-                onClick={() =>
-                  decide.mutate({
-                    recordId: detail.item.attendance_record_id,
-                    decision: "approved",
-                  })
-                }
-              >
-                Omluvit
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={decide.isPending}
-                onClick={() =>
-                  decide.mutate({
-                    recordId: detail.item.attendance_record_id,
-                    decision: "rejected",
-                  })
-                }
-              >
-                Zamítnout
-              </Button>
-            </div>
-          )}
-        </div>
-      ))}
-      {decide.isError && <ErrorState error={decide.error} />}
-    </Panel>
-  );
-}
+import { ExcuseRequestRow } from "./ExcuseRequestRow";
+import { ExcuseReview } from "./ExcuseReview";
 
 export function ExcuseInbox() {
-  const query = useQuery({
-    queryKey: [...workspaceKey, "excuse-inbox"],
-    queryFn: ({ signal }) => getExcuseInbox(signal),
-  });
+  const [search, setSearch] = useState("");
+  const [selected, selectRequest] = useQueryValue("request");
+  const setSelected = (id: string | null) => selectRequest(id ?? "");
+  const query = useQuery(classbookQueries.inbox());
+  const requests = (query.data ?? []).filter((request) =>
+    searchText(`${request.student_name} ${request.reason}`).includes(searchText(search)),
+  );
   return (
-    <section className="ui-stack">
-      <h2 className="text-xl font-semibold">Žádosti k vyřízení</h2>
+    <section className="ui-stack" aria-label="Žádosti k vyřízení">
+      <Panel as="div" className="ui-stack">
+        <PanelHeader
+          title="Omluvenky k vyřízení"
+          description="Žádosti žáků vašich tříd, od nejstarší. Vyberte hodiny, které chcete omluvit nebo zamítnout."
+        />
+        {query.isSuccess && (
+          <BadgeGroup>
+            <Badge tone={query.data.length ? "info" : "neutral"}>
+              Čeká na vyřízení: {query.data.length}
+            </Badge>
+          </BadgeGroup>
+        )}
+        <Input
+          type="search"
+          label="Hledat omluvenku"
+          placeholder="Jméno žáka nebo důvod…"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </Panel>
       {query.isPending ? (
         <LoadingState>Načítám omluvenky…</LoadingState>
       ) : query.isError ? (
-        <ErrorState
-          error={query.error}
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : !query.data.length ? (
+        <EmptyState
+          title="Nemáte žádné žádosti k vyřízení"
+          description="Zobrazují se jen žádosti, o kterých můžete rozhodnout. Pro třídního učitele musí být účet přiřazený ke třídě žáka."
+        />
+      ) : !requests.length ? (
+        <EmptyState
+          title="Žádná omluvenka neodpovídá hledání"
           action={
-            <Button variant="outline" onClick={() => query.refetch()}>
-              Zkusit znovu
+            <Button variant="outline" onClick={() => setSearch("")}>
+              Zrušit hledání
             </Button>
           }
         />
-      ) : !query.data.length ? (
-        <EmptyState title="Nemáte žádné žádosti k vyřízení" />
       ) : (
-        query.data.map((request) => <ExcuseReview key={request.id} id={request.id} />)
+        <Panel
+          as="ul"
+          padded={false}
+          className="excuse-request-list"
+          aria-label="Žádosti k vyřízení"
+        >
+          {requests.map((request) => (
+            <ExcuseRequestRow
+              key={request.id}
+              request={request}
+              studentName={request.student_name}
+              pendingHours={request.pending_count}
+              period={
+                request.starts_at && request.ends_at
+                  ? { from: request.starts_at, to: request.ends_at }
+                  : undefined
+              }
+              actions={
+                <Button
+                  variant="outline"
+                  aria-label={`Vyřídit žádost: ${request.student_name}`}
+                  onClick={() => setSelected(request.id)}
+                >
+                  Vyřídit žádost
+                </Button>
+              }
+            />
+          ))}
+        </Panel>
       )}
+      {selected && <ExcuseReview key={selected} id={selected} onClose={() => setSelected(null)} />}
     </section>
   );
 }

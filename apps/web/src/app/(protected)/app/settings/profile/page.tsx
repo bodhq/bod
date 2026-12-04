@@ -1,1 +1,1 @@
-export { default } from "@/modules/account/views/ProfileView";
+export { default } from "@/core/account/views/ProfileView";

@@ -1,8 +1,12 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
-import Link from "next/link";
+import { useState } from "react";
 
+import { request, resourcePath } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { rowLabel } from "@/core/records/format";
+import { RecordScopeProvider } from "@/core/records/scope";
 import { addDays, dateLabel } from "@/core/time/school";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
@@ -12,14 +16,12 @@ import { Checkbox } from "@/core/ui/forms/Checkbox";
 import { Input } from "@/core/ui/forms/Input";
 import { Panel } from "@/core/ui/layout/Panel";
 import { Dialog } from "@/core/ui/overlays/Dialog";
-import { request, resourcePath } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { rowLabel } from "@/modules/shared/records/format";
-import { RecordScopeProvider } from "@/modules/shared/records/scope";
 
 import { useClassRoster } from "../hooks/useClassRoster";
+import { StudentFamilies } from "./StudentFamilies";
 
 export function ClassRoster({ classroom }: { classroom: Row }) {
+  const [familyStudent, setFamilyStudent] = useState<string | null>(null);
   const {
     can,
     refresh,
@@ -66,7 +68,7 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
           <h3 className="text-xl font-semibold">Žáci třídy</h3>
           <p className="mt-1 text-sm text-(--color-muted-foreground)">
             Počet žáků: {rows.length}
-            {year ? ` · školní rok ${year.name}` : ""}
+            {year ? `, školní rok ${year.name}` : ""}
           </p>
         </div>
         <Button
@@ -108,25 +110,36 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
                   <p className="mt-1 text-sm text-(--color-muted-foreground)">
                     {student?.username}
                     {row.valid_from !== yearStart || row.valid_to !== yearEnd
-                      ? ` · ${dateLabel(String(row.valid_from))} – ${dateLabel(addDays(String(row.valid_to), -1))}`
-                      : " · celý školní rok"}
+                      ? `, ${dateLabel(String(row.valid_from))} – ${dateLabel(addDays(String(row.valid_to), -1))}`
+                      : ", celý školní rok"}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="outline" onClick={() => setEditingRange(row)}>
                     Upravit zařazení
                   </Button>
-                  <Link
-                    className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-(--color-primary-accessible) hover:bg-(--color-surface-hover) focus-visible:outline-2 focus-visible:outline-(--color-ring)"
-                    href={`/app/school?evidence=parent_students&zak=${encodeURIComponent(String(row.student_id))}`}
+                  <Button
+                    variant="outline"
+                    onClick={() => setFamilyStudent(String(row.student_id))}
                   >
-                    Rodiče a kontakty →
-                  </Link>
+                    Rodiče a kontakty
+                  </Button>
                 </div>
               </Panel>
             );
           })}
         </ul>
+      )}
+      {familyStudent && (
+        <Dialog
+          open
+          title={`Rodiče a kontakty, ${rowLabel(classroom)}`}
+          onClose={() => setFamilyStudent(null)}
+          size="wide"
+          showCancel
+        >
+          <StudentFamilies key={familyStudent} studentId={familyStudent} />
+        </Dialog>
       )}
       {editingRange && (
         <RecordScopeProvider value={null}>
@@ -179,7 +192,7 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
             disabled={assign.isPending}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <details className="ui-panel p-3">
+          <Panel as="details" padded={false} className="p-3">
             <summary className="cursor-pointer text-sm font-medium">
               Jiné období než celý školní rok
             </summary>
@@ -205,7 +218,7 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
                 }
               />
             </div>
-          </details>
+          </Panel>
           <p className="text-sm text-(--color-muted-foreground)">
             Nabízíme aktivní žáky, kteří ve vybraném období nemají přiřazení do jiné třídy.
           </p>

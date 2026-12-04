@@ -1,5 +1,4 @@
 "use client";
-
 import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { SchoolPlan } from "../school-plan";
 import type { SchoolAreaTarget } from "./SchoolAreaDialog";
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { searchText } from "@/core/search";
 import { Button } from "@/core/ui/actions/Button";
 
 import { displayCost, roomCount } from "../connections";
@@ -85,9 +85,7 @@ export function SchoolCanvas({
   useEffect(() => {
     if (!search.trim()) return;
     const matched = rooms.filter((room) =>
-      `${room.code} ${room.name ?? ""}`
-        .toLocaleLowerCase("cs")
-        .includes(search.toLocaleLowerCase("cs")),
+      searchText(`${room.code} ${room.name ?? ""}`).includes(searchText(search)),
     );
     if (matched.length !== 1) return;
     const building = plan.buildings.find((item) =>
@@ -401,7 +399,7 @@ export function SchoolCanvas({
                   <section
                     key={floor.id}
                     className="school-floor"
-                    aria-label={`${building.name} · ${floor.name}`}
+                    aria-label={`${building.name}, ${floor.name}`}
                     onDragOver={(event) => {
                       if (
                         !disabled &&
@@ -428,7 +426,7 @@ export function SchoolCanvas({
                         }
                       >
                         <span>{floor.name}</span>
-                        <small>Mezi učebnami · {displayCost(floor.cost)}</small>
+                        <small>Mezi učebnami, {displayCost(floor.cost)}</small>
                       </Button>
                       <span className="school-floor-count">
                         <span aria-hidden="true">{floor.roomIds.length} uč.</span>
@@ -452,9 +450,9 @@ export function SchoolCanvas({
                             const room = byId.get(id);
                             return (
                               room &&
-                              `${room.code} ${room.name ?? ""}`
-                                .toLocaleLowerCase("cs")
-                                .includes(search.toLocaleLowerCase("cs"))
+                              searchText(`${room.code} ${room.name ?? ""}`).includes(
+                                searchText(search),
+                              )
                             );
                           })
                         : expanded.has(floor.id)
@@ -469,9 +467,9 @@ export function SchoolCanvas({
                             selected={selected.includes(id)}
                             muted={
                               !!search &&
-                              !`${room.code} ${room.name ?? ""}`
-                                .toLocaleLowerCase("cs")
-                                .includes(search.toLocaleLowerCase("cs"))
+                              !searchText(`${room.code} ${room.name ?? ""}`).includes(
+                                searchText(search),
+                              )
                             }
                             disabled={disabled}
                             onSelect={() => onSelect(id)}

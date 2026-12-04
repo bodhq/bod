@@ -3,14 +3,14 @@ import { CalendarDays, Copy, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 
 import { useQueryValue } from "@/core/hooks/useQueryValue";
+import { RelatedRecords } from "@/core/records/components/RelatedRecords";
+import { ResourceWorkspace } from "@/core/records/components/ResourceWorkspace";
+import { usePermissions } from "@/core/records/hooks";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ModuleLayout } from "@/core/ui/layout/Page";
 import { ViewSwitcher } from "@/core/ui/navigation/ViewSwitcher";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { RelatedRecords } from "@/modules/shared/records/components/RelatedRecords";
-import { ResourceWorkspace } from "@/modules/shared/records/components/ResourceWorkspace";
-import { usePermissions } from "@/modules/shared/records/hooks";
-import { SchoolYearScope } from "@/modules/shared/school-year/SchoolYearScope";
+import { SchoolYearScope } from "@/modules/school/components/SchoolYearScope";
 import { ScheduleWorkspace } from "@/modules/timetable/components/ScheduleWorkspace";
 
 import { PlannerWorkspace } from "../components/PlannerWorkspace";
@@ -37,7 +37,7 @@ export function TimetableView() {
   const manage = can("timetable.edit") || can("timetable.substitute");
 
   const selected =
-    (view === "schedule" && read) || !manage
+    ((view === "schedule" || !view) && read) || !manage
       ? "schedule"
       : view === "changes" && can("timetable.substitute")
         ? "changes"
@@ -47,7 +47,9 @@ export function TimetableView() {
       label="Rozvrh"
       items={[
         ...(read ? [{ id: "schedule", title: "Týdenní rozvrh", icon: CalendarDays }] : []),
-        { id: "manage", title: "Příprava rozvrhu", icon: SlidersHorizontal },
+        ...(can("timetable.edit")
+          ? [{ id: "manage", title: "Příprava rozvrhu", icon: SlidersHorizontal }]
+          : []),
         ...(can("timetable.substitute") ? [{ id: "changes", title: "Suplování", icon: Copy }] : []),
       ]}
       value={selected}
@@ -55,11 +57,7 @@ export function TimetableView() {
     />
   ) : undefined;
   return (
-    <ModuleLayout
-      title="Rozvrh"
-      description="Týdenní výuka, příprava rozvrhu a suplování."
-      navigation={navigation}
-    >
+    <ModuleLayout title="Rozvrh" navigation={navigation}>
       {!read && !manage ? (
         <EmptyState title="K rozvrhu nemáte oprávnění">
           Příslušná oprávnění přiděluje správce školy.

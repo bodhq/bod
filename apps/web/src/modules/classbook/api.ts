@@ -4,7 +4,7 @@ import type {
   MarkAttendanceBatch,
   ScheduleLesson,
 } from "@bod/api-client/types.gen";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import {
   createLessonApiV1ClassbookLessonsPost,
@@ -26,8 +26,8 @@ import {
 import { zClassbookEntriesCreate } from "@bod/api-client/zod.gen";
 
 import { apiClient } from "@/core/api/client";
+import { collectPages } from "@/core/api/pagination";
 import { apiData, apiVoid } from "@/core/api/result";
-import { collectPages } from "@/modules/shared/records/api";
 import { materializeLesson } from "@/modules/timetable/api";
 
 export async function getMyLessons(signal?: AbortSignal, period?: { from: string; to: string }) {
@@ -105,7 +105,7 @@ export async function saveAttendance(id: string, records: MarkAttendanceBatch["r
   );
 }
 export async function getExcuseInbox(signal?: AbortSignal) {
-  return collectPages(
+  const requests = await collectPages(
     async (offset, limit) =>
       apiData(
         await excuseInboxApiV1ClassbookExcuseInboxGet({
@@ -116,15 +116,41 @@ export async function getExcuseInbox(signal?: AbortSignal) {
       ),
     signal,
   );
+  return Promise.all(
+    requests.map(async (request) => {
+      const detail = await getExcuseDetail(request.id, signal);
+      const pending = detail.items.filter((item) => item.can_decide);
+      const times = pending.map((item) => item.starts_at).sort();
+      return {
+        ...request,
+        student_name: detail.student_name,
+        pending_count: pending.length,
+        starts_at: times[0] ?? null,
+        ends_at:
+          pending
+            .map((item) => item.ends_at)
+            .sort()
+            .at(-1) ?? null,
+      };
+    }),
+  );
 }
 export async function getExcuseDetail(id: string, signal?: AbortSignal) {
-  return apiData(
+  const detail = apiData(
     await readExcuseApiV1ClassbookExcuseRequestsRequestIdGet({
       client: apiClient,
       signal,
       path: { request_id: id },
     }),
   );
+  return {
+    ...detail,
+    items: [...detail.items].sort(
+      (a, b) =>
+        Date.parse(a.starts_at) - Date.parse(b.starts_at) ||
+        a.item.attendance_record_id.localeCompare(b.item.attendance_record_id),
+    ),
+  };
 }
 export async function decideExcuse(
   requestId: string,

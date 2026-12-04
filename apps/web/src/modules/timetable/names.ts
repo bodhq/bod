@@ -31,3 +31,12 @@ export function scheduleNames(
     },
   };
 }
+
+/** Compact label from the display name; keep the original name in lesson details. */
+export function teacherSurname(displayName: string) {
+  const name = displayName.split(",")[0]?.trim() ?? "";
+  const parts = name
+    .split(/\s+/)
+    .filter((part) => part && !part.endsWith(".") && !/^(?:MBA|BBA|LLM|MSc|PhD|DiS)$/i.test(part));
+  return parts.at(-1) || name || displayName;
+}

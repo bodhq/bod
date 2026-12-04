@@ -21,29 +21,20 @@ import {
 } from "@bod/api-client/sdk.gen";
 
 import { apiClient } from "@/core/api/client";
+import { collectPages, PAGE_SIZE as limit } from "@/core/api/pagination";
 import { apiData, apiVoid } from "@/core/api/result";
-import { request, workspaceKey } from "@/modules/shared/records/api";
+import { request, workspaceKey } from "@/core/records/api";
 
 import { planLocations, suggestBuildingCode } from "./school-plan";
 
-const limit = 50;
 export const roomKeys = {
   rooms: [...workspaceKey, "rooms", "directory"],
   layouts: [...workspaceKey, "rooms", "building-layouts"],
   models: [...workspaceKey, "rooms", "distance-models"],
   connections: [...workspaceKey, "rooms", "connections"],
 };
-async function pages<T>(load: (offset: number) => Promise<T[]>, signal?: AbortSignal) {
-  const result: T[] = [];
-  for (let offset = 0; ; offset += limit) {
-    signal?.throwIfAborted();
-    const page = await load(offset);
-    result.push(...page);
-    if (page.length < limit) return result;
-  }
-}
 export const getRooms = (signal?: AbortSignal) =>
-  pages(
+  collectPages(
     async (offset) =>
       apiData(
         await listRoomsApiV1RoomsGet({ client: apiClient, signal, query: { offset, limit } }),
@@ -51,7 +42,7 @@ export const getRooms = (signal?: AbortSignal) =>
     signal,
   );
 export const getBuildingLayouts = (signal?: AbortSignal) =>
-  pages(
+  collectPages(
     async (offset) =>
       request<BuildingsRead[]>("GET", "/api/v1/rooms/buildings", {
         signal,
@@ -195,7 +186,7 @@ export async function saveSchoolLayout(
   };
 }
 export const getDistanceModels = (signal?: AbortSignal) =>
-  pages(
+  collectPages(
     async (offset) =>
       apiData(
         await listRoomDistanceModelsApiV1RoomsRoomDistanceModelsGet({
@@ -207,7 +198,7 @@ export const getDistanceModels = (signal?: AbortSignal) =>
     signal,
   );
 export const getConnections = (signal?: AbortSignal) =>
-  pages(
+  collectPages(
     async (offset) =>
       apiData(
         await listRoomConnectionsApiV1RoomsRoomConnectionsGet({

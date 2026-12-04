@@ -1,11 +1,12 @@
 "use client";
+import { RelatedRecords } from "@/core/records/components/RelatedRecords";
+import { ResourceWorkspace } from "@/core/records/components/ResourceWorkspace";
+import { usePermissions } from "@/core/records/hooks";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ModuleLayout } from "@/core/ui/layout/Page";
-import { PlanningGroups } from "@/modules/shared/groups/components/PlanningGroups";
-import { RelatedRecords } from "@/modules/shared/records/components/RelatedRecords";
-import { ResourceWorkspace } from "@/modules/shared/records/components/ResourceWorkspace";
-import { usePermissions } from "@/modules/shared/records/hooks";
-import { SchoolYearScope } from "@/modules/shared/school-year/SchoolYearScope";
+import { Panel } from "@/core/ui/layout/Panel";
+import { SchoolYearScope } from "@/modules/school/components/SchoolYearScope";
+import { PlanningGroups } from "@/modules/school/groups/components/PlanningGroups";
 
 import { ClassRoster } from "../components/ClassRoster";
 import { StudentFamilies } from "../components/StudentFamilies";
@@ -14,10 +15,7 @@ import "../school.css";
 export function SchoolView() {
   const can = usePermissions();
   return (
-    <ModuleLayout
-      title="Evidence školy"
-      description="Spravujte školní roky, třídy, skupiny, učebny a předměty."
-    >
+    <ModuleLayout title="Evidence školy">
       <SchoolYearScope>
         {(selector) => (
           <ResourceWorkspace
@@ -70,7 +68,7 @@ export function SchoolView() {
                 return (
                   <div className="ui-stack">
                     <PlanningGroups />
-                    <details className="ui-panel p-4">
+                    <Panel as="details" padded={false} className="p-4">
                       <summary className="cursor-pointer text-sm font-medium">
                         Spravovat členství a pravidla skupin
                       </summary>
@@ -100,7 +98,7 @@ export function SchoolView() {
                           ]}
                         />
                       </div>
-                    </details>
+                    </Panel>
                   </div>
                 );
             }}

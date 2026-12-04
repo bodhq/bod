@@ -2,11 +2,11 @@
 
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
+import { removeRow } from "@/core/records/api";
+import { rowLabel } from "@/core/records/format";
 import { Button } from "@/core/ui/actions/Button";
 import { Badge } from "@/core/ui/feedback/Badge";
 import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import { removeRow } from "@/modules/shared/records/api";
-import { rowLabel } from "@/modules/shared/records/format";
 
 import { roomCount } from "../connections";
 

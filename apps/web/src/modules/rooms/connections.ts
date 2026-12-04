@@ -54,7 +54,7 @@ export function planConnectionEdits(
 
 export const roomName = (room: RoomsRead) => room.name || room.code;
 export const roomOption = (room: RoomsRead) =>
-  room.name && room.name !== room.code ? `${room.code} · ${room.name}` : room.code;
+  room.name && room.name !== room.code ? `${room.code}, ${room.name}` : room.code;
 const countLabel = (count: number, one: string, few: string, other: string) =>
   `${count} ${count === 1 ? one : count >= 2 && count <= 4 ? few : other}`;
 export const roomCount = (count: number) => countLabel(count, "učebna", "učebny", "učeben");

@@ -1,20 +1,19 @@
 export function classbookViews(can: (permission: string) => boolean, activeRole?: string | null) {
-  const journal = can("classbook.read") || can("classbook.write") || can("classbook.manage");
-  const views = [
-    ...(can("classbook.read") || can("classbook.write") || can("classbook.manage")
+  const personal = ["student", "parent"].includes(activeRole ?? "");
+  if (personal) {
+    return [
+      ...(can("classbook.read") ? [{ id: "overview", title: "Přehled absence" }] : []),
+      ...(can("classbook.read") && can("attendance.request")
+        ? [{ id: "attendance", title: "Omlouvání absence" }]
+        : []),
+      ...(can("attendance.request") ? [{ id: "excuses", title: "Moje omluvenky" }] : []),
+    ];
+  }
+  return [
+    ...(can("classbook.write") || can("classbook.manage") || can("attendance.mark")
       ? [{ id: "lessons", title: "Deník výuky" }]
       : []),
-    ...(can("classbook.read") && ["student", "parent"].includes(activeRole ?? "")
-      ? [{ id: "attendance", title: "Moje docházka" }]
-      : []),
-    ...(can("attendance.request") ? [{ id: "excuses", title: "Moje omluvenky" }] : []),
-    ...(can("attendance.mark") && !journal ? [{ id: "mark", title: "Zápis docházky" }] : []),
-    ...(can("attendance.excuse") && !can("classbook.manage")
-      ? [{ id: "decide", title: "Vyřízení omluvenky" }]
-      : []),
+    ...(can("attendance.excuse") ? [{ id: "decide", title: "Vyřízení omluvenky" }] : []),
     ...(can("classbook.manage") ? [{ id: "manage", title: "Docházka a omluvenky" }] : []),
   ];
-  return ["student", "parent"].includes(activeRole ?? "")
-    ? [...views].sort((a, b) => Number(b.id === "attendance") - Number(a.id === "attendance"))
-    : views;
 }

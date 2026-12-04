@@ -1,18 +1,19 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useState } from "react";
 
+import { removeRow, request, resourcePath } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { FormActions } from "@/core/ui/forms/FormActions";
 import { Input } from "@/core/ui/forms/Input";
+import { Panel } from "@/core/ui/layout/Panel";
 import { StepProgress } from "@/core/ui/navigation/StepProgress";
 import { Dialog } from "@/core/ui/overlays/Dialog";
-import { removeRow, request, resourcePath } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
 
 import { clockMinutes, clockTime } from "../bell-schedule";
 import { useBellSchedule } from "../hooks/useBellSchedule";
@@ -97,7 +98,11 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                     Přestávka {gap} min
                   </p>
                 )}
-                <div className="ui-panel flex flex-wrap items-center justify-between gap-3 p-5">
+                <Panel
+                  as="div"
+                  padded={false}
+                  className="flex flex-wrap items-center justify-between gap-3 p-5"
+                >
                   <div className="flex items-center gap-5">
                     <span className="flex size-11 items-center justify-center rounded-full bg-(--color-surface-200) font-semibold">
                       {String(slot.position)}.
@@ -141,7 +146,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                       </Button>
                     </div>
                   )}
-                </div>
+                </Panel>
               </li>
             );
           })}
@@ -214,12 +219,12 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
               />
             </fieldset>
           )}
-          <div className="ui-panel p-4">
+          <Panel as="div" padded={false} className="p-4">
             <h4 className="font-semibold">Náhled dne</h4>
             <ol className="mt-3 grid gap-2 sm:grid-cols-2">
               {preview.map((row) => (
                 <li key={row.position} className="text-sm tabular-nums">
-                  {row.position}. hodina · {row.start_time.slice(0, 5)}–{row.end_time.slice(0, 5)}
+                  {row.position}. hodina, {row.start_time.slice(0, 5)}–{row.end_time.slice(0, 5)}
                 </li>
               ))}
             </ol>
@@ -228,7 +233,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                 {previewError}
               </p>
             )}
-          </div>
+          </Panel>
           {create.isError && (
             <ErrorState
               title="Den se nepodařilo dokončit. Uložené hodiny zůstaly zachované; můžete pokračovat."

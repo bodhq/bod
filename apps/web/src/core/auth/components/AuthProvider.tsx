@@ -4,7 +4,7 @@ import type { User } from "../api";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { Fragment, useEffect, useLayoutEffect } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState } from "react";
 
 import { refreshAuthUser } from "../session";
 import { hasSameAuthContext, useAuthStore, useAuthUser } from "../store";
@@ -20,10 +20,12 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
   const pathname = usePathname();
   const user = useAuthUser();
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const [ready, setReady] = useState(false);
 
   useLayoutEffect(() => {
     if (!hasSameAuthContext(useAuthStore.getState().user, initialUser)) queryClient.clear();
     useAuthStore.getState().setUser(initialUser);
+    setReady(true);
   }, [initialUser, queryClient]);
 
   // SSR skips renewal; this browser request can receive the refreshed session cookie.
@@ -47,5 +49,5 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
     }
   }, [user?.must_change_password, pathname, router]);
 
-  return <Fragment key={sessionVersion}>{children}</Fragment>;
+  return <Fragment key={sessionVersion}>{ready && !user ? null : children}</Fragment>;
 }

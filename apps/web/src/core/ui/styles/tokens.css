@@ -193,6 +193,11 @@
     --white: var(--bod-brand-white);
     --app-font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
     --theme-surface-0: var(--bod-light-canvas);
+    --color-attribute-date: var(--bod-accents-purple-accessible);
+    --color-attribute-time: var(--bod-accents-cyan-accessible);
+    --color-attribute-group: var(--bod-accents-mint-accessible);
+    --color-attribute-room: var(--bod-accents-orange-accessible);
+    --color-attribute-person: var(--bod-accents-pink-accessible);
     --theme-surface-100: var(--bod-light-surface);
     --theme-surface-200: var(--bod-light-muted);
     --theme-surface-300: var(--bod-light-subtle);
@@ -235,6 +240,11 @@
   }
   :root.dark {
     --theme-surface-0: var(--bod-dark-canvas);
+    --color-attribute-date: var(--bod-accents-purple-base);
+    --color-attribute-time: var(--bod-accents-cyan-base);
+    --color-attribute-group: var(--bod-accents-mint-base);
+    --color-attribute-room: var(--bod-accents-orange-base);
+    --color-attribute-person: var(--bod-accents-pink-base);
     --theme-surface-100: var(--bod-dark-surface);
     --theme-surface-200: var(--bod-dark-muted);
     --theme-surface-300: var(--bod-dark-subtle);

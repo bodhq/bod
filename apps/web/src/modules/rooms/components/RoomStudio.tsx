@@ -1,19 +1,19 @@
 "use client";
 import { useState } from "react";
 
+import { request, resourcePath } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { rowLabel } from "@/core/records/format";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { Input } from "@/core/ui/forms/Input";
 import { Select } from "@/core/ui/forms/Select";
-import { PanelHeader } from "@/core/ui/layout/Panel";
+import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
 import { StepProgress } from "@/core/ui/navigation/StepProgress";
 import { Dialog } from "@/core/ui/overlays/Dialog";
 import { Distribution } from "@/core/ui/visuals/Quantity";
-import { request, resourcePath } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { rowLabel } from "@/modules/shared/records/format";
 
 import { useRoomStudio } from "../hooks/useRoomStudio";
 import { RoomDetails } from "./RoomDetails";
@@ -36,7 +36,6 @@ export function RoomStudio() {
     setType,
     capacity,
     setCapacity,
-    setSelectedId,
     editor,
     setEditor,
     typeOpen,
@@ -51,91 +50,81 @@ export function RoomStudio() {
       <ErrorState
         title="Učebny se nepodařilo načíst"
         error={queries.find((query) => query.isError)?.error}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => Promise.all(queries.map((query) => query.refetch()))}
-          >
-            Zkusit znovu
-          </Button>
-        }
+        onRetry={() => Promise.all(queries.map((query) => query.refetch()))}
       />
     );
   return (
     <section className="ui-stack">
       {selected ? (
-        <>
-          <Button variant="outline" className="self-start" onClick={() => setSelectedId("")}>
-            ← Zpět na učebny
-          </Button>
-          <RoomDetails model={studio} />
-        </>
+        <RoomDetails model={studio} />
       ) : (
         <>
-          <PanelHeader
-            title="Přehled učeben"
-            actions={
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => setTypesOpen(true)}>
-                  Typy učeben
-                </Button>
-                {types.length > 0 && <Button onClick={() => setEditor({})}>Nová učebna</Button>}
-              </div>
-            }
-          />
-          {rooms.length > 0 && (
-            <details className="visual-room-summary">
-              <summary className="cursor-pointer text-sm">
-                <strong>{rooms.length} učeben</strong> ·{" "}
-                {rooms.filter((row) => row.is_active !== false).length} aktivních ·{" "}
-                {rooms.reduce((sum, row) => sum + Number(row.capacity ?? 0), 0)} míst celkem{" "}
-                <span className="text-(--color-muted-foreground)"> · Rozložení prostorů</span>
-              </summary>
-              <div className="mt-4">
-                <Distribution
-                  label="Počet učeben podle typu"
-                  items={types.map((row) => ({
-                    id: String(row.code),
-                    label: rowLabel(row),
-                    value: rooms.filter((room) => room.room_type_code === row.code).length,
-                  }))}
+          <Panel padded={false} className="ui-stack p-4 room-overview-card">
+            <PanelHeader
+              title="Přehled učeben"
+              actions={
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={() => setTypesOpen(true)}>
+                    Typy učeben
+                  </Button>
+                  {types.length > 0 && <Button onClick={() => setEditor({})}>Nová učebna</Button>}
+                </div>
+              }
+            />
+            {rooms.length > 0 && (
+              <details className="visual-room-summary">
+                <summary className="cursor-pointer text-sm">
+                  <strong>{rooms.length} učeben</strong>,{" "}
+                  {rooms.filter((row) => row.is_active !== false).length} aktivních,{" "}
+                  {rooms.reduce((sum, row) => sum + Number(row.capacity ?? 0), 0)} míst celkem
+                </summary>
+                <div className="mt-4">
+                  <h3 className="mb-3 text-sm font-semibold">Počet učeben podle typu</h3>
+                  <Distribution
+                    label="Počet učeben podle typu"
+                    items={types.map((row) => ({
+                      id: String(row.code),
+                      label: rowLabel(row),
+                      value: rooms.filter((room) => room.room_type_code === row.code).length,
+                    }))}
+                  />
+                </div>
+              </details>
+            )}
+            {rooms.length > 0 && (
+              <div className="visual-room-filters">
+                <Input
+                  label="Najít učebnu"
+                  placeholder="Název nebo číslo…"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
                 />
+                <Select
+                  label="Typ prostoru"
+                  value={type}
+                  onChange={(event) => setType(event.target.value)}
+                >
+                  <option value="">Všechny typy</option>
+                  {types.map((row) => (
+                    <option key={String(row.code)} value={String(row.code)}>
+                      {rowLabel(row)}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  label="Kapacita alespoň"
+                  value={capacity}
+                  onChange={(event) => setCapacity(event.target.value)}
+                >
+                  {[0, 12, 16, 24, 30, 40].map((size) => (
+                    <option key={size} value={String(size)}>
+                      {size ? `${size} míst` : "Libovolná"}
+                    </option>
+                  ))}
+                </Select>
               </div>
-            </details>
-          )}
-          {rooms.length > 0 && (
-            <div className="visual-room-filters">
-              <Input
-                label="Najít učebnu"
-                placeholder="Název nebo číslo…"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              <Select
-                label="Typ prostoru"
-                value={type}
-                onChange={(event) => setType(event.target.value)}
-              >
-                <option value="">Všechny typy</option>
-                {types.map((row) => (
-                  <option key={String(row.code)} value={String(row.code)}>
-                    {rowLabel(row)}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                label="Kapacita alespoň"
-                value={capacity}
-                onChange={(event) => setCapacity(event.target.value)}
-              >
-                {[0, 12, 16, 24, 30, 40].map((size) => (
-                  <option key={size} value={String(size)}>
-                    {size ? `${size} míst` : "Libovolná"}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
+            )}
+          </Panel>
           <RoomList model={studio} />
           {!rooms.length && (
             <div className="ui-stack">
@@ -170,15 +159,17 @@ export function RoomStudio() {
         title="Typy učeben"
         description="Společné označení pro místnosti se stejným využitím. Úprava typu se projeví u všech jeho učeben."
         onClose={() => setTypesOpen(false)}
+        showCancel
       >
         <div className="ui-stack mt-5">
-          <Button className="self-start" onClick={() => setTypeOpen({})}>
-            Nový typ učebny
-          </Button>
+          <Panel padded className="room-types-toolbar">
+            <PanelHeader
+              title="Typy prostor"
+              level="h3"
+              actions={<Button onClick={() => setTypeOpen({})}>Nový typ</Button>}
+            />
+          </Panel>
           <RoomTypes model={studio} />
-          <Button variant="outline" className="self-end" onClick={() => setTypesOpen(false)}>
-            Hotovo
-          </Button>
         </div>
       </Dialog>
       {editor && (

@@ -1,12 +1,12 @@
 "use client";
-
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useState } from "react";
 
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { rowLabel, shortId } from "@/modules/shared/records/format";
-import { useReferenceNames, useWorkspaceRefresh } from "@/modules/shared/records/hooks";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { rowLabel, shortId } from "@/core/records/format";
+import { useReferenceNames, useWorkspaceRefresh } from "@/core/records/hooks";
+import { searchText } from "@/core/search";
 
 import { usePlanningData } from "./usePlanningData";
 import { useTeachingPlanData } from "./useTeachingPlanData";
@@ -35,9 +35,9 @@ export function useTeachingLoads({ planId }: { planId: string }) {
   const rows = assignments
     .filter((row) => !teacher || row.teacher_id === teacher)
     .filter((row) =>
-      `${label(row.subject_id, "subjects", "Předmět")} ${label(row.group_id, "teaching_groups", "Skupina")} ${teacherName(row.teacher_id)}`
-        .toLocaleLowerCase("cs")
-        .includes(search.toLocaleLowerCase("cs")),
+      searchText(
+        `${label(row.subject_id, "subjects", "Předmět")} ${label(row.group_id, "teaching_groups", "Skupina")} ${teacherName(row.teacher_id)}`,
+      ).includes(searchText(search)),
     );
   const missing = assignments.filter((row) =>
     weeks.some(

@@ -1,1 +1,1 @@
-export { default } from "@/modules/access/views/AccessView";
+export { default } from "@/core/access/views/AccessView";

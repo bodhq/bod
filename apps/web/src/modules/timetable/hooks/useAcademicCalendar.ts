@@ -1,14 +1,13 @@
 "use client";
-
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { useRecordCatalog } from "@/core/records/catalog";
+import { useWorkspaceRefresh } from "@/core/records/hooks";
+import { recordQueries } from "@/core/records/queries";
 import { today } from "@/core/time/school";
-import { listAllRows, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
 
 import { cyclePhases } from "../cycle";
 
@@ -23,10 +22,7 @@ export function useAcademicCalendar({ plan }: { plan: Row }) {
     "school_years",
   ];
   const queries = useQueries({
-    queries: ids.map((id) => ({
-      queryKey: [...workspaceKey, "visual-calendar", id],
-      queryFn: ({ signal }: { signal: AbortSignal }) => listAllRows(getResource(id), signal),
-    })),
+    queries: ids.map((id) => recordQueries.all(getResource(id))),
   });
   const rows = (index: number) =>
     (queries[index]?.data ?? []).filter((row) => row.teaching_plan_id === plan.id);

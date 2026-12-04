@@ -1,1 +1,1 @@
-export { default } from "@/modules/account/views/AppearanceView";
+export { default } from "@/core/account/views/AppearanceView";

@@ -19,6 +19,7 @@ const jakarta = localFont({
 export const metadata: Metadata = {
   title: "bod",
   description: "Modulární školní informační systém.",
+  icons: { icon: { url: "/brand/logo.svg", type: "image/svg+xml" } },
 };
 
 export default function RootLayout({

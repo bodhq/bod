@@ -15,6 +15,7 @@ export function EmptyState({
   description,
   action,
   className,
+  children,
   ...props
 }: EmptyStateProps) {
   return (
@@ -26,6 +27,7 @@ export function EmptyState({
       )}
       <p className="empty-title">{title}</p>
       {description && <p>{description}</p>}
+      {children && <div className="mt-3">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

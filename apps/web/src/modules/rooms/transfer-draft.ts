@@ -10,7 +10,7 @@ export const transferLevels = [
     label: "Snadné",
     range: "< 4",
     cost: "1",
-    hint: "Pod 4 · Blízko, pohodlný přechod. Přetažením nastavíte 1.",
+    hint: "Pod 4, Blízko, pohodlný přechod. Přetažením nastavíte 1.",
   },
   {
     id: "medium",
@@ -24,7 +24,7 @@ export const transferLevels = [
     label: "Náročné",
     range: "7–10",
     cost: "9",
-    hint: "7–10 · Daleko nebo obtížný přechod. Přetažením nastavíte 9.",
+    hint: "7–10, Daleko nebo obtížný přechod. Přetažením nastavíte 9.",
   },
   {
     id: "custom",

@@ -1,0 +1,135 @@
+import type { ReactNode } from "react";
+import type { User } from "@/core/auth/api";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { AccountsPanel } from "@/core/access/components/AccountsPanel";
+import { useAccessManagement } from "@/core/access/hooks/useAccessManagement";
+import { apiClient } from "@/core/api/client";
+import { useAuthStore } from "@/core/auth/store";
+import { ConfirmProvider } from "@/core/ui/overlays/ConfirmProvider";
+
+vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+function Accounts() {
+  return <AccountsPanel model={useAccessManagement()} />;
+}
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+        })
+      }
+    >
+      <ConfirmProvider>{children}</ConfirmProvider>
+    </QueryClientProvider>
+  );
+}
+beforeEach(() => {
+  apiClient.setConfig({ baseUrl: "http://api:8000" });
+  useAuthStore.setState({
+    user: { id: "admin", permissions: ["users.manage", "roles.manage"] } as User,
+  });
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
+});
+afterEach(() => {
+  cleanup();
+  useAuthStore.setState({ user: null });
+  apiClient.setConfig({ baseUrl: "" });
+  vi.unstubAllGlobals();
+});
+
+it("combines account status and role across API pages", async () => {
+  const filters: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: Request) => {
+      const url = new URL(input.url);
+      if (url.pathname.endsWith("/roles"))
+        return Response.json([
+          { code: "teacher", name: "Učitel" },
+          { code: "student", name: "Žák" },
+        ]);
+      const offset = Number(url.searchParams.get("offset"));
+      if (url.pathname.endsWith("/user-directory")) {
+        filters.push(url.search);
+        const items =
+          url.searchParams.get("role") === "teacher"
+            ? []
+            : [
+                {
+                  id: "last",
+                  username: "neaktivni.zak",
+                  display_name: "Anna Nováková",
+                  is_active: false,
+                  roles: ["student"],
+                },
+              ];
+        return Response.json({ items, total: items.length });
+      }
+      return Response.json(
+        offset === 0
+          ? Array.from({ length: 50 }, (_, i) => ({
+              id: `user-${i}`,
+              username: `ucitel${i}`,
+              is_active: true,
+              roles: ["teacher"],
+            }))
+          : [
+              {
+                id: "last",
+                username: "neaktivni.zak",
+                display_name: "Anna Nováková",
+                is_active: false,
+                roles: ["student"],
+              },
+            ],
+      );
+    }),
+  );
+  render(<Accounts />, { wrapper });
+  await screen.findByText("Účty na této stránce: 50");
+  fireEvent.change(screen.getByLabelText("Stav účtu"), { target: { value: "inactive" } });
+  await screen.findByText("Anna Nováková");
+  expect(filters.some((query) => query.includes("active=false"))).toBe(true);
+  expect(screen.getByText("Neaktivní", { selector: "span" })).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Role účtu"), { target: { value: "teacher" } });
+  await screen.findByText("Žádný účet neodpovídá filtrům");
+  fireEvent.change(screen.getByLabelText("Role účtu"), { target: { value: "student" } });
+  await screen.findByText("Anna Nováková");
+  expect(screen.getByText("Nalezené účty: 1")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Zrušit filtry" }));
+  await screen.findByText("Účty na této stránce: 50");
+});
+
+it("requires confirmation before replacing a password and labels the issued password with its owner", async () => {
+  let resets = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: Request) => {
+      if (input.method === "POST") {
+        resets++;
+        return Response.json({ temporary_password: "new-password" });
+      }
+      if (input.url.endsWith("/roles")) return Response.json([]);
+      return Response.json([{ id: "anna", username: "anna.novakova", is_active: true, roles: [] }]);
+    }),
+  );
+  render(<Accounts />, { wrapper });
+  const reset = await screen.findByRole("button", { name: "Resetovat heslo", hidden: true });
+  fireEvent.click(screen.getByText("Oprávnění a další úkony"));
+  fireEvent.click(reset);
+  expect(resets).toBe(0);
+  fireEvent.click(screen.getByRole("button", { name: "Vytvořit dočasné heslo" }));
+  await waitFor(() => expect(resets).toBe(1));
+  await screen.findByText("Dočasné heslo pro anna.novakova (zobrazí se pouze nyní)");
+});

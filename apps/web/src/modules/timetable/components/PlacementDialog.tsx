@@ -1,17 +1,17 @@
 "use client";
 
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { rowLabel } from "@/core/records/format";
 import { Button } from "@/core/ui/actions/Button";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { Checkbox } from "@/core/ui/forms/Checkbox";
 import { Input } from "@/core/ui/forms/Input";
 import { Select } from "@/core/ui/forms/Select";
 import { Dialog } from "@/core/ui/overlays/Dialog";
-import { rowLabel } from "@/modules/shared/records/format";
 
 import { weekdays } from "../editor";
 import { type PlanningContext, placementAdvice, placementIssues } from "../planning";
@@ -56,7 +56,7 @@ export function PlacementDialog({
     <Dialog
       open
       title={existing ? "Upravit hodinu" : "Umístit hodinu"}
-      description={`${weekdays[Number(initial.day_of_week) - 1]} · ${slot?.position}. hodina · ${String(slot?.start_time).slice(0, 5)}–${String(slot?.end_time).slice(0, 5)}`}
+      description={`${weekdays[Number(initial.day_of_week) - 1]}, ${slot?.position}. hodina, ${String(slot?.start_time).slice(0, 5)}–${String(slot?.end_time).slice(0, 5)}`}
       onClose={() => {
         if (!save.isPending) onClose();
       }}
@@ -92,7 +92,7 @@ export function PlacementDialog({
             <option value="">Bez přiřazené učebny</option>
             {context.rooms.map((row) => (
               <option key={String(row.id)} value={String(row.id)}>
-                {rowLabel(row)} · {String(row.capacity)} míst · {String(row.room_type_code)}
+                {rowLabel(row)}, {String(row.capacity)} míst, {String(row.room_type_code)}
               </option>
             ))}
           </Select>

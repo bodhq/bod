@@ -1,1 +1,1 @@
-export { default } from "@/modules/auth/views/LoginView";
+export { default } from "@/core/auth/views/LoginView";

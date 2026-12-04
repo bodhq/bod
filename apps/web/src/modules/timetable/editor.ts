@@ -1,5 +1,5 @@
 import type { WorkloadOverview } from "@bod/api-client/types.gen";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 export const weekdays = ["Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota", "Neděle"];
 

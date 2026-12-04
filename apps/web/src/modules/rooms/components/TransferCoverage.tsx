@@ -11,7 +11,7 @@ export function TransferLegend() {
         <li key={level.id} data-level={level.id}>
           <i aria-hidden="true" />
           {level.label}
-          {level.range && ` · ${level.range}`}
+          {level.range && `, ${level.range}`}
         </li>
       ))}
     </ul>

@@ -5,13 +5,14 @@ import { toast } from "@/core/ui/feedback/toast";
 
 import { getSessions } from "../api";
 import { replaceAuthUser, revokeSessionsInOrder } from "../session";
-import { useAuthStore } from "../store";
+import { useAuthStore, useAuthUser } from "../store";
 
 export function useSessions(enabled = true) {
+  const user = useAuthUser();
   return useQuery({
     queryKey: ["sessions"],
     queryFn: ({ signal }) => getSessions({ signal }),
-    enabled,
+    enabled: enabled && !!user,
   });
 }
 

@@ -1,10 +1,17 @@
 export function today(): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date());
+  return schoolDay(new Date().toISOString());
 }
 export function addDays(day: string, count: number): string {
   const value = new Date(`${day}T12:00:00Z`);
   value.setUTCDate(value.getUTCDate() + count);
   return value.toISOString().slice(0, 10);
+}
+export function isSchoolDate(value: string) {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  );
 }
 export function monday(day: string): string {
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
@@ -40,4 +47,16 @@ export function schoolInstant(value: string): string {
   if (localInstant(new Date(instant).toISOString()) !== value)
     throw new Error("Tento místní čas při změně letního času neexistuje.");
   return new Date(instant).toISOString();
+}
+
+export function schoolDay(instant: string): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date(instant));
+}
+
+export function timeLabel(instant: string): string {
+  return new Date(instant).toLocaleTimeString("cs-CZ", {
+    timeZone: "Europe/Prague",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

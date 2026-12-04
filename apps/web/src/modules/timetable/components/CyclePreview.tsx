@@ -19,7 +19,7 @@ export function CyclePreview({ model }: { model: Model }) {
           <span className="visual-step-number">3</span>Náhled opakování
         </h3>
         <p className="mt-2 text-sm text-(--color-muted-foreground)">
-          {dirty ? "Náhled rozepsaného nastavení" : "Náhled uloženého opakování"} · první pondělí
+          {dirty ? "Náhled rozepsaného nastavení" : "Náhled uloženého opakování"}, první pondělí
           každého týdne. Výjimky a prázdniny nastavíte v Kalendáři.
         </p>
       </div>

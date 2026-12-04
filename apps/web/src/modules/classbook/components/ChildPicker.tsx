@@ -2,7 +2,6 @@
 
 import type { useChildren } from "../hooks/useChildren";
 
-import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { Select } from "@/core/ui/forms/Select";
@@ -23,11 +22,7 @@ export function ChildPicker({
       <ErrorState
         title="Děti se nepodařilo načíst"
         error={query.error}
-        action={
-          <Button variant="outline" onClick={() => query.refetch()}>
-            Zkusit znovu
-          </Button>
-        }
+        onRetry={() => query.refetch()}
       />
     );
   if (!query.isPending && !query.data?.length)

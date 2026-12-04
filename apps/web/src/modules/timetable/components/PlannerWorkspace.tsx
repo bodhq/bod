@@ -3,19 +3,19 @@ import type { ReactNode } from "react";
 
 import { ArrowRight, List } from "lucide-react";
 
+import { request } from "@/core/records/api";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { RelatedRecords } from "@/core/records/components/RelatedRecords";
+import { ResourceManager } from "@/core/records/components/ResourceManager";
+import { rowLabel } from "@/core/records/format";
+import { ReferenceScopeProvider } from "@/core/records/scope";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { Select } from "@/core/ui/forms/Select";
 import { StepProgress } from "@/core/ui/navigation/StepProgress";
 import { ViewSwitcher } from "@/core/ui/navigation/ViewSwitcher";
-import { PlanningGroups } from "@/modules/shared/groups/components/PlanningGroups";
-import { request } from "@/modules/shared/records/api";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { RelatedRecords } from "@/modules/shared/records/components/RelatedRecords";
-import { ResourceManager } from "@/modules/shared/records/components/ResourceManager";
-import { rowLabel } from "@/modules/shared/records/format";
-import { ReferenceScopeProvider } from "@/modules/shared/records/scope";
+import { PlanningGroups } from "@/modules/school/groups/components/PlanningGroups";
 
 import { usePlannerWorkspace } from "../hooks/usePlannerWorkspace";
 import {
@@ -68,28 +68,36 @@ export function PlannerWorkspace({
   const phase = plannerPhase(step);
   const phaseSteps = phases[phase]?.ids ?? ["changes"];
   const go = (value: string) => {
-    if (value !== step) navigate(() => setStep(value));
+    if (value !== step)
+      navigate(() => setStep(value, { plan: activePlanId, version: String(version?.id ?? "") }));
   };
   const position = preparationOrder.indexOf(step);
   const next = position < 0 ? undefined : preparationOrder[position + 1];
   return (
     <div className="min-w-0 space-y-5">
-      {phase >= 0 && (
-        <StepProgress
-          label="Postup přípravy rozvrhu"
-          steps={phases.map((item) => item.title)}
-          current={phase}
-          completed={[]}
-          onChange={(index) => go(phases[index]?.ids[0] ?? defaultPlannerStep)}
-        />
+      {!["review", "changes"].includes(step) && version && (
+        <Button variant="outline" onClick={() => go("review")}>
+          Vrátit se ke kontrole návrhu {rowLabel(version)}
+        </Button>
       )}
-      {phaseSteps.length > 1 && (
-        <ViewSwitcher
-          label="Část přípravy rozvrhu"
-          items={phaseSteps.flatMap((id) => steps.filter((item) => item.id === id))}
-          value={step}
-          onChange={go}
-        />
+      {phase >= 0 && (
+        <div className="planner-step-navigation">
+          <StepProgress
+            label="Postup přípravy rozvrhu"
+            steps={phases.map((item) => item.title)}
+            current={phase}
+            completed={[]}
+            onChange={(index) => go(phases[index]?.ids[0] ?? defaultPlannerStep)}
+          />
+          {phaseSteps.length > 1 && (
+            <ViewSwitcher
+              label="Část přípravy rozvrhu"
+              items={phaseSteps.flatMap((id) => steps.filter((item) => item.id === id))}
+              value={step}
+              onChange={go}
+            />
+          )}
+        </div>
       )}
       <div className="min-w-0 space-y-3">
         {
@@ -116,7 +124,7 @@ export function PlannerWorkspace({
                   {availablePlans.map((row) => (
                     <option key={String(row.id)} value={String(row.id)}>
                       {rowLabel(row)}
-                      {row.frozen_at ? " · uzamčený" : ""}
+                      {row.frozen_at ? ", uzamčený" : ""}
                     </option>
                   ))}
                 </Select>
@@ -133,7 +141,7 @@ export function PlannerWorkspace({
                     <option value="">Vyberte verzi…</option>
                     {availableVersions.map((row) => (
                       <option key={String(row.id)} value={String(row.id)}>
-                        {rowLabel(row)} ·{" "}
+                        {rowLabel(row)},{" "}
                         {row.status === "draft"
                           ? "rozepsáno"
                           : row.status === "published"
@@ -286,7 +294,7 @@ export function PlannerWorkspace({
             onClose={() => setCreatingVersion(false)}
             onSave={async (body) => {
               const resource = getResource("timetable_versions");
-              const created = await request<import("@/modules/shared/records/types").Row>(
+              const created = await request<import("@/core/records/types").Row>(
                 "POST",
                 resource.path,
                 { body: resource.parseCreate({ ...body, teaching_plan_id: activePlanId }) },
