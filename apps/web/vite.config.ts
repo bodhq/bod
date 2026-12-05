@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 import { federation } from "@module-federation/vite";
@@ -48,6 +50,16 @@ export default defineConfig((): import("vite").UserConfig => {
   }
   return {
     root,
+    cacheDir: resolve(
+      process.env.BOD_CACHE_DIR ??
+        resolve(
+          process.env.XDG_CACHE_HOME ?? resolve(homedir(), ".cache"),
+          "bod",
+          createHash("sha256").update(workspace).digest("hex").slice(0, 12),
+        ),
+      "vite",
+      id ?? "web",
+    ),
     base: id ? `/modules/${id}/${pkg.version}/` : "/",
     publicDir: id ? false : "public",
     plugins: [

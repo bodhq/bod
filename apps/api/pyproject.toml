@@ -25,12 +25,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["server"]
 
-[tool.mypy]
-python_version = "3.12"
-strict = true
-warn_return_any = true
-warn_unused_configs = true
-
 [tool.bandit]
 exclude_dirs = ["tests"]
 skips = ["B101"] # Povolit 'assert' pro pytest

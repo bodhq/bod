@@ -16,7 +16,6 @@
     <a href="./apps/web/README.md"><img src="https://img.shields.io/badge/React%20%2B%20Vite-202329?style=flat-square&amp;logo=vite&amp;logoColor=B9FF08" alt="React + Vite"></a>
     <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/FastAPI-202329?style=flat-square&amp;logo=fastapi&amp;logoColor=B9FF08" alt="FastAPI"></a>
     <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/PostgreSQL-202329?style=flat-square&amp;logo=postgresql&amp;logoColor=B9FF08" alt="PostgreSQL"></a>
-    <a href="./docs/architecture.md"><img src="https://img.shields.io/badge/Turborepo-202329?style=flat-square&amp;logo=turborepo&amp;logoColor=B9FF08" alt="Turborepo"></a>
     <a href="./docs/deployment.md"><img src="https://img.shields.io/badge/Docker-202329?style=flat-square&amp;logo=docker&amp;logoColor=B9FF08" alt="Docker"></a>
   </p>
   <p>

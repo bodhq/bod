@@ -83,3 +83,15 @@ Tento postup patří k vydání `v0.1.1` a novějším. Veřejné
 `v0.1.0` používá starší instalační kontrakt. Existující instalaci této verze
 nepřeváděj ručním kopírováním konfigurace; nejprve uchovej její úplnou zálohu.
 Přechodový průvodce není součástí tohoto refaktoru.
+
+## Provozní soubory
+
+Zdrojový repozitář není součástí školní instalace. API a webový server mají
+filesystem jen pro čtení; dočasné soubory ukládají do paměti. Trvalá data jsou
+ve vyhrazených svazcích databáze, médií a certifikátů. Redis je dočasná cache
+bez diskového persistence. Cache stažených OCI artefaktů v adresáři instalace
+šetří opakované stahování; není to vývojová cache.
+
+Zdrojový instalátor pro vývoj lze spustit jako `python -m deploy`.
+`deploy/cli.py` vlastní příkazy, `installation.py` konfiguraci a životní cyklus,
+`release.py` sestavení runtime a `artifacts.py` přenos přes ORAS.

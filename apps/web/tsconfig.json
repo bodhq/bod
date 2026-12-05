@@ -1,11 +1,11 @@
 {
-  "extends": "@bod/config-typescript/base.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "incremental": true,
+    "incremental": false,
     "paths": {
       "@/*": ["./src/*"]
     }

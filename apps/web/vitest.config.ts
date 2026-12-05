@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import path from "node:path";
 
 import react from "@vitejs/plugin-react";
@@ -5,7 +6,14 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  cacheDir: path.join(process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"), "vitest"),
   test: {
+    coverage: {
+      reportsDirectory: path.join(
+        process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
+        "coverage/web",
+      ),
+    },
     environment: "jsdom",
     globals: true,
     maxWorkers: 2,

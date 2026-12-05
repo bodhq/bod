@@ -3,7 +3,6 @@
   "files": {
     "includes": [
       "**",
-      "!**/.turbo",
       "!**/.venv",
       "!**/node_modules",
       "!**/dist",

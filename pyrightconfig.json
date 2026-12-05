@@ -15,7 +15,5 @@
     "modules/classbook/api",
     "modules/timetable/api",
     "tests/api"
-  ],
-  "venvPath": ".",
-  "venv": ".venv"
+  ]
 }

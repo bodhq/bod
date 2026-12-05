@@ -1,11 +1,9 @@
 """Regression tests for failures that could lose data or interrupt the school."""
 
-import importlib.util
 import io
 import json
 import os
 import subprocess
-import sys
 import tarfile
 import tempfile
 import unittest
@@ -13,13 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "deploy"))
-
-spec = importlib.util.spec_from_file_location(
-    "bod", Path(__file__).resolve().parents[2] / "deploy/bod.py"
-)
-bod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(bod)
+from deploy import installation as bod
 
 
 class Operations(unittest.TestCase):
@@ -32,7 +24,7 @@ class Operations(unittest.TestCase):
         )
         self.disk.start()
         self.addCleanup(self.disk.stop)
-        self.school = bod.School(self.root)
+        self.school = bod.Installation(self.root)
         bod.write_env(
             self.school.config,
             {"BOD_PROJECT": "bod-original", "POSTGRES_PASSWORD": "secret"},

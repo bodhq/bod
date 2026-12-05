@@ -10,9 +10,10 @@ documentation:
         - docs/project/thesis/**/*
         - docs/project/assignments/*.pdf
         - scripts/docs
+        - scripts/latex
         - .gitlab-ci.yml
   script:
-    - scripts/ci docs
+    - scripts/docs
   artifacts:
     name: maturitni-dokumentace
     paths: [dist/docs/bod-dokumentace.pdf]

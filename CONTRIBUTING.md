@@ -7,7 +7,7 @@ se nastavuje v pravidlech větví na GitHubu; samotný CODEOWNERS je nezapíná.
 ## Větve a commity
 
 Název větve má formát `prefix/kratky-popis`, malými písmeny, číslicemi
-a pomlčkami, celkem nejvýše 50 znaků. Kontrola `scripts/ci metadata` připouští:
+a pomlčkami, celkem nejvýše 50 znaků. Kontrola `python3 scripts/ci.py metadata` připouští:
 
 | Prefix | Účel |
 | --- | --- |
@@ -27,7 +27,7 @@ a dokumentaci, pokud to pomůže kontrole. Větev `dependabot/…` spravuje auto
 
 Název má formát `typ(scope): popis`, například
 `chore(infra): simplify school deployment`. Popis začíná malým písmenem.
-Povolené scopes v kontrole `scripts/ci metadata` jsou `api`, `web`, `e2e`, `deps`,
+Povolené scopes v kontrole `python3 scripts/ci.py metadata` jsou `api`, `web`, `e2e`, `deps`,
 `deps-dev`, `chore`, `docs` a `infra`.
 
 V popisu uveď řešený problém, výsledné chování a skutečně provedené ověření.

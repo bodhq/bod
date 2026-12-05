@@ -48,18 +48,19 @@ FastAPI služba pro školní informační systém bod. Python balíček se jmenu
 
 ## Modulární instalace
 
-Společný manifest `modules/<agenda>/module.json` určuje závislosti a vlastnictví
-tabulek. Produkční obrazy vznikají s `BOD_MODULES`; samotné jádro, škola,
-učebny, rozvrh a úplná sestava mají vlastní obrazy. Hodnota se zpracuje při
-sestavení, nikoli změnou prostředí běžícího kontejneru. Nevybrané moduly se
+Manifest `modules/<agenda>/module.json` určuje závislosti a vlastnictví tabulek.
+API jádro má jediný kontejnerový obraz; agendy se instalují jako standardní
+Python wheels přes entry pointy `bod.modules`. Neinstalované agendy se
 neimportují a jejich endpointy ani tabulky na dílčí instalaci nevzniknou.
-`GET /api/v1/system/modules` vrací seznam skutečně instalovaných agend.
+`GET /api/v1/system/modules` vrací instalované agendy a `/system/plugins`
+jejich verze a frontendové vstupy. Podrobnosti jsou v
+[architektuře](../../docs/architecture.md).
 
 Přidání modulu používá transakční migrace s evidencí revizí v `bod_modules`.
 Původní úplné instalace se jednorázově převedou na stejný základ;
 `schema_migrations` zůstává historií tohoto převodu. Nové změny mají jedinou
 migrační cestu přes revize vlastníka. Přesná pravidla jsou v
-[architektuře](../../docs/architecture.md#databáze-a-aktualizace).
+[architektuře](../../docs/architecture.md#databáze).
 Rozvrh nepotřebuje třídnici; rodičovský výběr je dostupný pod
 `GET /api/v1/school/my-children` s vlastním rozsahem přihlášeného rodiče.
 

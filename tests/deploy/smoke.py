@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import http.cookiejar
-import importlib.util
 import json
 import re
 import secrets
@@ -11,18 +10,15 @@ import shutil
 import socket
 import ssl
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+from deploy import installation as bod
+
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "deploy"))
-spec = importlib.util.spec_from_file_location("bod", ROOT / "deploy/bod.py")
-bod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(bod)
 
 
 def free_port():
@@ -38,7 +34,7 @@ def main(bundle=None):
         runtime = release.prepare(root, release.selection("all"), offline=bundle)
         for name in bod.TEMPLATES:
             shutil.copyfile(ROOT / "deploy" / name, root / name)
-        school = bod.School(root)
+        school = bod.Installation(root)
         prefix = "bod-ci-" + secrets.token_hex(6)
         port = free_port()
         origin = f"https://localhost:{port}"

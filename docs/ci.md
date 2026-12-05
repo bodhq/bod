@@ -1,7 +1,8 @@
 # CI a vydávání
 
 GitHub zajišťuje kontroly a vydání, GitLab je školní mirror a sestavuje PDF.
-Příkazy sdílí `scripts/ci`, Python/JavaScript závislosti zamykají uv a pnpm.
+Workflow volá stejné příkazy `pnpm` jako vývojář. Závislosti zamykají uv a pnpm.
+`scripts/ci.py` řeší pouze metadata PR a výběr ovlivněných jobů.
 
 Pull request spouští jen části ovlivněné změnou. Kontroly sdílí jedno prostředí;
 balíčky agend se sestavují paralelně. Jádro API se sestavuje jednou pro danou
@@ -30,12 +31,17 @@ architekturu. Není nutné předem publikovat archivy všech kombinací modulů.
 ## Lokálně
 
 ```sh
-scripts/ci install
-scripts/ci check
-scripts/ci package school
+pnpm install --frozen-lockfile
+pnpm setup
+pnpm lint
+pnpm typecheck
+scripts/run uv run --all-packages python scripts/packages.py build school
 ```
 
-`check` ověřuje kontrakt, lint, typy a syntaxi provozních skriptů. Stávající
-unitové sady mají samostatný příkaz `scripts/ci unit`; prohlížečové scénáře
-`scripts/ci browser`. Sestavení či lint samy o sobě nejsou doklad vizuálního
-ověření nebo úspěšného nasazení.
+Lint a typy mají vlastní příkazy. `pnpm test` spouští jednotkové sady,
+`pnpm test:e2e` scénáře prohlížeče. `pnpm build` sestaví produkční frontend.
+Sestavení ani lint samy o sobě nejsou doklad vizuálního ověření či nasazení.
+
+Instalátory sestavuje `scripts/packages.py installer --arch arm64 --libc musl`
+(nebo `amd64` a `gnu`). Docker dodá sestavovací toolchain; výsledky patří do
+`dist`. Školní správce používá hotový binární instalátor.

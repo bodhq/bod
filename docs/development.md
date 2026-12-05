@@ -13,10 +13,9 @@ Příkazy spouštěj z kořene repozitáře. Potřebuješ běžící Docker a ty
 
 ```sh
 pnpm install --frozen-lockfile
-uv sync --all-packages --all-groups --frozen
+pnpm setup
 cp -n .env.example .env
 pnpm db:dev
-pnpm gen:api
 pnpm dev
 ```
 
@@ -39,7 +38,7 @@ Podrobnosti jsou v [migracích API](../apps/api/README.md#migrace).
 Po dokončení startu API spusť v druhém terminálu:
 
 ```sh
-uv run --all-packages python -m server.scripts.bootstrap_admin
+scripts/run uv run --all-packages python -m server.scripts.bootstrap_admin
 ```
 
 Skript vypíše náhodné dočasné heslo. Při prvním přihlášení aplikace vyžádá
@@ -65,13 +64,13 @@ Kontroly změn popisuje [testování](testing.md), pravidla členění
 ## Editor a lokální potíže
 
 Ve VS Code otevři kořen repozitáře a jako Python interpreter vyber
-`.venv/bin/python`. Projekt používá kořenový `pyrightconfig.json`.
+cestu, kterou vypíše `pnpm python:path`. Projekt používá kořenový `pyrightconfig.json`.
 Po změně prostředí restartuj Python language server.
 
 | Problém | Ověření |
 | --- | --- |
-| Chybí Python balíčky | Zopakuj `uv sync --all-packages --all-groups --frozen` |
-| Editor nenachází `server` | Spusť `uv run python -c 'import server; print(server.__file__)'` |
+| Chybí Python balíčky | Zopakuj `pnpm setup` |
+| Editor nenachází `server` | Spusť `scripts/run uv run --all-packages python -c 'import server; print(server.__file__)'` |
 | API se nepřipojí k databázi | Ověř Docker, `pnpm db:dev` a adresu v `.env` |
 
 SQLite slouží testům; provozní databází je PostgreSQL.
@@ -80,14 +79,14 @@ SQLite slouží testům; provozní databází je PostgreSQL.
 
 ```sh
 pnpm build
-scripts/ci package school
+scripts/run uv run --all-packages python scripts/packages.py build school
 ```
 
 První příkaz sestaví host i agendy. Druhý připraví pouze balíček školy
 (wheel, frontend a manifest) do `dist/packages/school`. Nepublikuje jej.
-Obraz samotného API jádra sestaví `scripts/ci production`.
+Obraz samotného API jádra sestaví `pnpm build:api`.
 
-Ve vývoji API načítá všechny workspace wheels (`uv run --all-packages`).
+Ve vývoji API načítá všechny workspace wheels (`scripts/run uv run --all-packages`).
 Web načítá stejná MF rozhraní jako produkce; `pnpm dev` před spuštěním
 sestaví moduly a spustí jejich lokální statický server. Po úpravě frontendové
 agendy zopakuj `BOD_MODULE=school pnpm --filter @bod/web build`.
@@ -95,3 +94,29 @@ agendy zopakuj `BOD_MODULE=school pnpm --filter @bod/web build`.
 Bez školních agend lze API spustit s `BOD_MODULES=none`. V produkci určuje
 skutečně nainstalované wheels a jejich verze `BOD_MODULES_FILE`; nejde o
 přepínač schovávající funkce plného obrazu.
+
+## Cache a generované soubory
+
+Běžné příkazy `pnpm` používají `scripts/run`, který ukládá Python prostředí,
+bytecode, mypy, Ruff a reporty do `$XDG_CACHE_HOME/bod/<identita-checkoutu>`
+(výchozí `~/.cache/bod`). Vite, Vitest a Playwright mají cache a reporty také
+mimo checkout. Cestu k Pythonu vypíše `pnpm python:path`; `.venv` v projektu
+není potřeba. pnpm používá společný store v `~/.cache/pnpm/store`.
+
+Vlastní Python příkazy spouštěj přes `scripts/run uv run --all-packages …`.
+Samostatné `uv sync` bez wrapperu používá standardní `.venv` uv a znovu ji
+vytvoří. `node_modules` zůstává u balíčků kvůli standardnímu rozlišení Node;
+`dist` a generovaný API klient vznikají při sestavení a neverzují se.
+
+Produkční instalace nepotřebuje checkout, Node, uv ani vývojové cache.
+Cache OCI balíčků patří do dat instalace: umožňuje opětovně využít stažené
+artefakty při přidání agendy nebo aktualizaci.
+
+## Workspace a konfigurace
+
+`uv.lock` a `pnpm-lock.yaml` patří do kořene: každý zamyká celý svůj workspace,
+včetně všech agend. Balíčky nemají vlastní lockfiles. Python metadata patří do
+`pyproject.toml` konkrétního balíčku; aplikace API nepotřebuje `package.json`.
+Společná pravidla TypeScriptu jsou v `tsconfig.base.json`, aplikace a API klient
+je rozšiřují vlastními cestami a vstupy. Samostatný npm balíček pro konfiguraci
+není potřeba.

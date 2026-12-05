@@ -18,6 +18,7 @@ jobs:
       web: ${{ steps.scope.outputs.web }}
       release: ${{ steps.scope.outputs.release }}
       packages: ${{ steps.scope.outputs.packages }}
+      build_packages: ${{ steps.scope.outputs.build_packages }}
       images: ${{ steps.scope.outputs.images }}
       installers: ${{ steps.scope.outputs.installers }}
     steps:
@@ -25,12 +26,12 @@ jobs:
         with:
           fetch-depth: 0
       - if: github.event_name == 'pull_request'
-        run: scripts/ci metadata
+        run: python3 scripts/ci.py metadata
         env:
           BOD_BRANCH: ${{ github.head_ref }}
           BOD_TITLE: ${{ github.event.pull_request.title }}
       - id: scope
-        run: scripts/ci scope
+        run: python3 scripts/ci.py scope
         env:
           BOD_BASE: ${{ github.event.pull_request.base.sha }}
           BOD_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -43,11 +44,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
-      - run: scripts/ci check
+      - if: needs.changes.outputs.api == 'true'
+        run: corepack pnpm api:openapi && git diff --exit-code -- apps/api/schema/openapi.json
+      - run: corepack pnpm lint && corepack pnpm typecheck
         env:
           BOD_API: ${{ needs.changes.outputs.api }}
           BOD_WEB: ${{ needs.changes.outputs.web }}
-      - run: scripts/ci unit
+      - run: corepack pnpm test
         env:
           BOD_API: ${{ needs.changes.outputs.api }}
           BOD_WEB: ${{ needs.changes.outputs.web }}
@@ -76,8 +79,8 @@ jobs:
           version: "0.11.0"
           python-version: "3.12"
           enable-cache: true
-      - run: uv sync --all-packages --all-groups --frozen
-      - run: uv run --all-packages pytest -m 'postgres or redis' --no-cov
+      - run: scripts/run uv sync --all-packages --all-groups --frozen
+      - run: scripts/run uv run --all-packages pytest -m 'postgres or redis' --no-cov
         env:
           DATABASE_URL: sqlite://
           DEBUG: "false"
@@ -93,10 +96,12 @@ jobs:
       - uses: ./.github/actions/setup-env
         with:
           python: "false"
-      - run: scripts/ci browser
+      - run: corepack pnpm gen:client
+      - run: corepack pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell chromium
+      - run: corepack pnpm test:e2e
   packages:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: needs.changes.outputs.build_packages == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -109,7 +114,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
       - run: corepack pnpm gen:client
-      - run: scripts/ci package "$PACKAGE"
+      - run: scripts/run uv run --all-packages python scripts/packages.py build "$PACKAGE"
         env:
           PACKAGE: ${{ matrix.name }}
       - uses: oras-project/setup-oras@v2
@@ -123,7 +128,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - if: needs.changes.outputs.release == 'true'
-        run: uv run --all-packages python scripts/packages.py publish "$PACKAGE"
+        run: scripts/run uv run --all-packages python scripts/packages.py publish "$PACKAGE"
         env:
           PACKAGE: ${{ matrix.name }}
       - uses: actions/upload-artifact@v4
@@ -190,7 +195,7 @@ jobs:
           image="ghcr.io/bodhq/bod/api:$VERSION"
           docker buildx imagetools create --tag "$image" "$image-amd64" "$image-arm64"
           digest=$(oras resolve "$image")
-          uv run --all-packages python scripts/packages.py catalog --api "ghcr.io/bodhq/bod/api@$digest"
+          scripts/run uv run --all-packages python scripts/packages.py catalog --api "ghcr.io/bodhq/bod/api@$digest"
         env:
           VERSION: ${{ github.ref_name }}
       - uses: actions/upload-artifact@v4
@@ -211,11 +216,10 @@ jobs:
           name: release-catalog
           path: dist
       - uses: docker/setup-buildx-action@v3
-      - run: scripts/ci installer
+      - run: python3 scripts/packages.py installer --arch "$ARCH" --libc "$LIBC"
         env:
-          BOD_ARCH: ${{ matrix.arch }}
-          BOD_LIBC: ${{ matrix.libc }}
-          BOD_VERSION: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
+          LIBC: ${{ matrix.libc }}
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.arch }}-${{ matrix.libc }}

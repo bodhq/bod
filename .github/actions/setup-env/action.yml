@@ -18,7 +18,8 @@ runs:
         version: "0.11.0"
         python-version: "3.12"
         enable-cache: true
-    - run: scripts/ci install
+    - run: corepack pnpm install --frozen-lockfile
       shell: bash
-      env:
-        BOD_PYTHON: ${{ inputs.python }}
+    - if: inputs.python == 'true'
+      run: scripts/run uv sync --all-packages --all-groups --frozen
+      shell: bash

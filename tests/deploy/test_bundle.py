@@ -1,14 +1,12 @@
 """The offline export contains artifacts and images, never school config."""
 
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "deploy"))
-from release import Release  # noqa: E402
+from deploy.release import Release
 
 
 class Bundle(unittest.TestCase):
@@ -42,8 +40,8 @@ class Bundle(unittest.TestCase):
                 return None
 
             with (
-                patch("release.subprocess.run", side_effect=run),
-                patch("release.Artifacts.export") as export,
+                patch("deploy.release.subprocess.run", side_effect=run),
+                patch("deploy.release.Artifacts.export") as export,
             ):
                 Release(lock).export(target, [], root / "cache")
             export.assert_called_once()

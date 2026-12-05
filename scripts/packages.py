@@ -181,6 +181,39 @@ def catalog(api):
     print(output)
 
 
+def installer(architecture, libc):
+    """Produce a standalone Linux manager with the bundled release catalog."""
+    version = (ROOT / "deploy/VERSION").read_text().strip()
+    base = "python:3.12-alpine3.22" if libc == "musl" else "rockylinux:8-minimal"
+    run(
+        "docker",
+        "build",
+        "--platform",
+        f"linux/{architecture}",
+        "--build-arg",
+        f"BUILD_BASE={base}",
+        "--build-arg",
+        f"BOD_LIBC={libc}",
+        "--build-arg",
+        f"BOD_VERSION={version}",
+        "-f",
+        "deploy/Dockerfile",
+        "--target",
+        "artifact",
+        "--output",
+        "type=local,dest=dist",
+        ".",
+    )
+    target = ROOT / "dist"
+    shutil.copyfile(ROOT / "deploy/install.sh", target / "install.sh")
+    (target / "version.txt").write_text(version + "\n")
+    suffix = "-musl" if libc == "musl" else ""
+    binary = target / f"bod-linux-{architecture}{suffix}"
+    with binary.open("rb") as source:
+        digest = hashlib.file_digest(source, "sha256").hexdigest()
+    binary.with_suffix(".sha256").write_text(f"{digest}  {binary.name}\n")
+
+
 def main():
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -194,13 +227,18 @@ def main():
     publisher.add_argument("name", choices=names)
     publisher.add_argument("--registry", default="ghcr.io/bodhq/bod")
     commands.add_parser("catalog").add_argument("--api", required=True)
+    binary = commands.add_parser("installer")
+    binary.add_argument("--arch", choices=("amd64", "arm64"), required=True)
+    binary.add_argument("--libc", choices=("gnu", "musl"), default="gnu")
     args = parser.parse_args()
     if args.action == "build":
         build(args.name)
     elif args.action == "publish":
         publish(args.name, args.registry)
-    else:
+    elif args.action == "catalog":
         catalog(args.api)
+    else:
+        installer(args.arch, args.libc)
 
 
 if __name__ == "__main__":

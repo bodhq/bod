@@ -13,22 +13,22 @@ RUN if command -v apk >/dev/null; then \
     fi
 RUN pip install --no-cache-dir pyinstaller==6.22.3
 WORKDIR /build
-COPY deploy/bod.py deploy/artifacts.py deploy/release.py deploy/compose.yml deploy/Caddyfile deploy/VERSION ./
+COPY deploy/ ./deploy/
 COPY --from=oras /bin/oras ./oras
 COPY packages/module-kit /module-kit
 RUN pip install --no-cache-dir /module-kit
-COPY dist/release.json ./release.json
+COPY dist/release.json ./deploy/release.json
 COPY deploy/licenses/ORAS.txt ./ORAS-LICENSE.txt
 COPY LICENSE ./
 ARG BOD_VERSION
 ARG BOD_LIBC=gnu
 ARG TARGETARCH
-RUN if [ -n "$BOD_VERSION" ]; then printf '%s\n' "$BOD_VERSION" > VERSION; fi
+RUN if [ -n "$BOD_VERSION" ]; then printf '%s\n' "$BOD_VERSION" > deploy/VERSION; fi
 RUN cp "$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')/LICENSE.txt" Python-LICENSE.txt \
     && pyinstaller --onefile --name bod --distpath /output \
-    --add-data compose.yml:. --add-data Caddyfile:. \
-    --add-data release.json:. --add-binary oras:. --add-data ORAS-LICENSE.txt:. --add-data VERSION:. --add-data LICENSE:. \
-    --add-data Python-LICENSE.txt:. bod.py \
+    --add-data deploy/compose.yml:deploy --add-data deploy/Caddyfile:deploy \
+    --add-data deploy/release.json:deploy --add-binary oras:. --add-data ORAS-LICENSE.txt:. --add-data deploy/VERSION:deploy --add-data LICENSE:. \
+    --add-data Python-LICENSE.txt:. deploy/__main__.py \
     && case "$BOD_LIBC" in gnu) suffix= ;; musl) suffix=-musl ;; *) exit 1 ;; esac \
     && mv /output/bod /output/bod-linux-${TARGETARCH}${suffix}
 FROM scratch AS artifact

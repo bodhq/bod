@@ -19,4 +19,3 @@ packages = ["bod_school"]
 
 [tool.uv.sources]
 bod-core = { workspace = true }
-

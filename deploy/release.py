@@ -10,8 +10,9 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from artifacts import Artifacts
 from bod_module_kit import select, validate
+
+from .artifacts import Artifacts
 
 
 def pinned(value: str) -> str:
@@ -170,8 +171,6 @@ class Release:
                 f"{os.getuid()}:{os.getgid()}",
                 "--mount",
                 f"type=bind,source={staging},target=/extensions",
-                "--env",
-                "HOME=/tmp",
                 "--env",
                 "PIP_NO_CACHE_DIR=1",
                 "--env",

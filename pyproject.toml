@@ -16,6 +16,7 @@ members = ["apps/api", "packages/core-api", "packages/module-kit", "modules/*/ap
 
 [tool.pytest.ini_options]
 testpaths = ["tests/api"]
+cache_dir = "$HOME/.cache/bod/pytest"
 pythonpath = ["apps/api"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
@@ -30,8 +31,18 @@ markers = [
 
 [tool.ruff]
 target-version = "py312"
+extend-include = ["scripts/run"]
+cache-dir = "~/.cache/bod/ruff"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = []
 
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+cache_dir = "~/.cache/bod/mypy"
+files = ["apps/api/server", "packages/core-api/bod_core", "packages/module-kit/bod_module_kit", "modules"]
