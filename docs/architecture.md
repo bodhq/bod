@@ -216,6 +216,11 @@ Výběr a uzávěr závislostí mají jedinou implementaci v
 `packages/modules/module_registry.py`. Sestavovací skript ji importuje;
 stejný soubor je přibalený do samostatného správce a offline archivů.
 
+Společné runtime závislosti mají vlastní Docker vrstvy oddělené od zdrojů
+agend a sestavených obrazovek. Jejich časová metadata jsou stabilní i při
+paralelním buildu; při přidání agendy Docker použije již stažené shodné
+vrstvy. Velikost celé sestavy není velikostí přidávaného modulu.
+
 CI sestaví každou podporovanou sestavu jako pár obrazů ze stejné revize.
 `deploy/VERSION` je jediný zdroj verze; odkazy na vydané páry se odvozují
 z této verze a manifestu. Offline archiv navíc obsahuje `modules.json`. Instalátor před migracemi porovná zabudovaný seznam
