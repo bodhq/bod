@@ -7,8 +7,6 @@ Doména školy musí mířit na server a porty 80/443 musí být volné.
 
 ## Instalace ve dvou příkazech
 
-Po zveřejnění prvního vydání:
-
 ```sh
 curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
 ~/.local/bin/bod install
@@ -17,8 +15,7 @@ curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
 První příkaz stáhne samostatný správce `bod`, ověří jeho kontrolní součet
 a uloží ho do `~/.local/bin`. Druhý nabídne sestavu modulů, zeptá se na doménu
 a HTTPS a spustí školu. Na konci vypíše adresu a dočasné heslo správce;
-při prvním přihlášení ho změň. Binární správce i obrazy zatím čekají na
-první zveřejněné vydání; samotný bootstrap bez něj nefunguje.
+při prvním přihlášení ho změň. Podporované verze a soubory najdeš v GitHub Releases.
 
 Dále píšeme `bod`; pokud `~/.local/bin` není v `PATH`, používej jeho plnou cestu.
 Za existující školní HTTPS proxy zvol možnost proxy; provoz pak předávej

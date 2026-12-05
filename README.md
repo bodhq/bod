@@ -32,7 +32,7 @@ maturitní projekt. Zaměřujeme se na rozvrh, učebny, skupiny a třídnici.
 
 ## Instalace pro školu
 
-Na Linux serveru s Dockerem a Compose, po zveřejnění prvního vydání:
+Na Linux serveru s Dockerem a Compose:
 
 ```sh
 curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh

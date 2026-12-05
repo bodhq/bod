@@ -56,10 +56,16 @@ z téhož tagu. Správce používá stejný postup při `bod update`.
 Ruční běh nad commitem dostane jako verzi plný SHA a slouží k offline ověření
 s odpovídajícím archivem. Stabilní aktualizace přijímají jen tagy `vX.Y.Z`.
 Tag spustí build a vytvoření draftu včetně artefaktů; draft před zveřejněním
-zkontroluje vydavatel. První veřejný release ještě musí proběhnout přes CI.
+zkontroluje vydavatel. Před zveřejněním ověř anonymní stažení správce a obrazů.
 
 Školní GitLab vyžaduje Linux shell runner `bod-linux` s Dockerem pro PDF.
 Runner nesdílí provozní školní server. Mirror sám runner nezřizuje.
 
 Instalace na VPS je [ruční](deployment.md). CI nepotřebuje školní VPN,
 přístupové údaje k serveru ani nasazovací runner ve školní síti.
+
+Při prvním vydání nastav kontejnerové balíčky `bod/api` a `bod/web` v GHCR
+na **Public**, aby správce školy nepotřeboval přihlášení do registry.
+Viditelnost se automaticky nedědí z repozitáře; postup popisuje
+[nastavení GitHub Packages](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+Tuto jednorázovou změnu dělá správce balíčků před zveřejněním draftu.
