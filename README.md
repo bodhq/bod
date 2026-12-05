@@ -69,3 +69,4 @@ TypeScript klient vzniká z OpenAPI; typy API se ručně nepřepisují.
 Frontend a infrastruktura: [Eliáš Jan Procházka](https://github.com/prochazkaelias23).
 Backend: [Filip Nagy](https://github.com/nagyfilip23). Analýza a architektura jsou společné.
 Školní podklady jsou oddělené v [docs/project](docs/project/).
+Vedoucí práce: @haut. Oponent: @svitek1. Konzultace: @olsavska.
