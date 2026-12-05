@@ -71,6 +71,7 @@ export default defineConfig((): import("vite").UserConfig => {
           outDir: "sbom",
           outFilename: "web.cdx",
           saveTimestamp: false,
+          generateSerial: true, // Required by GitHub's SBOM attestation parser.
           includeWellKnown: false,
           beforeCollect(bom) {
             // pnpm invokes every agenda build from the host package directory.
