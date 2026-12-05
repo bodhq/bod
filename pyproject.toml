@@ -13,3 +13,17 @@ api = { workspace = true }
 
 [tool.uv.workspace]
 members = ["apps/api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/api"]
+pythonpath = ["apps/api"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --cov=server --cov-fail-under=80"
+markers = [
+    "postgres: PostgreSQL integrace; vyžaduje TEST_POSTGRES_URL",
+    "redis: Redis integrace; vyžaduje TEST_REDIS_URL",
+]

@@ -1,0 +1,430 @@
+@layer components {
+  .app-shell {
+    --sidebar-motion: calc(var(--bod-motion-fast) * 2) cubic-bezier(0.2, 0.8, 0.2, 1);
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--theme-surface-0);
+    transition: grid-template-columns var(--sidebar-motion);
+  }
+  .app-shell[data-sidebar-collapsed="true"] {
+    --sidebar-width: var(--bod-layout-sidebar-collapsed);
+  }
+  .app-shell-content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .app-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+    padding: 18px 12px 12px;
+    background: var(--theme-surface-100);
+    border-right: 1px solid var(--theme-border-subtle);
+    overflow: hidden;
+    transition:
+      background-color var(--bod-motion-surface) ease,
+      border-color var(--bod-motion-surface) ease;
+  }
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: 48px;
+    flex-shrink: 0;
+    padding: 0 7px 8px;
+    transition: padding var(--sidebar-motion);
+  }
+  .sidebar-home {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    max-width: 300px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--color-text-primary);
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+      max-width var(--sidebar-motion),
+      opacity var(--bod-motion-fast),
+      transform var(--sidebar-motion);
+  }
+  .sidebar-mark {
+    width: auto;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .app-sidebar[data-collapsed="true"] .sidebar-brand {
+    padding-inline: 0;
+  }
+  .app-sidebar[data-collapsed="true"] .sidebar-home {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  .app-sidebar > .nav-list {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .app-sidebar .nav-link {
+    justify-content: flex-start;
+    overflow: hidden;
+    transition:
+      padding var(--sidebar-motion),
+      gap var(--sidebar-motion),
+      background-color var(--bod-motion-fast),
+      color var(--bod-motion-fast);
+  }
+  .app-sidebar .nav-label {
+    max-width: 160px;
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+      max-width var(--sidebar-motion),
+      opacity var(--bod-motion-fast),
+      transform var(--sidebar-motion);
+  }
+  .app-sidebar[data-collapsed="true"] .nav-link {
+    padding-inline: 17px;
+    gap: 0;
+  }
+  .app-sidebar[data-collapsed="true"] .nav-label {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  .sidebar-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex-shrink: 0;
+    margin-top: auto;
+    padding-top: 20px;
+  }
+  .sidebar-user {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    padding-top: 14px;
+    border-top: 1px solid var(--theme-border-subtle);
+  }
+  .sidebar-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 4px;
+    overflow: hidden;
+    transition:
+      padding var(--sidebar-motion),
+      gap var(--sidebar-motion),
+      background-color var(--bod-motion-fast);
+    border-radius: var(--radius);
+    text-decoration: none;
+    color: var(--color-text-primary);
+  }
+  .sidebar-profile:hover {
+    background: var(--theme-surface-hover);
+  }
+  .sidebar-profile:focus-visible {
+    outline: 2px solid var(--color-brand-accessible);
+    outline-offset: 2px;
+  }
+  .sidebar-avatar {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--theme-surface-200);
+    font-size: var(--bod-type-caption);
+    font-weight: 650;
+  }
+  .sidebar-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--bod-type-caption);
+    font-weight: 600;
+  }
+  .sidebar-role {
+    display: block;
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+  }
+  .sidebar-identity,
+  .sidebar-logout-label {
+    min-width: 0;
+    max-width: 160px;
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+      max-width var(--sidebar-motion),
+      opacity var(--bod-motion-fast),
+      transform var(--sidebar-motion);
+  }
+  .sidebar-logout.ui-button {
+    justify-content: flex-start;
+    padding-inline: 12px;
+    text-align: left;
+    font-weight: 500;
+    transition:
+      padding var(--sidebar-motion),
+      background-color var(--bod-motion-fast),
+      color var(--bod-motion-fast);
+  }
+  .sidebar-logout .button-content {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 10px;
+    transition: gap var(--sidebar-motion);
+  }
+  .sidebar-logout svg {
+    flex-shrink: 0;
+  }
+  .app-sidebar[data-collapsed="true"] .sidebar-profile {
+    gap: 0;
+    padding-inline: 10px;
+  }
+  .app-sidebar[data-collapsed="true"] .sidebar-logout {
+    padding-inline: 17px;
+  }
+  .app-sidebar[data-collapsed="true"] .sidebar-logout .button-content {
+    gap: 0;
+  }
+  .app-sidebar[data-collapsed="true"] .sidebar-identity,
+  .app-sidebar[data-collapsed="true"] .sidebar-logout-label {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  .app-main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 1rem 10rem;
+    outline: none;
+    background-color: var(--theme-surface-0);
+    transition: background-color var(--bod-motion-surface) ease;
+  }
+  .module-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 84px;
+    padding: 8px var(--page-padding);
+    border-bottom: 1px solid var(--theme-border-subtle);
+    background: var(--theme-surface-100);
+  }
+  .module-topbar-navigation {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    align-items: stretch;
+    gap: var(--nav-gap);
+    min-width: 0;
+  }
+  .module-topbar-navigation > * {
+    min-width: 0;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .module-topbar .nav-list[data-orientation="horizontal"] {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--nav-gap);
+    min-height: var(--nav-height);
+    overflow-x: auto;
+    padding-bottom: 0;
+    border-bottom: 0;
+    scrollbar-width: thin;
+  }
+  .module-topbar .nav-link {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .module-topbar-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .mobile-menu.ui-button {
+    display: none;
+  }
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 100;
+    padding: 12px;
+    transform: translateY(-150%);
+    border-radius: var(--radius);
+    background: var(--theme-surface-100);
+    color: var(--color-text-primary);
+  }
+  .skip-link:focus {
+    transform: translateY(0);
+    outline: 2px solid var(--color-brand-accessible);
+  }
+  .mobile-navigation.app-dialog {
+    width: min(320px, 88vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+    border-radius: 0;
+  }
+  .mobile-navigation[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .mobile-navigation > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mobile-navigation .app-sidebar {
+    flex: 1;
+    height: auto;
+    border-right: 0;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .mobile-navigation .sidebar-brand,
+  .mobile-navigation .sidebar-bottom {
+    flex-shrink: 0;
+  }
+  .mobile-navigation .app-sidebar > .nav-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  @media (max-width: 1023px) {
+    .module-topbar,
+    .module-topbar[data-has-navigation="false"] {
+      display: flex;
+      min-height: 56px;
+      padding-block: 6px;
+    }
+    .module-topbar-navigation {
+      order: 1;
+    }
+    .module-topbar .nav-list[data-icons-only="true"] .nav-link {
+      min-width: var(--nav-height);
+      padding-inline: 8px;
+    }
+    .module-topbar-actions {
+      order: 2;
+    }
+    .app-shell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .app-sidebar {
+      display: none;
+    }
+    .app-sidebar-mobile {
+      display: flex;
+    }
+    .mobile-menu.ui-button {
+      display: inline-flex;
+    }
+  }
+  @media (max-width: 767px) {
+    .module-topbar {
+      gap: 0;
+      padding: 4px 12px 0;
+    }
+    .module-topbar-navigation {
+      order: 2;
+      grid-area: navigation;
+      width: 100%;
+    }
+    .module-topbar-actions {
+      order: 1;
+      grid-area: actions;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 44px;
+    }
+    .module-topbar[data-has-navigation="true"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "actions" "navigation";
+      padding-bottom: 0;
+    }
+    .module-topbar .nav-list[data-orientation="horizontal"] {
+      min-height: 48px;
+      gap: 2px;
+      scroll-padding-inline: 8px;
+      overscroll-behavior-x: contain;
+    }
+    .module-topbar .nav-link {
+      min-height: 44px;
+      padding-inline: 10px;
+    }
+    .module-topbar .nav-list[data-icons-only="true"] .nav-link {
+      min-width: 44px;
+      padding-inline: 8px;
+    }
+    .mobile-navigation.app-dialog {
+      width: min(340px, calc(100vw - 40px));
+      padding-top: max(8px, env(safe-area-inset-top));
+    }
+  }
+}
+
+@layer components {
+  .module-toolbar-host:empty {
+    display: none;
+  }
+  .module-toolbar-host {
+    min-width: 0;
+  }
+}
+
+@layer components {
+  @media (max-width: 767px) {
+    .module-topbar:has(.module-toolbar-host:not(:empty)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "actions" "navigation";
+    }
+  }
+}
+
+@layer components {
+  .module-toolbar-host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+}

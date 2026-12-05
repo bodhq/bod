@@ -6,6 +6,7 @@ from uuid import UUID
 from server.core.audit.models import AuditEvent
 from server.core.auth.models import AuthSession
 from server.core.config import settings
+from server.core.modules import permission_available
 from server.core.security import (
     create_session_token,
     generate_password,
@@ -29,6 +30,7 @@ from .schemas import (
     ProfilePatch,
     RoleWrite,
     UserCreate,
+    UserDirectoryRead,
     UserPatch,
     UserRead,
 )
@@ -42,6 +44,7 @@ class AccessContext:
     permissions: set[str]
     # Snapshot pro audit: při odebrání vlastní role se session může změnit.
     active_role_code: str | None
+    school_role_code: str | None = None
 
 
 class AccessService:
@@ -64,8 +67,14 @@ class AccessService:
     def context(self, user: User, session: AuthSession) -> AccessContext:
         roles = self.repo.role_codes(user.id)
         active = session.active_role_code if session.active_role_code in roles else None
-        permissions = self.repo.permission_codes(active)
-        return AccessContext(user, session, roles, permissions, active)
+        permissions = {
+            code
+            for code in self.repo.permission_codes(active)
+            if permission_available(code)
+        }
+        return AccessContext(
+            user, session, roles, permissions, active, self.repo.school_scope(active)
+        )
 
     def me(self, context: AccessContext) -> MeRead:
         data = self.present_user(context.user).model_dump()
@@ -90,8 +99,16 @@ class AccessService:
         self.require(fresh, permission)
         return fresh
 
-    def refresh_actor(self, actor: AccessContext) -> AccessContext:
-        self.repo.lock_management()
+    def refresh_actor(
+        self,
+        actor: AccessContext,
+        *,
+        domain: bool = False,
+    ) -> AccessContext:
+        if domain:
+            self.repo.lock_authorization()
+        else:
+            self.repo.lock_management()
         session = self.repo.session_id(actor.session.id)
         if session is None or session.expires_at <= utcnow():
             raise AccessError("unauthenticated", "Přihlášení již není platné.")
@@ -303,7 +320,12 @@ class AccessService:
             "code": role.code,
             "name": role.name,
             "description": role.description,
-            "permission_codes": sorted(self.repo.permission_codes(role.code)),
+            "permission_codes": sorted(
+                code
+                for code in self.repo.permission_codes(role.code)
+                if permission_available(code)
+            ),
+            "school_role_code": self.repo.school_scope(role.code),
         }
 
     def write_role(
@@ -316,13 +338,28 @@ class AccessService:
     ) -> dict[str, object]:
         actor = self.manage(actor, "roles.manage")
         permissions = set(payload.permission_codes)
+        if not create:
+            permissions |= {
+                permission
+                for permission in self.repo.permission_codes(code)
+                if not permission_available(permission)
+            }
         self.validate_permissions(code, permissions)
+        if code in DEFAULT_ROLES and payload.school_role_code not in {
+            None,
+            code if code != "admin" else None,
+        }:
+            raise AccessError(
+                "invalid_request", "Školní identita výchozí role je neměnná."
+            )
         role = Role(code=code, name=payload.name) if create else self.repo.role(code)
         before = None if create else self.role_data(role)
         role.name, role.description = payload.name, payload.description
         self.repo.add(role)
         self.repo.flush()
         self.repo.replace_permissions(code, permissions)
+        if code not in DEFAULT_ROLES:
+            self.repo.set_school_scope(code, payload.school_role_code)
         after = self.role_data(role)
         self.repo.audit(
             actor,
@@ -404,13 +441,30 @@ class AccessService:
         self.require(actor, "users.manage")
         return self.present_user(self.repo.user(user_id))
 
+    def user_directory(
+        self,
+        actor: AccessContext,
+        offset: int,
+        limit: int,
+        search: str,
+        active: bool | None,
+        role: str | None,
+    ) -> UserDirectoryRead:
+        self.require(actor, "users.manage")
+        users, total = self.repo.user_directory(offset, limit, search, active, role)
+        return UserDirectoryRead(items=self.present_users(users), total=total)
+
     def list_roles(self, actor: AccessContext) -> list[dict[str, object]]:
         self.require(actor, "roles.manage")
         return [self.role_data(role) for role in self.repo.roles()]
 
     def list_permissions(self, actor: AccessContext) -> list[Permission]:
         self.require(actor, "roles.manage")
-        return self.repo.permissions()
+        return [
+            permission
+            for permission in self.repo.permissions()
+            if permission_available(permission.code)
+        ]
 
     def read_audit(
         self, actor: AccessContext, offset: int, limit: int

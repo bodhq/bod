@@ -2,10 +2,12 @@
 
 import type { User } from "../api";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useState } from "react";
 
-import { useAuthStore, useAuthUser } from "../store";
+import { refreshAuthUser } from "../session";
+import { hasSameAuthContext, useAuthStore, useAuthUser } from "../store";
 
 export interface AuthProviderProps {
   children: React.ReactNode;
@@ -13,25 +15,33 @@ export interface AuthProviderProps {
 }
 
 export function AuthProvider({ children, initialUser }: AuthProviderProps) {
-  const initialized = useRef(false);
+  const queryClient = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
   const user = useAuthUser();
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const [ready, setReady] = useState(false);
 
-  // Use useLayoutEffect to update the store synchronously before paint on the client,
-  // avoiding the "Cannot update a component while rendering a different component" warning.
   useLayoutEffect(() => {
-    if (!initialized.current) {
-      useAuthStore.setState({
-        user: initialUser,
-        isAuthenticated: Boolean(initialUser),
-        isLoading: false,
+    if (!hasSameAuthContext(useAuthStore.getState().user, initialUser)) queryClient.clear();
+    useAuthStore.getState().setUser(initialUser);
+    setReady(true);
+  }, [initialUser, queryClient]);
+
+  // SSR skips renewal; this browser request can receive the refreshed session cookie.
+  useEffect(() => {
+    if (!initialUser) return;
+    const controller = new AbortController();
+    void refreshAuthUser(queryClient, { signal: controller.signal })
+      .then(({ user, applied }) => {
+        if (!controller.signal.aborted && applied && !user)
+          router.replace("/login?error=unauthorized");
+      })
+      .catch(() => {
+        // A network failure or cancellation leaves the last confirmed user intact.
       });
-      initialized.current = true;
-    } else if (initialUser !== undefined) {
-      useAuthStore.getState().setUser(initialUser);
-    }
-  }, [initialUser]);
+    return () => controller.abort();
+  }, [initialUser, queryClient, router]);
 
   useEffect(() => {
     if (user?.must_change_password && pathname !== "/app/settings/security") {
@@ -39,5 +49,5 @@ export function AuthProvider({ children, initialUser }: AuthProviderProps) {
     }
   }, [user?.must_change_password, pathname, router]);
 
-  return <>{children}</>;
+  return <Fragment key={sessionVersion}>{ready && !user ? null : children}</Fragment>;
 }

@@ -1,49 +1,114 @@
 name: CI
-
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
+    tags: ["v*"]
   pull_request:
-    branches: [main]
-
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
 permissions:
   contents: read
-
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  validate:
-    name: Validate
-    runs-on: ubuntu-latest
-    env:
-      DATABASE_URL: sqlite://
-      DEBUG: "false"
+  metadata:
+    name: ${{ matrix.check }}
+    strategy:
+      matrix:
+        check: [Validate PR title, Enforce Branch Naming Convention]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-
-      - name: Setup Environment
-        uses: ./.github/actions/setup-env
-
-      - name: Verify OpenAPI Sync
+      - run: scripts/ci metadata
+        env:
+          BOD_BRANCH: ${{ github.head_ref }}
+          BOD_TITLE: ${{ github.event.pull_request.title }}
+  check:
+    name: Validate
+    if: github.event.action != 'edited'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-env
+      - run: scripts/ci check
+  integration:
+    if: github.event.action != 'edited'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.0"
+          python-version: "3.12"
+      - run: scripts/ci integration
+  production:
+    needs: [check, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      packages: write
+    env:
+      BOD_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+      BOD_RELEASE: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
+      BOD_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: scope
+        shell: bash
         run: |
-          pnpm api:openapi
-          if ! git diff --exit-code docs/openapi.json; then
-            echo "::error::OpenAPI schema docs/openapi.json je neaktuální!"
-            exit 1
+          if [[ "$BOD_RELEASE" == true ]]; then
+            echo 'build=all' >> "$GITHUB_OUTPUT"
+          elif ! git cat-file -e "$BOD_BASE^{commit}" 2>/dev/null ||
+            git diff --name-only "$BOD_BASE" "$GITHUB_SHA" | grep -E '^(apps/|packages/|deploy/|scripts/|tests/deploy/|tests/e2e/|[.]github/|[.]dockerignore|[.]npmrc|package[.]json|pnpm-|uv[.]lock|pyproject[.]toml|turbo[.]json)' > /dev/null; then
+            echo 'build=full' >> "$GITHUB_OUTPUT"
+          else
+            echo 'build=none' >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Generate API Client
-        run: pnpm gen:api
-
-      - name: Install Playwright Browsers
-        run: pnpm --filter @bod/e2e exec playwright install --with-deps
-
-      - name: Lint Codebase
-        run: pnpm exec turbo run lint
-
-      - name: Typecheck
-        run: pnpm exec turbo run typecheck
-
-      - name: Run Unit & E2E Tests
-        run: pnpm exec turbo run test
-
-      - name: Build Applications
-        run: pnpm exec turbo run build
+      - uses: astral-sh/setup-uv@v5
+        if: steps.scope.outputs.build != 'none'
+        with:
+          version: "0.11.0"
+          python-version: "3.12"
+      - run: scripts/ci production
+        if: steps.scope.outputs.build == 'full'
+      - run: scripts/ci production-all
+        if: steps.scope.outputs.build == 'all'
+      - run: scripts/ci package-all
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+      - run: scripts/ci installer
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: deployment-${{ github.sha }}
+          path: |
+            dist/bod-*.tar.gz
+            dist/bod-*.sha256
+            dist/bod-linux-amd64
+            dist/bod-linux-amd64.sha256
+            dist/install.sh
+            dist/version.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: scripts/ci publish-all
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      - run: scripts/ci release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

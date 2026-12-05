@@ -1,0 +1,282 @@
+"""Shared, read-only resource checks for publication and editor diagnostics."""
+
+from collections.abc import Iterator
+from datetime import date
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import Field
+
+from server.core.domain.repository import DomainRepository
+from server.core.domain.schemas import DomainRead
+from server.core.domain.services import instant, overlaps
+
+from .room_selection import room_type_matches
+
+IssueCode = Literal[
+    "teacher_collision",
+    "room_collision",
+    "group_collision",
+    "student_collision",
+    "teacher_unavailable",
+    "room_unavailable",
+    "room_missing",
+    "room_capacity",
+    "room_type",
+    "room_inactive",
+    "empty_group",
+    "workload_mismatch",
+    "block_members",
+    "block_terms",
+    "entry_integrity",
+    "division_incomplete",
+    "block_substitution",
+    "gaps",
+    "late_end",
+    "subject_distribution",
+    "consecutive_periods",
+    "consecutive_substitution",
+    "preferred_start",
+    "teacher_preference",
+    "office_distance",
+    "home_room",
+    "room_transfer",
+    "preference_invalid",
+]
+
+
+class TimetableIssue(DomainRead):
+    code: IssueCode
+    severity: Literal["error", "warning"] = "error"
+    message: str
+    entry_ids: list[UUID] = Field(default_factory=list)
+    teaching_assignment_ids: list[UUID] = Field(default_factory=list)
+    cycle_week_id: UUID | None = None
+    block_id: UUID | None = None
+    teacher_id: UUID | None = None
+    room_id: UUID | None = None
+    first_date: date | None = None
+    occurrences: int = 1
+    shared_student_count: int = 0
+    division_id: UUID | None = None
+    student_ids: list[UUID] = Field(default_factory=list)
+    preference_id: UUID | None = None
+    penalty: float = 0
+    recommendation: str | None = None
+
+
+def lesson_issues(
+    repo: DomainRepository,
+    lessons: list[dict[str, Any]],
+    *,
+    check_unavailability: bool = True,
+    check_resources: bool = True,
+    include_warnings: bool = False,
+) -> Iterator[TimetableIssue]:
+    rooms = {r["id"]: r for r in repo.rows("rooms")}
+    assignments = {a["id"]: a for a in repo.rows("teaching_assignments")}
+    entries = {e["id"]: e for e in repo.rows("timetable_entries")}
+    teacher_absences = (
+        repo.rows("teacher_unavailability") if check_unavailability else []
+    )
+    room_absences = repo.rows("room_unavailability") if check_unavailability else []
+    ordered = sorted(lessons, key=lambda row: row["starts_at"])
+    for index, row in enumerate(ordered):
+        entry = entries[row["timetable_entry_id"]]
+        assignment = assignments[entry["teaching_assignment_id"]]
+        required_type = assignment["required_room_type_code"]
+        context: dict[str, Any] = dict(
+            entry_ids=[entry["id"]],
+            teaching_assignment_ids=[assignment["id"]],
+            cycle_week_id=entry["cycle_week_id"],
+            first_date=row["starts_at"].date(),
+            teacher_id=row["teacher_id"],
+            room_id=row["room_id"],
+        )
+        if row["room_id"] is None and check_resources:
+            if required_type is not None or include_warnings:
+                yield TimetableIssue(
+                    code="room_missing",
+                    severity="error" if required_type is not None else "warning",
+                    message="Výuka nemá přiřazenou místnost.",
+                    **context,
+                )
+        elif check_resources:
+            room = rooms[row["room_id"]]
+            resource_checks: list[tuple[bool, IssueCode, str]] = [
+                (not room["is_active"], "room_inactive", "Místnost není aktivní."),
+                (
+                    room["capacity"] < len(row["students"]),
+                    "room_capacity",
+                    "Místnost nemá kapacitu.",
+                ),
+                (
+                    not room_type_matches(assignment, room),
+                    "room_type",
+                    "Nesprávný typ místnosti.",
+                ),
+            ]
+            for invalid, code, message in resource_checks:
+                if invalid:
+                    yield TimetableIssue(code=code, message=message, **context)
+        if include_warnings and not row["students"]:
+            yield TimetableIssue(
+                code="empty_group",
+                severity="warning",
+                message="Skupina nemá k datu výuky žádné žáky.",
+                **context,
+            )
+        absence_checks: list[tuple[list[dict[str, Any]], str, IssueCode, str]] = [
+            (
+                teacher_absences,
+                "teacher_id",
+                "teacher_unavailable",
+                "Učitel je v tomto termínu nedostupný.",
+            ),
+            (
+                room_absences,
+                "room_id",
+                "room_unavailable",
+                "Místnost je v tomto termínu nedostupná.",
+            ),
+        ]
+        for absences, key, code, message in absence_checks:
+            if row[key] is not None and any(
+                absence[key] == row[key]
+                and overlaps(
+                    row["starts_at"],
+                    row["ends_at"],
+                    instant(absence["starts_at"]),
+                    instant(absence["ends_at"]),
+                )
+                for absence in absences
+            ):
+                yield TimetableIssue(code=code, message=message, **context)
+        for next_index in range(index + 1, len(ordered)):
+            other = ordered[next_index]
+            if other["starts_at"] >= row["ends_at"]:
+                break
+            shared_students = len(row["students"] & other["students"])
+            pair_context: dict[str, Any] = context | dict(
+                entry_ids=sorted([entry["id"], other["timetable_entry_id"]], key=str),
+                teaching_assignment_ids=sorted(
+                    {
+                        assignment["id"],
+                        entries[other["timetable_entry_id"]]["teaching_assignment_id"],
+                    },
+                    key=str,
+                ),
+                shared_student_count=shared_students,
+                teacher_id=row["teacher_id"]
+                if row["teacher_id"] == other["teacher_id"]
+                else None,
+                room_id=row["room_id"] if row["room_id"] == other["room_id"] else None,
+            )
+            collision_checks: list[tuple[bool, IssueCode, str]] = [
+                (
+                    row["teacher_id"] == other["teacher_id"],
+                    "teacher_collision",
+                    "Učitel má současně více hodin.",
+                ),
+                (
+                    row["room_id"] is not None and row["room_id"] == other["room_id"],
+                    "room_collision",
+                    "Místnost je současně obsazena více hodinami.",
+                ),
+                (
+                    row["group_id"] == other["group_id"],
+                    "group_collision",
+                    "Skupina má současně více hodin.",
+                ),
+                (
+                    row["group_id"] != other["group_id"] and shared_students > 0,
+                    "student_collision",
+                    "Souběžné skupiny obsahují stejné žáky.",
+                ),
+            ]
+            for invalid, code, message in collision_checks:
+                if invalid:
+                    yield TimetableIssue(code=code, message=message, **pair_context)
+
+
+def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
+    """Keep the first date and count repetitions instead of returning a whole year."""
+    result: dict[tuple[Any, ...], TimetableIssue] = {}
+    for issue in issues:
+        key = (
+            issue.code,
+            issue.severity,
+            tuple(issue.entry_ids),
+            tuple(issue.teaching_assignment_ids),
+            issue.cycle_week_id,
+            issue.block_id,
+            issue.teacher_id,
+            issue.room_id,
+            issue.division_id,
+            tuple(issue.student_ids),
+            issue.preference_id,
+        )
+        if key not in result:
+            result[key] = issue.model_copy()
+        else:
+            existing = result[key]
+            existing.occurrences += issue.occurrences
+            existing.penalty += issue.penalty
+            existing.shared_student_count = max(
+                existing.shared_student_count, issue.shared_student_count
+            )
+            if issue.first_date is not None and (
+                existing.first_date is None or issue.first_date < existing.first_date
+            ):
+                existing.first_date = issue.first_date
+    return list(result.values())
+
+
+def block_occurrence_issues(
+    repo: DomainRepository, lessons: list[dict[str, Any]]
+) -> Iterator[TimetableIssue]:
+    """Compare effective terms, including cancelled synchronized occurrences."""
+    from collections import defaultdict
+
+    entries = {e["id"]: e for e in repo.rows("timetable_entries")}
+    members = {
+        (m["teaching_assignment_id"], m["cycle_week_id"]): m["block_id"]
+        for m in repo.rows("teaching_block_members")
+    }
+    grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for row in lessons:
+        entry = entries[row["timetable_entry_id"]]
+        block_id = members.get(
+            (entry["teaching_assignment_id"], entry["cycle_week_id"])
+        )
+        if block_id:
+            grouped[
+                (
+                    block_id,
+                    row["timetable_version_id"],
+                    row["scheduled_date"],
+                    row["original_starts_at"],
+                    row["original_ends_at"],
+                )
+            ].append(row)
+    for key, rows in grouped.items():
+        terms = {
+            None if r["change_type"] == "cancelled" else (r["starts_at"], r["ends_at"])
+            for r in rows
+        }
+        if len(terms) > 1:
+            yield TimetableIssue(
+                code="block_substitution",
+                block_id=key[0],
+                first_date=key[2],
+                message="Suplování rozpojuje termíny synchronizovaného bloku.",
+                entry_ids=sorted((r["timetable_entry_id"] for r in rows), key=str),
+                teaching_assignment_ids=sorted(
+                    {
+                        entries[r["timetable_entry_id"]]["teaching_assignment_id"]
+                        for r in rows
+                    },
+                    key=str,
+                ),
+                cycle_week_id=entries[rows[0]["timetable_entry_id"]]["cycle_week_id"],
+            )

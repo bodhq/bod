@@ -5,14 +5,18 @@
     "includes": [
       "**",
       "!**/.next",
+      "!**/next-env.d.ts",
       "!**/.turbo",
       "!**/.venv",
       "!**/node_modules",
       "!**/dist",
       "!**/coverage",
+      "!**/playwright-report",
+      "!**/test-results",
+      "!**/.local-notes",
       "!apps/api/uv.lock",
       "!packages/api-client/src",
-      "!docs/openapi.json"
+      "!apps/api/schema/openapi.json"
     ]
   },
 
@@ -27,68 +31,59 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Checkbox"] }
+        }
+      }
     }
   },
 
   "assist": {
-  "actions": {
-    "source": {
-      "organizeImports": {
-        "level": "on",
-        "options": {
-          "sortBareImports": true,
-          "groups": [
-            {
-              "type": true
-            },
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "sortBareImports": true,
+            "groups": [
+              {
+                "type": true
+              },
 
-            ":BLANK_LINE:",
+              ":BLANK_LINE:",
 
-            [
-              ":NODE:",
-              ":BUN:"
-            ],
+              [":NODE:", ":BUN:"],
 
-            ":BLANK_LINE:",
+              ":BLANK_LINE:",
 
-            [
-              ":PACKAGE:",
-              "!@/*",
-              "!@repo/**",
-              "!@/*/**"
-            ],
+              [":PACKAGE:", "!@/*", "!@repo/**", "!@/*/**"],
 
-            ":BLANK_LINE:",
+              ":BLANK_LINE:",
 
-            [
-              ":ALIAS:"
-            ],
+              [":ALIAS:"],
 
-            ":BLANK_LINE:",
+              ":BLANK_LINE:",
 
-            [
-              ":PATH:",
-              "!."
-            ],
+              [":PATH:", "!."],
 
-            ":BLANK_LINE:",
+              ":BLANK_LINE:",
 
-            [
-              ":STYLE:"
-            ],
+              [":STYLE:"],
 
-            ":BLANK_LINE:",
+              ":BLANK_LINE:",
 
-            {
-              "kind": "bare"
-            }
-          ]
+              {
+                "kind": "bare"
+              }
+            ]
+          }
         }
       }
     }
-  }
-},
+  },
 
   "javascript": {
     "formatter": {

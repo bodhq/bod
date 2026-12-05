@@ -1,3 +1,4 @@
+import unicodedata
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -12,7 +13,7 @@ from server.core.auth.models import AuthSession
 from server.core.exceptions import AppException, ErrorCode
 from server.core.users.models import User
 
-from .models import Permission, Role, RolePermission, UserRole
+from .models import Permission, Role, RolePermission, RoleSchoolScope, UserRole
 
 if TYPE_CHECKING:
     from .services import AccessContext
@@ -41,6 +42,13 @@ class AccessRepository:
         # Serializuje změny administrátorů, aby nešlo souběžně odebrat oba poslední.
         self.execute(text("SELECT pg_advisory_xact_lock(7463812041)"))
 
+    def lock_authorization(self) -> None:
+        """Domain writes share authorization; role changes remain exclusive."""
+        if self.db.get_bind().dialect.name != "postgresql":
+            self.lock_management()
+            return
+        self.execute(text("SELECT pg_advisory_xact_lock_shared(7463812041)"))
+
     def user(self, user_id: UUID, *, lock: bool = False) -> User:
         query = select(User).where(col(User.id) == user_id)
         if lock:
@@ -50,10 +58,6 @@ class AccessRepository:
             raise AccessError("not_found", "Účet nebyl nalezen.")
         return user
 
-    def username(self, username: str, *, lock: bool = False) -> User | None:
-        query = select(User).where(col(User.username) == username.strip().lower())
-        return self.db.exec(query.with_for_update() if lock else query).first()
-
     def role_codes(self, user_id: UUID) -> list[str]:
         return list(
             self.db.exec(
@@ -62,6 +66,23 @@ class AccessRepository:
                 .order_by(col(UserRole.role_code))
             ).all()
         )
+
+    def school_scope(self, code: str | None) -> str | None:
+        if code in {"student", "parent", "teacher"}:
+            return code
+        if code is None:
+            return None
+        scope = self.db.get(RoleSchoolScope, code, populate_existing=True)
+        return scope.school_role_code if scope else None
+
+    def set_school_scope(self, code: str, school_role: str | None) -> None:
+        existing = self.db.get(RoleSchoolScope, code)
+        if existing is not None:
+            self.db.delete(existing)
+            self.flush()
+        if school_role is not None:
+            self.db.add(RoleSchoolScope(role_code=code, school_role_code=school_role))
+            self.flush()
 
     def permission_codes(self, role_code: str | None) -> set[str]:
         if role_code is None:
@@ -91,6 +112,60 @@ class AccessRepository:
             ).all():
                 result[item.user_id].append(item.role_code)
         return result
+
+    def user_directory(
+        self,
+        offset: int,
+        limit: int,
+        search: str,
+        active: bool | None,
+        role: str | None,
+    ) -> tuple[list[User], int]:
+        query = select(User)
+        if active is not None:
+            query = query.where(col(User.is_active) == active)
+        if role is not None:
+            assigned = select(UserRole).where(col(UserRole.user_id) == User.id)
+            if role == "none":
+                query = query.where(~assigned.exists())
+            else:
+                query = query.where(
+                    assigned.where(col(UserRole.role_code) == role).exists()
+                )
+        query = query.order_by(col(User.username), col(User.id))
+
+        def normalized(value: str) -> str:
+            return "".join(
+                c
+                for c in unicodedata.normalize("NFKD", value.casefold())
+                if not unicodedata.combining(c)
+            )
+
+        tokens = normalized(search).split()
+        if not tokens:
+            total = self.db.exec(
+                select(func.count()).select_from(query.subquery())
+            ).one()
+            return list(self.db.exec(query.offset(offset).limit(limit)).all()), total
+        # Normalize on the server without requiring a PostgreSQL unaccent extension.
+        # Search and count both precede pagination, including multi-field names.
+        users = []
+        for user in self.db.exec(query):
+            text = normalized(
+                " ".join(
+                    value or ""
+                    for value in (
+                        user.username,
+                        user.display_name,
+                        user.first_name,
+                        user.last_name,
+                        user.email,
+                    )
+                )
+            )
+            if all(token in text for token in tokens):
+                users.append(user)
+        return users[offset : offset + limit], len(users)
 
     def session(self, token_hash: str) -> AuthSession | None:
         return self.db.exec(

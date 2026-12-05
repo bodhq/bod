@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { ModuleProvider } from "@/application/ModuleProvider";
 import { getMe } from "@/core/auth/api";
 import { AuthProvider } from "@/core/auth/components/AuthProvider";
 import { env } from "@/core/env";
-import { AppSidebar } from "@/core/ui/navigation/AppSidebar";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Resolve the session before rendering the protected shell.
@@ -18,6 +18,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         baseUrl: env.API_INTERNAL_URL,
         headers: {
           Cookie: `session_id=${sessionId}`,
+          // Server components cannot forward Set-Cookie to the browser.
+          "X-Session-Refresh": "skip",
         },
       });
     } catch (error) {
@@ -34,12 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AuthProvider initialUser={user}>
-      <div className="flex h-dvh w-full overflow-hidden bg-(--color-background) text-(--color-foreground)">
-        <AppSidebar />
-        <main className="min-h-0 min-w-0 flex-1 overscroll-contain overflow-x-hidden overflow-y-auto bg-(--color-background)">
-          <div className="min-h-full w-full">{children}</div>
-        </main>
-      </div>
+      <ModuleProvider>{children}</ModuleProvider>
     </AuthProvider>
   );
 }

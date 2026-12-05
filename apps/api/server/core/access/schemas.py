@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -72,6 +72,7 @@ class ProfileFields(InputModel):
     display_name: ProfileName | None = Field(
         default=None, description="Zobrazované jméno."
     )
+    gender: Literal["female", "male", "other"] | None = None
     email: Annotated[EmailStr, Field(max_length=254)] | None = None
     phone: PhoneNumber | None = Field(default=None, examples=["+420 123 456 789"])
 
@@ -142,12 +143,18 @@ class UserRead(BaseModel):
     first_name: str | None
     last_name: str | None
     display_name: str | None
+    gender: Literal["female", "male", "other"] | None = None
     email: str | None
     phone: str | None
     avatar_url: str | None = None
     created_at: datetime
     updated_at: datetime
     roles: list[str] = Field(default_factory=list)
+
+
+class UserDirectoryRead(BaseModel):
+    items: list[UserRead]
+    total: int
 
 
 class MeRead(UserRead):
@@ -187,6 +194,10 @@ class RoleSwitch(InputModel):
 
 
 class RoleWrite(InputModel):
+    school_role_code: Literal["student", "parent", "teacher"] | None = Field(
+        default=None,
+        description="Školní identita vlastní role; nerozšiřuje oprávnění.",
+    )
     name: Annotated[ProfileName, StringConstraints(strip_whitespace=True)]
     description: str | None = Field(
         default=None, max_length=4000, pattern=r"^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$"

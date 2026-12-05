@@ -1,158 +1,135 @@
-# 🧪 Testovací příručka (Testing Guidelines)
+# Testování
 
-Tento dokument definuje testovací strategie, nástroje a standardy využívané v repozitáři `bod`. Hlavním cílem je zajištění spolehlivosti klíčové byznys logiky a prevence regresních chyb prostřednictvím standardizovaných postupů.
+Příkazy spouštěj z kořene repozitáře po instalaci podle
+[vývojového návodu](development.md). Testy používají dočasné databáze
+a explicitní `TEST_*` adresy místo provozní databáze z `.env`.
 
-> [!TIP]
-> Testovací architektura využívá striktně vymezené hranice a standardizované šablony. Pro implementaci nových testů se doporučuje replikovat strukturu existujících testovacích sad.
+## Úplná kontrola
 
-## 📖 Obsah
-- [Základní příkazy](#-základní-příkazy)
-- [Backend: FastAPI (Pytest)](#1-backend-fastapi-pytest)
-- [Frontend: Next.js (Vitest)](#2-frontend-react-a-nextjs-vitest)
-- [End-to-End: Playwright](#3-end-to-end-playwright)
-
----
-
-## ⚡ Základní příkazy
-
-Všechny testy napříč monorepem jsou symetricky zmapovány do hlavního skriptu v kořenové složce.
-
-```bash
-# Spuštění kompletní sady testů (Frontend, Backend, E2E)
-pnpm test
-
-# Komplexní QA (Testy + Linting + Build) - simulace CI
+```sh
+pnpm --filter @bod/e2e exec playwright install chromium
+pnpm gen:api
 pnpm check
 ```
 
----
+`pnpm check` ověří nástroje nasazení, lint, typy, unit testy,
+prohlížečový test a produkční build. CI navíc kontroluje aktuálnost autoritativního
+OpenAPI snapshotu, skutečné PostgreSQL/Redis integrace a běh
+produkčních obrazů přes HTTPS proxy. Testování není automatické nasazení.
 
-## 1. Backend: FastAPI (Pytest)
-
-Ruční průchod účty, rolemi a oprávněními popisuje [návod pro Postman](postman.md)
-s připravenou importovatelnou kolekcí. Nevyžaduje spuštění webové aplikace.
-Pravidla vstupů, chybové odpovědi a export kontraktu popisuje
-[validace API a OpenAPI](validation.md).
-
-Na backendu je testování zaměřeno na ověřování výstupů Byznys Logiky (Services) a HTTP Kontraktů (Routers). Cílové pokrytí (Code Coverage) je stanoveno na 80 % (`cov-fail-under=80`).
-
-- **Umístění testů:** `tests/api/`
-- **Spuštění modulu:** `uv run pytest` z kořene projektu, případně `cd apps/api && uv run pytest ../../tests/api`
-
-### Metodika testování
-
-Běžné API testy používají **SQLite v dočasném souboru pro každý test**.
-Docker, PostgreSQL server ani Redis nejsou pro tento běh potřeba. Databáze
-se vytvoří automaticky v pytest tmp adresáři, profilové fotky také směřují
-do tmp adresáře. HTTP požadavky používají vlastní transakce a připojení.
+## Bezpečnost závislostí
 
 ```sh
-uv sync --all-packages --all-groups --frozen
+pnpm audit
+```
+
+CI blokuje vysoké a kritické npm nálezy. React/React DOM i Vitest/coverage
+musí dál mít spojené verze. Bezpečnostní minima vybraných tranzitivních balíčků
+jsou v `package.json:pnpm.overrides`; při údržbě kontroluj i je a `uv.lock`.
+Dependabot sleduje npm i Python workspace, ale jeho seznam alertů na default
+větvi nemusí odpovídat rozpracované pracovní větvi.
+
+## API
+
+```sh
 uv run pytest
+uv run pytest tests/api/domain --no-cov
 ```
 
-Používáme vzor **AAA (Arrange - Act - Assert)**:
+API testy mají jednu konfiguraci v kořenovém `pyproject.toml` a společné místo:
 
-1. **Arrange:** vytvoření potřebných záznamů v izolované SQLite databázi.
-2. **Act:** volání API nebo služby.
-3. **Assert:** ověření odpovědi a uložených dat.
+| Složka | Obsah |
+| --- | --- |
+| `tests/api/core` | Účty, relace, oprávnění, média a limity přihlášení |
+| `tests/api/domain` | Školní agendy, jejich pravidla a kontrakt |
 
-`tests/api/conftest.py` přepíše nastavení testovacího připojení bez ohledu
-na DATABASE_URL v `.env`. Provozní databázi nepoužívá. Redis limiter je
-nahrazen lokálním testovacím objektem.
+Test aktivních rolí používá aktuální rozvrhové API a běží bez výjimky.
+Testy editoru rozvrhu i regresní scénáře školních workflow jsou v
+`tests/api/domain`; běžný příkaz je automaticky zahrnuje. Duplicitní testy
+odstraněného prototypu byly odstraněny; validace a přístup k rozvrhu se ověřují
+nad současnými UUID identitami a verzovaným API.
 
-`tests/api/sqlite_support.py` řeší rozdíly databází pouze uvnitř testů:
+Běžné testy používají dočasné SQLite a lokální limiter. Pokrytí API má práh
+80 %. SQLite adaptér převádí zapisované časy do UTC a datum výuky do školního
+pásma, aby neztrácel význam offsetů. Nenahrazuje ověření PostgreSQL zámků,
+triggerů a migrací. Scénáře s markerem `postgres` ověřují i nezávislé zápisy
+docházky a převod dříve neukončených intervalů.
+Společný příkaz `scripts/ci integration` vytvoří vlastní PostgreSQL a Redis,
+spustí integrační scénáře a testovací služby odstraní.
 
-- zapíná cizí klíče (`PRAGMA foreign_keys=ON`), včetně složené vazby aktivní role,
-- mapuje SQL typ JSONB na SQLite JSON a doplňuje funkci btrim,
-- doplňuje UTC k časům načteným SQLite driverem,
-- nahrazuje správní advisory lock lokálním zámkem drženým do konce transakce.
+PostgreSQL testy vytvářejí schémata s náhodným názvem a po testu je odstraní;
+role potřebuje právo vytvořit schéma. Redis testy používají vlastní náhodné
+klíče. Bez příslušných `TEST_*` proměnných se integrace přeskočí. CI používá
+PostgreSQL 16 a Redis 7, stejné hlavní verze jako produkční Compose.
 
-Tímto během se ověřuje funkční chování API a pravidla souběžných změn.
-PostgreSQL advisory locky, row locky a PostgreSQL migrační SQL tímto během
-ověřené nejsou. Provozní implementace ani migrace se kvůli SQLite nemění.
-
-### Volitelné PostgreSQL migrace
-
-Šest testů migrací má značku `postgres`. Bez `TEST_POSTGRES_URL` se přeskočí;
-nejde o povinnou závislost běžných testů. Pokud je chceš ověřit proti
-PostgreSQL, spusť například:
+## Web
 
 ```sh
-TEST_POSTGRES_URL=postgresql+psycopg://bod:bod@localhost:5433/bod \
-  uv run pytest -m postgres --no-cov
+pnpm --filter @bod/web test
+pnpm --filter @bod/web typecheck
+pnpm --filter @bod/web lint
 ```
 
-Tyto testy mají na určeném PostgreSQL serveru vlastní dočasné schéma
-`bod_test_<uuid>`, které se po testu odstraní. Používej lokální nebo testovací
-server; role musí smět vytvářet schémata. Pro úplný běh včetně pokrytí stačí
-stejnou proměnnou nastavit při `uv run pytest` bez filtru značky.
+Vitest načítá testy z `tests/web`; závislosti a aliasy řeší vůči `apps/web`,
+aby fungoval i čistý checkout bez hoistovaných balíčků. Jednotkové testy
+mockují síť a nepotřebují běžící API. Ověřují také relace, změny rolí,
+cache mezi účty a [hranice frontendových vrstev](architecture.md#frontend).
+Produktové tokeny a použití značky popisuje [design system](design-system.md#tokeny).
 
-CI používá pro běžnou sadu SQLite a nepotřebuje PostgreSQL service.
-
-### Importy ve VS Code / Pylance
-
-Otevři jako workspace kořen `bod`, aby se načetl `pyrightconfig.json`.
-V paletě příkazů vyber **Python: Select Interpreter** a nastav
-`<kořen projektu>/.venv/bin/python`. Po změně konfigurace spusť
-**Python: Restart Language Server**. Konfigurace obsahuje cesty `apps/api`
-a `tests/api`, takže importy `server.*` z testů vedou na skutečný backend.
-
-Ověření instalace z kořene projektu:
+## Prohlížeč
 
 ```sh
-uv run python -c 'import server; print(server.__file__)'
+pnpm --filter @bod/e2e test
 ```
 
-Pokud tento příkaz na macOS hlásí chybějící modul i po `uv sync`, zkontroluj
-`ls -lO .venv/lib/python*/site-packages/*api*.pth`. Python přeskakuje `.pth`
-s příznakem `hidden`; tento příznak lze odstranit příkazem:
+Playwright spustí vývojový web na `http://localhost:3000`. Testy ověřují
+načtení stránky, chyby přihlášení, styly formulářů, logo, veřejné soubory
+přihlášení, omezení pohybu, automatickou přístupnost ve světlém a tmavém motivu
+a ovládání přihlášení při zvětšení textu na 200 %. Síťové chyby přihlášení se simulují v prohlížeči.
+Kompletní školní workflow tím pokryté není.
 
-```sh
-chflags nohidden .venv/lib/python*/site-packages/_editable_impl_api.pth
-```
+Vitest používá nejvýše dva workery, Playwright jeden. Kontroly tak nezatěžují
+stejný počítač neomezeným počtem souběžných prohlížečů a procesů. Turbo sleduje
+i OpenAPI snapshot a konfiguraci generátoru klienta; změna kontraktu zneplatní
+výsledky. Cache Next.js se nebalí do cache výstupů Turba.
 
-### Převod profilovek a dostupnost databáze
+Regresní testy webu ověřují také výběr propojeného dítěte pro vlastní rodičovskou
+roli, načítání dalších stránek osobních záznamů, uložení docházky podle seznamu
+žáků hodiny a rozhodnutí o konkrétní absenci ze schránky omluvenek. Tyto testy
+simulují HTTP odpovědi; oprávnění a transakce nad skutečnou databází ověřuje
+integrační sada API.
 
-SQLite je určeno pro automatické testy. Údržbový příkaz
-`python -m server.scripts.convert_avatars` pracuje s databází z `.env`
-a vyžaduje dostupný PostgreSQL. `Connection refused` na portu 5433 znamená,
-že server na nastavené adrese nepřijímá připojení.
+`personal-attendance.test.tsx` ověřuje datum, předmět, minuty a stav žádosti,
+výlučný konec období ve všech stránkách API, hromadný výběr nejvýše 100
+záznamů, potvrzení změny dítěte a zachování rozepsaného důvodu při chybě.
+Při konfliktu 409 se zablokuje opakované podání vybraných záznamů; žádost se
+bez zásahu uživatele nezúží ani znovu neodešle. HTTP odpovědi odpovídají
+původnímu kontraktu: docházka neobsahuje termín, názvy ani stav žádosti.
+Frontend je spojuje z existujících endpointů a čekající stav označuje pouze
+podle detailu vlastního podání. Stav druhého rodiče bez důkazu neodvozuje.
 
-Spusť Docker Desktop a z kořene projektu:
+Existující testovací server lze předat přes `PLAYWRIGHT_BASE_URL`
+a `PLAYWRIGHT_SKIP_WEBSERVER=1`. `PLAYWRIGHT_IGNORE_HTTPS_ERRORS=1` patří
+pouze k lokálnímu testu s nedůvěryhodným certifikátem.
 
-```sh
-docker compose -f infra/docker-compose.dev.yml up -d --wait db redis
-cd apps/api
-uv run python -m server.scripts.convert_avatars
-```
+### Backendové přehledy ve frontendu
 
-Při nedostupné databázi příkaz skončí s kódem 1 a vypíše stručný postup.
+Regresní sada `tests/web/application/timetable-overview.test.tsx` ověřuje názvy učitelských
+hodin bez oprávnění správy školy, editor pouze s `timetable.edit`, serverové
+počty úvazků, zákaz úprav i opakování neúspěšného načtení přehledu. Při úpravě
+položky odděluje popisky místností od `expected_state`, aby přísný kontrakt
+backendu přijal revizní stav. Příprava úvazků se testuje i bez existující varianty.
+HTTP odpovědi v této sadě jsou simulované; skutečný zápis a následné načtení
+byly ověřené také v izolované preview škole.
 
----
+Pro ověření instalačního balíčku a produkčního obrazu viz [Nasazení](deployment.md#ověření-nasazení).
 
-## 2. Frontend: React a Next.js (Vitest)
+## Uspořádání scénářů
 
-V prostředí frontendu **netestujeme vizuální vrstvu** (prezentační React komponenty a Tailwind třídy). Testování UI je často nestabilní a narušuje rychlost vývoje. Zaměřujeme se výhradně na datovou vrstvu frontendu.
+`tests/web/core` ověřuje povinné jádro, `tests/web/modules` školní agendy
+a `tests/web/application` jejich zapojení. Vitest konfiguraci vlastní webová
+aplikace; zahrnuje všechny tyto podadresáře.
 
-- **Umístění testů:** `apps/web/tests/web/`
-- **Spuštění modulu:** `pnpm --filter @bod/web test`
-
-### Metodika testování (Hooks a API)
-1. Cílem je testování výlučně **Custom Hooks** (např. `useTimetable.ts`), které zprostředkovávají datový most.
-2. Používáme knihovnu `@testing-library/react` (zejména funkci `renderHook`).
-3. Veškerá komunikace na backend se izolačně mockuje přímo na úrovni autogenerovaného API klienta přes `vi.spyOn()`. Tím testujeme, jak hook správně mění stav při načítání a chybách.
-
-> [!NOTE]
-> Pro ukázkovou architekturu testování React Hooks si prohlédněte soubor `tests/web/timetable/useTimetable.test.tsx`.
-
----
-
-## 3. End-to-End (Playwright)
-
-Zatímco Unit testy (Pytest, Vitest) ověřují izolované jednotky kódu, E2E testování slouží k prověření zdraví celého distribuovaného systému (Frontend ↔ Backend ↔ Databáze).
-
-- **Umístění testů:** `tests/e2e/`
-- **Spuštění modulu:** K dispozici globální skript, vyžaduje běžící aplikaci a nasazená seed data.
-
-Tyto testy využívají engine Playwright k inicializaci prostředí reálného prohlížeče, který automatizovaně simuluje interakce uživatele s aplikací. Nasazují se výhradně pro kritické cesty (uživatelská flow, např. úspěšné přihlášení nebo zobrazení rozvrhu). End-to-End testy pokrývají fundamentální chování systému a garantují jeho základní funkčnost.
+Playwright specifikace jsou v `tests/e2e`. Ručně spouštěné školní a mobilní
+scénáře jsou v `tests/e2e/scenarios`; potřebují oddělenou demonstrační školu
+a přihlašovací soubor mimo repozitář. Reporty nepatří do veřejných docs.

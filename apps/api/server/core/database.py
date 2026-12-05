@@ -11,10 +11,10 @@ from server.core.access.models import (  # noqa: F401
 from server.core.audit.models import AuditEvent  # noqa: F401
 from server.core.auth.models import AuthSession  # noqa
 from server.core.config import settings
+from server.core.modules import register_models
 from server.core.users.models import User  # noqa
 
-# Musíme naimportovat všechny modely, aby je SQLModel.metadata zaregistroval
-from server.modules.timetable.models import Lesson  # noqa
+register_models()
 
 engine = create_engine(settings.database_url, echo=False, hide_parameters=True)
 
