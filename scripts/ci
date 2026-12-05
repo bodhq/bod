@@ -73,6 +73,7 @@ case "${1:-check}" in
     mkdir -p dist/deploy
     cp deploy/bod.py deploy/compose.yml deploy/Caddyfile dist/deploy/
     cp packages/modules/manifest.json dist/deploy/module-manifest.json
+    cp packages/modules/module_registry.py dist/deploy/
     for service in api web; do
       identifier=$(docker image inspect --format '{{.Id}}' "bod-ci-$service:$profile")
       [[ "$identifier" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1

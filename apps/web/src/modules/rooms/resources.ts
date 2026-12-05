@@ -4,9 +4,10 @@ import * as schemas from "@bod/api-client/zod.gen";
 import { ArrowRightLeft, CalendarOff, DoorOpen, Layers, MapPin, Route, Tags } from "lucide-react";
 
 import { field } from "@/core/records/fields";
+import { defineResource } from "@/core/records/resource";
 
 export const resources: ResourceDefinition[] = [
-  {
+  defineResource({
     id: "buildings",
     module: "rooms",
     title: "Budovy",
@@ -22,17 +23,11 @@ export const resources: ResourceDefinition[] = [
       field("code", "Zkratka", "string", { required: true, maxLength: 30 }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
-    readFields: [
-      field("address", "Adresa", "string", { required: true, nullable: true }),
-      field("code", "Zkratka", "string", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
-    ],
-    patchFields: ["address", "code", "name"],
-    parseCreate: (value) => schemas.zBuildingsCreate.parse(value),
-    parsePatch: (value) => schemas.zBuildingsPatch.parse(value),
-  },
-  {
+    readFields: ["address", "code", "id", "name"],
+    createSchema: schemas.zBuildingsCreate,
+    patchSchema: schemas.zBuildingsPatch,
+  }),
+  defineResource({
     id: "building_floors",
     module: "rooms",
     title: "Patra",
@@ -57,20 +52,12 @@ export const resources: ResourceDefinition[] = [
       }),
       field("width", "Šířka plánu", "integer", { max: 2147483647.0, defaultValue: 1000, min: 1.0 }),
     ],
-    readFields: [
-      field("building_id", "Budova", "uuid", { required: true, reference: "buildings" }),
-      field("height", "Výška plánu", "integer", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true, nullable: true }),
-      field("number", "Číslo patra", "integer", { required: true }),
-      field("width", "Šířka plánu", "integer", { required: true }),
-    ],
-    patchFields: ["building_id", "height", "name", "number", "width"],
-    parseCreate: (value) => schemas.zBuildingFloorsCreate.parse(value),
-    parsePatch: (value) => schemas.zBuildingFloorsPatch.parse(value),
-  },
+    readFields: ["building_id", "height", "id", "name", "number", "width"],
+    createSchema: schemas.zBuildingFloorsCreate,
+    patchSchema: schemas.zBuildingFloorsPatch,
+  }),
 
-  {
+  defineResource({
     id: "rooms",
     module: "rooms",
     title: "Učebny",
@@ -98,19 +85,6 @@ export const resources: ResourceDefinition[] = [
       }),
     ],
     readFields: [
-      field("floor_id", "Patro", "uuid", { nullable: true, reference: "building_floors" }),
-      field("x", "Vodorovná poloha", "integer", { nullable: true, min: 0.0, max: 2147483647.0 }),
-      field("y", "Svislá poloha", "integer", { nullable: true, min: 0.0, max: 2147483647.0 }),
-      field("width", "Šířka plánu", "integer", { nullable: true, max: 2147483647.0, min: 1.0 }),
-      field("height", "Výška plánu", "integer", { nullable: true, max: 2147483647.0, min: 1.0 }),
-      field("capacity", "Kapacita", "integer", { required: true }),
-      field("code", "Zkratka", "string", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("is_active", "Aktivní", "boolean", { required: true }),
-      field("name", "Název", "string", { required: true, nullable: true }),
-      field("room_type_code", "Typ učebny", "string", { required: true, reference: "room_types" }),
-    ],
-    patchFields: [
       "floor_id",
       "x",
       "y",
@@ -118,14 +92,15 @@ export const resources: ResourceDefinition[] = [
       "height",
       "capacity",
       "code",
+      "id",
       "is_active",
       "name",
       "room_type_code",
     ],
-    parseCreate: (value) => schemas.zRoomsCreate.parse(value),
-    parsePatch: (value) => schemas.zRoomsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zRoomsCreate,
+    patchSchema: schemas.zRoomsPatch,
+  }),
+  defineResource({
     id: "room_types",
     module: "rooms",
     title: "Typy učeben",
@@ -140,15 +115,11 @@ export const resources: ResourceDefinition[] = [
       field("code", "Zkratka", "string", { required: true, maxLength: 50 }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
-    readFields: [
-      field("code", "Zkratka", "string", { required: true }),
-      field("name", "Název", "string", { required: true }),
-    ],
-    patchFields: ["name"],
-    parseCreate: (value) => schemas.zRoomTypesCreate.parse(value),
-    parsePatch: (value) => schemas.zRoomTypesPatch.parse(value),
-  },
-  {
+    readFields: ["code", "name"],
+    createSchema: schemas.zRoomTypesCreate,
+    patchSchema: schemas.zRoomTypesPatch,
+  }),
+  defineResource({
     id: "group_home_rooms",
     module: "rooms",
     title: "Kmenové učebny",
@@ -162,15 +133,11 @@ export const resources: ResourceDefinition[] = [
       field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
       field("room_id", "Učebna", "uuid", { required: true, reference: "rooms" }),
     ],
-    readFields: [
-      field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
-      field("room_id", "Učebna", "uuid", { required: true, reference: "rooms" }),
-    ],
-    patchFields: ["room_id"],
-    parseCreate: (value) => schemas.zGroupHomeRoomsCreate.parse(value),
-    parsePatch: (value) => schemas.zGroupHomeRoomsPatch.parse(value),
-  },
-  {
+    readFields: ["group_id", "room_id"],
+    createSchema: schemas.zGroupHomeRoomsCreate,
+    patchSchema: schemas.zGroupHomeRoomsPatch,
+  }),
+  defineResource({
     id: "room_distance_models",
     module: "rooms",
     title: "Modely přesunů",
@@ -185,17 +152,16 @@ export const resources: ResourceDefinition[] = [
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
     readFields: [
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("description", "Popis", "string", { required: true, nullable: true }),
+      "created_at",
+      "description",
       field("frozen_at", "Uzamčeno", "date-time", { required: true, nullable: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
+      "id",
+      "name",
     ],
-    patchFields: ["description", "name"],
-    parseCreate: (value) => schemas.zRoomDistanceModelsCreate.parse(value),
-    parsePatch: (value) => schemas.zRoomDistanceModelsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zRoomDistanceModelsCreate,
+    patchSchema: schemas.zRoomDistanceModelsPatch,
+  }),
+  defineResource({
     id: "room_connections",
     module: "rooms",
     title: "Přesuny mezi učebnami",
@@ -215,19 +181,15 @@ export const resources: ResourceDefinition[] = [
       field("to_room_id", "Do učebny", "uuid", { required: true, reference: "rooms" }),
     ],
     readFields: [
-      field("distance_model_id", "Model přesunů", "uuid", {
-        required: true,
-        reference: "room_distance_models",
-      }),
-      field("from_room_id", "Z učebny", "uuid", { required: true, reference: "rooms" }),
+      "distance_model_id",
+      "from_room_id",
       field("relative_cost", "Náročnost přesunu", "string", { required: true }),
-      field("to_room_id", "Do učebny", "uuid", { required: true, reference: "rooms" }),
+      "to_room_id",
     ],
-    patchFields: ["relative_cost"],
-    parseCreate: (value) => schemas.zRoomConnectionsCreate.parse(value),
-    parsePatch: (value) => schemas.zRoomConnectionsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zRoomConnectionsCreate,
+    patchSchema: schemas.zRoomConnectionsPatch,
+  }),
+  defineResource({
     id: "room_unavailability",
     module: "rooms",
     title: "Nedostupnost učeben",
@@ -244,16 +206,9 @@ export const resources: ResourceDefinition[] = [
       field("room_id", "Učebna", "uuid", { required: true, reference: "rooms" }),
       field("starts_at", "Začíná", "date-time", { required: true }),
     ],
-    readFields: [
-      field("ends_at", "Končí", "date-time", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("reason", "Důvod", "string", { required: true, nullable: true }),
-      field("room_id", "Učebna", "uuid", { required: true, reference: "rooms" }),
-      field("starts_at", "Začíná", "date-time", { required: true }),
-    ],
-    patchFields: ["ends_at", "reason", "room_id", "starts_at"],
-    parseCreate: (value) => schemas.zRoomUnavailabilityCreate.parse(value),
-    parsePatch: (value) => schemas.zRoomUnavailabilityPatch.parse(value),
-  },
+    readFields: ["ends_at", "id", "reason", "room_id", "starts_at"],
+    createSchema: schemas.zRoomUnavailabilityCreate,
+    patchSchema: schemas.zRoomUnavailabilityPatch,
+  }),
 ];
 export const workflows: WorkflowDefinition[] = [];

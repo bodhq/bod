@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir pyinstaller==6.22.3
 WORKDIR /build
 COPY deploy/bod.py deploy/compose.yml deploy/Caddyfile deploy/VERSION ./
 COPY packages/modules/manifest.json module-manifest.json
+COPY packages/modules/module_registry.py ./
 COPY LICENSE ./
 ARG BOD_VERSION
 ARG TARGETARCH

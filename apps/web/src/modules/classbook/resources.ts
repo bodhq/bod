@@ -4,9 +4,10 @@ import * as schemas from "@bod/api-client/zod.gen";
 import { ClipboardCheck, MessageSquare, NotebookPen, UserCheck, Users } from "lucide-react";
 
 import { field } from "@/core/records/fields";
+import { defineResource } from "@/core/records/resource";
 
 export const resources: ResourceDefinition[] = [
-  {
+  defineResource({
     id: "classbook_entries",
     canDelete: (row) => row.status !== "signed",
     canEditField: (row, field) =>
@@ -40,45 +41,29 @@ export const resources: ResourceDefinition[] = [
       field("topic", "Téma výuky", "string", { nullable: true }),
     ],
     readFields: [
-      field("actual_room_id", "Skutečná učebna", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "rooms",
-      }),
-      field("actual_teacher_id", "Vyučující", "uuid", { required: true, reference: "users" }),
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("created_by", "Vytvořil", "uuid", { required: true }),
-      field("ends_at", "Končí", "date-time", { required: true }),
-      field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("lesson_occurrence_id", "Konkrétní hodina", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "lesson_occurrences",
-      }),
-      field("note", "Poznámka", "string", { required: true, nullable: true }),
-      field("signed_at", "Podepsáno", "date-time", { required: true, nullable: true }),
-      field("signed_by", "Podepsal", "uuid", { required: true, nullable: true }),
-      field("starts_at", "Začíná", "date-time", { required: true }),
-      field("status", "Stav", "string", { required: true, options: ["draft", "signed"] }),
-      field("subject_id", "Předmět", "uuid", { required: true, reference: "subjects" }),
-      field("topic", "Téma výuky", "string", { required: true, nullable: true }),
-      field("updated_at", "Upraveno", "date-time", { required: true }),
-      field("updated_by", "Upravil", "uuid", { required: true }),
-    ],
-    patchFields: [
       "actual_room_id",
       "actual_teacher_id",
-      "correction_reason",
-      "expected_updated_at",
+      "created_at",
+      "created_by",
+      "ends_at",
+      "group_id",
+      "id",
+      "lesson_occurrence_id",
       "note",
+      field("signed_at", "Podepsáno", "date-time", { required: true, nullable: true }),
+      field("signed_by", "Podepsal", "uuid", { required: true, nullable: true }),
+      "starts_at",
+      "status",
+      "subject_id",
       "topic",
+      "updated_at",
+      "updated_by",
     ],
-    parseCreate: (value) => schemas.zClassbookEntriesCreate.parse(value),
-    parsePatch: (value) => schemas.zClassbookEntriesPatch.parse(value),
+    createSchema: schemas.zClassbookEntriesCreate,
+    patchSchema: schemas.zClassbookEntriesPatch,
     preparePatch: (value, previous) => ({ ...value, expected_updated_at: previous.updated_at }),
-  },
-  {
+  }),
+  defineResource({
     id: "classbook_participants",
     module: "classbook",
     title: "Žáci v hodinách",
@@ -95,17 +80,10 @@ export const resources: ResourceDefinition[] = [
       }),
       field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
     ],
-    readFields: [
-      field("classbook_entry_id", "Zápis třídnice", "uuid", {
-        required: true,
-        reference: "classbook_entries",
-      }),
-      field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
-    ],
-    patchFields: [],
-    parseCreate: (value) => schemas.zClassbookParticipantsCreate.parse(value),
-  },
-  {
+    readFields: ["classbook_entry_id", "student_id"],
+    createSchema: schemas.zClassbookParticipantsCreate,
+  }),
+  defineResource({
     id: "attendance_records",
     module: "classbook",
     title: "Docházka",
@@ -131,32 +109,25 @@ export const resources: ResourceDefinition[] = [
       field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
     ],
     readFields: [
-      field("classbook_entry_id", "Zápis třídnice", "uuid", {
-        required: true,
-        reference: "classbook_entries",
-      }),
+      "classbook_entry_id",
       field("excuse_reason", "Důvod omluvení", "string", { required: true, nullable: true }),
       field("excused_at", "Omluveno dne", "date-time", { required: true, nullable: true }),
       field("excused_by", "Omluvil", "uuid", { required: true, nullable: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
+      "id",
       field("is_excused", "Omluveno", "boolean", { required: true }),
-      field("late_minutes", "Zpoždění v minutách", "integer", { required: true, nullable: true }),
-      field("missed_minutes", "Zameškané minuty", "integer", { required: true, nullable: true }),
-      field("note", "Poznámka", "string", { required: true, nullable: true }),
+      "late_minutes",
+      "missed_minutes",
+      "note",
       field("recorded_at", "recorded_at", "date-time", { required: true }),
       field("recorded_by", "Zapsal", "uuid", { required: true }),
-      field("status", "Stav", "string", {
-        required: true,
-        options: ["present", "absent", "late", "released_early"],
-      }),
-      field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
-      field("updated_at", "Upraveno", "date-time", { required: true }),
+      "status",
+      "student_id",
+      "updated_at",
     ],
-    patchFields: ["late_minutes", "missed_minutes", "note", "status"],
-    parseCreate: (value) => schemas.zAttendanceRecordsCreate.parse(value),
-    parsePatch: (value) => schemas.zAttendanceRecordsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zAttendanceRecordsCreate,
+    patchSchema: schemas.zAttendanceRecordsPatch,
+  }),
+  defineResource({
     id: "absence_excuse_requests",
     canDelete: () => false,
     canCreate: false,
@@ -180,22 +151,18 @@ export const resources: ResourceDefinition[] = [
     ],
     readFields: [
       field("closed_at", "Uzavřeno", "date-time", { required: true, nullable: true }),
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("reason", "Důvod", "string", { required: true }),
-      field("requested_by", "Žadatel", "uuid", { required: true, reference: "users" }),
-      field("status", "Stav", "string", {
-        required: true,
-        options: ["open", "closed", "withdrawn"],
-      }),
-      field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
-      field("updated_at", "Upraveno", "date-time", { required: true }),
+      "created_at",
+      "id",
+      "reason",
+      "requested_by",
+      "status",
+      "student_id",
+      "updated_at",
     ],
-    patchFields: ["reason"],
-    parseCreate: (value) => schemas.zAbsenceExcuseRequestsCreate.parse(value),
-    parsePatch: (value) => schemas.zAbsenceExcuseRequestsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zAbsenceExcuseRequestsCreate,
+    patchSchema: schemas.zAbsenceExcuseRequestsPatch,
+  }),
+  defineResource({
     id: "absence_excuse_items",
     canDelete: () => false,
     module: "classbook",
@@ -218,26 +185,19 @@ export const resources: ResourceDefinition[] = [
       }),
     ],
     readFields: [
-      field("attendance_record_id", "Záznam docházky", "uuid", {
-        required: true,
-        reference: "attendance_records",
-      }),
+      "attendance_record_id",
       field("decided_at", "Rozhodnuto", "date-time", { required: true, nullable: true }),
       field("decided_by", "Rozhodl", "uuid", { required: true, nullable: true }),
       field("decision", "Rozhodnutí", "string", {
         required: true,
         options: ["pending", "approved", "rejected"],
       }),
-      field("decision_note", "Odůvodnění rozhodnutí", "string", { required: true, nullable: true }),
-      field("request_id", "Žádost", "uuid", {
-        required: true,
-        reference: "absence_excuse_requests",
-      }),
+      "decision_note",
+      "request_id",
     ],
-    patchFields: ["decision_note"],
-    parseCreate: (value) => schemas.zAbsenceExcuseItemsCreate.parse(value),
-    parsePatch: (value) => schemas.zAbsenceExcuseItemsPatch.parse(value),
-  },
+    createSchema: schemas.zAbsenceExcuseItemsCreate,
+    patchSchema: schemas.zAbsenceExcuseItemsPatch,
+  }),
 ];
 export const workflows: WorkflowDefinition[] = [
   {

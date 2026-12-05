@@ -20,9 +20,10 @@ import {
 } from "lucide-react";
 
 import { field } from "@/core/records/fields";
+import { defineResource } from "@/core/records/resource";
 
 export const resources: ResourceDefinition[] = [
-  {
+  defineResource({
     id: "teaching_plans",
     module: "timetable",
     title: "Plány výuky",
@@ -39,19 +40,18 @@ export const resources: ResourceDefinition[] = [
       field("school_year_id", "Školní rok", "uuid", { required: true, reference: "school_years" }),
     ],
     readFields: [
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("created_by", "Vytvořil", "uuid", { required: true }),
-      field("cycle_anchor_monday", "Počáteční pondělí cyklu", "date", { required: true }),
+      "created_at",
+      "created_by",
+      "cycle_anchor_monday",
       field("frozen_at", "Uzamčeno", "date-time", { required: true, nullable: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
-      field("school_year_id", "Školní rok", "uuid", { required: true, reference: "school_years" }),
+      "id",
+      "name",
+      "school_year_id",
     ],
-    patchFields: ["cycle_anchor_monday", "name", "school_year_id"],
-    parseCreate: (value) => schemas.zTeachingPlansCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingPlansPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zTeachingPlansCreate,
+    patchSchema: schemas.zTeachingPlansPatch,
+  }),
+  defineResource({
     id: "teaching_assignments",
     module: "timetable",
     title: "Úvazky",
@@ -86,37 +86,19 @@ export const resources: ResourceDefinition[] = [
       }),
     ],
     readFields: [
-      field("consecutive_periods", "Navazující délka výuky", "integer", { required: true }),
-      field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("required_room_type_code", "Požadovaný typ učebny", "string", {
-        required: true,
-        nullable: true,
-        reference: "room_types",
-      }),
-      field("preferred_start_position", "Preferovaný začátek nejdříve od hodiny", "integer", {
-        nullable: true,
-      }),
-      field("subject_id", "Předmět", "uuid", { required: true, reference: "subjects" }),
-      field("teacher_id", "Učitel", "uuid", { required: true, reference: "users" }),
-      field("teaching_plan_id", "Plán výuky", "uuid", {
-        required: true,
-        reference: "teaching_plans",
-      }),
-    ],
-    patchFields: [
       "consecutive_periods",
       "group_id",
-      "preferred_start_position",
+      "id",
       "required_room_type_code",
+      "preferred_start_position",
       "subject_id",
       "teacher_id",
       "teaching_plan_id",
     ],
-    parseCreate: (value) => schemas.zTeachingAssignmentsCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingAssignmentsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zTeachingAssignmentsCreate,
+    patchSchema: schemas.zTeachingAssignmentsPatch,
+  }),
+  defineResource({
     id: "teaching_cycle_weeks",
     module: "timetable",
     title: "Typy týdnů",
@@ -137,21 +119,11 @@ export const resources: ResourceDefinition[] = [
         reference: "teaching_plans",
       }),
     ],
-    readFields: [
-      field("code", "Zkratka", "string", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true, nullable: true }),
-      field("position", "Pořadí", "integer", { required: true }),
-      field("teaching_plan_id", "Plán výuky", "uuid", {
-        required: true,
-        reference: "teaching_plans",
-      }),
-    ],
-    patchFields: ["code", "name", "position", "teaching_plan_id"],
-    parseCreate: (value) => schemas.zTeachingCycleWeeksCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingCycleWeeksPatch.parse(value),
-  },
-  {
+    readFields: ["code", "id", "name", "position", "teaching_plan_id"],
+    createSchema: schemas.zTeachingCycleWeeksCreate,
+    patchSchema: schemas.zTeachingCycleWeeksPatch,
+  }),
+  defineResource({
     id: "teaching_cycle_steps",
     module: "timetable",
     title: "Opakování cyklu",
@@ -174,24 +146,11 @@ export const resources: ResourceDefinition[] = [
         reference: "teaching_plans",
       }),
     ],
-    readFields: [
-      field("cycle_week_id", "Typ týdne", "uuid", {
-        required: true,
-        reference: "teaching_cycle_weeks",
-      }),
-      field("duration_weeks", "Počet týdnů", "integer", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("position", "Pořadí", "integer", { required: true }),
-      field("teaching_plan_id", "Plán výuky", "uuid", {
-        required: true,
-        reference: "teaching_plans",
-      }),
-    ],
-    patchFields: ["cycle_week_id", "duration_weeks", "position", "teaching_plan_id"],
-    parseCreate: (value) => schemas.zTeachingCycleStepsCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingCycleStepsPatch.parse(value),
-  },
-  {
+    readFields: ["cycle_week_id", "duration_weeks", "id", "position", "teaching_plan_id"],
+    createSchema: schemas.zTeachingCycleStepsCreate,
+    patchSchema: schemas.zTeachingCycleStepsPatch,
+  }),
+  defineResource({
     id: "teaching_plan_calendar_weeks",
     module: "timetable",
     title: "Kalendář týdnů",
@@ -213,23 +172,11 @@ export const resources: ResourceDefinition[] = [
       }),
       field("week_starts_on", "Pondělí týdne", "date", { required: true }),
     ],
-    readFields: [
-      field("cycle_week_id", "Typ týdne", "uuid", {
-        required: true,
-        reference: "teaching_cycle_weeks",
-      }),
-      field("is_override", "Ruční výjimka", "boolean", { required: true }),
-      field("teaching_plan_id", "Plán výuky", "uuid", {
-        required: true,
-        reference: "teaching_plans",
-      }),
-      field("week_starts_on", "Pondělí týdne", "date", { required: true }),
-    ],
-    patchFields: ["cycle_week_id", "is_override"],
-    parseCreate: (value) => schemas.zTeachingPlanCalendarWeeksCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingPlanCalendarWeeksPatch.parse(value),
-  },
-  {
+    readFields: ["cycle_week_id", "is_override", "teaching_plan_id", "week_starts_on"],
+    createSchema: schemas.zTeachingPlanCalendarWeeksCreate,
+    patchSchema: schemas.zTeachingPlanCalendarWeeksPatch,
+  }),
+  defineResource({
     id: "teaching_plan_calendar_days",
     module: "timetable",
     title: "Výjimky ve dnech",
@@ -248,20 +195,11 @@ export const resources: ResourceDefinition[] = [
         reference: "teaching_plans",
       }),
     ],
-    readFields: [
-      field("calendar_date", "Datum", "date", { required: true }),
-      field("is_teaching_day", "Výukový den", "boolean", { required: true }),
-      field("reason", "Důvod", "string", { required: true, nullable: true }),
-      field("teaching_plan_id", "Plán výuky", "uuid", {
-        required: true,
-        reference: "teaching_plans",
-      }),
-    ],
-    patchFields: ["is_teaching_day", "reason"],
-    parseCreate: (value) => schemas.zTeachingPlanCalendarDaysCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingPlanCalendarDaysPatch.parse(value),
-  },
-  {
+    readFields: ["calendar_date", "is_teaching_day", "reason", "teaching_plan_id"],
+    createSchema: schemas.zTeachingPlanCalendarDaysCreate,
+    patchSchema: schemas.zTeachingPlanCalendarDaysPatch,
+  }),
+  defineResource({
     id: "teaching_assignment_weeks",
     module: "timetable",
     title: "Týdenní dotace",
@@ -283,22 +221,11 @@ export const resources: ResourceDefinition[] = [
         reference: "teaching_assignments",
       }),
     ],
-    readFields: [
-      field("cycle_week_id", "Typ týdne", "uuid", {
-        required: true,
-        reference: "teaching_cycle_weeks",
-      }),
-      field("periods", "Počet hodin", "integer", { required: true }),
-      field("teaching_assignment_id", "Úvazek", "uuid", {
-        required: true,
-        reference: "teaching_assignments",
-      }),
-    ],
-    patchFields: ["periods"],
-    parseCreate: (value) => schemas.zTeachingAssignmentWeeksCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingAssignmentWeeksPatch.parse(value),
-  },
-  {
+    readFields: ["cycle_week_id", "periods", "teaching_assignment_id"],
+    createSchema: schemas.zTeachingAssignmentWeeksCreate,
+    patchSchema: schemas.zTeachingAssignmentWeeksPatch,
+  }),
+  defineResource({
     id: "teaching_blocks",
     module: "timetable",
     title: "Výukové bloky",
@@ -315,19 +242,11 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
-    readFields: [
-      field("cycle_week_id", "Typ týdne", "uuid", {
-        required: true,
-        reference: "teaching_cycle_weeks",
-      }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
-    ],
-    patchFields: ["cycle_week_id", "name"],
-    parseCreate: (value) => schemas.zTeachingBlocksCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingBlocksPatch.parse(value),
-  },
-  {
+    readFields: ["cycle_week_id", "id", "name"],
+    createSchema: schemas.zTeachingBlocksCreate,
+    patchSchema: schemas.zTeachingBlocksPatch,
+  }),
+  defineResource({
     id: "teaching_block_members",
     module: "timetable",
     title: "Složení bloků",
@@ -348,22 +267,11 @@ export const resources: ResourceDefinition[] = [
         reference: "teaching_assignments",
       }),
     ],
-    readFields: [
-      field("block_id", "Výukový blok", "uuid", { required: true, reference: "teaching_blocks" }),
-      field("cycle_week_id", "Typ týdne", "uuid", {
-        required: true,
-        reference: "teaching_cycle_weeks",
-      }),
-      field("teaching_assignment_id", "Úvazek", "uuid", {
-        required: true,
-        reference: "teaching_assignments",
-      }),
-    ],
-    patchFields: ["cycle_week_id"],
-    parseCreate: (value) => schemas.zTeachingBlockMembersCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingBlockMembersPatch.parse(value),
-  },
-  {
+    readFields: ["block_id", "cycle_week_id", "teaching_assignment_id"],
+    createSchema: schemas.zTeachingBlockMembersCreate,
+    patchSchema: schemas.zTeachingBlockMembersPatch,
+  }),
+  defineResource({
     id: "teacher_unavailability",
     module: "timetable",
     title: "Nedostupnost učitelů",
@@ -380,18 +288,11 @@ export const resources: ResourceDefinition[] = [
       field("starts_at", "Začíná", "date-time", { required: true }),
       field("teacher_id", "Učitel", "uuid", { required: true, reference: "users" }),
     ],
-    readFields: [
-      field("ends_at", "Končí", "date-time", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("reason", "Důvod", "string", { required: true, nullable: true }),
-      field("starts_at", "Začíná", "date-time", { required: true }),
-      field("teacher_id", "Učitel", "uuid", { required: true, reference: "users" }),
-    ],
-    patchFields: ["ends_at", "reason", "starts_at", "teacher_id"],
-    parseCreate: (value) => schemas.zTeacherUnavailabilityCreate.parse(value),
-    parsePatch: (value) => schemas.zTeacherUnavailabilityPatch.parse(value),
-  },
-  {
+    readFields: ["ends_at", "id", "reason", "starts_at", "teacher_id"],
+    createSchema: schemas.zTeacherUnavailabilityCreate,
+    patchSchema: schemas.zTeacherUnavailabilityPatch,
+  }),
+  defineResource({
     id: "time_grids",
     module: "timetable",
     title: "Zvonění",
@@ -406,16 +307,15 @@ export const resources: ResourceDefinition[] = [
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
     readFields: [
-      field("description", "Popis", "string", { required: true, nullable: true }),
+      "description",
       field("frozen_at", "Uzamčeno", "date-time", { required: true, nullable: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
+      "id",
+      "name",
     ],
-    patchFields: ["description", "name"],
-    parseCreate: (value) => schemas.zTimeGridsCreate.parse(value),
-    parsePatch: (value) => schemas.zTimeGridsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zTimeGridsCreate,
+    patchSchema: schemas.zTimeGridsPatch,
+  }),
+  defineResource({
     id: "time_slots",
     module: "timetable",
     title: "Vyučovací hodiny",
@@ -431,18 +331,11 @@ export const resources: ResourceDefinition[] = [
       field("start_time", "Od", "time", { required: true }),
       field("time_grid_id", "Zvonění", "uuid", { required: true, reference: "time_grids" }),
     ],
-    readFields: [
-      field("end_time", "Do", "time", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("position", "Pořadí", "integer", { required: true }),
-      field("start_time", "Od", "time", { required: true }),
-      field("time_grid_id", "Zvonění", "uuid", { required: true, reference: "time_grids" }),
-    ],
-    patchFields: ["end_time", "position", "start_time", "time_grid_id"],
-    parseCreate: (value) => schemas.zTimeSlotsCreate.parse(value),
-    parsePatch: (value) => schemas.zTimeSlotsPatch.parse(value),
-  },
-  {
+    readFields: ["end_time", "id", "position", "start_time", "time_grid_id"],
+    createSchema: schemas.zTimeSlotsCreate,
+    patchSchema: schemas.zTimeSlotsPatch,
+  }),
+  defineResource({
     id: "timetable_versions",
     isLocked: (row) => row.status !== "draft",
     module: "timetable",
@@ -476,50 +369,23 @@ export const resources: ResourceDefinition[] = [
       field("valid_to", "Poslední den platnosti", "date", { nullable: true, exclusiveEnd: true }),
     ],
     readFields: [
-      field("based_on_version_id", "Původní varianta", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "timetable_versions",
-      }),
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("created_by", "Vytvořil", "uuid", { required: true }),
-      field("distance_model_id", "Model přesunů", "uuid", {
-        nullable: true,
-        reference: "room_distance_models",
-      }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
-      field("published_at", "published_at", "date-time", { required: true, nullable: true }),
-      field("status", "Stav", "string", {
-        required: true,
-        options: ["draft", "published", "archived"],
-      }),
-      field("teaching_plan_id", "Plán výuky", "uuid", {
-        required: true,
-        reference: "teaching_plans",
-      }),
-      field("time_grid_id", "Zvonění", "uuid", { required: true, reference: "time_grids" }),
-      field("valid_from", "Platí od", "date", { required: true, nullable: true }),
-      field("valid_to", "Poslední den platnosti", "date", {
-        required: true,
-        nullable: true,
-        exclusiveEnd: true,
-      }),
-    ],
-    patchFields: [
       "based_on_version_id",
+      "created_at",
+      "created_by",
       "distance_model_id",
+      "id",
       "name",
+      field("published_at", "published_at", "date-time", { required: true, nullable: true }),
       "status",
       "teaching_plan_id",
       "time_grid_id",
       "valid_from",
       "valid_to",
     ],
-    parseCreate: (value) => schemas.zTimetableVersionsCreate.parse(value),
-    parsePatch: (value) => schemas.zTimetableVersionsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zTimetableVersionsCreate,
+    patchSchema: schemas.zTimetableVersionsPatch,
+  }),
+  defineResource({
     id: "timetable_entries",
     module: "timetable",
     title: "Položky rozvrhu",
@@ -551,42 +417,20 @@ export const resources: ResourceDefinition[] = [
       }),
     ],
     readFields: [
-      field("cycle_week_id", "Typ týdne", "uuid", {
-        required: true,
-        reference: "teaching_cycle_weeks",
-      }),
-      field("day_of_week", "Den v týdnu", "integer", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("is_locked", "Uzamčená položka", "boolean", { required: true }),
-      field("room_id", "Učebna", "uuid", { required: true, nullable: true, reference: "rooms" }),
-      field("teaching_assignment_id", "Úvazek", "uuid", {
-        required: true,
-        reference: "teaching_assignments",
-      }),
-      field("time_slot_id", "Vyučovací hodina", "uuid", {
-        required: true,
-        reference: "time_slots",
-      }),
-      field("timetable_version_id", "Varianta rozvrhu", "uuid", {
-        required: true,
-        reference: "timetable_versions",
-      }),
-    ],
-    patchFields: [
       "cycle_week_id",
       "day_of_week",
-      "expected_state",
+      "id",
       "is_locked",
       "room_id",
       "teaching_assignment_id",
       "time_slot_id",
       "timetable_version_id",
     ],
-    parseCreate: (value) => schemas.zTimetableEntriesCreate.parse(value),
-    parsePatch: (value) => schemas.zTimetableEntriesPatch.parse(value),
+    createSchema: schemas.zTimetableEntriesCreate,
+    patchSchema: schemas.zTimetableEntriesPatch,
     preparePatch: (value, previous) => ({ ...value, expected_state: previous }),
-  },
-  {
+  }),
+  defineResource({
     id: "timetable_preferences",
     module: "timetable",
     title: "Preference rozvrhu",
@@ -605,21 +449,11 @@ export const resources: ResourceDefinition[] = [
       }),
       field("weight", "Váha", "integer", { required: true }),
     ],
-    readFields: [
-      field("code", "Zkratka", "string", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("parameters", "Nastavení pravidla", "object", { required: true, nullable: true }),
-      field("timetable_version_id", "Varianta rozvrhu", "uuid", {
-        required: true,
-        reference: "timetable_versions",
-      }),
-      field("weight", "Váha", "integer", { required: true }),
-    ],
-    patchFields: ["code", "parameters", "timetable_version_id", "weight"],
-    parseCreate: (value) => schemas.zTimetablePreferencesCreate.parse(value),
-    parsePatch: (value) => schemas.zTimetablePreferencesPatch.parse(value),
-  },
-  {
+    readFields: ["code", "id", "parameters", "timetable_version_id", "weight"],
+    createSchema: schemas.zTimetablePreferencesCreate,
+    patchSchema: schemas.zTimetablePreferencesPatch,
+  }),
+  defineResource({
     id: "lesson_occurrences",
     module: "timetable",
     title: "Konkrétní hodiny",
@@ -636,18 +470,10 @@ export const resources: ResourceDefinition[] = [
         reference: "timetable_entries",
       }),
     ],
-    readFields: [
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("scheduled_date", "Datum výuky", "date", { required: true }),
-      field("timetable_entry_id", "Položka rozvrhu", "uuid", {
-        required: true,
-        reference: "timetable_entries",
-      }),
-    ],
-    patchFields: ["scheduled_date", "timetable_entry_id"],
-    parseCreate: (value) => schemas.zLessonOccurrencesCreate.parse(value),
-  },
-  {
+    readFields: ["id", "scheduled_date", "timetable_entry_id"],
+    createSchema: schemas.zLessonOccurrencesCreate,
+  }),
+  defineResource({
     id: "lesson_changes",
     module: "timetable",
     title: "Suplování",
@@ -683,40 +509,10 @@ export const resources: ResourceDefinition[] = [
       field("room_changed", "Změnit učebnu", "boolean", { defaultValue: false }),
     ],
     readFields: [
-      field("change_type", "Změna", "string", {
-        required: true,
-        options: ["modified", "cancelled"],
-      }),
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("created_by", "Vytvořil", "uuid", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("lesson_occurrence_id", "Konkrétní hodina", "uuid", {
-        required: true,
-        reference: "lesson_occurrences",
-      }),
-      field("note", "Poznámka", "string", { required: true, nullable: true }),
-      field("replacement_date", "Náhradní datum", "date", { required: true, nullable: true }),
-      field("replacement_room_id", "Náhradní učebna", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "rooms",
-      }),
-      field("replacement_teacher_id", "Náhradní učitel", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "users",
-      }),
-      field("replacement_time_slot_id", "Náhradní hodina", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "time_slots",
-      }),
-      field("room_changed", "Změnit učebnu", "boolean", { required: true }),
-      field("updated_at", "Upraveno", "date-time", { required: true }),
-      field("updated_by", "Upravil", "uuid", { required: true }),
-    ],
-    patchFields: [
       "change_type",
+      "created_at",
+      "created_by",
+      "id",
       "lesson_occurrence_id",
       "note",
       "replacement_date",
@@ -724,10 +520,12 @@ export const resources: ResourceDefinition[] = [
       "replacement_teacher_id",
       "replacement_time_slot_id",
       "room_changed",
+      "updated_at",
+      "updated_by",
     ],
-    parseCreate: (value) => schemas.zLessonChangesCreate.parse(value),
-    parsePatch: (value) => schemas.zLessonChangesPatch.parse(value),
-  },
+    createSchema: schemas.zLessonChangesCreate,
+    patchSchema: schemas.zLessonChangesPatch,
+  }),
 ];
 export const workflows: WorkflowDefinition[] = [
   {

@@ -1,14 +1,15 @@
 "use client";
 
-import type { LessonDetailProps } from "@/core/modules/contracts";
+import type { LessonDetailProps } from "./LessonDetailContext";
 
-import { useLessonDetailExtension } from "@/core/modules/Extensions";
 import { DateBadge } from "@/core/time/DateBadge";
 import { timeLabel } from "@/core/time/school";
 import { Badge, BadgeGroup } from "@/core/ui/feedback/Badge";
 
+import { useClassbookLessonDetail } from "./LessonDetailContext";
+
 export function ScheduleLessonDetail(props: LessonDetailProps) {
-  const Detail = useLessonDetailExtension();
+  const Detail = useClassbookLessonDetail();
   if (Detail) return <Detail {...props} />;
   const { lesson } = props;
   return (

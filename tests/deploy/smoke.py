@@ -39,6 +39,9 @@ def main(bundle=None):
         shutil.copyfile(
             ROOT / "packages/modules/manifest.json", root / "module-manifest.json"
         )
+        shutil.copyfile(
+            ROOT / "packages/modules/module_registry.py", root / "module_registry.py"
+        )
         modules = (
             json.loads((bundle / "modules.json").read_text())["modules"]
             if bundle

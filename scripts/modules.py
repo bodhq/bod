@@ -4,31 +4,11 @@
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 
-MANIFEST = Path(__file__).resolve().parents[1] / "packages/modules/manifest.json"
-
-
-def resolve(requested, definitions):
-    selected = set()
-    visiting = set()
-
-    def add(module):
-        if module not in definitions:
-            raise ValueError(f"Neznámý modul: {module}")
-        if module in visiting:
-            raise ValueError(f"Cyklus závislostí modulů: {module}")
-        if module in selected:
-            return
-        visiting.add(module)
-        for dependency in definitions[module]["requires"]:
-            add(dependency)
-        visiting.remove(module)
-        selected.add(module)
-
-    for module in requested:
-        add(module)
-    return [module for module in definitions if module in selected]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/modules"))
+from module_registry import module_manifest, module_selection  # noqa: E402
 
 
 def main():
@@ -37,16 +17,9 @@ def main():
     parser.add_argument("--kind", choices=("api", "web"), required=True)
     parser.add_argument("--root", type=Path, required=True)
     args = parser.parse_args()
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = module_manifest()
     definitions = manifest["modules"]
-    selected = resolve(
-        list(definitions)
-        if args.modules == "all"
-        else []
-        if args.modules == "none"
-        else args.modules.split(","),
-        definitions,
-    )
+    _, selected = module_selection(args.modules)
     root = args.root.resolve()
     for module in definitions:
         if module not in selected:
@@ -74,6 +47,16 @@ def main():
         for module in order:
             content += f'import {{ definition as {module} }} from "@/modules/{module}/module";\n'
         content += f"export const installedModules: ModuleDefinition[] = [{', '.join(order)}];\n"
+        if "timetable" in selected:
+            content += 'import { createElement, type ReactNode } from "react";\n'
+            content += 'import { LessonDetailProvider } from "@/modules/timetable/components/LessonDetailContext";\n'
+            if "classbook" in selected:
+                content += 'import { ScheduledLessonDetail } from "@/modules/classbook/components/ScheduledLessonDetail";\n'
+            detail = "ScheduledLessonDetail" if "classbook" in selected else "undefined"
+            content += "export function LessonDetails({ children }: { children: ReactNode }) {\n"
+            content += f"  return createElement(LessonDetailProvider, {{ lessonDetail: {detail}, children }});\n}}\n"
+        else:
+            content += 'export { Fragment as LessonDetails } from "react";\n'
         (root / "src/application/installed-modules.ts").write_text(content)
         (root / "modules.json").write_text(json.dumps({"modules": selected}))
         for module in definitions:

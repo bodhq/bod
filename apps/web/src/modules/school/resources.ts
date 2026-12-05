@@ -14,9 +14,10 @@ import {
 } from "lucide-react";
 
 import { field } from "@/core/records/fields";
+import { defineResource } from "@/core/records/resource";
 
 export const resources: ResourceDefinition[] = [
-  {
+  defineResource({
     id: "study_fields",
     module: "school",
     title: "Obory studia",
@@ -31,17 +32,11 @@ export const resources: ResourceDefinition[] = [
       field("is_active", "Aktivní", "boolean", { defaultValue: true }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
-    readFields: [
-      field("code", "Zkratka", "string", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("is_active", "Aktivní", "boolean", { required: true }),
-      field("name", "Název", "string", { required: true }),
-    ],
-    patchFields: ["code", "is_active", "name"],
-    parseCreate: (value) => schemas.zStudyFieldsCreate.parse(value),
-    parsePatch: (value) => schemas.zStudyFieldsPatch.parse(value),
-  },
-  {
+    readFields: ["code", "id", "is_active", "name"],
+    createSchema: schemas.zStudyFieldsCreate,
+    patchSchema: schemas.zStudyFieldsPatch,
+  }),
+  defineResource({
     id: "group_study_field_rules",
     module: "school",
     title: "Zařazení podle oboru",
@@ -55,15 +50,11 @@ export const resources: ResourceDefinition[] = [
       field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
       field("study_field_id", "Obor studia", "uuid", { required: true, reference: "study_fields" }),
     ],
-    readFields: [
-      field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
-      field("study_field_id", "Obor studia", "uuid", { required: true, reference: "study_fields" }),
-    ],
-    patchFields: [],
-    parseCreate: (value) => schemas.zGroupStudyFieldRulesCreate.parse(value),
-  },
+    readFields: ["group_id", "study_field_id"],
+    createSchema: schemas.zGroupStudyFieldRulesCreate,
+  }),
 
-  {
+  defineResource({
     id: "school_years",
     module: "school",
     title: "Školní roky",
@@ -82,20 +73,11 @@ export const resources: ResourceDefinition[] = [
       field("name", "Název", "string", { required: true, maxLength: 20 }),
       field("starts_on", "První den školního roku", "date", { required: true }),
     ],
-    readFields: [
-      field("ends_on", "Poslední den školního roku", "date", {
-        required: true,
-        exclusiveEnd: true,
-      }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
-      field("starts_on", "První den školního roku", "date", { required: true }),
-    ],
-    patchFields: ["ends_on", "name", "starts_on"],
-    parseCreate: (value) => schemas.zSchoolYearsCreate.parse(value),
-    parsePatch: (value) => schemas.zSchoolYearsPatch.parse(value),
-  },
-  {
+    readFields: ["ends_on", "id", "name", "starts_on"],
+    createSchema: schemas.zSchoolYearsCreate,
+    patchSchema: schemas.zSchoolYearsPatch,
+  }),
+  defineResource({
     id: "specializations",
     module: "school",
     title: "Zaměření",
@@ -111,18 +93,11 @@ export const resources: ResourceDefinition[] = [
       field("is_active", "Aktivní", "boolean", { defaultValue: true }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
-    readFields: [
-      field("study_field_id", "Obor studia", "uuid", { nullable: true, reference: "study_fields" }),
-      field("code", "Zkratka", "string", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("is_active", "Aktivní", "boolean", { required: true }),
-      field("name", "Název", "string", { required: true }),
-    ],
-    patchFields: ["study_field_id", "code", "is_active", "name"],
-    parseCreate: (value) => schemas.zSpecializationsCreate.parse(value),
-    parsePatch: (value) => schemas.zSpecializationsPatch.parse(value),
-  },
-  {
+    readFields: ["study_field_id", "code", "id", "is_active", "name"],
+    createSchema: schemas.zSpecializationsCreate,
+    patchSchema: schemas.zSpecializationsPatch,
+  }),
+  defineResource({
     id: "classes",
     module: "school",
     title: "Třídy",
@@ -139,22 +114,11 @@ export const resources: ResourceDefinition[] = [
       field("name", "Název", "string", { required: true, maxLength: 30 }),
       field("school_year_id", "Školní rok", "uuid", { required: true, reference: "school_years" }),
     ],
-    readFields: [
-      field("class_teacher_id", "Třídní učitel", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "users",
-      }),
-      field("grade_level", "Ročník", "integer", { nullable: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("name", "Název", "string", { required: true }),
-      field("school_year_id", "Školní rok", "uuid", { required: true, reference: "school_years" }),
-    ],
-    patchFields: ["class_teacher_id", "grade_level", "name", "school_year_id"],
-    parseCreate: (value) => schemas.zClassesCreate.parse(value),
-    parsePatch: (value) => schemas.zClassesPatch.parse(value),
-  },
-  {
+    readFields: ["class_teacher_id", "grade_level", "id", "name", "school_year_id"],
+    createSchema: schemas.zClassesCreate,
+    patchSchema: schemas.zClassesPatch,
+  }),
+  defineResource({
     id: "class_enrollments",
     module: "school",
     title: "Zařazení žáků",
@@ -177,34 +141,18 @@ export const resources: ResourceDefinition[] = [
       field("valid_to", "Poslední den platnosti", "date", { nullable: true, exclusiveEnd: true }),
     ],
     readFields: [
-      field("study_field_id", "Obor studia", "uuid", { nullable: true, reference: "study_fields" }),
-      field("class_id", "Třída", "uuid", { required: true, reference: "classes" }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("specialization_id", "Zaměření", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "specializations",
-      }),
-      field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
-      field("valid_from", "Platí od", "date", { required: true }),
-      field("valid_to", "Poslední den platnosti", "date", {
-        required: true,
-        nullable: true,
-        exclusiveEnd: true,
-      }),
-    ],
-    patchFields: [
       "study_field_id",
       "class_id",
+      "id",
       "specialization_id",
       "student_id",
       "valid_from",
       "valid_to",
     ],
-    parseCreate: (value) => schemas.zClassEnrollmentsCreate.parse(value),
-    parsePatch: (value) => schemas.zClassEnrollmentsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zClassEnrollmentsCreate,
+    patchSchema: schemas.zClassEnrollmentsPatch,
+  }),
+  defineResource({
     id: "parent_students",
     module: "school",
     title: "Rodiče a děti",
@@ -218,14 +166,10 @@ export const resources: ResourceDefinition[] = [
       field("parent_id", "Rodič", "uuid", { required: true, reference: "users" }),
       field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
     ],
-    readFields: [
-      field("parent_id", "Rodič", "uuid", { required: true, reference: "users" }),
-      field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
-    ],
-    patchFields: [],
-    parseCreate: (value) => schemas.zParentStudentsCreate.parse(value),
-  },
-  {
+    readFields: ["parent_id", "student_id"],
+    createSchema: schemas.zParentStudentsCreate,
+  }),
+  defineResource({
     id: "subjects",
     module: "school",
     title: "Předměty",
@@ -241,17 +185,11 @@ export const resources: ResourceDefinition[] = [
       field("code", "Zkratka", "string", { required: true, maxLength: 20 }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
-    readFields: [
-      field("code", "Zkratka", "string", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("is_vocational", "Odborný předmět", "boolean", { required: true }),
-      field("name", "Název", "string", { required: true }),
-    ],
-    patchFields: ["code", "is_vocational", "name"],
-    parseCreate: (value) => schemas.zSubjectsCreate.parse(value),
-    parsePatch: (value) => schemas.zSubjectsPatch.parse(value),
-  },
-  {
+    readFields: ["code", "id", "is_vocational", "name"],
+    createSchema: schemas.zSubjectsCreate,
+    patchSchema: schemas.zSubjectsPatch,
+  }),
+  defineResource({
     id: "group_divisions",
     module: "school",
     title: "Dělení tříd",
@@ -271,23 +209,11 @@ export const resources: ResourceDefinition[] = [
       }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
     ],
-    readFields: [
-      field("class_id", "Třída", "uuid", { required: true, reference: "classes" }),
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("created_by", "Vytvořil", "uuid", { required: true }),
-      field("effective_from", "Účinnost od", "date", { required: true }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("method", "Způsob dělení", "string", {
-        required: true,
-        options: ["alphabetical", "study_field", "specialization", "manual"],
-      }),
-      field("name", "Název", "string", { required: true }),
-    ],
-    patchFields: ["class_id", "effective_from", "method", "name"],
-    parseCreate: (value) => schemas.zGroupDivisionsCreate.parse(value),
-    parsePatch: (value) => schemas.zGroupDivisionsPatch.parse(value),
-  },
-  {
+    readFields: ["class_id", "created_at", "created_by", "effective_from", "id", "method", "name"],
+    createSchema: schemas.zGroupDivisionsCreate,
+    patchSchema: schemas.zGroupDivisionsPatch,
+  }),
+  defineResource({
     id: "teaching_groups",
     module: "school",
     title: "Výukové skupiny",
@@ -314,39 +240,19 @@ export const resources: ResourceDefinition[] = [
       field("source_class_id", "Zdrojová třída", "uuid", { nullable: true, reference: "classes" }),
     ],
     readFields: [
-      field("description", "Popis", "string", { required: true, nullable: true }),
-      field("division_id", "Dělení třídy", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "group_divisions",
-      }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("membership_mode", "Způsob členství", "string", {
-        required: true,
-        options: ["class_enrollment", "explicit"],
-      }),
-      field("name", "Název", "string", { required: true }),
-      field("position", "Pořadí", "integer", { required: true, nullable: true }),
-      field("school_year_id", "Školní rok", "uuid", { required: true, reference: "school_years" }),
-      field("source_class_id", "Zdrojová třída", "uuid", {
-        required: true,
-        nullable: true,
-        reference: "classes",
-      }),
-    ],
-    patchFields: [
       "description",
       "division_id",
+      "id",
       "membership_mode",
       "name",
       "position",
       "school_year_id",
       "source_class_id",
     ],
-    parseCreate: (value) => schemas.zTeachingGroupsCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingGroupsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zTeachingGroupsCreate,
+    patchSchema: schemas.zTeachingGroupsPatch,
+  }),
+  defineResource({
     id: "teaching_group_memberships",
     module: "school",
     title: "Členství ve skupinách",
@@ -367,27 +273,19 @@ export const resources: ResourceDefinition[] = [
       field("valid_to", "Poslední den platnosti", "date", { nullable: true, exclusiveEnd: true }),
     ],
     readFields: [
-      field("created_at", "Vytvořeno", "date-time", { required: true }),
-      field("created_by", "Vytvořil", "uuid", { required: true, nullable: true }),
-      field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
-      field("id", "Identifikátor", "uuid", { required: true }),
-      field("origin", "Původ členství", "string", {
-        required: true,
-        options: ["generated", "manual"],
-      }),
-      field("student_id", "Žák", "uuid", { required: true, reference: "users" }),
-      field("valid_from", "Platí od", "date", { required: true }),
-      field("valid_to", "Poslední den platnosti", "date", {
-        required: true,
-        nullable: true,
-        exclusiveEnd: true,
-      }),
+      "created_at",
+      "created_by",
+      "group_id",
+      "id",
+      "origin",
+      "student_id",
+      "valid_from",
+      "valid_to",
     ],
-    patchFields: ["group_id", "origin", "student_id", "valid_from", "valid_to"],
-    parseCreate: (value) => schemas.zTeachingGroupMembershipsCreate.parse(value),
-    parsePatch: (value) => schemas.zTeachingGroupMembershipsPatch.parse(value),
-  },
-  {
+    createSchema: schemas.zTeachingGroupMembershipsCreate,
+    patchSchema: schemas.zTeachingGroupMembershipsPatch,
+  }),
+  defineResource({
     id: "group_specialization_rules",
     module: "school",
     title: "Pravidla zaměření",
@@ -404,16 +302,9 @@ export const resources: ResourceDefinition[] = [
         reference: "specializations",
       }),
     ],
-    readFields: [
-      field("group_id", "Skupina", "uuid", { required: true, reference: "teaching_groups" }),
-      field("specialization_id", "Zaměření", "uuid", {
-        required: true,
-        reference: "specializations",
-      }),
-    ],
-    patchFields: [],
-    parseCreate: (value) => schemas.zGroupSpecializationRulesCreate.parse(value),
-  },
+    readFields: ["group_id", "specialization_id"],
+    createSchema: schemas.zGroupSpecializationRulesCreate,
+  }),
 ];
 export const workflows: WorkflowDefinition[] = [
   {

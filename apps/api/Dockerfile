@@ -2,7 +2,7 @@ FROM python:3.12-slim AS assembly
 WORKDIR /workspace
 ARG BOD_MODULES=all
 COPY scripts/modules.py scripts/modules.py
-COPY packages/modules/manifest.json packages/modules/manifest.json
+COPY packages/modules packages/modules
 COPY apps/api apps/api/
 RUN python scripts/modules.py --kind api --root apps/api --modules "$BOD_MODULES"
 

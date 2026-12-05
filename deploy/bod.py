@@ -33,44 +33,9 @@ VERSION = (
 )
 
 
-def module_manifest():
-    packaged = Path(__file__).with_name("module-manifest.json")
-    source = Path(__file__).resolve().parent.parent / "packages/modules/manifest.json"
-    return json.loads((packaged if packaged.exists() else source).read_text())
-
-
-def module_selection(value):
-    manifest = module_manifest()
-    definitions = manifest["modules"]
-    if value in {"all", "full"}:
-        requested = list(definitions)
-    elif value in {"none", "core"}:
-        requested = []
-    else:
-        requested = [name.strip() for name in value.split(",") if name.strip()]
-        if not requested:
-            raise ValueError("Zvol alespoň jeden modul, nebo none pro samotné jádro.")
-    selected, visiting = set(), set()
-
-    def add(module):
-        if module not in definitions:
-            raise ValueError(f"Neznámý modul: {module}")
-        if module in visiting:
-            raise ValueError("Registr modulů obsahuje cyklus závislostí.")
-        if module in selected:
-            return
-        visiting.add(module)
-        for dependency in definitions[module]["requires"]:
-            add(dependency)
-        visiting.remove(module)
-        selected.add(module)
-
-    for module in requested:
-        add(module)
-    for profile, modules in manifest["profiles"].items():
-        if selected == set(modules):
-            return profile, modules
-    raise ValueError("Pro tuto kombinaci není připravená distribuční sestava.")
+# Source checkout and bundled executable import the same registry implementation.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/modules"))
+from module_registry import module_manifest, module_selection  # noqa: E402
 
 
 def release_images(directory, profile, modules, image_file=None):

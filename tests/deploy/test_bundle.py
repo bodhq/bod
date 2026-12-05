@@ -22,6 +22,10 @@ class Bundle(unittest.TestCase):
                 source / "packages/modules/manifest.json",
                 root / "packages/modules/manifest.json",
             )
+            shutil.copyfile(
+                source / "packages/modules/module_registry.py",
+                root / "packages/modules/module_registry.py",
+            )
             (root / "deploy").mkdir()
             (root / "bin").mkdir()
             shutil.copy2(source / "scripts/ci", root / "scripts/ci")

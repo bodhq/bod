@@ -6,7 +6,7 @@ FROM python:3.12-alpine AS assembly
 WORKDIR /workspace
 ARG BOD_MODULES=all
 COPY scripts/modules.py scripts/modules.py
-COPY packages/modules/manifest.json packages/modules/manifest.json
+COPY packages/modules packages/modules
 COPY apps/web apps/web/
 RUN python scripts/modules.py --kind web --root apps/web --modules "$BOD_MODULES"
 

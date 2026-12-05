@@ -1,12 +1,18 @@
 "use client";
 
+import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ComponentType, ReactNode } from "react";
-import type { LessonDetailProps } from "./contracts";
 
 import { createContext, useContext } from "react";
 
+export interface LessonDetailProps {
+  lesson: ScheduleLesson;
+  student: string;
+  schedule: ScheduleLesson[];
+}
+
 const LessonDetail = createContext<ComponentType<LessonDetailProps> | null>(null);
-export function ModuleExtensions({
+export function LessonDetailProvider({
   lessonDetail,
   children,
 }: {
@@ -15,6 +21,6 @@ export function ModuleExtensions({
 }) {
   return <LessonDetail.Provider value={lessonDetail ?? null}>{children}</LessonDetail.Provider>;
 }
-export function useLessonDetailExtension() {
+export function useClassbookLessonDetail() {
   return useContext(LessonDetail);
 }

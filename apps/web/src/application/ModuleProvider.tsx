@@ -6,7 +6,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { schoolRole } from "@/core/auth/roles";
 import { useAuthUser } from "@/core/auth/store";
-import { ModuleExtensions } from "@/core/modules/Extensions";
 import { RecordCatalogProvider } from "@/core/records/catalog";
 import { usePermissions } from "@/core/records/hooks";
 import "@/core/records/records.css";
@@ -16,6 +15,7 @@ import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ModuleLayout } from "@/core/ui/layout/Page";
 
 import { modules, resources, workflows } from "./catalog";
+import { LessonDetails } from "./installed-modules";
 import { workspaceBreadcrumbs } from "./navigation";
 
 const catalog = { resources, workflows };
@@ -42,7 +42,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   );
   return (
     <RecordCatalogProvider catalog={catalog}>
-      <ModuleExtensions lessonDetail={modules.find((module) => module.lessonDetail)?.lessonDetail}>
+      <LessonDetails>
         <AppShell navigation={navigation} breadcrumbs={unavailable ? [] : breadcrumbs}>
           {unavailable ? (
             <ModuleLayout
@@ -59,7 +59,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
             children
           )}
         </AppShell>
-      </ModuleExtensions>
+      </LessonDetails>
     </RecordCatalogProvider>
   );
 }
