@@ -10,7 +10,6 @@ documentation:
         - docs/project/thesis/**/*
         - docs/project/assignments/*.pdf
         - scripts/docs
-        - scripts/ci
         - .gitlab-ci.yml
   script:
     - scripts/ci docs

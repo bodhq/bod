@@ -1,11 +1,22 @@
 name: CI
 on:
   push:
-    branches: [main, develop]
     tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Module profile to verify
+        default: full
+      architecture:
+        type: choice
+        options: [amd64, arm64]
+        default: amd64
+      offline:
+        description: Also produce an offline archive
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -26,17 +37,72 @@ jobs:
         env:
           BOD_BRANCH: ${{ github.head_ref }}
           BOD_TITLE: ${{ github.event.pull_request.title }}
-  check:
-    name: Validate
-    if: github.event.action != 'edited'
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.scope.outputs.api }}
+      web: ${{ steps.scope.outputs.web }}
+      deploy: ${{ steps.scope.outputs.deploy }}
+      application: ${{ steps.scope.outputs.application }}
+      release: ${{ steps.scope.outputs.release }}
+      production: ${{ steps.scope.outputs.production }}
+      installers: ${{ steps.scope.outputs.installers }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: scope
+        run: scripts/ci scope
+        env:
+          BOD_BASE: ${{ github.event.pull_request.base.sha }}
+          BOD_VERSION: ${{ github.ref_name }}
+          BOD_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+          BOD_MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          BOD_PROFILE: ${{ inputs.profile || 'full' }}
+          BOD_ARCH: ${{ inputs.architecture || 'amd64' }}
+  check:
+    name: Checks
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
+        if: needs.changes.outputs.application == 'true'
+        with:
+          python: ${{ needs.changes.outputs.api }}
+      - uses: actions/cache@v4
+        if: needs.changes.outputs.application == 'true'
+        with:
+          path: |
+            .turbo
+            apps/web/.next/cache
+          key: checks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'uv.lock') }}-${{ github.sha }}
+          restore-keys: checks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'uv.lock') }}-
       - run: scripts/ci check
+        env:
+          BOD_API: ${{ needs.changes.outputs.api }}
+          BOD_WEB: ${{ needs.changes.outputs.web }}
+          BOD_DEPLOY: ${{ needs.changes.outputs.deploy }}
+  browser:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-env
+        with:
+          python: "false"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('tests/e2e/package.json') }}
+      - run: scripts/ci browser
   integration:
-    if: github.event.action != 'edited'
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -45,70 +111,174 @@ jobs:
         with:
           version: "0.11.0"
           python-version: "3.12"
+          enable-cache: true
       - run: scripts/ci integration
   production:
-    needs: [check, integration]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    needs: [changes, check, integration, browser]
+    if: >-
+      always() && needs.check.result == 'success' &&
+      (needs.integration.result == 'success' || needs.integration.result == 'skipped') &&
+      (needs.browser.result == 'success' || needs.browser.result == 'skipped') &&
+      needs.changes.outputs.api == 'true'
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.changes.outputs.production) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
       packages: write
     env:
+      BOD_PROFILE: ${{ matrix.profile }}
+      BOD_ARCH: ${{ matrix.arch }}
       BOD_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
-      BOD_RELEASE: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') }}
-      BOD_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      BOD_OFFLINE: ${{ inputs.offline || false }}
+      BOD_BUILT: "true"
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - id: scope
-        shell: bash
-        run: |
-          if [[ "$BOD_RELEASE" == true ]]; then
-            echo 'build=all' >> "$GITHUB_OUTPUT"
-          elif ! git cat-file -e "$BOD_BASE^{commit}" 2>/dev/null ||
-            git diff --name-only "$BOD_BASE" "$GITHUB_SHA" | grep -E '^(apps/|packages/|deploy/|scripts/|tests/deploy/|tests/e2e/|[.]github/|[.]dockerignore|[.]npmrc|package[.]json|pnpm-|uv[.]lock|pyproject[.]toml|turbo[.]json)' > /dev/null; then
-            echo 'build=full' >> "$GITHUB_OUTPUT"
-          else
-            echo 'build=none' >> "$GITHUB_OUTPUT"
-          fi
       - uses: astral-sh/setup-uv@v5
-        if: steps.scope.outputs.build != 'none'
         with:
           version: "0.11.0"
           python-version: "3.12"
-      - run: scripts/ci production
-        if: steps.scope.outputs.build == 'full'
-      - run: scripts/ci production-all
-        if: steps.scope.outputs.build == 'all'
-      - run: scripts/ci package-all
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-      - run: scripts/ci installer
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-      - uses: actions/upload-artifact@v7
-        if: github.event_name == 'workflow_dispatch'
+          enable-cache: true
+      - uses: docker/setup-buildx-action@v3
+      - id: modules
+        run: |
+          python3 - <<'PY'
+          import json, os
+          modules = json.load(open('packages/modules/manifest.json'))['profiles'][os.environ['BOD_PROFILE']]
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('modules=' + (','.join(modules) or 'none') + '\n')
+          PY
+      - uses: docker/build-push-action@v6
         with:
-          name: deployment-${{ github.sha }}
+          context: .
+          file: apps/api/Dockerfile
+          load: true
+          tags: |
+            bod-ci-api:verify
+            bod-ci-api:${{ matrix.profile }}
+          build-args: BOD_MODULES=${{ steps.modules.outputs.modules }}
+          cache-from: type=gha,scope=api-${{ matrix.arch }}-${{ matrix.profile }}
+          cache-to: type=gha,scope=api-${{ matrix.arch }}-${{ matrix.profile }},mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          load: true
+          tags: |
+            bod-ci-web:verify
+            bod-ci-web:${{ matrix.profile }}
+          build-args: BOD_MODULES=${{ steps.modules.outputs.modules }}
+          cache-from: type=gha,scope=web-${{ matrix.arch }}-${{ matrix.profile }}
+          cache-to: type=gha,scope=web-${{ matrix.arch }}-${{ matrix.profile }},mode=max
+      - run: scripts/ci production
+      - run: scripts/ci package
+        if: inputs.offline
+      - uses: actions/upload-artifact@v7
+        if: inputs.offline
+        with:
+          name: offline-${{ matrix.profile }}-${{ matrix.arch }}
           path: |
             dist/bod-*.tar.gz
-            dist/bod-*.sha256
-            dist/bod-linux-amd64
-            dist/bod-linux-amd64.sha256
-            dist/install.sh
-            dist/version.txt
+            dist/bod-*.tar.gz.sha256
           if-no-files-found: error
           compression-level: 0
-          retention-days: 1
+          retention-days: 7
       - uses: docker/login-action@v3
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: needs.changes.outputs.release == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - run: scripts/ci publish-all
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-      - run: scripts/ci release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      - run: scripts/ci publish
+        if: needs.changes.outputs.release == 'true'
+  installer:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true' && github.event_name != 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.installers) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      BOD_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+      BOD_ARCH: ${{ matrix.arch }}
+      BOD_LIBC: ${{ matrix.libc }}
+      BOD_BUILT: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: artifact
+          outputs: type=local,dest=dist
+          build-args: |
+            BUILD_BASE=${{ matrix.base }}
+            BOD_LIBC=${{ matrix.libc }}
+            BOD_VERSION=${{ env.BOD_VERSION }}
+          cache-from: type=gha,scope=installer-${{ matrix.arch }}-${{ matrix.libc }}
+          cache-to: type=gha,scope=installer-${{ matrix.arch }}-${{ matrix.libc }},mode=max
+      - run: scripts/ci installer
+      - name: Verify executable on its native runtime
+        run: |
+          if [ "$BOD_LIBC" = musl ]; then
+            docker run --rm -v "$PWD/dist:/artifacts:ro" alpine:3.22 "/artifacts/bod-linux-$BOD_ARCH-musl" --version
+          else
+            ./dist/bod-linux-$BOD_ARCH --version
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.arch }}-${{ matrix.libc }}
+          path: |
+            dist/bod-linux-*
+            dist/install.sh
+            dist/version.txt
+          if-no-files-found: error
+          retention-days: 7
+  validate:
+    name: Validate
+    needs: [changes, check, browser, integration, production, installer]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require all applicable checks to pass
         env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          results = json.loads(os.environ['RESULTS'])
+          failed = [name for name, job in results.items() if job['result'] not in ('success', 'skipped')]
+          if results['changes']['result'] != 'success' or results['check']['result'] != 'success' or failed:
+              raise SystemExit('Failed checks: ' + ', '.join(failed))
+          PY
+  release:
+    needs: [changes, validate]
+    if: needs.changes.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: scripts/ci release
+        env:
+          BOD_VERSION: ${{ github.ref_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

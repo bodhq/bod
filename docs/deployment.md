@@ -1,8 +1,12 @@
 # Instalace a provoz
 
-Pro první vydání podporujeme Linux amd64: Debian 12+ nebo Ubuntu 24.04+.
-Potřebuješ Docker Engine s Compose pluginem, přístup svého účtu k Dockeru
-a `curl`. Python, uv, Node.js ani checkout repozitáře nejsou potřeba.
+Od vydání **v0.1.1** jsou podporované architektury Linux **amd64 a arm64**. Správce vybírá sestavu
+pro glibc 2.28+ nebo musl (Alpine 3.22+). Patří sem například Debian, Ubuntu,
+RHEL/Rocky/AlmaLinux, Fedora, Arch, openSUSE a Alpine; konkrétní distribuce
+musí mít funkční Docker Engine s Compose pluginem. Potřebuješ přístup svého
+účtu k Dockeru a `curl` nebo `wget`. Python, uv, Node.js ani checkout
+repozitáře nejsou potřeba.
+
 Doména školy musí mířit na server a porty 80/443 musí být volné.
 
 ## Instalace ve dvou příkazech
@@ -10,6 +14,12 @@ Doména školy musí mířit na server a porty 80/443 musí být volné.
 ```sh
 curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
 ~/.local/bin/bod install
+```
+
+Na Alpine nebo jiném systému s `wget` použij pro první příkaz:
+
+```sh
+wget -qO- https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
 ```
 
 První příkaz stáhne samostatný správce `bod`, ověří jeho kontrolní součet
@@ -95,17 +105,25 @@ Všechny příkazy spouštěj stejným účtem a nad stejným adresářem.
 
 ## Offline provoz
 
-Z vydání přenes program `bod-linux-amd64`, jeho `.sha256` a offline archiv
-cílové sestavy s jeho `.sha256`. Sestavy `core`, `school`, `rooms` a `timetable`
-mají tuto příponu v názvu archivu; úplná sestava ji nemá. Na přenosovém médiu
-ověř kontrolní součty pomocí `sha256sum -c <soubor.sha256>`, archiv rozbal
-a program ulož jako spustitelný `bod`. Potom použij:
+Offline archiv se připravuje na vyžádání: v GitHub Actions spusť workflow
+**CI** ručně, vyber `profile`, `architecture` a zapni `offline`. Výsledek je
+artefakt daného běhu; běžné vydání tyto velké archivy nevytváří.
+
+Z vydání přenes správce `bod-linux-amd64` nebo `bod-linux-arm64` a jeho `.sha256`.
+Pro Alpine použij variantu s příponou `-musl`. Přidej offline archiv cílové
+sestavy s jeho `.sha256` z ručního běhu nad stejným tagem. Archivy ověř pomocí
+`sha256sum -c <soubor.sha256>`, rozbal je a program ulož jako spustitelný `bod`.
+Potom použij:
 
 ```sh
 bod install --bundle /cesta/k/deploy --offline --domain bod.skola.cz --proxy
 bod update /cesta/k/novemu/deploy --offline
 bod modules add timetable --bundle /cesta/k/novemu/deploy --offline
 ```
+
+Archiv obsahuje celou cílovou sestavu včetně PostgreSQL, Redis a Caddy;
+nejde o velikost jednotlivého modulu. Při běžné online instalaci Docker
+sdílí stejné vrstvy mezi obrazy, při přidání modulu je znovu nestahuje.
 
 Nový offline správce se přenáší stejným způsobem; s `--offline` se jeho nová
 verze nestahuje. Vnitřní soubory archivu neupravuj. Archiv obsahuje i původní

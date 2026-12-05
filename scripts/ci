@@ -24,15 +24,73 @@ case "${1:-check}" in
     ;;
   install)
     pnpm install --frozen-lockfile
-    uv sync --all-packages --all-groups --frozen
+    if [[ "${BOD_PYTHON:-true}" == true ]]; then uv sync --all-packages --all-groups --frozen; fi
+    ;;
+  scope)
+    python3 - <<'PYSCOPE'
+import json, os, subprocess
+from pathlib import Path
+release = os.environ.get("BOD_RELEASE") == "true"
+manual = os.environ.get("BOD_MANUAL") == "true"
+if release and os.environ.get("BOD_VERSION") != Path("deploy/VERSION").read_text().strip():
+    raise SystemExit("Release tag must match deploy/VERSION")
+base = os.environ.get("BOD_BASE", "")
+try:
+    files = subprocess.check_output(["git", "diff", "--name-only", base, "HEAD"], text=True).splitlines() if base else None
+except subprocess.CalledProcessError:
+    files = None
+all_changes = release or manual or files is None
+def changed(*prefixes):
+    return all_changes or any(path.startswith(prefixes) for path in files)
+deploy = changed("deploy/", "tests/deploy/", "scripts/ci", "scripts/modules.py", "packages/modules/", ".github/workflows/ci.yml", ".github/actions/", ".dockerignore", "apps/api/Dockerfile", "apps/web/Dockerfile")
+api = deploy or changed("apps/api/", "tests/api/", "pyproject.toml", "uv.lock", ".python-version", "package.json", "turbo.json")
+web = deploy or changed("apps/web/", "apps/api/schema/openapi.json", "tests/web/", "tests/e2e/", "packages/api-client/", "packages/config-typescript/", "package.json", "pnpm-", ".npmrc", ".nvmrc", "turbo.json")
+manifest = json.load(open("packages/modules/manifest.json"))
+profile = os.environ.get("BOD_PROFILE", "full")
+if profile not in manifest["profiles"]:
+    raise SystemExit("Unknown module profile")
+arch = os.environ.get("BOD_ARCH", "amd64")
+if arch not in {"amd64", "arm64"}:
+    raise SystemExit("Unsupported architecture")
+architectures = ["amd64", "arm64"] if release else [arch]
+runners = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
+profiles = list(manifest["profiles"]) if release else [profile]
+rows = [{"profile": p, "arch": a, "runner": runners[a]} for a in architectures for p in profiles]
+installers = [{"arch": a, "runner": runners[a], "libc": libc,
+               "base": ("python:3.12-alpine3.22" if libc == "musl" else "rockylinux:8-minimal")}
+              for a in ["amd64", "arm64"] for libc in ["gnu", "musl"]]
+values = {"api": api, "web": web, "deploy": deploy, "application": api or web,
+          "release": release, "production": {"include": rows}, "installers": {"include": installers}}
+records = "".join(key + "=" + json.dumps(value, separators=(",", ":")) + "\n" for key, value in values.items())
+if os.environ.get("GITHUB_OUTPUT"):
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        output.write(records)
+else:
+    print(records, end="")
+PYSCOPE
     ;;
   check)
-    pnpm api:openapi
-    git diff --exit-code -- apps/api/schema/openapi.json
+    filters=()
+    if [[ "${BOD_API:-true}" == true ]]; then
+      pnpm api:openapi
+      git diff --exit-code -- apps/api/schema/openapi.json
+      filters+=(--filter @bod/api)
+    fi
+    if [[ "${BOD_WEB:-true}" == true ]]; then
+      pnpm gen:client
+      filters+=(--filter @bod/web --filter @bod/api-client)
+    fi
+    if [[ "${BOD_DEPLOY:-true}" == true ]]; then pnpm deploy:check; fi
+    if [[ ${#filters[@]} -gt 0 ]]; then
+      pnpm audit --audit-level=high
+      pnpm exec turbo run lint typecheck test "${filters[@]}"
+      pnpm exec turbo run build "${filters[@]}"
+    fi
+    ;;
+  browser)
     pnpm gen:client
-    pnpm --filter @bod/e2e exec playwright install --with-deps chromium
-    pnpm audit --audit-level=high
-    pnpm check
+    pnpm --filter @bod/e2e exec playwright install --with-deps --only-shell chromium
+    pnpm --filter @bod/e2e test
     ;;
   integration)
     uv sync --all-packages --all-groups --frozen
@@ -51,19 +109,16 @@ case "${1:-check}" in
     : "${TEST_REDIS_URL:?Set an isolated test Redis URL}"
     uv run --frozen pytest -m 'postgres or redis' --no-cov
     ;;
-  production-all|package-all|publish-all)
-    operation=${1%-all}
-    profiles=$(python3 -c 'import json; print(" ".join(json.load(open("packages/modules/manifest.json"))["profiles"]))')
-    for profile in $profiles; do
-      BOD_PROFILE="$profile" scripts/ci "$operation"
-    done
-    ;;
   production)
     profile=${BOD_PROFILE:-full}
     modules=$(python3 -c 'import json,sys; print(",".join(json.load(open("packages/modules/manifest.json"))["profiles"][sys.argv[1]]) or "none")' "$profile")
-    docker build --build-arg "BOD_MODULES=$modules" -f apps/api/Dockerfile -t bod-ci-api:verify -t "bod-ci-api:$profile" .
-    docker build --build-arg "BOD_MODULES=$modules" -f apps/web/Dockerfile -t bod-ci-web:verify -t "bod-ci-web:$profile" .
-    BOD_MODULES="$modules" uv run --frozen python tests/deploy/smoke.py
+    if [[ "${BOD_BUILT:-false}" != true ]]; then
+      docker build --build-arg "BOD_MODULES=$modules" -f apps/api/Dockerfile -t bod-ci-api:verify -t "bod-ci-api:$profile" .
+      docker build --build-arg "BOD_MODULES=$modules" -f apps/web/Dockerfile -t bod-ci-web:verify -t "bod-ci-web:$profile" .
+    fi
+    if [[ "${BOD_OFFLINE:-false}" != true ]]; then
+      BOD_MODULES="$modules" uv run --frozen python tests/deploy/smoke.py
+    fi
     ;;
   package)
     profile=${BOD_PROFILE:-full}
@@ -71,7 +126,7 @@ case "${1:-check}" in
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$BOD_VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid version' >&2; exit 1; }
     rm -rf dist/deploy
     mkdir -p dist/deploy
-    cp deploy/bod.py deploy/compose.yml deploy/Caddyfile dist/deploy/
+    cp deploy/bod.py deploy/compose.yml deploy/Caddyfile deploy/VERSION dist/deploy/
     cp packages/modules/manifest.json dist/deploy/module-manifest.json
     cp packages/modules/module_registry.py dist/deploy/
     for service in api web; do
@@ -118,11 +173,20 @@ PYPROFILE
       exit 1
     fi
     mkdir -p dist
-    docker build --platform linux/amd64 --build-arg "BOD_VERSION=$version" \
-      -f deploy/Dockerfile --target artifact --output type=local,dest=dist .
+    architecture=${BOD_ARCH:-$(docker info --format '{{.Architecture}}')}
+    case "$architecture" in x86_64) architecture=amd64 ;; aarch64) architecture=arm64 ;; esac
+    case "$architecture" in amd64|arm64) ;; *) exit 1 ;; esac
+    suffix=""
+    base=rockylinux:8-minimal
+    if [[ "${BOD_LIBC:-gnu}" == musl ]]; then base=python:3.12-alpine3.22; suffix=-musl; fi
+    if [[ "${BOD_BUILT:-false}" != true ]]; then
+      docker build --platform "linux/$architecture" --build-arg "BUILD_BASE=$base" \
+        --build-arg "BOD_LIBC=${BOD_LIBC:-gnu}" --build-arg "BOD_VERSION=$version" \
+        -f deploy/Dockerfile --target artifact --output type=local,dest=dist .
+    fi
     cp deploy/install.sh dist/install.sh
     printf '%s\n' "$version" > dist/version.txt
-    (cd dist && sha256sum bod-linux-amd64 > bod-linux-amd64.sha256)
+    (cd dist && sha256sum "bod-linux-$architecture$suffix" > "bod-linux-$architecture$suffix.sha256")
     ;;
   publish)
     profile=${BOD_PROFILE:-full}
@@ -131,8 +195,10 @@ PYPROFILE
     : "${BOD_VERSION:?Set a release tag or commit SHA}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$BOD_VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid version' >&2; exit 1; }
     : "${BOD_REGISTRY:=ghcr.io/bodhq/bod}"
+    architecture=${BOD_ARCH:-$(docker image inspect --format '{{.Architecture}}' "bod-ci-api:$profile")}
+    case "$architecture" in amd64|arm64) ;; *) echo 'Unsupported architecture' >&2; exit 1 ;; esac
     for service in api web; do
-      image="$BOD_REGISTRY/$service:$BOD_VERSION$suffix"
+      image="$BOD_REGISTRY/$service:$BOD_VERSION$suffix-$architecture"
       docker tag "bod-ci-$service:$profile" "$image"
       docker push "$image"
     done
@@ -140,7 +206,15 @@ PYPROFILE
   release)
     : "${BOD_VERSION:?Set a release tag}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-    gh release create "$BOD_VERSION" dist/bod-"$BOD_VERSION"-*.tar.gz dist/bod-"$BOD_VERSION"-*.sha256 dist/bod-linux-amd64 dist/bod-linux-amd64.sha256 dist/install.sh dist/version.txt --draft --verify-tag --generate-notes
+    for profile in $(python3 -c 'import json; print(" ".join(json.load(open("packages/modules/manifest.json"))["profiles"]))'); do
+      suffix=""
+      if [[ "$profile" != full ]]; then suffix="-$profile"; fi
+      for service in api web; do
+        image="ghcr.io/bodhq/bod/$service:$BOD_VERSION$suffix"
+        docker buildx imagetools create --tag "$image" "$image-amd64" "$image-arm64"
+      done
+    done
+    gh release create "$BOD_VERSION" dist/bod-linux-* dist/install.sh dist/version.txt --draft --verify-tag --generate-notes
     ;;
   mirror)
     : "${GITLAB_TOKEN:?Missing GitLab mirror token}"
@@ -157,5 +231,5 @@ PYPROFILE
       ghcr.io/xu-cheng/texlive-full:20260701@sha256:11383430b9a3e48c0b79339f34d8092f942f897d91ab3749d4899d06731fea7f \
       scripts/docs
     ;;
-  *) echo 'Usage: scripts/ci {metadata|install|check|integration|production|production-all|package|package-all|installer|publish|publish-all|release|mirror|docs}' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/ci {metadata|scope|install|check|browser|integration|production|package|installer|publish|release|mirror|docs}' >&2; exit 2 ;;
 esac

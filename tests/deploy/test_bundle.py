@@ -29,7 +29,7 @@ class Bundle(unittest.TestCase):
             (root / "deploy").mkdir()
             (root / "bin").mkdir()
             shutil.copy2(source / "scripts/ci", root / "scripts/ci")
-            for name in ("bod.py", "compose.yml", "Caddyfile"):
+            for name in ("bod.py", "compose.yml", "Caddyfile", "VERSION"):
                 shutil.copy2(source / "deploy" / name, root / "deploy" / name)
             (root / "deploy/config.env").write_text("POSTGRES_PASSWORD=school-secret")
             docker = root / "bin/docker"

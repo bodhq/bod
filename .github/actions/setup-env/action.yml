@@ -1,5 +1,9 @@
 name: Setup environment
 description: Install Node.js, pnpm, Python and locked dependencies.
+inputs:
+  python:
+    description: Install Python and API dependencies
+    default: "true"
 runs:
   using: composite
   steps:
@@ -9,9 +13,12 @@ runs:
         node-version-file: .nvmrc
         cache: pnpm
     - uses: astral-sh/setup-uv@v5
+      if: inputs.python == 'true'
       with:
         version: "0.11.0"
         python-version: "3.12"
         enable-cache: true
     - run: scripts/ci install
       shell: bash
+      env:
+        BOD_PYTHON: ${{ inputs.python }}
