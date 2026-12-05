@@ -1,7 +1,7 @@
 """Optional profile data stays compatible with clients that omit gender."""
 
 import pytest
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 

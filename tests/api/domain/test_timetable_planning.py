@@ -8,7 +8,7 @@ from sqlmodel import Session, select
 
 from server.core.audit.models import AuditEvent
 from server.core.domain.planning_migration import migrate_planning
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 
 from .test_er_workflows import post, publish, setup_plan
 from .test_timetable_audit import parallel_plan

@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 from server.core.access.models import RolePermission
 from server.core.domain.migration import migrate_rooms_permission
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 from server.core.users.models import User
 from server.main import app
 from server.modules.timetable import models, schemas

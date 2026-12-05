@@ -29,7 +29,7 @@ from server.core.access.services import AccessService
 from server.core.auth.dependencies import get_login_attempt_limiter
 from server.core.auth.models import AuthSession
 from server.core.config import settings
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 from server.core.security import (
     DUMMY_PASSWORD_HASH,
     get_password_hash,

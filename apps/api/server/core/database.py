@@ -21,7 +21,7 @@ engine = create_engine(settings.database_url, echo=False, hide_parameters=True)
 
 def init_db() -> None:
     """Inicializuje databázi a bezpečně převede starší auth schéma."""
-    from server.core.module_migrations import migrate
+    from server.core.migrations import migrate
 
     migrate(engine)
 
