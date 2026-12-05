@@ -24,9 +24,9 @@
     "deploy:check": "uv run ruff check deploy tests/deploy scripts/modules.py packages/modules && uv run ruff format --check deploy tests/deploy scripts/modules.py packages/modules && uv run python -m unittest discover -s tests/deploy -v"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.3",
+    "@biomejs/biome": "^2.6.9",
     "@hey-api/openapi-ts": "^0.99.0",
-    "turbo": "^2.10.7"
+    "turbo": "^2.11.13"
   },
   "pnpm": {
     "overrides": {
