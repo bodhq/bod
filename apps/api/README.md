@@ -46,6 +46,23 @@ opakované migrace starého schématu na izolovaném PostgreSQL.
 
 FastAPI služba pro školní informační systém bod. Python balíček se jmenuje `server`.
 
+## Modulární instalace
+
+Společný manifest `packages/modules/manifest.json` určuje závislosti a vlastnictví
+tabulek. Produkční obrazy vznikají s `BOD_MODULES`; samotné jádro, škola,
+učebny, rozvrh a úplná sestava mají vlastní obrazy. Hodnota se zpracuje při
+sestavení, nikoli změnou prostředí běžícího kontejneru. Nevybrané moduly se
+neimportují a jejich endpointy ani tabulky na dílčí instalaci nevzniknou.
+`GET /api/v1/system/modules` vrací seznam skutečně instalovaných agend.
+
+Přidání modulu používá transakční migrace s evidencí revizí v `bod_modules`.
+Původní úplné instalace se jednorázově převedou na stejný základ;
+`schema_migrations` zůstává historií tohoto převodu. Nové změny mají jedinou
+migrační cestu přes revize vlastníka. Přesná pravidla jsou v
+[architektuře](../../docs/architecture.md#databáze-a-aktualizace).
+Rozvrh nepotřebuje třídnici; rodičovský výběr je dostupný pod
+`GET /api/v1/school/my-children` s vlastním rozsahem přihlášeného rodiče.
+
 ## ER model a rozdělení backendu
 
 Zdrojový ER návrh je uložený v `schema/bod.dbml`. Backend používá společné
@@ -188,8 +205,9 @@ se neupravuje; nejprve se naklonuje do nového návrhu.
 
 ## Migrace
 
-Startup spouští transakční migraci `20261102_05_school_er_model` přes existující
-`schema_migrations`. Zachovává účty, relace, audit a původní rozvrhová data.
+Startup spouští společný migrační postup v `core/migrations.py`. Staré
+databáze nejprve projdou historickým převodem; další revize se evidují
+v `bod_modules`. Účty, relace, audit a původní rozvrhová data se zachovávají.
 PostgreSQL navíc vynucuje intervalové EXCLUDE constraints a ochranu zmrazených
 závislostí pomocí triggerů. První instalace vyžaduje možnost vytvořit rozšíření
 `btree_gist`, případně jeho předchozí instalaci správcem databáze do `public`.

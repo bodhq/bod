@@ -1,18 +1,36 @@
 # Dokumentace
 
-První spuštění: [Lokální vývoj](development.md).
+Začni [lokálním vývojem](development.md), nebo si vyber oblast podle práce.
 
-| Potřebuješ | Dokument |
+## Produkt a zkušenost
+
+| Dokument | K čemu slouží |
 | --- | --- |
-| Pochopit strukturu a závislosti | [Architektura](architecture.md) |
-| Spustit projekt a založit správce | [Lokální vývoj](development.md) |
-| Pracovat s API a doménovým modelem | [Backend a API](../apps/api/README.md) |
-| Upravit vzhled nebo komponenty | [Vizuální identita a UI](design-system.md) |
-| Posoudit úplnost produktu a další práci | [Produktový audit](product-review.md) |
-| Ověřit změnu | [Testování](testing.md) |
-| Nasadit aplikaci, zálohovat nebo obnovit data | [Nasazení](deployment.md) |
-| Připravit větev, PR nebo dokumentaci | [Spolupráce](../CONTRIBUTING.md) |
+| [Design system](design-system.md) | Závazná pravidla UI, tokeny, hierarchie stránek, komponenty a přístupnost |
+| [Směr produktu](roadmap.md) | Priority, hranice modulů a cesta k plnohodnotnému školnímu systému |
 
-Projektové podklady: [maturitní dokumentace v LaTeXu](project/thesis/), [zadání](project/assignments/) a
-[sprint reviews](project/sprint-reviews/README.md).
+## Vývoj a architektura
+
+| Dokument | K čemu slouží |
+| --- | --- |
+| [Lokální vývoj](development.md) | První spuštění webu, API, databáze a vývoj API klienta |
+| [Architektura](architecture.md) | Hranice aplikace, moduly, data a technická rozhodnutí |
+| [Testování](testing.md) | Kontrolní příkazy a jejich rozsah |
+| [CI a vydávání](ci.md) | Pipelines GitHub/GitLab, artefakty a proces vydání |
+| [Backend a API](../apps/api/README.md) | API server, databáze a migrace |
+| [Spolupráce](../CONTRIBUTING.md) | Větve, změny, PR a pravidla dokumentace |
+
+## Provoz
+
+| Dokument | K čemu slouží |
+| --- | --- |
+| [Nasazení](deployment.md) | Instalace, aktualizace, zálohování a obnova |
+
+## Projektové podklady
+
+- [Maturitní dokumentace v LaTeXu](project/thesis/)
+- [Zadání](project/assignments/)
+- [Sprint reviews](project/sprint-reviews/README.md)
+
+Názvy a umístění těchto dokumentů udržuj stabilní kvůli existujícím odkazům.
 Pravidla psaní jsou v [CONTRIBUTING](../CONTRIBUTING.md#dokumentace).

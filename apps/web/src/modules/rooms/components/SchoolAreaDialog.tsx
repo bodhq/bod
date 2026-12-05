@@ -246,7 +246,7 @@ export function SchoolAreaDialog({
               ? `Škola / ${name.trim() || "Nová budova"}`
               : target.kind === "link"
                 ? "Výjimka mezi dvěma budovami"
-                : "Celá škola · výchozí pravidlo"}
+                : "Celá škola, výchozí pravidlo"}
         </p>
         <div className="school-rule-example" aria-hidden="true">
           <span>

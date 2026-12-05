@@ -1,24 +1,21 @@
 "use client";
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
 
-import { useAuthStore } from "@/core/auth/store";
-import { useMediaQuery } from "@/core/hooks/useMediaQuery";
+import { RecordDialog } from "@/core/records/components/RecordDialog";
+import { ResourceManager } from "@/core/records/components/ResourceManager";
+import { DateBadge } from "@/core/time/DateBadge";
 import { Button } from "@/core/ui/actions/Button";
-import { Badge } from "@/core/ui/feedback/Badge";
+import { Badge, BadgeGroup } from "@/core/ui/feedback/Badge";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { SaveStatus } from "@/core/ui/feedback/SaveStatus";
 import { Textarea } from "@/core/ui/forms/Textarea";
-import { Panel } from "@/core/ui/layout/Panel";
+import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { ResourceManager } from "@/modules/shared/records/components/ResourceManager";
 
-import { deleteEmptyLesson, updateLesson } from "../api";
+import { updateLesson } from "../api";
 import { useLessonPage } from "../hooks/useLessonPage";
 import { AttendanceRoster } from "./AttendanceRoster";
 
@@ -57,6 +54,7 @@ export function LessonPage({
     writable,
     dirty,
     save,
+    discard,
     prepareAttendance,
     busy,
     starts,
@@ -73,13 +71,6 @@ export function LessonPage({
     attendance,
   } = useLessonPage({ entry, lesson, onDirtyChange });
   const confirm = useConfirm();
-  const discard = useMutation({
-    onMutate: () => useAuthStore.getState().sessionVersion,
-    mutationFn: deleteEmptyLesson,
-    onSuccess: async (_data, _id, version) => {
-      if (version === useAuthStore.getState().sessionVersion) await refresh();
-    },
-  });
   const canDiscard =
     own &&
     writable &&
@@ -89,8 +80,6 @@ export function LessonPage({
     attendanceQuery.isSuccess &&
     participants.every((person) => !person.attendance) &&
     !dirty;
-  const mobile = useMediaQuery("(max-width: 767px)");
-  const [topicOpen, setTopicOpen] = useState(false);
   const roster =
     showAttendance &&
     current &&
@@ -100,41 +89,34 @@ export function LessonPage({
       <ErrorState
         title="Seznam žáků se nepodařilo načíst"
         error={attendanceQuery.error}
-        action={
-          <Button variant="outline" onClick={() => attendanceQuery.refetch()}>
-            Zkusit znovu
-          </Button>
-        }
+        onRetry={() => attendanceQuery.refetch()}
       />
     ) : participants.length ? (
       <AttendanceRoster
         participants={participants}
         records={attendance.records}
         onChange={attendance.change}
-        disabled={busy || !attendanceWritable || (writable && !open)}
+        disabled={busy}
+        readOnly={!attendanceWritable || (writable && !open)}
+        maxMinutes={(Date.parse(ends) - Date.parse(starts)) / 60000}
       />
     ) : (
       <p className="attendance-hint">Tato hodina nemá žádné účastníky.</p>
     ));
   return (
-    <Panel padded={false} as="article" className="lesson-sheet">
+    <Panel as="article" className="lesson-sheet">
       <div className="min-w-0">
         <div className="lesson-sheet-content">
-          <div className="lesson-heading flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-sm text-(--color-muted-foreground)">
-                <span className="font-medium tabular-nums text-(--color-foreground)">
-                  {hour(starts)}–{hour(ends)}
-                </span>{" "}
-                · {names.teaching_groups?.[group] ?? "Skupina žáků"}
-                {room ? ` · ${names.rooms?.[room] ?? "Učebna"}` : ""}
-              </p>
-              <h4 className="mt-1 text-xl font-semibold">
-                {names.subjects?.[subject] ?? "Výuka podle rozvrhu"}
-              </h4>
-            </div>
+          <PanelHeader level="h3" title={names.subjects?.[subject] ?? "Výuka podle rozvrhu"} />
+          <BadgeGroup className="mt-3">
+            <Badge kind="time">
+              {hour(starts)}–{hour(ends)}
+            </Badge>
+            <Badge kind="group">{names.teaching_groups?.[group] ?? "Skupina žáků"}</Badge>
+            {room && <Badge kind="room">{names.rooms?.[room] ?? "Učebna"}</Badge>}
             <Badge tone={current?.status === "signed" ? "success" : "neutral"}>{status}</Badge>
-          </div>
+            {current?.signed_at && <DateBadge value={current.signed_at} label="Podepsáno" />}
+          </BadgeGroup>
           {prepareAttendance.isError && <ErrorState error={prepareAttendance.error} />}
           {writable && open ? (
             <form
@@ -144,27 +126,16 @@ export function LessonPage({
                 save.mutate(false);
               }}
             >
-              <details
-                className="lesson-topic"
-                open={!mobile || topicOpen}
-                onToggle={(event) => {
-                  if (mobile) setTopicOpen(event.currentTarget.open);
-                }}
-              >
-                <summary>
-                  Probraná látka <span>{topic.trim() ? "Zobrazit / upravit" : "Doplnit téma"}</span>
-                </summary>
-                <Textarea
-                  label="Probraná látka"
-                  rows={2}
-                  placeholder="Co jste dnes se třídou probrali?"
-                  value={topic}
-                  onChange={(event) => setTopic(event.target.value)}
-                  required={false}
-                  maxLength={10000}
-                  disabled={busy}
-                />
-              </details>
+              <Textarea
+                label="Probraná látka"
+                rows={3}
+                placeholder="Co jste dnes se třídou probrali?"
+                value={topic}
+                onChange={(event) => setTopic(event.target.value)}
+                required={false}
+                maxLength={10000}
+                disabled={busy}
+              />
               <details
                 className="lesson-note"
                 open={noteOpen}
@@ -197,7 +168,7 @@ export function LessonPage({
                 />
               )}
               {save.isError && <ErrorState error={save.error} />}
-              <div className="lesson-save-bar">
+              <div className="form-actions lesson-save-bar">
                 <SaveStatus
                   pending={busy}
                   dirty={dirty}
@@ -252,14 +223,6 @@ export function LessonPage({
                   </Button>
                 )}
               </div>
-              {current?.signed_at && (
-                <p className="text-xs text-(--color-muted-foreground)">
-                  Podepsáno{" "}
-                  {new Date(current.signed_at).toLocaleString("cs-CZ", {
-                    timeZone: "Europe/Prague",
-                  })}
-                </p>
-              )}
               {attendanceWritable && !writable ? (
                 <form
                   onSubmit={(event) => {
@@ -269,7 +232,7 @@ export function LessonPage({
                 >
                   {roster}
                   {save.isError && <ErrorState error={save.error} />}
-                  <div className="lesson-save-bar">
+                  <div className="form-actions lesson-save-bar">
                     <SaveStatus
                       pending={busy}
                       dirty={dirty}

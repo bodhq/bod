@@ -30,53 +30,42 @@
 bod je modulární školní informační systém ve vývoji. Vzniká jako dlouhodobý
 maturitní projekt. Zaměřujeme se na rozvrh, učebny, skupiny a třídnici.
 
-## Spuštění
+## Instalace pro školu
 
-Potřebuješ Node.js, pnpm, Python, uv a Docker. Verze a nastavení prostředí
-jsou ve [vývojovém návodu](docs/development.md).
+Na Linux serveru s Dockerem a Compose, po zveřejnění prvního vydání:
 
 ```sh
-pnpm install --frozen-lockfile
-uv sync --all-packages --all-groups --frozen
-cp -n .env.example .env
-pnpm db:dev
-pnpm gen:api
-pnpm dev
+curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
+~/.local/bin/bod install
 ```
 
-Web: `http://localhost:3000`. API: `http://localhost:8000`.
-[Vytvoření prvního správce](docs/development.md#první-správce).
+Průvodce se zeptá na doménu a moduly. Python, uv ani Node.js správce školy
+nepotřebuje. Aktualizace je `bod update`, přidání agendy `bod modules add classbook`.
+Požadavky, zálohy a offline provoz popisuje [nasazení](docs/deployment.md).
+
+## Vývoj
+
+Lokální prostředí, závislosti a vytvoření prvního správce popisuje
+[vývojový návod](docs/development.md).
 
 ## Architektura
 
 Monorepo odděluje web, API a sdílený kontrakt. `core` obsahuje společné UI
-a infrastrukturu. `modules` skládají konkrétní agendy a obrazovky.
+a infrastrukturu. `modules` obsahují rozšiřitelné školní agendy;
+`application` je zapojuje a skládá jejich společný přehled.
 TypeScript klient vzniká z OpenAPI; typy API se ručně nepřepisují.
 
 [Struktura projektu a pravidla závislostí](docs/architecture.md).
 
-## Tým
-
-| Oblast | Autor | Technologie |
-| --- | --- | --- |
-| Frontend a UI | Eliáš Jan Procházka — @prochazkaelias23 | Next.js, React, TypeScript, Tailwind CSS |
-| Backend a databáze | Filip Nagy — @nagyfilip23 | FastAPI, Python, SQLModel, PostgreSQL, Redis |
-| Infrastruktura a CI | Eliáš Jan Procházka | Docker, Caddy, Ubuntu Server, GitHub Actions |
-
-Analýza a architektura jsou společné.
-Vedoucí: @haut. Oponent: @svitek1. Konzultant: @olsavska.
-
 ## Dokumentace
 
-- [Vývoj](docs/development.md) a [testování](docs/testing.md).
+- [Vývoj](docs/development.md), [testování](docs/testing.md) a [CI/vydávání](docs/ci.md).
 - [Instalace na školní server](docs/deployment.md), aktualizace a zálohy.
-- [Vizuální identita a UI](docs/design-system.md).
-- [Pravidla spolupráce](CONTRIBUTING.md) a [sprint reviews](docs/project/sprint-reviews/README.md).
+- [Design system](docs/design-system.md) a [směr produktu](docs/roadmap.md).
+- [Pravidla spolupráce a přispívání](CONTRIBUTING.md).
 
-Školní instalace používá hotové obrazy. Požadavky a správu instalace
-popisuje [nasazení](docs/deployment.md#příprava).
+## Autoři
 
-| Maturitní zadání | PDF | DOCX |
-| --- | --- | --- |
-| Eliáš Jan Procházka | [PDF](docs/project/assignments/prochazkaelias23-zadani.pdf) | [DOCX](docs/project/assignments/prochazkaelias23-zadani.docx) |
-| Filip Nagy | [PDF](docs/project/assignments/nagyfilip23-zadani.pdf) | [DOCX](docs/project/assignments/nagyfilip23-zadani.docx) |
+Frontend a infrastruktura: [Eliáš Jan Procházka](https://github.com/prochazkaelias23).
+Backend: [Filip Nagy](https://github.com/nagyfilip23). Analýza a architektura jsou společné.
+Školní podklady jsou oddělené v [docs/project](docs/project/).

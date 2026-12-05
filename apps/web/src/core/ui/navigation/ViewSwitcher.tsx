@@ -2,7 +2,9 @@
 
 import type { LucideIcon } from "lucide-react";
 
-import { ResponsiveNavigation } from "./ResponsiveNavigation";
+import { useContext } from "react";
+
+import { NavigationIconsOnly, ResponsiveNavigation } from "./ResponsiveNavigation";
 
 export interface ViewOption {
   id: string;
@@ -21,20 +23,24 @@ export function ViewSwitcher({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const compactPreference = useContext(NavigationIconsOnly);
+  const iconsOnly = compactPreference && items.every((item) => item.icon);
   return (
-    <ResponsiveNavigation
-      label={label}
-      value={value}
-      options={items.map((item) => ({ value: item.id, label: item.title }))}
-      onChange={onChange}
-    >
-      <nav aria-label={label} className="nav-list" data-orientation="horizontal">
+    <ResponsiveNavigation>
+      <nav
+        aria-label={label}
+        className="nav-list"
+        data-orientation="horizontal"
+        data-icons-only={iconsOnly || undefined}
+      >
         {items.map(({ id, title, icon: Icon }) => (
           <button
             type="button"
             key={id}
             className="nav-link"
             aria-pressed={value === id}
+            aria-label={iconsOnly ? title : undefined}
+            title={iconsOnly ? title : undefined}
             onClick={() => onChange(id)}
           >
             {Icon && <Icon className="size-[18px] shrink-0" aria-hidden="true" />}

@@ -1,13 +1,13 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 import type { options } from "../preference-options";
 
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { request, resourcePath } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
+import { request, resourcePath } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { useWorkspaceRefresh } from "@/core/records/hooks";
 
 export function usePriorityEditor({
   option,

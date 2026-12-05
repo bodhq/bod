@@ -404,7 +404,7 @@ def test_custom_role_school_scope_does_not_combine_permissions(api, student, cli
 @pytest.mark.postgres
 def test_migration_bounds_existing_annual_intervals(api, teacher, student, engine):
     from sqlalchemy import text
-    from server.core.migrations import migrate
+    from server.core.legacy_migrations import migrate
 
     data = setup_plan(api, teacher, student)
     publish(api, data)

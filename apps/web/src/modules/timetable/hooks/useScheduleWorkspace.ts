@@ -5,23 +5,24 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useAuthUser } from "@/core/auth/store";
-import { useChildren } from "@/modules/classbook/hooks/useChildren";
-import { classbookQueries } from "@/modules/classbook/queries";
-import { addDays, monday, today } from "@/modules/shared/records/format";
-import { usePermissions, useWorkspaceRefresh } from "@/modules/shared/records/hooks";
+import { useQueryValue } from "@/core/hooks/useQueryValue";
+import { workspaceKey } from "@/core/records/api";
+import { usePermissions, useWorkspaceRefresh } from "@/core/records/hooks";
+import { addDays, isSchoolDate, monday, today } from "@/core/time/school";
+import { useChildren } from "@/modules/school/hooks/useChildren";
 
+import { getScheduleBellSchedule } from "../api";
 import { timetableQueries } from "../queries";
 
 export function useScheduleWorkspace() {
   const user = useAuthUser();
   const can = usePermissions();
   const refresh = useWorkspaceRefresh();
-  const [start, setStart] = useState(() => monday(today()));
-  const [student, setStudent] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : (new URLSearchParams(window.location.search).get("student") ?? ""),
-  );
+  const [requestedDay, setDay] = useQueryValue("den");
+  const day = isSchoolDate(requestedDay) ? requestedDay : today();
+  const start = monday(day);
+  const setStart = (value: string) => setDay(monday(value));
+  const [student, setStudent] = useQueryValue("student");
   const { parent, children } = useChildren();
   const [recording, setRecording] = useState<ScheduleLesson | null>(null);
   const end = addDays(start, 7);
@@ -29,15 +30,18 @@ export function useScheduleWorkspace() {
     ...timetableQueries.week(start, end, student),
     enabled: can("timetable.read"),
   });
-  const lessons = useQuery({
-    ...classbookQueries.lessons(),
-    enabled: can("classbook.read") && can("classbook.write"),
+  const bellSchedule = useQuery({
+    queryKey: [...workspaceKey, "schedule-bell-schedule", start, end],
+    queryFn: ({ signal }) => getScheduleBellSchedule(start, end, signal),
+    enabled: can("timetable.read"),
   });
   return {
     user,
     can,
     refresh,
     start,
+    day,
+    setDay,
     setStart,
     setStudent,
     student,
@@ -47,6 +51,6 @@ export function useScheduleWorkspace() {
     setRecording,
     end,
     query,
-    lessons,
+    bellSchedule,
   };
 }

@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "modules": {
+    "school": {
+      "title": "Evidence školy",
+      "requires": [],
+      "routers": [
+        "actions",
+        "router"
+      ],
+      "tables": [
+        "school_years",
+        "study_fields",
+        "specializations",
+        "classes",
+        "class_enrollments",
+        "parent_students",
+        "subjects",
+        "group_divisions",
+        "teaching_groups",
+        "teaching_group_memberships",
+        "group_specialization_rules",
+        "group_study_field_rules"
+      ]
+    },
+    "rooms": {
+      "title": "Učebny",
+      "requires": [
+        "school"
+      ],
+      "routers": [
+        "router"
+      ],
+      "tables": [
+        "room_types",
+        "buildings",
+        "building_floors",
+        "rooms",
+        "group_home_rooms",
+        "room_distance_models",
+        "room_connections",
+        "room_unavailability"
+      ]
+    },
+    "timetable": {
+      "title": "Rozvrh",
+      "requires": [
+        "school",
+        "rooms"
+      ],
+      "routers": [
+        "management",
+        "actions",
+        "router"
+      ],
+      "tables": [
+        "teaching_plans",
+        "teaching_assignments",
+        "teaching_cycle_weeks",
+        "teaching_cycle_steps",
+        "teaching_plan_calendar_weeks",
+        "teaching_plan_calendar_days",
+        "teaching_assignment_weeks",
+        "teaching_blocks",
+        "teaching_block_members",
+        "teacher_unavailability",
+        "time_grids",
+        "time_slots",
+        "timetable_versions",
+        "timetable_entries",
+        "timetable_preferences",
+        "lesson_occurrences",
+        "lesson_changes"
+      ]
+    },
+    "classbook": {
+      "title": "Třídnice",
+      "requires": [
+        "school",
+        "rooms",
+        "timetable"
+      ],
+      "routers": [
+        "actions",
+        "router"
+      ],
+      "tables": [
+        "classbook_entries",
+        "classbook_participants",
+        "attendance_records",
+        "absence_excuse_requests",
+        "absence_excuse_items"
+      ]
+    }
+  },
+  "profiles": {
+    "core": [],
+    "school": [
+      "school"
+    ],
+    "rooms": [
+      "school",
+      "rooms"
+    ],
+    "timetable": [
+      "school",
+      "rooms",
+      "timetable"
+    ],
+    "full": [
+      "school",
+      "rooms",
+      "timetable",
+      "classbook"
+    ]
+  }
+}

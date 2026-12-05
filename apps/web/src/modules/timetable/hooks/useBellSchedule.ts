@@ -1,14 +1,14 @@
 "use client";
-
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { request } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { useWorkspaceRefresh } from "@/core/records/hooks";
+import { recordQueries } from "@/core/records/queries";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { listAllRows, request, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
 
 import { buildBellDay, clockMinutes, clockTime } from "../bell-schedule";
 
@@ -18,8 +18,8 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
   const refresh = useWorkspaceRefresh(),
     confirm = useConfirm(),
     client = useQueryClient();
-  const key = [...workspaceKey, "bell-schedule-slots"];
-  const query = useQuery({ queryKey: key, queryFn: ({ signal }) => listAllRows(resource, signal) });
+  const key = recordQueries.all(resource).queryKey;
+  const query = useQuery(recordQueries.all(resource));
   const slots = (query.data ?? [])
     .filter((row) => row.time_grid_id === grid.id)
     .sort((a, b) => Number(a.position) - Number(b.position));

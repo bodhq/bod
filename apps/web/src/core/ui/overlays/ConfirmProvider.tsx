@@ -41,6 +41,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         title={request?.title ?? "Potvrzení"}
         description={request?.description}
         busy={busy}
+        size="compact"
       >
         {error && <ErrorState className="mt-4" message={error} />}
         <div className="mt-6 flex flex-wrap justify-end gap-3">

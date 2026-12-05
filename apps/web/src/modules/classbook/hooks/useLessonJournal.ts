@@ -1,30 +1,29 @@
 "use client";
-
 import type { ClassbookEntriesRead } from "@bod/api-client/types.gen";
 
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuthUser } from "@/core/auth/store";
+import { useQueryValue } from "@/core/hooks/useQueryValue";
+import { listAllRows, workspaceKey } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { usePermissions, useReferenceNames, useWorkspaceRefresh } from "@/core/records/hooks";
+import { addDays, isSchoolDate, monday, timeLabel as time, today } from "@/core/time/school";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { listAllRows, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { addDays, monday, today } from "@/modules/shared/records/format";
-import {
-  usePermissions,
-  useReferenceNames,
-  useWorkspaceRefresh,
-} from "@/modules/shared/records/hooks";
 import { scheduleNames } from "@/modules/timetable/names";
 import { timetableQueries } from "@/modules/timetable/queries";
 
-import { buildJournalDay, chooseJournalPage } from "../journal";
+import {
+  buildJournalDay,
+  chooseJournalPage,
+  journalIdentity,
+  matchesJournalSelection,
+} from "../journal";
 import { classbookQueries } from "../queries";
 
 export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
-  const params = useSearchParams();
-  const [selected, setSelected] = useState(params.get("hodina") ?? "");
+  const [selected, setSelected] = useQueryValue("hodina");
   const confirm = useConfirm();
   const [drafts, setDrafts] = useState<Record<string, boolean>>({});
   const dirty = Object.values(drafts).some(Boolean);
@@ -52,16 +51,11 @@ export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boo
   const user = useAuthUser();
   const can = usePermissions();
   const refresh = useWorkspaceRefresh();
-  const { getResource, workflows } = useRecordCatalog();
+  const { getResource } = useRecordCatalog();
   const references = useReferenceNames(["subjects", "teaching_groups", "rooms", "users"]);
-  const [day, setDay] = useState(() => {
-    const requested = params.get("den");
-    return requested &&
-      /^\d{4}-\d{2}-\d{2}$/.test(requested) &&
-      Number.isFinite(Date.parse(`${requested}T12:00:00Z`))
-      ? requested
-      : today();
-  });
+  const [requestedDay, selectDay] = useQueryValue("den");
+  const day = isSchoolDate(requestedDay) ? requestedDay : today();
+  const setDay = (value: string) => selectDay(value, { hodina: "" });
   const [group, setGroup] = useState("");
   const [extra, setExtra] = useState(false);
   const managed = useQuery({
@@ -72,7 +66,7 @@ export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boo
   });
   const own = useQuery({
     ...classbookQueries.lessons(),
-    enabled: !can("classbook.manage") && can("classbook.read"),
+    enabled: !can("classbook.manage") && (can("classbook.read") || can("attendance.mark")),
   });
   const week = monday(day);
   const schedule = useQuery({
@@ -91,13 +85,16 @@ export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boo
   ];
   const { pages, completed } = buildJournalDay(entries, planned, day, group);
   const chosen = chooseJournalPage(pages, selected);
-  const time = (value: string) =>
-    new Date(value).toLocaleTimeString("cs-CZ", {
-      timeZone: "Europe/Prague",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  const attendanceWorkflow = workflows.find((item) => item.id === "attendance");
+  useEffect(() => {
+    if (
+      chosen &&
+      !matchesJournalSelection(chosen, selected) &&
+      entriesQuery.isSuccess &&
+      (!can("timetable.read") || schedule.isSuccess)
+    ) {
+      setSelected(journalIdentity(chosen), {}, { replace: true });
+    }
+  }, [selected, chosen, entriesQuery.isSuccess, schedule.isSuccess, can, setSelected]);
   return {
     setSelected,
     reportDirty,
@@ -120,6 +117,5 @@ export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boo
     completed,
     chosen,
     time,
-    attendanceWorkflow,
   };
 }

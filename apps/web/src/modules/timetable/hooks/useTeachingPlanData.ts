@@ -1,9 +1,8 @@
 "use client";
-
 import { useQueries } from "@tanstack/react-query";
 
-import { listAllRows, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { recordQueries } from "@/core/records/queries";
 
 /** Preparing workloads also works before the plan has a timetable variant. */
 export function useTeachingPlanData(planId: string) {
@@ -11,13 +10,10 @@ export function useTeachingPlanData(planId: string) {
   const ids = ["teaching_assignments", "teaching_cycle_weeks", "teaching_assignment_weeks"];
   const queries = useQueries({
     queries: ids.map((id) => ({
-      queryKey: [...workspaceKey, "teaching-plan", planId, id],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        listAllRows(
-          getResource(id),
-          signal,
-          id === "teaching_assignment_weeks" ? {} : { teaching_plan_id: planId },
-        ),
+      ...recordQueries.all(
+        getResource(id),
+        id === "teaching_assignment_weeks" ? {} : { teaching_plan_id: planId },
+      ),
       enabled: !!planId,
     })),
   });

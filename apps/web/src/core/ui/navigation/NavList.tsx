@@ -4,11 +4,12 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useContext } from "react";
 
 import { cn } from "@/core/utils";
 
-import { ResponsiveNavigation } from "./ResponsiveNavigation";
+import { NavigationIconsOnly, ResponsiveNavigation } from "./ResponsiveNavigation";
 
 export interface NavItem {
   title: string;
@@ -32,33 +33,16 @@ export function NavList({
   orientation?: "vertical" | "horizontal";
 }) {
   const pathname = usePathname();
-  const router = useRouter();
+  const compactPreference = useContext(NavigationIconsOnly);
+  const iconsOnly = orientation === "horizontal" && compactPreference;
   const wrap = (content: ReactNode) =>
-    orientation === "horizontal" ? (
-      <ResponsiveNavigation
-        label={ariaLabel ?? "Agenda"}
-        options={items.map((item) => ({ value: item.href, label: item.title }))}
-        value={
-          items.find((item) => (item.isActive ? item.isActive(pathname) : pathname === item.href))
-            ?.href ??
-          items[0]?.href ??
-          ""
-        }
-        onChange={(href) => {
-          router.push(href);
-          onNavigate?.();
-        }}
-      >
-        {content}
-      </ResponsiveNavigation>
-    ) : (
-      content
-    );
+    orientation === "horizontal" ? <ResponsiveNavigation>{content}</ResponsiveNavigation> : content;
   return wrap(
     <nav
       aria-label={ariaLabel}
       className={cn("nav-list", className)}
       data-orientation={orientation}
+      data-icons-only={iconsOnly || undefined}
     >
       {items.map(({ title, href, icon: Icon, isActive }) => {
         const active = isActive
@@ -72,13 +56,16 @@ export function NavList({
             href={href}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            aria-label={isMinimized ? title : undefined}
-            title={isMinimized ? title : undefined}
+            aria-label={isMinimized || iconsOnly ? title : undefined}
+            title={isMinimized || iconsOnly ? title : undefined}
             data-collapsed={isMinimized}
             className="nav-link"
           >
             <Icon aria-hidden="true" />
-            <span className="nav-label min-w-0 truncate" aria-hidden={isMinimized || undefined}>
+            <span
+              className="nav-label min-w-0 truncate"
+              aria-hidden={isMinimized || iconsOnly || undefined}
+            >
               {title}
             </span>
           </Link>

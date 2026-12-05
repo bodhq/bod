@@ -1,1 +1,1 @@
-export { default } from "@/modules/overview/views/OverviewView";
+export { default } from "@/application/overview/views/OverviewView";

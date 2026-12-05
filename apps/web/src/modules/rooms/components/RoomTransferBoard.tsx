@@ -1,11 +1,11 @@
 "use client";
-
 import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { useTransferSetup } from "../hooks/useTransferSetup";
 
 import { Check, DoorOpen, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { searchText } from "@/core/search";
 import { Button } from "@/core/ui/actions/Button";
 import { Checkbox } from "@/core/ui/forms/Checkbox";
 import { Input } from "@/core/ui/forms/Input";
@@ -40,9 +40,7 @@ export function RoomTransferBoard({
   const changed = new Set(setup.edits.map(pairKey));
   const getCost = (id: string) => index.get(pairKey({ from_room_id: origin.id, to_room_id: id }));
   const candidates = rooms.filter(
-    (room) =>
-      room.id !== origin.id &&
-      roomOption(room).toLocaleLowerCase("cs").includes(search.toLocaleLowerCase("cs")),
+    (room) => room.id !== origin.id && searchText(roomOption(room)).includes(searchText(search)),
   );
   const visible = candidates.filter((room) => !onlyMissing || getCost(room.id) === undefined);
   const busy = setup.save.isPending || setup.save.submittedAt > 0;
@@ -68,7 +66,7 @@ export function RoomTransferBoard({
         >
           {setup.coverage.map(({ room, counts }) => (
             <option key={room.id} value={room.id}>
-              {roomOption(room)} · {counts.missing ? `chybí ${counts.missing}` : "vyplněno"}
+              {roomOption(room)}, {counts.missing ? `chybí ${counts.missing}` : "vyplněno"}
             </option>
           ))}
         </Select>
@@ -85,11 +83,11 @@ export function RoomTransferBoard({
       </div>
       <div className="transfer-board-toolbar">
         <p className="text-sm">
-          Z učebny <strong>{origin.code}</strong> ·{" "}
+          Z učebny <strong>{origin.code}</strong>:{" "}
           <strong>
             {selected.length ? `Vybráno ${selected.length}` : "Vyberte cíle a zařaďte je"}
           </strong>{" "}
-          <span className="transfer-drag-hint"> · karty lze také přetáhnout do skupiny.</span>
+          <span className="transfer-drag-hint">Karty lze také přetáhnout do skupiny.</span>
         </p>
         {selected.length > 0 && (
           <TransferCostField
@@ -248,9 +246,9 @@ export function RoomTransferBoard({
                       {room.name && room.name !== room.code && <span>{room.name}</span>}
                       <small>
                         {cost !== undefined && `Náročnost ${displayCost(cost)}`}
-                        {draft && " · upraveno"}
-                        {differentReverse && ` · Zpět: ${displayCost(reverse)}`}
-                        {room.is_active ? "" : " · mimo provoz"}
+                        {draft && ", upraveno"}
+                        {differentReverse && `, Zpět: ${displayCost(reverse)}`}
+                        {room.is_active ? "" : ", mimo provoz"}
                       </small>
                     </Button>
                   );

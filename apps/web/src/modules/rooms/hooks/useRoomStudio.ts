@@ -1,26 +1,23 @@
 "use client";
-
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { useQueryValue } from "@/core/hooks/useQueryValue";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { rowLabel } from "@/core/records/format";
+import { useWorkspaceRefresh } from "@/core/records/hooks";
+import { recordQueries } from "@/core/records/queries";
+import { searchText } from "@/core/search";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { listAllRows, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { rowLabel } from "@/modules/shared/records/format";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
 
 export function useRoomStudio() {
   const { getResource } = useRecordCatalog();
   const refresh = useWorkspaceRefresh();
   const confirm = useConfirm();
   const queries = useQueries({
-    queries: ["rooms", "room_types"].map((id) => ({
-      queryKey: [...workspaceKey, "room-studio", id],
-      queryFn: ({ signal }: { signal: AbortSignal }) => listAllRows(getResource(id), signal),
-    })),
+    queries: ["rooms", "room_types"].map((id) => recordQueries.all(getResource(id))),
   });
   const rooms = queries[0]?.data ?? [],
     types = queries[1]?.data ?? [];
@@ -49,9 +46,7 @@ export function useRoomStudio() {
     (row) =>
       (!type || row.room_type_code === type) &&
       Number(row.capacity) >= Number(capacity) &&
-      `${rowLabel(row)} ${row.code}`
-        .toLocaleLowerCase("cs")
-        .includes(search.toLocaleLowerCase("cs")),
+      searchText(`${rowLabel(row)} ${row.code}`).includes(searchText(search)),
   );
   return {
     getResource,

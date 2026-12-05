@@ -2,9 +2,9 @@
 
 import type { useCycleSequence } from "../hooks/useCycleSequence";
 
+import { RelatedRecords } from "@/core/records/components/RelatedRecords";
 import { Select } from "@/core/ui/forms/Select";
 import { Panel } from "@/core/ui/layout/Panel";
-import { RelatedRecords } from "@/modules/shared/records/components/RelatedRecords";
 
 type Model = Pick<
   ReturnType<typeof useCycleSequence>,

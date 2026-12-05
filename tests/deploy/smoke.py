@@ -5,6 +5,7 @@ import hashlib
 import http.cookiejar
 import importlib.util
 import json
+import os
 import re
 import secrets
 import shutil
@@ -35,6 +36,24 @@ def main(bundle=None):
         root = Path(temporary)
         for name in ("bod.py", "compose.yml", "Caddyfile"):
             shutil.copyfile((bundle or ROOT / "deploy") / name, root / name)
+        shutil.copyfile(
+            ROOT / "packages/modules/manifest.json", root / "module-manifest.json"
+        )
+        shutil.copyfile(
+            ROOT / "packages/modules/module_registry.py", root / "module_registry.py"
+        )
+        modules = (
+            json.loads((bundle / "modules.json").read_text())["modules"]
+            if bundle
+            else None
+        )
+        selected = (
+            ",".join(modules) or "none"
+            if modules is not None
+            else os.environ.get("BOD_MODULES", "all")
+        )
+        _, selected_modules = bod.module_selection(selected)
+        (root / "modules.json").write_text(json.dumps({"modules": selected_modules}))
         school = bod.School(root)
         prefix = "bod-ci-" + secrets.token_hex(6)
         port = free_port()
@@ -44,6 +63,7 @@ def main(bundle=None):
             school.config,
             {
                 "BOD_PROJECT": prefix,
+                "BOD_MODULES": selected,
                 "BOD_BIND": "127.0.0.1",
                 "BOD_HTTP_PORT": str(free_port()),
                 "BOD_HTTPS_PORT": str(port),

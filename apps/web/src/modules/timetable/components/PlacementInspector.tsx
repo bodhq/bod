@@ -2,11 +2,11 @@
 
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
+import { removeRow } from "@/core/records/api";
+import { rowLabel } from "@/core/records/format";
 import { Button } from "@/core/ui/actions/Button";
 import { Select } from "@/core/ui/forms/Select";
 import { Panel } from "@/core/ui/layout/Panel";
-import { removeRow } from "@/modules/shared/records/api";
-import { rowLabel } from "@/modules/shared/records/format";
 
 import { weekdays } from "../editor";
 import { placementIssues } from "../planning";
@@ -90,7 +90,7 @@ export function PlacementInspector({ model }: { model: Model }) {
       {inspected && inspectedAssignment ? (
         <>
           <p className="text-sm">
-            {weekdays[Number(inspected.day_of_week) - 1]} ·{" "}
+            {weekdays[Number(inspected.day_of_week) - 1]},{" "}
             {String(slots.find((row) => row.id === inspected.time_slot_id)?.position)}. hodina
           </p>
           <p className="text-sm text-(--color-muted-foreground)">
@@ -168,10 +168,8 @@ export function PlacementInspector({ model }: { model: Model }) {
                 .filter((row) => row.is_active !== false)
                 .map((row) => (
                   <option key={String(row.id)} value={String(row.id)}>
-                    {rowLabel(row)} · {String(row.capacity)} míst
-                    {row.room_type_code
-                      ? ` · ${name(row.room_type_code, "room_types", "Typ")}`
-                      : ""}
+                    {rowLabel(row)}, {String(row.capacity)} míst
+                    {row.room_type_code ? `, ${name(row.room_type_code, "room_types", "Typ")}` : ""}
                   </option>
                 ))}
             </Select>
@@ -187,8 +185,8 @@ export function PlacementInspector({ model }: { model: Model }) {
             onChange={(event) => setPreferredTime(event.target.value)}
           >
             <option value="">Bez preference času</option>
-            <option value="morning">Ráno · první 3 hodiny</option>
-            <option value="afternoon">Později · od 5. hodiny</option>
+            <option value="morning">Ráno, první 3 hodiny</option>
+            <option value="afternoon">Později, od 5. hodiny</option>
           </Select>
           <p className="text-xs text-(--color-muted-foreground)">
             Vodítko zvýrazní vhodné časy při ruční práci. Nejde o závazné omezení a platí pro

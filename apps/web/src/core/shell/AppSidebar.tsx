@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, PanelLeftClose, PanelLeftOpen, Settings, X } from "lucide-react";
+import { LogOut, Settings, X } from "lucide-react";
 import Link from "next/link";
 
 import { useAppearanceStore } from "@/core/appearance/preferences";
@@ -11,27 +11,26 @@ import { Button } from "@/core/ui/actions/Button";
 import { Logo } from "@/core/ui/brand/Logo";
 import { NavList } from "@/core/ui/navigation/NavList";
 
-import { NAV_ITEMS } from "./navigation";
+import { HOME_NAVIGATION, type NavigationItem, navigationTitle } from "./navigation";
 
 export function AppSidebar({
   mobile = false,
   onNavigate,
+  navigation = HOME_NAVIGATION,
 }: {
   mobile?: boolean;
   onNavigate?: () => void;
+  navigation?: readonly NavigationItem[];
 }) {
   const user = useAuthUser();
+  const personal = ["student", "parent"].includes(schoolRole(user) ?? "");
   const sidebarCollapsed = useAppearanceStore((state) => state.sidebarCollapsed);
-  const setSidebarCollapsed = useAppearanceStore((state) => state.setSidebarCollapsed);
   const collapsed = sidebarCollapsed && !mobile;
   const items = user?.must_change_password
     ? []
-    : NAV_ITEMS.filter(
-        (item) =>
-          !item.permissions.length ||
-          item.permissions.some((permission) => user?.permissions?.includes(permission)),
-      );
+    : navigation.map((item) => ({ ...item, title: navigationTitle(item, personal) }));
   const displayName = user?.display_name || user?.first_name || user?.username || "Můj účet";
+  const activeRole = roleLabel(schoolRole(user) ?? user?.active_role);
   return (
     <aside
       className={`app-sidebar${mobile ? " app-sidebar-mobile" : ""}`}
@@ -50,24 +49,11 @@ export function AppSidebar({
         >
           <Logo className="sidebar-mark" />
         </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={mobile ? onNavigate : () => setSidebarCollapsed(!sidebarCollapsed)}
-          aria-expanded={mobile ? undefined : !collapsed}
-          aria-label={
-            mobile ? "Zavřít navigaci" : collapsed ? "Rozbalit navigaci" : "Zúžit navigaci"
-          }
-        >
-          {mobile ? (
+        {mobile && (
+          <Button variant="ghost" size="icon" onClick={onNavigate} aria-label="Zavřít navigaci">
             <X size={17} />
-          ) : (
-            <span className="sidebar-toggle-icon" aria-hidden="true">
-              <PanelLeftClose className="sidebar-collapse-icon" size={17} />
-              <PanelLeftOpen className="sidebar-expand-icon" size={17} />
-            </span>
-          )}
-        </Button>
+          </Button>
+        )}
       </div>
       <NavList
         items={items}
@@ -85,18 +71,17 @@ export function AppSidebar({
         <div className="sidebar-user">
           <Link
             href="/app/settings/profile"
-            aria-label={`Můj profil: ${displayName}`}
+            aria-label={collapsed ? `Můj profil: ${displayName}, ${activeRole}` : undefined}
             onClick={onNavigate}
             className="sidebar-profile"
           >
+            {!collapsed && <span className="sr-only">Můj profil:</span>}
             <span className="sidebar-avatar" aria-hidden="true">
               {displayName.slice(0, 1).toLocaleUpperCase("cs")}
             </span>
             <span className="sidebar-identity" aria-hidden={collapsed || undefined}>
               <strong className="sidebar-name">{displayName}</strong>
-              <span className="sidebar-role">
-                {roleLabel(schoolRole(user) ?? user?.active_role)}
-              </span>
+              <span className="sidebar-role">{activeRole}</span>
             </span>
           </Link>
           <LogoutButton

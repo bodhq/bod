@@ -19,8 +19,9 @@ a pomlčkami, celkem nejvýše 50 znaků. Kontrola `scripts/ci metadata` připou
 | `test/` | Testy |
 | `infra/` | Infrastruktura a CI |
 
-Větev drž na nejvýše **dvou commitech**. Související opravy před review
-sluč do stávajících commitů. Větev `dependabot/…` spravuje automatizace.
+Commity rozděl podle ucelených změn a jejich závislostí. Opravy vzniklé při
+review sluč do příslušného commitu; odděluj API kontrakt, frontend, provoz
+a dokumentaci, pokud to pomůže kontrole. Větev `dependabot/…` spravuje automatizace.
 
 ## Pull Request
 
@@ -30,7 +31,8 @@ Povolené scopes v kontrole `scripts/ci metadata` jsou `api`, `web`, `e2e`, `dep
 `deps-dev`, `chore`, `docs` a `infra`.
 
 V popisu uveď řešený problém, výsledné chování a skutečně provedené ověření.
-Lokální kontroly a další CI joby popisuje [testování](docs/testing.md).
+Lokální kontroly popisuje [testování](docs/testing.md); pipelines a vydávání
+shrnuje [CI příručka](docs/ci.md).
 
 ## Závislosti
 
@@ -52,6 +54,8 @@ Verze a lockfiles měň ve stejném PR.
 - Každý údaj má jedno hlavní místo. README představuje projekt, návody řeší postupy.
 - HTML používej jen pro hlavičku README. Technické texty piš v Markdownu.
 - Rozlišuj dostupné funkce, plán a ověřený výsledek. Uváděj jen provedené kontroly.
+- Pracovní audity, screenshoty a poznámky ke konkrétním instalacím ukládej lokálně
+  do ignorované `.local-notes/`. Do `docs` patří trvalé návody a pravidla.
 
 Tón značky je přímočarý: „Nová generace školních systémů. Navrženo pro lepší
 školu. Od studentů, pro studenty. #myslimenabudoucnost“.

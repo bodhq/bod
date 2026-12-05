@@ -1,5 +1,4 @@
 "use client";
-
 import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { useTransferSetup } from "../hooks/useTransferSetup";
 import type { SchoolAreaTarget } from "./SchoolAreaDialog";
@@ -8,6 +7,7 @@ import { Building2, ChevronDown, Download, Ellipsis, Plus, Undo2, Upload } from 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { searchText } from "@/core/search";
 import { Button } from "@/core/ui/actions/Button";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { Checkbox } from "@/core/ui/forms/Checkbox";
@@ -56,9 +56,7 @@ export function SchoolPlanEditor({
   const locations = planLocations(plan);
   const unplaced = rooms.filter((room) => !locations.has(room.id));
   const matches = unplaced.filter((room) =>
-    `${room.code} ${room.name ?? ""}`
-      .toLocaleLowerCase("cs")
-      .includes(search.toLocaleLowerCase("cs")),
+    searchText(`${room.code} ${room.name ?? ""}`).includes(searchText(search)),
   );
   const pages = Math.max(1, Math.ceil(matches.length / 12));
   const currentPage = Math.min(page, pages - 1);
@@ -261,7 +259,7 @@ export function SchoolPlanEditor({
               aria-expanded={libraryOpen}
               onClick={() => setLibraryOpen(!libraryOpen)}
             >
-              {unplaced.length ? `Učebny k umístění · ${unplaced.length}` : "Najít učebnu"}{" "}
+              {unplaced.length ? `Učebny k umístění, ${unplaced.length}` : "Najít učebnu"}{" "}
               <ChevronDown size={16} />
             </Button>
             <div className="school-room-tray-content">
@@ -272,7 +270,7 @@ export function SchoolPlanEditor({
                     : "Všechny učebny jsou umístěné"}
                 </strong>
                 <span>
-                  Budovy: {plan.buildings.length} · patra:{" "}
+                  Budovy: {plan.buildings.length}, patra:{" "}
                   {plan.buildings.reduce((sum, item) => sum + item.floors.length, 0)}
                 </span>
               </div>
@@ -315,7 +313,7 @@ export function SchoolPlanEditor({
                       {plan.buildings.flatMap((building) =>
                         building.floors.map((floor) => (
                           <option key={floor.id} value={floor.id}>
-                            {building.name} · {floor.name}
+                            {building.name}, {floor.name}
                           </option>
                         )),
                       )}

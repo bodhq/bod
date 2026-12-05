@@ -14,4 +14,6 @@ def get_redis_client() -> Redis:
         settings.redis_url,
         decode_responses=True,
         health_check_interval=30,
+        socket_connect_timeout=1,
+        socket_timeout=2,
     )

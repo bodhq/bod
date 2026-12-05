@@ -36,7 +36,7 @@ uv run pytest
 uv run pytest tests/api/domain --no-cov
 ```
 
-API testy mají jednu kořenovou konfiguraci `pytest.ini` a společné místo:
+API testy mají jednu konfiguraci v kořenovém `pyproject.toml` a společné místo:
 
 | Složka | Obsah |
 | --- | --- |
@@ -74,7 +74,7 @@ Vitest načítá testy z `tests/web`; závislosti a aliasy řeší vůči `apps/
 aby fungoval i čistý checkout bez hoistovaných balíčků. Jednotkové testy
 mockují síť a nepotřebují běžící API. Ověřují také relace, změny rolí,
 cache mezi účty a [hranice frontendových vrstev](architecture.md#frontend).
-Produktové tokeny a použití značky popisuje [vizuální identita](design-system.md#tokeny-a-podklady).
+Produktové tokeny a použití značky popisuje [design system](design-system.md#tokeny).
 
 ## Prohlížeč
 
@@ -112,46 +112,9 @@ Existující testovací server lze předat přes `PLAYWRIGHT_BASE_URL`
 a `PLAYWRIGHT_SKIP_WEBSERVER=1`. `PLAYWRIGHT_IGNORE_HTTPS_ERRORS=1` patří
 pouze k lokálnímu testu s nedůvěryhodným certifikátem.
 
-### Audit naplněné školy
-
-```sh
-node tests/e2e/audit-school.cjs /cesta/access.json .local-notes/ux-audit/current
-```
-
-Použij izolovanou testovací školu. Soubor mimo Git obsahuje `origin`, `day`
-(den se zapsanou hodinou), `teacher` a `manager`, každý účet s `username` a
-`password`. Správce má oprávnění pro školu, učebny a rozvrh; učitel vlastní
-nepodepsanou hodinu se 30 účastníky včetně Adama Bartoše. Jde o konkrétní
-regresní scénář testovacích dat, nikoliv příkaz pro provozní školu.
-
-Skript ověřuje hlavní obrazovky, změny velikosti textu a šířky, ovládání rádia
-klávesnicí, ochranu rozepsaného profilu a fokus dialogu. Neukládá testovací
-změny do školy. Výsledkem jsou screenshoty, metriky a `report.json`; přístupové
-údaje se do výstupu nevypisují. Automatická pravidla nenahrazují testování
-se skutečnými uživateli. Závěry shrnuje [UX audit](ux-audit.md).
-
-### Mobilní pracovní postupy
-
-```sh
-node tests/e2e/mobile-workflows.cjs .local-notes/classbook-preview/access.json .local-notes/mobile-review-final/workflows
-```
-
-Použij pouze izolovanou lokální školu s `project` začínajícím `bod-preview-`
-a adresou na `127.0.0.1`. Fixture obsahuje `teacher`, `parent`, `manager`
-a volitelně `admin`. Učitel má rozpracovanou hodinu se 30 žáky; Adam Bartoš
-slouží ke kontrolní změně docházky. Skript kontroluje zavření menu, odhlášení
-na portrétu i naležato, šířky 320/390 px, dvojnásobné písmo, axe, dostupnost
-prvního žáka nad ukládacím panelem, obnovu po chybě a skutečné uložení i reload.
-Ukládá pouze do této fixture a ve `finally` obnoví původní hodnoty docházky.
-
-`accessible-workflows.test.tsx` simuluje původní HTTP kontrakt a ověřuje další
-stránky účtů a historie, hledání za první stránkou a bez diakritiky, oprávnění
-k dohledání autora, změněné hodnoty, detail rozhodnutí omluvenky, úpravu profilu,
-odstranění fotografie a potvrzené odstranění prázdného vlastního návrhu hodiny.
-
 ### Backendové přehledy ve frontendu
 
-Regresní sada `tests/web/timetable-overview.test.tsx` ověřuje názvy učitelských
+Regresní sada `tests/web/application/timetable-overview.test.tsx` ověřuje názvy učitelských
 hodin bez oprávnění správy školy, editor pouze s `timetable.edit`, serverové
 počty úvazků, zákaz úprav i opakování neúspěšného načtení přehledu. Při úpravě
 položky odděluje popisky místností od `expected_state`, aby přísný kontrakt
@@ -159,45 +122,14 @@ backendu přijal revizní stav. Příprava úvazků se testuje i bez existujíc�
 HTTP odpovědi v této sadě jsou simulované; skutečný zápis a následné načtení
 byly ověřené také v izolované preview škole.
 
-## Nasazení
+Pro ověření instalačního balíčku a produkčního obrazu viz [Nasazení](deployment.md#ověření-nasazení).
 
-```sh
-pnpm deploy:check
-scripts/ci production
-```
+## Uspořádání scénářů
 
-Unit testy v `tests/deploy` pokrývají souběh údržby, neúplné zálohy,
-nebezpečné archivy, obnovení služeb po chybě a zachování původních dat při
-neúspěšné obnově. Smoke test používá skutečný Docker a dočasná data:
-HTTPS, statické soubory, secure cookie, změnu hesla, SSR, aktualizaci, zálohu médií
-a obnovu do jiného projektu. Aktualizační test používá stejné obrazy; ověřuje
-mechanismus, nikoli migraci mezi dvěma skutečnými vydáními. Nejde o kapacitní test celé školy.
+`tests/web/core` ověřuje povinné jádro, `tests/web/modules` školní agendy
+a `tests/web/application` jejich zapojení. Vitest konfiguraci vlastní webová
+aplikace; zahrnuje všechny tyto podadresáře.
 
-## GitHub a GitLab
-
-Oba poskytovatelé spouštějí stejný [`scripts/ci`](../scripts/ci):
-
-| Příkaz | Účel |
-| --- | --- |
-| `metadata` | Názvy větví a PR/MR: stejné prefixy, scopes a Conventional Commits |
-| `install` | Závislosti podle lockfiles |
-| `check` | Kontrakt, generování klienta, audit, lint, typy, testy a build |
-| `integration` | PostgreSQL/Redis testy v izolovaných službách |
-| `production` | Docker build a provozní smoke test |
-| `package` | Offline instalační archiv z právě ověřených obrazů |
-| `docs` | Společné PDF maturitní dokumentace |
-
-Metadata používají `BOD_BRANCH` a `BOD_TITLE`. Balíček vyžaduje
-`BOD_VERSION`: tag `vX.Y.Z` nebo plný SHA commitu. Ruční pipeline připraví
-archiv s checksumem; běžné PR/MR zbytečně neukládají velké instalační artefakty.
-
-GitHub navíc publikuje obrazy (`publish`), připravuje drafty vydání (`release`)
-a synchronizuje stabilní větve do školního GitLabu (`mirror`). Vydání používá
-stejné obrazy, které prošly smoke testem. Produkční build se neopakuje.
-
-GitLab vyžaduje Linux shell runner `bod-linux`, Node.js podle `.nvmrc`,
-Corepack, uv, Python 3.12 a Docker Compose. Runner pro ověřování nesdílí
-provozní školní server. Mirror sám runner nezřizuje.
-
-Instalace na VPS je [ruční](deployment.md). CI nepotřebuje školní VPN,
-přístupové údaje k serveru ani nasazovací runner ve školní síti.
+Playwright specifikace jsou v `tests/e2e`. Ručně spouštěné školní a mobilní
+scénáře jsou v `tests/e2e/scenarios`; potřebují oddělenou demonstrační školu
+a přihlašovací soubor mimo repozitář. Reporty nepatří do veřejných docs.

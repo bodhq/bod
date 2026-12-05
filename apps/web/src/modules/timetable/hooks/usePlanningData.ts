@@ -1,13 +1,11 @@
 "use client";
-
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useQuery } from "@tanstack/react-query";
 
-import { getAccountDirectory } from "@/core/accounts/api";
-import { workspaceKey } from "@/modules/shared/records/api";
-import { usePermissions } from "@/modules/shared/records/hooks";
-import { useRecordData } from "@/modules/shared/records/hooks/useRecordData";
+import { usePermissions } from "@/core/records/hooks";
+import { useRecordData } from "@/core/records/hooks/useRecordData";
+import { recordQueries } from "@/core/records/queries";
 
 const ids = [
   "teaching_groups",
@@ -30,8 +28,7 @@ export function usePlanningData({
   const can = usePermissions();
   const data = useRecordData(collections);
   const directory = useQuery({
-    queryKey: [...workspaceKey, "planning-students"],
-    queryFn: ({ signal }) => getAccountDirectory(signal),
+    ...recordQueries.directory(),
     enabled: includeDirectory && can("users.manage"),
   });
   return {

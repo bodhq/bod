@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -18,6 +19,7 @@ from server.core.exceptions import (
     unexpected_exception_handler,
     validation_exception_handler,
 )
+from server.core.redis import get_redis_client
 
 
 @asynccontextmanager
@@ -65,4 +67,12 @@ def read_health() -> dict[str, str]:
             status_code=503,
             content={"status": "unhealthy", "detail": "Databáze není dostupná."},
         )
+    if settings.redis_url:
+        try:
+            get_redis_client().ping()
+        except RedisError:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=503,
+                content={"status": "unhealthy", "detail": "Redis není dostupný."},
+            )
     return {"status": "ok"}

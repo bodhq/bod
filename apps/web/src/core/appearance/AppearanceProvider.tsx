@@ -3,6 +3,7 @@
 import { useLayoutEffect } from "react";
 
 import { useAppearanceStore } from "@/core/appearance/preferences";
+import { NavigationIconsOnly } from "@/core/ui/navigation/ResponsiveNavigation";
 
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
   const appearance = useAppearanceStore();
@@ -24,5 +25,9 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     };
     for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value);
   }, [appearance]);
-  return <>{children}</>;
+  return (
+    <NavigationIconsOnly.Provider value={appearance.tabsIconsOnly}>
+      {children}
+    </NavigationIconsOnly.Provider>
+  );
 }

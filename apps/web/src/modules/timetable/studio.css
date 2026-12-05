@@ -1,10 +1,15 @@
 /* Timetable workspace: neutral controls, clear canvas, emphasis on teaching data. */
+.planner-step-navigation {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--theme-surface-100);
+}
 .planner-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: var(--section-gap);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface-100);
 }
 .planner-summary > * {
   padding: 0 1.25rem;
@@ -57,17 +62,6 @@
   background: var(--color-surface-200);
   color: var(--color-muted-foreground);
 }
-.planner-canvas {
-  overflow-x: auto;
-  border-radius: var(--radius-panel);
-  background: var(--color-surface-100);
-}
-.planner-canvas thead {
-  background: var(--color-surface-100);
-}
-.planner-canvas td {
-  border-left: 1px solid var(--color-border);
-}
 .planner-slot {
   min-height: calc(var(--control-height) * 2.5);
   padding: 0.25rem;
@@ -82,31 +76,6 @@
 }
 .planner-slot-conflict {
   background: color-mix(in srgb, var(--color-destructive) 7%, transparent);
-}
-.planner-lesson {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  border-radius: var(--radius-control);
-  padding: 0.625rem;
-  margin-bottom: 0.3rem;
-  background: var(--color-surface-100);
-  font-size: var(--bod-type-caption);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.planner-lesson > span {
-  display: block;
-}
-.planner-lesson > span:first-child {
-  display: flex;
-}
-.planner-lesson[aria-pressed="true"] {
-  background: var(--color-surface-300);
-}
-.planner-lesson-conflict {
-  box-shadow: inset 3px 0 var(--color-destructive);
 }
 .planner-place {
   display: flex;
@@ -139,7 +108,6 @@
   margin-right: 5px;
   vertical-align: middle;
 }
-.planner-canvas button:focus-visible,
 .planner-summary button:focus-visible {
   outline: 2px solid var(--color-ring);
   outline-offset: 2px;

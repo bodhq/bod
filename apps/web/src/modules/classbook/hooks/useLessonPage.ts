@@ -1,17 +1,23 @@
 "use client";
-
 import type { ClassbookEntriesRead, LessonDetail, ScheduleLesson } from "@bod/api-client/types.gen";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { useAuthUser } from "@/core/auth/store";
+import { useAuthStore, useAuthUser } from "@/core/auth/store";
 import { useUnsavedChanges } from "@/core/hooks/useUnsavedChanges";
-import { request, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { usePermissions, useWorkspaceRefresh } from "@/modules/shared/records/hooks";
+import { request, workspaceKey } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { usePermissions, useWorkspaceRefresh } from "@/core/records/hooks";
+import { timeLabel as hour } from "@/core/time/school";
 
-import { getLessonDetail, recordScheduledLesson, saveAttendance, updateLesson } from "../api";
+import {
+  deleteEmptyLesson,
+  getLessonDetail,
+  recordScheduledLesson,
+  saveAttendance,
+  updateLesson,
+} from "../api";
 import { useAttendanceDrafts } from "./useAttendanceDrafts";
 
 export function useLessonPage({
@@ -30,6 +36,13 @@ export function useLessonPage({
   const can = usePermissions();
   const refresh = useWorkspaceRefresh();
   const client = useQueryClient();
+  const discard = useMutation({
+    onMutate: () => useAuthStore.getState().sessionVersion,
+    mutationFn: deleteEmptyLesson,
+    onSuccess: async (_data, _id, version) => {
+      if (version === useAuthStore.getState().sessionVersion) await refresh();
+    },
+  });
   const [persisted, setPersisted] = useState<ClassbookEntriesRead | null>(null);
   const current = persisted ?? entry;
   const [topic, setTopic] = useState(entry?.topic ?? "");
@@ -41,13 +54,13 @@ export function useLessonPage({
   const own = teacher === user?.id;
   const writable =
     can("classbook.write") && own && (current?.status !== "signed" || can("classbook.correct"));
-  const showAttendance = own && can("attendance.mark") && can("classbook.read");
+  const showAttendance = own && can("attendance.mark");
   const attendanceWritable =
     showAttendance && (current?.status !== "signed" || can("classbook.correct"));
   const attendanceQuery = useQuery({
     queryKey: [...workspaceKey, "lesson-detail", current?.id],
     queryFn: ({ signal }) => getLessonDetail(current?.id ?? "", signal),
-    enabled: !!current && showAttendance,
+    enabled: !!current && showAttendance && !discard.isPending && !discard.isSuccess,
   });
   const participants = attendanceQuery.data?.participants ?? [];
   const attendance = useAttendanceDrafts(participants);
@@ -123,15 +136,9 @@ export function useLessonPage({
       await refresh();
     },
   });
-  const busy = save.isPending || prepareAttendance.isPending;
+  const busy = save.isPending || prepareAttendance.isPending || discard.isPending;
   const starts = current?.starts_at ?? lesson?.starts_at ?? "";
   const ends = current?.ends_at ?? lesson?.ends_at ?? "";
-  const hour = (value: string) =>
-    new Date(value).toLocaleTimeString("cs-CZ", {
-      timeZone: "Europe/Prague",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
   const subject = current?.subject_id ?? lesson?.subject_id ?? "";
   const group = current?.group_id ?? lesson?.group_id ?? "";
   const room = current?.actual_room_id ?? lesson?.room_id;
@@ -161,6 +168,7 @@ export function useLessonPage({
     writable,
     dirty,
     save,
+    discard,
     prepareAttendance,
     busy,
     starts,

@@ -1,6 +1,7 @@
 import type { AttendanceRecordsRead } from "@bod/api-client/types.gen";
 
 export interface AttendanceView extends AttendanceRecordsRead {
+  subject_id?: string | null;
   starts_at: string | null;
   ends_at: string | null;
   subject_name: string;
@@ -10,12 +11,12 @@ export interface AttendanceView extends AttendanceRecordsRead {
   can_request_excuse: boolean;
 }
 
-import { addDays, today } from "@/core/time/school";
+import { addDays, isSchoolDate, today } from "@/core/time/school";
 
 export const excuseStates = {
   not_required: { label: "Bez absence", tone: "neutral" },
   unresolved: { label: "Bez potvrzeného omluvení", tone: "warning" },
-  pending: { label: "Vaše žádost čeká", tone: "info" },
+  pending: { label: "Čeká na vyřízení", tone: "info" },
   excused: { label: "Omluveno", tone: "success" },
 } as const;
 
@@ -27,11 +28,7 @@ export function initialAttendancePeriod() {
 }
 
 export function attendancePeriodError(from: string, to: string) {
-  const valid = (day: string) =>
-    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
-    Number.isFinite(Date.parse(day)) &&
-    new Date(day).toISOString().slice(0, 10) === day;
-  if (!valid(from) || !valid(to)) return "Vyplňte začátek a konec období.";
+  if (!isSchoolDate(from) || !isSchoolDate(to)) return "Vyplňte začátek a konec období.";
   return from > to ? "Začátek období musí být před koncem nebo ve stejný den." : null;
 }
 

@@ -17,6 +17,7 @@ export function ChoiceGroup<T extends string>({
   onChange,
   disabled = false,
   optionContext,
+  required = false,
 }: {
   label: string;
   options: readonly Choice<T>[];
@@ -24,6 +25,7 @@ export function ChoiceGroup<T extends string>({
   onChange: (value: T) => void;
   disabled?: boolean;
   optionContext?: string;
+  required?: boolean;
 }) {
   const name = useId();
   return (
@@ -36,6 +38,7 @@ export function ChoiceGroup<T extends string>({
             value={option.value}
             checked={value === option.value}
             disabled={disabled}
+            required={required}
             aria-label={optionContext ? `${option.label}: ${optionContext}` : option.label}
             onChange={() => onChange(option.value)}
           />

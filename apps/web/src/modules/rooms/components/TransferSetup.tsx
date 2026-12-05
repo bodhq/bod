@@ -74,6 +74,7 @@ export function TransferSetup({
       open
       title={initial ? "Upravit přesuny" : "Nastavit přesuny ve škole"}
       onClose={close}
+      size="wide"
       className={`transfer-setup-dialog ${stage === 1 && view === "plan" ? "school-plan-dialog" : ""}`}
     >
       <form
@@ -130,7 +131,7 @@ export function TransferSetup({
                       : total - setup.missing}{" "}
                     / {view === "plan" ? editor.rooms.length : total}
                   </strong>{" "}
-                  {view === "plan" ? "· bez umístění" : "směrů · chybí"}{" "}
+                  {view === "plan" ? "bez umístění" : "směrů, chybí"}{" "}
                   <strong>{view === "plan" ? setup.unplaced.length : setup.missing}</strong>
                 </p>
               </div>

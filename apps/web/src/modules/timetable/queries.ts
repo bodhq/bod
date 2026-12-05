@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { workspaceKey } from "@/modules/shared/records/api";
+import { workspaceKey } from "@/core/records/api";
 
 import { getSchedule, getVersionOverview } from "./api";
 

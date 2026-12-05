@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from server.core.domain.school_layout_migration import migrate_school_layout
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 
 from .test_er_workflows import post, publish, setup_plan
 

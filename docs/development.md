@@ -57,9 +57,10 @@ Příkaz exportuje kontrakt do `apps/api/schema/openapi.json` a vytvoří
 TypeScript klienta v `packages/api-client/src`. `pnpm gen:client` obnoví
 pouze klienta z existujícího kontraktu. Generované zdroje se neverzují
 a ručně se neupravují. Běžící API nabízí `/openapi.json` a dokumentaci `/docs`.
+Konfiguraci generování vlastní `packages/api-client/openapi-ts.config.ts`.
 
 Kontroly změn popisuje [testování](testing.md), pravidla členění
-[architektura](architecture.md) a práci s tokeny [vizuální identita](design-system.md).
+[architektura](architecture.md) a práci s tokeny [design system](design-system.md).
 
 ## Editor a lokální potíže
 

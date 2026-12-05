@@ -1,18 +1,17 @@
 "use client";
-
 import type { IssuedAccount } from "@bod/api-client/types.gen";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { getAccountDirectory } from "@/core/accounts/api";
+import { request } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { useWorkspaceRefresh } from "@/core/records/hooks";
+import { recordQueries } from "@/core/records/queries";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { listAllRows, request, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
 
-export function useStudentFamilies() {
+export function useStudentFamilies(initialStudentId?: string) {
   const queryClient = useQueryClient();
   const { getResource } = useRecordCatalog();
   const resource = getResource("parent_students");
@@ -22,16 +21,10 @@ export function useStudentFamilies() {
   const [issued, setIssued] = useState<IssuedAccount | null>(null);
   const [search, setSearch] = useState("");
   const params = useSearchParams();
-  const [studentId, setStudentId] = useState(params.get("zak") ?? "");
+  const [studentId, setStudentId] = useState(initialStudentId ?? params.get("zak") ?? "");
   const [parentId, setParentId] = useState("");
-  const accounts = useQuery({
-    queryKey: [...workspaceKey, "family-directory"],
-    queryFn: ({ signal }) => getAccountDirectory(signal),
-  });
-  const links = useQuery({
-    queryKey: [...workspaceKey, "family-links"],
-    queryFn: ({ signal }) => listAllRows(resource, signal),
-  });
+  const accounts = useQuery(recordQueries.directory());
+  const links = useQuery(recordQueries.all(resource));
   const assign = useMutation({
     mutationFn: async ({ student, parent }: { student: string; parent: string }) => {
       await request("POST", resource.path, {

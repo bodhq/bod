@@ -2,6 +2,7 @@ from typing import Any
 
 from server.core.access.services import AccessContext
 from server.core.domain.services import DomainService, conflict, require
+from server.core.modules import enabled
 from server.core.users.models import utcnow
 
 
@@ -79,6 +80,8 @@ class RoomsDomainService(DomainService):
         old: dict[str, Any] | None,
         actor: AccessContext,
     ) -> None:
+        if not enabled("timetable"):
+            return
         from server.modules.timetable.services import validate_published
 
         if self.resource.name == "rooms":

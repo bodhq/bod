@@ -11,7 +11,7 @@ from server.core.access.services import AccessService
 from server.core.audit.models import AuditEvent
 from server.core.config import settings
 from server.core.exceptions import AppException
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 from server.core.users.avatar_service import AvatarService
 from server.core.users.avatar_storage import (
     MAX_AVATAR_BYTES,

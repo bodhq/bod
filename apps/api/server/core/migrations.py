@@ -1,243 +1,208 @@
-"""Jednorázový, transakční převod původního auth schématu na RBAC.
+"""Transactional schema ownership for fresh modular installations.
 
-Žádné drop_all ani přepis hesel. Verze je evidována ve stejném schématu jako data.
-Další změny schématu musí dostat vlastní migraci (ne pouhé create_all).
+Historical schemas are converted once into the shared baseline. A module
+may be added, but omitting an installed module never silently discards its data.
 """
+
+import re
+from collections.abc import Callable
+from importlib import import_module
+from importlib.util import find_spec
+from pathlib import Path
 
 from sqlalchemy import Connection, Engine, inspect, text
 from sqlmodel import Session, SQLModel
 
 from server.core.access.repository import AccessRepository
 from server.core.access.services import AccessService
-from server.core.domain.migration import migrate_er, migrate_rooms_permission
-from server.core.domain.planning_migration import migrate_planning
-from server.core.domain.school_layout_migration import migrate_school_layout
-from server.core.domain.workflow_migration import (
-    migrate_annual_intervals,
-    migrate_domain_locks,
-    migrate_role_scopes,
-)
+from server.core.modules import definitions, installed
 
-VERSION = "20261022_01_access"
+EXCLUSIONS = {
+    "class_enrollments": (
+        "ex_student_enrollment",
+        "student_id WITH =, daterange(valid_from, valid_to, '[)') WITH &&",
+    ),
+    "teaching_group_memberships": (
+        "ex_group_membership",
+        "group_id WITH =, student_id WITH =, "
+        "daterange(valid_from, valid_to, '[)') WITH &&",
+    ),
+    "school_years": ("ex_school_year", "daterange(starts_on, ends_on, '[)') WITH &&"),
+    "time_slots": (
+        "ex_time_slots",
+        "time_grid_id WITH =, numrange(extract(epoch FROM start_time), "
+        "extract(epoch FROM end_time), '[)') WITH &&",
+    ),
+    "timetable_versions": (
+        "ex_published_versions",
+        "daterange(valid_from, valid_to, '[)') WITH &&",
+    ),
+}
+
+
+def record_modules(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "CREATE TABLE IF NOT EXISTS bod_modules (module varchar(64) PRIMARY KEY, "
+            "revision integer NOT NULL, "
+            "installed_at timestamptz NOT NULL DEFAULT now())"
+        )
+    )
+    for module in ("core", *installed):
+        connection.execute(
+            text(
+                "INSERT INTO bod_modules (module, revision) VALUES (:module, 1) "
+                "ON CONFLICT DO NOTHING"
+            ),
+            {"module": module},
+        )
 
 
 def migrate(engine: Engine) -> None:
+    """One migration path for every assembly; legacy conversion runs only once."""
     with engine.begin() as connection:
         connection.execute(text("SELECT pg_advisory_xact_lock(7463812041)"))
-        connection.execute(
-            text(
-                "CREATE TABLE IF NOT EXISTS schema_migrations "
-                "(version varchar(100) PRIMARY KEY, applied_at timestamptz "
-                "NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-            )
+        tables = set(inspect(connection).get_table_names())
+        previous = (
+            set(connection.execute(text("SELECT module FROM bod_modules")).scalars())
+            if "bod_modules" in tables
+            else set()
         )
-        for version, upgrade in (
-            (VERSION, _migrate_access),
-            ("20261022_02_user_avatars", _migrate_avatars),
-            ("20261022_03_avatar_urls", _migrate_avatar_urls),
-            ("20261023_04_audit_actor_delete", _migrate_audit_actor_delete),
-            ("20261102_05_school_er_model", migrate_er),
-            ("20261102_06_rooms_permission", migrate_rooms_permission),
-            ("20261113_07_annual_intervals", migrate_annual_intervals),
-            ("20261113_08_domain_locks", migrate_domain_locks),
-            ("20261113_09_role_scopes", migrate_role_scopes),
-            ("20261120_10_school_layout", migrate_school_layout),
-            ("20261203_11_timetable_planning", migrate_planning),
-            ("20261204_12_student_gender", _migrate_gender),
-        ):
-            applied = connection.execute(
-                text("SELECT 1 FROM schema_migrations WHERE version = :version"),
-                {"version": version},
-            ).scalar()
-            if not applied:
-                upgrade(connection)
-                connection.execute(
-                    text("INSERT INTO schema_migrations (version) VALUES (:version)"),
-                    {"version": version},
-                )
-
-
-def _migrate_avatars(connection: Connection) -> None:
-    connection.execute(
-        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_key varchar(64)")
-    )
-
-
-def _migrate_avatar_urls(connection: Connection) -> None:
-    connection.execute(
-        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url varchar(512)")
-    )
-    columns = {column["name"] for column in inspect(connection).get_columns("users")}
-    if "avatar_key" not in columns:
-        return
-    invalid = connection.execute(
-        text(
-            "SELECT 1 FROM users WHERE avatar_key IS NOT NULL "
-            "AND avatar_key !~ '^[0-9a-f]{32}[.]png$' LIMIT 1"
-        )
-    ).first()
-    if invalid:
-        raise RuntimeError("Původní profilová fotka obsahuje neplatný klíč.")
-    conflict = connection.execute(
-        text(
-            "SELECT 1 FROM users WHERE avatar_key IS NOT NULL "
-            "AND avatar_url IS NOT NULL AND avatar_url <> "
-            "'/api/v1/users/' || id::text || '/avatar/' || avatar_key "
-            "LIMIT 1"
-        )
-    ).first()
-    if conflict:
-        raise RuntimeError("URL profilové fotky neodpovídá původnímu klíči.")
-    connection.execute(
-        text(
-            "UPDATE users SET avatar_url = '/api/v1/users/' || id::text || '/avatar/' "
-            "|| avatar_key WHERE avatar_key IS NOT NULL AND avatar_url IS NULL"
-        )
-    )
-    connection.execute(text("ALTER TABLE users DROP COLUMN avatar_key"))
-
-
-def _migrate_access(connection: Connection) -> None:
-    inspector = inspect(connection)
-    tables = set(inspector.get_table_names())
-    legacy_role = False
-    if "users" in tables:
-        columns = {column["name"] for column in inspector.get_columns("users")}
-        legacy_role = "role" in columns
-        if "must_change_password" not in columns:
-            # Stávající účty si ponechávají své heslo bez nuceného resetu.
-            connection.execute(
-                text(
-                    "ALTER TABLE users ADD COLUMN must_change_password "
-                    "boolean NOT NULL DEFAULT false"
-                )
+        desired = {"core", *installed}
+        if previous - desired:
+            raise RuntimeError(
+                "Nová sestava vynechává instalovaný modul. Data se neodstraňují."
             )
-        for name, definition in {
-            "first_name": "varchar(100)",
-            "last_name": "varchar(100)",
-            "display_name": "varchar(100)",
-            "email": "varchar(254)",
-            "phone": "varchar(32)",
-            "created_at": "timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP",
-            "updated_at": "timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP",
-        }.items():
-            if name not in columns:
-                # Názvy a typy jsou pevné konstanty, nikoliv vstup uživatele.
-                connection.execute(
-                    text(f'ALTER TABLE users ADD COLUMN "{name}" {definition}')
-                )
-        collision = connection.execute(
-            text(
-                "SELECT lower(btrim(username)) FROM users "
-                "GROUP BY lower(btrim(username)) HAVING count(*) > 1 LIMIT 1"
-            )
-        ).first()
-        if collision:
-            raise RuntimeError("Uživatelé mají kolidující přihlašovací jména.")
-        connection.execute(text("UPDATE users SET username = lower(btrim(username))"))
-        # Nové účty mají dočasné heslo; převedené účty si ponechávají své heslo.
-        connection.execute(
-            text("ALTER TABLE users ALTER COLUMN must_change_password DROP DEFAULT")
-        )
+        # A registered baseline has already completed all historical conversions.
+        if not previous and ("users" in tables or "schema_migrations" in tables):
+            if set(installed) != set(definitions):
+                raise RuntimeError("Převod původní instalace vyžaduje všechny moduly.")
+            from server.core.legacy_migrations import upgrade_legacy
 
-    if "auth_sessions" in tables:
-        session_columns = {
-            column["name"]: column for column in inspector.get_columns("auth_sessions")
-        }
-        if "active_role_code" not in session_columns:
-            connection.execute(
-                text(
-                    "ALTER TABLE auth_sessions ADD COLUMN active_role_code varchar(64)"
-                )
-            )
-        for name in ("created_at", "last_seen_at", "expires_at"):
-            if not getattr(session_columns[name]["type"], "timezone", False):
-                connection.execute(
-                    text(
-                        f'ALTER TABLE auth_sessions ALTER COLUMN "{name}" '
-                        f"TYPE timestamptz USING \"{name}\" AT TIME ZONE 'UTC'"
-                    )
-                )
-
-    SQLModel.metadata.create_all(connection)
-    with Session(bind=connection) as session:
-        AccessService(AccessRepository(session)).seed_catalog()
-        session.commit()
-
-    if legacy_role:
-        invalid = connection.execute(
-            text(
-                "SELECT 1 FROM users WHERE lower(role::text) NOT IN "
-                "('student', 'teacher', 'parent', 'admin') LIMIT 1"
-            )
-        ).first()
-        if invalid:
-            raise RuntimeError("Původní účet obsahuje neznámou roli.")
-        connection.execute(
-            text(
-                "INSERT INTO user_roles (user_id, role_code) "
-                "SELECT id, lower(role::text) FROM users ON CONFLICT DO NOTHING"
-            )
-        )
-        connection.execute(
-            text(
-                "UPDATE auth_sessions s SET active_role_code = lower(u.role::text) "
-                "FROM users u WHERE u.id = s.user_id"
-            )
-        )
-        connection.execute(text("ALTER TABLE users DROP COLUMN role"))
-
-    if "auth_sessions" in tables:
-        constraints = inspect(connection).get_foreign_keys("auth_sessions")
-        if not any(
-            fk["constrained_columns"] == ["user_id", "active_role_code"]
-            for fk in constraints
-        ):
+            upgrade_legacy(connection)
+            record_modules(connection)
+            previous = desired
+        new = desired - previous
+        if not new:
+            upgrade_modules(connection)
+            return
+        SQLModel.metadata.create_all(connection)
+        if "core" in new:
+            for table, columns in {
+                "users": (
+                    "ALTER COLUMN id SET DEFAULT gen_random_uuid(), "
+                    "ALTER COLUMN is_active SET DEFAULT true, "
+                    "ALTER COLUMN must_change_password SET DEFAULT true, "
+                    "ALTER COLUMN created_at SET DEFAULT now(), "
+                    "ALTER COLUMN updated_at SET DEFAULT now()"
+                ),
+                "auth_sessions": (
+                    "ALTER COLUMN id SET DEFAULT gen_random_uuid(), "
+                    "ALTER COLUMN created_at SET DEFAULT now(), "
+                    "ALTER COLUMN last_seen_at SET DEFAULT now()"
+                ),
+                "audit_events": (
+                    "ALTER COLUMN id SET DEFAULT gen_random_uuid(), "
+                    "ALTER COLUMN created_at SET DEFAULT now()"
+                ),
+            }.items():
+                connection.execute(text(f"ALTER TABLE {table} {columns}"))
             connection.execute(
                 text(
                     "ALTER TABLE auth_sessions "
-                    "ADD CONSTRAINT fk_auth_session_active_role "
-                    "FOREIGN KEY (user_id, active_role_code) "
-                    "REFERENCES user_roles(user_id, role_code)"
+                    "ADD CONSTRAINT auth_sessions_expiry_valid "
+                    "CHECK (expires_at > created_at)"
                 )
             )
-
-
-def _migrate_audit_actor_delete(connection: Connection) -> None:
-    # Auditní historie zůstává i po odstranění účtu, který změnu provedl.
-    for foreign_key in inspect(connection).get_foreign_keys("audit_events"):
-        if foreign_key["constrained_columns"] != ["actor_user_id"]:
-            continue
-        if foreign_key.get("options", {}).get("ondelete") == "SET NULL":
-            return
-        name = foreign_key["name"]
-        if name is not None:
-            quoted = connection.dialect.identifier_preparer.quote(name)
+        if installed:
             connection.execute(
-                text(f"ALTER TABLE audit_events DROP CONSTRAINT {quoted}")
+                text("CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public")
             )
-    connection.execute(
-        text(
-            "ALTER TABLE audit_events ADD CONSTRAINT fk_audit_events_actor_user "
-            "FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL"
-        )
-    )
+            for table, (name, expression) in EXCLUSIONS.items():
+                if table not in SQLModel.metadata.tables:
+                    continue
+                if any(
+                    c["name"] == name
+                    for c in inspect(connection).get_check_constraints(table)
+                ):
+                    continue
+                exists = connection.execute(
+                    text(
+                        "SELECT 1 FROM pg_constraint WHERE conname = :name "
+                        "AND conrelid = to_regclass(:table)"
+                    ),
+                    {"name": name, "table": table},
+                ).scalar()
+                if not exists:
+                    condition = (
+                        " WHERE (status IN ('published', 'archived'))"
+                        if table == "timetable_versions"
+                        else ""
+                    )
+                    connection.execute(
+                        text(
+                            f"ALTER TABLE {table} ADD CONSTRAINT {name} "
+                            f"EXCLUDE USING gist ({expression}){condition}"
+                        )
+                    )
+            history = Path(__file__).parent / "domain/history.sql"
+            function, remainder = history.read_text().split("DO $$", 1)
+            function = function.replace(
+                "PERFORM pg_advisory_xact_lock(7463812041);",
+                "PERFORM pg_advisory_xact_lock_shared(7463812041);\n"
+                "    PERFORM pg_advisory_xact_lock(7463812042);",
+            )
+            connection.execute(text(function))
+            # Only the owning module's tables exist. Keep the historical SQL intact.
+            for table in re.findall(r"'([a-z_]+)'", remainder.split("] LOOP", 1)[0]):
+                if table in SQLModel.metadata.tables:
+                    exists = connection.execute(
+                        text(
+                            "SELECT 1 FROM pg_trigger WHERE tgname='guard_er_history' "
+                            "AND tgrelid=to_regclass(:table)"
+                        ),
+                        {"table": table},
+                    ).scalar()
+                    if not exists:
+                        connection.execute(
+                            text(
+                                "CREATE TRIGGER guard_er_history "
+                                f"BEFORE INSERT OR UPDATE OR DELETE ON {table} "
+                                "FOR EACH ROW EXECUTE FUNCTION bod_guard_er_history()"
+                            )
+                        )
+        with Session(bind=connection) as session:
+            AccessService(AccessRepository(session)).seed_catalog()
+            session.commit()
+        record_modules(connection)
+        upgrade_modules(connection)
 
 
-def _migrate_gender(connection: Connection) -> None:
-    connection.execute(
-        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS gender varchar(16)")
-    )
-    exists = connection.execute(
-        text(
-            "SELECT 1 FROM pg_constraint WHERE conname = 'ck_users_gender' "
-            "AND conrelid = 'users'::regclass"
-        )
-    ).scalar()
-    if not exists:
-        connection.execute(
-            text(
-                "ALTER TABLE users ADD CONSTRAINT ck_users_gender "
-                "CHECK (gender IS NULL OR gender IN ('female', 'male', 'other'))"
+# Append-only upgrades after revision 1. Module-owned migrations.py files expose
+# the same UPGRADES tuple; SQLModel.create_all never alters existing tables.
+CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = ()
+
+
+def upgrade_modules(connection: Connection) -> None:
+    for module in ("core", *installed):
+        upgrades = CORE_UPGRADES
+        if module != "core":
+            path = f"server.modules.{module}.migrations"
+            if find_spec(path) is not None:
+                upgrades = import_module(path).UPGRADES
+        revision = connection.execute(
+            text("SELECT revision FROM bod_modules WHERE module = :module"),
+            {"module": module},
+        ).scalar_one()
+        if revision > 1 + len(upgrades):
+            raise RuntimeError(f"Databáze modulu {module} je novější než aplikace.")
+        for number, upgrade in enumerate(upgrades, start=2):
+            if number <= revision:
+                continue
+            upgrade(connection)
+            connection.execute(
+                text(
+                    "UPDATE bod_modules SET revision = :revision WHERE module = :module"
+                ),
+                {"module": module, "revision": number},
             )
-        )

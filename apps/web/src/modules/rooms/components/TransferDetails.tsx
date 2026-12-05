@@ -1,9 +1,9 @@
 "use client";
-
 import type { RoomConnectionsRead, RoomsRead } from "@bod/api-client/types.gen";
 
 import { useState } from "react";
 
+import { searchText } from "@/core/search";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { Input } from "@/core/ui/forms/Input";
@@ -28,9 +28,7 @@ export function TransferDetails({
   if (!origin) return null;
   const index = new Map(connections.map((edge) => [pairKey(edge), edge.relative_cost]));
   const targets = rooms.filter(
-    (room) =>
-      room.id !== origin.id &&
-      roomOption(room).toLocaleLowerCase("cs").includes(search.toLocaleLowerCase("cs")),
+    (room) => room.id !== origin.id && searchText(roomOption(room)).includes(searchText(search)),
   );
   const costLabel = (cost: string | undefined) =>
     cost === undefined ? "Nenastaveno" : displayCost(cost);

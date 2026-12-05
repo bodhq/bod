@@ -1,8 +1,11 @@
 import {
+  diagnosticsApiV1TimetableTimetableVersionsVersionIdDiagnosticsGet,
   materializeApiV1TimetableMaterializePost,
   overviewApiV1TimetableTimetableVersionsVersionIdOverviewGet,
+  prioritiesApiV1TimetableTimetableVersionsVersionIdPlanningPrioritiesGet,
   publicationCheckApiV1TimetableTimetableVersionsVersionIdPublicationCheckGet,
   scheduleApiV1TimetableScheduleGet,
+  scheduleBellScheduleApiV1TimetableScheduleBellScheduleGet,
 } from "@bod/api-client/sdk.gen";
 
 import { apiClient } from "@/core/api/client";
@@ -32,6 +35,24 @@ export async function checkPublication(versionId: string, signal?: AbortSignal) 
     }),
   );
 }
+export async function getVersionDiagnostics(versionId: string, signal?: AbortSignal) {
+  return apiData(
+    await diagnosticsApiV1TimetableTimetableVersionsVersionIdDiagnosticsGet({
+      client: apiClient,
+      signal,
+      path: { version_id: versionId },
+    }),
+  );
+}
+export async function getPlanningPriorities(versionId: string, signal?: AbortSignal) {
+  return apiData(
+    await prioritiesApiV1TimetableTimetableVersionsVersionIdPlanningPrioritiesGet({
+      client: apiClient,
+      signal,
+      path: { version_id: versionId },
+    }),
+  );
+}
 export async function getVersionOverview(versionId: string, signal?: AbortSignal) {
   return apiData(
     await overviewApiV1TimetableTimetableVersionsVersionIdOverviewGet({
@@ -46,6 +67,18 @@ export async function materializeLesson(entryId: string, day: string) {
     await materializeApiV1TimetableMaterializePost({
       client: apiClient,
       body: { timetable_entry_id: entryId, scheduled_date: day },
+    }),
+  );
+}
+
+export type { ScheduleBellSchedule } from "@bod/api-client/types.gen";
+
+export async function getScheduleBellSchedule(from: string, to: string, signal?: AbortSignal) {
+  return apiData(
+    await scheduleBellScheduleApiV1TimetableScheduleBellScheduleGet({
+      client: apiClient,
+      query: { date_from: from, date_to: to },
+      signal,
     }),
   );
 }

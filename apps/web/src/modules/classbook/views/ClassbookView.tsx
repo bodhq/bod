@@ -1,11 +1,10 @@
 "use client";
-import type { WorkflowDefinition } from "@/modules/shared/records/types";
 
 import {
   BookOpen,
+  ChartColumn,
   ClipboardCheck,
   MessageSquare,
-  NotebookPen,
   SlidersHorizontal,
   UserCheck,
 } from "lucide-react";
@@ -14,45 +13,41 @@ import { useState } from "react";
 import { schoolRole } from "@/core/auth/roles";
 import { useAuthUser } from "@/core/auth/store";
 import { useQueryValue } from "@/core/hooks/useQueryValue";
-import { Button } from "@/core/ui/actions/Button";
+import { RelatedRecords } from "@/core/records/components/RelatedRecords";
+import { ResourceWorkspace } from "@/core/records/components/ResourceWorkspace";
+import { usePermissions } from "@/core/records/hooks";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ModuleLayout } from "@/core/ui/layout/Page";
 import { ViewSwitcher } from "@/core/ui/navigation/ViewSwitcher";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { RelatedRecords } from "@/modules/shared/records/components/RelatedRecords";
-import { ResourceWorkspace } from "@/modules/shared/records/components/ResourceWorkspace";
-import { WorkflowDialog } from "@/modules/shared/records/components/WorkflowDialog";
-import { usePermissions } from "@/modules/shared/records/hooks";
-import { SchoolYearScope } from "@/modules/shared/school-year/SchoolYearScope";
+import { SchoolYearScope } from "@/modules/school/components/SchoolYearScope";
 
 import "../classbook.css";
 import { ExcuseInbox } from "../components/ExcuseInbox";
 import { LessonJournal } from "../components/LessonJournal";
 import { OwnAttendance } from "../components/OwnAttendance";
+import { OwnAttendanceOverview } from "../components/OwnAttendanceOverview";
 import { OwnExcuses } from "../components/OwnExcuses";
 import { classbookViews } from "../navigation";
 
 export function ClassbookView() {
-  const { getWorkflow } = useRecordCatalog();
   const can = usePermissions();
   const confirm = useConfirm();
   const [dirty, setDirty] = useState(false);
   const user = useAuthUser();
+  const personal = ["student", "parent"].includes(schoolRole(user) ?? "");
   const views = classbookViews(can, schoolRole(user));
   const [selected, setSelected] = useQueryValue("view");
   const current = views.some((view) => view.id === selected) ? selected : views[0]?.id;
-  const [workflow, setWorkflow] = useState<WorkflowDefinition | null>(null);
 
   return (
     <ModuleLayout
-      title="Třídnice"
-      description="Zápisy výuky, docházka a omluvenky."
+      title={personal ? "Docházka a omluvenky" : "Třídnice"}
       className="classbook-page"
       navigation={
         views.length > 1 ? (
           <ViewSwitcher
-            label="Třídnice"
+            label={personal ? "Docházka a omluvenky" : "Třídnice"}
             items={views.map((item) => ({
               ...item,
               icon:
@@ -60,8 +55,8 @@ export function ClassbookView() {
                   {
                     lessons: BookOpen,
                     attendance: UserCheck,
+                    overview: ChartColumn,
                     excuses: MessageSquare,
-                    mark: NotebookPen,
                     decide: ClipboardCheck,
                     manage: SlidersHorizontal,
                   } as Record<string, typeof BookOpen>
@@ -74,8 +69,14 @@ export function ClassbookView() {
                 return;
               }
               confirm({
-                title: "Zahodit rozepsaný zápis?",
-                description: "Zápis ještě není uložený.",
+                title:
+                  current === "attendance"
+                    ? "Zahodit rozepsanou omluvenku?"
+                    : "Zahodit rozepsaný zápis?",
+                description:
+                  current === "attendance"
+                    ? "Výběr hodin a důvod žádosti ještě nejsou odeslané."
+                    : "Zápis ještě není uložený.",
                 confirmLabel: "Zahodit změny",
                 onConfirm: () => setSelected(value),
               });
@@ -85,13 +86,16 @@ export function ClassbookView() {
       }
     >
       {!current ? (
-        <EmptyState title="Ke třídnici nemáte oprávnění">
+        <EmptyState
+          title={personal ? "K docházce nemáte oprávnění" : "Ke třídnici nemáte oprávnění"}
+        >
           Příslušná oprávnění přiděluje správce školy.
         </EmptyState>
       ) : (
-        <div className="ui-stack">
+        <div className="ui-stack classbook-workspace">
           {current === "lessons" && <LessonJournal onDirtyChange={setDirty} />}
-          {current === "attendance" && <OwnAttendance />}
+          {current === "overview" && <OwnAttendanceOverview />}
+          {current === "attendance" && <OwnAttendance onDirtyChange={setDirty} />}
           {current === "excuses" && <OwnExcuses />}
           {current === "decide" && <ExcuseInbox />}
           {current === "manage" && (
@@ -116,19 +120,6 @@ export function ClassbookView() {
               />
             </SchoolYearScope>
           )}
-          {current === "mark" && (
-            <div className="ui-stack">
-              <h2 className="text-xl font-semibold">Zapsat docházku do hodiny</h2>
-              <p className="max-w-xl text-sm leading-6 text-(--color-muted-foreground)">
-                Otevřete konkrétní zápis v přehledu výuky, nebo použijte identifikátor existujícího
-                zápisu a žáka.
-              </p>
-              <Button onClick={() => setWorkflow(getWorkflow("attendance"))}>
-                Zapsat docházku
-              </Button>
-            </div>
-          )}
-          {workflow && <WorkflowDialog workflow={workflow} onClose={() => setWorkflow(null)} />}
         </div>
       )}
     </ModuleLayout>

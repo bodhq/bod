@@ -1,10 +1,10 @@
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import {
   type GroupContext,
   groupMembers,
   sharedStudents,
-} from "@/modules/shared/groups/membership";
+} from "@/modules/school/groups/membership";
 
 export interface PlanningContext extends GroupContext {
   slots: Row[];

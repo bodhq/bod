@@ -36,8 +36,8 @@ export function TransferReview({
       {setup.plan.buildings.length > 0 && (
         <div className="transfer-review-status">
           <strong>
-            Budovy: {setup.plan.buildings.length} · patra:{" "}
-            {setup.plan.buildings.reduce((sum, item) => sum + item.floors.length, 0)} · neumístěné
+            Budovy: {setup.plan.buildings.length}, patra:{" "}
+            {setup.plan.buildings.reduce((sum, item) => sum + item.floors.length, 0)}, neumístěné
             učebny: {setup.unplaced.length}
           </strong>
           <p>
@@ -89,8 +89,8 @@ export function TransferReview({
       <TransferLegend />
       <TransferCoverage coverage={setup.coverage} onSelect={frozen ? undefined : onInspect} />
       <p className="text-sm">
-        Nové směry: <strong>{counts.create}</strong> · změna náročnosti:{" "}
-        <strong>{counts.update}</strong> · odstranění: <strong>{counts.delete}</strong>
+        Nové směry: <strong>{counts.create}</strong>, změna náročnosti:{" "}
+        <strong>{counts.update}</strong>, odstranění: <strong>{counts.delete}</strong>
       </p>
       {counts.delete > 0 && (
         <p className="text-sm text-(--color-warning)">

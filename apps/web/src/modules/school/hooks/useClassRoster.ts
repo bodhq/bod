@@ -1,15 +1,15 @@
 "use client";
-
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { getAccountDirectory } from "@/core/accounts/api";
-import { listAllRows, request, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { rowLabel } from "@/modules/shared/records/format";
-import { usePermissions, useWorkspaceRefresh } from "@/modules/shared/records/hooks";
+import { request } from "@/core/records/api";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { rowLabel } from "@/core/records/format";
+import { usePermissions, useWorkspaceRefresh } from "@/core/records/hooks";
+import { recordQueries } from "@/core/records/queries";
+import { searchText } from "@/core/search";
 
 export function useClassRoster({ classroom }: { classroom: Row }) {
   const { getResource } = useRecordCatalog();
@@ -24,20 +24,13 @@ export function useClassRoster({ classroom }: { classroom: Row }) {
   const [periodEnd, setPeriodEnd] = useState("");
   const [saved, setSaved] = useState(0);
   const resource = getResource("class_enrollments");
-  const key = [...workspaceKey, "class-roster-enrollments"];
+  const key = recordQueries.all(resource).queryKey;
   const accounts = useQuery({
-    queryKey: [...workspaceKey, "family-directory"],
-    queryFn: ({ signal }) => getAccountDirectory(signal),
+    ...recordQueries.directory(),
     enabled: can("users.manage"),
   });
-  const years = useQuery({
-    queryKey: [...workspaceKey, "roster-years"],
-    queryFn: ({ signal }) => listAllRows(getResource("school_years"), signal),
-  });
-  const enrollments = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) => listAllRows(resource, signal),
-  });
+  const years = useQuery(recordQueries.all(getResource("school_years")));
+  const enrollments = useQuery(recordQueries.all(resource));
   const year = years.data?.find((row) => row.id === classroom.school_year_id);
   const rows = (enrollments.data ?? []).filter((row) => row.class_id === classroom.id);
   const yearStart = String(year?.starts_on ?? ""),
@@ -52,9 +45,7 @@ export function useClassRoster({ classroom }: { classroom: Row }) {
   const candidates = (accounts.data ?? [])
     .filter((user) => user.is_active && user.roles?.includes("student") && !occupied.has(user.id))
     .filter((user) =>
-      `${rowLabel(user)} ${user.username}`
-        .toLocaleLowerCase("cs")
-        .includes(search.toLocaleLowerCase("cs")),
+      searchText(`${rowLabel(user)} ${user.username}`).includes(searchText(search)),
     );
   const assign = useMutation({
     mutationFn: async () => {

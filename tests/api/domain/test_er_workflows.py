@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import inspect, text
 
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 from server.modules.timetable.cycles import cycle_type
 
 

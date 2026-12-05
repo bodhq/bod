@@ -4,7 +4,7 @@ import type {
   MarkAttendanceBatch,
   ScheduleLesson,
 } from "@bod/api-client/types.gen";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
 import {
   createLessonApiV1ClassbookLessonsPost,
@@ -13,7 +13,6 @@ import {
   excuseInboxApiV1ClassbookExcuseInboxGet,
   markBatchApiV1ClassbookLessonsEntryIdAttendancePut,
   myAttendanceApiV1ClassbookMyAttendanceGet,
-  myChildrenApiV1ClassbookMyChildrenGet,
   myExcusesApiV1ClassbookMyExcuseRequestsGet,
   myLessonsApiV1ClassbookMyLessonsGet,
   patchClassbookEntriesApiV1ClassbookClassbookEntriesIdPatch,
@@ -26,8 +25,8 @@ import {
 import { zClassbookEntriesCreate } from "@bod/api-client/zod.gen";
 
 import { apiClient } from "@/core/api/client";
+import { collectPages } from "@/core/api/pagination";
 import { apiData, apiVoid } from "@/core/api/result";
-import { collectPages } from "@/modules/shared/records/api";
 import { materializeLesson } from "@/modules/timetable/api";
 
 export async function getMyLessons(signal?: AbortSignal, period?: { from: string; to: string }) {
@@ -83,9 +82,6 @@ export async function getMyExcuses(signal?: AbortSignal) {
   );
 }
 
-export async function getChildren(signal?: AbortSignal) {
-  return apiData(await myChildrenApiV1ClassbookMyChildrenGet({ client: apiClient, signal }));
-}
 export async function getLessonDetail(id: string, signal?: AbortSignal) {
   return apiData(
     await readLessonApiV1ClassbookLessonsEntryIdGet({
@@ -117,14 +113,23 @@ export async function getExcuseInbox(signal?: AbortSignal) {
     signal,
   );
 }
+
 export async function getExcuseDetail(id: string, signal?: AbortSignal) {
-  return apiData(
+  const detail = apiData(
     await readExcuseApiV1ClassbookExcuseRequestsRequestIdGet({
       client: apiClient,
       signal,
       path: { request_id: id },
     }),
   );
+  return {
+    ...detail,
+    items: [...detail.items].sort(
+      (a, b) =>
+        Date.parse(a.starts_at) - Date.parse(b.starts_at) ||
+        a.item.attendance_record_id.localeCompare(b.item.attendance_record_id),
+    ),
+  };
 }
 export async function decideExcuse(
   requestId: string,

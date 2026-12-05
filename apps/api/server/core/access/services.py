@@ -6,6 +6,7 @@ from uuid import UUID
 from server.core.audit.models import AuditEvent
 from server.core.auth.models import AuthSession
 from server.core.config import settings
+from server.core.modules import permission_available
 from server.core.security import (
     create_session_token,
     generate_password,
@@ -66,7 +67,11 @@ class AccessService:
     def context(self, user: User, session: AuthSession) -> AccessContext:
         roles = self.repo.role_codes(user.id)
         active = session.active_role_code if session.active_role_code in roles else None
-        permissions = self.repo.permission_codes(active)
+        permissions = {
+            code
+            for code in self.repo.permission_codes(active)
+            if permission_available(code)
+        }
         return AccessContext(
             user, session, roles, permissions, active, self.repo.school_scope(active)
         )
@@ -315,7 +320,11 @@ class AccessService:
             "code": role.code,
             "name": role.name,
             "description": role.description,
-            "permission_codes": sorted(self.repo.permission_codes(role.code)),
+            "permission_codes": sorted(
+                code
+                for code in self.repo.permission_codes(role.code)
+                if permission_available(code)
+            ),
             "school_role_code": self.repo.school_scope(role.code),
         }
 
@@ -329,6 +338,12 @@ class AccessService:
     ) -> dict[str, object]:
         actor = self.manage(actor, "roles.manage")
         permissions = set(payload.permission_codes)
+        if not create:
+            permissions |= {
+                permission
+                for permission in self.repo.permission_codes(code)
+                if not permission_available(permission)
+            }
         self.validate_permissions(code, permissions)
         if code in DEFAULT_ROLES and payload.school_role_code not in {
             None,
@@ -445,7 +460,11 @@ class AccessService:
 
     def list_permissions(self, actor: AccessContext) -> list[Permission]:
         self.require(actor, "roles.manage")
-        return self.repo.permissions()
+        return [
+            permission
+            for permission in self.repo.permissions()
+            if permission_available(permission.code)
+        ]
 
     def read_audit(
         self, actor: AccessContext, offset: int, limit: int

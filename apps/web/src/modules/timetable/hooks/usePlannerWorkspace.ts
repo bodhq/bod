@@ -4,11 +4,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useQueryValue } from "@/core/hooks/useQueryValue";
+import { useRecordCatalog } from "@/core/records/catalog";
+import { useWorkspaceRefresh } from "@/core/records/hooks";
+import { recordQueries } from "@/core/records/queries";
+import { useRecordScope } from "@/core/records/scope";
 import { useConfirm } from "@/core/ui/overlays/ConfirmProvider";
-import { listAllRows, workspaceKey } from "@/modules/shared/records/api";
-import { useRecordCatalog } from "@/modules/shared/records/catalog";
-import { useWorkspaceRefresh } from "@/modules/shared/records/hooks";
-import { useRecordScope } from "@/modules/shared/records/scope";
 
 import { defaultPlannerStep, sections } from "../planner-navigation";
 
@@ -50,13 +50,9 @@ export function usePlannerWorkspace({
   const [planId, setPlanId] = useQueryValue("plan");
   const [versionId, setVersionId] = useQueryValue("version");
   const [tab, setTab] = useQueryValue("tab");
-  const plans = useQuery({
-    queryKey: [...workspaceKey, "planner-plans"],
-    queryFn: ({ signal }) => listAllRows(getResource("teaching_plans"), signal),
-  });
+  const plans = useQuery(recordQueries.all(getResource("teaching_plans")));
   const versions = useQuery({
-    queryKey: [...workspaceKey, "planner-versions"],
-    queryFn: ({ signal }) => listAllRows(getResource("timetable_versions"), signal),
+    ...recordQueries.all(getResource("timetable_versions")),
     enabled: ["versions", "preferences", "review"].includes(step),
   });
   const availablePlans = (plans.data ?? []).filter(

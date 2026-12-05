@@ -6,7 +6,7 @@ from server.core.access.models import RolePermission, UserRole
 from server.core.access.repository import AccessRepository
 from server.core.access.services import AccessService
 from server.core.auth.models import AuthSession
-from server.core.migrations import migrate
+from server.core.legacy_migrations import migrate
 from server.core.security import get_password_hash, verify_password
 from server.core.users.models import User
 from sqlalchemy import inspect, text

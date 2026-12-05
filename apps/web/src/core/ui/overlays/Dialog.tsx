@@ -14,6 +14,10 @@ export function Dialog({
   className,
   busy = false,
   presentation = "dialog",
+  showCancel = false,
+  cancelLabel = "Zrušit",
+  initialFocus = "first-control",
+  size = "standard",
 }: {
   open: boolean;
   onClose: () => void;
@@ -23,16 +27,26 @@ export function Dialog({
   className?: string;
   busy?: boolean;
   presentation?: "dialog" | "drawer";
+  showCancel?: boolean;
+  cancelLabel?: string;
+  initialFocus?: "first-control" | "title";
+  size?: "compact" | "standard" | "wide";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     const previousFocus = document.activeElement;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      if (initialFocus === "title") {
+        titleRef.current?.focus({ preventScroll: true });
+        dialog.scrollTop = 0;
+      }
+    } else if (!open && dialog.open) dialog.close();
     return () => {
       if (dialog.open) {
         dialog.close();
@@ -40,11 +54,12 @@ export function Dialog({
           document.getElementById("main-content")?.focus();
       }
     };
-  }, [open]);
+  }, [open, initialFocus]);
   return (
     <dialog
       ref={ref}
       data-presentation={presentation}
+      data-size={size}
       style={open ? undefined : { display: "none" }}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
@@ -87,34 +102,19 @@ export function Dialog({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      onClick={(event) => {
-        if (event.target !== event.currentTarget) return;
-        const bounds = event.currentTarget.getBoundingClientRect();
-        if (
-          !busy &&
-          (event.clientX < bounds.left ||
-            event.clientX > bounds.right ||
-            event.clientY < bounds.top ||
-            event.clientY > bounds.bottom)
-        )
-          onClose();
-      }}
       className={cn("app-dialog", className)}
     >
       {open && (
         <>
           {presentation === "drawer" ? (
-            <h2 id={titleId} className="sr-only">
+            <h2 id={titleId} ref={titleRef} tabIndex={-1} className="sr-only">
               {title}
             </h2>
           ) : (
             <div className="dialog-header">
-              <h2 id={titleId} className="dialog-title">
+              <h2 id={titleId} ref={titleRef} tabIndex={-1} className="dialog-title">
                 {title}
               </h2>
-              <Button variant="ghost" disabled={busy} onClick={onClose}>
-                Zavřít
-              </Button>
             </div>
           )}
           {description && (
@@ -123,6 +123,13 @@ export function Dialog({
             </p>
           )}
           {children}
+          {showCancel && (
+            <div className="dialog-actions">
+              <Button variant="ghost" disabled={busy} onClick={onClose}>
+                {cancelLabel}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </dialog>

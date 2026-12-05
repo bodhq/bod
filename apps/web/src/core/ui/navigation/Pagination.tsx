@@ -3,6 +3,7 @@ import { Button } from "@/core/ui/actions/Button";
 export function Pagination({
   offset,
   count,
+  total,
   pageSize = 50,
   pending = false,
   onChange,
@@ -10,6 +11,7 @@ export function Pagination({
 }: {
   offset: number;
   count: number;
+  total?: number | null;
   pageSize?: number;
   pending?: boolean;
   onChange: (offset: number) => void;
@@ -19,7 +21,7 @@ export function Pagination({
   return (
     <nav aria-label={label} className="ui-pagination">
       <span>
-        Stránka {Math.floor(offset / pageSize) + 1} · {count} záznamů
+        Stránka {Math.floor(offset / pageSize) + 1}, {count} záznamů
       </span>
       <div>
         <Button
@@ -31,7 +33,7 @@ export function Pagination({
         </Button>
         <Button
           variant="outline"
-          disabled={pending || count < pageSize}
+          disabled={pending || count < pageSize || (total != null && offset + count >= total)}
           onClick={() => onChange(offset + pageSize)}
         >
           Další

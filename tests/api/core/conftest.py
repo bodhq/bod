@@ -24,7 +24,7 @@ from server.core.access.services import AccessService  # noqa: E402
 from server.core.auth.dependencies import get_login_attempt_limiter  # noqa: E402
 from server.core.auth.rate_limit import LoginAttemptLimiter  # noqa: E402
 from server.core.config import settings  # noqa: E402
-from server.core.migrations import migrate  # noqa: E402
+from server.core.legacy_migrations import migrate  # noqa: E402
 from .sqlite_support import sqlite_support  # noqa: E402
 
 HEADERS = {"X-Requested-With": "bod"}
@@ -33,6 +33,9 @@ HEADERS = {"X-Requested-With": "bod"}
 class FakeRedis:
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
+
+    def ping(self) -> bool:
+        return True
 
     def get(self, key: str) -> str | None:
         return self.values.get(key)
@@ -133,7 +136,9 @@ def db_engine(
             monkeypatch.setattr(main, "engine", engine)
             monkeypatch.setattr(settings, "cookie_secure", False)
             monkeypatch.setattr(settings, "media_root", tmp_path / "media")
-            limiter = LoginAttemptLimiter(cast(Redis, FakeRedis()))
+            redis = cast(Redis, FakeRedis())
+            monkeypatch.setattr(main, "get_redis_client", lambda: redis)
+            limiter = LoginAttemptLimiter(redis)
             main.app.dependency_overrides[get_login_attempt_limiter] = lambda: limiter
             try:
                 if postgres:

@@ -1,29 +1,18 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 
-import { Button } from "@/core/ui/actions/Button";
+import { useRecordQuery } from "@/core/records/hooks/useRecordData";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
 import { PanelHeader } from "@/core/ui/layout/Panel";
 
-import { usePlanningPreferences } from "../hooks/usePlanningPreferences";
 import { options } from "../preference-options";
 import { PriorityEditor } from "./PriorityEditor";
 
 export function PlanningPreferences({ version }: { version: Row }) {
-  const { query } = usePlanningPreferences({ version });
+  const query = useRecordQuery("timetable_preferences");
   if (query.isPending) return <LoadingState>Načítám priority návrhu…</LoadingState>;
-  if (query.isError)
-    return (
-      <ErrorState
-        error={query.error}
-        action={
-          <Button variant="outline" onClick={() => query.refetch()}>
-            Zkusit znovu
-          </Button>
-        }
-      />
-    );
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   return (
     <section className="ui-stack">
       <PanelHeader

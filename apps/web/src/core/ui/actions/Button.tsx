@@ -1,8 +1,9 @@
 "use client";
 
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ComponentProps } from "react";
 
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
 import { forwardRef } from "react";
 
 import { cn } from "@/core/utils";
@@ -26,6 +27,19 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   contentClassName?: string;
 }
 
+function buttonAppearance(
+  variant: ButtonProps["variant"],
+  size: ButtonProps["size"],
+  className?: string,
+) {
+  return {
+    "data-variant": variant,
+    "data-size": size,
+    "data-depth": variant === "default" || variant === "destructive" ? "raised" : "flat",
+    className: cn("ui-button", className),
+  };
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
     variant = "default",
@@ -41,7 +55,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   },
   ref,
 ) {
-  const raised = variant === "default" || variant === "destructive";
   return (
     <button
       {...props}
@@ -50,10 +63,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
       aria-pressed={props["aria-pressed"] ?? isPressed}
-      data-variant={variant}
-      data-size={size}
-      data-depth={raised ? "raised" : "flat"}
-      className={cn("ui-button", className)}
+      {...buttonAppearance(variant, size, className)}
     >
       <span className={cn("button-content", contentClassName)}>
         {isLoading && <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
@@ -62,3 +72,18 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     </button>
   );
 });
+
+/** Navigation and actions share one appearance while keeping native link semantics. */
+export function ButtonLink({
+  variant = "outline",
+  size = "default",
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof Link> & Pick<ButtonProps, "variant" | "size">) {
+  return (
+    <Link {...props} {...buttonAppearance(variant, size, className)}>
+      <span className="button-content">{children}</span>
+    </Link>
+  );
+}

@@ -22,6 +22,9 @@
 **/.env.*
 !.env.example
 **/backups
+**/test-results
+**/playwright-report
+**/blob-report
 
 .local-notes/
 deploy/config.env

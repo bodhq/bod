@@ -1,7 +1,7 @@
 "use client";
+import { RelatedRecords } from "@/core/records/components/RelatedRecords";
+import { ResourceWorkspace } from "@/core/records/components/ResourceWorkspace";
 import { ModuleLayout } from "@/core/ui/layout/Page";
-import { RelatedRecords } from "@/modules/shared/records/components/RelatedRecords";
-import { ResourceWorkspace } from "@/modules/shared/records/components/ResourceWorkspace";
 
 import { RoomStudio } from "../components/RoomStudio";
 import { RoomTransfers } from "../components/RoomTransfers";
@@ -9,7 +9,7 @@ import "../rooms.css";
 
 export function RoomsView() {
   return (
-    <ModuleLayout title="Prostory" description="Učebny, jejich typy a přesuny mezi nimi.">
+    <ModuleLayout title="Prostory">
       <ResourceWorkspace
         module="rooms"
         labels={{ room_distance_models: "Přesuny" }}

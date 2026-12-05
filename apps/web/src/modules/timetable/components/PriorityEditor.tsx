@@ -1,5 +1,5 @@
 "use client";
-import type { Row } from "@/modules/shared/records/types";
+import type { Row } from "@/core/records/types";
 import type { options } from "../preference-options";
 
 import { Button } from "@/core/ui/actions/Button";

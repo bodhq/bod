@@ -11,6 +11,7 @@ export const appearanceDefaults = {
   fontFamily: "brand",
   corners: "soft",
   sidebarCollapsed: false,
+  tabsIconsOnly: false,
   stripedRows: false,
 };
 type AppearancePreferences = typeof appearanceDefaults;
@@ -45,6 +46,7 @@ interface AppearanceState extends AppearancePreferences {
   setFontFamily: (value: string) => void;
   setCorners: (value: string) => void;
   setSidebarCollapsed: (value: boolean) => void;
+  setTabsIconsOnly: (value: boolean) => void;
   setStripedRows: (value: boolean) => void;
 }
 export const useAppearanceStore = create<AppearanceState>()(
@@ -64,6 +66,7 @@ export const useAppearanceStore = create<AppearanceState>()(
         setFontFamily: (value) => update("fontFamily", value),
         setCorners: (value) => update("corners", value),
         setSidebarCollapsed: (value) => update("sidebarCollapsed", value),
+        setTabsIconsOnly: (value) => update("tabsIconsOnly", value),
         setStripedRows: (value) => update("stripedRows", value),
       };
     },

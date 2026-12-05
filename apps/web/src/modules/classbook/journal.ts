@@ -1,5 +1,7 @@
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
+import { schoolDay } from "@/core/time/school";
+
 export interface JournalPage {
   key: string;
   starts: string;
@@ -16,10 +18,7 @@ export function buildJournalDay(
   group = "",
 ) {
   const matches = (item: { starts_at: string; group_id: string }) =>
-    new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(
-      new Date(item.starts_at),
-    ) === day &&
-    (!group || item.group_id === group);
+    schoolDay(item.starts_at) === day && (!group || item.group_id === group);
   const written = entries.filter(matches);
   const pending = planned
     .filter(matches)
@@ -55,11 +54,7 @@ export function journalIdentity(page: JournalPage) {
   ].join(":");
 }
 export function chooseJournalPage(pages: JournalPage[], selected = "", now = Date.now()) {
-  const explicit = pages.find((page) =>
-    [journalIdentity(page), page.key, page.entry?.id, page.lesson?.timetable_entry_id].includes(
-      selected,
-    ),
-  );
+  const explicit = pages.find((page) => matchesJournalSelection(page, selected));
   return (
     explicit ??
     pages.find((page) => {
@@ -74,6 +69,14 @@ export function chooseJournalPage(pages: JournalPage[], selected = "", now = Dat
     pages.find((page) => page.entry?.status !== "signed") ??
     pages[0]
   );
+}
+export function matchesJournalSelection(page: JournalPage, selected: string) {
+  return [
+    journalIdentity(page),
+    page.key,
+    page.entry?.id,
+    page.lesson?.timetable_entry_id,
+  ].includes(selected);
 }
 export function journalHref(page: JournalPage, day: string) {
   return `/app/classbook?den=${encodeURIComponent(day)}&hodina=${encodeURIComponent(page.entry?.id ?? page.lesson?.timetable_entry_id ?? page.key)}`;

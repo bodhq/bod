@@ -1,42 +1,36 @@
 "use client";
-import type { FieldDefinition } from "@/modules/shared/records/types";
 
-import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { shortId } from "@/core/records/format";
+import { addDays, monday, today } from "@/core/time/school";
 import { Button } from "@/core/ui/actions/Button";
 import { EmptyState } from "@/core/ui/feedback/EmptyState";
 import { ErrorState } from "@/core/ui/feedback/ErrorState";
 import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { toast } from "@/core/ui/feedback/toast";
 import { Input } from "@/core/ui/forms/Input";
-import { recordScheduledLesson } from "@/modules/classbook/api";
-import { ChildPicker } from "@/modules/classbook/components/ChildPicker";
-import { RecordDialog } from "@/modules/shared/records/components/RecordDialog";
-import { addDays, dateLabel, monday, shortId, today } from "@/modules/shared/records/format";
+import { ModuleToolbar } from "@/core/ui/layout/Page";
+import { ChildPicker } from "@/modules/school/components/ChildPicker";
 
 import { useScheduleWorkspace } from "../hooks/useScheduleWorkspace";
-import { lessonTime, ScheduleBoard } from "./ScheduleBoard";
+import { ScheduleBoard } from "./ScheduleBoard";
+import { ScheduleLessonDetail } from "./ScheduleLessonDetail";
+import { TimetableLesson } from "./TimetableLesson";
 
-const noteFields: FieldDefinition[] = [
-  { name: "topic", label: "Téma výuky", type: "string", required: true, nullable: false },
-  { name: "note", label: "Poznámka", type: "string", required: false, nullable: true },
-];
 export function ScheduleWorkspace() {
   const {
     user,
     can,
-    refresh,
     start,
     setStart,
+    day,
+    setDay,
     setStudent,
     student,
     parent,
     children,
-    recording,
-    setRecording,
-    end,
     query,
-    lessons,
+    bellSchedule,
   } = useScheduleWorkspace();
   if (!can("timetable.read"))
     return (
@@ -45,146 +39,92 @@ export function ScheduleWorkspace() {
       </EmptyState>
     );
   return (
-    <div className="ui-stack">
-      <div className="ui-panel ui-stack p-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-semibold">
-              {dateLabel(start)} – {dateLabel(addDays(end, -1))}
-            </h2>
-            <p className="mt-1 text-sm text-(--color-muted-foreground)">
-              Výuka včetně aktuálního suplování.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setStart(addDays(start, -7))}>
-              Předchozí týden
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setStart(monday(today()))}>
-              Dnes
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setStart(addDays(start, 7))}>
-              Další týden
-            </Button>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
+    <div className="ui-stack timetable-workspace">
+      <ModuleToolbar>
+        <div className="timetable-date-navigation">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Předchozí týden"
+            onClick={() => setStart(addDays(start, -7))}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </Button>
           <Input
-            fieldWidth="short"
-            label="Týden od"
+            aria-label="Týden od"
             type="date"
             value={start}
             onChange={(event) => {
               if (event.target.value) setStart(monday(event.target.value));
             }}
           />
-          {parent && <ChildPicker value={student} onChange={setStudent} query={children} all />}
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Další týden"
+            onClick={() => setStart(addDays(start, 7))}
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </Button>
+          <Button variant="outline" onClick={() => setStart(monday(today()))}>
+            Dnes
+          </Button>
         </div>
-      </div>
-      {query.isLoading ? (
+        {parent && <ChildPicker value={student} onChange={setStudent} query={children} all />}
+      </ModuleToolbar>
+      {query.isLoading || bellSchedule.isLoading ? (
         <LoadingState>Načítám rozvrh…</LoadingState>
-      ) : query.isError ? (
+      ) : query.isError || bellSchedule.isError ? (
         <ErrorState
           title="Rozvrh se nepodařilo načíst"
-          error={query.error}
-          action={
-            <Button variant="outline" onClick={() => query.refetch()}>
-              Zkusit znovu
-            </Button>
-          }
+          error={query.error ?? bellSchedule.error}
+          onRetry={() => {
+            query.refetch();
+            bellSchedule.refetch();
+          }}
         />
-      ) : !query.data?.length ? (
+      ) : !query.data?.length && !bellSchedule.data?.length ? (
         <EmptyState title="V tomto týdnu nemáte naplánovanou výuku">
           Zkuste jiný týden. Publikovaná výuka se zde zobrazí automaticky.
         </EmptyState>
       ) : (
         <ScheduleBoard
           start={start}
-          lessons={query.data}
+          day={day}
+          onDayChange={setDay}
+          overview={can("timetable.edit")}
+          preferredTeacher={user?.active_role === "teacher" ? user.id : undefined}
+          lessons={query.data ?? []}
+          bellSchedules={bellSchedule.data ?? []}
           renderLesson={(lesson) => {
-            const recorded = lessons.data?.some(
-              (entry) =>
-                (lesson.lesson_occurrence_id &&
-                  entry.lesson_occurrence_id === lesson.lesson_occurrence_id) ||
-                (entry.starts_at === lesson.starts_at &&
-                  entry.group_id === lesson.group_id &&
-                  entry.subject_id === lesson.subject_id &&
-                  entry.actual_teacher_id === lesson.teacher_id),
-            );
             return (
-              <article className="ui-panel h-full p-3">
-                <p className="text-xs tabular-nums text-(--color-muted-foreground) xl:hidden">
-                  {lessonTime(lesson.starts_at)}–{lessonTime(lesson.ends_at)}
-                </p>
-                <h3 className="mt-1 break-words text-base font-semibold">{lesson.subject_name}</h3>
-                <p className="mt-1 break-words text-xs text-(--color-muted-foreground)">
-                  {lesson.group_name}
-                </p>
-                <p className="mt-2 break-words text-xs">
-                  {lesson.room_id
+              <TimetableLesson
+                title={lesson.subject_name}
+                code={lesson.subject_code}
+                group={lesson.group_name}
+                room={
+                  lesson.room_id
                     ? (lesson.room_code ?? lesson.room_name ?? `Učebna ${shortId(lesson.room_id)}`)
-                    : "Učebna neurčena"}
-                </p>
-                {lesson.teacher_id !== user?.id && (
-                  <p className="mt-1 break-words text-xs text-(--color-muted-foreground)">
-                    {lesson.teacher_name}
-                  </p>
-                )}
-                {lesson.unresolved_reasons.length > 0 && (
-                  <p className="mt-2 text-xs text-(--color-warning)">
-                    Vyžaduje suplování:{" "}
-                    {lesson.unresolved_reasons
-                      .map((reason) =>
-                        reason === "teacher_unavailable"
-                          ? "nedostupný vyučující"
-                          : "nedostupná učebna",
-                      )
-                      .join(", ")}
-                    .
-                  </p>
-                )}
-                {can("classbook.write") && lesson.teacher_id === user?.id && (
-                  <div className="mt-3">
-                    {recorded ? (
-                      <Link
-                        className="text-xs font-medium underline underline-offset-4"
-                        href="/app/classbook"
-                      >
-                        Otevřít třídnici
-                      </Link>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full px-1"
-                        onClick={() => setRecording(lesson)}
-                      >
-                        Zapsat výuku
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </article>
+                    : "Učebna neurčena"
+                }
+                teacher={lesson.teacher_id !== user?.id ? lesson.teacher_name : undefined}
+                cancelled={lesson.change_type === "cancelled"}
+                warning={
+                  lesson.unresolved_reasons.length
+                    ? "Vyžaduje suplování"
+                    : lesson.change_type === "modified"
+                      ? "Změna výuky"
+                      : undefined
+                }
+                detail={
+                  <ScheduleLessonDetail
+                    lesson={lesson}
+                    student={student}
+                    schedule={query.data ?? []}
+                  />
+                }
+              />
             );
-          }}
-        />
-      )}
-      {recording && (
-        <RecordDialog
-          title="Zapsat výuku"
-          description="Údaje o hodině se převezmou z platného rozvrhu. Zápis se uloží jako návrh."
-          fields={noteFields}
-          label="Vytvořit zápis"
-          onClose={() => setRecording(null)}
-          onSave={async (body) => {
-            await recordScheduledLesson(
-              recording,
-              String(body.topic ?? ""),
-              String(body.note ?? ""),
-            );
-            await refresh();
-            setRecording(null);
-            toast.success("Výuka byla zapsána. Podpis a docházku najdete ve třídnici.");
           }}
         />
       )}

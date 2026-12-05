@@ -39,34 +39,37 @@ export async function getAttendanceView(
           pending.add(item.attendance.id);
       }
   }
-  return records.map((record) => {
-    const lesson = entries.get(record.classbook_entry_id);
-    const state =
-      record.status === "present"
-        ? "not_required"
-        : record.is_excused
-          ? "excused"
-          : pending.has(record.id)
-            ? "pending"
-            : "unresolved";
-    return {
-      ...record,
-      starts_at: lesson?.starts_at ?? null,
-      ends_at: lesson?.ends_at ?? null,
-      subject_name:
-        subjects.get(record.classbook_entry_id) ??
-        (lesson ? names.subjects[lesson.subject_id] : undefined) ??
-        "Předmět neuveden",
-      group_name:
-        (lesson ? names.teaching_groups[lesson.group_id] : undefined) ?? "Skupina neuvedena",
-      absence_minutes:
+  return records
+    .filter((record) => entries.get(record.classbook_entry_id)?.status === "signed")
+    .map((record) => {
+      const lesson = entries.get(record.classbook_entry_id);
+      const state =
         record.status === "present"
-          ? 0
-          : record.status === "late"
-            ? record.late_minutes
-            : record.missed_minutes,
-      excuse_state: state,
-      can_request_excuse: options.requests && state === "unresolved",
-    };
-  });
+          ? "not_required"
+          : record.is_excused
+            ? "excused"
+            : pending.has(record.id)
+              ? "pending"
+              : "unresolved";
+      return {
+        ...record,
+        subject_id: lesson?.subject_id ?? null,
+        starts_at: lesson?.starts_at ?? null,
+        ends_at: lesson?.ends_at ?? null,
+        subject_name:
+          subjects.get(record.classbook_entry_id) ??
+          (lesson ? names.subjects[lesson.subject_id] : undefined) ??
+          "Předmět neuveden",
+        group_name:
+          (lesson ? names.teaching_groups[lesson.group_id] : undefined) ?? "Skupina neuvedena",
+        absence_minutes:
+          record.status === "present"
+            ? 0
+            : record.status === "late"
+              ? record.late_minutes
+              : record.missed_minutes,
+        excuse_state: state,
+        can_request_excuse: options.requests && state === "unresolved",
+      };
+    });
 }

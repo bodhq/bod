@@ -66,14 +66,11 @@ playwright/.cache/
 
 # Local assistant review notes; not project documentation
 /.local-notes/
-/docs/*-audit-*.md
-/docs/reviews/*audit*.md
-/docs/reviews/change-report-*
 
 # Lokální provoz a pracovní podklady
 /deploy/config.env
+/deploy/images.env
 /deploy/.initialized
 /deploy/.lock
 /deploy/.first-admin.txt
 /deploy/images.tar
-.local-notes/

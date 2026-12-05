@@ -1,187 +1,119 @@
-# Nasazení na školní server
+# Instalace a provoz
 
-Instalace je ruční. CI připraví hotové Docker obrazy; na školním serveru
-se aplikace nesestavuje. Stejný instalační balíček funguje bez přístupu
-k registry. GitHub a GitLab runner nejsou na školním serveru potřeba.
+Pro první vydání podporujeme Linux amd64: Debian 12+ nebo Ubuntu 24.04+.
+Potřebuješ Docker Engine s Compose pluginem, přístup svého účtu k Dockeru
+a `curl`. Python, uv, Node.js ani checkout repozitáře nejsou potřeba.
+Doména školy musí mířit na server a porty 80/443 musí být volné.
 
-## Příprava
+## Instalace ve dvou příkazech
 
-Podporovaný základ je Linux, Docker Engine s Compose a Python 3.12+.
-Docker a Python musí být nainstalované předem; balíček je neinstaluje.
-Pro pilot počítej s 2 vCPU, 4 GiB RAM a 30 GB SSD plus místem na zálohy.
-Jde o výchozí odhad, ne ověřenou kapacitu celé školy.
+Po zveřejnění prvního vydání:
 
-| Přístup | Nastavení |
+```sh
+curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
+~/.local/bin/bod install
+```
+
+První příkaz stáhne samostatný správce `bod`, ověří jeho kontrolní součet
+a uloží ho do `~/.local/bin`. Druhý nabídne sestavu modulů, zeptá se na doménu
+a HTTPS a spustí školu. Na konci vypíše adresu a dočasné heslo správce;
+při prvním přihlášení ho změň. Binární správce i obrazy zatím čekají na
+první zveřejněné vydání; samotný bootstrap bez něj nefunguje.
+
+Dále píšeme `bod`; pokud `~/.local/bin` není v `PATH`, používej jeho plnou cestu.
+Za existující školní HTTPS proxy zvol možnost proxy; provoz pak předávej
+na `127.0.0.1:8080`. Jinak HTTPS zajistí Caddy. Databáze, Redis ani API nemají
+veřejné porty. Pro pilot počítej s 2 vCPU, 4 GiB RAM a 30 GB SSD plus místem
+na zálohy; kapacita celé školy tímto odhadem není ověřená.
+
+## Moduly
+
+Průvodce doplní povinné závislosti. Instalaci lze také zadat přímo:
+
+```sh
+bod install --domain bod.skola.cz --modules timetable --direct --yes
+bod modules list
+bod modules add classbook
+```
+
+| Výběr | Obsah kromě povinných účtů, přístupů a auditu |
 | --- | --- |
-| Přímé HTTPS | Doména míří na server; Caddy používá porty 80/443 |
-| Školní HTTPS proxy | Přidej `--proxy`; proxy předává provoz na `127.0.0.1:8080` |
+| `none` | Pouze jádro |
+| `school` | Evidence školy |
+| `rooms` | Evidence školy a učebny |
+| `timetable` | Evidence školy, učebny a rozvrh |
+| `classbook` nebo `all` | Vše včetně třídnice |
 
-Databáze, Redis a API nemají veřejné porty. Aplikace používá kořen domény.
-Bez internetu zajisti školní HTTPS proxy nebo interní certifikát.
-Veřejný certifikát Caddy potřebuje přístup k certifikační autoritě.
-
-## Instalační balíček
-
-Z GitHub Releases stáhni `bod-<verze>-linux-<architektura>.tar.gz` a jeho
-`.sha256`. Archiv obsahuje `bod.py`, Compose, Caddyfile, `images.env` a
-`images.tar` s obrazy aplikace, PostgreSQL, Redis a Caddy.
-
-Vývojový balíček připravíš ručním spuštěním workflow **CI** nad vybranou
-větví. Přes přihlášené GitHub CLI:
-
-```sh
-gh workflow run ci.yml --ref develop
-gh run list --workflow ci.yml --branch develop --limit 5 --json databaseId,headSha,status,conclusion
-gh run download <ID-běhu> --name deployment-<SHA-commitu> --dir deployment
-```
-
-Počkej na úspěšné dokončení běhu. Ve výpisu `gh run list` použij jeho ID a SHA
-commitu pro stažení artefaktu `deployment-<SHA-commitu>`; uchovává se jeden den.
-Alternativně jej stáhni v GitHub Actions na stránce tohoto běhu. GitLab
-připravuje stejný balíček při ručním spuštění pipeline.
-
-Ze školní sítě přenes archiv a checksum na VPS přes SCP nebo SFTP.
-Přístup přes eduroam nezpřístupňuje server GitHub runnerům z internetu.
-
-## První instalace
-
-Ověř checksum a rozbal archiv do nového trvalého adresáře:
-
-```sh
-sha256sum -c bod-v0.1.0-linux-amd64.tar.gz.sha256
-tar -xzf bod-v0.1.0-linux-amd64.tar.gz
-chmod 700 deploy
-cd deploy
-python3 bod.py install --offline --domain bod.skola.cz
-```
-
-Za školní HTTPS proxy přidej `--proxy`. Instalátor načte přiložené obrazy,
-vytvoří soukromý `config.env`, spustí služby a vypíše dočasné heslo správce.
-Při prvním přihlášení heslo změň. Konfigurace se při opakované instalaci
-nepřepisuje. Příkazy spouští správce s přístupem k Dockeru.
-
-Instalační adresář obsahuje hesla. Uchovej ho na trvalém disku s přístupem
-jen pro správce. Archiv instalace a jeho checksum si ponech pro obnovu.
+Neinstalované moduly nemají zdroje, routy ani nové tabulky. Přidání modulu
+aktualizuje kompatibilní dvojici obrazů API a webu a před změnou vytvoří zálohu.
+Rozvrh funguje bez třídnice; třídnice zatím rozvrh vyžaduje. Odebrání modulu
+se odmítne, aby aktualizace nesmazala školní data.
 
 ## Aktualizace
 
-Nový balíček rozbal do samostatného adresáře. Spusť nový nástroj nad
-stávajícím instalačním adresářem. Pokud jsi archiv rozbalil do `/srv/bod`,
-instalační adresář je `/srv/bod/deploy`:
-
 ```sh
-python3 /srv/bod-new/deploy/bod.py --root /srv/bod/deploy update /srv/bod-new/deploy/images.env --offline
+bod update
 ```
 
-Původní `images.env` před příkazem nepřepisuj. Aktualizace načte nové obrazy,
-vytvoří zálohu databáze a médií a čeká na zdravé služby. Vyžaduje alespoň
-3 GiB volného místa, další místo potřebují načítané obrazy a záloha.
-Konkrétní změny Compose nebo Caddyfile přebírej podle pokynů vydání.
+Správce zjistí nejnovější stabilní vydání a podle potřeby stáhne novou verzi
+sebe sama s kontrolním součtem. Nový správce provede zálohu a aktualizaci
+stejné sestavy modulů. Původní program nahradí až po úspěchu. Aktualizaci
+spouští správce školy; služby se samy bez příkazu neaktualizují.
 
-Po neúspěšné migraci se starý obraz automaticky nespouští nad změněnou
-databází. Nástroj vypíše cestu k záloze a příkaz pro obnovu. Obnova vytvoří
-nový Docker projekt z předaktualizační zálohy, ověří jeho zdraví a teprve potom
-přepne konfiguraci instalace. Původní volumes zůstanou zachované:
+Po selhání nevynucuj spuštění starého obrazu nad změněnou databází.
+Příkaz vypíše cestu k záloze a příkaz k obnově. Hlavní verze PostgreSQL se
+tímto postupem neaktualizuje.
 
-```sh
-python3 /srv/bod/deploy/bod.py --root /srv/bod/deploy restore /srv/bod/deploy/backups/<časová-značka>
-```
-
-U vzdálené obnovy předej `images.tar` původního vydání do Dockeru před
-příkazem `restore`, pokud jeho obrazy na serveru chybí. Zálohy ani staré
-obrazy se automaticky nemažou.
-
-## Správa
-
-Příkazy spouštěj v instalačním adresáři:
-
-| Příkaz | Výsledek |
-| --- | --- |
-| `python3 bod.py status` | Stav služeb |
-| `python3 bod.py backup /mnt/skolni-nas/bod/zaloha` | Záloha do prázdného adresáře |
-| `python3 bod.py restore /cesta/zaloha` | Obnova do nového Docker projektu |
-
-Záloha obsahuje databázi, média, konfiguraci a odkazy na obrazy.
-Aplikační služby se během zálohování krátce zastaví. Dokončenou zálohu
-poznáš podle `.complete`. Ukládej ji na chráněné úložiště mimo server;
-není šifrovaná. Retenci nastav ve školním zálohování nebo cronu.
-
-Při obnově bez internetu nejdřív načti `images.tar` odpovídajícího vydání
-příkazem `docker image load --input images.tar`. Obnova zachová původní
-volumes; správce je odstraní až po ověření nového projektu. Hlavní verzi
-PostgreSQL tento postup neaktualizuje.
-
-## Vývojová VPS
-
-První instance používá `https://10.202.30.201` ve školní síti.
-Caddy pro privátní IP vytváří vlastní certifikační autoritu. Její veřejný
-kořenový certifikát ověř a přidej do důvěryhodných na testovacích počítačích.
-Samotné přeskočení varování prohlížeče nezajistí důvěryhodný HTTPS kontext.
-
-### Nasazení vývojového balíčku na VPS
-
-Na počítači, kde je přihlášené GitHub CLI, spusť workflow nad `develop`
-podle části [Instalační balíček](#instalační-balíček) a stáhni jeho artefakt.
-Ověř běh workflow jako úspěšný. V adresáři se staženým artefaktem zjisti název
-archivu a ověř checksum:
+## Zálohy a obnova
 
 ```sh
-ls -lh deployment
-cd deployment
-sha256sum -c bod-<commit>-linux-amd64.tar.gz.sha256
-scp bod-<commit>-linux-amd64.tar.gz bod-<commit>-linux-amd64.tar.gz.sha256 <uživatel>@10.202.30.201:/tmp/
+bod backup /cesta/k/nove-zaloze
+bod verify /cesta/k/nove-zaloze
+bod restore /cesta/k/nove-zaloze
 ```
 
-Na VPS předpokládej instalační adresář `/srv/bod/deploy`; pokud už instalace
-leží jinde, použij její skutečnou cestu. Rozbal nový balíček bokem, ověř
-checksum na serveru a spusť aktualizaci. Při prvním nasazení místo aktualizace
-spusť příkaz `install`:
+Cílový adresář zálohy musí být prázdný. Záloha obsahuje databázi, média,
+konfiguraci, původní obrazy a výběr modulů ve formě odkazů a provozních
+souborů; samotné obrazy Dockeru neobsahuje. Šifrovanou kopii záloh ukládej
+mimo server. Během zálohy se aplikační služby krátce zastaví.
+
+Obnova vytvoří nový Docker projekt a před přepnutím ověří jeho zdraví.
+Původní volumes ponechá zachované. Bez internetu nejdřív načti obrazy
+příslušného vydání z offline archivu.
+
+## Stav a umístění dat
 
 ```sh
-sudo mkdir -p /srv/bod/releases/<commit>
-cd /tmp
-sudo sha256sum -c bod-<commit>-linux-amd64.tar.gz.sha256
-sudo tar -xzf bod-<commit>-linux-amd64.tar.gz -C /srv/bod/releases/<commit>
-cd /srv/bod/releases/<commit>/deploy
-sudo python3 bod.py --root /srv/bod/deploy update "$PWD/images.env" --offline
-sudo python3 bod.py --root /srv/bod/deploy status
+bod status
+bod logs api
+bod doctor
 ```
 
-U první instalace vytvoř trvalý adresář `/srv/bod/deploy`, zkopíruj do něj
-obsah rozbaleného `deploy/` a spusť:
+Provozní soubory a automatické zálohy jsou v `~/.local/share/bod`.
+Tento adresář obsahuje hesla a musí zůstat soukromý. Data databáze a média
+jsou v Docker volumes; zkopírování samotné složky není záloha školy.
+Vlastní umístění nastav přes `BOD_ROOT` nebo `bod --root /srv/bod …`.
+Všechny příkazy spouštěj stejným účtem a nad stejným adresářem.
+`/health` kontroluje databázi i Redis; jejich výpadek vrací HTTP 503.
+
+## Offline provoz
+
+Z vydání přenes program `bod-linux-amd64`, jeho `.sha256` a offline archiv
+cílové sestavy s jeho `.sha256`. Sestavy `core`, `school`, `rooms` a `timetable`
+mají tuto příponu v názvu archivu; úplná sestava ji nemá. Na přenosovém médiu
+ověř kontrolní součty pomocí `sha256sum -c <soubor.sha256>`, archiv rozbal
+a program ulož jako spustitelný `bod`. Potom použij:
 
 ```sh
-sudo mkdir -p /srv/bod/deploy
-sudo cp -a /srv/bod/releases/<commit>/deploy/. /srv/bod/deploy/
-sudo chmod 700 /srv/bod/deploy
-cd /srv/bod/deploy
-sudo python3 bod.py install --offline --domain 10.202.30.201
+bod install --bundle /cesta/k/deploy --offline --domain bod.skola.cz --proxy
+bod update /cesta/k/novemu/deploy --offline
+bod modules add timetable --bundle /cesta/k/novemu/deploy --offline
 ```
 
-Pro vývojovou IP adresu Caddy vytvoří vlastní certifikační autoritu. Po
-aktualizaci ověř stav přes `status`, pak otevři `https://10.202.30.201`;
-kořenový certifikát nastav na testovacích počítačích podle následující části.
-Neprováděj `install` nad už používanou instancí: zachová její konfiguraci,
-ale instalace nových obrazů se dělá příkazem `update`.
+Nový offline správce se přenáší stejným způsobem; s `--offline` se jeho nová
+verze nestahuje. Vnitřní soubory archivu neupravuj. Archiv obsahuje i původní
+`bod.py` pro práci ze zdrojů s Pythonem 3.12+, který běžná instalace nepotřebuje.
+Bez internetu zajisti školní HTTPS proxy nebo interní certifikát; veřejný
+certifikát Caddy potřebuje přístup k certifikační autoritě.
 
-Certifikát zkopíruj z Caddy kontejneru zvoleného podle `bod.py status`:
-
-```sh
-docker cp <caddy-kontejner>:/data/caddy/pki/authorities/local/root.crt ./development-root.crt
-```
-
-Přenášej pouze veřejný certifikát přes ověřené SSH spojení. Porovnej jeho
-otisk a důvěru nastav ručně. Pro stálou adresu lze později použít
-`dev.bodhq.cz`; DNS samo nezajistí veřejný přístup ani HTTPS.
-
-## Vydávání
-
-Obě CI používají [stejné příkazy](testing.md#github-a-gitlab).
-Push tagu `vX.Y.Z` na GitHub sestaví a otestuje obrazy, připraví offline
-archiv a založí draft vydání. Obrazy se publikují také do GHCR; stejná
-publikace stabilních větví slouží k vývoji. Balíček před zveřejněním projde
-také instalací a aktualizací z přiloženého `images.tar`. Ruční instalace veřejné
-GHCR balíčky nevyžaduje. Draft před zveřejněním zkontroluje vydavatel.
-
-CI na školní server nic nenasazuje. Výběrová instalace modulů zatím
-není podporovaná; stav popisuje [architektura](architecture.md#moduly).
+Sestavování a vydávání vlastní [CI](ci.md); CI se ke školnímu serveru nepřipojuje.

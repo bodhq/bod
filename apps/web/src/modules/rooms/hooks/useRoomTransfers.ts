@@ -7,8 +7,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuthStore } from "@/core/auth/store";
-import { workspaceKey } from "@/modules/shared/records/api";
-import { usePermissions } from "@/modules/shared/records/hooks";
+import { workspaceKey } from "@/core/records/api";
+import { usePermissions } from "@/core/records/hooks";
 
 import {
   getBuildingLayouts,

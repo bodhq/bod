@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/core/utils";
 
-import { Label } from "./Label";
-
 export interface FieldProps {
   label?: string;
   description?: string;
@@ -35,7 +33,7 @@ export function Field({
 }: FieldProps & { id: string; className?: string; children: ReactNode }) {
   return (
     <div className={cn("ui-field", className)} data-width={fieldWidth}>
-      {label && <Label htmlFor={id}>{label}</Label>}
+      {label && <label htmlFor={id}>{label}</label>}
       {children}
       {description && (
         <p id={`${id}-description`} className="field-description">
