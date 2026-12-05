@@ -6,6 +6,7 @@ import { AuditPanel } from "@core/access/components/AuditPanel";
 import { useAccessManagement } from "@core/access/hooks/useAccessManagement";
 import { apiClient } from "@core/api/client";
 import { useAuthStore } from "@core/auth/store";
+import { ExtensionProvider } from "@core/modules/extensions";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { ResourceManager } from "@core/records/components/ResourceManager";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
@@ -39,7 +40,9 @@ function wrapper({ children }: { children: ReactNode }) {
       }
     >
       <RecordCatalogProvider catalog={{ resources, workflows }}>
-        <ConfirmProvider>{children}</ConfirmProvider>
+        <ExtensionProvider value={{ "access.role-labels": { teacher: "Učitel" } }}>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </ExtensionProvider>
       </RecordCatalogProvider>
     </QueryClientProvider>
   );

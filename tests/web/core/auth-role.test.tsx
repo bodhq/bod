@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => router,
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("clears previous role data and refreshes the server after a role switch", async () => {
+it("clears previous role data and navigates after a role switch", async () => {
   vi.mocked(switchRole).mockResolvedValue(updated);
   const { client, result } = setup();
   await act(async () => {
@@ -41,7 +41,6 @@ it("clears previous role data and refreshes the server after a role switch", asy
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(useAuthStore.getState().user).toEqual(updated);
   expect(router.replace).toHaveBeenCalledWith("/app");
-  expect(router.refresh).toHaveBeenCalled();
 });
 
 it("keeps the current role and cache when the backend rejects a role switch", async () => {

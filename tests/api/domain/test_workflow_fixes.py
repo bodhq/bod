@@ -566,12 +566,11 @@ def test_current_room_type_does_not_revalidate_archived_requirements(
     )
     assert response.status_code == 200, response.text
     for module in (
-        "rooms.domain_service",
-        "school.domain_service",
-        "timetable.services",
+        "bod_timetable.invariants",
+        "bod_timetable.services",
     ):
         monkeypatch.setattr(
-            "server.modules." + module + ".utcnow",
+            module + ".utcnow",
             lambda: datetime(2028, 1, 1, tzinfo=UTC),
         )
     response = api.patch(f"/api/v1/rooms/{room['id']}", json={"room_type_code": "STD"})

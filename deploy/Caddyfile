@@ -4,6 +4,12 @@
 
 {$SITE_ADDRESS:localhost} {
 	encode zstd gzip
+	root * /srv/core
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
 	handle /health {
 		reverse_proxy api:8000
 	}
@@ -16,13 +22,11 @@
 		file_server
 	}
 	handle /assets/* {
-		root * /srv/core
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 	handle {
 		header Cache-Control "no-store"
-		root * /srv/core
 		try_files {path} /index.html
 		file_server
 	}

@@ -4,8 +4,9 @@ import sys
 
 from bod_core.access.repository import AccessRepository
 from bod_core.access.services import AccessService
-from bod_core.database import engine, init_db
+from bod_core.database import engine
 from bod_core.users.avatar_service import AvatarService
+from server.database import init_db
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session
 

@@ -43,6 +43,11 @@ def validate(catalog: dict[str, dict[str, Any]]) -> None:
             or not re.fullmatch(r"[a-z][a-z0-9_]*", identifier)
         ):
             raise ValueError(f"Neplatná nebo rezervovaná identita modulu: {identifier}")
+        for target in manifest.get("api", {}).get("hooks", {}).values():
+            if not isinstance(target, str) or not re.fullmatch(
+                r"[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)+", target
+            ):
+                raise ValueError(f"Neplatný validační hook modulu: {identifier}")
         for table in manifest["tables"]:
             if not re.fullmatch(r"[a-z][a-z0-9_]*", table) or table in tables:
                 raise ValueError(f"Tabulka {table} nemá jediného vlastníka.")

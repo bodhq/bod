@@ -2,9 +2,10 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useContext } from "react";
+import { useLocation } from "react-router";
 
-import { Link, usePathname } from "../../routing/index";
 import { cn } from "../../utils";
+import { Link } from "./Link";
 import { NavigationIconsOnly, ResponsiveNavigation } from "./ResponsiveNavigation";
 
 export interface NavItem {
@@ -28,7 +29,7 @@ export function NavList({
   onNavigate?: () => void;
   orientation?: "vertical" | "horizontal";
 }) {
-  const pathname = usePathname();
+  const pathname = useLocation().pathname;
   const compactPreference = useContext(NavigationIconsOnly);
   const iconsOnly = orientation === "horizontal" && compactPreference;
   const wrap = (content: ReactNode) =>

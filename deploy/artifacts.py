@@ -5,6 +5,7 @@ its content-addressed cache. Application code only selects pinned artifacts.
 """
 
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -13,6 +14,18 @@ import tempfile
 from pathlib import Path
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+
+
+def linux_platform() -> str:
+    architecture = {
+        "x86_64": "amd64",
+        "amd64": "amd64",
+        "aarch64": "arm64",
+        "arm64": "arm64",
+    }.get(platform.machine().lower())
+    if architecture is None:
+        raise ValueError("Podporované architektury jsou amd64 a arm64.")
+    return f"linux/{architecture}"
 
 
 def oras_binary() -> str:
@@ -35,7 +48,12 @@ class Artifacts:
         subprocess.run([oras_binary(), *args], cwd=cwd, env=env, check=True)
 
     def pull(
-        self, reference: str, destination: Path, *, layout: Path | None = None
+        self,
+        reference: str,
+        destination: Path,
+        *,
+        layout: Path | None = None,
+        platform: str | None = None,
     ) -> None:
         """Pull a digest pinned release, from a registry or the same offline layout."""
         repository, separator, digest = reference.rpartition("@")
@@ -51,8 +69,18 @@ class Artifacts:
             staging.mkdir()
             source = f"{layout.resolve()}@{digest}" if layout is not None else reference
             flags = ["--oci-layout"] if layout is not None else []
+            if platform:
+                flags += ["--platform", platform]
             self.run("pull", *flags, source, "--output", str(staging))
             staging.rename(destination)
+
+    def resolve(self, reference: str, platform: str) -> str:
+        digest = subprocess.check_output(
+            [oras_binary(), "resolve", "--platform", platform, reference], text=True
+        ).strip()
+        if not DIGEST.fullmatch(digest):
+            raise ValueError("Registry nevrátila platný digest platformy.")
+        return reference.rpartition("@")[0] + "@" + digest
 
     def export(self, reference: str, layout: Path, tag: str) -> None:
         """Export into a shared OCI layout; existing blobs are reused by ORAS."""

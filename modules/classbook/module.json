@@ -33,5 +33,11 @@
       "title": "Učitel",
       "permissions": ["attendance.excuse", "attendance.mark", "classbook.read", "classbook.write"]
     }
+  },
+  "api": {
+    "hooks": {
+      "school.before_write": "invariants.school_before_write",
+      "timetable.before_change": "invariants.timetable_before_change"
+    }
   }
 }

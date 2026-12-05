@@ -8,6 +8,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from deploy.images import INSTALLER_IMAGES
+
 
 def metadata():
     branch = os.environ["BOD_BRANCH"]
@@ -18,10 +20,7 @@ def metadata():
     )
     if not exempt and not valid:
         raise SystemExit("Use feat/name or refactor/name (5–50 characters).")
-    title_pattern = (
-        r"(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)"
-        r"\((api|web|e2e|deps|deps-dev|chore|docs|infra)\)!?: [^A-Z].*"
-    )
+    title_pattern = r"[a-z]+(?:\([a-z0-9][a-z0-9._/-]*\))?!?: \S.*"
     if not re.fullmatch(title_pattern, title):
         raise SystemExit("Use a title such as feat(web): add timetable.")
 
@@ -51,26 +50,33 @@ def scope():
             release or files is None or any(path.startswith(prefixes) for path in files)
         )
 
-    shared = changed(
+    tooling = changed(
+        "scripts/run",
+        "scripts/checks.py",
+        "scripts/ci.py",
+        "scripts/packages.py",
+        "scripts/wheels.py",
+        ".github/actions/setup-env/",
+        ".github/workflows/ci.yml",
+    )
+    python = tooling or changed(
+        ".python-version", "uv.lock", "pyproject.toml", "deploy/"
+    )
+    node = tooling or changed(
         "package.json",
         ".npmrc",
         ".nvmrc",
-        ".python-version",
         "tsconfig.base.json",
         "biome.json",
         "pnpm-",
-        "uv.lock",
-        "pyproject.toml",
-        "scripts/",
-        "deploy/",
-        ".github/",
+        "scripts/serve_modules.py",
     )
     names = [
         "core-web",
         *sorted(path.parent.name for path in Path("modules").glob("*/module.json")),
     ]
     manifests = tuple(f"modules/{name}/module.json" for name in names[1:])
-    api = shared or changed(
+    api = python or changed(
         "apps/api/",
         "packages/core-api/",
         "packages/module-kit/",
@@ -79,7 +85,7 @@ def scope():
         *manifests,
         *(f"modules/{name}/api/" for name in names[1:]),
     )
-    web_shared = shared or changed(
+    web_shared = node or changed(
         "apps/web/", "apps/api/schema/", "packages/core-web/", "packages/api-client/"
     )
     web = web_shared or changed(
@@ -95,11 +101,32 @@ def scope():
     )
     architectures = ["amd64", "arm64"] if release else ["amd64"]
     runners = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
+    package_jobs = [
+        {
+            "name": name,
+            "arch": arch,
+            "runner": runners["amd64" if arch == "any" else arch],
+        }
+        for name in packages
+        for arch in (["any"] if name == "core-web" else architectures)
+    ]
     values = {
         "api": api,
+        "api_image": tooling
+        or changed(
+            "apps/api/Dockerfile",
+            "apps/api/pyproject.toml",
+            "apps/api/README.md",
+            "apps/api/server/",
+            "packages/core-api/",
+            "packages/module-kit/",
+            "uv.lock",
+            "pyproject.toml",
+            ".dockerignore",
+        ),
         "web": web,
         "release": release,
-        "packages": {"name": packages},
+        "packages": {"include": package_jobs},
         "build_packages": bool(packages),
         "images": {
             "include": [
@@ -108,7 +135,12 @@ def scope():
         },
         "installers": {
             "include": [
-                {"arch": arch, "runner": runners[arch], "libc": libc}
+                {
+                    "arch": arch,
+                    "runner": runners[arch],
+                    "libc": libc,
+                    "base": INSTALLER_IMAGES[libc],
+                }
                 for arch in ["amd64", "arm64"]
                 for libc in ["gnu", "musl"]
             ]

@@ -2,7 +2,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from bod_core.config import settings
-from bod_core.database import engine, init_db
+from bod_core.database import engine
 from bod_core.exceptions import (
     AppException,
     app_exception_handler,
@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from server.api.router import api_router
+from server.database import init_db
 
 
 @asynccontextmanager

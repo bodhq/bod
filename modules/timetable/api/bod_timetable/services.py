@@ -10,6 +10,7 @@ from bod_core.domain.services import (
     overlaps,
     require,
 )
+from bod_core.modules import run_hooks
 from bod_core.users.models import utcnow
 
 from .checks import block_occurrence_issues, lesson_issues
@@ -368,14 +369,7 @@ class TimetableService(DomainService):
             )
         entry = self.repo.one("timetable_entries", id=occurrence["timetable_entry_id"])
         version = self.repo.one("timetable_versions", id=entry["timetable_version_id"])
-        conflict(
-            bool(
-                self.repo.rows(
-                    "classbook_entries", lesson_occurrence_id=occurrence["id"]
-                )
-            ),
-            "Výuka už má zápis v třídnici; změň skutečnost oprávněnou opravou.",
-        )
+        run_hooks("timetable.before_change", self.repo, occurrence["id"])
         if data.get("replacement_teacher_id"):
             self.user_role(data["replacement_teacher_id"], "teacher")
         if data.get("replacement_time_slot_id"):

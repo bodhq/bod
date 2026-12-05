@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       api: ${{ steps.scope.outputs.api }}
+      api_image: ${{ steps.scope.outputs.api_image }}
       web: ${{ steps.scope.outputs.web }}
       release: ${{ steps.scope.outputs.release }}
       packages: ${{ steps.scope.outputs.packages }}
@@ -24,36 +25,58 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      - if: github.event_name == 'pull_request'
-        run: python3 scripts/ci.py metadata
-        env:
-          BOD_BRANCH: ${{ github.head_ref }}
-          BOD_TITLE: ${{ github.event.pull_request.title }}
+          fetch-depth: 2
       - id: scope
-        run: python3 scripts/ci.py scope
+        run: python3 -m scripts.ci scope
         env:
           BOD_BASE: ${{ github.event.pull_request.base.sha }}
           BOD_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
           BOD_VERSION: ${{ github.ref_name }}
-  check:
+  api:
     needs: changes
-    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true'
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
-      - if: needs.changes.outputs.api == 'true'
-        run: corepack pnpm api:openapi && git diff --exit-code -- apps/api/schema/openapi.json
-      - run: corepack pnpm lint && corepack pnpm typecheck
+        with:
+          node: "false"
+      - run: scripts/run uv run --all-packages python -m server.openapi apps/api/schema/openapi.json && git diff --exit-code -- apps/api/schema/openapi.json
+      - run: scripts/run python3 scripts/checks.py lint
+      - run: scripts/run python3 scripts/checks.py typecheck
+      - run: scripts/run python3 scripts/checks.py unit
+      - if: needs.changes.outputs.release == 'true'
+        name: Audit Python runtime dependencies
+        run: |
+          scripts/run uv export --frozen --all-packages --no-dev \
+            --no-emit-workspace --no-annotate --no-header \
+            --format requirements.txt --output-file "$REQUIREMENTS_FILE" > /dev/null
+          scripts/run uvx --from pip-audit==2.10.1 pip-audit \
+            --disable-pip --require-hashes -r "$REQUIREMENTS_FILE"
         env:
-          BOD_API: ${{ needs.changes.outputs.api }}
-          BOD_WEB: ${{ needs.changes.outputs.web }}
-      - run: corepack pnpm test
-        env:
-          BOD_API: ${{ needs.changes.outputs.api }}
-          BOD_WEB: ${{ needs.changes.outputs.web }}
+          REQUIREMENTS_FILE: ${{ runner.temp }}/bod-runtime-requirements.txt
+    env:
+      BOD_WEB: "false"
+      PYTEST_ADDOPTS: "-n 2 -m 'not postgres and not redis'"
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      BOD_API: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-env
+        with:
+          python: "false"
+      - run: corepack pnpm gen:client
+      - run: scripts/run python3 scripts/checks.py lint
+      - run: scripts/run python3 scripts/checks.py typecheck
+      - run: scripts/run python3 scripts/checks.py unit
+      - if: needs.changes.outputs.release == 'true'
+        run: corepack pnpm audit --audit-level high
   integration:
     needs: changes
     if: needs.changes.outputs.api == 'true'
@@ -102,21 +125,39 @@ jobs:
   packages:
     needs: changes
     if: needs.changes.outputs.build_packages == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.packages) }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
+        with:
+          python: "false"
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.0"
+          python-version: "3.12"
+          enable-cache: true
       - run: corepack pnpm gen:client
-      - run: scripts/run uv run --all-packages python scripts/packages.py build "$PACKAGE"
+      - run: scripts/run python3 -m scripts.packages build "$PACKAGE" --arch "$ARCH"
         env:
           PACKAGE: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        if: needs.changes.outputs.release == 'true' && matrix.name != 'core-web'
+        with:
+          syft-version: v1.57.2
+          path: dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/site-packages
+          output-file: dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/api.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
       - uses: oras-project/setup-oras@v2
         if: needs.changes.outputs.release == 'true'
         with:
@@ -128,24 +169,60 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - if: needs.changes.outputs.release == 'true'
-        run: scripts/run uv run --all-packages python scripts/packages.py publish "$PACKAGE"
+        id: published
+        run: |
+          scripts/run python3 -m scripts.packages publish "$PACKAGE" --arch "$ARCH"
+          metadata="dist/metadata/$PACKAGE-$ARCH.json"
+          if [ "$PACKAGE" = core-web ]; then metadata=dist/metadata/core-web.json; fi
+          echo "digest=$(jq -r '.artifact | split("@")[1]' "$metadata")" >> "$GITHUB_OUTPUT"
         env:
           PACKAGE: ${{ matrix.name }}
-      - uses: actions/upload-artifact@v4
+          ARCH: ${{ matrix.arch }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        if: needs.changes.outputs.release == 'true'
         with:
-          name: package-${{ matrix.name }}
-          path: |
-            dist/packages/${{ matrix.name }}/
-            dist/metadata/
+          subject-name: ghcr.io/bodhq/bod/web
+          subject-digest: ${{ steps.published.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        if: needs.changes.outputs.release == 'true'
+        with:
+          subject-name: ghcr.io/bodhq/bod/web
+          subject-digest: ${{ steps.published.outputs.digest }}
+          sbom-path: dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/web.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        if: needs.changes.outputs.release == 'true' && matrix.name != 'core-web'
+        with:
+          subject-name: ghcr.io/bodhq/bod/web
+          subject-digest: ${{ steps.published.outputs.digest }}
+          sbom-path: dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/api.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - uses: actions/upload-artifact@v4
+        if: needs.changes.outputs.release == 'true'
+        with:
+          name: sbom-${{ matrix.name }}-${{ matrix.arch }}
+          path: dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/*.json
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: needs.changes.outputs.release == 'true'
+        with:
+          name: package-${{ matrix.name }}-${{ matrix.arch }}
+          path: dist/metadata/
           retention-days: 7
   api-image:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: needs.changes.outputs.api_image == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.images) }}
@@ -159,14 +236,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
+        id: image
         with:
           context: .
           file: apps/api/Dockerfile
           push: ${{ needs.changes.outputs.release == 'true' }}
           platforms: linux/${{ matrix.arch }}
           tags: ghcr.io/bodhq/bod/api:${{ needs.changes.outputs.release == 'true' && github.ref_name || github.sha }}-${{ matrix.arch }}
-          cache-from: type=gha,scope=core-api-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=core-api-${{ matrix.arch }}
+          cache-from: type=gha,scope=core-api-${{ matrix.arch }},timeout=2m
+          cache-to: type=gha,mode=max,scope=core-api-${{ matrix.arch }},timeout=2m,ignore-error=true
+          provenance: mode=max
+          sbom: ${{ needs.changes.outputs.release == 'true' }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        if: needs.changes.outputs.release == 'true'
+        with:
+          subject-name: ghcr.io/bodhq/bod/api
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+  check:
+    needs: [changes, api, web, integration, browser, packages, api-image]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: test "$FAILED" = false
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
   catalog:
     needs: [changes, check, integration, browser, packages, api-image]
     if: needs.changes.outputs.release == 'true'
@@ -174,9 +270,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-env
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.0"
+          python-version: "3.12"
+          enable-cache: true
       - uses: oras-project/setup-oras@v2
         with:
           version: 1.4.0
@@ -189,23 +291,58 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: package-*
-          path: dist
+          path: dist/metadata
           merge-multiple: true
       - run: |
           image="ghcr.io/bodhq/bod/api:$VERSION"
           docker buildx imagetools create --tag "$image" "$image-amd64" "$image-arm64"
           digest=$(oras resolve "$image")
-          scripts/run uv run --all-packages python scripts/packages.py catalog --api "ghcr.io/bodhq/bod/api@$digest"
+          scripts/run uv run --frozen --package bod-module-kit --no-dev python -m scripts.packages catalog --api "ghcr.io/bodhq/bod/api@$digest"
         env:
           VERSION: ${{ github.ref_name }}
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: dist/release.json
       - uses: actions/upload-artifact@v4
         with:
           name: release-catalog
           path: dist/release.json
+  deployment:
+    needs: [changes, catalog]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      attestations: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.0"
+          python-version: "3.12"
+          enable-cache: true
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.4.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-catalog
+          path: dist
+      - run: gh attestation verify dist/release.json --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke
   installer:
     needs: [changes, catalog]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.installers) }}
@@ -216,10 +353,31 @@ jobs:
           name: release-catalog
           path: dist
       - uses: docker/setup-buildx-action@v3
-      - run: python3 scripts/packages.py installer --arch "$ARCH" --libc "$LIBC"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: artifact
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            BUILD_BASE=${{ matrix.base }}
+            BOD_LIBC=${{ matrix.libc }}
+            BOD_VERSION=${{ github.ref_name }}
+          outputs: type=local,dest=dist
+          cache-from: type=gha,scope=installer-${{ matrix.arch }}-${{ matrix.libc }},timeout=2m
+          cache-to: type=gha,mode=max,scope=installer-${{ matrix.arch }}-${{ matrix.libc }},timeout=2m,ignore-error=true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            dist/bod-linux-*
+            dist/install.sh
+            dist/version.txt
+      - run: |
+          for artifact in dist/bod-linux-*; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
+          done
         env:
-          ARCH: ${{ matrix.arch }}
-          LIBC: ${{ matrix.libc }}
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.arch }}-${{ matrix.libc }}
@@ -228,7 +386,7 @@ jobs:
             dist/install.sh
             dist/version.txt
   release:
-    needs: [catalog, installer]
+    needs: [catalog, installer, deployment]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -243,7 +401,12 @@ jobs:
         with:
           name: release-catalog
           path: dist
-      - run: gh release create "$VERSION" dist/bod-linux-* dist/install.sh dist/version.txt dist/release.json --draft --verify-tag --generate-notes
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sbom-*
+          path: dist/sbom
+      - run: tar -czf dist/sbom.tar.gz -C dist/sbom .
+      - run: gh release create "$VERSION" dist/bod-linux-* dist/install.sh dist/version.txt dist/release.json dist/sbom.tar.gz --draft --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.ref_name }}

@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from deploy import installation as bod
+from deploy.images import SERVICE_IMAGES
 
 
 class Operations(unittest.TestCase):
@@ -45,7 +46,9 @@ class Operations(unittest.TestCase):
             "modules": {},
         }
         (self.root / "release.json").write_text(json.dumps(data))
-        self.release = SimpleNamespace(data=data, api_image="api:new")
+        self.release = SimpleNamespace(
+            service_images=dict(SERVICE_IMAGES), data=data, api_image="api:new"
+        )
         bod.write_env(
             self.school.images,
             {"API_IMAGE": "api:old", "BOD_RUNTIME": str(self.runtime)},
@@ -105,7 +108,7 @@ class Operations(unittest.TestCase):
         ):
             call.side_effect = [None, subprocess.CalledProcessError(1, "docker"), None]
             with self.assertRaises(subprocess.CalledProcessError):
-                self.school.backup(self.root / "backup")
+                self.school.backup(self.root / "backup", resume=False)
         self.assertEqual(call.call_args.args, ("start", "api"))
         self.assertFalse((self.root / "backup/.complete").exists())
 
@@ -172,6 +175,13 @@ class Operations(unittest.TestCase):
                 self.school.activate(self.release, self.runtime, updating=True)
         backup.assert_called_once()
         self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:new")
+        self.assertIn("restore", self.school.recovery_command())
+        with (
+            patch.object(self.school, "compose") as retry,
+            self.assertRaisesRegex(ValueError, "Nedokončená aktualizace"),
+        ):
+            self.school.activate(self.release, self.runtime, updating=True)
+        retry.assert_not_called()
 
     def test_update_refuses_an_incomplete_runtime(self):
         (self.runtime / ".complete").unlink()
@@ -271,7 +281,9 @@ class Operations(unittest.TestCase):
         events = []
         with (
             patch.object(
-                self.school, "backup", side_effect=lambda _: events.append("backup")
+                self.school,
+                "backup",
+                side_effect=lambda _, **kwargs: events.append("backup"),
             ),
             patch.object(
                 self.school, "compose", side_effect=lambda *args: events.append(args)
@@ -327,12 +339,25 @@ class Operations(unittest.TestCase):
         self.assertFalse((self.root / ".initialized").exists())
 
     def test_successful_restore_stops_old_database_without_deleting_volumes(self):
+        bod.write_env(
+            self.school.images,
+            {"API_IMAGE": "sha256:" + "a" * 64, "BOD_RUNTIME": str(self.runtime)},
+        )
         folder = self.backup()
+        (self.root / ".pending-update").write_text(str(folder))
         with (
+            patch.object(
+                bod.subprocess, "run", return_value=SimpleNamespace(returncode=1)
+            ),
             patch.object(self.school, "compose") as call,
             patch.object(self.school, "running", return_value=["api"]),
         ):
             self.school.restore(folder)
+        self.assertEqual(
+            bod.read_env(self.school.images)["API_IMAGE"],
+            self.release.data["core"]["api"],
+        )
+        self.assertFalse((self.root / ".pending-update").exists())
         self.assertNotEqual(
             bod.read_env(self.school.config)["BOD_PROJECT"], "bod-original"
         )

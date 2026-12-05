@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => router,
@@ -57,7 +57,6 @@ it("clears the account and cache after the current device was revoked", async ()
   expect(useAuthStore.getState().user).toBeNull();
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(router.replace).toHaveBeenCalledWith("/login");
-  expect(router.refresh).toHaveBeenCalled();
 });
 
 it("keeps the signed-in account through an outage while reading the device list", async () => {

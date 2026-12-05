@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => router,
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("clears the previous account cache and refreshes the server after login", async () => {
+it("clears the previous account cache and navigates after login", async () => {
   vi.mocked(login).mockResolvedValue(user);
   const { client, result } = setup();
   await act(async () => {
@@ -41,10 +41,9 @@ it("clears the previous account cache and refreshes the server after login", asy
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(useAuthStore.getState().user).toEqual(user);
   expect(router.replace).toHaveBeenCalledWith("/app");
-  expect(router.refresh).toHaveBeenCalled();
 });
 
-it("refreshes server state and clears cache after logout", async () => {
+it("clears account state and cache after logout", async () => {
   vi.mocked(logout).mockResolvedValue(undefined);
   useAuthStore.getState().setUser(user);
   const { client, result } = setup();
@@ -54,7 +53,6 @@ it("refreshes server state and clears cache after logout", async () => {
   expect(client.getQueryData(["private"])).toBeUndefined();
   expect(useAuthStore.getState().user).toBeNull();
   expect(router.replace).toHaveBeenCalledWith("/login");
-  expect(router.refresh).toHaveBeenCalled();
 });
 
 it("preserves account and cached data if login fails", async () => {

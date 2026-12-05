@@ -19,13 +19,6 @@ register_models()
 engine = create_engine(settings.database_url, echo=False, hide_parameters=True)
 
 
-def init_db() -> None:
-    """Inicializuje databázi a bezpečně převede starší auth schéma."""
-    from bod_core.migrations import migrate
-
-    migrate(engine)
-
-
 def get_session() -> Generator[Session, None, None]:
     with Session(engine) as session:
         yield session

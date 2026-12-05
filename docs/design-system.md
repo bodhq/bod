@@ -273,7 +273,7 @@ bod zůstává ve vlastních tokenech a komponentách.
 
 ## Rozvrh: společná vizuální implementace
 
-`modules/timetable/components/TimetableGrid` vlastní mřížku pro čtecí rozvrh
+`modules/timetable/web/components/TimetableGrid` vlastní mřížku pro čtecí rozvrh
 všech rolí i editor rozvrháře. Dny jsou v řádcích, hodiny podle zvonění ve
 sloupcích; číslo hodiny se nikdy neodvozuje z dostupných hodin uživatele.
 Prázdné hodiny zůstávají viditelné. Buňky mají přirozenou výšku podle obsahu, bez čtvercových dlaždic
@@ -297,7 +297,7 @@ lámání slov; celé jméno zůstává v detailu a přístupném názvu hodiny.
 vlastní kartu ani obrys a celá otevírá detail hodiny. Výběr, zamčení, změna či kolize používají
 stejné stavy napříč rolemi. Oprávnění určují dostupné akce; žádná role si
 nekreslí vlastní kartu nebo tabulku. Styly těchto dvou komponent jsou pouze
-v `modules/timetable/grid.css`. Plánovací návrhy umístění zůstávají odpovědností
+v `modules/timetable/web/grid.css`. Plánovací návrhy umístění zůstávají odpovědností
 editoru, nikoli novou vizuální implementací rozvrhu.
 
 Horní lišta rozvrhu obsahuje nástroje pohledu přes `ModuleToolbar`: navigaci týdnem (šipky, datum, návrat na dnešek), filtr

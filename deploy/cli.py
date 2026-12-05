@@ -236,8 +236,6 @@ def main(argv=None, *, default_root=None):
             updating = args.command == "update" or adding
             if updating and not installation.config.is_file():
                 raise ValueError("Nejprve spusť bod install.")
-            if not set(previous).issubset(names):
-                raise ValueError("Instalované moduly nelze touto operací odebrat.")
             if args.command == "install":
                 if (installation.root / ".initialized").exists():
                     raise ValueError("Instalace už existuje; použij update.")
@@ -245,6 +243,11 @@ def main(argv=None, *, default_root=None):
             doctor(installation.root)
             prepare(installation.root, Path(__file__).parent)
             with installation.lock():
+                if installation.images.exists():
+                    active = Path(read_env(installation.images)["BOD_RUNTIME"])
+                    release.check_upgrade(
+                        json.loads((active / "modules.json").read_text()), names
+                    )
                 runtime = release.prepare(installation.root, names, offline=bundle)
                 installation.activate(
                     release,
@@ -263,6 +266,8 @@ def main(argv=None, *, default_root=None):
             raise ValueError("V tomto adresáři není instalace bod; ověř --root.")
         with installation.lock():
             if args.command == "status":
+                if recovery := installation.recovery_command():
+                    print(f"Nedokončená aktualizace. Obnov zálohu: {recovery}")
                 installation.compose("ps")
             elif args.command == "logs":
                 if not 1 <= args.tail <= 1000:

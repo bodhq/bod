@@ -1,6 +1,9 @@
 name: Setup environment
 description: Install Node.js, pnpm, Python and locked dependencies.
 inputs:
+  node:
+    description: Install Node.js and frontend dependencies
+    default: "true"
   python:
     description: Install Python and API dependencies
     default: "true"
@@ -8,7 +11,9 @@ runs:
   using: composite
   steps:
     - uses: pnpm/action-setup@v4
+      if: inputs.node == 'true'
     - uses: actions/setup-node@v4
+      if: inputs.node == 'true'
       with:
         node-version-file: .nvmrc
         cache: pnpm
@@ -19,6 +24,7 @@ runs:
         python-version: "3.12"
         enable-cache: true
     - run: corepack pnpm install --frozen-lockfile
+      if: inputs.node == 'true'
       shell: bash
     - if: inputs.python == 'true'
       run: scripts/run uv sync --all-packages --all-groups --frozen

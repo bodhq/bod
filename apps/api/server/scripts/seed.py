@@ -2,7 +2,8 @@
 
 from bod_core.access.repository import AccessRepository
 from bod_core.access.services import AccessService
-from bod_core.database import engine, init_db
+from bod_core.database import engine
+from server.database import init_db
 from sqlmodel import Session
 
 

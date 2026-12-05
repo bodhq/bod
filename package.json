@@ -7,7 +7,7 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "setup": "scripts/run uv sync --all-packages --all-groups --frozen && pnpm gen:api",
+    "dev:setup": "scripts/run uv sync --all-packages --all-groups --frozen && pnpm gen:api",
     "dev": "pnpm modules:build && concurrently -k -n api,web,modules \"pnpm api:dev\" \"pnpm web:dev\" \"pnpm modules:dev\"",
     "build": "pnpm gen:api && pnpm --filter @bod/web build && pnpm modules:build",
     "build:api": "docker build -f apps/api/Dockerfile -t bod-api:local .",
@@ -25,8 +25,9 @@
     "gen:client": "openapi-ts --file packages/api-client/openapi-ts.config.ts",
     "web:dev": "scripts/run pnpm --filter @bod/web dev",
     "modules:build": "pnpm --filter \"./modules/*/web\" build",
-    "modules:dev": "scripts/run python3 scripts/serve-modules.py",
-    "python:path": "scripts/run uv run --all-packages python -c \"import sys; print(sys.executable)\""
+    "modules:dev": "scripts/run python3 scripts/serve_modules.py",
+    "python:path": "scripts/run uv run --all-packages python -c \"import sys; print(sys.executable)\"",
+    "test:deployment": "scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",
@@ -40,7 +41,8 @@
       "js-yaml@4": "^4.3.2",
       "nanoid@3": "^3.3.18",
       "source-map-js@1": "^1.2.2",
-      "cross-spawn@7": "^7.1.2"
+      "cross-spawn@7": "^7.1.2",
+      "ws@8": "^8.23.0"
     }
   }
 }

@@ -5,7 +5,7 @@ import {
   buildStudentRoster,
   filterStudentRoster,
   type StudentRosterFilters,
-} from "@modules/school/groups/groupRoster";
+} from "@modules/school/groups/group-roster";
 import { expect, it } from "vitest";
 
 const context: GroupContext = {

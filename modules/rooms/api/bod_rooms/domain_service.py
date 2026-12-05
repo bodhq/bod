@@ -2,8 +2,7 @@ from typing import Any
 
 from bod_core.access.services import AccessContext
 from bod_core.domain.services import DomainService, conflict, require
-from bod_core.modules import enabled
-from bod_core.users.models import utcnow
+from bod_core.modules import run_hooks
 
 
 class RoomsDomainService(DomainService):
@@ -80,13 +79,5 @@ class RoomsDomainService(DomainService):
         old: dict[str, Any] | None,
         actor: AccessContext,
     ) -> None:
-        if not enabled("timetable"):
-            return
-        from bod_timetable.services import validate_published
-
         if self.resource.name == "rooms":
-            from bod_timetable.repository import SCHOOL_ZONE
-
-            validate_published(
-                self.repo, date_from=utcnow().astimezone(SCHOOL_ZONE).date()
-            )
+            run_hooks("rooms.changed", self.repo)

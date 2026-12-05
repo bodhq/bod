@@ -9,7 +9,7 @@ import {
   filterStudentRoster,
   type StudentRosterFilters,
   type StudentRosterRow,
-} from "../groupRoster";
+} from "../group-roster";
 
 const initial: StudentRosterFilters = {
   search: "",

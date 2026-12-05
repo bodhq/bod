@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.20
 ARG SOURCE_DATE_EPOCH=0
-ARG PYTHON_IMAGE=python:3.12-alpine3.22
+ARG PYTHON_IMAGE=python:3.12-alpine3.22@sha256:a190708a2dec1bd18b1decb539f8e8f5407abaa9bf39cacda583f7f8c11db322
 FROM ${PYTHON_IMAGE} AS dependencies
-COPY --from=ghcr.io/astral-sh/uv:0.11.0 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.11.0@sha256:e49fde5daf002023f0a2e2643861ce9ca8a8da5b73d0e6db83ef82ff99969baf /uv /bin/uv
 ENV UV_LINK_MODE=copy UV_NO_CACHE=1 UV_COMPILE_BYTECODE=0 \
     PYTHONDONTWRITEBYTECODE=1 SOURCE_DATE_EPOCH=0
 WORKDIR /workspace
@@ -11,14 +11,14 @@ COPY --parents apps/api/pyproject.toml apps/api/README.md \
     packages/core-api/pyproject.toml packages/module-kit/pyproject.toml \
     modules/*/api/pyproject.toml ./
 # Install only third-party runtime dependencies. Agenda source is never copied.
-RUN uv sync --frozen --no-dev --package api --no-install-workspace \
+RUN uv sync --frozen --no-dev --package bod-api --no-install-workspace \
     && .venv/bin/python -m ensurepip --upgrade
 
 FROM dependencies AS wheels
 COPY apps/api/ apps/api/
 COPY packages/core-api/ packages/core-api/
 COPY packages/module-kit/ packages/module-kit/
-RUN uv build --package api --wheel --out-dir /wheels \
+RUN uv build --package bod-api --wheel --out-dir /wheels \
     && uv build --package bod-core --wheel --out-dir /wheels \
     && uv build --package bod-module-kit --wheel --out-dir /wheels
 

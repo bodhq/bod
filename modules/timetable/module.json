@@ -42,5 +42,12 @@
       "title": "Učitel",
       "permissions": ["timetable.read"]
     }
+  },
+  "api": {
+    "hooks": {
+      "school.roster_changed": "invariants.roster_changed",
+      "rooms.changed": "invariants.rooms_changed",
+      "school.before_write": "invariants.school_before_write"
+    }
   }
 }

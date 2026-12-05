@@ -8,7 +8,7 @@ dependencies = ["bod-core>=0.1.1,<0.2"]
 school = "bod_school:plugin"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

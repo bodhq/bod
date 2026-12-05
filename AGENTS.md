@@ -21,7 +21,7 @@
 ## Visual system
 
 - `docs/design-system.md` is the canonical design specification and
-  `core/ui/styles/tokens.css` is the source of visual tokens. Do not add a
+  `packages/core-web/src/ui/styles/tokens.css` is the source of visual tokens. Do not add a
   parallel palette, spacing scale, radius scale, or control style.
 - Use `Page`, `ModuleLayout`, `Section`, `Panel`, and `PanelHeader` for page
   hierarchy. Use `Button`, `Input`, `Select`, `Textarea`, `Checkbox`, `Switch`,

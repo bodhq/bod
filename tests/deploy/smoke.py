@@ -27,11 +27,11 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def main(bundle=None):
+def main(bundle=None, modules="all"):
     with tempfile.TemporaryDirectory(prefix="bod-production-") as temporary:
         root = Path(temporary)
         release = bod.Release((bundle or ROOT / "dist") / "release.json")
-        runtime = release.prepare(root, release.selection("all"), offline=bundle)
+        runtime = release.prepare(root, release.selection("none"), offline=bundle)
         for name in bod.TEMPLATES:
             shutil.copyfile(ROOT / "deploy" / name, root / name)
         school = bod.Installation(root)
@@ -55,7 +55,12 @@ def main(bundle=None):
             },
         )
         bod.write_env(
-            school.images, {"API_IMAGE": release.api_image, "BOD_RUNTIME": str(runtime)}
+            school.images,
+            {
+                "API_IMAGE": release.api_image,
+                "BOD_RUNTIME": str(runtime),
+                **release.service_images,
+            },
         )
         jar = http.cookiejar.CookieJar()
         client = urllib.request.build_opener(
@@ -76,6 +81,8 @@ def main(bundle=None):
             )
             with client.open(req, timeout=30) as response:
                 assert response.status == 200 and response.url == origin + path
+                assert response.headers.get("X-Content-Type-Options") == "nosniff"
+                assert response.headers.get("X-Frame-Options") == "DENY"
                 return response.read()
 
         def login(value):
@@ -113,6 +120,31 @@ def main(bundle=None):
                     release, runtime, domain="localhost", offline=bool(bundle)
                 )
             installation_output = output.getvalue()
+            networks = {}
+            for service in ("caddy", "api", "db", "redis"):
+                identifier = school.compose(
+                    "ps", "-q", service, capture_output=True, text=True
+                ).stdout.strip()
+                container = json.loads(
+                    subprocess.check_output(
+                        ["docker", "inspect", identifier], text=True
+                    )
+                )[0]
+                networks[service] = set(container["NetworkSettings"]["Networks"])
+                if service == "api":
+                    assert container["Config"]["User"] not in {"", "root", "0"}
+                    assert "ALL" in container["HostConfig"]["CapDrop"]
+                    options = container["HostConfig"]["SecurityOpt"]
+                    assert "no-new-privileges:true" in options
+            assert networks["caddy"].isdisjoint(networks["db"] | networks["redis"])
+            assert networks["api"] == networks["caddy"] | networks["db"]
+            for network in networks["db"] | networks["redis"]:
+                definition = json.loads(
+                    subprocess.check_output(
+                        ["docker", "network", "inspect", network], text=True
+                    )
+                )[0]
+                assert definition["Internal"]
             deadline = time.monotonic() + 30
             while True:
                 try:
@@ -149,9 +181,28 @@ def main(bundle=None):
             request("/app")
             original_media = b"school-media\x00\n"
             media(original_media)
-            school.activate(release, runtime, updating=True, offline=bool(bundle))
-            assert list((root / "backups").glob("*/.complete"))
-            login(current_password)
+            selected = []
+            initial_image = bod.read_env(school.images)["API_IMAGE"]
+            for identifier in release.selection(modules):
+                selected.append(identifier)
+                updated = release.prepare(root, selected, offline=bundle)
+                school.activate(release, updated, updating=True, offline=bool(bundle))
+                assert (
+                    json.loads(request("/api/v1/system/modules"))["modules"] == selected
+                )
+                assert bod.read_env(school.images)["API_IMAGE"] == initial_image
+                login(current_password)
+            if selected:
+                assert list((root / "backups").glob("*/.complete"))
+            before = set((root / "backups").glob("*/.complete"))
+            school.activate(
+                release,
+                updated if selected else runtime,
+                updating=True,
+                offline=bool(bundle),
+            )
+            assert set((root / "backups").glob("*/.complete")) == before
+            assert json.loads(request("/health"))["status"] == "ok"
             backup = school.backup(root / "backup")
             media(b"after-backup")
             school.restore(backup)
@@ -192,5 +243,6 @@ def main(bundle=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--modules", default="all")
     args = parser.parse_args()
-    main(args.bundle.resolve() if args.bundle else None)
+    main(args.bundle.resolve() if args.bundle else None, args.modules)

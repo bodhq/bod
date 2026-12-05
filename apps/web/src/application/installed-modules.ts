@@ -19,10 +19,17 @@ export async function loadModules(): Promise<FrontendModule[]> {
       role_contexts: Record<string, string>;
     }[];
   } = await response.json();
+  const mismatchKey = "bod:core-version-mismatch";
   if (catalog.core_version !== version) {
+    const mismatch = `${version}:${catalog.core_version}`;
+    if (sessionStorage.getItem(mismatchKey) === mismatch) {
+      throw new Error("Verze webu a API se neshodují. Zkus to po dokončení aktualizace.");
+    }
+    sessionStorage.setItem(mismatchKey, mismatch);
     window.location.reload();
     throw new Error("Načítá se nová verze aplikace.");
   }
+  sessionStorage.removeItem(mismatchKey);
   registerRemotes(catalog.modules.map((item) => ({ name: item.id, entry: item.entry })));
   const modules: FrontendModule[] = [];
   for (const item of catalog.modules) {

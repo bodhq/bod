@@ -13,7 +13,7 @@ Příkazy spouštěj z kořene repozitáře. Potřebuješ běžící Docker a ty
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm setup
+pnpm dev:setup
 cp -n .env.example .env
 pnpm db:dev
 pnpm dev
@@ -69,7 +69,7 @@ Po změně prostředí restartuj Python language server.
 
 | Problém | Ověření |
 | --- | --- |
-| Chybí Python balíčky | Zopakuj `pnpm setup` |
+| Chybí Python balíčky | Zopakuj `pnpm dev:setup` |
 | Editor nenachází `server` | Spusť `scripts/run uv run --all-packages python -c 'import server; print(server.__file__)'` |
 | API se nepřipojí k databázi | Ověř Docker, `pnpm db:dev` a adresu v `.env` |
 
@@ -79,11 +79,11 @@ SQLite slouží testům; provozní databází je PostgreSQL.
 
 ```sh
 pnpm build
-scripts/run uv run --all-packages python scripts/packages.py build school
+scripts/run uv run --all-packages python -m scripts.packages build school
 ```
 
 První příkaz sestaví host i agendy. Druhý připraví pouze balíček školy
-(wheel, frontend a manifest) do `dist/packages/school`. Nepublikuje jej.
+(wheel, frontend a manifest) do `dist/packages/school/<architektura>`. Nepublikuje jej.
 Obraz samotného API jádra sestaví `pnpm build:api`.
 
 Ve vývoji API načítá všechny workspace wheels (`scripts/run uv run --all-packages`).
@@ -120,3 +120,14 @@ včetně všech agend. Balíčky nemají vlastní lockfiles. Python metadata pat
 Společná pravidla TypeScriptu jsou v `tsconfig.base.json`, aplikace a API klient
 je rozšiřují vlastními cestami a vstupy. Samostatný npm balíček pro konfiguraci
 není potřeba.
+
+Modulový balíček obsahuje také uzamčené externí Python wheels pro produkční
+prostředí. `--arch amd64` nebo `--arch arm64` vybere cíl; výchozí odpovídá
+lokálnímu CPU. Když pro knihovnu chybí binární wheel, build skončí chybou;
+správce školy nepotřebuje kompilátor. Přidání knihovny kompatibilní s jádrem
+nevyžaduje změnu core image.
+
+Build backend Python balíčků je připnutý v jejich `build-system.requires`.
+Jeho aktualizace patří do běžného dependency PR; nevydávej jiný obsah pod
+již použitou verzí modulu. Publikátor porovnává existující blob digesty a
+změněnou verzi odmítne přepsat.

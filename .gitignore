@@ -68,5 +68,6 @@ playwright/.cache/
 /deploy/images.env
 /deploy/.initialized
 /deploy/.lock
+/deploy/.pending-update
 /deploy/.first-admin.txt
 /deploy/images.tar

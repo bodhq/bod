@@ -19,6 +19,10 @@
     "react-router": "^7.0.0"
   },
   "devDependencies": {
+    "@bod/classbook": "workspace:*",
+    "@bod/rooms": "workspace:*",
+    "@bod/school": "workspace:*",
+    "@bod/timetable": "workspace:*",
     "@module-federation/vite": "1.25.3",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.1",
@@ -29,15 +33,13 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "4.1.12",
+    "ajv-formats": "^3.0.1",
     "jsdom": "^29.1.1",
+    "rollup-plugin-sbom": "5.0.4",
     "tailwindcss": "^4",
     "typescript": "^6.0.3",
     "vite": "^8.1.6",
-    "vitest": "4.1.12",
-    "@bod/school": "workspace:*",
-    "@bod/rooms": "workspace:*",
-    "@bod/timetable": "workspace:*",
-    "@bod/classbook": "workspace:*"
+    "vitest": "4.1.12"
   },
   "type": "module",
   "version": "0.1.1"

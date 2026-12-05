@@ -3,13 +3,13 @@ name = "bod"
 version = "0.1.0"
 description = "Monorepo pro modulární školní informační systém bod."
 requires-python = ">=3.12"
-dependencies = ["api"]
+dependencies = ["bod-api"]
 
 [tool.uv]
 package = false
 
 [tool.uv.sources]
-api = { workspace = true }
+bod-api = { workspace = true }
 
 [tool.uv.workspace]
 members = ["apps/api", "packages/core-api", "packages/module-kit", "modules/*/api"]

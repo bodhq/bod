@@ -136,3 +136,9 @@ aplikace; zahrnuje všechny tyto podadresáře.
 Playwright specifikace jsou v `tests/e2e`. Ručně spouštěné školní a mobilní
 scénáře jsou v `tests/e2e/scenarios`; potřebují oddělenou demonstrační školu
 a přihlašovací soubor mimo repozitář. Reporty nepatří do veřejných docs.
+
+Release má povinný provozní průchod `pnpm test:deployment` na nativních Linux
+amd64 a arm64 runnerech. Začne samotným jádrem, následně připraví a aktivuje
+agendy nad stejnou databází, ověří zálohu a obnovu. Vyžaduje sestavený katalog
+v `dist/release.json` nebo explicitní offline bundle; nepoužívá vývojovou školu.
+Vitest zahrnuje do pokrytí i zdroje knihoven a agend mimo `apps/web`.

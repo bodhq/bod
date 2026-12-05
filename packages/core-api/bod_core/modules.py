@@ -98,3 +98,15 @@ def role_scopes() -> list[Any]:
         for identifier, manifest in definitions.items()
         if manifest.get("api", {}).get("role_scope")
     ]
+
+
+def run_hooks(event: str, *args: Any) -> None:
+    """Run installed agenda invariants inside the caller's transaction."""
+    for identifier, manifest in definitions.items():
+        target = manifest.get("api", {}).get("hooks", {}).get(event)
+        if target:
+            module, _, function = target.rpartition(".")
+            callback = getattr(
+                import_module(f"{namespace(identifier)}.{module}"), function
+            )
+            callback(*args)

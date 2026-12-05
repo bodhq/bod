@@ -1,0 +1,19 @@
+name: Pull request
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m scripts.ci metadata
+        env:
+          BOD_BRANCH: ${{ github.head_ref }}
+          BOD_TITLE: ${{ github.event.pull_request.title }}

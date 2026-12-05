@@ -1,7 +1,5 @@
-import type { ComponentProps } from "react";
-
 import { useMemo, useRef } from "react";
-import { BrowserRouter, Link as RouterLink, useLocation, useNavigate } from "react-router";
+import { BrowserRouter, useLocation, useNavigate } from "react-router";
 
 export { BrowserRouter };
 
@@ -30,9 +28,4 @@ export function useRouter() {
   );
 }
 
-export function Link({
-  href,
-  ...props
-}: Omit<ComponentProps<typeof RouterLink>, "to"> & { href: string }) {
-  return <RouterLink to={href} {...props} />;
-}
+export { Link } from "../ui/navigation/Link";

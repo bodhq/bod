@@ -34,7 +34,9 @@ def record_modules(connection: Connection) -> None:
         )
 
 
-def migrate(engine: Engine) -> None:
+def migrate(
+    engine: Engine, *, legacy_upgrade: Callable[[Connection], None] | None = None
+) -> None:
     """One migration path for every assembly; legacy conversion runs only once."""
     with engine.begin() as connection:
         connection.execute(text("SELECT pg_advisory_xact_lock(7463812041)"))
@@ -51,13 +53,11 @@ def migrate(engine: Engine) -> None:
             )
         # A registered baseline has already completed all historical conversions.
         if not previous and ("users" in tables or "schema_migrations" in tables):
-            from server.compat import REQUIRED_MODULES
-
-            if not REQUIRED_MODULES.issubset(installed):
-                raise RuntimeError("Převod původní instalace vyžaduje všechny moduly.")
-            from server.compat.migrations import upgrade_legacy
-
-            upgrade_legacy(connection)
+            if legacy_upgrade is None:
+                raise RuntimeError(
+                    "Historické schéma vyžaduje převod dodaný hostitelskou aplikací."
+                )
+            legacy_upgrade(connection)
             record_modules(connection)
             previous = desired
         new = desired - previous

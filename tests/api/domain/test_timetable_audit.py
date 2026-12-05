@@ -428,14 +428,13 @@ def test_parallel_block_rejects_resource_and_disjunction_errors(
 def test_generated_memberships_cannot_create_historical_student_collisions(
     api, teacher, student, clients, monkeypatch
 ):
-    from bod_school import domain_service
-    from bod_timetable import services
+    from bod_timetable import invariants, services
 
     # The affected published version is entirely in the past.
     def now():
         return datetime(2027, 3, 1, tzinfo=UTC)
 
-    monkeypatch.setattr(domain_service, "utcnow", now)
+    monkeypatch.setattr(invariants, "utcnow", now)
     monkeypatch.setattr(services, "utcnow", now)
     data = setup_plan(api, teacher, student)
     assert (

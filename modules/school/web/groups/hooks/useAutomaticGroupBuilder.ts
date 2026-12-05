@@ -12,7 +12,7 @@ import {
 import { useMutation, useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { alphabeticalGroupCounts } from "../groupRoster";
+import { alphabeticalGroupCounts } from "../group-roster";
 
 export function useAutomaticGroupBuilder({
   open,

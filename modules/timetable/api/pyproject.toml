@@ -8,7 +8,7 @@ dependencies = ["bod-core>=0.1.1,<0.2", "bod-school>=0.1.1,<0.2", "bod-rooms>=0.
 timetable = "bod_timetable:plugin"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

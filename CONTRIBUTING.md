@@ -25,10 +25,10 @@ a dokumentaci, pokud to pomůže kontrole. Větev `dependabot/…` spravuje auto
 
 ## Pull Request
 
-Název má formát `typ(scope): popis`, například
-`chore(infra): simplify school deployment`. Popis začíná malým písmenem.
-Povolené scopes v kontrole `python3 scripts/ci.py metadata` jsou `api`, `web`, `e2e`, `deps`,
-`deps-dev`, `chore`, `docs` a `infra`.
+Název používá Conventional Commits: `typ(scope): popis`, například
+`feat(timetable): přidat výběr týdne` nebo `refactor(core-api): oddělit migrace`.
+Scope je volitelný a pojmenovává vlastníka změny; seznam agend není natvrdo
+v CI. `!` označuje nekompatibilní změnu. Popis musí být neprázdný.
 
 V popisu uveď řešený problém, výsledné chování a skutečně provedené ověření.
 Lokální kontroly popisuje [testování](docs/testing.md); pipelines a vydávání

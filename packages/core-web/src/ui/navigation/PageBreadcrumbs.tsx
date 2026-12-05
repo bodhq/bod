@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { createContext, Fragment, useContext } from "react";
 
-import { Link } from "../../routing/index";
+import { Link } from "./Link";
 
 export interface PageBreadcrumbItem {
   title: string;

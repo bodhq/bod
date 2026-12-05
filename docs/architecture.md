@@ -62,8 +62,9 @@ Vite a ORAS. `release.json` připíná jejich přesné digesty a kompatibilní v
 Instalátor používá ORAS se zapnutou CAS cache. Online čte OCI registry,
 offline stejné blob objekty v OCI image layoutu. Docker spravuje runtime
 obrazy. Přidání agendy nestahuje znovu frontend ani API obraz jádra, pokud
-jejich digesty zůstaly stejné. Nové externí runtime závislosti musí být
-součástí kompatibilního vydání; instalace nestahuje náhodné verze z PyPI.
+jejich digesty zůstaly stejné. Agenda přibaluje své externí Python závislosti jako wheels ze společného locku;
+knihovny již dodané jádrem se nepřibalují. Instalace nevyžaduje PyPI ani překlad
+na školním serveru. Konflikt závislostí odmítne ještě před aktivací.
 
 Každá aktivace má neměnný adresář `runtimes/<hash>` s Python rozšířeními,
 webovými soubory a `modules.json`. Pip instaluje wheels do odděleného targetu,
@@ -102,3 +103,43 @@ mají přežít obnovení, patří do URL.
 
 Podrobný postup: [vývoj](development.md), [nasazení](deployment.md),
 [vydávání a CI](ci.md).
+
+## Názvy a hranice balíčků
+
+| Oblast | Konvence |
+| --- | --- |
+| Python importy a soubory | `snake_case`, například `bod_timetable`, `serve_modules.py` |
+| Distribuce Pythonu a složky balíčků | Pomlčky, například `bod-api`, `bod-core`, `packages/core-api` |
+| React komponenty a jejich soubory | `PascalCase`, například `ModuleProvider.tsx` |
+| React hooks | `useCamelCase`, například `usePersonalDay.ts` |
+| Ostatní TypeScript soubory | `kebab-case`, například `installed-modules.ts` |
+| npm balíčky | Scope `@bod`, například `@bod/core`, `@bod/timetable` |
+| Identifikátory agend | Malá písmena a případně podtržítka; shodné s manifestem a entry pointem |
+
+Konvence se liší podle ekosystému; název distribuce není Python import.
+Názvy SQL tabulek a veřejné HTTP kontrakty se při úklidu souborů nemění.
+Python nástroje importující jinou část repozitáře spouštěj jako moduly,
+například `scripts/run uv run --all-packages python -m scripts.packages build school`.
+
+Jádro nesmí importovat `server` ani školní agendy. Historický převod databáze
+předává host přes callback do migračního postupu jádra. `server/database.py`
+komponuje konkrétní aplikaci; `bod_core/database.py` vlastní obecné spojení.
+
+Produkční pomocné obrazy mají digesty v `deploy/images.py`. Vydání je zachytí
+v `release.json`; online i offline instalace používá stejné obrazy. Jejich
+aktualizace je součástí review vydání. Offline export jim přiřadí lokální tagy,
+protože `docker save/load` nezachovává registry RepoDigests.
+
+Závislé agendy mohou přispět synchronními validačními hooky v `api.hooks` svého
+manifestu. Například rozvrh ověřuje zveřejněnou výuku po změně členství nebo
+místnosti. Škola a učebny znají pouze vlastní pojmenovaný hook a společný
+kontrakt jádra; neimportují rozvrh. Callback běží se stejným repository ve
+stávající transakci a jeho chyba vrátí celou změnu zpět. Nejde o asynchronní
+události ani další službu.
+
+Modulové OCI artefakty mají standardní index pro `linux/amd64` a `linux/arm64`.
+CI připraví wheelhouse v odpovídajícím Python/Alpine prostředí, pouze z binárních
+wheels a s ověřením hashů exportovaných z `uv.lock`. `requirements.txt` v balíčku
+zachycuje externí závislosti. ORAS vybírá platformu a sdílené blob objekty znovu
+používá. Offline export připne přímo vybraný platformní manifest, aby nemusel
+přenášet knihovny pro jinou architekturu.

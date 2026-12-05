@@ -5,8 +5,7 @@ from uuid import UUID
 
 from bod_core.access.services import AccessContext
 from bod_core.domain.services import DomainService, conflict, overlaps, require
-from bod_core.modules import enabled
-from bod_core.users.models import utcnow
+from bod_core.modules import run_hooks
 
 from .models import TeachingGroupMemberships, TeachingGroups
 from .repository import group_candidates
@@ -114,38 +113,7 @@ class SchoolDomainService(DomainService):
             year = self.repo.one("school_years", id=parent["school_year_id"])
             if data.get("valid_to") is None:
                 data["valid_to"] = year["ends_on"]
-        if (
-            old
-            and table == "school_years"
-            and any(
-                p["frozen_at"] is not None
-                for p in self.repo.rows("teaching_plans", school_year_id=old["id"])
-            )
-        ):
-            conflict(
-                data["starts_on"] != old["starts_on"]
-                or data["ends_on"] != old["ends_on"],
-                "Školní rok zmrazeného plánu nesmí změnit své hranice.",
-            )
-        if old and table == "teaching_groups":
-            referenced = bool(
-                self.repo.rows("teaching_assignments", group_id=old["id"])
-                or self.repo.rows("classbook_entries", group_id=old["id"])
-            )
-            if referenced:
-                conflict(
-                    any(
-                        data[k] != old[k]
-                        for k in (
-                            "school_year_id",
-                            "membership_mode",
-                            "source_class_id",
-                            "division_id",
-                            "position",
-                        )
-                    ),
-                    "Používané skupině nelze změnit její zdroj ani školní rok.",
-                )
+        run_hooks("school.before_write", self.repo, table, data, old)
         roles = {
             "class_teacher_id": "teacher",
             "student_id": "student",
@@ -181,23 +149,7 @@ class SchoolDomainService(DomainService):
             self.validate_roster_changes([row for row in (data, old) if row])
 
     def validate_roster_changes(self, rows: list[dict[str, Any]]) -> None:
-        if not enabled("timetable"):
-            return
-        from bod_timetable.repository import SCHOOL_ZONE
-        from bod_timetable.services import validate_published
-
-        start = min(row["valid_from"] for row in rows)
-        end = max(row["valid_to"] or date.max for row in rows)
-        # Generated and manual roster changes must protect the same history.
-        # Today's room properties must not rewrite historical requirements.
-        validate_published(
-            self.repo, date_from=start, date_to=end, check_resources=False
-        )
-        validate_published(
-            self.repo,
-            date_from=max(start, utcnow().astimezone(SCHOOL_ZONE).date()),
-            date_to=end,
-        )
+        run_hooks("school.roster_changed", self.repo, rows)
 
     def validate_school(self) -> None:
         years = self.repo.rows("school_years")

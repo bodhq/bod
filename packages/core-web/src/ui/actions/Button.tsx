@@ -3,8 +3,8 @@ import type { ButtonHTMLAttributes, ComponentProps } from "react";
 import { Loader2 } from "lucide-react";
 import { forwardRef } from "react";
 
-import { Link } from "../../routing/index";
 import { cn } from "../../utils";
+import { Link } from "../navigation/Link";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?:

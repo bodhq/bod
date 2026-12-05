@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { federation } from "@module-federation/vite";
 import tailwind from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
+import sbom from "rollup-plugin-sbom";
 import { defineConfig } from "vite";
 
 // One build contract for the application host and independently shipped agendas.
@@ -64,6 +65,24 @@ export default defineConfig((): import("vite").UserConfig => {
     publicDir: id ? false : "public",
     plugins: [
       react(),
+      process.env.BOD_SBOM === "1" &&
+        sbom({
+          specVersion: "1.6",
+          outDir: "sbom",
+          outFilename: "web.cdx",
+          saveTimestamp: false,
+          includeWellKnown: false,
+          beforeCollect(bom) {
+            // pnpm invokes every agenda build from the host package directory.
+            const component = bom.metadata.component;
+            if (id && component) {
+              component.name = id;
+              component.version = pkg.version;
+              component.purl = `pkg:npm/%40bod/${id}@${pkg.version}`;
+              component.bomRef.value = component.purl;
+            }
+          },
+        }),
       federation({
         name: id ?? "bod",
         filename: "remoteEntry.js",

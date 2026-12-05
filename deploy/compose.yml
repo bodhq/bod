@@ -9,7 +9,7 @@ x-logging: &default-logging
 
 services:
   caddy:
-    image: caddy:2-alpine
+    image: ${CADDY_IMAGE:?Missing CADDY_IMAGE}
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]
@@ -28,9 +28,10 @@ services:
       api:
         condition: service_healthy
     logging: *default-logging
+    networks: [edge]
 
   db:
-    image: postgres:16-alpine
+    image: ${POSTGRES_IMAGE:?Missing POSTGRES_IMAGE}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -44,9 +45,10 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     logging: *default-logging
+    networks: [data]
 
   redis:
-    image: redis:7-alpine
+    image: ${REDIS_IMAGE:?Missing REDIS_IMAGE}
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     read_only: true
@@ -57,11 +59,14 @@ services:
       timeout: 5s
       retries: 5
     logging: *default-logging
+    networks: [data]
 
   api:
     image: ${API_IMAGE:?Missing API_IMAGE in images.env}
     restart: unless-stopped
     read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     tmpfs: [/tmp]
     command: ["python", "-m", "uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
     environment:
@@ -88,7 +93,12 @@ services:
       redis:
         condition: service_healthy
     logging: *default-logging
+    networks: [edge, data]
 
+networks:
+  edge:
+  data:
+    internal: true
 
 volumes:
   school-media:
