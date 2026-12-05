@@ -323,7 +323,9 @@ def refresh(root, modules):
         version = response.read(128).decode().strip()
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Vydání nemá platnou verzi.")
-    if version == VERSION:
+    if tuple(map(int, version[1:].split("."))) <= tuple(
+        map(int, VERSION[1:].split("."))
+    ):
         return None
     architecture = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(
         platform.machine()

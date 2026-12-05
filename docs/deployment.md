@@ -173,7 +173,7 @@ Pro nezávislé ověření před spuštěním může správce s GitHub CLI použ
 
 ```sh
 gh attestation verify ./bod-linux-amd64 --repo bodhq/bod \
-  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref refs/tags/v0.1.2
+  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref refs/tags/v0.1.3
 ```
 
 GitHub CLI není nutný pro běžnou instalaci. Podpisy vznikají při skutečném
