@@ -4,6 +4,9 @@ import { fileURLToPath, URL as NodeURL } from "node:url";
 
 import { expect, it } from "vitest";
 
+const workspace = fileURLToPath(new NodeURL("../../../", import.meta.url));
+const coreRoot = path.join(workspace, "packages/core-web/src");
+const moduleRoot = path.join(workspace, "modules");
 const source = fileURLToPath(new NodeURL("../../../apps/web/src/", import.meta.url));
 function files(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -16,19 +19,25 @@ function imports(file: string): string[] {
     ...readFileSync(file, "utf8").matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["']([^"']+)["']/g),
   ]
     .map((match) => match[1])
-    .filter((specifier) => specifier?.startsWith("@/") || specifier?.startsWith("."))
-    .map((specifier) =>
-      specifier?.startsWith("@/")
-        ? path.resolve(source, specifier.slice(2))
-        : path.resolve(path.dirname(file), specifier ?? ""),
-    );
+    .filter(
+      (specifier) =>
+        specifier?.startsWith("@/") || specifier?.startsWith("@bod/") || specifier?.startsWith("."),
+    )
+    .map((specifier) => {
+      if (specifier === "@bod/core") return coreRoot;
+      if (specifier === "@bod/api-client" || specifier?.startsWith("@bod/api-client/"))
+        return path.join(workspace, "packages/api-client");
+      if (specifier?.startsWith("@bod/")) return path.join(moduleRoot, specifier.slice(5), "web");
+      if (specifier?.startsWith("@/")) return path.resolve(source, specifier.slice(2));
+      return path.resolve(path.dirname(file), specifier ?? "");
+    });
 }
 it("keeps application infrastructure independent of feature modules", () => {
-  const violations = files(path.join(source, "core")).flatMap((file) =>
+  const violations = files(coreRoot).flatMap((file) =>
     imports(file)
       .filter((target) =>
-        ["modules", "application"].some((area) =>
-          target.startsWith(path.join(source, area) + path.sep),
+        [moduleRoot, path.join(source, "application")].some((area) =>
+          target.startsWith(area + path.sep),
         ),
       )
       .map((target) => `${path.relative(source, file)} → ${path.relative(source, target)}`),
@@ -36,15 +45,15 @@ it("keeps application infrastructure independent of feature modules", () => {
   expect(violations).toEqual([]);
 });
 it("keeps generic UI independent of auth, networking, preferences and application composition", () => {
-  const ui = path.join(source, "core/ui") + path.sep;
-  const core = path.join(source, "core") + path.sep;
+  const ui = path.join(coreRoot, "ui") + path.sep;
+  const core = coreRoot + path.sep;
   const violations = files(ui).flatMap((file) =>
     imports(file)
       .filter(
         (target) =>
           target.startsWith(core) &&
           !target.startsWith(ui) &&
-          target !== path.join(source, "core/utils"),
+          target !== path.join(coreRoot, "utils"),
       )
       .map((target) => `${path.relative(source, file)} → ${path.relative(source, target)}`),
   );
@@ -52,8 +61,8 @@ it("keeps generic UI independent of auth, networking, preferences and applicatio
 });
 
 it("keeps school group workflows independent of other feature modules", () => {
-  const shared = path.join(source, "modules/school/groups") + path.sep;
-  const modules = path.join(source, "modules") + path.sep;
+  const shared = path.join(moduleRoot, "school/web/groups") + path.sep;
+  const modules = moduleRoot + path.sep;
   const violations = files(shared).flatMap((file) =>
     imports(file)
       .filter((target) => target.startsWith(modules) && !target.startsWith(shared))

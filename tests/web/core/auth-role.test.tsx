@@ -1,18 +1,20 @@
+import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
-import type { User } from "@/core/auth/api";
 
+import { switchRole } from "@core/auth/api";
+import { useSwitchRole } from "@core/auth/hooks/useSwitchRole";
+import { useAuthStore } from "@core/auth/store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { switchRole } from "@/core/auth/api";
-import { useSwitchRole } from "@/core/auth/hooks/useSwitchRole";
-import { useAuthStore } from "@/core/auth/store";
-
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("@/core/auth/api", () => ({ switchRole: vi.fn() }));
-vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
+  useRouter: () => router,
+}));
+vi.mock("@core/auth/api", () => ({ switchRole: vi.fn() }));
+vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const user = { id: "teacher", active_role: "teacher", permissions: ["timetable.read"] } as User;
 const updated = { ...user, active_role: "scheduler", permissions: ["timetable.edit"] };
 

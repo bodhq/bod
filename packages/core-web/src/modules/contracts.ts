@@ -1,0 +1,24 @@
+import type { ResourceDefinition, WorkflowDefinition } from "../records/types";
+import type { BreadcrumbItem, NavigationItem } from "../shell/navigation";
+
+export interface ModuleDefinition {
+  id: string;
+  navigation: NavigationItem;
+  resources: ResourceDefinition[];
+  workflows: WorkflowDefinition[];
+  canAccess: (can: (permission: string) => boolean, role?: string | null) => boolean;
+  breadcrumbs?: (
+    pathname: string,
+    params: URLSearchParams,
+    resources: ResourceDefinition[],
+    can: (permission: string) => boolean,
+    role?: string | null,
+  ) => BreadcrumbItem[];
+}
+
+export interface FrontendModule extends ModuleDefinition {
+  pages: { path: string; component: import("react").ComponentType }[];
+  provider?: import("react").ComponentType<{ children: import("react").ReactNode }>;
+  extensions?: Record<string, unknown>;
+  audience?: (user: import("../auth/api").User | null) => string | null | undefined;
+}

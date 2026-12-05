@@ -4,18 +4,7 @@ version = "0.1.0"
 description = "FastAPI backend for the bod school information system."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = [
-    "fastapi>=0.138.0",
-    "pillow>=12.0.0",
-    "psycopg[binary]>=3.3.4",
-    "pwdlib[argon2]>=0.3.0",
-    "pydantic[email]>=2.13.4",
-    "pydantic-settings>=2.14.2",
-    "redis>=5.0.0",
-    "sqlalchemy>=2.0.51",
-    "sqlmodel>=0.0.38",
-    "uvicorn>=0.49.0",
-]
+dependencies = ["bod-core"]
 
 [dependency-groups]
 dev = [
@@ -36,13 +25,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["server"]
 
-[tool.ruff]
-target-version = "py312"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
-ignore = []
-
 [tool.mypy]
 python_version = "3.12"
 strict = true
@@ -52,3 +34,6 @@ warn_unused_configs = true
 [tool.bandit]
 exclude_dirs = ["tests"]
 skips = ["B101"] # Povolit 'assert' pro pytest
+
+[tool.uv.sources]
+bod-core = { workspace = true }

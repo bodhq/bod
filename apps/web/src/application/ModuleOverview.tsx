@@ -1,19 +1,21 @@
-"use client";
+import {
+  ButtonLink,
+  EmptyState,
+  ModuleLayout,
+  navigationTitle,
+  Panel,
+  PanelHeader,
+  useAuthUser,
+  usePermissions,
+} from "@bod/core";
 
-import { schoolRole } from "@/core/auth/roles";
-import { useAuthUser } from "@/core/auth/store";
-import { usePermissions } from "@/core/records/hooks";
-import { navigationTitle } from "@/core/shell/navigation";
-import { ButtonLink } from "@/core/ui/actions/Button";
-import { EmptyState } from "@/core/ui/feedback/EmptyState";
-import { ModuleLayout } from "@/core/ui/layout/Page";
-import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-
-import { modules } from "./catalog";
+import { useModules } from "./catalog";
 
 export default function ModuleOverview() {
   const can = usePermissions();
-  const role = schoolRole(useAuthUser());
+  const modules = useModules();
+  const user = useAuthUser();
+  const role = modules.map((module) => module.audience?.(user)).find(Boolean);
   const available = modules.filter((module) => module.canAccess(can, role));
   return (
     <ModuleLayout title="Přehled">

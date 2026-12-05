@@ -48,7 +48,7 @@ FastAPI služba pro školní informační systém bod. Python balíček se jmenu
 
 ## Modulární instalace
 
-Společný manifest `packages/modules/manifest.json` určuje závislosti a vlastnictví
+Společný manifest `modules/<agenda>/module.json` určuje závislosti a vlastnictví
 tabulek. Produkční obrazy vznikají s `BOD_MODULES`; samotné jádro, škola,
 učebny, rozvrh a úplná sestava mají vlastní obrazy. Hodnota se zpracuje při
 sestavení, nikoli změnou prostředí běžícího kontejneru. Nevybrané moduly se
@@ -77,7 +77,7 @@ tabulky, DTO, endpointy a pravidla jsou v modulech:
 | `classbook` | Třídnice, historické seznamy žáků, docházka a omluvenky | `classbook.manage` |
 
 Každý modul odděluje tabulky, vstupní/výstupní schémata, router a doménovou
-službu. SQL dotazy jsou v repozitářích. Společné CRUD transakce v `core/domain`
+službu. SQL dotazy jsou v repozitářích. Společné CRUD transakce v `bod_core/domain`
 ověří aktuální relaci a oprávnění pod stejným transakčním zámkem jako změny
 rolí, provedou doménovou validaci, změnu a audit. Selhání vrátí celou změnu zpět.
 
@@ -205,7 +205,7 @@ se neupravuje; nejprve se naklonuje do nového návrhu.
 
 ## Migrace
 
-Startup spouští společný migrační postup v `core/migrations.py`. Staré
+Startup spouští společný migrační postup v `packages/core-api/bod_core/migrations.py`. Staré
 databáze nejprve projdou historickým převodem; další revize se evidují
 v `bod_modules`. Účty, relace, audit a původní rozvrhová data se zachovávají.
 PostgreSQL navíc vynucuje intervalové EXCLUDE constraints a ochranu zmrazených

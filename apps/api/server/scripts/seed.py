@@ -1,10 +1,9 @@
 """Initialize permissions and the first administrator for the domain API."""
 
+from bod_core.access.repository import AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.database import engine, init_db
 from sqlmodel import Session
-
-from server.core.access.repository import AccessRepository
-from server.core.access.services import AccessService
-from server.core.database import engine, init_db
 
 
 def seed_db() -> None:

@@ -1,8 +1,9 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { Toaster } from "@core/ui/feedback/toast/Toaster";
+import { toast, useToastStore } from "@core/ui/feedback/toast/useToast";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { Toaster } from "@/core/ui/feedback/toast/Toaster";
-import { toast, useToastStore } from "@/core/ui/feedback/toast/useToast";
+import { render } from "../render";
 
 beforeEach(() => {
   vi.useFakeTimers();

@@ -60,10 +60,6 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
-# Next.js generated agent instructions
-/apps/web/AGENTS.md
-/apps/web/CLAUDE.md
-
 # Local assistant review notes; not project documentation
 /.local-notes/
 

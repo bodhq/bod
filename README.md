@@ -13,7 +13,7 @@
   </p>
   <p>
     <a href="./apps/web/README.md"><img src="https://img.shields.io/badge/TypeScript-202329?style=flat-square&amp;logo=typescript&amp;logoColor=B9FF08" alt="TypeScript"></a>
-    <a href="./apps/web/README.md"><img src="https://img.shields.io/badge/Next.js-202329?style=flat-square&amp;logo=nextdotjs&amp;logoColor=B9FF08" alt="Next.js"></a>
+    <a href="./apps/web/README.md"><img src="https://img.shields.io/badge/React%20%2B%20Vite-202329?style=flat-square&amp;logo=vite&amp;logoColor=B9FF08" alt="React + Vite"></a>
     <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/FastAPI-202329?style=flat-square&amp;logo=fastapi&amp;logoColor=B9FF08" alt="FastAPI"></a>
     <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/PostgreSQL-202329?style=flat-square&amp;logo=postgresql&amp;logoColor=B9FF08" alt="PostgreSQL"></a>
     <a href="./docs/architecture.md"><img src="https://img.shields.io/badge/Turborepo-202329?style=flat-square&amp;logo=turborepo&amp;logoColor=B9FF08" alt="Turborepo"></a>
@@ -23,7 +23,7 @@
     <a href="./docs/development.md">Spuštění</a> ·
     <a href="./docs/architecture.md">Architektura</a> ·
     <a href="./docs/deployment.md">Nasazení</a> ·
-    <a href="./docs/README.md">Dokumentace</a>
+    <a href="./docs/architecture.md">Dokumentace</a>
   </p>
 </div>
 
@@ -39,7 +39,7 @@ curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
 ~/.local/bin/bod install
 ```
 
-Průvodce se zeptá na doménu a moduly. Python, uv ani Node.js správce školy
+Průvodce nabídne agendy, doménu a způsob HTTPS. Moduly lze zadat také přes `--modules`. Python, uv ani Node.js správce školy
 nepotřebuje. Aktualizace je `bod update`, přidání agendy `bod modules add classbook`.
 Požadavky, zálohy a offline provoz popisuje [nasazení](docs/deployment.md).
 

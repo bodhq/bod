@@ -10,12 +10,12 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "env": ["PORT", "API_INTERNAL_URL"]
+      "env": ["PORT"]
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["API_INTERNAL_URL", "SKIP_ENV_VALIDATION"]
+      "outputs": ["dist/**"],
+      "env": ["BOD_MODULE"]
     },
     "@bod/api#build": {
       "outputs": []
@@ -23,7 +23,6 @@
     "lint": {},
     "typecheck": {},
     "test": {
-      "dependsOn": ["^build"],
       "outputs": []
     },
     "start": {
@@ -36,13 +35,22 @@
         "$TURBO_ROOT$/tests/api/**",
         "$TURBO_ROOT$/pyproject.toml",
         "$TURBO_ROOT$/uv.lock",
-        "!$TURBO_ROOT$/tests/api/**/__pycache__/**"
+        "!$TURBO_ROOT$/tests/api/**/__pycache__/**",
+        "$TURBO_ROOT$/packages/core-api/**",
+        "$TURBO_ROOT$/packages/module-kit/**",
+        "$TURBO_ROOT$/modules/*/api/**",
+        "$TURBO_ROOT$/modules/*/module.json"
       ],
       "env": ["TEST_POSTGRES_URL", "TEST_REDIS_URL"],
       "outputs": []
     },
     "@bod/web#test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tests/web/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tests/web/**",
+        "$TURBO_ROOT$/packages/core-web/**",
+        "$TURBO_ROOT$/modules/*/web/**"
+      ],
       "outputs": []
     },
     "@bod/e2e#test": {
@@ -53,6 +61,10 @@
         "PLAYWRIGHT_IGNORE_HTTPS_ERRORS",
         "PORT"
       ]
+    },
+    "//#modules:dev": {
+      "cache": false,
+      "persistent": true
     }
   }
 }

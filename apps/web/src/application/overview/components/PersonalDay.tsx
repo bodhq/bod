@@ -1,10 +1,5 @@
-"use client";
-
-import { EmptyState } from "@/core/ui/feedback/EmptyState";
-import { ErrorState } from "@/core/ui/feedback/ErrorState";
-import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { Panel } from "@/core/ui/layout/Panel";
-import { ChildPicker } from "@/modules/school/components/ChildPicker";
+import { EmptyState, ErrorState, LoadingState, Panel } from "@bod/core";
+import { ChildPicker } from "@bod/school";
 
 import { usePersonalDay } from "../hooks/usePersonalDay";
 import { PersonalAttendance } from "./PersonalAttendance";

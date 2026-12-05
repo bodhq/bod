@@ -13,9 +13,8 @@ pnpm check
 ```
 
 `pnpm check` ověří nástroje nasazení, lint, typy, unit testy,
-prohlížečový test a produkční build. CI navíc kontroluje aktuálnost autoritativního
-OpenAPI snapshotu, skutečné PostgreSQL/Redis integrace a běh
-produkčních obrazů přes HTTPS proxy. Testování není automatické nasazení.
+prohlížečový test a produkční build. CI kontroluje také aktuálnost OpenAPI snapshotu, PostgreSQL/Redis
+integrace a sestavení jádra i samostatných modulů. Testování není automatické nasazení.
 
 ## Bezpečnost závislostí
 
@@ -32,8 +31,8 @@ větvi nemusí odpovídat rozpracované pracovní větvi.
 ## API
 
 ```sh
-uv run pytest
-uv run pytest tests/api/domain --no-cov
+uv run --all-packages pytest
+uv run --all-packages pytest tests/api/domain --no-cov
 ```
 
 API testy mají jednu konfiguraci v kořenovém `pyproject.toml` a společné místo:
@@ -54,8 +53,8 @@ Běžné testy používají dočasné SQLite a lokální limiter. Pokrytí API m
 pásma, aby neztrácel význam offsetů. Nenahrazuje ověření PostgreSQL zámků,
 triggerů a migrací. Scénáře s markerem `postgres` ověřují i nezávislé zápisy
 docházky a převod dříve neukončených intervalů.
-Společný příkaz `scripts/ci integration` vytvoří vlastní PostgreSQL a Redis,
-spustí integrační scénáře a testovací služby odstraní.
+Integrační job CI používá samostatné služby PostgreSQL a Redis a spouští
+existující scénáře s markerem `postgres` nebo `redis`.
 
 PostgreSQL testy vytvářejí schémata s náhodným názvem a po testu je odstraní;
 role potřebuje právo vytvořit schéma. Redis testy používají vlastní náhodné
@@ -91,7 +90,7 @@ Kompletní školní workflow tím pokryté není.
 Vitest používá nejvýše dva workery, Playwright jeden. Kontroly tak nezatěžují
 stejný počítač neomezeným počtem souběžných prohlížečů a procesů. Turbo sleduje
 i OpenAPI snapshot a konfiguraci generátoru klienta; změna kontraktu zneplatní
-výsledky. Cache Next.js se nebalí do cache výstupů Turba.
+výsledky. Cache React + Vite se nebalí do cache výstupů Turba.
 
 Regresní testy webu ověřují také výběr propojeného dítěte pro vlastní rodičovskou
 roli, načítání dalších stránek osobních záznamů, uložení docházky podle seznamu
@@ -122,7 +121,10 @@ backendu přijal revizní stav. Příprava úvazků se testuje i bez existujíc�
 HTTP odpovědi v této sadě jsou simulované; skutečný zápis a následné načtení
 byly ověřené také v izolované preview škole.
 
-Pro ověření instalačního balíčku a produkčního obrazu viz [Nasazení](deployment.md#ověření-nasazení).
+Existující provozní průchod `tests/deploy/smoke.py` používá vydání
+z `dist/release.json` nebo parametr `--bundle`. Spouští se jen výslovně
+a vytváří vlastní dočasné Docker projekty. Postup instalace je v
+[nasazení](deployment.md).
 
 ## Uspořádání scénářů
 

@@ -18,13 +18,12 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile
       - caddy-data:/data
       - caddy-config:/config
+      - ${BOD_RUNTIME:?Missing BOD_RUNTIME}/web:/srv:ro
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS}
       CADDY_DEFAULT_SNI: ${CADDY_DEFAULT_SNI:-localhost}
     depends_on:
       api:
-        condition: service_healthy
-      web:
         condition: service_healthy
     logging: *default-logging
 
@@ -57,7 +56,7 @@ services:
   api:
     image: ${API_IMAGE:?Missing API_IMAGE in images.env}
     restart: unless-stopped
-    command: ["uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+    command: ["python", "-m", "uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
     environment:
       DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL using db:5432}
       REDIS_URL: redis://redis:6379/0
@@ -65,8 +64,11 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEBUG: "false"
       MEDIA_ROOT: /var/lib/bod/media
+      BOD_MODULES_FILE: /extensions/modules.json
+      PYTHONPATH: /extensions/python
     volumes:
       - school-media:/var/lib/bod/media
+      - ${BOD_RUNTIME:?Missing BOD_RUNTIME}:/extensions:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 10s
@@ -80,22 +82,6 @@ services:
         condition: service_healthy
     logging: *default-logging
 
-  web:
-    image: ${WEB_IMAGE:?Missing WEB_IMAGE in images.env}
-    restart: unless-stopped
-    environment:
-      API_INTERNAL_URL: http://api:8000
-      HOSTNAME: 0.0.0.0
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 20s
-    depends_on:
-      api:
-        condition: service_healthy
-    logging: *default-logging
 
 volumes:
   school-media:

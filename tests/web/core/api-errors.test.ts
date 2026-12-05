@@ -1,6 +1,5 @@
+import { parseApiError } from "@core/api/api-errors";
 import { describe, expect, it } from "vitest";
-
-import { parseApiError } from "@/core/api/api-errors";
 
 describe("parseApiError", () => {
   it("uses the backend message and preserves its error code", () => {

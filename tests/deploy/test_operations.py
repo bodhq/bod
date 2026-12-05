@@ -2,14 +2,18 @@
 
 import importlib.util
 import io
+import json
 import os
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "deploy"))
 
 spec = importlib.util.spec_from_file_location(
     "bod", Path(__file__).resolve().parents[2] / "deploy/bod.py"
@@ -33,14 +37,32 @@ class Operations(unittest.TestCase):
             self.school.config,
             {"BOD_PROJECT": "bod-original", "POSTGRES_PASSWORD": "secret"},
         )
+        self.runtime = self.root / "runtime"
+        self.runtime.mkdir()
+        (self.runtime / ".complete").touch()
+        (self.runtime / "modules.json").write_text(
+            '{"core_version":"0.1.1","modules":{}}'
+        )
+        data = {
+            "format": 1,
+            "core": {
+                "version": "0.1.1",
+                "api": "registry.example/api@sha256:" + "a" * 64,
+                "web": "registry.example/web@sha256:" + "b" * 64,
+            },
+            "modules": {},
+        }
+        (self.root / "release.json").write_text(json.dumps(data))
+        self.release = SimpleNamespace(data=data, api_image="api:new")
         bod.write_env(
-            self.school.images, {"API_IMAGE": "api:old", "WEB_IMAGE": "web:old"}
+            self.school.images,
+            {"API_IMAGE": "api:old", "BOD_RUNTIME": str(self.runtime)},
         )
 
     def backup(self, member="file", kind=tarfile.REGTYPE):
         folder = self.root / "source"
         folder.mkdir()
-        for name in ("config.env", "images.env"):
+        for name in ("config.env", "images.env", "release.json"):
             (folder / name).write_bytes((self.root / name).read_bytes())
         (folder / "database.dump").write_bytes(b"PGDMP")
         with tarfile.open(folder / "media.tar.gz", "w:gz") as archive:
@@ -48,7 +70,18 @@ class Operations(unittest.TestCase):
             info.type = kind
             info.size = 1 if kind == tarfile.REGTYPE else 0
             archive.addfile(info, io.BytesIO(b"x") if info.size else None)
-        (folder / ".complete").touch()
+        with tarfile.open(folder / "runtime.tar.gz", "w:gz") as archive:
+            archive.add(self.runtime, arcname=".")
+        (folder / ".complete").write_text(
+            json.dumps(
+                {
+                    "format": 1,
+                    "sha256": {
+                        name: bod.checksum(folder / name) for name in bod.BACKUP
+                    },
+                }
+            )
+        )
         return folder
 
     def test_environment_does_not_override_school_configuration(self):
@@ -126,9 +159,9 @@ class Operations(unittest.TestCase):
         with (
             patch.object(self.school, "compose", side_effect=compose),
             patch.object(self.school, "running", return_value=["api"]),
+            self.assertRaises(subprocess.CalledProcessError),
         ):
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.school.restore(folder)
+            self.school.restore(folder)
         self.assertEqual(self.school.config.read_bytes(), before)
         self.assertEqual(calls[-1][0], ("start", "api"))
         self.assertTrue(
@@ -136,24 +169,25 @@ class Operations(unittest.TestCase):
         )
 
     def test_failed_update_keeps_new_image_selection_and_backup(self):
-        images = self.root / "candidate.env"
-        bod.write_env(images, {"API_IMAGE": "api:new", "WEB_IMAGE": "web:new"})
         with (
-            patch.object(self.school, "backup") as backup,
+            patch.object(
+                self.school, "backup", return_value=self.root / "backup"
+            ) as backup,
             patch.object(self.school, "compose") as call,
         ):
             call.side_effect = [None, subprocess.CalledProcessError(1, "docker")]
-            with self.assertRaisesRegex(ValueError, "Nové obrazy"):
-                self.school.update(images)
+            with self.assertRaisesRegex(ValueError, "Aktualizace selhala"):
+                self.school.activate(self.release, self.runtime, updating=True)
         backup.assert_called_once()
         self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:new")
 
-    def test_update_refuses_an_already_overwritten_image_file(self):
+    def test_update_refuses_an_incomplete_runtime(self):
+        (self.runtime / ".complete").unlink()
         with (
             patch.object(self.school, "compose") as call,
             self.assertRaises(ValueError),
         ):
-            self.school.update(self.school.images)
+            self.school.activate(self.release, self.runtime, updating=True)
         call.assert_not_called()
 
     def test_old_offline_installation_is_not_overwritten(self):
@@ -206,9 +240,9 @@ class Operations(unittest.TestCase):
             patch.object(self.school, "compose"),
             patch.object(self.school, "running", return_value=["api"]),
             patch.object(bod, "write_env", side_effect=write),
+            self.assertRaises(OSError),
         ):
-            with self.assertRaises(OSError):
-                self.school.restore(folder)
+            self.school.restore(folder)
         self.assertEqual(self.school.config.read_bytes(), previous)
         self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:old")
 
@@ -219,50 +253,31 @@ class Operations(unittest.TestCase):
                 bod.shutil, "disk_usage", return_value=SimpleNamespace(free=0)
             ),
             patch.object(self.school, "compose") as call,
+            self.assertRaisesRegex(ValueError, "3 GiB"),
         ):
-            with self.assertRaisesRegex(ValueError, "3 GiB"):
-                self.school.install("school.example", False)
+            self.school.install("school.example", False)
         call.assert_not_called()
         self.assertFalse(self.school.config.exists())
 
-    def test_offline_install_loads_images_and_never_pulls(self):
-        archive = self.root / "images.tar"
-        archive.touch()
-        with (
-            patch.object(bod.subprocess, "run") as run,
-            patch.object(self.school, "compose") as compose,
-        ):
+    def test_offline_install_starts_loaded_images_and_never_pulls(self):
+        with patch.object(self.school, "compose") as compose:
             self.school.install("school.example", False, offline=True)
-        self.assertEqual(
-            run.call_args.args[0],
-            ["docker", "image", "load", "--input", str(archive.resolve())],
-        )
         calls = [call.args for call in compose.call_args_list]
         self.assertFalse(any(call[0] == "pull" for call in calls))
         self.assertIn(("--pull", "never"), [call[-2:] for call in calls])
 
     def test_missing_offline_archive_does_not_start_services(self):
+        release = bod.Release(self.root / "release.json")
         with (
-            patch.object(self.school, "compose") as compose,
             patch.object(bod.subprocess, "run") as run,
             self.assertRaisesRegex(ValueError, "images.tar"),
         ):
-            self.school.install("school.example", False, offline=True)
-        compose.assert_not_called()
+            release.prepare(self.root, [], offline=self.root)
         run.assert_not_called()
 
     def test_offline_update_backs_up_before_switch_and_never_pulls(self):
-        candidate = self.root / "candidate"
-        candidate.mkdir()
-        bod.write_env(
-            candidate / "images.env", {"API_IMAGE": "api:new", "WEB_IMAGE": "web:new"}
-        )
-        (candidate / "images.tar").touch()
         events = []
         with (
-            patch.object(
-                self.school, "load_images", side_effect=lambda _: events.append("load")
-            ),
             patch.object(
                 self.school, "backup", side_effect=lambda _: events.append("backup")
             ),
@@ -270,13 +285,14 @@ class Operations(unittest.TestCase):
                 self.school, "compose", side_effect=lambda *args: events.append(args)
             ),
         ):
-            self.school.update(candidate / "images.env", offline=True)
-        self.assertEqual(events[:2], ["load", "backup"])
-        updates = events[2:]
-        self.assertEqual([command[0] for command in updates], ["up", "up"])
-        for command in updates:
-            self.assertIn("--pull", command)
-            self.assertEqual(command[command.index("--pull") + 1], "never")
+            self.school.activate(
+                self.release, self.runtime, updating=True, offline=True
+            )
+        self.assertEqual(events[0], "backup")
+        self.assertEqual(events[1], ("stop", *bod.APP))
+        update = events[2]
+        self.assertEqual(update[0], "up")
+        self.assertEqual(update[update.index("--pull") + 1], "never")
         self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:new")
 
     def test_failed_candidate_preparation_never_stops_original_services(self):
@@ -288,9 +304,11 @@ class Operations(unittest.TestCase):
             if "pg_restore" in " ".join(args):
                 raise subprocess.CalledProcessError(1, "docker")
 
-        with patch.object(self.school, "compose", side_effect=compose):
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.school.restore(folder)
+        with (
+            patch.object(self.school, "compose", side_effect=compose),
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            self.school.restore(folder)
         self.assertEqual(calls[-1][0], ("stop", "db", "redis"))
         self.assertTrue(
             all(kwargs.get("project") != "bod-original" for _, kwargs in calls)
@@ -309,9 +327,9 @@ class Operations(unittest.TestCase):
         with (
             patch.object(self.school, "compose", side_effect=compose),
             patch.object(self.school, "running", return_value=["api"]),
+            self.assertRaises(KeyboardInterrupt),
         ):
-            with self.assertRaises(KeyboardInterrupt):
-                self.school.restore(folder)
+            self.school.restore(folder)
         self.assertEqual(self.school.config.read_bytes(), previous)
         self.assertEqual(calls[-1], ("start", "api"))
         self.assertFalse((self.root / ".initialized").exists())

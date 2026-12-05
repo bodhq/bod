@@ -4,13 +4,12 @@ from datetime import date
 from uuid import UUID, uuid4
 
 import pytest
+from bod_core.access.models import UserRole
+from bod_core.audit.models import AuditEvent
+from bod_core.security import DUMMY_PASSWORD_HASH
+from bod_core.users.models import User
+from bod_school.models import ClassEnrollments
 from sqlmodel import Session, select
-
-from server.core.access.models import UserRole
-from server.core.audit.models import AuditEvent
-from server.core.security import DUMMY_PASSWORD_HASH
-from server.core.users.models import User
-from server.modules.school.models import ClassEnrollments
 
 from .test_er_workflows import post, publish, setup_plan
 

@@ -21,8 +21,15 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
-APP = ("caddy", "web", "api")
-BACKUP = ("config.env", "images.env", "database.dump", "media.tar.gz")
+APP = ("caddy", "api")
+BACKUP = (
+    "config.env",
+    "images.env",
+    "database.dump",
+    "media.tar.gz",
+    "runtime.tar.gz",
+    "release.json",
+)
 TEMPLATES = ("compose.yml", "Caddyfile")
 ASSETS = TEMPLATES
 RELEASES = "https://github.com/bodhq/bod/releases"
@@ -33,73 +40,27 @@ VERSION = (
 )
 
 
-# Source checkout and bundled executable import the same registry implementation.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages/modules"))
-from module_registry import module_manifest, module_selection  # noqa: E402
+from release import Release, unpack  # noqa: E402
 
 
-def release_images(directory, profile, modules, image_file=None):
-    descriptor = directory / "modules.json"
-    if descriptor.is_file():
-        if set(json.loads(descriptor.read_text())["modules"]) != set(modules):
-            raise ValueError("Offline balíček obsahuje jinou sestavu modulů.")
-        return read_env(image_file or directory / "images.env")
-    if image_file and image_file.is_file():
-        if profile != "full":
-            raise ValueError("Dílčí offline sestava vyžaduje modules.json.")
-        return read_env(image_file)
-    if (
-        directory.resolve() != Path(__file__).resolve().parent
-        and not descriptor.exists()
+def choose_modules(release):
+    catalog = release.modules
+    identifiers = release.selection("all")
+    print("Dostupné agendy:")
+    for number, name in enumerate(identifiers, start=1):
+        print(f"  {number}. {catalog[name]['title']}")
+    answer = input("Vyber čísla oddělená čárkou; 0 = jádro, Enter = vše: ").strip()
+    if not answer:
+        return "all"
+    if answer == "0":
+        return "none"
+    values = [part.strip() for part in answer.split(",")]
+    if any(
+        not value.isdigit() or not 1 <= int(value) <= len(identifiers)
+        for value in values
     ):
-        raise ValueError("Vydání musí obsahovat modules.json a images.env.")
-    suffix = "" if profile == "full" else "-" + profile
-    return {
-        f"{service.upper()}_IMAGE": f"ghcr.io/bodhq/bod/{service}:{VERSION}{suffix}"
-        for service in ("api", "web")
-    }
-
-
-def selected_release(school, args, directory, updating=False):
-    current = read_env(school.config) if school.config.exists() else {}
-    value = args.modules
-    if value is None:
-        if "BOD_MODULES" in current or (school.root / ".initialized").exists():
-            value = current.get("BOD_MODULES", "all")
-        elif (directory / "modules.json").exists():
-            value = (
-                ",".join(
-                    json.loads((directory / "modules.json").read_text())["modules"]
-                )
-                or "none"
-            )
-        elif sys.stdin.isatty() and not updating:
-            manifest = module_manifest()
-            choices = list(manifest["profiles"].items())
-            print("Co chceš ve škole používat?")
-            for number, (profile, names) in enumerate(choices, start=1):
-                label = " + ".join(manifest["modules"][name]["title"] for name in names)
-                print(f"  {number}. {label or 'Pouze účty a přístupy'}")
-            default = next(
-                i for i, (name, _) in enumerate(choices, start=1) if name == "full"
-            )
-            choice = input(f"Vyber sestavu ({default}): ").strip() or str(default)
-            if not choice.isdigit() or not 1 <= int(choice) <= len(choices):
-                raise ValueError("Zvol číslo nabídnuté sestavy.")
-            value = ",".join(choices[int(choice) - 1][1]) or "none"
-        else:
-            value = "all"
-    profile, modules = module_selection(value)
-    if current and (updating or "BOD_MODULES" in current):
-        _, previous = module_selection(current.get("BOD_MODULES", "all"))
-        if not set(previous).issubset(modules):
-            raise ValueError(
-                "Instalovaný modul nelze odebrat aktualizací. Data zůstávají zachovaná."
-            )
-        if not updating and set(previous) != set(modules):
-            raise ValueError("Další modul přidej pomocí update --modules.")
-    print("Výsledná sestava: " + (", ".join(modules) or "samotné jádro"))
-    return profile, modules
+        raise ValueError("Zvol čísla dostupných agend.")
+    return ",".join(identifiers[int(value) - 1] for value in values)
 
 
 def runtime_files(folder):
@@ -285,7 +246,7 @@ class School:
             timeout=300,
         )
 
-    def install(self, domain, proxy, offline=False, archive=None, module_ids=None):
+    def install(self, domain, proxy, offline=False, archive=None):
         self.require_space()
         if (self.root / "installation.json").exists():
             raise ValueError("Starší offline instalace vyžaduje samostatný převod.")
@@ -310,15 +271,8 @@ class School:
                     ),
                 },
             )
-        if offline:
-            self.load_images(archive or self.root / "images.tar")
-        else:
+        if not offline:
             self.compose("pull", "--policy", "missing")
-        if module_ids is not None:
-            self.verify_modules(read_env(self.images), module_ids)
-            config = read_env(self.config)
-            config["BOD_MODULES"] = ",".join(module_ids) or "none"
-            write_env(self.config, config)
         self.compose(
             "up",
             "-d",
@@ -347,7 +301,7 @@ class School:
         try:
             if running:
                 self.compose("stop", *running)
-            for name in ("config.env", "images.env"):
+            for name in ("config.env", "images.env", "release.json"):
                 shutil.copyfile(self.root / name, destination / name)
             templates = runtime_files(self.root)
             for path in templates:
@@ -378,6 +332,9 @@ class School:
                     ".",
                     stdout=output,
                 )
+            runtime = Path(read_env(self.images)["BOD_RUNTIME"])
+            with tarfile.open(destination / "runtime.tar.gz", "w:gz") as archive:
+                archive.add(runtime, arcname=".")
             names = (*BACKUP, *(path.name for path in templates))
             for name in names:
                 os.chmod(destination / name, 0o600)
@@ -428,6 +385,8 @@ class School:
                 raise ValueError(
                     "Kontrolní součty zálohy nesouhlasí. Použij nepoškozenou zálohu."
                 )
+        for archive_name in ("media.tar.gz", "runtime.tar.gz"):
+            self.validate_archive(source / archive_name)
         with tarfile.open(source / "media.tar.gz") as archive:
             for member in archive:
                 parts = Path(member.name).parts
@@ -440,19 +399,36 @@ class School:
                         "Archiv médií obsahuje nebezpečnou cestu nebo odkaz."
                     )
         images = read_env(source / "images.env")
-        if set(images) != {"API_IMAGE", "WEB_IMAGE"}:
+        if set(images) != {"API_IMAGE", "BOD_RUNTIME"}:
             raise ValueError("Záloha obsahuje neplatné odkazy na obrazy.")
         return read_env(source / "config.env")
+
+    def validate_archive(self, path):
+        with tarfile.open(path) as archive:
+            for member in archive:
+                if (
+                    member.name.startswith("/")
+                    or ".." in Path(member.name).parts
+                    or not (member.isfile() or member.isdir())
+                ):
+                    raise ValueError("Záloha obsahuje nebezpečnou cestu nebo odkaz.")
 
     def restore(self, source):
         self.require_space()
         source = source.resolve()
         config = self.validate_backup(source)
+        Release(source / "release.json")
+        runtime = self.root / "runtimes" / ("restore-" + secrets.token_hex(8))
+        unpack(source / "runtime.tar.gz", runtime)
+        restored_images = read_env(source / "images.env")
+        restored_images["BOD_RUNTIME"] = str(runtime)
+        image_file = runtime / "restore-images.env"
+        write_env(image_file, restored_images)
         candidate = config["BOD_PROJECT"][:30] + "-r-" + secrets.token_hex(6)
         arguments = {
             "project": candidate,
             "config": source / "config.env",
-            "images": source / "images.env",
+            "images": image_file,
         }
         templates = runtime_files(source)
         if templates:
@@ -468,7 +444,8 @@ class School:
                     "db",
                     "sh",
                     "-c",
-                    'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner',
+                    'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
+                    "--exit-on-error --no-owner",
                     stdin=data,
                     **arguments,
                 )
@@ -514,9 +491,12 @@ class School:
                 write_file(self.root / path.name, path.read_bytes())
             self.compose("up", "-d", "--wait", "--wait-timeout", "180", **arguments)
             config["BOD_PROJECT"] = candidate
-            write_env(self.images, read_env(source / "images.env"))
+            write_env(self.images, restored_images)
             write_env(self.config, config)
             marker.touch(mode=0o600)
+            write_file(
+                self.root / "release.json", (source / "release.json").read_bytes()
+            )
         except BaseException:
             try:
                 self.compose("stop", **arguments)
@@ -543,128 +523,78 @@ class School:
                 )
             except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 print(
-                    "Obnova je dokončená; původní databázový projekt ještě ručně zastav.",
+                    "Obnova je dokončená; původní databázový projekt "
+                    "ještě ručně zastav.",
                     file=sys.stderr,
                 )
         print("Obnova dokončena. Původní volumes zůstaly zachované.")
 
-    def verify_modules(self, refs, modules):
-        if set(refs) != {"API_IMAGE", "WEB_IMAGE"} or any(
-            not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:@-]*", value)
-            for value in refs.values()
+    def activate(
+        self,
+        release,
+        runtime,
+        *,
+        offline=False,
+        updating=False,
+        domain=None,
+        proxy=None,
+    ):
+        if (
+            not (runtime / ".complete").is_file()
+            or not (runtime / "modules.json").is_file()
         ):
-            raise ValueError("Neplatné odkazy na obrazy API a webu.")
-        commands = {
-            "API_IMAGE": [
-                "python",
-                "-c",
-                "import json; from server.core.modules import installed; print(json.dumps(list(installed)))",
-            ],
-            "WEB_IMAGE": [
-                "node",
-                "-e",
-                "console.log(JSON.stringify(require('/app/modules.json').modules))",
-            ],
-        }
-        for key, command in commands.items():
-            result = subprocess.run(
-                [
-                    "docker",
-                    "run",
-                    "--rm",
-                    "--network",
-                    "none",
-                    "--entrypoint",
-                    command[0],
-                    refs[key],
-                    *command[1:],
-                ],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=30,
-            )
-            if set(json.loads(result.stdout)) != set(modules):
-                raise ValueError(
-                    "Obrazy API a webu neodpovídají vybrané sestavě modulů."
-                )
-
-    def update(self, images, offline=False, module_ids=None):
-        self.require_space()
-        images = images.resolve()
-        if images == self.images:
             raise ValueError(
-                "Nové obrazy předej jako jiný soubor; původní images.env nepřepisuj."
+                "Runtime není kompletně připravený. Instalace se nezměnila."
             )
-        refs = read_env(images)
-        if set(refs) != {"API_IMAGE", "WEB_IMAGE"}:
-            raise ValueError("images.env musí obsahovat pouze API_IMAGE a WEB_IMAGE.")
-        templates = runtime_files(images.parent)
-        if templates:
-            try:
-                self.compose(
-                    "config",
-                    "--quiet",
-                    images=images,
-                    definition=images.parent / "compose.yml",
-                    capture_output=True,
-                )
-            except subprocess.CalledProcessError:
-                raise ValueError(
-                    "Nová Compose konfigurace není platná. Instalace se nezměnila."
-                ) from None
-        if offline:
-            self.load_images(images.parent / "images.tar")
-        else:
-            self.compose("pull", "--policy", "missing", "api", "web", images=images)
-        if module_ids is not None:
-            self.verify_modules(refs, module_ids)
-        folder = self.root / "backups" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        self.backup(folder)
+        refs = {"API_IMAGE": release.api_image, "BOD_RUNTIME": str(runtime)}
+        if updating and self.images.exists() and read_env(self.images) == refs:
+            write_file(
+                self.root / "release.json", json.dumps(release.data, indent=2).encode()
+            )
+            print("Verze i instalované moduly jsou aktuální.")
+            return
+        backup = None
+        if updating:
+            backup = self.backup(
+                self.root / "backups" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+            )
         try:
-            for path in templates:
-                write_file(self.root / path.name, path.read_bytes())
+            if updating:
+                self.compose("stop", *APP)
             write_env(self.images, refs)
-            if module_ids is not None:
-                config = read_env(self.config)
-                config["BOD_MODULES"] = ",".join(module_ids) or "none"
-                write_env(self.config, config)
-            self.compose(
-                "up",
-                "-d",
-                "--wait",
-                "--wait-timeout",
-                "180",
-                *(["--pull", "never"] if offline else []),
-                "api",
-                "web",
+            write_file(
+                self.root / "release.json", json.dumps(release.data, indent=2).encode()
             )
-            # Compose cannot detect changes to the contents of a bind-mounted file.
-            self.compose(
-                "up",
-                "-d",
-                "--wait",
-                "--wait-timeout",
-                "180",
-                "--no-deps",
-                "--force-recreate",
-                *(["--pull", "never"] if offline else []),
-                "caddy",
+            for path in runtime_files(Path(__file__).parent):
+                write_file(self.root / path.name, path.read_bytes())
+            if updating:
+                self.compose(
+                    "up",
+                    "-d",
+                    "--wait",
+                    "--wait-timeout",
+                    "180",
+                    "--force-recreate",
+                    *(["--pull", "never"] if offline else []),
+                    *APP,
+                )
+            else:
+                self.install(domain, proxy, offline)
+        except BaseException:
+            if backup:
+                raise ValueError(
+                    "Aktualizace selhala. Data mohou mít nové schéma; "
+                    f"obnov zálohu příkazem bod --root {shlex.quote(str(self.root))} "
+                    f"restore {shlex.quote(str(backup))}."
+                ) from None
+            raise
+        print(
+            "Instalované moduly: "
+            + (
+                ", ".join(json.loads((runtime / "modules.json").read_text())["modules"])
+                or "samotné jádro"
             )
-        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            command = (
-                ["bod"]
-                if __package__ or getattr(sys, "frozen", False)
-                else [sys.executable, str(Path(__file__).resolve())]
-            )
-            recovery = shlex.join(
-                [*command, "--root", str(self.root), "restore", str(folder)]
-            )
-            raise ValueError(
-                f"Aktualizace selhala. Nové obrazy mohou zůstat zvolené; záloha: {folder}. "
-                f"Pro obnovu spusť: {recovery}"
-            ) from None
-        print(f"Aktualizace dokončena. Předchozí stav: {folder}")
+        )
 
 
 def main(argv=None, *, default_root=None):
@@ -688,189 +618,178 @@ def main(argv=None, *, default_root=None):
             os.environ["LD_LIBRARY_PATH"] = original
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--root",
-        type=Path,
-        default=default_root or Path(__file__).resolve().parent,
-        help="Trvalý adresář instalace, konfigurace a záloh",
+        "--root", type=Path, default=default_root or Path(__file__).parent
     )
     parser.add_argument("--version", action="version", version=f"bod {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
-    installer = commands.add_parser("install")
-    installer.add_argument("--domain")
-    installer.add_argument(
-        "--modules", help="school,rooms,timetable,classbook; all nebo none"
-    )
-    https = installer.add_mutually_exclusive_group()
-    https.add_argument(
-        "--proxy", action="store_true", default=None, help="HTTPS ukončuje školní proxy"
-    )
-    https.add_argument(
-        "--direct",
-        action="store_false",
-        dest="proxy",
-        help="Automatické HTTPS přes Caddy",
-    )
-    installer.add_argument(
-        "--yes", action="store_true", help="Přeskočit potvrzení instalačního souhrnu"
-    )
-    installer.add_argument("--offline", action="store_true")
-    installer.add_argument(
-        "--bundle", type=Path, help="Adresář rozbaleného offline vydání"
-    )
-    commands.add_parser("doctor", help="Ověření Dockeru, Compose a volného místa")
-    module_commands = commands.add_parser(
-        "modules", help="Dostupné moduly a jejich doinstalování"
-    )
-    module_actions = module_commands.add_subparsers(dest="module_action", required=True)
-    module_actions.add_parser("list")
-    add_module = module_actions.add_parser("add")
-    add_module.add_argument(
-        "names", nargs="+", help="Například timetable nebo classbook"
-    )
-    add_module.add_argument(
-        "--bundle", type=Path, help="Nové offline vydání pro cílovou sestavu"
-    )
-    add_module.add_argument("--offline", action="store_true")
+    for name in ("install", "update"):
+        command = commands.add_parser(name)
+        command.add_argument("--modules", help="Čárkou oddělené moduly, all nebo none")
+        command.add_argument("--bundle", type=Path, help="Offline vydání s OCI balíčky")
+        command.add_argument(
+            "--release", type=Path, help="release.json; výchozí je vydání instalátoru"
+        )
+        if name == "install":
+            command.add_argument("--domain")
+            https = command.add_mutually_exclusive_group()
+            https.add_argument("--proxy", action="store_true", default=None)
+            https.add_argument("--direct", action="store_false", dest="proxy")
+            command.add_argument("--yes", action="store_true")
+        else:
+            command.add_argument(
+                "--use-installed-release", action="store_true", help=argparse.SUPPRESS
+            )
+    commands.add_parser("doctor")
     commands.add_parser("status")
-    logs = commands.add_parser("logs", help="Poslední provozní zprávy vybrané služby")
-    logs.add_argument("service", choices=("api", "web", "caddy", "db", "redis"))
-    logs.add_argument("--tail", type=int, default=100, metavar="1–1000")
+    logs = commands.add_parser("logs")
+    logs.add_argument("service", choices=("api", "caddy", "db", "redis"))
+    logs.add_argument("--tail", type=int, default=100)
     commands.add_parser("backup").add_argument("destination", type=Path)
-    commands.add_parser(
-        "verify", help="Ověření souborů zálohy bez Dockeru"
-    ).add_argument("source", type=Path)
-    updater = commands.add_parser("update")
-    updater.add_argument("--modules", help="Zachovat současné moduly nebo přidat další")
-    updater.add_argument(
-        "images",
-        type=Path,
-        nargs="?",
-        help="Volitelný offline balíček; jinak nejnovější stabilní vydání",
+    commands.add_parser("verify").add_argument("source", type=Path)
+    restore = commands.add_parser("restore")
+    restore.add_argument("source", type=Path)
+    restore.add_argument("--yes", action="store_true")
+    modules = commands.add_parser("modules").add_subparsers(
+        dest="module_action", required=True
     )
-    updater.add_argument("--offline", action="store_true")
-    updater.add_argument(
-        "--use-installed-release", action="store_true", help=argparse.SUPPRESS
+    modules.add_parser("list")
+    add = modules.add_parser("add")
+    add.add_argument("names", nargs="+")
+    add.add_argument("--bundle", type=Path)
+    export = commands.add_parser(
+        "export", help="Připravit offline vydání na připojeném stroji s Dockerem"
     )
-    restorer = commands.add_parser("restore")
-    restorer.add_argument("source", type=Path)
-    restorer.add_argument("--yes", action="store_true")
+    export.add_argument("destination", type=Path)
+    export.add_argument("--modules", default="all")
+    export.add_argument("--release", type=Path)
     args = parser.parse_args(argv)
     school = School(args.root)
     try:
-        if args.command == "modules":
-            current = read_env(school.config) if school.config.exists() else {}
-            _, previous = module_selection(
-                current.get("BOD_MODULES", "all") if current else "none"
-            )
-            if args.module_action == "list":
-                for name, definition in module_manifest()["modules"].items():
-                    status = "nainstalováno" if name in previous else "k dispozici"
-                    requires = ", ".join(definition["requires"]) or "pouze jádro"
-                    print(
-                        f"{name}: {definition['title']} — {status}; vyžaduje {requires}"
-                    )
-                return 0
-            args.command = "update"
-            args.modules = ",".join([*previous, *args.names])
-            args.images = args.bundle
-            args.use_installed_release = False
         if (
-            args.command not in {"install", "doctor", "verify"}
-            and not school.config.is_file()
+            school.images.exists()
+            and "BOD_RUNTIME" not in read_env(school.images)
+            and args.command not in {"doctor", "verify", "status", "logs"}
         ):
             raise ValueError(
-                "V tomto adresáři není instalace bod. Ověř --root, nebo spusť install."
+                "Tato instalace používá původní distribuční kontrakt. "
+                "Nejprve uchovej její zálohu; automatický převod "
+                "není podporovaný."
             )
+        if (
+            args.command == "update"
+            and getattr(sys, "frozen", False)
+            and not args.bundle
+            and not args.release
+            and not args.use_installed_release
+        ):
+            if not school.config.is_file():
+                raise ValueError("Nejprve spusť bod install.")
+            result = refresh(school.root, args.modules)
+            if result is not None:
+                return result
         if args.command == "doctor":
             doctor(school.root)
-            if school.config.exists():
-                school.compose("config", "--quiet", capture_output=True)
-                print("Konfigurace instalace je v pořádku.")
-        elif args.command == "status":
-            school.compose("ps")
-        elif args.command == "logs":
-            if not 1 <= args.tail <= 1000:
-                raise ValueError("Počet řádků musí být mezi 1 a 1000.")
-            school.compose("logs", "--tail", str(args.tail), args.service)
-        elif args.command == "verify":
-            school.validate_backup(args.source)
-            print(
-                "Záloha je kompletní a kontrolní součty souhlasí."
-                if (args.source / ".complete").stat().st_size
-                else "Záloha staršího formátu je čitelná; neobsahuje kontrolní součty."
+            return 0
+        if args.command in {"install", "update", "modules", "export"}:
+            bundle = getattr(args, "bundle", None)
+            path = getattr(args, "release", None) or (
+                bundle / "release.json"
+                if bundle
+                else Path(__file__).with_name("release.json")
             )
-        else:
-            if args.command == "update" and args.images is None:
-                if (
-                    getattr(sys, "frozen", False)
-                    and not args.offline
-                    and not args.use_installed_release
-                ):
-                    result = refresh(school.root, args.modules)
-                    if result is not None:
-                        return result
-                args.images = Path(__file__).resolve().parent / "images.env"
+            adding = args.command == "modules" and args.module_action == "add"
+            if (
+                args.command == "modules"
+                and not bundle
+                and (school.root / "release.json").exists()
+            ):
+                path = school.root / "release.json"
+            release = Release(path)
+            existing = school.root / "release.json"
+            current_runtime = (
+                read_env(school.images).get("BOD_RUNTIME")
+                if school.images.exists()
+                else None
+            )
+            previous = (
+                list(
+                    json.loads((Path(current_runtime) / "modules.json").read_text())[
+                        "modules"
+                    ]
+                )
+                if current_runtime
+                else []
+            )
+            if args.command == "modules" and args.module_action == "list":
+                for name, definition in release.modules.items():
+                    print(
+                        f"{name}: {definition['title']} — "
+                        f"{'nainstalováno' if name in previous else 'k dispozici'}"
+                    )
+                return 0
+            value = (
+                ",".join([*previous, *args.names])
+                if adding
+                else getattr(args, "modules", None)
+            )
+            if args.command == "install" and value is None and sys.stdin.isatty():
+                value = choose_modules(release)
+            names = release.selection(
+                value
+                if value is not None
+                else (",".join(previous) or "none")
+                if existing.exists()
+                else "all"
+            )
+            if args.command == "export":
+                release.export(args.destination, names, school.root / "cache/oras")
+                print(f"Offline vydání: {args.destination}")
+                return 0
+            updating = args.command == "update" or adding
+            if updating and not school.config.is_file():
+                raise ValueError("Nejprve spusť bod install.")
+            if not set(previous).issubset(names):
+                raise ValueError("Instalované moduly nelze touto operací odebrat.")
             if args.command == "install":
-                bundle = (args.bundle or Path(__file__).resolve().parent).resolve()
                 if (school.root / ".initialized").exists():
-                    raise ValueError(
-                        "Instalace už existuje. Pro aktualizaci nebo přidání modulu použij update."
-                    )
-                profile, module_ids = selected_release(school, args, bundle)
-                refs = release_images(bundle, profile, module_ids)
+                    raise ValueError("Instalace už existuje; použij update.")
                 installation_options(school, args)
-                doctor(school.root)
-                school.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            doctor(school.root)
+            prepare(school.root, Path(__file__).parent)
             with school.lock():
-                if args.command == "install":
-                    prepare(school.root, bundle)
-                    write_env(school.images, refs)
-                    school.install(
-                        args.domain,
-                        args.proxy,
-                        args.offline,
-                        archive=bundle / "images.tar" if args.bundle else None,
-                        module_ids=module_ids,
-                    )
-                elif args.command == "backup":
-                    school.backup(args.destination)
-                elif args.command == "update":
-                    images = (
-                        args.images / "images.env"
-                        if args.images.is_dir()
-                        else args.images
-                    )
-                    if images.resolve() == school.images:
-                        raise ValueError(
-                            "Nové vydání předej jako jiný soubor nebo balíček."
-                        )
-                    profile, module_ids = selected_release(
-                        school, args, images.parent, updating=True
-                    )
-                    refs = release_images(images.parent, profile, module_ids, images)
-                    with tempfile.TemporaryDirectory(prefix="bod-update-") as temporary:
-                        candidate = Path(temporary)
-                        for path in runtime_files(images.parent):
-                            shutil.copyfile(path, candidate / path.name)
-                        write_env(candidate / "images.env", refs)
-                        if args.offline:
-                            # The large image archive stays in its original release directory.
-                            (candidate / "images.tar").symlink_to(
-                                images.parent / "images.tar"
-                            )
-                        school.update(
-                            candidate / "images.env",
-                            args.offline,
-                            module_ids=module_ids,
-                        )
-                elif args.command == "restore":
-                    if (
-                        not args.yes
-                        and input("Obnovit školní data? [ano/ne]: ").strip().lower()
-                        != "ano"
-                    ):
-                        raise ValueError("Obnova nebyla potvrzena.")
-                    school.restore(args.source)
+                runtime = release.prepare(school.root, names, offline=bundle)
+                school.activate(
+                    release,
+                    runtime,
+                    offline=bool(bundle),
+                    updating=updating,
+                    domain=getattr(args, "domain", None),
+                    proxy=getattr(args, "proxy", None),
+                )
+            return 0
+        if args.command == "verify":
+            school.validate_backup(args.source)
+            print("Záloha je kompletní a kontrolní součty souhlasí.")
+            return 0
+        if not school.config.is_file():
+            raise ValueError("V tomto adresáři není instalace bod; ověř --root.")
+        with school.lock():
+            if args.command == "status":
+                school.compose("ps")
+            elif args.command == "logs":
+                if not 1 <= args.tail <= 1000:
+                    raise ValueError("Počet řádků musí být mezi 1 a 1000.")
+                school.compose("logs", "--tail", str(args.tail), args.service)
+            elif args.command == "backup":
+                school.backup(args.destination)
+            elif args.command == "restore":
+                if (
+                    not args.yes
+                    and input("Obnovit školní data? [ano/ne]: ").strip().lower()
+                    != "ano"
+                ):
+                    raise ValueError("Obnova nebyla potvrzena.")
+                school.restore(args.source)
         return 0
     except KeyboardInterrupt:
         print(
@@ -879,7 +798,8 @@ def main(argv=None, *, default_root=None):
         return 130
     except EOFError:
         print(
-            "Chybí interaktivní odpověď. Použij --domain, --direct nebo --proxy a --yes.",
+            "Chybí interaktivní odpověď. Použij --domain, "
+            "--direct nebo --proxy a --yes.",
             file=sys.stderr,
         )
         return 1
@@ -931,9 +851,11 @@ def refresh(root, modules):
     descriptor, temporary = tempfile.mkstemp(prefix=".bod-", dir=target.parent)
     candidate = Path(temporary)
     try:
-        with os.fdopen(descriptor, "wb") as output:
-            with urllib.request.urlopen(url, timeout=60) as response:
-                shutil.copyfileobj(response, output)
+        with (
+            os.fdopen(descriptor, "wb") as output,
+            urllib.request.urlopen(url, timeout=60) as response,
+        ):
+            shutil.copyfileobj(response, output)
         if checksum(candidate) != expected:
             raise ValueError("Kontrolní součet nového správce nesouhlasí.")
         candidate.chmod(0o755)
@@ -967,4 +889,4 @@ def cli():
 
 
 if __name__ == "__main__":
-    raise SystemExit(cli() if getattr(sys, "frozen", False) else main())
+    raise SystemExit(cli())

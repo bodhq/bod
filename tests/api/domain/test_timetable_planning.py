@@ -3,12 +3,11 @@
 from uuid import UUID, uuid4
 
 import pytest
+from bod_core.audit.models import AuditEvent
+from server.compat.domain.planning_migration import migrate_planning
+from server.compat.migrations import migrate
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
-
-from server.core.audit.models import AuditEvent
-from server.core.domain.planning_migration import migrate_planning
-from server.core.legacy_migrations import migrate
 
 from .test_er_workflows import post, publish, setup_plan
 from .test_timetable_audit import parallel_plan
@@ -580,7 +579,8 @@ def test_planning_migration_preserves_data_and_is_repeatable(
         )
         connection.execute(
             text(
-                "DELETE FROM schema_migrations WHERE version = '20261203_11_timetable_planning'"
+                "DELETE FROM schema_migrations "
+                "WHERE version = '20261203_11_timetable_planning'"
             )
         )
     migrate(engine)

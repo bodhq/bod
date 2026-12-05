@@ -1,17 +1,18 @@
+import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
-import type { User } from "@/core/auth/api";
 
+import { AccountsPanel } from "@core/access/components/AccountsPanel";
+import { useAccessManagement } from "@core/access/hooks/useAccessManagement";
+import { apiClient } from "@core/api/client";
+import { useAuthStore } from "@core/auth/store";
+import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { AccountsPanel } from "@/core/access/components/AccountsPanel";
-import { useAccessManagement } from "@/core/access/hooks/useAccessManagement";
-import { apiClient } from "@/core/api/client";
-import { useAuthStore } from "@/core/auth/store";
-import { ConfirmProvider } from "@/core/ui/overlays/ConfirmProvider";
+import { render } from "../render";
 
-vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 function Accounts() {
   return <AccountsPanel model={useAccessManagement()} />;

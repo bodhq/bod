@@ -1,14 +1,12 @@
-import type { ResourceDefinition } from "@/core/records/types";
-import type { BreadcrumbItem } from "@/core/shell/navigation";
-
-import { modules } from "./catalog";
+import type { BreadcrumbItem, ModuleDefinition, ResourceDefinition } from "@bod/core";
 
 export function workspaceBreadcrumbs(
   pathname: string,
   params: URLSearchParams,
   resources: ResourceDefinition[],
   can: (permission: string) => boolean,
-  role?: string | null,
+  role: string | null | undefined,
+  modules: ModuleDefinition[],
 ): BreadcrumbItem[] {
   const module = modules.find(
     (item) => pathname === item.navigation.href || pathname.startsWith(`${item.navigation.href}/`),

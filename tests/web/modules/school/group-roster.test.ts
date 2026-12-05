@@ -1,13 +1,12 @@
-import type { GroupContext } from "@/modules/school/groups/membership";
-
-import { expect, it } from "vitest";
+import type { GroupContext } from "@modules/school/groups/membership";
 
 import {
   alphabeticalGroupCounts,
   buildStudentRoster,
   filterStudentRoster,
   type StudentRosterFilters,
-} from "@/modules/school/groups/groupRoster";
+} from "@modules/school/groups/groupRoster";
+import { expect, it } from "vitest";
 
 const context: GroupContext = {
   from: "2026-09-01",

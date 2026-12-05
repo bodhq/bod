@@ -7,9 +7,9 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "pnpm gen:api && turbo run build",
-    "lint": "turbo run lint",
+    "dev": "pnpm --filter \"./modules/*/web\" build && turbo run dev //#modules:dev",
+    "build": "pnpm gen:api && pnpm --filter @bod/web build && pnpm --filter \"./modules/*/web\" build",
+    "lint": "pnpm exec biome check --error-on-warnings apps/web packages/core-web modules tests/web && pnpm --filter @bod/api lint",
     "format": "biome format --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
@@ -21,7 +21,8 @@
     "gen:api": "pnpm api:openapi && pnpm gen:client",
     "web:dev": "pnpm --filter @bod/web dev",
     "gen:client": "openapi-ts --file packages/api-client/openapi-ts.config.ts",
-    "deploy:check": "uv run ruff check deploy tests/deploy scripts/modules.py packages/modules && uv run ruff format --check deploy tests/deploy scripts/modules.py packages/modules && uv run python -m unittest discover -s tests/deploy -v"
+    "deploy:check": "uv run --all-packages ruff check deploy scripts/packages.py packages/module-kit && uv run --all-packages ruff format --check deploy scripts/packages.py packages/module-kit && bash -n scripts/ci && sh -n deploy/install.sh",
+    "modules:dev": "python3 scripts/serve-modules.py"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",

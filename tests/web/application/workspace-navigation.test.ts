@@ -1,13 +1,13 @@
+import { workspaceBreadcrumbs } from "@application/navigation";
+import { pageBreadcrumbs } from "@core/shell/navigation";
+import { classbookViews } from "@modules/classbook/navigation";
 import { describe, expect, it } from "vitest";
 
-import { resources } from "@/application/catalog";
-import { workspaceBreadcrumbs } from "@/application/navigation";
-import { pageBreadcrumbs } from "@/core/shell/navigation";
-import { classbookViews } from "@/modules/classbook/navigation";
+import { modules, resources } from "../fixtures/catalog";
 
 const all = () => true;
 const trail = (path: string, query: string, can = all, role = "admin") =>
-  workspaceBreadcrumbs(path, new URLSearchParams(query), resources, can, role);
+  workspaceBreadcrumbs(path, new URLSearchParams(query), resources, can, role, modules);
 
 describe("workspace navigation", () => {
   it("keeps the full settings hierarchy with usable parent links", () => {

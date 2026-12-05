@@ -1,10 +1,9 @@
 """Optional school catalogs and persisted building layouts through the public API."""
 
 import pytest
+from server.compat.domain.school_layout_migration import migrate_school_layout
+from server.compat.migrations import migrate
 from sqlalchemy import text
-
-from server.core.domain.school_layout_migration import migrate_school_layout
-from server.core.legacy_migrations import migrate
 
 from .test_er_workflows import post, publish, setup_plan
 
@@ -364,10 +363,12 @@ def test_upgrade_preserves_existing_school_and_room_data(api, engine):
             "ALTER TABLE specializations DROP COLUMN study_field_id",
             "ALTER TABLE class_enrollments DROP COLUMN study_field_id",
             "DROP TABLE study_fields",
-            "ALTER TABLE rooms DROP COLUMN floor_id, DROP COLUMN x, DROP COLUMN y, DROP COLUMN width, DROP COLUMN height",
+            "ALTER TABLE rooms DROP COLUMN floor_id, DROP COLUMN x, "
+            "DROP COLUMN y, DROP COLUMN width, DROP COLUMN height",
             "DROP TABLE building_floors",
             "DROP TABLE buildings",
-            "ALTER TABLE timetable_versions ALTER COLUMN distance_model_id SET NOT NULL",
+            "ALTER TABLE timetable_versions "
+            "ALTER COLUMN distance_model_id SET NOT NULL",
             "DELETE FROM schema_migrations WHERE version='20261120_10_school_layout'",
         ):
             connection.execute(text(statement))

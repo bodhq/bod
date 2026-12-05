@@ -11,6 +11,12 @@ resolution-markers = [
 members = [
     "api",
     "bod",
+    "bod-classbook",
+    "bod-core",
+    "bod-module-kit",
+    "bod-rooms",
+    "bod-school",
+    "bod-timetable",
 ]
 
 [[package]]
@@ -49,16 +55,7 @@ name = "api"
 version = "0.1.0"
 source = { editable = "apps/api" }
 dependencies = [
-    { name = "fastapi" },
-    { name = "pillow" },
-    { name = "psycopg", extra = ["binary"] },
-    { name = "pwdlib", extra = ["argon2"] },
-    { name = "pydantic", extra = ["email"] },
-    { name = "pydantic-settings" },
-    { name = "redis" },
-    { name = "sqlalchemy" },
-    { name = "sqlmodel" },
-    { name = "uvicorn" },
+    { name = "bod-core" },
 ]
 
 [package.dev-dependencies]
@@ -74,18 +71,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "fastapi", specifier = ">=0.138.0" },
-    { name = "pillow", specifier = ">=12.0.0" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.4" },
-    { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3.0" },
-    { name = "pydantic", extras = ["email"], specifier = ">=2.13.4" },
-    { name = "pydantic-settings", specifier = ">=2.14.2" },
-    { name = "redis", specifier = ">=5.0.0" },
-    { name = "sqlalchemy", specifier = ">=2.0.51" },
-    { name = "sqlmodel", specifier = ">=0.0.38" },
-    { name = "uvicorn", specifier = ">=0.49.0" },
-]
+requires-dist = [{ name = "bod-core", editable = "packages/core-api" }]
 
 [package.metadata.requires-dev]
 dev = [
@@ -216,6 +202,106 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "api", editable = "apps/api" }]
+
+[[package]]
+name = "bod-classbook"
+version = "0.1.1"
+source = { editable = "modules/classbook/api" }
+dependencies = [
+    { name = "bod-core" },
+    { name = "bod-rooms" },
+    { name = "bod-school" },
+    { name = "bod-timetable" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bod-core", editable = "packages/core-api" },
+    { name = "bod-rooms", editable = "modules/rooms/api" },
+    { name = "bod-school", editable = "modules/school/api" },
+    { name = "bod-timetable", editable = "modules/timetable/api" },
+]
+
+[[package]]
+name = "bod-core"
+version = "0.1.1"
+source = { editable = "packages/core-api" }
+dependencies = [
+    { name = "bod-module-kit" },
+    { name = "fastapi" },
+    { name = "pillow" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pwdlib", extra = ["argon2"] },
+    { name = "pydantic", extra = ["email"] },
+    { name = "pydantic-settings" },
+    { name = "redis" },
+    { name = "sqlalchemy" },
+    { name = "sqlmodel" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bod-module-kit", editable = "packages/module-kit" },
+    { name = "fastapi", specifier = ">=0.138.0" },
+    { name = "pillow", specifier = ">=12.0.0" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.4" },
+    { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3.0" },
+    { name = "pydantic", extras = ["email"], specifier = ">=2.13.4" },
+    { name = "pydantic-settings", specifier = ">=2.14.2" },
+    { name = "redis", specifier = ">=5.0.0" },
+    { name = "sqlalchemy", specifier = ">=2.0.51" },
+    { name = "sqlmodel", specifier = ">=0.0.38" },
+    { name = "uvicorn", specifier = ">=0.49.0" },
+]
+
+[[package]]
+name = "bod-module-kit"
+version = "0.1.0"
+source = { editable = "packages/module-kit" }
+
+[[package]]
+name = "bod-rooms"
+version = "0.1.1"
+source = { editable = "modules/rooms/api" }
+dependencies = [
+    { name = "bod-core" },
+    { name = "bod-school" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bod-core", editable = "packages/core-api" },
+    { name = "bod-school", editable = "modules/school/api" },
+]
+
+[[package]]
+name = "bod-school"
+version = "0.1.1"
+source = { editable = "modules/school/api" }
+dependencies = [
+    { name = "bod-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "bod-core", editable = "packages/core-api" }]
+
+[[package]]
+name = "bod-timetable"
+version = "0.1.1"
+source = { editable = "modules/timetable/api" }
+dependencies = [
+    { name = "bod-core" },
+    { name = "bod-rooms" },
+    { name = "bod-school" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bod-core", editable = "packages/core-api" },
+    { name = "bod-rooms", editable = "modules/rooms/api" },
+    { name = "bod-school", editable = "modules/school/api" },
+]
 
 [[package]]
 name = "certifi"

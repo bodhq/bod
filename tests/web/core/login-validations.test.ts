@@ -1,6 +1,5 @@
+import { loginSchema } from "@core/auth/validations";
 import { describe, expect, it } from "vitest";
-
-import { loginSchema } from "@/core/auth/validations";
 
 describe("loginSchema", () => {
   it("normalizes usernames the same way as the API", () => {

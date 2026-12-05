@@ -2,13 +2,13 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from server.core.access.models import RolePermission, UserRole
-from server.core.access.repository import AccessRepository
-from server.core.access.services import AccessService
-from server.core.auth.models import AuthSession
-from server.core.legacy_migrations import migrate
-from server.core.security import get_password_hash, verify_password
-from server.core.users.models import User
+from bod_core.access.models import RolePermission, UserRole
+from bod_core.access.repository import AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.auth.models import AuthSession
+from bod_core.security import get_password_hash, verify_password
+from bod_core.users.models import User
+from server.compat.migrations import migrate
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
@@ -149,10 +149,11 @@ def test_restarting_does_not_restore_removed_role_permissions(db_engine):
 def test_audit_actor_delete_migration_preserves_history_and_allows_account_deletion(
     admin, db_engine
 ):
-    from .conftest import HEADERS
+    from bod_core.audit.models import AuditEvent
     from fastapi.testclient import TestClient
-    from server.core.audit.models import AuditEvent
     from server.main import app
+
+    from .conftest import HEADERS
     from .test_access import complete_password, issue, sign_in
 
     issued = issue(admin)

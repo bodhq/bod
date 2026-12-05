@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { FormActions } from "@core/ui/forms/FormActions";
+import { StepProgress } from "@core/ui/navigation/StepProgress";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { FormActions } from "@/core/ui/forms/FormActions";
-import { StepProgress } from "@/core/ui/navigation/StepProgress";
+import { render } from "../render";
 
 it("does not mark freely visited steps complete and keeps navigation keyboard accessible", () => {
   const change = vi.fn();

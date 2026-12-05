@@ -1,26 +1,29 @@
-# Caddyfile pro automatické HTTPS a Reverse Proxy
-# Lokálně běží na localhost, v produkci použije reálnou doménu a vygeneruje Let's Encrypt certifikát.
-
 {
     default_sni {$CADDY_DEFAULT_SNI}
 }
 
 {$SITE_ADDRESS:localhost} {
-    # Health check endpoint (přístupný externě pro monitoring)
+    encode zstd gzip
     handle /health {
         reverse_proxy api:8000
     }
-
-    # Routování veškerého API provozu na backend
     handle /api/* {
         reverse_proxy api:8000
     }
-
-    # Routování všeho ostatního na Next.js frontend
-    handle {
-        reverse_proxy web:3000
+    handle /modules/* {
+        root * /srv
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
     }
-
-    # Komprese dat pro rychlejší načítání
-    encode zstd gzip
+    handle /assets/* {
+        root * /srv/core
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
+    }
+    handle {
+        header Cache-Control "no-store"
+        root * /srv/core
+        try_files {path} /index.html
+        file_server
+    }
 }

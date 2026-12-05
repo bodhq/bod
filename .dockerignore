@@ -32,3 +32,8 @@ deploy/.initialized
 deploy/.lock
 deploy/.first-admin.txt
 deploy/images.tar
+
+# The manager embeds the release lock; other build products stay outside context.
+!dist/
+dist/*
+!dist/release.json

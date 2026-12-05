@@ -42,7 +42,7 @@ propojuje logo, produkt a komunikační materiály.
 | Link | `#496600` | Čitelný akcent na světlém pozadí |
 
 Produktové neutrály, stavové role a uživatelské akcenty jsou definované v
-[`tokens.css`](../apps/web/src/core/ui/styles/tokens.css). Výběr akcentu uživatele
+[`tokens.css`](../packages/core-web/src/ui/styles/tokens.css). Výběr akcentu uživatele
 mění aktivní prvky aplikace, ne veřejnou značku. Nepoužívej základní lime jako
 text na světlém pozadí; pro textový odkaz a fokus použij kontrastní token.
 
@@ -54,7 +54,7 @@ velikosti textu musí zůstat funkční. Logo zachovává poměr stran původní
 
 ## Tokeny
 
-[`tokens.css`](../apps/web/src/core/ui/styles/tokens.css) je autoritativní
+[`tokens.css`](../packages/core-web/src/ui/styles/tokens.css) je autoritativní
 zdroj hodnot pro barvy, typografii, mezery, hustotu, geometrii, rozložení a
 pohyb. Komponenty používají sémantické aliasy jako `--theme-surface-100`,
 `--color-text-primary`, `--color-border`, `--radius-panel` a `--section-gap`.

@@ -2,12 +2,12 @@
   "name": "@bod/api",
   "private": true,
   "scripts": {
-    "dev": "uv run python -m uvicorn server.main:app --reload --host 0.0.0.0 --port 8000",
+    "dev": "BOD_PROJECT_ROOT=../.. uv run --all-packages python -m uvicorn server.main:app --reload --host 0.0.0.0 --port 8000",
     "build": "python3 -m compileall server",
-    "lint": "uv run ruff check server/ && uv run bandit -r server/ -c pyproject.toml",
-    "openapi": "uv run python -m server.openapi schema/openapi.json",
-    "typecheck": "uv run mypy server/",
+    "lint": "cd ../.. && uv run --all-packages ruff check apps/api/server packages/core-api packages/module-kit modules deploy scripts/packages.py && uv run --all-packages bandit -r apps/api/server packages/core-api modules -c apps/api/pyproject.toml",
+    "openapi": "DEBUG=false BOD_PROJECT_ROOT=../.. uv run --all-packages python -m server.openapi schema/openapi.json",
+    "typecheck": "cd ../.. && uv run --all-packages mypy --config-file apps/api/pyproject.toml apps/api/server packages/core-api/bod_core packages/module-kit/bod_module_kit modules/*/api/bod_*",
     "db:seed": "uv run python -m server.scripts.seed",
-    "test": "cd ../.. && uv run python -m pytest"
+    "test": "cd ../.. && uv run --all-packages python -m pytest"
   }
 }

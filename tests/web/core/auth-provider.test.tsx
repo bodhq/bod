@@ -1,21 +1,23 @@
-import type { User } from "@/core/auth/api";
+import type { User } from "@core/auth/api";
 
+import { getMe } from "@core/auth/api";
+import { AuthProvider } from "@core/auth/components/AuthProvider";
+import { useAuthStore } from "@core/auth/store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getMe } from "@/core/auth/api";
-import { AuthProvider } from "@/core/auth/components/AuthProvider";
-import { useAuthStore } from "@/core/auth/store";
+import { render } from "../render";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 const router = { replace };
-vi.mock("next/navigation", () => ({
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => router,
   usePathname: () => "/app",
 }));
-vi.mock("@/core/auth/api", () => ({ getMe: vi.fn() }));
+vi.mock("@core/auth/api", () => ({ getMe: vi.fn() }));
 
 let queryClient: QueryClient;
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -27,25 +29,25 @@ const user = { id: "student", username: "student", must_change_password: false }
 beforeEach(() => {
   vi.clearAllMocks();
   queryClient = new QueryClient();
-  useAuthStore.getState().setUser(null);
+  useAuthStore.getState().setUser(user);
 });
 afterEach(cleanup);
 
-describe("browser session renewal after SSR", () => {
-  it("calls me from the browser even when SSR already supplied a user", async () => {
+describe("browser session bootstrap and renewal", () => {
+  it("renews the session even when the browser already has a confirmed user", async () => {
     vi.mocked(getMe).mockResolvedValue(user);
-    render(<AuthProvider initialUser={user}>Protected content</AuthProvider>, { wrapper });
+    render(<AuthProvider>Protected content</AuthProvider>, { wrapper });
     await waitFor(() => expect(getMe).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) }));
     expect(useAuthStore.getState().user).toEqual(user);
   });
 
-  it("redirects if the cookie expired between SSR and hydration", async () => {
+  it("redirects if the previously confirmed cookie expired", async () => {
     vi.mocked(getMe).mockRejectedValue(
       Object.assign(new Error("expired"), {
         code: "AUTH_UNAUTHENTICATED",
       }),
     );
-    render(<AuthProvider initialUser={user}>Protected content</AuthProvider>, { wrapper });
+    render(<AuthProvider>Protected content</AuthProvider>, { wrapper });
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login?error=unauthorized"));
     expect(useAuthStore.getState().user).toBeNull();
   });
@@ -60,10 +62,10 @@ it("does not restore the user when renewal completes after logout", async () => 
       finish = resolve;
     }),
   );
-  render(<AuthProvider initialUser={user}>Protected content</AuthProvider>, { wrapper });
+  render(<AuthProvider>Protected content</AuthProvider>, { wrapper });
   await waitFor(() => expect(getMe).toHaveBeenCalled());
   await act(async () => {
-    useAuthStore.getState().setUser(null);
+    useAuthStore.getState().setSessionUser(null);
     finish(user);
   });
   expect(useAuthStore.getState().user).toBeNull();
@@ -78,7 +80,7 @@ it("does not let an old unauthorized response log out a new account", async () =
       fail = reject;
     }),
   );
-  render(<AuthProvider initialUser={user}>Protected content</AuthProvider>, { wrapper });
+  render(<AuthProvider>Protected content</AuthProvider>, { wrapper });
   const next = { ...user, id: "next-account" };
   await act(async () => {
     useAuthStore.getState().setUser(next);
@@ -102,7 +104,7 @@ it.each([
 ])("resets screen-local state when %s changes", async (change) => {
   vi.mocked(getMe).mockReturnValue(new Promise(() => {}));
   const screen = render(
-    <AuthProvider initialUser={user}>
+    <AuthProvider>
       <Draft />
     </AuthProvider>,
     { wrapper },
@@ -123,7 +125,7 @@ it.each([
 it("keeps the current draft when the same actor's profile refreshes", () => {
   vi.mocked(getMe).mockReturnValue(new Promise(() => {}));
   const screen = render(
-    <AuthProvider initialUser={user}>
+    <AuthProvider>
       <Draft />
     </AuthProvider>,
     { wrapper },

@@ -1,134 +1,85 @@
-# Instalace a provoz
+# Nasazení
 
-Od vydání **v0.1.1** jsou podporované architektury Linux **amd64 a arm64**. Správce vybírá sestavu
-pro glibc 2.28+ nebo musl (Alpine 3.22+). Patří sem například Debian, Ubuntu,
-RHEL/Rocky/AlmaLinux, Fedora, Arch, openSUSE a Alpine; konkrétní distribuce
-musí mít funkční Docker Engine s Compose pluginem. Potřebuješ přístup svého
-účtu k Dockeru a `curl` nebo `wget`. Python, uv, Node.js ani checkout
-repozitáře nejsou potřeba.
+Školní server potřebuje Linux amd64 nebo arm64, Docker Engine s Compose
+pluginem, přístup k internetu a `curl` nebo `wget`. Správce nepotřebuje Git,
+Python, Node ani sestavování aplikace. Podporované jsou glibc distribuce
+s glibc 2.28+ a Alpine/musl. Automatické HTTPS vyžaduje doménu směřující na
+server a přístupné porty 80/443.
 
-Doména školy musí mířit na server a porty 80/443 musí být volné.
+## Online instalace
 
-## Instalace ve dvou příkazech
+Z nového vydání stáhni instalátor a spusť průvodce:
 
 ```sh
-curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh -o install.sh
+sh install.sh
 ~/.local/bin/bod install
 ```
 
-Na Alpine nebo jiném systému s `wget` použij pro první příkaz:
+Průvodce nabídne agendy a zeptá se na doménu a způsob HTTPS. Enter vybere všechny
+agendy. Například samotné jádro: `bod install --modules none`; rozvrh včetně
+jeho závislostí: `bod install --modules timetable`.
+
+Pokud adresář `~/.local/bin` není v PATH, používej úplnou cestu k `bod`.
+Konfigurace a data správce jsou v `~/.local/share/bod`; vlastní umístění určuje
+`BOD_ROOT` nebo `bod --root /cesta`. První přihlášení vypíše instalační příkaz.
+Dočasné heslo správce se mění při prvním přihlášení.
+
+Za školní HTTPS proxy použij `--proxy`; proxy předává požadavky na
+`127.0.0.1:8080`. Předává celou cestu včetně `/api` a `/modules`.
 
 ```sh
-wget -qO- https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
-```
-
-První příkaz stáhne samostatný správce `bod`, ověří jeho kontrolní součet
-a uloží ho do `~/.local/bin`. Druhý nabídne sestavu modulů, zeptá se na doménu
-a HTTPS a spustí školu. Na konci vypíše adresu a dočasné heslo správce;
-při prvním přihlášení ho změň. Podporované verze a soubory najdeš v GitHub Releases.
-
-Dále píšeme `bod`; pokud `~/.local/bin` není v `PATH`, používej jeho plnou cestu.
-Za existující školní HTTPS proxy zvol možnost proxy; provoz pak předávej
-na `127.0.0.1:8080`. Jinak HTTPS zajistí Caddy. Databáze, Redis ani API nemají
-veřejné porty. Pro pilot počítej s 2 vCPU, 4 GiB RAM a 30 GB SSD plus místem
-na zálohy; kapacita celé školy tímto odhadem není ověřená.
-
-## Moduly
-
-Průvodce doplní povinné závislosti. Instalaci lze také zadat přímo:
-
-```sh
-bod install --domain bod.skola.cz --modules timetable --direct --yes
+bod doctor
+bod status
 bod modules list
 bod modules add classbook
-```
-
-| Výběr | Obsah kromě povinných účtů, přístupů a auditu |
-| --- | --- |
-| `none` | Pouze jádro |
-| `school` | Evidence školy |
-| `rooms` | Evidence školy a učebny |
-| `timetable` | Evidence školy, učebny a rozvrh |
-| `classbook` nebo `all` | Vše včetně třídnice |
-
-Neinstalované moduly nemají zdroje, routy ani nové tabulky. Přidání modulu
-aktualizuje kompatibilní dvojici obrazů API a webu a před změnou vytvoří zálohu.
-Rozvrh funguje bez třídnice; třídnice zatím rozvrh vyžaduje. Odebrání modulu
-se odmítne, aby aktualizace nesmazala školní data.
-
-## Aktualizace
-
-```sh
 bod update
+bod logs api --tail 100
 ```
 
-Správce zjistí nejnovější stabilní vydání a podle potřeby stáhne novou verzi
-sebe sama s kontrolním součtem. Nový správce provede zálohu a aktualizaci
-stejné sestavy modulů. Původní program nahradí až po úspěchu. Aktualizaci
-spouští správce školy; služby se samy bez příkazu neaktualizují.
+Přidání modulu používá katalog již instalovaného vydání a dopočítá závislosti.
+Online přenos zajišťuje ORAS; instalátor jej obsahuje. Balíčky jsou připnuté
+na SHA-256 a již stažené blob objekty se opětovně používají. Nový modul
+neznamená jiný kontejnerový obraz celé aplikace.
 
-Po selhání nevynucuj spuštění starého obrazu nad změněnou databází.
-Příkaz vypíše cestu k záloze a příkaz k obnově. Hlavní verze PostgreSQL se
-tímto postupem neaktualizuje.
-
-## Zálohy a obnova
+## Záloha a obnova
 
 ```sh
-bod backup /cesta/k/nove-zaloze
-bod verify /cesta/k/nove-zaloze
-bod restore /cesta/k/nove-zaloze
+bod backup /bezpecna/cesta/zaloha
+bod verify /bezpecna/cesta/zaloha
+bod restore /bezpecna/cesta/zaloha
 ```
 
-Cílový adresář zálohy musí být prázdný. Záloha obsahuje databázi, média,
-konfiguraci, původní obrazy a výběr modulů ve formě odkazů a provozních
-souborů; samotné obrazy Dockeru neobsahuje. Šifrovanou kopii záloh ukládej
-mimo server. Během zálohy se aplikační služby krátce zastaví.
+Záloha zahrnuje databázi, média, konfiguraci a přesný runtime včetně agend.
+Obsahuje citlivá školní data, proto ji ukládej s odpovídajícím přístupem mimo
+server. Obnova používá nový databázový projekt; původní volumes zachovává.
+Před každou aktualizací vzniká místní záloha automaticky. Po neúspěšné
+aktualizaci použij vypsaný příkaz obnovy; neměň ručně obrazy proti novému schématu.
 
-Obnova vytvoří nový Docker projekt a před přepnutím ověří jeho zdraví.
-Původní volumes ponechá zachované. Bez internetu nejdřív načti obrazy
-příslušného vydání z offline archivu.
+## Offline instalace
 
-## Stav a umístění dat
+Na připojeném Linux stroji stejné architektury s Dockerem a instalátorem:
 
 ```sh
-bod status
-bod logs api
-bod doctor
+bod export ./bod-offline --modules timetable
 ```
 
-Provozní soubory a automatické zálohy jsou v `~/.local/share/bod`.
-Tento adresář obsahuje hesla a musí zůstat soukromý. Data databáze a média
-jsou v Docker volumes; zkopírování samotné složky není záloha školy.
-Vlastní umístění nastav přes `BOD_ROOT` nebo `bod --root /srv/bod …`.
-Všechny příkazy spouštěj stejným účtem a nad stejným adresářem.
-`/health` kontroluje databázi i Redis; jejich výpadek vrací HTTP 503.
-
-## Offline provoz
-
-Offline archiv se připravuje na vyžádání: v GitHub Actions spusť workflow
-**CI** ručně, vyber `profile`, `architecture` a zapni `offline`. Výsledek je
-artefakt daného běhu; běžné vydání tyto velké archivy nevytváří.
-
-Z vydání přenes správce `bod-linux-amd64` nebo `bod-linux-arm64` a jeho `.sha256`.
-Pro Alpine použij variantu s příponou `-musl`. Přidej offline archiv cílové
-sestavy s jeho `.sha256` z ručního běhu nad stejným tagem. Archivy ověř pomocí
-`sha256sum -c <soubor.sha256>`, rozbal je a program ulož jako spustitelný `bod`.
-Potom použij:
+Přenes adresář, příslušný instalační binární soubor a jeho kontrolní součet
+na školní server. Ověř součet a spusť:
 
 ```sh
-bod install --bundle /cesta/k/deploy --offline --domain bod.skola.cz --proxy
-bod update /cesta/k/novemu/deploy --offline
-bod modules add timetable --bundle /cesta/k/novemu/deploy --offline
+./bod-linux-amd64 install --bundle ./bod-offline --proxy
 ```
 
-Archiv obsahuje celou cílovou sestavu včetně PostgreSQL, Redis a Caddy;
-nejde o velikost jednotlivého modulu. Při běžné online instalaci Docker
-sdílí stejné vrstvy mezi obrazy, při přidání modulu je znovu nestahuje.
+Na Alpine použij variantu `-musl`. Bez internetu HTTPS ukončuje školní proxy;
+automatické vydání veřejného certifikátu vyžaduje internet. Export obsahuje stejné OCI artefakty jako
+online instalace v jednom OCI layoutu a jednou exportované Docker runtime
+obrazy. Závislosti nemají samostatné kopie celého systému. Offline aktualizace
+používá `bod update --bundle /cesta/k/nove-verzi`.
 
-Nový offline správce se přenáší stejným způsobem; s `--offline` se jeho nová
-verze nestahuje. Vnitřní soubory archivu neupravuj. Archiv obsahuje i původní
-`bod.py` pro práci ze zdrojů s Pythonem 3.12+, který běžná instalace nepotřebuje.
-Bez internetu zajisti školní HTTPS proxy nebo interní certifikát; veřejný
-certifikát Caddy potřebuje přístup k certifikační autoritě.
+## Vydání s novou modularitou
 
-Sestavování a vydávání vlastní [CI](ci.md); CI se ke školnímu serveru nepřipojuje.
+Tento postup patří k vydání `v0.1.1` a novějším. Veřejné
+`v0.1.0` používá starší instalační kontrakt. Existující instalaci této verze
+nepřeváděj ručním kopírováním konfigurace; nejprve uchovej její úplnou zálohu.
+Přechodový průvodce není součástí tohoto refaktoru.

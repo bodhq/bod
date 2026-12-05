@@ -1,12 +1,14 @@
-"use client";
-
-import { ButtonLink } from "@/core/ui/actions/Button";
-import { Badge, BadgeGroup } from "@/core/ui/feedback/Badge";
-import { EmptyState } from "@/core/ui/feedback/EmptyState";
-import { ErrorState } from "@/core/ui/feedback/ErrorState";
-import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import { ExcuseRequestRow } from "@/modules/classbook/components/ExcuseRequestRow";
+import { ExcuseRequestRow } from "@bod/classbook";
+import {
+  Badge,
+  BadgeGroup,
+  ButtonLink,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Panel,
+  PanelHeader,
+} from "@bod/core";
 
 import { useExcuseTasks } from "../hooks/useExcuseTasks";
 

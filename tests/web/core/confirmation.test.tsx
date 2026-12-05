@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ConfirmProvider, useConfirm } from "@core/ui/overlays/ConfirmProvider";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ConfirmProvider, useConfirm } from "@/core/ui/overlays/ConfirmProvider";
+import { render } from "../render";
 
 beforeAll(() => {
   // jsdom does not implement the native dialog lifecycle; keyboard containment is

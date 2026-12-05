@@ -39,7 +39,7 @@ Podrobnosti jsou v [migracích API](../apps/api/README.md#migrace).
 Po dokončení startu API spusť v druhém terminálu:
 
 ```sh
-uv run python -m server.scripts.bootstrap_admin
+uv run --all-packages python -m server.scripts.bootstrap_admin
 ```
 
 Skript vypíše náhodné dočasné heslo. Při prvním přihlášení aplikace vyžádá
@@ -76,13 +76,22 @@ Po změně prostředí restartuj Python language server.
 
 SQLite slouží testům; provozní databází je PostgreSQL.
 
-## Lokální produkční ověření
+## Sestavení a instalovatelné agendy
 
 ```sh
-scripts/ci production
+pnpm build
+scripts/ci package school
 ```
 
-Příkaz sestaví obrazy a ověří HTTPS, statické soubory, přihlášení, SSR,
-zálohu a obnovu v dočasných Docker projektech. Potřebuje běžící Docker.
-Po běhu odstraní pouze vlastní testovací kontejnery a volumes.
-Produkční instalace používá [hotové obrazy](deployment.md).
+První příkaz sestaví host i agendy. Druhý připraví pouze balíček školy
+(wheel, frontend a manifest) do `dist/packages/school`. Nepublikuje jej.
+Obraz samotného API jádra sestaví `scripts/ci production`.
+
+Ve vývoji API načítá všechny workspace wheels (`uv run --all-packages`).
+Web načítá stejná MF rozhraní jako produkce; `pnpm dev` před spuštěním
+sestaví moduly a spustí jejich lokální statický server. Po úpravě frontendové
+agendy zopakuj `BOD_MODULE=school pnpm --filter @bod/web build`.
+
+Bez školních agend lze API spustit s `BOD_MODULES=none`. V produkci určuje
+skutečně nainstalované wheels a jejich verze `BOD_MODULES_FILE`; nejde o
+přepínač schovávající funkce plného obrazu.

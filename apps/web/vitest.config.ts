@@ -14,8 +14,14 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
-      "next/navigation": path.resolve(__dirname, "node_modules/next/navigation.js"),
+      "@core": path.resolve(__dirname, "../../packages/core-web/src"),
+      "@application": path.resolve(__dirname, "./src/application"),
+      ...Object.fromEntries(
+        ["school", "rooms", "timetable", "classbook"].map((name) => [
+          `@modules/${name}`,
+          path.resolve(__dirname, `../../modules/${name}/web`),
+        ]),
+      ),
       "@bod/api-client": path.resolve(__dirname, "../../packages/api-client/src"),
       react: path.resolve(__dirname, "node_modules/react"),
       "react-dom": path.resolve(__dirname, "node_modules/react-dom"),

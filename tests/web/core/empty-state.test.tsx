@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { EmptyState } from "@core/ui/feedback/EmptyState";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { EmptyState } from "@/core/ui/feedback/EmptyState";
+import { render } from "../render";
 
 afterEach(cleanup);
 it("keeps guidance and the recovery action available in an empty workspace", () => {

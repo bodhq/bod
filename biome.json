@@ -1,11 +1,8 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.3/schema.json",
-
   "files": {
     "includes": [
       "**",
-      "!**/.next",
-      "!**/next-env.d.ts",
       "!**/.turbo",
       "!**/.venv",
       "!**/node_modules",
@@ -14,12 +11,10 @@
       "!**/playwright-report",
       "!**/test-results",
       "!**/.local-notes",
-      "!apps/api/uv.lock",
       "!packages/api-client/src",
       "!apps/api/schema/openapi.json"
     ]
   },
-
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -27,7 +22,6 @@
     "lineWidth": 100,
     "lineEnding": "lf"
   },
-
   "linter": {
     "enabled": true,
     "rules": {
@@ -35,12 +29,13 @@
       "a11y": {
         "noLabelWithoutControl": {
           "level": "error",
-          "options": { "inputComponents": ["Checkbox"] }
+          "options": {
+            "inputComponents": ["Checkbox"]
+          }
         }
       }
     }
   },
-
   "assist": {
     "actions": {
       "source": {
@@ -52,29 +47,17 @@
               {
                 "type": true
               },
-
               ":BLANK_LINE:",
-
               [":NODE:", ":BUN:"],
-
               ":BLANK_LINE:",
-
               [":PACKAGE:", "!@/*", "!@repo/**", "!@/*/**"],
-
               ":BLANK_LINE:",
-
               [":ALIAS:"],
-
               ":BLANK_LINE:",
-
               [":PATH:", "!."],
-
               ":BLANK_LINE:",
-
               [":STYLE:"],
-
               ":BLANK_LINE:",
-
               {
                 "kind": "bare"
               }
@@ -84,7 +67,6 @@
       }
     }
   },
-
   "javascript": {
     "formatter": {
       "quoteStyle": "double",
@@ -93,7 +75,6 @@
       "semicolons": "always"
     }
   },
-
   "css": {
     "parser": {
       "tailwindDirectives": true

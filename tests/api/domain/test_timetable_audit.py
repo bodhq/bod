@@ -4,10 +4,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from bod_core.audit.models import AuditEvent
 from sqlalchemy import text
 from sqlmodel import Session, select
-
-from server.core.audit.models import AuditEvent
 
 from .test_er_workflows import post, publish, setup_plan
 
@@ -429,8 +428,8 @@ def test_parallel_block_rejects_resource_and_disjunction_errors(
 def test_generated_memberships_cannot_create_historical_student_collisions(
     api, teacher, student, clients, monkeypatch
 ):
-    from server.modules.school import domain_service
-    from server.modules.timetable import services
+    from bod_school import domain_service
+    from bod_timetable import services
 
     # The affected published version is entirely in the past.
     def now():

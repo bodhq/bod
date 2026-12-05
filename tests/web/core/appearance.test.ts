@@ -1,10 +1,9 @@
-import { beforeEach, expect, it } from "vitest";
-
 import {
   appearanceDefaults,
   normalizeAppearance,
   useAppearanceStore,
-} from "@/core/appearance/preferences";
+} from "@core/appearance/preferences";
+import { beforeEach, expect, it } from "vitest";
 
 beforeEach(() => {
   useAppearanceStore.getState().reset();

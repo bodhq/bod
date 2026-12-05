@@ -1,13 +1,13 @@
 from datetime import UTC, datetime, timedelta
 
+from bod_core.access.models import UserRole
+from bod_core.auth.models import AuthSession
+from bod_core.auth.repository import AuthSessionRepository
+from bod_core.auth.service import SessionCleanupService, utcnow
+from bod_core.config import settings
+from bod_core.security import get_password_hash, hash_session_token
+from bod_core.users.models import User
 from fastapi.testclient import TestClient
-from server.core.access.models import UserRole
-from server.core.auth.models import AuthSession
-from server.core.auth.repository import AuthSessionRepository
-from server.core.auth.service import SessionCleanupService, utcnow
-from server.core.config import settings
-from server.core.security import get_password_hash, hash_session_token
-from server.core.users.models import User
 from sqlmodel import Session, select
 
 
@@ -359,8 +359,9 @@ def test_sessions_list_and_revoke_only_own_session(client: TestClient, db: Sessi
 def test_own_sessions_are_available_before_and_after_password_change_without_role(
     admin,
 ):
-    from .conftest import HEADERS
     from server.main import app
+
+    from .conftest import HEADERS
     from .test_access import complete_password, issue, sign_in
 
     issued = issue(admin, roles=["student", "parent"])
@@ -448,7 +449,7 @@ def test_sessions_identify_current_session_with_identical_user_agents(client, db
 def test_ssr_preserves_expiry_until_browser_renews_database_and_cookie(
     client, db, monkeypatch
 ):
-    from server.core.auth.service import as_utc
+    from bod_core.auth.service import as_utc
 
     user = create_user(db)
     login(client, user.username, "TestovaciHeslo123")
@@ -457,7 +458,7 @@ def test_ssr_preserves_expiry_until_browser_renews_database_and_cookie(
     expires = now + timedelta(hours=1)
     session.expires_at = expires
     db.commit()
-    monkeypatch.setattr("server.core.auth.service.utcnow", lambda: now)
+    monkeypatch.setattr("bod_core.auth.service.utcnow", lambda: now)
 
     ssr = client.get("/api/v1/auth/me", headers={"X-Session-Refresh": "skip"})
     assert ssr.status_code == 200
@@ -474,7 +475,7 @@ def test_ssr_preserves_expiry_until_browser_renews_database_and_cookie(
 
 
 def test_activity_is_updated_without_refresh_and_throttled(client, db, monkeypatch):
-    from server.core.auth.service import as_utc
+    from bod_core.auth.service import as_utc
 
     user = create_user(db)
     login(client, user.username, "TestovaciHeslo123")
@@ -485,7 +486,7 @@ def test_activity_is_updated_without_refresh_and_throttled(client, db, monkeypat
     )
     expires = as_utc(session.expires_at)
     db.commit()
-    monkeypatch.setattr("server.core.auth.service.utcnow", lambda: now)
+    monkeypatch.setattr("bod_core.auth.service.utcnow", lambda: now)
     first = client.get("/api/v1/auth/me")
     assert first.status_code == 200
     assert "set-cookie" not in first.headers
@@ -493,7 +494,7 @@ def test_activity_is_updated_without_refresh_and_throttled(client, db, monkeypat
     assert as_utc(session.last_seen_at) == now
     assert as_utc(session.expires_at) == expires
     monkeypatch.setattr(
-        "server.core.auth.service.utcnow", lambda: now + timedelta(seconds=1)
+        "bod_core.auth.service.utcnow", lambda: now + timedelta(seconds=1)
     )
     assert client.get("/api/v1/auth/me").status_code == 200
     db.refresh(session)

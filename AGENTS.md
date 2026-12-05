@@ -12,7 +12,7 @@
   `application`. Neither core nor modules may import application.
 - Keep school-specific group workflows and school-year scope in `modules/school`;
   do not introduce a catch-all shared module.
-- Treat `apps/web/src/core/ui` as the only source for shared controls, surfaces,
+- Treat `packages/core-web/src/ui` as the only source for shared controls, surfaces,
   navigation, overlays, feedback, and layout primitives. Reuse those components;
   do not recreate their appearance in module CSS or one-off JSX classes.
 - Keep backend/API contracts out of UI primitives. Keep module-specific visual

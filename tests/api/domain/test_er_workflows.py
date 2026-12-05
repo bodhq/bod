@@ -2,10 +2,9 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
+from bod_timetable.cycles import cycle_type
+from server.compat.migrations import migrate
 from sqlalchemy import inspect, text
-
-from server.core.legacy_migrations import migrate
-from server.modules.timetable.cycles import cycle_type
 
 
 def post(api, path, payload):

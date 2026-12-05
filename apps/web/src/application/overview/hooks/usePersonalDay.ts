@@ -1,16 +1,16 @@
-"use client";
+import { classbookQueries, getAttendanceView } from "@bod/classbook";
+import {
+  addDays,
+  schoolDay,
+  useAuthUser,
+  usePermissions,
+  useQueryValue,
+  useSchoolDay,
+  workspaceKey,
+} from "@bod/core";
+import { useChildren } from "@bod/school";
+import { timetableQueries } from "@bod/timetable";
 import { useQuery } from "@tanstack/react-query";
-
-import { useAuthUser } from "@/core/auth/store";
-import { useQueryValue } from "@/core/hooks/useQueryValue";
-import { workspaceKey } from "@/core/records/api";
-import { usePermissions } from "@/core/records/hooks";
-import { addDays, schoolDay } from "@/core/time/school";
-import { useSchoolDay } from "@/core/time/useSchoolClock";
-import { getAttendanceView } from "@/modules/classbook/attendance-api";
-import { classbookQueries } from "@/modules/classbook/queries";
-import { useChildren } from "@/modules/school/hooks/useChildren";
-import { timetableQueries } from "@/modules/timetable/queries";
 
 import { chronologicalSchedule, teachingDay, teachingDayTitle } from "../day";
 

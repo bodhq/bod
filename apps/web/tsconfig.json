@@ -6,22 +6,18 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
     "paths": {
       "@/*": ["./src/*"]
     }
   },
   "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    "**/*.mts"
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "../../packages/core-web/src/**/*.ts",
+    "../../packages/core-web/src/**/*.tsx",
+    "../../modules/*/web/**/*.ts",
+    "../../modules/*/web/**/*.tsx"
   ],
   "exclude": ["node_modules"]
 }

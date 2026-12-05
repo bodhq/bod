@@ -1,72 +1,41 @@
 # CI a vydávání
 
-GitHub ověřuje pull requesty a vydává tagy. Po sloučení neopakuje stejnou
-aplikační kontrolu na `main` a `develop`. GitLab je mirror a sestavuje PDF.
-Vstupní příkazy vlastní [`scripts/ci`](../scripts/ci).
+GitHub zajišťuje kontroly a vydání, GitLab je školní mirror a sestavuje PDF.
+Příkazy sdílí `scripts/ci`, Python/JavaScript závislosti zamykají uv a pnpm.
 
-## Pull request
+Pull request spouští jen části ovlivněné změnou. Kontroly sdílí jedno prostředí;
+balíčky agend se sestavují paralelně. Jádro API se sestavuje jednou pro danou
+architekturu. Neexistuje matice kombinací modulů ani obraz API/web pro každou
+sestavu. Dokumentační změna nespouští sestavování aplikace.
 
-`scope` porovná změněné soubory s cílovou větví. Dokumentace spustí jen
-metadata a rychlý povinný `Validate`; změny webu nespouštějí API testy ani
-Docker sestavu. Změny API kontrolují kontrakt a PostgreSQL/Redis integraci.
-Změny infrastruktury zapnou všechny příslušné kontroly.
+## Release
 
-Lint, typy a jednotkové testy běží přes Turbo. Prohlížečové testy běží
-souběžně v samostatném jobu a instalují pouze headless Chromium.
-Cache uchovává pnpm/uv závislosti, výsledky Turbo, Next build cache,
-prohlížeč a Docker build vrstvy. Změna vstupů zneplatní příslušnou cache.
-`Validate` zůstává povinný i u změn pouze v dokumentaci.
+1. Nastav `deploy/VERSION` a verze změněných balíčků. API a web jedné agendy
+   mají stejnou verzi; manifesty deklarují skutečné závislosti.
+2. Po kontrole změn vytvoř tag odpovídající `deploy/VERSION`.
+3. CI sestaví jádro na nativních amd64/arm64 runnerech a publikuje multiarch
+   obraz `ghcr.io/bodhq/bod/api`.
+4. Nezávisle sestaví wheels a frontendové balíčky. ORAS je publikuje jako OCI
+   artefakty pod tagy v existujícím veřejném repozitáři `ghcr.io/bodhq/bod/web`.
+5. Katalog `release.json` připne všechny artefakty na digest. Instalační
+   binární soubory obsahují tento katalog, ORAS, licence a Compose šablony.
+6. CI připraví draft GitHub release s instalátory pro amd64/arm64 a glibc/musl,
+   bootstrap skriptem, katalogem a kontrolními součty. Zveřejnění draftu je
+   poslední krok po ověření dostupnosti artefaktů.
 
-PR se změnou API nebo deploymentu navíc sestaví a provozně ověří úplnou
-sestavu na amd64. PR se změnou instalátoru ověří jeho GNU i musl varianty
-na nativních amd64 a arm64 runnerech. Názvy povinných metadata kontrol
-zůstávají kompatibilní s ochranou větví.
+Školní instalace nepoužívá zdrojový checkout ani sestavování. Offline vydání
+připraví `bod export` ze stejných publikovaných artefaktů pro zvolenou
+architekturu. Není nutné předem publikovat archivy všech kombinací modulů.
 
-## Vydání
+## Lokálně
 
-Jediný zdroj verze je `deploy/VERSION`. Tag `vX.Y.Z` musí odpovídat souboru.
-Tag spustí kontroly a paralelní sestavení všech profilů z
-`packages/modules/manifest.json` na nativních amd64 a arm64 runnerech.
-Každá dvojice API/web projde jednou provozním ověřením HTTPS, přihlášení,
-aktualizace, zálohy a obnovy. Publikují se stejné ověřené obrazy.
+```sh
+scripts/ci install
+scripts/ci check
+scripts/ci package school
+```
 
-Po úspěchu všech sestav CI vytvoří multiarch tagy v GHCR a draft vydání.
-Release obsahuje malé správce `bod-linux-{amd64,arm64}`, jejich musl
-varianty a kontrolní součty, `install.sh` a `version.txt`. GNU správce se
-sestavuje na glibc 2.28, musl správce na Alpine 3.22. Na školním serveru
-se Python ani PyInstaller neinstalují. Bootstrap i `bod update` vybírají
-správnou architekturu a libc automaticky.
-
-Balíčky `bod/api` a `bod/web` musejí být Public. Před zveřejněním draftu
-ověř anonymní přístup k obrazům a stažení správce. CI se na školní server
-nepřipojuje; instalaci a aktualizaci spouští jeho správce.
-
-## Offline archiv na vyžádání
-
-V Actions spusť **CI** přes **Run workflow** nad konkrétním tagem.
-Zadej profil `core`, `school`, `rooms`, `timetable` nebo `full`, architekturu
-a zapni `offline`. Běh připraví pouze tuto sestavu. Provozní kontrolu provede
-až nad hotovým archivem, neopakuje ji před balením. Archiv a SHA-256 jsou
-artefakty běhu uchovávané sedm dní; nejsou součástí každého vydání.
-
-Velký offline archiv obsahuje i databázi, Redis, Caddy a společné runtime
-vrstvy API/webu. Jeho velikost proto nevypovídá o velikosti modulu.
-Online provoz používá sdílení Docker vrstev a nestahuje pět těchto archivů.
-
-## Lokální příkazy
-
-| Příkaz | Účel |
-| --- | --- |
-| `install` | Závislosti podle lockfiles |
-| `check` | Kontrakt, audit, lint, typy, jednotkové testy a build |
-| `browser` | Prohlížečové testy |
-| `integration` | PostgreSQL/Redis testy v izolovaných službách |
-| `production` | Build a provozní kontrola jedné sestavy |
-| `package` | Offline archiv a jeho provozní ověření |
-| `installer` | Samostatný správce pro architekturu hosta a `BOD_LIBC=gnu|musl` |
-| `docs` | PDF maturitní dokumentace |
-
-`production`, `package` a `publish` pracují s `BOD_PROFILE` (výchozí `full`).
-Balíčky vyžadují `BOD_VERSION` jako tag nebo plný SHA. `BOD_OFFLINE=true`
-vynechá provozní kontrolu před balením; `package` ji provede nad archivem.
-Školní GitLab potřebuje Linux shell runner `bod-linux` s Dockerem pro PDF.
+`check` ověřuje kontrakt, lint, typy a syntaxi provozních skriptů. Stávající
+unitové sady mají samostatný příkaz `scripts/ci unit`; prohlížečové scénáře
+`scripts/ci browser`. Sestavení či lint samy o sobě nejsou doklad vizuálního
+ověření nebo úspěšného nasazení.
