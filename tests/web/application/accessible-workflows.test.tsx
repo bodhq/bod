@@ -19,8 +19,14 @@ import { OwnExcuses } from "@/modules/classbook/components/OwnExcuses";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/app",
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/core/hooks/useQueryValue", async () => {
+  const { useState } = await import("react");
+  return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
+});
+
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider
@@ -90,8 +96,15 @@ it("navigates account pages and searches beyond the first fifty records", async 
       const url = new URL(input.url);
       const offset = Number(url.searchParams.get("offset"));
       offsets.push(offset);
-      if (url.pathname.endsWith("/user-directory"))
-        return Response.json({ items: [account(51)], total: 1 });
+      if (url.pathname.endsWith("/user-directory")) {
+        const filtered = url.searchParams.get("search")
+          ? [account(51)]
+          : Array.from({ length: 52 }, (_, i) => account(i));
+        return Response.json({
+          items: filtered.slice(offset, offset + 50),
+          total: filtered.length,
+        });
+      }
       return Response.json(
         Array.from({ length: offset === 0 ? 50 : 2 }, (_, i) => account(offset + i)),
       );
@@ -140,7 +153,7 @@ it("renders actual audit differences and paginates without account-directory per
     }),
   );
   render(<Audit />, { wrapper });
-  await screen.findAllByText("Upraveno · Zápisy třídnice");
+  await screen.findAllByText("Upraveno, Zápisy třídnice");
   fireEvent.click(screen.getAllByText("Zobrazit změnu")[0]);
   expect(screen.getAllByText("Před: Původní téma")[0]).toBeVisible();
   expect(screen.getAllByText("Po: Nové téma")[0]).toBeVisible();
@@ -169,7 +182,7 @@ it("looks up the audit actor only when account management is authorized", async 
   );
   render(<Audit />, { wrapper });
   fireEvent.click(screen.getByRole("button", { name: "Historie" }));
-  expect(await screen.findByText(/Jan Novák · Učitel/)).toBeVisible();
+  expect(await screen.findByText(/Jan Novák, Učitel/)).toBeVisible();
   expect(names).toHaveLength(1);
 });
 
@@ -204,7 +217,7 @@ it("shows the student's name and individual approved and rejected decisions from
     user: {
       id: "parent",
       active_role: "parent",
-      permissions: ["classbook.read", "attendance.request"],
+      permissions: ["profile.self.read", "classbook.read", "attendance.request"],
     } as User,
   });
   const requests = [
@@ -242,14 +255,15 @@ it("shows the student's name and individual approved and rejected decisions from
     }),
   );
   render(<OwnExcuses />, { wrapper });
-  expect(await screen.findByRole("heading", { name: "Anna Nováková" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Detail a rozhodnutí" }));
+  expect(await screen.findByText("Anna Nováková", { selector: ".ui-badge-label" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Detail žádosti" }));
   const dialog = screen.getByRole("dialog", { name: "Omluvenka a rozhodnutí" });
   expect(await within(dialog).findByText("Matematika")).toBeVisible();
   expect(within(dialog).getByText("Český jazyk")).toBeVisible();
-  expect(within(dialog).getByText("Schváleno")).toBeVisible();
+  expect(within(dialog).getByText("Omluveno")).toBeVisible();
   expect(within(dialog).getByText("Zamítnuto")).toBeVisible();
-  expect(within(dialog).getByText("Poznámka školy: Doplňte doložení")).toBeVisible();
+  expect(within(dialog).getByText("Vyjádření školy")).toBeVisible();
+  expect(within(dialog).getByText("Doplňte doložení")).toBeVisible();
 });
 
 it("edits account fields through the original PATCH and exposes authorized photo removal", async () => {
@@ -266,7 +280,7 @@ it("edits account fields through the original PATCH and exposes authorized photo
         photos.push(new URL(input.url).pathname);
         return new Response(null, { status: 204 });
       }
-      return Response.json([
+      const items = [
         {
           ...account(1),
           first_name: "Jan",
@@ -274,7 +288,12 @@ it("edits account fields through the original PATCH and exposes authorized photo
           display_name: "Jan Novák",
           avatar_url: "/photo.png",
         },
-      ]);
+      ];
+      return Response.json(
+        new URL(input.url).pathname.endsWith("/user-directory")
+          ? { items, total: items.length }
+          : items,
+      );
     }),
   );
   render(<Accounts />, { wrapper });
@@ -300,7 +319,7 @@ it("deletes only the teacher's empty draft through the existing delete endpoint"
     user: {
       id: "teacher",
       active_role: "teacher",
-      permissions: ["classbook.read", "classbook.write", "attendance.mark"],
+      permissions: ["profile.self.read", "classbook.read", "classbook.write", "attendance.mark"],
     } as User,
   });
   const entry = {

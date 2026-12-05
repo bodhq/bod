@@ -18,9 +18,19 @@ import {
   initialAttendancePeriod,
 } from "@/modules/classbook/attendance";
 import { OwnAttendance } from "@/modules/classbook/components/OwnAttendance";
+import { OwnAttendanceOverview } from "@/modules/classbook/components/OwnAttendanceOverview";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/app/classbook",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn() } }));
+
+vi.mock("@/core/hooks/useQueryValue", async () => {
+  const { useState } = await import("react");
+  return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
+});
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
@@ -75,7 +85,7 @@ beforeEach(() => {
     user: {
       id: "guardian",
       active_role: "parent",
-      permissions: ["classbook.read", "attendance.request", "timetable.read"],
+      permissions: ["profile.self.read", "classbook.read", "attendance.request", "timetable.read"],
     } as User,
   });
   HTMLDialogElement.prototype.showModal = function () {
@@ -108,6 +118,7 @@ beforeEach(() => {
             )
             .map((row) => ({
               id: row.classbook_entry_id,
+              status: "signed",
               starts_at: row.starts_at,
               ends_at: row.ends_at,
               subject_id: `subject-${row.id}`,
@@ -162,12 +173,14 @@ beforeEach(() => {
         const body = await input.json();
         posts.push(body);
         if (failure) {
-          if (failure === 409)
+          if (failure === 409) {
+            ownPending = new Set(body.attendance_record_ids);
             rows = rows.map((row) => ({
               ...row,
               excuse_state: "pending",
               can_request_excuse: false,
             }));
+          }
           return Response.json(
             {
               error: {
@@ -202,8 +215,8 @@ const selectFirst = async () =>
   fireEvent.click(await screen.findByRole("checkbox", { name: /^Vybrat: Matematika/ }));
 async function openRequest() {
   await selectFirst();
-  fireEvent.click(screen.getByRole("button", { name: "Omluvit vybrané" }));
-  const dialog = screen.getByRole("dialog", { name: "Omluvit vybrané absence" });
+  fireEvent.click(screen.getByRole("button", { name: "Pokračovat k žádosti" }));
+  const dialog = screen.getByRole("dialog", { name: "Žádost o omluvení absence" });
   fireEvent.change(within(dialog).getByLabelText("Důvod omluvení"), {
     target: { value: "Návštěva lékaře" },
   });
@@ -214,11 +227,14 @@ it("combines the original endpoints and does not invent another guardian's pendi
   rows = [record("pending", { excuse_state: "pending", can_request_excuse: false })];
   render(<OwnAttendance />, { wrapper });
   expect(await screen.findByText("Matematika")).toBeVisible();
-  expect(screen.getByText(/17\. 11\. 2026, 08:00–08:45/, { selector: "time" })).toBeVisible();
-  expect(screen.getByText("1.A")).toBeVisible();
-  expect(screen.getByText("45 min nepřítomnosti")).toBeVisible();
+  expect(screen.getByText("17. 11. 2026", { selector: "time" })).toBeVisible();
+  expect(screen.getByText("08:00–08:45")).toBeVisible();
+  expect(screen.queryByText("1.A")).toBeNull();
+  expect(screen.getByText("Nepřítomen 45 min")).toBeVisible();
   expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).toBeEnabled();
-  expect(screen.getByText("Bez potvrzeného omluvení", { selector: ".ui-badge" })).toBeVisible();
+  expect(
+    screen.getByText("Bez potvrzeného omluvení", { selector: ".ui-badge-label" }),
+  ).toBeVisible();
   expect(screen.queryByText("Vaše žádost čeká")).toBeNull();
   expect(screen.queryByText(/neomluven|internal-|Interní poznámka/)).toBeNull();
   expect(unexpected).toEqual([]);
@@ -234,24 +250,18 @@ it("sends the selected records together and refreshes their state", async () => 
   );
   render(<OwnAttendance />, { wrapper });
   fireEvent.click(await screen.findByRole("button", { name: "Vybrat vše k omluvení" }));
-  fireEvent.click(screen.getByRole("button", { name: "Omluvit vybrané" }));
-  const dialog = screen.getByRole("dialog", { name: "Omluvit vybrané absence" });
+  fireEvent.click(screen.getByRole("button", { name: "Pokračovat k žádosti" }));
+  const dialog = screen.getByRole("dialog", { name: "Žádost o omluvení absence" });
   fireEvent.change(within(dialog).getByLabelText("Důvod omluvení"), { target: { value: "Nemoc" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Odeslat žádost" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "Omluvit vybrané absence" })).toBeNull(),
+    expect(screen.queryByRole("dialog", { name: "Žádost o omluvení absence" })).toBeNull(),
   );
   expect(posts).toEqual([
     { student_id: "anna", reason: "Nemoc", attendance_record_ids: ["second", "absence"] },
   ]);
   expect(await screen.findByRole("status")).toHaveTextContent("Žádost byla odeslána");
-  await waitFor(() =>
-    expect(
-      screen
-        .getAllByRole("checkbox", { name: /^Vybrat:/ })
-        .every((box) => (box as HTMLInputElement).disabled),
-    ).toBe(true),
-  );
+  await waitFor(() => expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull());
 });
 
 it("preserves the selected absence and reason after failure and closing the dialog", async () => {
@@ -263,12 +273,12 @@ it("preserves the selected absence and reason after failure and closing the dial
   expect(within(dialog).getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   fireEvent.click(within(dialog).getByRole("button", { name: "Zpět k výběru" }));
   expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).toBeChecked();
-  fireEvent.click(screen.getByRole("button", { name: "Omluvit vybrané" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pokračovat k žádosti" }));
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   failure = null;
   fireEvent.click(screen.getByRole("button", { name: "Odeslat žádost" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "Omluvit vybrané absence" })).toBeNull(),
+    expect(screen.queryByRole("dialog", { name: "Žádost o omluvení absence" })).toBeNull(),
   );
   expect(posts).toHaveLength(2);
 });
@@ -281,7 +291,7 @@ it("refreshes a concurrent request conflict and blocks retry without silently ch
   await waitFor(() =>
     expect(within(dialog).getByRole("button", { name: "Odeslat žádost" })).toBeDisabled(),
   );
-  await screen.findByText(/Vraťte se k výběru a zkontrolujte je/);
+  await screen.findByText(/Vraťte se k výběru a zkontrolujte hodiny/);
   expect(within(dialog).getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   expect(posts).toHaveLength(1);
   fireEvent.click(within(dialog).getByRole("button", { name: "Zpět k výběru" }));
@@ -289,8 +299,8 @@ it("refreshes a concurrent request conflict and blocks retry without silently ch
   expect(box).toBeChecked();
   expect(box).not.toBeDisabled();
   fireEvent.click(box);
-  expect(box).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "Omluvit vybrané" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pokračovat k žádosti" })).toBeNull();
 });
 
 it("confirms discarding a draft before switching children and never carries the selection across", async () => {
@@ -304,7 +314,7 @@ it("confirms discarding a draft before switching children and never carries the 
   fireEvent.click(within(confirmation).getByRole("button", { name: "Zahodit změny" }));
   expect(await screen.findByText("Fyzika")).toBeVisible();
   expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).not.toBeChecked();
-  expect(screen.queryByRole("button", { name: "Omluvit vybrané" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pokračovat k žádosti" })).toBeNull();
 });
 
 it("uses inclusive date controls and avoids fetching an invalid period", async () => {
@@ -345,8 +355,8 @@ it("limits a batch explicitly and shows unknown duration without inventing minut
       .getAllByRole("checkbox", { name: /^Vybrat:/ })
       .filter((box) => (box as HTMLInputElement).checked),
   ).toHaveLength(100);
-  expect(screen.getByText(/Součet minut je nezahrnuje/)).toBeVisible();
-  expect(screen.getAllByText("Délka neuvedena")).toHaveLength(101);
+  expect(screen.queryByText(/Součet minut je nezahrnuje/)).toBeNull();
+  expect(screen.getAllByText(/délka neuvedena/)).toHaveLength(101);
 }, 15_000); // The full 101-row fixture also runs under coverage on shared CI workers.
 
 it("shows a read-only guardian the context without offering submission", async () => {
@@ -354,11 +364,11 @@ it("shows a read-only guardian the context without offering submission", async (
     user: {
       id: "guardian",
       active_role: "parent",
-      permissions: ["classbook.read", "timetable.read"],
+      permissions: ["profile.self.read", "classbook.read", "timetable.read"],
     } as User,
   });
   rows = [record("absence", { can_request_excuse: false })];
-  render(<OwnAttendance />, { wrapper });
+  render(<OwnAttendanceOverview />, { wrapper });
   expect(await screen.findByText("Matematika")).toBeVisible();
   expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /Omluvit|Vybrat vše/ })).toBeNull();
@@ -378,19 +388,23 @@ it("counts actual minutes and rejects malformed periods", () => {
   expect(initialAttendancePeriod().from).toMatch(/^\d{4}-\d{2}-01$/);
 });
 
-it("marks pending only when the existing request detail confirms the actor's submission", async () => {
+it("does not offer an already submitted absence in a new excuse draft", async () => {
   ownPending.add("absence");
   render(<OwnAttendance />, { wrapper });
-  expect(await screen.findByText("Vaše žádost čeká", { selector: ".ui-badge" })).toBeVisible();
-  expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).toBeDisabled();
+  expect(await screen.findByText("Nemáte další hodiny k omluvení")).toBeVisible();
+  expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull();
 });
 
 it("does not require timetable permissions or invent unavailable subject names", async () => {
   useAuthStore.setState({
-    user: { id: "guardian", active_role: "parent", permissions: ["classbook.read"] } as User,
+    user: {
+      id: "guardian",
+      active_role: "parent",
+      permissions: ["profile.self.read", "classbook.read"],
+    } as User,
   });
-  render(<OwnAttendance />, { wrapper });
+  render(<OwnAttendanceOverview />, { wrapper });
   expect(await screen.findByText("Předmět neuveden")).toBeVisible();
-  expect(screen.getByText(/17\. 11\. 2026, 08:00–08:45/, { selector: "time" })).toBeVisible();
+  expect(screen.getByRole("table")).toBeVisible();
   expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull();
 });

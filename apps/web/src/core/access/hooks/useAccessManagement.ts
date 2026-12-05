@@ -13,10 +13,10 @@ import {
   updateRoleApiV1AdminRolesCodePut,
   updateUserApiV1AdminUsersUserIdPatch,
   userApiV1AdminUsersUserIdGet,
-  usersApiV1AdminUsersGet,
+  userDirectoryApiV1AdminUserDirectoryGet,
 } from "@bod/api-client/sdk.gen";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { apiClient } from "@/core/api/client";
 import { collectPages, PAGE_SIZE } from "@/core/api/pagination";
@@ -26,16 +26,6 @@ import { toast } from "@/core/ui/feedback/toast";
 
 const isCurrentSession = (version: number | undefined) =>
   version === useAuthStore.getState().sessionVersion;
-async function loadUserDirectory(signal: AbortSignal) {
-  return collectPages(
-    async (offset, limit) =>
-      apiData(
-        await usersApiV1AdminUsersGet({ client: apiClient, signal, query: { offset, limit } }),
-      ),
-    signal,
-    { pageSize: 100, batchSize: 6 },
-  );
-}
 
 const sessionMutation = {
   onMutate: () => useAuthStore.getState().sessionVersion,
@@ -93,36 +83,25 @@ export function useAccessManagement() {
         : canManageRoles
           ? "roles"
           : "audit";
-  const accountsDirectoryQuery = useQuery({
-    queryKey: ["access", "users"],
-    queryFn: ({ signal }) => loadUserDirectory(signal),
+  const accountsQuery = useQuery({
+    queryKey: ["access", "users", accountsOffset, accountsSearch, accountsFilter],
+    queryFn: async ({ signal }) =>
+      apiData(
+        await userDirectoryApiV1AdminUserDirectoryGet({
+          client: apiClient,
+          signal,
+          query: {
+            offset: accountsOffset,
+            limit: PAGE_SIZE,
+            search: accountsSearch.trim(),
+            active:
+              accountsFilter.status === "all" ? undefined : accountsFilter.status === "active",
+            role: accountsFilter.role || undefined,
+          },
+        }),
+      ),
     enabled: canManageUsers && activeSection === "accounts",
   });
-  const accountsQuery = useMemo(() => {
-    const search = accountsSearch.trim().toLocaleLowerCase();
-    const filtered = (accountsDirectoryQuery.data ?? []).filter((account) => {
-      const name =
-        account.display_name || [account.first_name, account.last_name].filter(Boolean).join(" ");
-      return (
-        (!search || `${name} ${account.username}`.toLocaleLowerCase().includes(search)) &&
-        (accountsFilter.status === "all" ||
-          account.is_active === (accountsFilter.status === "active")) &&
-        (!accountsFilter.role ||
-          (accountsFilter.role === "none"
-            ? !account.roles?.length
-            : account.roles?.includes(accountsFilter.role)))
-      );
-    });
-    return {
-      ...accountsDirectoryQuery,
-      data: accountsDirectoryQuery.data
-        ? {
-            items: filtered.slice(accountsOffset, accountsOffset + PAGE_SIZE),
-            total: filtered.length,
-          }
-        : undefined,
-    };
-  }, [accountsDirectoryQuery, accountsFilter, accountsOffset, accountsSearch]);
   const rolesQuery = useQuery({
     queryKey: ["access", "roles"],
     queryFn: async () => apiData(await rolesApiV1AdminRolesGet({ client: apiClient })),

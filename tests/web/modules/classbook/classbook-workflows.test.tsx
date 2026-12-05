@@ -23,8 +23,17 @@ import { LessonPage } from "@/modules/classbook/components/LessonPage";
 import { OwnAttendance } from "@/modules/classbook/components/OwnAttendance";
 
 vi.mock("@/core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/app/classbook",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+vi.mock("@/core/hooks/useQueryValue", async () => {
+  const { useState } = await import("react");
+  return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
+});
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
@@ -85,7 +94,7 @@ it("loads a parent's linked child and selects children by name", async () => {
     user: {
       id: "parent",
       active_role: "parent",
-      permissions: ["classbook.read", "attendance.request"],
+      permissions: ["profile.self.read", "classbook.read", "attendance.request"],
     } as User,
   });
   const students: string[] = [];
@@ -114,7 +123,7 @@ it("saves attendance for the lesson roster without entering student identifiers"
   useAuthStore.setState({
     user: {
       id: "teacher",
-      permissions: ["classbook.read", "classbook.write", "attendance.mark"],
+      permissions: ["profile.self.read", "classbook.read", "classbook.write", "attendance.mark"],
     } as User,
   });
   const entry = {
@@ -169,7 +178,7 @@ it.each([
   useAuthStore.setState({
     user: {
       id: "teacher",
-      permissions: ["classbook.read", "classbook.write", "attendance.mark"],
+      permissions: ["profile.self.read", "classbook.read", "classbook.write", "attendance.mark"],
     } as User,
   });
   let entry = {
@@ -278,6 +287,8 @@ it.each([
           {
             id: "request",
             student_name: "Anna Nováková",
+            status: "open",
+            pending_count: 1,
             reason: "Návštěva lékaře",
             created_at: "2026-11-15T08:00:00Z",
           },
@@ -302,7 +313,7 @@ it.each([
     }),
   );
   render(<ExcuseInbox />, { wrapper });
-  const open = await screen.findByRole("button", { name: "Vyřídit omluvenku: Anna Nováková" });
+  const open = await screen.findByRole("button", { name: "Vyřídit žádost: Anna Nováková" });
   expect(detailLoads).toBe(0);
   fireEvent.change(screen.getByLabelText("Hledat omluvenku"), {
     target: { value: "Nenalezený žák" },
@@ -312,26 +323,15 @@ it.each([
   fireEvent.click(
     await screen.findByRole("button", { name: open.getAttribute("aria-label") ?? "" }),
   );
-  const approve = await screen.findByRole("button", { name: "Omluvit", exact: true });
-  fireEvent.change(screen.getByLabelText("Poznámka k rozhodnutí pro Anna Nováková"), {
+  await screen.findByRole("checkbox", { name: /^Vybrat Matematika/ });
+  fireEvent.change(screen.getByLabelText("Poznámka pro žáka a rodiče (nepovinná)"), {
     target: { value: "Potvrzeno rodičem" },
   });
-  if (batch) {
-    fireEvent.click(screen.getByRole("button", { name: "Vybrat všechny dostupné hodiny" }));
-    fireEvent.click(screen.getByRole("button", { name: "Omluvit vybrané" }));
-  } else fireEvent.click(approve);
-  await waitFor(() =>
-    expect(body).toEqual({
-      decision: "approved",
-      note: "Potvrzeno rodičem",
-      ...(batch ? { record_ids: ["absence"] } : {}),
-    }),
-  );
-  expect(decisionPath).toBe(
-    batch
-      ? "/api/v1/classbook/excuse-requests/request/decide"
-      : "/api/v1/classbook/excuse-requests/request/items/absence/decide",
-  );
+  if (batch) fireEvent.click(screen.getByRole("button", { name: "Vybrat všechny k vyřízení" }));
+  else fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Matematika/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Omluvit vybrané hodiny" }));
+  await waitFor(() => expect(body).toEqual({ decision: "approved", note: "Potvrzeno rodičem" }));
+  expect(decisionPath).toBe("/api/v1/classbook/excuse-requests/request/items/absence/decide");
 });
 
 it("sends the loaded journal revision and correction reason when correcting a signed entry", async () => {

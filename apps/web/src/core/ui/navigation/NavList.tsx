@@ -5,11 +5,11 @@ import type { ReactNode } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useContext } from "react";
 
-import { useAppearanceStore } from "@/core/appearance/preferences";
 import { cn } from "@/core/utils";
 
-import { ResponsiveNavigation } from "./ResponsiveNavigation";
+import { NavigationIconsOnly, ResponsiveNavigation } from "./ResponsiveNavigation";
 
 export interface NavItem {
   title: string;
@@ -33,7 +33,7 @@ export function NavList({
   orientation?: "vertical" | "horizontal";
 }) {
   const pathname = usePathname();
-  const compactPreference = useAppearanceStore((state) => state.tabsIconsOnly);
+  const compactPreference = useContext(NavigationIconsOnly);
   const iconsOnly = orientation === "horizontal" && compactPreference;
   const wrap = (content: ReactNode) =>
     orientation === "horizontal" ? <ResponsiveNavigation>{content}</ResponsiveNavigation> : content;

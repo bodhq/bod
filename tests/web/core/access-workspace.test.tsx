@@ -62,8 +62,14 @@ it("combines account status and role across API pages", async () => {
       const offset = Number(url.searchParams.get("offset"));
       if (url.pathname.endsWith("/user-directory")) {
         filters.push(url.search);
-        const items =
-          url.searchParams.get("role") === "teacher"
+        const items = !url.searchParams.has("active")
+          ? Array.from({ length: 50 }, (_, i) => ({
+              id: `user-${i}`,
+              username: `ucitel${i}`,
+              is_active: true,
+              roles: ["teacher"],
+            }))
+          : url.searchParams.get("role") === "teacher"
             ? []
             : [
                 {
@@ -98,10 +104,10 @@ it("combines account status and role across API pages", async () => {
   );
   render(<Accounts />, { wrapper });
   await screen.findByText("Účty na této stránce: 50");
-  fireEvent.change(screen.getByLabelText("Stav účtu"), { target: { value: "inactive" } });
+  fireEvent.click(screen.getByRole("radio", { name: "Neaktivní", exact: true }));
   await screen.findByText("Anna Nováková");
   expect(filters.some((query) => query.includes("active=false"))).toBe(true);
-  expect(screen.getByText("Neaktivní", { selector: "span" })).toBeVisible();
+  expect(screen.getByText("Neaktivní", { selector: ".ui-badge-label" })).toBeVisible();
   fireEvent.change(screen.getByLabelText("Role účtu"), { target: { value: "teacher" } });
   await screen.findByText("Žádný účet neodpovídá filtrům");
   fireEvent.change(screen.getByLabelText("Role účtu"), { target: { value: "student" } });
@@ -121,7 +127,12 @@ it("requires confirmation before replacing a password and labels the issued pass
         return Response.json({ temporary_password: "new-password" });
       }
       if (input.url.endsWith("/roles")) return Response.json([]);
-      return Response.json([{ id: "anna", username: "anna.novakova", is_active: true, roles: [] }]);
+      const items = [{ id: "anna", username: "anna.novakova", is_active: true, roles: [] }];
+      return Response.json(
+        new URL(input.url).pathname.endsWith("/user-directory")
+          ? { items, total: items.length }
+          : items,
+      );
     }),
   );
   render(<Accounts />, { wrapper });

@@ -2,9 +2,9 @@
 
 import type { LucideIcon } from "lucide-react";
 
-import { useAppearanceStore } from "@/core/appearance/preferences";
+import { useContext } from "react";
 
-import { ResponsiveNavigation } from "./ResponsiveNavigation";
+import { NavigationIconsOnly, ResponsiveNavigation } from "./ResponsiveNavigation";
 
 export interface ViewOption {
   id: string;
@@ -23,7 +23,7 @@ export function ViewSwitcher({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const compactPreference = useAppearanceStore((state) => state.tabsIconsOnly);
+  const compactPreference = useContext(NavigationIconsOnly);
   const iconsOnly = compactPreference && items.every((item) => item.icon);
   return (
     <ResponsiveNavigation>

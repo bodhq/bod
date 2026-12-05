@@ -20,6 +20,7 @@ import { apiClient } from "@/core/api/client";
 import { useAuthStore } from "@/core/auth/store";
 import { RecordCatalogProvider } from "@/core/records/catalog";
 import { schoolInstant, today } from "@/core/time/school";
+import { ModuleLayout } from "@/core/ui/layout/Page";
 import { TimetableEditor } from "@/modules/timetable/components/TimetableEditor";
 import { useTeachingPlanData } from "@/modules/timetable/hooks/useTeachingPlanData";
 
@@ -102,7 +103,9 @@ function wrapper({ children }: { children: ReactNode }) {
         })
       }
     >
-      <RecordCatalogProvider catalog={{ resources, workflows }}>{children}</RecordCatalogProvider>
+      <RecordCatalogProvider catalog={{ resources, workflows }}>
+        <ModuleLayout title="Rozvrh">{children}</ModuleLayout>
+      </RecordCatalogProvider>
     </QueryClientProvider>
   );
 }
@@ -160,7 +163,8 @@ it("names today's subjects and groups for a teacher without school or account ma
     }),
   );
   render(<TeacherDay />, { wrapper });
-  expect(await screen.findByText("Matematika · 1.A")).toBeVisible();
+  expect(await screen.findByText("Matematika")).toBeVisible();
+  expect(screen.getByText("1.A")).toBeVisible();
   expect(screen.queryByText("Výuka podle rozvrhu")).not.toBeInTheDocument();
   expect(paths.sort()).toEqual(["/api/v1/classbook/my-lessons", "/api/v1/timetable/schedule"]);
 });
@@ -175,19 +179,20 @@ it("loads one variant with named teachers and authoritative workload counts usin
       if (path.endsWith("/overview")) return Response.json(overview());
       if (path.endsWith("/publication-check"))
         return Response.json({ can_publish: false, issues: [] });
+      if (path.endsWith("/planning-priorities")) return Response.json([]);
       throw new Error(`Unexpected global collection request: ${path}`);
     }),
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
-  expect(await screen.findByRole("table", { name: "Editor týdenního rozvrhu" })).toBeVisible();
+  expect(await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" })).toBeVisible();
   expect(
     within(screen.getByRole("combobox", { name: "Zobrazit učitele" })).getByRole("option", {
       name: "Jan Novák",
     }),
   ).toBeVisible();
   expect(screen.getByText("3 / 2")).toBeVisible();
-  expect(screen.getByText(/zbývá podle úvazků · 1 navíc/)).toBeVisible();
-  await waitFor(() => expect(paths).toHaveLength(2));
+  expect(screen.getByText(/zbývá podle úvazků, 1 navíc/)).toBeVisible();
+  await waitFor(() => expect(paths).toHaveLength(3));
   expect(paths).toContain(`/api/v1/timetable/timetable-versions/${version.id}/overview`);
 });
 
@@ -219,7 +224,7 @@ it("keeps read-model room labels out of the expected state when editing an exist
     }),
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
-  const table = await screen.findByRole("table", { name: "Editor týdenního rozvrhu" });
+  const table = await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" });
   const lesson = within(table).getByRole("button", { name: /Matematika/ });
   expect(lesson).toHaveTextContent("101");
   fireEvent.click(lesson);
@@ -240,7 +245,7 @@ it("honors the server's read-only state even when the parent still holds a draft
     vi.fn(async () => Response.json(overview(false))),
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
-  await screen.findByRole("table", { name: "Editor týdenního rozvrhu" });
+  await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" });
   expect(screen.queryByRole("button", { name: /Přidat hodinu:/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Nastavení návrhu" })).not.toBeInTheDocument();
   expect(screen.getByText("Pouze ke čtení")).toBeVisible();
@@ -263,7 +268,7 @@ it("shows a failed overview and retries it without falling back to global collec
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
   expect(await screen.findByRole("alert")).toHaveTextContent("Přehled je nedostupný");
   fireEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }));
-  expect(await screen.findByRole("table", { name: "Editor týdenního rozvrhu" })).toBeVisible();
+  expect(await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" })).toBeVisible();
   expect(attempts).toBe(2);
 });
 

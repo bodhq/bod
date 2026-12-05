@@ -72,10 +72,10 @@ describe("workspace navigation", () => {
     const student = (permission: string) => permission === "classbook.read";
     expect(
       trail("/app/classbook", "view=attendance", student, "student").map((item) => item.title),
-    ).toEqual(["Moje docházka"]);
+    ).toEqual(["Přehled absence"]);
     expect(
       trail("/app/classbook", "view=manage", student, "student").map((item) => item.title),
-    ).toEqual(["Moje docházka"]);
+    ).toEqual(["Přehled absence"]);
   });
 });
 

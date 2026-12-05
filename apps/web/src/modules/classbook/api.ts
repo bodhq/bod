@@ -101,7 +101,7 @@ export async function saveAttendance(id: string, records: MarkAttendanceBatch["r
   );
 }
 export async function getExcuseInbox(signal?: AbortSignal) {
-  const requests = await collectPages(
+  return collectPages(
     async (offset, limit) =>
       apiData(
         await excuseInboxApiV1ClassbookExcuseInboxGet({
@@ -112,25 +112,8 @@ export async function getExcuseInbox(signal?: AbortSignal) {
       ),
     signal,
   );
-  return Promise.all(
-    requests.map(async (request) => {
-      const detail = await getExcuseDetail(request.id, signal);
-      const pending = detail.items.filter((item) => item.can_decide);
-      const times = pending.map((item) => item.starts_at).sort();
-      return {
-        ...request,
-        student_name: detail.student_name,
-        pending_count: pending.length,
-        starts_at: times[0] ?? null,
-        ends_at:
-          pending
-            .map((item) => item.ends_at)
-            .sort()
-            .at(-1) ?? null,
-      };
-    }),
-  );
 }
+
 export async function getExcuseDetail(id: string, signal?: AbortSignal) {
   const detail = apiData(
     await readExcuseApiV1ClassbookExcuseRequestsRequestIdGet({
