@@ -138,7 +138,7 @@ Doménový model, endpointy a migrace popisuje [README API](../apps/api/README.m
 Produkční konfigurace je v [`deploy/compose.yml`](../deploy/compose.yml).
 Používá hotové obrazy; vývojové databáze mají samostatný
 [`compose.dev.yml`](../deploy/compose.dev.yml). Provozní příkazy jsou
-v [`deploy/bod.py`](../deploy/bod.py), kontroly pro oba CI providery
+v [`deploy/bod.py`](../deploy/bod.py), příkazy GitHub CI a školního PDF
 v [`scripts/ci`](../scripts/ci). Postup popisuje [nasazení](deployment.md).
 
 ## Moduly
@@ -180,9 +180,10 @@ společný denní přehled. Generované SDK zůstává úplným typovým kontrak
 endpointy ani obrazovky nepřítomných modulů.
 
 Každý frontendový modul vlastní svůj `module.ts`: navigaci, evidence,
-workflow, pravidlo dostupnosti a případná rozšíření. `application/catalog.ts`
-registrace pouze skládá. Detail hodiny poskytuje rozvrh; třídnice do něj přes
-`core/modules` připojí docházku a poznámky. Rozvrh třídnici neimportuje.
+workflow a pravidlo dostupnosti. `application/catalog.ts`
+registrace pouze skládá. Detail hodiny poskytuje rozvrh; sestava v
+`application/installed-modules.ts` do jeho `LessonDetailProvider` výslovně
+připojí třídnici. Nejde o obecný systém pluginů; rozvrh třídnici neimportuje.
 Výběr dětí a rodičovská vazba patří škole (`/school/my-children`).
 
 `ModuleProvider` předává dostupné agendy shellu a nepovolenou obrazovku
@@ -191,7 +192,7 @@ v katalogu oprávnění; jejich uložené granty se při úpravě rolí neztrác
 
 ### Databáze a aktualizace
 
-`core/module_migrations.py` vytváří na nové dílčí instalaci jen tabulky
+`core/migrations.py` vytváří na každé nové instalaci jen tabulky
 registrovaných modelů, jejich omezení a ochrany historie. Tabulka `bod_modules`
 eviduje instalované moduly a revize. Přidání modulu i jeho revize běží pod
 transakčním zámkem. Vynechání již instalovaného modulu se odmítne před změnou
@@ -204,12 +205,16 @@ Migrace jádra vlastní `CORE_UPGRADES`. `create_all` existující tabulky nemě
 Novější databázová revize odmítne starší aplikaci. Migrace nesmějí samy
 commitovat nebo používat jiný connection; při chybě se celý krok vrátí zpět.
 
-Existující úplné instalace si ponechávají původní řetězec `schema_migrations`;
-ten se také používá pro novou úplnou instalaci. Nové změny musejí pokrýt
-obě cesty: historický převod staré úplné instalace a upgrade příslušného
-modulu. `UPGRADES` proto musí být bezpečné i nad schématem aktualizovaným
-historickým řetězcem. Přechod z dílčí na úplnou sestavu pokračuje přes
-`bod_modules`, bez opakovaného provádění historických migrací.
+Existující úplné instalace projdou jednorázovým převodem v
+`core/legacy_migrations.py`, pokud ještě nemají zapsaný základ v `bod_modules`.
+Historická tabulka `schema_migrations` se zachová jako záznam převodu.
+Nové úplné instalace používají stejný základ jako dílčí; další změny se píší
+pouze do příslušných `UPGRADES`. Historický řetězec se dál nerozšiřuje.
+Převod i zápis nového základu proběhnou v jedné transakci.
+
+Výběr a uzávěr závislostí mají jedinou implementaci v
+`packages/modules/module_registry.py`. Sestavovací skript ji importuje;
+stejný soubor je přibalený do samostatného správce a offline archivů.
 
 CI sestaví každou podporovanou sestavu jako pár obrazů ze stejné revize.
 `deploy/VERSION` je jediný zdroj verze; odkazy na vydané páry se odvozují
@@ -237,7 +242,9 @@ aktualizací celé kompatibilní sestavy. Postup a obnovu popisuje
 - Každá evidence má název, popis, ikonu, formulář i validátory přímo ve svém
   modulovém `resources.ts`. Katalog je pouze spojuje; nemá druhé tabulky úprav.
   Společný konstruktor `field` v `core/records/fields.ts` definuje
-  výchozí metadata polí. Autoritativní validace zůstává v generovaných API schématech.
+  výchozí metadata polí. `defineResource` sdílí popisky a formátování mezi
+  formulářem a čtecím pohledem; čtecí seznam uvádí názvy polí a jen potřebné
+  výjimky. Povolené změny a validace se odvozují z generovaných Zod schémat.
 
 Drobné routy `page.tsx` jsou vstupní body Next.js, ne kopie obrazovek.
 Layout bez vlastního stavu, provideru nebo rozložení se nevytváří. Při dalším

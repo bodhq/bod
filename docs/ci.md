@@ -2,7 +2,8 @@
 
 Tato příručka popisuje společné příkazy CI, rozdíly poskytovatelů a proces vydání.
 
-Oba poskytovatelé spouštějí stejný [`scripts/ci`](../scripts/ci):
+GitHub spouští kontroly a vydávání přes [`scripts/ci`](../scripts/ci).
+GitLab je školní mirror a sestavuje pouze PDF dokumentace:
 
 | Příkaz | Účel |
 | --- | --- |
@@ -10,6 +11,7 @@ Oba poskytovatelé spouštějí stejný [`scripts/ci`](../scripts/ci):
 | `install` | Závislosti podle lockfiles |
 | `check` | Kontrakt, generování klienta, audit, lint, typy, testy a build |
 | `integration` | PostgreSQL/Redis testy v izolovaných službách |
+| `production` | Ověření úplné produkční sestavy po změně aplikace nebo infrastruktury |
 | `production-all` | Build a provozní ověření všech pěti modulárních sestav |
 | `package-all` | Samostatný offline archiv každé ověřené sestavy |
 | `installer` | Samostatný program `bod`, bootstrap a kontrolní součet |
@@ -18,6 +20,11 @@ Oba poskytovatelé spouštějí stejný [`scripts/ci`](../scripts/ci):
 Metadata používají `BOD_BRANCH` a `BOD_TITLE`. Balíček vyžaduje
 `BOD_VERSION`: tag `vX.Y.Z` nebo plný SHA commitu. Ruční pipeline připraví
 archiv s checksumem; běžné PR/MR zbytečně neukládají velké instalační artefakty.
+
+Běžný PR nebo push ověřuje jednu úplnou produkční sestavu; změny pouze
+v dokumentaci Docker sestavování vynechají. Tag a ruční vydání ověřují všech
+pět sestav. Obrazy se do GHCR publikují pouze při vydání tagu. GitLab tyto
+kontroly ani vydávání neopakuje.
 
 GitHub navíc publikuje obrazy (`publish-all`), připravuje drafty vydání (`release`)
 a synchronizuje stabilní větve do školního GitLabu (`mirror`). Vydání používá
@@ -51,9 +58,8 @@ s odpovídajícím archivem. Stabilní aktualizace přijímají jen tagy `vX.Y.Z
 Tag spustí build a vytvoření draftu včetně artefaktů; draft před zveřejněním
 zkontroluje vydavatel. První veřejný release ještě musí proběhnout přes CI.
 
-GitLab vyžaduje Linux shell runner `bod-linux`, Node.js podle `.nvmrc`,
-Corepack, uv, Python 3.12 a Docker Compose. Runner pro ověřování nesdílí
-provozní školní server. Mirror sám runner nezřizuje.
+Školní GitLab vyžaduje Linux shell runner `bod-linux` s Dockerem pro PDF.
+Runner nesdílí provozní školní server. Mirror sám runner nezřizuje.
 
 Instalace na VPS je [ruční](deployment.md). CI nepotřebuje školní VPN,
 přístupové údaje k serveru ani nasazovací runner ve školní síti.
