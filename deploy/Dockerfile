@@ -1,8 +1,15 @@
-# The school server downloads the resulting executable; Python stays in CI.
-# Build against Debian 12 so the executable also runs on newer glibc systems.
-FROM python:3.12-slim-bookworm AS build
-RUN apt-get update && apt-get install -y --no-install-recommends binutils \
-    && rm -rf /var/lib/apt/lists/*
+# Old glibc baseline supports Debian, Ubuntu, RHEL and compatible distributions.
+# The musl build runs directly on Alpine; no host Python is required.
+ARG BUILD_BASE=rockylinux:8-minimal
+FROM ${BUILD_BASE} AS build
+COPY --from=ghcr.io/astral-sh/uv:0.11.0 /uv /bin/uv
+ENV PATH="/build-env/bin:$PATH"
+RUN if command -v apk >/dev/null; then \
+      apk add --no-cache binutils; \
+    else \
+      microdnf install -y binutils && microdnf clean all \
+      && uv python install 3.12 && uv venv --python 3.12 --seed /build-env; \
+    fi
 RUN pip install --no-cache-dir pyinstaller==6.22.3
 WORKDIR /build
 COPY deploy/bod.py deploy/compose.yml deploy/Caddyfile deploy/VERSION ./
@@ -10,12 +17,15 @@ COPY packages/modules/manifest.json module-manifest.json
 COPY packages/modules/module_registry.py ./
 COPY LICENSE ./
 ARG BOD_VERSION
+ARG BOD_LIBC=gnu
 ARG TARGETARCH
 RUN if [ -n "$BOD_VERSION" ]; then printf '%s\n' "$BOD_VERSION" > VERSION; fi
-RUN pyinstaller --onefile --name bod --distpath /output \
+RUN cp "$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')/LICENSE.txt" Python-LICENSE.txt \
+    && pyinstaller --onefile --name bod --distpath /output \
     --add-data compose.yml:. --add-data Caddyfile:. \
     --add-data module-manifest.json:. --add-data VERSION:. --add-data LICENSE:. \
-    --add-data /usr/local/lib/python3.12/LICENSE.txt:. bod.py \
-    && mv /output/bod /output/bod-linux-${TARGETARCH}
+    --add-data Python-LICENSE.txt:. bod.py \
+    && case "$BOD_LIBC" in gnu) suffix= ;; musl) suffix=-musl ;; *) exit 1 ;; esac \
+    && mv /output/bod /output/bod-linux-${TARGETARCH}${suffix}
 FROM scratch AS artifact
 COPY --from=build /output/ /

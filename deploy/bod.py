@@ -670,6 +670,17 @@ class School:
 def main(argv=None, *, default_root=None):
     os.umask(0o077)
     if getattr(sys, "frozen", False):
+        # Portable Python builds must use the school's CA store, including custom CAs.
+        if not os.environ.get("SSL_CERT_FILE"):
+            for certificates in (
+                "/etc/ssl/certs/ca-certificates.crt",
+                "/etc/pki/tls/certs/ca-bundle.crt",
+                "/etc/ssl/ca-bundle.pem",
+                "/etc/ssl/cert.pem",
+            ):
+                if Path(certificates).is_file():
+                    os.environ["SSL_CERT_FILE"] = certificates
+                    break
         original = os.environ.get("LD_LIBRARY_PATH_ORIG")
         if original is None:
             os.environ.pop("LD_LIBRARY_PATH", None)
@@ -901,10 +912,13 @@ def refresh(root, modules):
         raise ValueError("Vydání nemá platnou verzi.")
     if version == VERSION:
         return None
-    architecture = {"x86_64": "amd64"}.get(platform.machine())
+    architecture = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(
+        platform.machine()
+    )
     if architecture is None or sys.platform != "linux":
-        raise ValueError("Automatická aktualizace podporuje Linux amd64.")
-    name = f"bod-linux-{architecture}"
+        raise ValueError("Automatická aktualizace podporuje Linux amd64 a arm64.")
+    suffix = "-musl" if any(Path("/lib").glob("ld-musl-*.so.1")) else ""
+    name = f"bod-linux-{architecture}{suffix}"
     url = f"{RELEASES}/download/{version}/{name}"
     target = Path(sys.executable).resolve()
     with urllib.request.urlopen(url + ".sha256", timeout=30) as response:
