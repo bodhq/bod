@@ -21,7 +21,7 @@
     "nextjs-toploader": "^3.9.17",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "react-hook-form": "^7.80.0",
+    "react-hook-form": "^7.92.0",
     "tailwind-merge": "^3.7.0",
     "zod": "^4.6.7",
     "zustand": "^5.0.15"
