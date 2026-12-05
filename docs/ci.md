@@ -12,7 +12,7 @@ Oba poskytovatelé spouštějí stejný [`scripts/ci`](../scripts/ci):
 | `integration` | PostgreSQL/Redis testy v izolovaných službách |
 | `production-all` | Build a provozní ověření všech pěti modulárních sestav |
 | `package-all` | Samostatný offline archiv každé ověřené sestavy |
-| `installer` | Instalační wheel `bod-school` a jeho checksum |
+| `installer` | Samostatný program `bod`, bootstrap a kontrolní součet |
 | `docs` | Společné PDF maturitní dokumentace |
 
 Metadata používají `BOD_BRANCH` a `BOD_TITLE`. Balíček vyžaduje
@@ -30,16 +30,26 @@ se stejným `BOD_MODULES`, offline balíček obsahuje jejich `modules.json`.
 Registry tagy dílčích sestav mají příponu `-core`, `-school`, `-rooms` nebo
 `-timetable`; úplná sestava používá původní tag bez přípony.
 
-Před tagem aktualizuj verzi v `deploy/pyproject.toml` a odpovídající
-odkazy na GHCR v `deploy/images.env` a `deploy/profiles.json`. Balení instalátoru odmítne tag,
-který neodpovídá jeho verzi. Wheel se přikládá k vydání; na PyPI se automaticky nepublikuje.
+Jediný zdroj verze vydání je `deploy/VERSION` ve tvaru `vX.Y.Z`.
+Před tagem změň tento soubor; CI odmítne nesouhlasící tag. Z verze a společného
+manifestu se odvozují odkazy na obrazy. `images.env` vzniká až v konkrétní
+instalaci nebo offline archivu; ruční katalog obrazů neudržujeme.
 
-Při balení tagu CI vloží do wheelu odkazy na obrazy stejného tagu v cílové
-registry. Ruční sestavení z commitu dostane verzi s příponou `+<krátký-SHA>`
-a katalog přesných odkazů ze všech offline balíčků tohoto běhu.
-Proto vyžaduje předchozí `package-all`. Tento vývojový wheel se používá
-s odpovídajícím offline archivem; samotná instalace nástroje nesmí vybrat
-starší stabilní obrazy. Zdrojová konfigurace při balení zůstává beze změn.
+Příkaz `installer` sestavuje `deploy/Dockerfile` jako Linux amd64 program
+s přibaleným Python runtime. Na serveru se Python neinstaluje. Build běží
+na Debianu 12, podporovaný host má glibc 2.36+ (Debian 12+, Ubuntu 24.04+).
+PyInstaller je pouze build nástroj; balíček pro PyPI ani wheel nevydáváme.
+Program obsahuje Compose, Caddyfile, modulový manifest a verzi.
+
+Release obsahuje `bod-linux-amd64`, jeho `.sha256`, `install.sh`, `version.txt`
+a offline archivy sestav s jejich kontrolními součty. Bootstrap vybírá jediné
+konkrétní vydání podle `version.txt`; kontrolní součet i program stahuje
+z téhož tagu. Správce používá stejný postup při `bod update`.
+
+Ruční běh nad commitem dostane jako verzi plný SHA a slouží k offline ověření
+s odpovídajícím archivem. Stabilní aktualizace přijímají jen tagy `vX.Y.Z`.
+Tag spustí build a vytvoření draftu včetně artefaktů; draft před zveřejněním
+zkontroluje vydavatel. První veřejný release ještě musí proběhnout přes CI.
 
 GitLab vyžaduje Linux shell runner `bod-linux`, Node.js podle `.nvmrc`,
 Corepack, uv, Python 3.12 a Docker Compose. Runner pro ověřování nesdílí

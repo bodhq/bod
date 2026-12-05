@@ -30,22 +30,23 @@
 bod je modulární školní informační systém ve vývoji. Vzniká jako dlouhodobý
 maturitní projekt. Zaměřujeme se na rozvrh, učebny, skupiny a třídnici.
 
-## Spuštění
+## Instalace pro školu
 
-Potřebuješ Node.js, pnpm, Python, uv a Docker. Verze a nastavení prostředí
-jsou ve [vývojovém návodu](docs/development.md).
+Na Linux serveru s Dockerem a Compose, po zveřejnění prvního vydání:
 
 ```sh
-pnpm install --frozen-lockfile
-uv sync --all-packages --all-groups --frozen
-cp -n .env.example .env
-pnpm db:dev
-pnpm gen:api
-pnpm dev
+curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
+~/.local/bin/bod install
 ```
 
-Web: `http://localhost:3000`. API: `http://localhost:8000`.
-[Vytvoření prvního správce](docs/development.md#první-správce).
+Průvodce se zeptá na doménu a moduly. Python, uv ani Node.js správce školy
+nepotřebuje. Aktualizace je `bod update`, přidání agendy `bod modules add classbook`.
+Požadavky, zálohy a offline provoz popisuje [nasazení](docs/deployment.md).
+
+## Vývoj
+
+Lokální prostředí, závislosti a vytvoření prvního správce popisuje
+[vývojový návod](docs/development.md).
 
 ## Architektura
 
@@ -62,21 +63,6 @@ TypeScript klient vzniká z OpenAPI; typy API se ručně nepřepisují.
 - [Instalace na školní server](docs/deployment.md), aktualizace a zálohy.
 - [Design system](docs/design-system.md) a [směr produktu](docs/roadmap.md).
 - [Pravidla spolupráce a přispívání](CONTRIBUTING.md).
-
-Správce instalace lze nainstalovat ze zdrojů příkazem `uv tool install ./deploy`.
-Příkaz `bod doctor` ověří Docker a volné místo. Balíček zatím není publikovaný na PyPI.
-Moduly vybíráš při instalaci a později je můžeš přidávat:
-
-```sh
-bod install --domain bod.skola.cz --modules timetable
-bod modules list
-bod modules add classbook
-```
-
-Závislosti se doplní automaticky; nevybrané agendy nejsou v obrazech ani v API.
-
-Školní instalace používá hotové obrazy. Požadavky a správu instalace
-popisuje [nasazení](docs/deployment.md#příprava).
 
 ## Autoři
 

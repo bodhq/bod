@@ -18,7 +18,7 @@ Turborepo spouští kontroly a build. Verze prostředí určuje
 | `packages/api-client` | Generované TypeScript typy a SDK |
 | `packages/config-typescript` | Sdílená konfigurace TypeScriptu |
 | `tests` | Testy API, webu, prohlížeče a nasazení |
-| `deploy` | Compose, offline archiv a Python balíček `bod-school` s příkazem `bod` |
+| `deploy` | Compose, offline archiv a samostatný příkaz `bod` |
 | `scripts` | Společné příkazy CI a vydávání |
 | `.github` | CI, vydávání a pravidla spolupráce |
 
@@ -212,8 +212,8 @@ historickým řetězcem. Přechod z dílčí na úplnou sestavu pokračuje přes
 `bod_modules`, bez opakovaného provádění historických migrací.
 
 CI sestaví každou podporovanou sestavu jako pár obrazů ze stejné revize.
-`deploy/profiles.json` určuje odkazy na vydané páry, offline archiv navíc
-obsahuje `modules.json`. Instalátor před migracemi porovná zabudovaný seznam
+`deploy/VERSION` je jediný zdroj verze; odkazy na vydané páry se odvozují
+z této verze a manifestu. Offline archiv navíc obsahuje `modules.json`. Instalátor před migracemi porovná zabudovaný seznam
 modulů v obou obrazech, ověří závislosti a vytvoří zálohu. Přidání agendy je
 aktualizací celé kompatibilní sestavy. Postup a obnovu popisuje
 [nasazení](deployment.md).
