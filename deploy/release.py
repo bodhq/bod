@@ -37,6 +37,12 @@ def unpack(source: Path, destination: Path) -> None:
             ):
                 raise ValueError("Balíček obsahuje neplatnou cestu nebo odkaz.")
         archive.extractall(destination, filter="data")
+    # The data filter ignores archived directory modes. The CLI's private umask
+    # must not make restored code inaccessible to the API/Caddy container UIDs.
+    for path in destination.rglob("*"):
+        if path.is_dir():
+            path.chmod(0o755)
+    destination.chmod(0o755)
 
 
 def check_frontend(folder: Path, identifier: str, version: str) -> None:

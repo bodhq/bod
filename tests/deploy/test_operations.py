@@ -36,6 +36,8 @@ class Operations(unittest.TestCase):
         (self.runtime / "modules.json").write_text(
             '{"core_version":"0.1.1","modules":{}}'
         )
+        self.runtime.chmod(0o755)
+        (self.runtime / "modules.json").chmod(0o644)
         data = {
             "format": 1,
             "core": {
@@ -339,6 +341,7 @@ class Operations(unittest.TestCase):
         self.assertFalse((self.root / ".initialized").exists())
 
     def test_successful_restore_stops_old_database_without_deleting_volumes(self):
+        self.addCleanup(os.umask, os.umask(0o077))
         bod.write_env(
             self.school.images,
             {"API_IMAGE": "sha256:" + "a" * 64, "BOD_RUNTIME": str(self.runtime)},
@@ -358,6 +361,9 @@ class Operations(unittest.TestCase):
             self.release.data["core"]["api"],
         )
         self.assertFalse((self.root / ".pending-update").exists())
+        restored = Path(bod.read_env(self.school.images)["BOD_RUNTIME"])
+        self.assertEqual(restored.stat().st_mode & 0o005, 0o005)
+        self.assertEqual((restored / "modules.json").stat().st_mode & 0o004, 0o004)
         self.assertNotEqual(
             bod.read_env(self.school.config)["BOD_PROJECT"], "bod-original"
         )

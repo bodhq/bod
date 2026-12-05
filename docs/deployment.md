@@ -118,6 +118,10 @@ ve vyhrazených svazcích databáze, médií a certifikátů. Redis je dočasná
 bez diskového persistence. Cache stažených OCI artefaktů v adresáři instalace
 šetří opakované stahování; není to vývojová cache.
 
+Konfigurace a zálohy zůstávají soukromé pro správce. Adresáře rozbaleného
+runtime mají práva pro čtení a průchod napříč UID kontejnerů i po obnově;
+přísný `umask` instalátoru tato oprávnění nesmí změnit.
+
 Caddy komunikuje s API v síti `edge`; PostgreSQL a Redis jsou pouze v interní
 síti `data`, do které přistupuje API. Databáze nemá veřejný port ani přímé
 spojení z Caddy. API běží bez Linux capabilities a nemůže získat další
@@ -173,7 +177,7 @@ Pro nezávislé ověření před spuštěním může správce s GitHub CLI použ
 
 ```sh
 gh attestation verify ./bod-linux-amd64 --repo bodhq/bod \
-  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref refs/tags/v0.1.3
+  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref refs/tags/v0.1.4
 ```
 
 GitHub CLI není nutný pro běžnou instalaci. Podpisy vznikají při skutečném

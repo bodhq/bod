@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import http.cookiejar
 import json
+import os
 import re
 import secrets
 import shutil
@@ -28,6 +29,7 @@ def free_port():
 
 
 def main(bundle=None, modules="all"):
+    os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="bod-production-") as temporary:
         root = Path(temporary)
         release = bod.Release((bundle or ROOT / "dist") / "release.json")
