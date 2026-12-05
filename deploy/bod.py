@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import json
 import os
+import platform
 import re
 import secrets
 import shlex
@@ -15,13 +16,21 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
 APP = ("caddy", "web", "api")
 BACKUP = ("config.env", "images.env", "database.dump", "media.tar.gz")
 TEMPLATES = ("compose.yml", "Caddyfile")
-ASSETS = (*TEMPLATES, "images.env")
+ASSETS = TEMPLATES
+RELEASES = "https://github.com/bodhq/bod/releases"
+VERSION = (
+    Path(__file__).with_name("VERSION").read_text().strip()
+    if Path(__file__).with_name("VERSION").exists()
+    else "development"
+)
 
 
 def module_manifest():
@@ -70,15 +79,20 @@ def release_images(directory, profile, modules, image_file=None):
         if set(json.loads(descriptor.read_text())["modules"]) != set(modules):
             raise ValueError("Offline balíček obsahuje jinou sestavu modulů.")
         return read_env(image_file or directory / "images.env")
-    index = directory / "profiles.json"
-    if index.is_file():
-        entry = json.loads(index.read_text()).get(profile)
-        if not entry or set(entry["modules"]) != set(modules):
-            raise ValueError("Vydání neobsahuje zvolenou sestavu modulů.")
-        return entry["images"]
-    if profile != "full":
-        raise ValueError("Tento starší balíček neobsahuje vybranou modulární sestavu.")
-    return read_env(image_file or directory / "images.env")
+    if image_file and image_file.is_file():
+        if profile != "full":
+            raise ValueError("Dílčí offline sestava vyžaduje modules.json.")
+        return read_env(image_file)
+    if (
+        directory.resolve() != Path(__file__).resolve().parent
+        and not descriptor.exists()
+    ):
+        raise ValueError("Vydání musí obsahovat modules.json a images.env.")
+    suffix = "" if profile == "full" else "-" + profile
+    return {
+        f"{service.upper()}_IMAGE": f"ghcr.io/bodhq/bod/{service}:{VERSION}{suffix}"
+        for service in ("api", "web")
+    }
 
 
 def selected_release(school, args, directory, updating=False):
@@ -95,15 +109,19 @@ def selected_release(school, args, directory, updating=False):
                 or "none"
             )
         elif sys.stdin.isatty() and not updating:
-            print(
-                "Moduly: school (evidence školy), rooms (učebny), timetable (rozvrh), classbook (třídnice)."
+            manifest = module_manifest()
+            choices = list(manifest["profiles"].items())
+            print("Co chceš ve škole používat?")
+            for number, (profile, names) in enumerate(choices, start=1):
+                label = " + ".join(manifest["modules"][name]["title"] for name in names)
+                print(f"  {number}. {label or 'Pouze účty a přístupy'}")
+            default = next(
+                i for i, (name, _) in enumerate(choices, start=1) if name == "full"
             )
-            value = (
-                input(
-                    "Vyber moduly oddělené čárkou; all pro vše, none pro jádro (all): "
-                ).strip()
-                or "all"
-            )
+            choice = input(f"Vyber sestavu ({default}): ").strip() or str(default)
+            if not choice.isdigit() or not 1 <= int(choice) <= len(choices):
+                raise ValueError("Zvol číslo nabídnuté sestavy.")
+            value = ",".join(choices[int(choice) - 1][1]) or "none"
         else:
             value = "all"
     profile, modules = module_selection(value)
@@ -671,7 +689,7 @@ class School:
         except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             command = (
                 ["bod"]
-                if __package__
+                if __package__ or getattr(sys, "frozen", False)
                 else [sys.executable, str(Path(__file__).resolve())]
             )
             recovery = shlex.join(
@@ -686,6 +704,12 @@ class School:
 
 def main(argv=None, *, default_root=None):
     os.umask(0o077)
+    if getattr(sys, "frozen", False):
+        original = os.environ.get("LD_LIBRARY_PATH_ORIG")
+        if original is None:
+            os.environ.pop("LD_LIBRARY_PATH", None)
+        else:
+            os.environ["LD_LIBRARY_PATH"] = original
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--root",
@@ -693,6 +717,7 @@ def main(argv=None, *, default_root=None):
         default=default_root or Path(__file__).resolve().parent,
         help="Trvalý adresář instalace, konfigurace a záloh",
     )
+    parser.add_argument("--version", action="version", version=f"bod {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     installer = commands.add_parser("install")
     installer.add_argument("--domain")
@@ -744,10 +769,12 @@ def main(argv=None, *, default_root=None):
         "images",
         type=Path,
         nargs="?",
-        default=Path(__file__).resolve().parent / "images.env",
-        help="Nový balíček nebo images.env; výchozí je vydání nainstalovaného správce",
+        help="Volitelný offline balíček; jinak nejnovější stabilní vydání",
     )
     updater.add_argument("--offline", action="store_true")
+    updater.add_argument(
+        "--use-installed-release", action="store_true", help=argparse.SUPPRESS
+    )
     restorer = commands.add_parser("restore")
     restorer.add_argument("source", type=Path)
     restorer.add_argument("--yes", action="store_true")
@@ -769,7 +796,8 @@ def main(argv=None, *, default_root=None):
                 return 0
             args.command = "update"
             args.modules = ",".join([*previous, *args.names])
-            args.images = args.bundle or Path(__file__).resolve().parent / "images.env"
+            args.images = args.bundle
+            args.use_installed_release = False
         if (
             args.command not in {"install", "doctor", "verify"}
             and not school.config.is_file()
@@ -796,6 +824,16 @@ def main(argv=None, *, default_root=None):
                 else "Záloha staršího formátu je čitelná; neobsahuje kontrolní součty."
             )
         else:
+            if args.command == "update" and args.images is None:
+                if (
+                    getattr(sys, "frozen", False)
+                    and not args.offline
+                    and not args.use_installed_release
+                ):
+                    result = refresh(school.root, args.modules)
+                    if result is not None:
+                        return result
+                args.images = Path(__file__).resolve().parent / "images.env"
             if args.command == "install":
                 bundle = (args.bundle or Path(__file__).resolve().parent).resolve()
                 if (school.root / ".initialized").exists():
@@ -876,6 +914,7 @@ def main(argv=None, *, default_root=None):
         subprocess.CalledProcessError,
         subprocess.TimeoutExpired,
         tarfile.TarError,
+        urllib.error.URLError,
     ) as error:
         # Never include a subprocess command or school secrets in the operator message.
         print(
@@ -887,11 +926,66 @@ def main(argv=None, *, default_root=None):
         return 1
 
 
+def refresh(root, modules):
+    """Use the latest manager for online updates; keep the old binary on failure."""
+    with urllib.request.urlopen(
+        f"{RELEASES}/latest/download/version.txt", timeout=30
+    ) as response:
+        version = response.read(128).decode().strip()
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Vydání nemá platnou verzi.")
+    if version == VERSION:
+        return None
+    architecture = {"x86_64": "amd64"}.get(platform.machine())
+    if architecture is None or sys.platform != "linux":
+        raise ValueError("Automatická aktualizace podporuje Linux amd64.")
+    name = f"bod-linux-{architecture}"
+    url = f"{RELEASES}/download/{version}/{name}"
+    target = Path(sys.executable).resolve()
+    with urllib.request.urlopen(url + ".sha256", timeout=30) as response:
+        record = response.read(1024).decode().split()
+    if len(record) != 2 or record[1] != name:
+        raise ValueError("Vydání nemá platný kontrolní součet.")
+    expected = record[0]
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError("Vydání nemá platný kontrolní součet.")
+    descriptor, temporary = tempfile.mkstemp(prefix=".bod-", dir=target.parent)
+    candidate = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "wb") as output:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                shutil.copyfileobj(response, output)
+        if checksum(candidate) != expected:
+            raise ValueError("Kontrolní součet nového správce nesouhlasí.")
+        candidate.chmod(0o755)
+        command = [
+            str(candidate),
+            "--root",
+            str(root),
+            "update",
+            "--use-installed-release",
+        ]
+        if modules:
+            command += ["--modules", modules]
+        env = os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
+        # Do not pass bundled libraries to the new executable or host Docker.
+        if "LD_LIBRARY_PATH_ORIG" in env:
+            env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+        else:
+            env.pop("LD_LIBRARY_PATH", None)
+        result = subprocess.run(command, env=env, check=False).returncode
+        if result == 0:
+            candidate.replace(target)
+        return result
+    finally:
+        candidate.unlink(missing_ok=True)
+
+
 def cli():
-    """Installed command keeps mutable school files outside the Python package."""
+    """Keep school data outside the executable and its temporary runtime."""
     root = Path(os.environ.get("BOD_ROOT", Path.home() / ".local/share/bod"))
     return main(default_root=root)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(cli() if getattr(sys, "frozen", False) else main())

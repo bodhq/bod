@@ -90,19 +90,16 @@ case "${1:-check}" in
       images+=("$image")
     done <<< "$references"
     docker image save --output dist/deploy/images.tar "${images[@]}"
-    printf '%s\n' 'Requires Linux, Docker Compose and Python 3.12+.' \
-      'First install: python3 bod.py install --offline --domain bod.school.cz' \
-      'Update: python3 /path/to/new/deploy/bod.py --root /path/to/current/deploy update /path/to/new/deploy/images.env --offline' \
+    printf '%s\n' 'Requires Linux amd64 and Docker Compose. Use the bod executable; Python is only needed for the source fallback.' \
+      'First install: bod install --bundle ./deploy --offline --domain bod.school.cz' \
+      'Update: bod update /path/to/new/deploy --offline' \
       'Before updating, verify the archive checksum and keep the previous release.' > dist/deploy/README.txt
-    mkdir -p dist/releases
     python3 - "$profile" <<'PYPROFILE'
 import json, sys
 from pathlib import Path
 profile = sys.argv[1]
 modules = json.loads(Path("packages/modules/manifest.json").read_text())["profiles"][profile]
-refs = dict(line.split("=", 1) for line in Path("dist/deploy/images.env").read_text().splitlines())
 Path("dist/deploy/modules.json").write_text(json.dumps({"modules": modules}))
-Path(f"dist/releases/{profile}.json").write_text(json.dumps({"modules": modules, "images": refs}))
 PYPROFILE
     suffix=""
     if [[ "$profile" != full ]]; then suffix="-$profile"; fi
@@ -113,56 +110,18 @@ PYPROFILE
     uv run --frozen python tests/deploy/smoke.py --bundle dist/deploy
     ;;
   installer)
-    rm -rf dist/installer
-    mkdir -p dist/installer/deploy dist/installer/wheels dist/installer/packages/modules
-    cp deploy/bod.py deploy/compose.yml deploy/Caddyfile deploy/pyproject.toml deploy/images.env deploy/profiles.json dist/installer/deploy/
-    cp packages/modules/manifest.json dist/installer/packages/modules/manifest.json
-    cp LICENSE dist/installer/LICENSE
-    python3 - <<'PYINSTALLER'
-import os
-import json
-import re
-import shutil
-import tomllib
-from pathlib import Path
-
-root = Path("dist/installer/deploy")
-metadata = root / "pyproject.toml"
-base = tomllib.loads(metadata.read_text())["project"]["version"]
-release = os.environ.get("BOD_VERSION", "")
-catalog = json.loads((root / "profiles.json").read_text())
-manifest = json.loads((root.parent / "packages/modules/manifest.json").read_text())
-if {name: entry["modules"] for name, entry in catalog.items()} != manifest["profiles"]:
-    raise SystemExit("Release profiles must match the shared module manifest.")
-if release.startswith("v"):
-    if release != "v" + base:
-        raise SystemExit("Installer version must match the release tag.")
-    registry = os.environ.get("BOD_REGISTRY", "ghcr.io/bodhq/bod")
-    profiles = json.loads((root / "profiles.json").read_text())
-    for profile, entry in profiles.items():
-        suffix = "" if profile == "full" else "-" + profile
-        entry["images"] = {key: f"{registry}/{service}:{release}{suffix}" for key, service in (("API_IMAGE", "api"), ("WEB_IMAGE", "web"))}
-    (root / "profiles.json").write_text(json.dumps(profiles))
-    (root / "images.env").write_text("".join(f"{key}={value}\n" for key,value in profiles["full"]["images"].items()))
-elif release:
-    if not re.fullmatch(r"[0-9a-f]{40}", release):
-        raise SystemExit("Invalid installer release.")
-    profiles = {path.stem: json.loads(path.read_text()) for path in Path("dist/releases").glob("*.json")}
-    if set(profiles) != set(json.loads((root / "profiles.json").read_text())):
-        raise SystemExit("Build all module profiles before packaging a development installer.")
-    (root / "profiles.json").write_text(json.dumps(profiles))
-    shutil.copyfile("dist/deploy/images.env", root / "images.env")
-    metadata.write_text(metadata.read_text().replace(
-        f'version = "{base}"', f'version = "{base}+{release[:12]}"', 1
-    ))
-PYINSTALLER
-    uv build --wheel --no-sources dist/installer/deploy --out-dir dist/installer/wheels
-    cp dist/installer/wheels/*.whl dist/
-    : > dist/bod-installer.sha256
-    for wheel in dist/installer/wheels/*.whl; do
-      filename=${wheel##*/}
-      (cd dist && sha256sum "$filename") >> dist/bod-installer.sha256
-    done
+    version=${BOD_VERSION:-$(cat deploy/VERSION)}
+    [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$version" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid version' >&2; exit 1; }
+    if [[ "$version" == v* && "$version" != "$(cat deploy/VERSION)" ]]; then
+      echo 'Release tag must match deploy/VERSION.' >&2
+      exit 1
+    fi
+    mkdir -p dist
+    docker build --platform linux/amd64 --build-arg "BOD_VERSION=$version" \
+      -f deploy/Dockerfile --target artifact --output type=local,dest=dist .
+    cp deploy/install.sh dist/install.sh
+    printf '%s\n' "$version" > dist/version.txt
+    (cd dist && sha256sum bod-linux-amd64 > bod-linux-amd64.sha256)
     ;;
   publish)
     profile=${BOD_PROFILE:-full}
@@ -180,7 +139,7 @@ PYINSTALLER
   release)
     : "${BOD_VERSION:?Set a release tag}"
     [[ "$BOD_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-    gh release create "$BOD_VERSION" dist/bod-"$BOD_VERSION"-*.tar.gz dist/bod-"$BOD_VERSION"-*.sha256 dist/bod_school-*.whl dist/bod-installer.sha256 --draft --verify-tag --generate-notes
+    gh release create "$BOD_VERSION" dist/bod-"$BOD_VERSION"-*.tar.gz dist/bod-"$BOD_VERSION"-*.sha256 dist/bod-linux-amd64 dist/bod-linux-amd64.sha256 dist/install.sh dist/version.txt --draft --verify-tag --generate-notes
     ;;
   mirror)
     : "${GITLAB_TOKEN:?Missing GitLab mirror token}"

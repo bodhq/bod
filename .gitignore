@@ -69,6 +69,7 @@ playwright/.cache/
 
 # Lokální provoz a pracovní podklady
 /deploy/config.env
+/deploy/images.env
 /deploy/.initialized
 /deploy/.lock
 /deploy/.first-admin.txt
