@@ -272,7 +272,11 @@ class Operations(unittest.TestCase):
         ):
             self.school.update(candidate / "images.env", offline=True)
         self.assertEqual(events[:2], ["load", "backup"])
-        self.assertEqual(events[2][-2:], ("--pull", "never"))
+        updates = events[2:]
+        self.assertEqual([command[0] for command in updates], ["up", "up"])
+        for command in updates:
+            self.assertIn("--pull", command)
+            self.assertEqual(command[command.index("--pull") + 1], "never")
         self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:new")
 
     def test_failed_candidate_preparation_never_stops_original_services(self):

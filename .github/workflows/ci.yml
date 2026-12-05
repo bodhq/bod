@@ -13,6 +13,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   metadata:
+    name: ${{ matrix.check }}
+    strategy:
+      matrix:
+        check: [Validate PR title, Enforce Branch Naming Convention]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -23,6 +27,7 @@ jobs:
           BOD_BRANCH: ${{ github.head_ref }}
           BOD_TITLE: ${{ github.event.pull_request.title }}
   check:
+    name: Validate
     if: github.event.action != 'edited'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
