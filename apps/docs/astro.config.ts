@@ -51,6 +51,7 @@ export default defineConfig({
       locales: { root: { label: "Čeština", lang: "cs" } },
       customCss: ["./src/styles/docs.css"],
       components: {
+        Head: "./src/components/Head.astro",
         SiteTitle: "./src/components/SiteTitle.astro",
         Search: "./src/components/Search.astro",
       },
