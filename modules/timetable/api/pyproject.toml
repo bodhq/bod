@@ -1,0 +1,23 @@
+[project]
+name = "bod-timetable"
+version = "0.1.2"
+requires-python = ">=3.12"
+dependencies = ["bod-core>=0.1.1,<0.2", "bod-school>=0.1.1,<0.2", "bod-rooms>=0.1.1,<0.2"]
+
+[project.entry-points."bod.modules"]
+timetable = "bod_timetable:plugin"
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["bod_timetable"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"../module.json" = "bod_timetable/module.json"
+
+[tool.uv.sources]
+bod-core = { workspace = true }
+bod-school = { workspace = true }
+bod-rooms = { workspace = true }

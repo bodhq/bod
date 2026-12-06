@@ -47,10 +47,16 @@ test("login assets are public while account pages stay protected", async ({ page
   const font = await page.request.get("/fonts/plus-jakarta-sans.ttf");
   expect(font.status()).toBe(200);
   expect((await font.body()).subarray(0, 4)).toEqual(Buffer.from([0, 1, 0, 0]));
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({
+      status: 401,
+      json: { error: { code: "AUTH_UNAUTHENTICATED", message: "Přihlášení je vyžadováno." } },
+    }),
+  );
   for (const path of ["/app/settings/profile", "/brand-private"]) {
-    const response = await page.request.get(path, { maxRedirects: 0 });
-    expect(response.status()).toBe(307);
-    expect(response.headers().location).toMatch(/\/login$/);
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/login\?error=unauthorized$/);
+    await expect(page.getByRole("textbox", { name: "Uživatelské jméno" })).toBeVisible();
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("textbox", { name: "Uživatelské jméno" })).toBeVisible();

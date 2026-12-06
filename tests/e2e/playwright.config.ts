@@ -1,3 +1,6 @@
+import { homedir } from "node:os";
+import path from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
@@ -8,7 +11,22 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: "html",
+  outputDir: path.join(
+    process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
+    "playwright/results",
+  ),
+  reporter: [
+    [
+      "html",
+      {
+        outputFolder: path.join(
+          process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
+          "playwright/report",
+        ),
+        open: "never",
+      },
+    ],
+  ],
   use: {
     baseURL,
     ignoreHTTPSErrors: process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === "1",

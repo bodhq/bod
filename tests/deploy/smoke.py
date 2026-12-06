@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import http.cookiejar
-import importlib.util
 import json
 import os
 import re
@@ -12,17 +11,15 @@ import shutil
 import socket
 import ssl
 import subprocess
-import sys
-import time
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+from deploy import installation as bod
+
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("bod", ROOT / "deploy/bod.py")
-bod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(bod)
 
 
 def free_port():
@@ -31,30 +28,15 @@ def free_port():
         return sock.getsockname()[1]
 
 
-def main(bundle=None):
+def main(bundle=None, modules="all"):
+    os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="bod-production-") as temporary:
         root = Path(temporary)
-        for name in ("bod.py", "compose.yml", "Caddyfile"):
-            shutil.copyfile((bundle or ROOT / "deploy") / name, root / name)
-        shutil.copyfile(
-            ROOT / "packages/modules/manifest.json", root / "module-manifest.json"
-        )
-        shutil.copyfile(
-            ROOT / "packages/modules/module_registry.py", root / "module_registry.py"
-        )
-        modules = (
-            json.loads((bundle / "modules.json").read_text())["modules"]
-            if bundle
-            else None
-        )
-        selected = (
-            ",".join(modules) or "none"
-            if modules is not None
-            else os.environ.get("BOD_MODULES", "all")
-        )
-        _, selected_modules = bod.module_selection(selected)
-        (root / "modules.json").write_text(json.dumps({"modules": selected_modules}))
-        school = bod.School(root)
+        release = bod.Release((bundle or ROOT / "dist") / "release.json")
+        runtime = release.prepare(root, release.selection("none"), offline=bundle)
+        for name in bod.TEMPLATES:
+            shutil.copyfile(ROOT / "deploy" / name, root / name)
+        school = bod.Installation(root)
         prefix = "bod-ci-" + secrets.token_hex(6)
         port = free_port()
         origin = f"https://localhost:{port}"
@@ -63,7 +45,6 @@ def main(bundle=None):
             school.config,
             {
                 "BOD_PROJECT": prefix,
-                "BOD_MODULES": selected,
                 "BOD_BIND": "127.0.0.1",
                 "BOD_HTTP_PORT": str(free_port()),
                 "BOD_HTTPS_PORT": str(port),
@@ -75,14 +56,14 @@ def main(bundle=None):
                 "ALLOWED_ORIGINS": json.dumps([origin]),
             },
         )
-        if bundle:
-            shutil.copyfile(bundle / "images.env", school.images)
-            (root / "images.tar").symlink_to(bundle / "images.tar")
-        else:
-            bod.write_env(
-                school.images,
-                {"API_IMAGE": "bod-ci-api:verify", "WEB_IMAGE": "bod-ci-web:verify"},
-            )
+        bod.write_env(
+            school.images,
+            {
+                "API_IMAGE": release.api_image,
+                "BOD_RUNTIME": str(runtime),
+                **release.service_images,
+            },
+        )
         jar = http.cookiejar.CookieJar()
         client = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(jar),
@@ -102,6 +83,8 @@ def main(bundle=None):
             )
             with client.open(req, timeout=30) as response:
                 assert response.status == 200 and response.url == origin + path
+                assert response.headers.get("X-Content-Type-Options") == "nosniff"
+                assert response.headers.get("X-Frame-Options") == "DENY"
                 return response.read()
 
         def login(value):
@@ -111,7 +94,8 @@ def main(bundle=None):
 
         def media(value=None):
             script = (
-                'from pathlib import Path; import hashlib; p=Path("/var/lib/bod/media/smoke.bin"); '
+                "from pathlib import Path; import hashlib; "
+                'p=Path("/var/lib/bod/media/smoke.bin"); '
                 + (
                     f'p.write_bytes(bytes.fromhex("{value.hex()}"))'
                     if value is not None
@@ -131,20 +115,38 @@ def main(bundle=None):
 
         passed = False
         try:
-            installation = subprocess.run(
-                [
-                    sys.executable,
-                    str(root / "bod.py"),
-                    "install",
-                    "--domain",
-                    "localhost",
-                    *(["--offline"] if bundle else []),
-                ],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=300,
-            )
+            with __import__("contextlib").redirect_stdout(
+                __import__("io").StringIO()
+            ) as output:
+                school.activate(
+                    release, runtime, domain="localhost", offline=bool(bundle)
+                )
+            installation_output = output.getvalue()
+            networks = {}
+            for service in ("caddy", "api", "db", "redis"):
+                identifier = school.compose(
+                    "ps", "-q", service, capture_output=True, text=True
+                ).stdout.strip()
+                container = json.loads(
+                    subprocess.check_output(
+                        ["docker", "inspect", identifier], text=True
+                    )
+                )[0]
+                networks[service] = set(container["NetworkSettings"]["Networks"])
+                if service == "api":
+                    assert container["Config"]["User"] not in {"", "root", "0"}
+                    assert "ALL" in container["HostConfig"]["CapDrop"]
+                    options = container["HostConfig"]["SecurityOpt"]
+                    assert "no-new-privileges:true" in options
+            assert networks["caddy"].isdisjoint(networks["db"] | networks["redis"])
+            assert networks["api"] == networks["caddy"] | networks["db"]
+            for network in networks["db"] | networks["redis"]:
+                definition = json.loads(
+                    subprocess.check_output(
+                        ["docker", "network", "inspect", network], text=True
+                    )
+                )[0]
+                assert definition["Internal"]
             deadline = time.monotonic() + 30
             while True:
                 try:
@@ -160,12 +162,12 @@ def main(bundle=None):
             except urllib.error.HTTPError as error:
                 assert error.code == 401
             html = request("/login").decode()
-            assets = set(re.findall(r'(?:src|href)="(/_next/static/[^"]+)"', html))
+            assets = set(re.findall(r'(?:src|href)="(/assets/[^"]+)"', html))
             assert assets
             for asset in assets:
                 request(asset)
             temporary_password = re.search(
-                r"Dočasné heslo: (\S+)", installation.stdout
+                r"Dočasné heslo: (\S+)", installation_output
             ).group(1)
             login(temporary_password)
             current_password = secrets.token_urlsafe(24)
@@ -181,11 +183,28 @@ def main(bundle=None):
             request("/app")
             original_media = b"school-media\x00\n"
             media(original_media)
-            update = root / "candidate-images.env"
-            bod.write_env(update, bod.read_env(school.images))
-            school.update(update, offline=bool(bundle))
-            assert list((root / "backups").glob("*/.complete"))
-            login(current_password)
+            selected = []
+            initial_image = bod.read_env(school.images)["API_IMAGE"]
+            for identifier in release.selection(modules):
+                selected.append(identifier)
+                updated = release.prepare(root, selected, offline=bundle)
+                school.activate(release, updated, updating=True, offline=bool(bundle))
+                assert (
+                    json.loads(request("/api/v1/system/modules"))["modules"] == selected
+                )
+                assert bod.read_env(school.images)["API_IMAGE"] == initial_image
+                login(current_password)
+            if selected:
+                assert list((root / "backups").glob("*/.complete"))
+            before = set((root / "backups").glob("*/.complete"))
+            school.activate(
+                release,
+                updated if selected else runtime,
+                updating=True,
+                offline=bool(bundle),
+            )
+            assert set((root / "backups").glob("*/.complete")) == before
+            assert json.loads(request("/health"))["status"] == "ok"
             backup = school.backup(root / "backup")
             media(b"after-backup")
             school.restore(backup)
@@ -195,10 +214,11 @@ def main(bundle=None):
             assert bod.read_env(school.config)["BOD_PROJECT"] != prefix
             passed = True
             print(
-                "Production smoke passed: HTTPS, assets, secure login, SSR, update, backup and restore."
+                "Production smoke passed: HTTPS, assets, secure login, "
+                "update, backup and restore."
             )
         finally:
-            # Exact random prefix belongs only to this invocation; never remove other projects.
+            # This random prefix belongs only to the current invocation.
             result = subprocess.run(
                 ["docker", "compose", "ls", "--all", "--format", "json"],
                 check=True,
@@ -225,5 +245,6 @@ def main(bundle=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--modules", default="all")
     args = parser.parse_args()
-    main(args.bundle.resolve() if args.bundle else None)
+    main(args.bundle.resolve() if args.bundle else None, args.modules)

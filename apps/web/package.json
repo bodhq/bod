@@ -2,32 +2,28 @@
   "name": "@bod/web",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build",
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
     "lint": "biome check --error-on-warnings .",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage --passWithNoTests",
-    "start": "next start"
+    "start": "vite preview --host 0.0.0.0 --port 3000"
   },
   "dependencies": {
     "@bod/api-client": "workspace:*",
-    "@hookform/resolvers": "^5.7.1",
-    "@t3-oss/env-nextjs": "^0.13.11",
+    "@bod/core": "workspace:*",
+    "@module-federation/enhanced": "^2.9.7",
     "@tanstack/react-query": "^5.101.4",
-    "clsx": "^2.1.1",
-    "lucide-react": "^1.23.0",
-    "next": "16.4.5",
-    "next-themes": "^0.4.6",
-    "nextjs-toploader": "^3.9.17",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "react-hook-form": "^7.80.0",
-    "tailwind-merge": "^3.7.0",
-    "zod": "^4.6.7",
-    "zustand": "^5.0.15"
+    "react-router": "^7.0.0"
   },
   "devDependencies": {
-    "@bod/config-typescript": "workspace:*",
+    "@bod/classbook": "workspace:*",
+    "@bod/rooms": "workspace:*",
+    "@bod/school": "workspace:*",
+    "@bod/timetable": "workspace:*",
+    "@module-federation/vite": "1.25.3",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.1",
@@ -37,10 +33,14 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "4.1.12",
+    "ajv-formats": "^3.0.1",
     "jsdom": "^29.1.1",
+    "rollup-plugin-sbom": "5.0.4",
     "tailwindcss": "^4",
     "typescript": "^6.0.3",
     "vite": "^8.1.6",
     "vitest": "4.1.12"
-  }
+  },
+  "type": "module",
+  "version": "0.1.2"
 }

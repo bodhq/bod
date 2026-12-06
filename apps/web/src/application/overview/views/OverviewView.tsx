@@ -1,8 +1,4 @@
-"use client";
-
-import { ModuleLayout } from "@/core/ui/layout/Page";
-import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import "@/modules/classbook/classbook.css";
+import { ModuleLayout, Panel, PanelHeader } from "@bod/core";
 
 import { ExcuseTasks } from "../components/ExcuseTasks";
 import { PersonalDay } from "../components/PersonalDay";

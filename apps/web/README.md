@@ -1,23 +1,19 @@
-# bod web
+# Web
 
-Frontend v Next.js a Reactu. Příkazy spouštěj z kořene repozitáře.
-
-| Část | Odpovědnost |
-| --- | --- |
-| `src/app` | Routy a serverové hranice |
-| `src/core` | Povinné jádro: přihlášení, účet, přístupy, UI, API a obecné evidence |
-| `src/application` | Zapojení agend, navigace a společný přehled |
-| `src/modules` | Rozšiřitelné školní agendy, jejich views, hooky a data |
-| `public/brand` | Tokeny a generované podklady identity |
+Host React/Vite aplikace. `src/application` načítá instalované moduly,
+skládá navigaci a společný přehled. Přihlášení, účet, přístupy a sdílené UI
+vlastní `packages/core-web`; instalovatelné agendy jsou v `modules/<id>/web`.
+Produkční web jsou statické soubory obsluhované Caddy, bez Node serveru.
 
 ```sh
 pnpm web:dev
+pnpm --filter @bod/web build
+BOD_MODULE=school pnpm --filter @bod/web build
 ```
 
-Před prvním spuštěním připrav prostředí a API klienta podle
-[vývojového návodu](../../docs/development.md).
+Jediná Vite konfigurace obsluhuje host i samostatné moduly. Module Federation
+sdílí React a veřejné `@bod/core`; `public.ts` je veřejné API agendy.
+Interní soubory jiné agendy se neimportují.
 
-[Architektura](../../docs/architecture.md) ·
-[Design system](../../docs/design-system.md) ·
-[Testování](../../docs/testing.md#web) ·
-[Nasazení](../../docs/deployment.md)
+[Vývoj](../../docs/content/development/setup.md) | [Architektura](../../docs/content/development/architecture.md) |
+[Design system](../../docs/content/development/design-system.md) | [Nasazení](../../docs/content/operations/deployment.md)

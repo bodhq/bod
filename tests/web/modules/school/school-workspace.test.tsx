@@ -3,22 +3,26 @@ import type { ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, URL as NodeURL } from "node:url";
 
+import { useAuthStore } from "@core/auth/store";
+import { resourcePath } from "@core/records/api";
+import { RecordCatalogProvider } from "@core/records/catalog";
+import { RecordForm } from "@core/records/components/RecordForm";
+import { ReferenceField } from "@core/records/components/ReferenceField";
+import { formDefaults, formPayload } from "@core/records/form-values";
+import { RecordScopeProvider } from "@core/records/scope";
+import { addDays, localInstant, monday, schoolInstant } from "@core/time/school";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getResource, resources, workflows } from "@/application/catalog";
-import { useAuthStore } from "@/core/auth/store";
-import { resourcePath } from "@/core/records/api";
-import { RecordCatalogProvider } from "@/core/records/catalog";
-import { RecordForm } from "@/core/records/components/RecordForm";
-import { ReferenceField } from "@/core/records/components/ReferenceField";
-import { formDefaults, formPayload } from "@/core/records/form-values";
-import { RecordScopeProvider } from "@/core/records/scope";
-import { addDays, localInstant, monday, schoolInstant } from "@/core/time/school";
+import { getResource, resources, workflows } from "../../fixtures/catalog";
+import { render } from "../../render";
 
-vi.mock("@/core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 afterEach(() => vi.restoreAllMocks());
 
 function wrapper({ children }: { children: ReactNode }) {

@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "id": "school",
+  "title": "Evidence školy",
+  "requires": [],
+  "routers": ["actions", "router"],
+  "tables": [
+    "school_years",
+    "study_fields",
+    "specializations",
+    "classes",
+    "class_enrollments",
+    "parent_students",
+    "subjects",
+    "group_divisions",
+    "teaching_groups",
+    "teaching_group_memberships",
+    "group_specialization_rules",
+    "group_study_field_rules",
+    "role_school_scopes"
+  ],
+  "permissions": {
+    "school.manage": "Spravovat evidenci školy, tříd a skupin"
+  },
+  "roles": {
+    "student": {
+      "title": "Žák",
+      "permissions": ["profile.self.read", "profile.self.update"],
+      "context": "student"
+    },
+    "parent": {
+      "title": "Rodič",
+      "permissions": ["profile.self.read", "profile.self.update"],
+      "context": "parent"
+    },
+    "teacher": {
+      "title": "Učitel",
+      "permissions": ["profile.self.read", "profile.self.update"],
+      "context": "teacher"
+    }
+  },
+  "role_contexts": {
+    "student": "Žák",
+    "parent": "Rodič",
+    "teacher": "Učitel"
+  },
+  "api": {
+    "role_scope": "access"
+  }
+}

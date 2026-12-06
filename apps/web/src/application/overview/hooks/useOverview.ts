@@ -1,8 +1,5 @@
-"use client";
-
-import { schoolRole } from "@/core/auth/roles";
-import { useAuthUser } from "@/core/auth/store";
-import { usePermissions } from "@/core/records/hooks";
+import { useAuthUser, usePermissions } from "@bod/core";
+import { schoolRole } from "@bod/school";
 
 export function useOverview() {
   const user = useAuthUser();

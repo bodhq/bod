@@ -1,9 +1,5 @@
-"use client";
+import { recordQueries, usePermissions, useRecordCatalog } from "@bod/core";
 import { useQueries } from "@tanstack/react-query";
-
-import { useRecordCatalog } from "@/core/records/catalog";
-import { usePermissions } from "@/core/records/hooks";
-import { recordQueries } from "@/core/records/queries";
 
 const collections = [
   "school_years",

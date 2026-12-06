@@ -1,15 +1,16 @@
 from uuid import UUID
 
-from .conftest import HEADERS
+from bod_core.access.repository import AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.audit.models import AuditEvent
+from bod_core.config import settings
+from bod_core.users.models import User
 from fastapi.testclient import TestClient
-from server.core.access.repository import AccessRepository
-from server.core.access.services import AccessService
-from server.core.audit.models import AuditEvent
-from server.core.config import settings
-from server.core.users.models import User
 from server.main import app
 from sqlalchemy import Column, ForeignKey, Integer, MetaData, Table, Uuid, insert
 from sqlmodel import Session, select
+
+from .conftest import HEADERS
 
 
 def issue(admin, username="test.user", roles=None):
@@ -457,7 +458,7 @@ def test_session_role_must_belong_to_that_user_in_database(admin, db_engine):
     from datetime import UTC, datetime, timedelta
 
     import pytest
-    from server.core.auth.models import AuthSession
+    from bod_core.auth.models import AuthSession
     from sqlalchemy.exc import IntegrityError
 
     issued = issue(admin)

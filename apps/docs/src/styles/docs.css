@@ -1,0 +1,246 @@
+@import "../../../../packages/core-web/src/ui/styles/tokens.css";
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans.ttf") format("truetype");
+}
+
+:root {
+  --sl-font: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-jakarta: "Plus Jakarta Sans";
+  --sl-content-width: 49rem;
+  --sl-sidebar-width: 18rem;
+  --sl-menu-button-size: var(--bod-layout-touch);
+  --sl-text-h1: clamp(var(--bod-type-page), 4vw, 3.2rem);
+  --sl-text-h2: 1.65rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-body: 1rem;
+  --sl-color-accent-low: var(--bod-brand-ink);
+  --sl-color-accent: var(--bod-brand-lime);
+  --sl-color-accent-high: var(--bod-brand-lime);
+  --sl-color-white: var(--bod-dark-text);
+  --sl-color-gray-1: var(--bod-dark-text);
+  --sl-color-gray-2: var(--bod-dark-text-muted);
+  --sl-color-gray-3: var(--bod-dark-text-muted);
+  --sl-color-gray-4: var(--bod-dark-border-hover);
+  --sl-color-gray-5: var(--bod-dark-border);
+  --sl-color-gray-6: var(--bod-dark-muted);
+  --sl-color-black: var(--bod-dark-canvas);
+  --sl-color-bg-nav: var(--bod-dark-surface);
+  --sl-color-bg-sidebar: var(--bod-dark-canvas);
+  --sl-color-bg-inline-code: var(--bod-dark-muted);
+  --sl-color-hairline-light: var(--bod-dark-border);
+  --sl-color-hairline-shade: var(--bod-dark-border);
+  --sl-color-text-accent: var(--bod-brand-lime);
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: var(--bod-brand-paper);
+  --sl-color-accent: var(--bod-brand-lime-ink);
+  --sl-color-accent-high: var(--bod-brand-ink);
+  --sl-color-white: var(--bod-light-text);
+  --sl-color-gray-1: var(--bod-light-text);
+  --sl-color-gray-2: var(--bod-light-text-muted);
+  --sl-color-gray-3: var(--bod-light-text-muted);
+  --sl-color-gray-4: var(--bod-light-border-hover);
+  --sl-color-gray-5: var(--bod-light-border);
+  --sl-color-gray-6: var(--bod-light-muted);
+  --sl-color-black: var(--bod-brand-white);
+  --sl-color-bg-nav: var(--bod-brand-white);
+  --sl-color-bg-sidebar: var(--bod-light-canvas);
+  --sl-color-bg-inline-code: var(--bod-light-input);
+  --sl-color-hairline-light: var(--bod-light-border);
+  --sl-color-hairline-shade: var(--bod-light-border);
+  --sl-color-text-accent: var(--bod-brand-lime-ink);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--sl-font);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--sl-color-text-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+site-search button[data-open-modal] {
+  min-width: var(--bod-layout-touch);
+  min-height: var(--bod-layout-touch);
+}
+
+site-search button[data-close-modal] {
+  display: inline-flex;
+  position: sticky;
+  top: 0;
+  min-height: var(--bod-layout-touch);
+  height: auto;
+  padding-inline: var(--bod-space-3);
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: var(--bod-shape-soft);
+  background: var(--sl-color-bg-nav);
+}
+
+#starlight__search {
+  --sl-search-cancel-space: 0px;
+}
+
+.sl-menu-button {
+  border-radius: var(--bod-shape-soft);
+  box-shadow: none;
+  background: transparent;
+  color: var(--sl-color-white);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.035em;
+  font-weight: var(--bod-type-bold);
+}
+
+.site-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bod-space-5);
+  color: var(--sl-color-white);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-symbol svg {
+  display: block;
+  width: 3.5rem;
+  height: auto;
+}
+
+.brand-label {
+  padding-inline-start: var(--bod-space-5);
+  border-inline-start: 1px solid var(--sl-color-hairline-light);
+  color: var(--sl-color-gray-2);
+  font-size: var(--bod-type-small);
+  font-weight: var(--bod-type-medium);
+  letter-spacing: -0.02em;
+}
+
+.hero {
+  padding-block: var(--bod-space-16);
+}
+
+.hero h1 {
+  max-width: 17ch;
+  font-size: clamp(2.65rem, 6vw, 4.7rem);
+  line-height: 1.08;
+  letter-spacing: -0.055em;
+}
+
+.hero .tagline {
+  max-width: 39rem;
+  font-size: 1.15rem;
+  line-height: 1.8;
+  color: var(--sl-color-gray-2);
+}
+
+.hero .sl-link-button {
+  min-height: var(--bod-layout-touch);
+  border-radius: var(--bod-shape-soft);
+  font-size: var(--bod-type-small);
+  font-weight: var(--bod-type-semibold);
+}
+
+.hero .sl-link-button.primary {
+  background: var(--bod-brand-lime);
+  border-color: var(--bod-brand-lime-edge);
+  color: var(--bod-brand-ink);
+}
+
+.hero .sl-link-button.secondary {
+  color: var(--sl-color-white);
+  border-color: var(--sl-color-gray-5);
+}
+
+.docs-intro {
+  border-top: 1px solid var(--sl-color-hairline-light);
+  padding-top: var(--bod-space-12);
+  margin-bottom: var(--bod-space-8);
+}
+
+.docs-intro .eyebrow {
+  font-size: var(--bod-type-small);
+  color: var(--sl-color-text-accent);
+  font-weight: var(--bod-type-semibold);
+}
+
+.docs-intro h2 {
+  margin-top: var(--bod-space-3);
+  font-size: clamp(1.45rem, 3vw, 2rem);
+}
+
+.docs-intro p:last-child {
+  color: var(--sl-color-gray-2);
+}
+
+.sl-link-card {
+  border-radius: var(--bod-shape-soft);
+  box-shadow: none;
+  padding: var(--bod-space-6);
+}
+
+.docs-release {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bod-space-4);
+  margin-block: var(--bod-space-12);
+  color: var(--sl-color-gray-2);
+  font-size: var(--bod-type-small);
+}
+
+.expressive-code .frame {
+  border-radius: var(--bod-shape-soft);
+}
+
+nav.sidebar a[aria-current="page"] {
+  color: var(--bod-brand-ink);
+  background: var(--bod-brand-lime);
+  border-radius: var(--bod-shape-subtle);
+  font-weight: var(--bod-type-semibold);
+}
+
+.right-sidebar a[aria-current="true"] {
+  border-inline-start: none;
+  color: var(--sl-color-text-accent);
+}
+
+@media (width < 50rem) {
+  site-search button[data-open-modal],
+  .sl-menu-button {
+    align-items: center;
+    justify-content: center;
+    width: var(--bod-layout-touch);
+    height: var(--bod-layout-touch);
+    padding: 0;
+    font-size: var(--sl-text-xl);
+  }
+
+  .hero {
+    padding-block: var(--bod-space-8);
+  }
+
+  .brand-label {
+    display: none;
+  }
+
+  .sidebar a,
+  .sidebar summary,
+  .sl-menu-button,
+  starlight-theme-select select {
+    min-height: var(--bod-layout-touch);
+  }
+}

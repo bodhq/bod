@@ -1,9 +1,7 @@
 import type { BuildingLayoutRead } from "@bod/api-client/types.gen";
-import type { SchoolPlan } from "@/modules/rooms/school-plan";
+import type { SchoolPlan } from "@modules/rooms/school-plan";
 
-import { describe, expect, it } from "vitest";
-
-import { pairKey, planConnectionEdits } from "@/modules/rooms/connections";
+import { pairKey, planConnectionEdits } from "@modules/rooms/connections";
 import {
   compileSchoolPlan,
   emptySchoolPlan,
@@ -16,8 +14,9 @@ import {
   schoolPlanSchema,
   schoolPlanStorageKey,
   suggestBuildingCode,
-} from "@/modules/rooms/school-plan";
-import { projectTransfers } from "@/modules/rooms/transfer-draft";
+} from "@modules/rooms/school-plan";
+import { projectTransfers } from "@modules/rooms/transfer-draft";
+import { describe, expect, it } from "vitest";
 
 function school(): SchoolPlan {
   return {

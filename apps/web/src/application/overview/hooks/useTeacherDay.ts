@@ -1,15 +1,15 @@
-"use client";
+import { buildJournalDay, getMyLessons } from "@bod/classbook";
+import {
+  addDays,
+  schoolDay,
+  useAuthUser,
+  usePermissions,
+  useReferenceNames,
+  useSchoolDay,
+  workspaceKey,
+} from "@bod/core";
+import { scheduleNames, timetableQueries } from "@bod/timetable";
 import { useQuery } from "@tanstack/react-query";
-
-import { useAuthUser } from "@/core/auth/store";
-import { workspaceKey } from "@/core/records/api";
-import { usePermissions, useReferenceNames } from "@/core/records/hooks";
-import { addDays, schoolDay } from "@/core/time/school";
-import { useSchoolDay } from "@/core/time/useSchoolClock";
-import { getMyLessons } from "@/modules/classbook/api";
-import { buildJournalDay } from "@/modules/classbook/journal";
-import { scheduleNames } from "@/modules/timetable/names";
-import { timetableQueries } from "@/modules/timetable/queries";
 
 import { chronologicalSchedule, lessonPhase, teachingDay, teachingDayTitle } from "../day";
 

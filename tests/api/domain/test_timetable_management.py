@@ -1,9 +1,9 @@
 from uuid import uuid4
 
+from bod_core.audit.models import AuditEvent
 from sqlmodel import Session, select
-from tests.api.domain.test_er_workflows import post, publish, setup_plan
 
-from server.core.audit.models import AuditEvent
+from tests.api.domain.test_er_workflows import post, publish, setup_plan
 
 BASE = "/api/v1/timetable"
 

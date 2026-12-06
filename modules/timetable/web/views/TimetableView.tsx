@@ -1,0 +1,103 @@
+import {
+  EmptyState,
+  ModuleLayout,
+  RelatedRecords,
+  ResourceWorkspace,
+  useConfirm,
+  usePermissions,
+  useQueryValue,
+  ViewSwitcher,
+} from "@bod/core";
+import { SchoolYearScope } from "@bod/school";
+import { CalendarDays, Copy, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+
+import { PlannerWorkspace } from "../components/PlannerWorkspace";
+import { ScheduleWorkspace } from "../components/ScheduleWorkspace";
+import "../timetable.css";
+
+export function TimetableView() {
+  const can = usePermissions();
+  const [view, setView] = useQueryValue("view");
+  const [dirty, setDirty] = useState(false);
+  const confirm = useConfirm();
+  const navigate = (action: () => void) => {
+    if (!dirty) {
+      action();
+      return;
+    }
+    confirm({
+      title: "Zahodit rozepsané opakování?",
+      description: "Změny cyklu ještě nejsou uložené.",
+      confirmLabel: "Zahodit změny",
+      onConfirm: action,
+    });
+  };
+  const read = can("timetable.read");
+  const manage = can("timetable.edit") || can("timetable.substitute");
+
+  const selected =
+    ((view === "schedule" || !view) && read) || !manage
+      ? "schedule"
+      : view === "changes" && can("timetable.substitute")
+        ? "changes"
+        : "manage";
+  const navigation = manage ? (
+    <ViewSwitcher
+      label="Rozvrh"
+      items={[
+        ...(read ? [{ id: "schedule", title: "Týdenní rozvrh", icon: CalendarDays }] : []),
+        ...(can("timetable.edit")
+          ? [{ id: "manage", title: "Příprava rozvrhu", icon: SlidersHorizontal }]
+          : []),
+        ...(can("timetable.substitute") ? [{ id: "changes", title: "Suplování", icon: Copy }] : []),
+      ]}
+      value={selected}
+      onChange={(value) => navigate(() => setView(value))}
+    />
+  ) : undefined;
+  return (
+    <ModuleLayout title="Rozvrh" navigation={navigation}>
+      {!read && !manage ? (
+        <EmptyState title="K rozvrhu nemáte oprávnění">
+          Příslušná oprávnění přiděluje správce školy.
+        </EmptyState>
+      ) : selected === "schedule" ? (
+        <ScheduleWorkspace />
+      ) : (
+        <SchoolYearScope compact beforeChange={navigate}>
+          {(yearSelector) =>
+            selected === "changes" ? (
+              <>
+                {yearSelector}
+                <ResourceWorkspace
+                  module="timetable"
+                  resourceIds={["lesson_occurrences"]}
+                  renderResource={() => (
+                    <RelatedRecords
+                      resourceId="lesson_occurrences"
+                      sections={[
+                        {
+                          id: "lesson_changes",
+                          parentField: "lesson_occurrence_id",
+                          createLabel: "Změnit hodinu",
+                        },
+                      ]}
+                    />
+                  )}
+                />
+              </>
+            ) : can("timetable.edit") ? (
+              <PlannerWorkspace yearSelector={yearSelector} onDirtyChange={setDirty} />
+            ) : (
+              <>
+                {yearSelector}
+                <ResourceWorkspace module="timetable" />
+              </>
+            )
+          }
+        </SchoolYearScope>
+      )}
+    </ModuleLayout>
+  );
+}

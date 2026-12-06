@@ -1,6 +1,5 @@
+import { buildBellDay, clockMinutes } from "@modules/timetable/bell-schedule";
 import { expect, it } from "vitest";
-
-import { buildBellDay, clockMinutes } from "@/modules/timetable/bell-schedule";
 
 it("previews the whole school day with the long break after the selected lesson", () => {
   const day = buildBellDay("08:00", 6, 45, 10, 20, 2);

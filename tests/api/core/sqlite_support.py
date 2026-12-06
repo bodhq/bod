@@ -10,10 +10,10 @@ from datetime import UTC, datetime
 from threading import Lock
 
 import pytest
-from server.core.access.repository import AccessRepository
-from server.core.audit.models import AuditEvent
-from server.core.auth.models import AuthSession
-from server.core.users.models import User
+from bod_core.access.repository import AccessRepository
+from bod_core.audit.models import AuditEvent
+from bod_core.auth.models import AuthSession
+from bod_core.users.models import User
 from sqlalchemy import Engine, event
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles

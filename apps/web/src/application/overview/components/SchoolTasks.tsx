@@ -1,13 +1,17 @@
-"use client";
-import { rowLabel } from "@/core/records/format";
-import { DateBadge } from "@/core/time/DateBadge";
-import { schoolDay, timeLabel } from "@/core/time/school";
-import { ButtonLink } from "@/core/ui/actions/Button";
-import { Badge, BadgeGroup } from "@/core/ui/feedback/Badge";
-import { ErrorState } from "@/core/ui/feedback/ErrorState";
-import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import { journalHref } from "@/modules/classbook/journal";
+import { journalHref } from "@bod/classbook";
+import {
+  Badge,
+  BadgeGroup,
+  ButtonLink,
+  DateBadge,
+  ErrorState,
+  LoadingState,
+  Panel,
+  PanelHeader,
+  rowLabel,
+  schoolDay,
+  timeLabel,
+} from "@bod/core";
 
 import { useSchoolTasks } from "../hooks/useSchoolTasks";
 

@@ -1,0 +1,47 @@
+@import "./ui/styles/layers.css";
+
+@import "tailwindcss" source(none);
+@import "./ui/styles/tokens.css";
+@import "./ui/styles/primitives.css";
+@import "./shell/shell.css";
+@import "./records/records.css";
+@source "./";
+@source "../../../apps/web/src/application";
+
+@layer accessibility {
+  :where(input, select, textarea, button, a[href], summary, [tabindex]) {
+    scroll-margin-block: 6rem 10rem;
+  }
+  summary {
+    min-height: 44px;
+    align-content: center;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.01ms;
+      scroll-behavior: auto;
+    }
+  }
+  :root[data-reduce-motion="true"] *,
+  :root[data-reduce-motion="true"] *::before,
+  :root[data-reduce-motion="true"] *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --font-jakarta: "Plus Jakarta Sans";
+}

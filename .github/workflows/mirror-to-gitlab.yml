@@ -16,6 +16,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: scripts/ci mirror
+      - run: |
+          git push "https://oauth2:${GITLAB_TOKEN}@${GITLAB_REPOSITORY}" \
+            'refs/remotes/origin/main:refs/heads/main' \
+            'refs/remotes/origin/develop:refs/heads/develop' 'refs/tags/v*:refs/tags/v*'
         env:
+          GITLAB_REPOSITORY: gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu.git
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}

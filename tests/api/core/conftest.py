@@ -17,14 +17,15 @@ os.environ["DATABASE_URL"] = "sqlite://"
 
 os.environ["DEBUG"] = "false"
 
-import server.core.database as database  # noqa: E402
+import bod_core.database as database  # noqa: E402
 import server.main as main  # noqa: E402
-from server.core.access.repository import AccessRepository  # noqa: E402
-from server.core.access.services import AccessService  # noqa: E402
-from server.core.auth.dependencies import get_login_attempt_limiter  # noqa: E402
-from server.core.auth.rate_limit import LoginAttemptLimiter  # noqa: E402
-from server.core.config import settings  # noqa: E402
-from server.core.legacy_migrations import migrate  # noqa: E402
+from bod_core.access.repository import AccessRepository  # noqa: E402
+from bod_core.access.services import AccessService  # noqa: E402
+from bod_core.auth.dependencies import get_login_attempt_limiter  # noqa: E402
+from bod_core.auth.rate_limit import LoginAttemptLimiter  # noqa: E402
+from bod_core.config import settings  # noqa: E402
+from server.compat.migrations import migrate  # noqa: E402
+
 from .sqlite_support import sqlite_support  # noqa: E402
 
 HEADERS = {"X-Requested-With": "bod"}

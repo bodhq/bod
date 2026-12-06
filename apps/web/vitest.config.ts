@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import path from "node:path";
 
 import react from "@vitejs/plugin-react";
@@ -5,7 +6,15 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  cacheDir: path.join(process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"), "vitest"),
   test: {
+    coverage: {
+      allowExternal: true,
+      reportsDirectory: path.join(
+        process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
+        "coverage/web",
+      ),
+    },
     environment: "jsdom",
     globals: true,
     maxWorkers: 2,
@@ -14,13 +23,25 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
-      "next/navigation": path.resolve(__dirname, "node_modules/next/navigation.js"),
-      "@bod/api-client": path.resolve(__dirname, "../../packages/api-client/src"),
-      react: path.resolve(__dirname, "node_modules/react"),
-      "react-dom": path.resolve(__dirname, "node_modules/react-dom"),
-      "@tanstack/react-query": path.resolve(__dirname, "node_modules/@tanstack/react-query"),
-      "@testing-library/react": path.resolve(__dirname, "node_modules/@testing-library/react"),
+      "@core": path.resolve(import.meta.dirname, "../../packages/core-web/src"),
+      "@application": path.resolve(import.meta.dirname, "./src/application"),
+      ...Object.fromEntries(
+        ["school", "rooms", "timetable", "classbook"].map((name) => [
+          `@modules/${name}`,
+          path.resolve(import.meta.dirname, `../../modules/${name}/web`),
+        ]),
+      ),
+      "@bod/api-client": path.resolve(import.meta.dirname, "../../packages/api-client/src"),
+      react: path.resolve(import.meta.dirname, "node_modules/react"),
+      "react-dom": path.resolve(import.meta.dirname, "node_modules/react-dom"),
+      "@tanstack/react-query": path.resolve(
+        import.meta.dirname,
+        "node_modules/@tanstack/react-query",
+      ),
+      "@testing-library/react": path.resolve(
+        import.meta.dirname,
+        "node_modules/@testing-library/react",
+      ),
     },
   },
 });

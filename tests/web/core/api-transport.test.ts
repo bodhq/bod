@@ -2,10 +2,9 @@ import { Blob } from "node:buffer";
 
 import { client as generatedClient } from "@bod/api-client/client.gen";
 import { uploadMyAvatarApiV1UsersMeAvatarPut } from "@bod/api-client/sdk.gen";
+import { apiClient } from "@core/api/client";
+import { getMe, login, revokeSession } from "@core/auth/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-import { apiClient } from "@/core/api/client";
-import { getMe, login, revokeSession } from "@/core/auth/api";
 
 beforeEach(() => apiClient.setConfig({ baseUrl: "http://api:8000" }));
 afterEach(() => {
@@ -72,7 +71,7 @@ describe("API result regressions", () => {
     await expect(getMe()).rejects.toMatchObject({
       status: 503,
       code: "DATABASE_UNAVAILABLE",
-      message: "Database temporarily unavailable",
+      message: "Databáze je dočasně nedostupná.",
     });
   });
 

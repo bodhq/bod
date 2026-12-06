@@ -1,6 +1,6 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { addDays, schoolDay } from "@/core/time/school";
+import { addDays, schoolDay } from "@bod/core";
 
 export function teachingDay(
   lessons: { starts_at: string; ends_at: string }[],

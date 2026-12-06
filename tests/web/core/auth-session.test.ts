@@ -1,13 +1,12 @@
-import type { AuthSession, User } from "@/core/auth/api";
+import type { AuthSession, User } from "@core/auth/api";
 
+import { getMe, getSessions, revokeSession } from "@core/auth/api";
+import { refreshAuthUser, replaceAuthUser, revokeSessionsInOrder } from "@core/auth/session";
+import { useAuthStore } from "@core/auth/store";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getMe, getSessions, revokeSession } from "@/core/auth/api";
-import { refreshAuthUser, replaceAuthUser, revokeSessionsInOrder } from "@/core/auth/session";
-import { useAuthStore } from "@/core/auth/store";
-
-vi.mock("@/core/auth/api", () => ({
+vi.mock("@core/auth/api", () => ({
   getMe: vi.fn(),
   getSessions: vi.fn(),
   revokeSession: vi.fn(),

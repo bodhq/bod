@@ -1,19 +1,11 @@
 name: Documentation
 on:
-  push:
-    branches: [main, develop]
-    paths:
-      - 'docs/project/thesis/**'
-      - 'docs/project/assignments/*.pdf'
-      - 'scripts/docs'
-      - 'scripts/ci'
-      - '.github/workflows/documentation.yml'
   pull_request:
     paths:
       - 'docs/project/thesis/**'
       - 'docs/project/assignments/*.pdf'
       - 'scripts/docs'
-      - 'scripts/ci'
+      - 'scripts/latex'
       - '.github/workflows/documentation.yml'
   workflow_dispatch:
 permissions:
@@ -27,7 +19,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: scripts/ci docs
+      - run: scripts/docs
       - uses: actions/upload-artifact@v7
         with:
           name: maturitni-dokumentace
