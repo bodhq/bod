@@ -90,3 +90,11 @@ export { ViewSwitcher } from "./ui/navigation/ViewSwitcher";
 export { useConfirm } from "./ui/overlays/ConfirmProvider";
 export { Dialog } from "./ui/overlays/Dialog";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
+
+export interface TranslationCatalogs {
+  core: typeof import("./i18n/messages").cs;
+}
+export type { MessageShape } from "./i18n/messages";
+export type { Locale, MessageReference } from "./i18n/runtime";
+
+export { registerTranslations, useTranslation } from "./i18n/runtime";

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { i18n } from "../../i18n/runtime";
 import { useSearchParams } from "../../routing/index";
 import { toast } from "../../ui/feedback/toast";
 
@@ -12,7 +13,7 @@ export function useLoginError() {
   useEffect(() => {
     const errorParam = searchParams.get("error");
     if (errorParam === "unauthorized") {
-      toast.error("Vaše relace vypršela nebo byla ukončena. Přihlaste se prosím znovu.");
+      toast.error(i18n.t("auth.expired"));
     }
   }, [searchParams]);
 }

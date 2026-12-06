@@ -84,6 +84,8 @@ běží pod transakčním zámkem. Agenda vlastní své `schema.py` a append-onl
 `migrations.UPGRADES`; jádro obecné pomocné funkce a `CORE_UPGRADES`.
 `create_all` nemění existující tabulky. Novější databázová revize odmítne starší
 aplikaci. Starý převod v `server.compat` se dál nerozšiřuje.
+Agenda bez vlastních `migrations.UPGRADES` nemá dodatečné migrace; nikdy
+nepřebírá `CORE_UPGRADES` ani revizi změn jádra.
 
 ## Frontend
 
@@ -100,6 +102,29 @@ Autoritativní HTTP kontrakt je `apps/api/schema/openapi.json`. Generovaný
 `@bod/api-client` se ručně neupravuje. Prohlížeč volá `/api` na stejné doméně;
 ve vývoji požadavky předává Vite, v produkci Caddy. Podstránky a výběry, které
 mají přežít obnovení, patří do URL.
+
+### Lokalizace
+
+`@bod/core` poskytuje jednu instanci i18next a React hook `useTranslation`.
+Core vlastní jmennou oblast `core`; agenda dodává své slovníky přes
+`registerTranslations` a rozšíří typovaný `TranslationCatalogs`. Samostatný
+modul čerpá runtime z již sdíleného SDK a nepřibaluje vlastní instanci překladů.
+Navigační metadata mohou obsahovat `titleKey`/`personalTitleKey`; názvy se
+vyhodnocují při vykreslení, nikoli při importu modulu.
+
+Čistý překladový runtime nezná účty, API ani úložiště preferencí. Mohou jej
+používat také UI primitiva. `LanguageProvider` samostatně synchronizuje jazyk
+účtu a atributy dokumentu; přihlašovací stránka uchovává vlastní lokální volbu.
+Pole `users.locale` migruje jádro a uživatel ho mění přes profilové API.
+Změna jazyka nemění identitu relace, nečistí serverovou cache a neznovuvytváří
+rozepsané formuláře. Odpověď jiného profilového požadavku nesmí přepsat mezitím
+uloženou volbu jazyka.
+
+První migrovaný celek zahrnuje přihlášení, shell, osobní profil a navigační
+příspěvek školy. Ostatní agendy, školní role a formátování času se převádějí
+postupně; jejich dosavadní texty se automaticky nepřekládají. Známé obecné
+chyby API se zobrazují podle kódu; konkrétní doménové vysvětlení zůstává
+zachované do přechodu příslušné agendy na vlastní překladový kontrakt.
 
 Podrobný postup: [vývoj](development.md), [nasazení](deployment.md),
 [vydávání a CI](ci.md).

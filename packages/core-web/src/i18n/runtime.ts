@@ -1,0 +1,56 @@
+import type { TranslationCatalogs } from "../index";
+import type { MessageShape } from "./messages";
+
+import { createInstance } from "i18next";
+import { initReactI18next } from "react-i18next";
+
+import { cs, en } from "./messages";
+
+export type Locale = "cs" | "en";
+export const locales = ["cs", "en"] as const;
+export const i18n = createInstance();
+void i18n.use(initReactI18next).init({
+  lng: "cs",
+  fallbackLng: "cs",
+  supportedLngs: locales,
+  defaultNS: "core",
+  ns: ["core"],
+  keySeparator: false,
+  resources: { cs: { core: cs }, en: { core: en } },
+  initAsync: false,
+  returnEmptyString: false,
+  interpolation: { escapeValue: false },
+  react: { useSuspense: false, bindI18nStore: "added removed" },
+});
+
+export function registerTranslations<N extends keyof TranslationCatalogs>(
+  namespace: N,
+  messages: Record<Locale, MessageShape<TranslationCatalogs[N]>>,
+) {
+  for (const locale of locales) i18n.addResourceBundle(locale, namespace, messages[locale]);
+}
+
+type LabelKey<T> = {
+  [K in keyof T]: T[K] extends `${string}{{${string}` ? never : K;
+}[keyof T] &
+  string;
+
+export type MessageReference = {
+  [N in keyof TranslationCatalogs]: { namespace: N; key: LabelKey<TranslationCatalogs[N]> };
+}[keyof TranslationCatalogs];
+
+export function messageLabel(reference: MessageReference) {
+  return String(i18n.t(reference.key, { ns: reference.namespace }));
+}
+
+declare module "i18next" {
+  interface CustomTypeOptions {
+    defaultNS: "core";
+    keySeparator: false;
+    resources: TranslationCatalogs;
+    returnNull: false;
+    strictKeyChecks: true;
+  }
+}
+
+export { useTranslation } from "react-i18next";

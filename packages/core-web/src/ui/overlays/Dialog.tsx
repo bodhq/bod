@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { Button } from "../actions/Button";
 
@@ -13,7 +14,7 @@ export function Dialog({
   busy = false,
   presentation = "dialog",
   showCancel = false,
-  cancelLabel = "Zrušit",
+  cancelLabel,
   initialFocus = "first-control",
   size = "standard",
 }: {
@@ -30,6 +31,7 @@ export function Dialog({
   initialFocus?: "first-control" | "title";
   size?: "compact" | "standard" | "wide";
 }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -124,7 +126,7 @@ export function Dialog({
           {showCancel && (
             <div className="dialog-actions">
               <Button variant="ghost" disabled={busy} onClick={onClose}>
-                {cancelLabel}
+                {cancelLabel ?? t("common.cancel")}
               </Button>
             </div>
           )}

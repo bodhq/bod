@@ -13,6 +13,7 @@ def utcnow() -> datetime:
 class User(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "users"
     __table_args__ = (
+        CheckConstraint("locale IN ('cs', 'en')", name="ck_users_locale"),
         CheckConstraint(
             "gender IS NULL OR gender IN ('female', 'male', 'other')",
             name="ck_users_gender",
@@ -29,6 +30,9 @@ class User(SQLModel, table=True):
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     display_name: str | None = Field(default=None, max_length=100)
+    locale: str = Field(
+        default="cs", max_length=2, sa_column_kwargs={"server_default": "cs"}
+    )
     gender: str | None = Field(default=None, max_length=16)
     email: str | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=32)

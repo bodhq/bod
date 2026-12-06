@@ -71,7 +71,7 @@ describe("API result regressions", () => {
     await expect(getMe()).rejects.toMatchObject({
       status: 503,
       code: "DATABASE_UNAVAILABLE",
-      message: "Database temporarily unavailable",
+      message: "Databáze je dočasně nedostupná.",
     });
   });
 

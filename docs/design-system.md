@@ -333,3 +333,17 @@ s odpovídajícím kontrastem pro světlý a tmavý motiv. Typ nenahrazuje čite
 popisek ani stav; explicitní stavový `tone` má přednost. `success`,
 `warning`, `danger` a `info` označují skutečný význam. Ikona je volitelná a
 nesmí nahrazovat čitelný text. Neinteraktivní štítky nepůsobí jako tlačítka.
+
+## Jazyk rozhraní
+
+Používej neutrální, stručnou a zdvořilou češtinu. Pole mají názvy údajů,
+akce pojmenovávají výsledek a chyby nabízejí konkrétní nápravu. Rozlišuj
+absenci (záznam), žádost o omluvení (podání) a omluvení (rozhodnutí).
+Člověk má účet a může mít více rolí; modul je instalační jednotka agendy.
+Názvy osob, tříd a uživatelem napsané texty se automaticky nepřekládají.
+
+Přeložené části používají společný i18next runtime v `@bod/core`. Core vlastní
+obecné texty; agenda registruje vlastní jmennou oblast a slovníky `cs`/`en`.
+Texty vyhodnocuj při vykreslení, aby se změna jazyka projevila bez obnovení
+a bez ztráty rozepsaného formuláře. Nepoužívej přeložené texty jako identifikátory.
+Přístupné názvy, chyby, navigace a potvrzení se překládají společně s obsahem.

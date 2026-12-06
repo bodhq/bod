@@ -6,9 +6,10 @@ from bod_core.access.models import RolePermission, UserRole
 from bod_core.access.repository import AccessRepository
 from bod_core.access.services import AccessService
 from bod_core.auth.models import AuthSession
+from bod_core.migrations import migrate as migrate_current
 from bod_core.security import get_password_hash, verify_password
 from bod_core.users.models import User
-from server.compat.migrations import migrate
+from server.compat.migrations import migrate, upgrade_legacy
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
@@ -86,11 +87,12 @@ def test_migration_preserves_users_passwords_and_sessions(db_engine):
                 id=session_id, user=admin_id, expires=now + timedelta(days=1), now=now
             ),
         )
-    migrate(db_engine)
-    migrate(db_engine)
+    migrate_current(db_engine, legacy_upgrade=upgrade_legacy)
+    migrate_current(db_engine, legacy_upgrade=upgrade_legacy)
     with Session(db_engine) as db:
         admin = db.get(User, admin_id)
         assert admin is not None
+        assert admin.locale == "cs"
         assert admin.username == "admin"
         assert verify_password("MojePuvodniHeslo123", admin.hashed_password)
         assert not admin.must_change_password

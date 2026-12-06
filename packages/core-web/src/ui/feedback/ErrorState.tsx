@@ -2,6 +2,7 @@ import type * as React from "react";
 
 import { AlertCircle } from "lucide-react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { Button } from "../actions/Button";
 
@@ -14,7 +15,7 @@ export interface ErrorStateProps extends Omit<React.HTMLAttributes<HTMLDivElemen
 }
 
 export function ErrorState({
-  title = "Nastala chyba",
+  title,
   error,
   message,
   action,
@@ -22,20 +23,21 @@ export function ErrorState({
   className,
   ...props
 }: ErrorStateProps) {
+  const { t } = useTranslation();
   const recovery =
     action ??
     (onRetry && (
       <Button variant="outline" onClick={onRetry}>
-        Zkusit znovu
+        {t("common.retry")}
       </Button>
     ));
   return (
     <div role="alert" className={cn("ui-error", className)} {...props}>
       <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
       <div>
-        <strong>{title}</strong>
+        <strong>{title ?? t("common.error")}</strong>
         {Boolean(message || error) && (
-          <p>{message || (error instanceof Error ? error.message : "Neznámá chyba")}</p>
+          <p>{message || (error instanceof Error ? error.message : t("common.unknownError"))}</p>
         )}
         {recovery && <div className="mt-2">{recovery}</div>}
       </div>

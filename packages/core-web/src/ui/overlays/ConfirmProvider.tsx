@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { ErrorState } from "../feedback/ErrorState";
 import { Dialog } from "./Dialog";
@@ -13,6 +14,7 @@ interface Confirmation {
 }
 const ConfirmContext = createContext<((options: Confirmation) => void) | null>(null);
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [request, setRequest] = useState<Confirmation | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       <Dialog
         open={!!request}
         onClose={close}
-        title={request?.title ?? "Potvrzení"}
+        title={request?.title ?? t("common.confirmation")}
         description={request?.description}
         busy={busy}
         size="compact"
@@ -43,7 +45,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         {error && <ErrorState className="mt-4" message={error} />}
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <Button variant="outline" autoFocus disabled={busy} onClick={close}>
-            Zrušit
+            {t("common.cancel")}
           </Button>
           <Button
             variant={request?.destructive ? "destructive" : "default"}
@@ -56,17 +58,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 active.current = false;
                 setRequest(null);
               } catch (cause) {
-                setError(
-                  cause instanceof Error
-                    ? cause.message
-                    : "Změnu se nepodařilo provést. Zkuste to znovu.",
-                );
+                setError(cause instanceof Error ? cause.message : t("common.actionError"));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            {busy ? "Provádím změnu…" : request?.confirmLabel}
+            {busy ? t("common.working") : request?.confirmLabel}
           </Button>
         </div>
       </Dialog>

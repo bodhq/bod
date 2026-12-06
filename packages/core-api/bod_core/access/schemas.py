@@ -85,11 +85,16 @@ class ProfileFields(InputModel):
 
 class ProfilePatch(ProfileFields):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"minProperties": 1})
+    locale: Literal["cs", "en"] | SkipJsonSchema[None] = Field(
+        default=None, json_schema_extra=omit_default
+    )
 
     @model_validator(mode="after")
     def require_change(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("Pošli alespoň jedno pole k úpravě.")
+        if "locale" in self.model_fields_set and self.locale is None:
+            raise ValueError("locale nesmí být null")
         return self
 
 
@@ -137,6 +142,7 @@ class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     username: str
+    locale: Literal["cs", "en"] = "cs"
     is_active: bool
     must_change_password: bool
     first_name: str | None

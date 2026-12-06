@@ -1,5 +1,17 @@
 # Project working rules
 
+## Code language
+
+- Use English for identifiers, filenames, and other code names.
+- Write explanatory code comments in Czech, lowercase and without diacritics.
+- Preserve the spelling of referenced identifiers, API names, URLs, and tool
+  directives inside comments; do not break lint suppressions or other tooling.
+- User-facing strings belong to localization and retain normal spelling,
+  capitalization, and diacritics. Documentation is not a code comment.
+- Avoid decorative typographic separators such as middle dots and ornamental
+  symbols in product and CLI copy. Use plain headings, punctuation, and explicit
+  status labels.
+
 ## Frontend architecture
 
 - Read `docs/architecture.md` and `docs/design-system.md` before changing shared UI.

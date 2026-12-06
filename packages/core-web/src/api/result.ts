@@ -1,3 +1,4 @@
+import { i18n } from "../i18n/runtime";
 import { parseApiError } from "./api-errors";
 
 interface ApiResult<T> {
@@ -20,7 +21,7 @@ export function apiVoid(result: ApiResult<unknown>): void {
     }
     throw parseApiError(result.error, result.response?.status);
   }
-  if (!result.response) throw new Error("Server nevrátil odpověď.");
+  if (!result.response) throw new Error(i18n.t("errors.noResponse"));
   if (!result.response.ok) throw parseApiError(undefined, result.response.status);
 }
 
@@ -33,7 +34,7 @@ export function apiData<T>(result: ApiResult<T>): NonNullable<T> {
     result.response?.status === 205 ||
     result.response?.headers.get("Content-Length") === "0"
   ) {
-    throw new Error("Server nevrátil očekávaná data.");
+    throw new Error(i18n.t("errors.noData"));
   }
   return result.data;
 }

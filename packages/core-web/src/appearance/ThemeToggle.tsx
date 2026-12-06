@@ -2,9 +2,11 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
+import { useTranslation } from "../i18n/runtime";
 import { Button } from "../ui/actions/Button";
 
 export function ThemeToggle({ className }: { className?: string }) {
+  const { t } = useTranslation();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -20,7 +22,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       variant="muted"
       size="icon"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      aria-label="Přepnout motiv"
+      aria-label={t("common.theme")}
       className={className}
     >
       {isDark ? (

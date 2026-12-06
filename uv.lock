@@ -170,7 +170,7 @@ requires-dist = [{ name = "bod-api", editable = "apps/api" }]
 
 [[package]]
 name = "bod-api"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "bod-core" },
@@ -207,7 +207,7 @@ dev = [
 
 [[package]]
 name = "bod-classbook"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "modules/classbook/api" }
 dependencies = [
     { name = "bod-core" },
@@ -226,7 +226,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-core"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "packages/core-api" }
 dependencies = [
     { name = "bod-module-kit" },
@@ -264,7 +264,7 @@ source = { editable = "packages/module-kit" }
 
 [[package]]
 name = "bod-rooms"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "modules/rooms/api" }
 dependencies = [
     { name = "bod-core" },
@@ -279,7 +279,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-school"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "modules/school/api" }
 dependencies = [
     { name = "bod-core" },
@@ -290,7 +290,7 @@ requires-dist = [{ name = "bod-core", editable = "packages/core-api" }]
 
 [[package]]
 name = "bod-timetable"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "modules/timetable/api" }
 dependencies = [
     { name = "bod-core" },

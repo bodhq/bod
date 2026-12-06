@@ -1,10 +1,11 @@
+import { useTranslation } from "../../i18n/runtime";
 /** Keep save feedback visible after transient notifications disappear. */
 export function SaveStatus({
   dirty = false,
   pending = false,
   saved = false,
   error = false,
-  idle = "Změny uložíte tlačítkem Uložit.",
+  idle,
 }: {
   dirty?: boolean;
   pending?: boolean;
@@ -12,13 +13,14 @@ export function SaveStatus({
   error?: boolean;
   idle?: string;
 }) {
+  const { t } = useTranslation();
   const state = pending ? "pending" : error ? "error" : dirty ? "dirty" : saved ? "saved" : "idle";
   const text = {
-    pending: "Ukládám změny…",
-    error: "Změny se nepodařilo uložit. Zkuste to znovu.",
-    dirty: "Máte neuložené změny.",
-    saved: "Změny jsou uložené.",
-    idle,
+    pending: t("save.pending"),
+    error: t("save.error"),
+    dirty: t("save.dirty"),
+    saved: t("save.saved"),
+    idle: idle ?? t("save.idle"),
   }[state];
   return (
     <p className="ui-save-status" role="status" aria-atomic="true" data-state={state}>

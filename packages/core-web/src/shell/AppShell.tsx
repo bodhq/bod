@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useAppearanceStore } from "../appearance/preferences";
 import { ThemeToggle } from "../appearance/ThemeToggle";
+import { useTranslation } from "../i18n/runtime";
 import { usePathname } from "../routing/index";
 import { Button } from "../ui/actions/Button";
 import { BreadcrumbsProvider } from "../ui/navigation/PageBreadcrumbs";
@@ -26,6 +27,7 @@ export function AppShell({
   breadcrumbs?: BreadcrumbItem[];
   navigation?: readonly NavigationItem[];
 }) {
+  const { t } = useTranslation();
   const pathname = usePathname();
   const trail = [...pageBreadcrumbs(pathname, false, navigation), ...breadcrumbs];
   // biome-ignore lint/correctness/useExhaustiveDependencies: New pages reset scroll; query edits keep the current position.
@@ -51,7 +53,7 @@ export function AppShell({
             className="mobile-menu"
             variant="ghost"
             size="icon"
-            aria-label="Otevřít navigaci"
+            aria-label={t("nav.open")}
             aria-haspopup="dialog"
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
@@ -64,7 +66,7 @@ export function AppShell({
     >
       <div className="app-shell" data-sidebar-collapsed={collapsed}>
         <a href="#main-content" className="skip-link">
-          Přejít k obsahu
+          {t("nav.skip")}
         </a>
         <AppSidebar navigation={navigation} />
         <div className="app-shell-content">
@@ -75,7 +77,7 @@ export function AppShell({
         <Dialog
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
-          title="Navigace"
+          title={t("nav.title")}
           className="mobile-navigation"
           presentation="drawer"
         >

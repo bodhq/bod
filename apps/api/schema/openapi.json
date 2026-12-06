@@ -3870,6 +3870,14 @@
             "description": "P\u0159\u00edjmen\u00ed; null vyma\u017ee \u00fadaj.",
             "title": "Last Name"
           },
+          "locale": {
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
           "phone": {
             "anyOf": [
               {
@@ -8590,6 +8598,14 @@
             "description": "P\u0159\u00edjmen\u00ed; null vyma\u017ee \u00fadaj.",
             "title": "Last Name"
           },
+          "locale": {
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
           "phone": {
             "anyOf": [
               {
@@ -8742,6 +8758,15 @@
             ],
             "title": "Last Name"
           },
+          "locale": {
+            "default": "cs",
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
           "must_change_password": {
             "title": "Must Change Password",
             "type": "boolean"
@@ -8883,6 +8908,15 @@
               }
             ],
             "title": "Last Name"
+          },
+          "locale": {
+            "default": "cs",
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
           },
           "must_change_password": {
             "title": "Must Change Password",
@@ -9106,7 +9140,7 @@
   "info": {
     "description": "\u0160koln\u00ed informa\u010dn\u00ed syst\u00e9m bod API",
     "title": "bod API",
-    "version": "0.1.1"
+    "version": "0.1.2"
   },
   "openapi": "3.1.0",
   "paths": {

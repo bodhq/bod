@@ -12,6 +12,7 @@ import { apiClient } from "../../api/client";
 import { apiData, apiVoid } from "../../api/result";
 import { useSwitchRole } from "../../auth/hooks/useSwitchRole";
 import { hasSameAuthContext, useAuthStore, useAuthUser } from "../../auth/store";
+import { useTranslation } from "../../i18n/runtime";
 import { toast } from "../../ui/feedback/toast";
 
 type ProfileValues = Pick<
@@ -28,10 +29,11 @@ function profileValues(user: UserPublic | null): ProfileValues {
   };
 }
 export function useProfileSettings() {
+  const { t } = useTranslation();
   const user = useAuthUser();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<ProfileValues>(() => profileValues(user));
-  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
   const [dirty, setDirty] = useState(false);
   const identity = useRef(user?.id);
   useEffect(() => {
@@ -44,7 +46,8 @@ export function useProfileSettings() {
   const syncUser = (next: Partial<UserPublic>) => {
     const current = useAuthStore.getState().user;
     if (current && current.id === user?.id && current.active_role === user?.active_role) {
-      const updated = { ...current, ...next };
+      // odpoved upravy profilu nesmi prepsat samostatne ulozeny jazyk
+      const updated = { ...current, ...next, locale: current.locale };
       if (!hasSameAuthContext(current, updated)) queryClient.clear();
       useAuthStore.getState().setUser(updated);
     }
@@ -67,7 +70,7 @@ export function useProfileSettings() {
       syncUser(data);
       setValues(profileValues(data));
       setDirty(false);
-      toast.success("Osobní údaje byly uloženy.");
+      toast.success(t("profile.saved"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -83,9 +86,9 @@ export function useProfileSettings() {
     },
     onSuccess: (data, _variables, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
-      setAvatarError(null);
+      setAvatarError(false);
       syncUser(data);
-      toast.success("Profilová fotografie byla změněna.");
+      toast.success(t("profile.photoChanged"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -98,7 +101,7 @@ export function useProfileSettings() {
     onSuccess: (_data, _variables, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
       syncUser({ avatar_url: null });
-      toast.success("Profilová fotografie byla odebrána.");
+      toast.success(t("profile.photoRemoved"));
     },
     onError: (error: Error) => toast.error(error.message),
   });

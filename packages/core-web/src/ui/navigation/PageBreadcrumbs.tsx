@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { createContext, Fragment, useContext } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { Link } from "./Link";
 
 export interface PageBreadcrumbItem {
@@ -32,13 +33,14 @@ export function BreadcrumbsProvider({
 }
 
 export function PageBreadcrumbs({ currentTitle }: { currentTitle: string }) {
+  const { t } = useTranslation();
   const { breadcrumbs: items } = useContext(PageHeaderContext);
   const hasCurrentCrumb = items.at(-1)?.title !== currentTitle;
   const trail = hasCurrentCrumb ? items : items.slice(0, -1);
   if (!trail.length) return null;
 
   return (
-    <nav aria-label="Drobečková navigace" className="page-breadcrumb">
+    <nav aria-label={t("nav.breadcrumbs")} className="page-breadcrumb">
       {trail.map((item, index) => (
         <Fragment key={JSON.stringify([item.href, item.title])}>
           {index > 0 && (

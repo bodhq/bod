@@ -106,12 +106,22 @@ def migrate(
 
 # Append-only upgrades after revision 1. Module-owned migrations.py files expose
 # the same UPGRADES tuple; SQLModel.create_all never alters existing tables.
-CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = ()
+def add_user_locale(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS locale varchar(2) "
+            "NOT NULL DEFAULT 'cs' CHECK (locale IN ('cs', 'en'))"
+        )
+    )
+
+
+CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (add_user_locale,)
+
 
 
 def upgrade_modules(connection: Connection) -> None:
     for module in ("core", *installed):
-        upgrades = CORE_UPGRADES
+        upgrades = CORE_UPGRADES if module == "core" else ()
         if module != "core":
             path = f"{namespace(module)}.migrations"
             if find_spec(path) is not None:

@@ -2,27 +2,38 @@ import type { NavItem } from "../ui/navigation/NavList";
 
 import { LayoutDashboard } from "lucide-react";
 
+import { i18n, type MessageReference, messageLabel } from "../i18n/runtime";
+
 export interface NavigationItem extends NavItem {
   personalTitle?: string;
+  titleKey?: MessageReference;
+  personalTitleKey?: MessageReference;
 }
 
 export const HOME_NAVIGATION: NavigationItem[] = [
-  { title: "Přehled", href: "/app", icon: LayoutDashboard },
+  {
+    title: "Přehled",
+    titleKey: { namespace: "core", key: "nav.overview" },
+    href: "/app",
+    icon: LayoutDashboard,
+  },
 ];
 
 /** Labels belong to navigation metadata; consumers only choose the audience. */
 export function navigationTitle(item: NavigationItem, personal = false) {
-  return personal && "personalTitle" in item ? (item.personalTitle ?? item.title) : item.title;
+  const reference = personal ? (item.personalTitleKey ?? item.titleKey) : item.titleKey;
+  if (reference) return messageLabel(reference);
+  return personal ? (item.personalTitle ?? item.title) : item.title;
 }
 
-const accountPageNames: Record<string, string> = {
-  "/app": "Přehled",
-  "/app/settings": "Můj účet",
-  "/app/settings/profile": "Osobní údaje",
-  "/app/settings/security": "Zabezpečení",
-  "/app/settings/appearance": "Vzhled a přístupnost",
-  "/app/settings/access": "Správa přístupů",
-};
+const accountPageKeys = {
+  "/app": "nav.overview",
+  "/app/settings": "nav.account",
+  "/app/settings/profile": "nav.profile",
+  "/app/settings/security": "nav.security",
+  "/app/settings/appearance": "nav.appearance",
+  "/app/settings/access": "nav.access",
+} as const;
 
 export interface BreadcrumbItem {
   title: string;
@@ -36,11 +47,13 @@ export function pageBreadcrumbs(
 ): BreadcrumbItem[] {
   const pageNames = {
     ...Object.fromEntries(navigation.map((item) => [item.href, navigationTitle(item, personal)])),
-    ...accountPageNames,
+    ...Object.fromEntries(
+      Object.entries(accountPageKeys).map(([path, key]) => [path, i18n.t(key)]),
+    ),
   };
-  if (pathname === "/app") return [{ title: "Přehled" }];
+  if (pathname === "/app") return [{ title: i18n.t("nav.overview") }];
   return [
-    { title: "Přehled", href: "/app" },
+    { title: i18n.t("nav.overview"), href: "/app" },
     ...Object.entries(pageNames)
       .filter(([path]) => path !== "/app" && (pathname === path || pathname.startsWith(`${path}/`)))
       .sort(([a], [b]) => a.length - b.length)

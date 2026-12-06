@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 
+import { useTranslation } from "../i18n/runtime";
 import { useRouter } from "../routing/index";
 import { useConfirm } from "../ui/overlays/ConfirmProvider";
 
 export function useUnsavedChanges(dirty: boolean) {
+  const { t } = useTranslation();
   const confirm = useConfirm();
   const router = useRouter();
   useEffect(() => {
@@ -38,9 +40,9 @@ export function useUnsavedChanges(dirty: boolean) {
       event.preventDefault();
       event.stopPropagation();
       confirm({
-        title: "Opustit neuložené změny?",
-        description: "Úpravy formuláře nejsou uložené. Při odchodu se zahodí.",
-        confirmLabel: "Zahodit změny a odejít",
+        title: t("unsaved.title"),
+        description: t("unsaved.description"),
+        confirmLabel: t("unsaved.leave"),
         onConfirm: () => router.push(url.pathname + url.search + url.hash),
       });
     };
@@ -50,5 +52,5 @@ export function useUnsavedChanges(dirty: boolean) {
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", navigate, true);
     };
-  }, [dirty, confirm, router]);
+  }, [dirty, confirm, router, t]);
 }

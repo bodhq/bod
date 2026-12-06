@@ -3,6 +3,7 @@ import { type ReactNode, useId } from "react";
 export interface Choice<T extends string> {
   value: T;
   label: string;
+  lang?: string;
   icon?: ReactNode;
   tone?: "danger" | "warning" | "info";
 }
@@ -29,7 +30,7 @@ export function ChoiceGroup<T extends string>({
   return (
     <div className="ui-choice-group" role="radiogroup" aria-label={label}>
       {options.map((option) => (
-        <label key={option.value} className="ui-choice" data-tone={option.tone}>
+        <label key={option.value} className="ui-choice" data-tone={option.tone} lang={option.lang}>
           <input
             type="radio"
             name={name}

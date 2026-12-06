@@ -11,6 +11,7 @@ import {
   usePathname,
   usePermissions,
   useSearchParams,
+  useTranslation,
 } from "@bod/core";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
@@ -19,6 +20,7 @@ import { loadModules } from "./installed-modules";
 import { workspaceBreadcrumbs } from "./navigation";
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [modules, setModules] = useState<FrontendModule[] | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
   const [attempt, retry] = useState(0);
@@ -50,7 +52,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   if (failed)
     return (
       <ErrorState
-        title="Nepodařilo se načíst agendy"
+        title={t("modules.loadError")}
         error={failed}
         onRetry={() => {
           setFailed(null);
@@ -70,6 +72,8 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
         ...module.navigation,
         title: navigationTitle(module.navigation, personal),
         personalTitle: undefined,
+        titleKey: undefined,
+        personalTitleKey: undefined,
       })),
   ];
   const extensions = Object.assign({}, ...modules.map((module) => module.extensions ?? {}));

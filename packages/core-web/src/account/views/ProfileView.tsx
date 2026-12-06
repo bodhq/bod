@@ -3,6 +3,8 @@ import { useRef } from "react";
 
 import { useRoleLabel } from "../../auth/roles";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
+import { LanguageChoice } from "../../i18n/LanguageChoice";
+import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
@@ -12,10 +14,13 @@ import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import "../account.css";
+import { useLanguageSettings } from "../hooks/useLanguageSettings";
 import { useProfileSettings } from "../hooks/useProfileSettings";
 import { AccountPage } from "../layout/AccountPage";
 
 export default function ProfileView() {
+  const { t } = useTranslation();
+  const language = useLanguageSettings();
   const roleLabel = useRoleLabel();
   const fileInput = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
@@ -33,17 +38,33 @@ export default function ProfileView() {
     setField,
   } = model;
   return (
-    <AccountPage title="Osobní údaje">
+    <AccountPage title={t("nav.profile")}>
       <section className="account-settings">
-        <Section title="Profilová fotografie" description="PNG, JPEG nebo WebP. Nejvýše 5 MB.">
+        <Section title={t("language.label")} description={t("language.description")}>
+          <LanguageChoice
+            disabled={language.isPending}
+            onChange={(locale) => language.mutate(locale)}
+          />
+          {language.isError && (
+            <ErrorState title={t("language.saveError")} error={language.error} />
+          )}
+          <p role="status" aria-atomic="true" className="ui-save-status">
+            {language.isPending
+              ? t("language.saving")
+              : language.isSuccess
+                ? t("language.saved")
+                : ""}
+          </p>
+        </Section>
+        <Section title={t("profile.photo")} description={t("profile.photoDescription")}>
           <div className="profile-photo">
             <div className="profile-avatar">
               {user?.avatar_url && !avatarError ? (
                 // Avatar URL is served by the same API origin and can change after each upload.
                 <img
                   src={user.avatar_url}
-                  alt="Profilová fotografie"
-                  onError={() => setAvatarError("Nepodařilo se načíst fotografii.")}
+                  alt={t("profile.photo")}
+                  onError={() => setAvatarError(true)}
                   className="size-full object-cover"
                 />
               ) : (
@@ -57,12 +78,12 @@ export default function ProfileView() {
                 onClick={() => fileInput.current?.click()}
               >
                 <Camera className="size-4" aria-hidden="true" />
-                Změnit fotografii
+                {t("profile.changePhoto")}
               </Button>
               <input
                 ref={fileInput}
                 hidden
-                aria-label="Profilová fotografie"
+                aria-label={t("profile.photo")}
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 disabled={uploadAvatar.isPending}
@@ -70,10 +91,9 @@ export default function ProfileView() {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = "";
                   if (!file) return;
-                  if (file.size > 5 * 1024 * 1024)
-                    return toast.error("Fotografie může mít nejvýše 5 MB.");
+                  if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
                   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-                    return toast.error("Vyberte obrázek PNG, JPEG nebo WebP.");
+                    return toast.error(t("profile.photoTypeError"));
                   uploadAvatar.mutate(file);
                 }}
               />
@@ -81,7 +101,7 @@ export default function ProfileView() {
                 <Button
                   variant="outline"
                   size="icon"
-                  aria-label="Odebrat fotografii"
+                  aria-label={t("profile.removePhoto")}
                   onClick={() => deleteAvatar.mutate()}
                   disabled={deleteAvatar.isPending}
                 >
@@ -92,12 +112,12 @@ export default function ProfileView() {
           </div>
           {avatarError && (
             <p className="field-error" role="alert">
-              {avatarError}
+              {t("profile.photoLoadError")}
             </p>
           )}
         </Section>
 
-        <Section title="Osobní informace" description="Jméno a kontaktní údaje vašeho účtu.">
+        <Section title={t("profile.information")} description={t("profile.description")}>
           <form
             className="account-form"
             onSubmit={(event) => {
@@ -107,45 +127,45 @@ export default function ProfileView() {
           >
             <fieldset disabled={saveProfile.isPending} className="account-form-grid">
               <Input
-                label="Jméno"
+                label={t("profile.firstName")}
                 autoComplete="given-name"
                 value={values.first_name ?? ""}
                 onChange={(event) => setField("first_name", event.target.value)}
               />
               <Input
-                label="Příjmení"
+                label={t("profile.lastName")}
                 autoComplete="family-name"
                 value={values.last_name ?? ""}
                 onChange={(event) => setField("last_name", event.target.value)}
               />
               <Input
-                label="Zobrazované jméno"
+                label={t("profile.displayName")}
                 autoComplete="nickname"
                 value={values.display_name ?? ""}
                 onChange={(event) => setField("display_name", event.target.value)}
               />
               <Input
-                label="E-mail"
+                label={t("profile.email")}
                 type="email"
                 autoComplete="email"
                 value={values.email ?? ""}
                 onChange={(event) => setField("email", event.target.value)}
               />
               <Input
-                label="Telefon"
+                label={t("profile.phone")}
                 type="tel"
                 autoComplete="tel"
                 value={values.phone ?? ""}
                 onChange={(event) => setField("phone", event.target.value)}
               />
-              <Input label="Uživatelské jméno" value={user?.username ?? ""} readOnly />
+              <Input label={t("auth.username")} value={user?.username ?? ""} readOnly />
             </fieldset>
             {saveProfile.isError && (
-              <ErrorState title="Údaje se nepodařilo uložit" error={saveProfile.error} />
+              <ErrorState title={t("profile.saveError")} error={saveProfile.error} />
             )}
             <FormActions
               pending={saveProfile.isPending}
-              submitLabel="Uložit změny"
+              submitLabel={t("common.saveChanges")}
               status={
                 <SaveStatus
                   dirty={model.dirty}
@@ -159,10 +179,7 @@ export default function ProfileView() {
         </Section>
 
         {user?.roles && user.roles.length > 1 && (
-          <Section
-            title="Aktivní role"
-            description="Role určuje, které části aplikace jsou dostupné."
-          >
+          <Section title={t("profile.activeRole")} description={t("profile.roleDescription")}>
             <div className="flex flex-wrap gap-2">
               {user.roles.map((role) => (
                 <Button
@@ -172,9 +189,9 @@ export default function ProfileView() {
                   onClick={() => {
                     if (role === user.active_role) return;
                     confirm({
-                      title: "Změnit aktivní roli?",
-                      description: "Rozpracované údaje se neuloží.",
-                      confirmLabel: "Změnit roli",
+                      title: t("profile.changeRoleTitle"),
+                      description: t("profile.changeRoleDescription"),
+                      confirmLabel: t("profile.changeRole"),
                       destructive: false,
                       onConfirm: async () => {
                         await switchRole.mutateAsync(role);

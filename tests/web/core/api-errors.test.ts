@@ -2,7 +2,7 @@ import { parseApiError } from "@core/api/api-errors";
 import { describe, expect, it } from "vitest";
 
 describe("parseApiError", () => {
-  it("uses the backend message and preserves its error code", () => {
+  it("localises known errors and preserves their error code", () => {
     const error = parseApiError({
       error: {
         code: "AUTH_UNAUTHENTICATED",
@@ -10,7 +10,7 @@ describe("parseApiError", () => {
       },
     }) as Error & { code?: string };
 
-    expect(error.message).toBe("Backend session expired");
+    expect(error.message).toBe("Nejste přihlášeni.");
     expect(error.code).toBe("AUTH_UNAUTHENTICATED");
   });
 
@@ -41,7 +41,9 @@ describe("parseApiError", () => {
       },
     }) as Error & { code?: string };
 
-    expect(error.message).toBe("Request validation failed — username: String should match pattern");
+    expect(error.message).toBe(
+      "Neplatný formát odeslaných dat. — Uživatelské jméno: Zkontrolujte hodnotu tohoto pole.",
+    );
     expect(error.code).toBe("VALIDATION_ERROR");
   });
 });

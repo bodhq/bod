@@ -1,6 +1,6 @@
 [project]
 name = "bod-classbook"
-version = "0.1.1"
+version = "0.1.2"
 requires-python = ">=3.12"
 dependencies = ["bod-core>=0.1.1,<0.2", "bod-school>=0.1.1,<0.2", "bod-rooms>=0.1.1,<0.2", "bod-timetable>=0.1.1,<0.2"]
 

@@ -1,30 +1,33 @@
 import type { ErrorCode as BackendErrorCode } from "@bod/api-client/types.gen";
 
+import { i18n } from "../i18n/runtime";
+
 export type ErrorCode = BackendErrorCode | "UNKNOWN_ERROR";
 
-export const errorTranslations: Record<ErrorCode, string> = {
-  AUTH_INVALID_CREDENTIALS: "Nesprávné přihlašovací údaje.",
-  AUTH_ACCOUNT_LOCKED: "Účet je uzamčen kvůli příliš mnoha pokusům.",
-  AUTH_UNAUTHENTICATED: "Nejste přihlášeni.",
-  AUTH_LOGIN_UNAVAILABLE: "Přihlašování je dočasně nedostupné.",
-  AUTH_SESSION_NOT_FOUND: "Relace nebyla nalezena.",
-  AUTH_FORBIDDEN: "K této akci nemáte potřebné oprávnění.",
-  AUTH_PASSWORD_CHANGE_REQUIRED: "Před pokračováním si změňte heslo.",
-  RESOURCE_NOT_FOUND: "Požadovaný zdroj nebyl nalezen.",
-  RESOURCE_CONFLICT: "Tato změna je v konfliktu s aktuálními daty.",
-  MEDIA_FILE_TOO_LARGE: "Soubor je příliš velký.",
-  MEDIA_UNSUPPORTED_TYPE: "Tento typ souboru není podporován.",
-  MEDIA_UNAVAILABLE: "Úložiště souborů je dočasně nedostupné.",
-  DATABASE_UNAVAILABLE: "Databáze je dočasně nedostupná.",
-  INTERNAL_SERVER_ERROR: "Vnitřní chyba serveru.",
-  VALIDATION_ERROR: "Neplatný formát odeslaných dat.",
-  UNKNOWN_ERROR: "Neočekávaná chyba při komunikaci se serverem.",
-};
+const errorKeys = {
+  AUTH_INVALID_CREDENTIALS: "errors.AUTH_INVALID_CREDENTIALS",
+  AUTH_ACCOUNT_LOCKED: "errors.AUTH_ACCOUNT_LOCKED",
+  AUTH_UNAUTHENTICATED: "errors.AUTH_UNAUTHENTICATED",
+  AUTH_LOGIN_UNAVAILABLE: "errors.AUTH_LOGIN_UNAVAILABLE",
+  AUTH_SESSION_NOT_FOUND: "errors.AUTH_SESSION_NOT_FOUND",
+  AUTH_FORBIDDEN: "errors.AUTH_FORBIDDEN",
+  AUTH_PASSWORD_CHANGE_REQUIRED: "errors.AUTH_PASSWORD_CHANGE_REQUIRED",
+  RESOURCE_NOT_FOUND: "errors.RESOURCE_NOT_FOUND",
+  RESOURCE_CONFLICT: "errors.RESOURCE_CONFLICT",
+  MEDIA_FILE_TOO_LARGE: "errors.MEDIA_FILE_TOO_LARGE",
+  MEDIA_UNSUPPORTED_TYPE: "errors.MEDIA_UNSUPPORTED_TYPE",
+  MEDIA_UNAVAILABLE: "errors.MEDIA_UNAVAILABLE",
+  DATABASE_UNAVAILABLE: "errors.DATABASE_UNAVAILABLE",
+  INTERNAL_SERVER_ERROR: "errors.INTERNAL_SERVER_ERROR",
+  VALIDATION_ERROR: "errors.VALIDATION_ERROR",
+  UNKNOWN_ERROR: "errors.UNKNOWN_ERROR",
+} as const satisfies Record<ErrorCode, string>;
+const translated = (code: ErrorCode) => i18n.t(errorKeys[code]);
 
 export type ApiError = Error & { code?: string; status?: number };
 
 function makeApiError(
-  message: string,
+  message: string | (() => string),
   source: unknown,
   code?: string,
   httpStatus?: number,
@@ -41,13 +44,18 @@ function makeApiError(
       : typeof response?.status === "number"
         ? response.status
         : undefined);
-  return Object.assign(
-    new Error(message, source instanceof Error ? { cause: source } : undefined),
+  const result = Object.assign(
+    new Error(
+      typeof message === "function" ? message() : message,
+      source instanceof Error ? { cause: source } : undefined,
+    ),
     {
       ...(code ? { code } : {}),
       ...(status ? { status } : {}),
     },
   );
+  if (typeof message === "function") Object.defineProperty(result, "message", { get: message });
+  return result;
 }
 
 export function isUnauthenticated(error: unknown): boolean {
@@ -64,10 +72,11 @@ export function isUnauthenticated(error: unknown): boolean {
  * Zajišťuje standardizovaný formát chyb napříč celou aplikací.
  */
 export function parseApiError(error: unknown, status?: number): ApiError {
-  const makeError = (message: string, code?: string) => makeApiError(message, error, code, status);
+  const makeError = (message: string | (() => string), code?: string) =>
+    makeApiError(message, error, code, status);
   // Ochrana před podivnými objekty
   if (!error || typeof error !== "object") {
-    return makeError(errorTranslations.UNKNOWN_ERROR);
+    return makeError(() => translated("UNKNOWN_ERROR"));
   }
 
   const payload = error as Record<string, unknown>;
@@ -78,31 +87,50 @@ export function parseApiError(error: unknown, status?: number): ApiError {
     const structured = structuredError as Record<string, unknown>;
     const code = structured.code;
     const message = structured.message;
-    if (typeof message === "string" && message.trim()) {
-      const details = Array.isArray(structured.details)
-        ? structured.details.flatMap((detail) => {
-            if (!detail || typeof detail !== "object") return [];
-            const issue = detail as Record<string, unknown>;
-            if (typeof issue.message !== "string" || !issue.message.trim()) return [];
-            const location = Array.isArray(issue.location)
-              ? issue.location.filter(
-                  (part): part is string | number =>
-                    typeof part === "string" || typeof part === "number",
-                )
-              : [];
-            const field = location
-              .filter((part) => !["body", "query", "path", "header"].includes(String(part)))
-              .join(".");
-            return [field ? `${field}: ${issue.message}` : issue.message];
-          })
-        : [];
-      const fullMessage = details.length ? `${message} — ${details.join("; ")}` : message;
-      return makeError(fullMessage, typeof code === "string" ? code : undefined);
+    if (
+      code === "VALIDATION_ERROR" &&
+      typeof message === "string" &&
+      message !== "Request validation failed" &&
+      !Array.isArray(structured.details)
+    )
+      return makeError(message, code);
+    if (
+      typeof code === "string" &&
+      Object.hasOwn(errorKeys, code) &&
+      !["RESOURCE_CONFLICT", "RESOURCE_NOT_FOUND"].includes(code)
+    ) {
+      return makeError(() => {
+        const heading = translated(code as ErrorCode);
+        if (code !== "VALIDATION_ERROR" || !Array.isArray(structured.details)) return heading;
+        const details = structured.details.flatMap((detail) => {
+          if (!detail || typeof detail !== "object") return [];
+          const issue = detail as Record<string, unknown>;
+          const location = Array.isArray(issue.location) ? issue.location : [];
+          const field = location
+            .filter(
+              (part) =>
+                (typeof part === "string" || typeof part === "number") &&
+                !["body", "query", "path", "header"].includes(String(part)),
+            )
+            .join(".");
+          const label = field === "username" ? i18n.t("auth.username") : field;
+          const description = i18n.t(
+            issue.type === "missing" ? "errors.required" : "errors.invalid",
+          );
+          return [label ? `${label}: ${description}` : description];
+        });
+        return details.length ? `${heading} — ${details.join("; ")}` : heading;
+      }, code);
     }
-    if (typeof code === "string" && Object.hasOwn(errorTranslations, code)) {
-      return makeError(errorTranslations[code as ErrorCode], code);
+    if (typeof message === "string" && message.trim())
+      return makeError(message, typeof code === "string" ? code : undefined);
+    if (typeof code === "string" && Object.hasOwn(errorKeys, code)) {
+      return makeError(() => translated(code as ErrorCode), code);
     }
-    return makeError(errorTranslations.UNKNOWN_ERROR, typeof code === "string" ? code : undefined);
+    return makeError(
+      () => translated("UNKNOWN_ERROR"),
+      typeof code === "string" ? code : undefined,
+    );
   }
 
   // 2. Současný (legacy) FastAPI formát: { detail: "..." }
@@ -113,7 +141,7 @@ export function parseApiError(error: unknown, status?: number): ApiError {
       detail.includes("Invalid email or password") ||
       detail.includes("Invalid username or password")
     ) {
-      return makeError(errorTranslations.AUTH_INVALID_CREDENTIALS, "AUTH_INVALID_CREDENTIALS");
+      return makeError(() => translated("AUTH_INVALID_CREDENTIALS"), "AUTH_INVALID_CREDENTIALS");
     }
     // Pokud nemáme mapování, vrátíme surový anglický text od FastAPI
     return makeError(detail);
@@ -126,9 +154,9 @@ export function parseApiError(error: unknown, status?: number): ApiError {
         typeof item === "object" && item !== null && "msg" in item && typeof item.msg === "string",
     )?.msg;
     if (firstMessage) return makeError(firstMessage, "VALIDATION_ERROR");
-    return makeError(errorTranslations.VALIDATION_ERROR, "VALIDATION_ERROR");
+    return makeError(() => translated("VALIDATION_ERROR"), "VALIDATION_ERROR");
   }
 
   // Fallback
-  return makeError(errorTranslations.UNKNOWN_ERROR);
+  return makeError(() => translated("UNKNOWN_ERROR"));
 }

@@ -131,3 +131,16 @@ Build backend Python balíčků je připnutý v jejich `build-system.requires`.
 Jeho aktualizace patří do běžného dependency PR; nevydávej jiný obsah pod
 již použitou verzí modulu. Publikátor porovnává existující blob digesty a
 změněnou verzi odmítne přepsat.
+
+## Obnovení sdíleného SDK ve vývoji
+
+Module Federation využívá optimalizované závislosti Vite. Pokud po změně
+`packages/core-web` vidíš starou podobu komponenty i po obnovení stránky,
+zastav webový dev server a spusť ho jednou s obnovením optimalizace:
+
+```sh
+pnpm --filter @bod/web dev --force
+```
+
+Není potřeba mazat `node_modules` ani lockfiles. Samostatně sestavované agendy
+obnov příkazem `pnpm modules:build`. Produkční sestavení vzniká přímo ze zdrojů.

@@ -1,6 +1,7 @@
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useEffect } from "react";
 
+import { useTranslation } from "../../../i18n/runtime";
 import { Button } from "../../actions/Button";
 import "./toast.css";
 import { type Toast, useToastStore } from "./useToast";
@@ -14,6 +15,7 @@ const icons = {
 };
 
 function ToastItem({ toast }: { toast: Toast }) {
+  const { t } = useTranslation();
   const removeToast = useToastStore((state) => state.removeToast);
   useEffect(() => {
     if (toast.duration <= 0) return;
@@ -33,7 +35,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         variant="ghost"
         size="icon"
         onClick={() => removeToast(toast.id)}
-        aria-label="Zavřít oznámení"
+        aria-label={t("common.dismiss")}
       >
         <X size={16} aria-hidden="true" />
       </Button>
@@ -42,9 +44,10 @@ function ToastItem({ toast }: { toast: Toast }) {
 }
 
 export function Toaster() {
+  const { t } = useTranslation();
   const toasts = useToastStore((state) => state.toasts);
   return (
-    <section className="ui-toaster" aria-label="Oznámení">
+    <section className="ui-toaster" aria-label={t("common.notifications")}>
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} />
       ))}
