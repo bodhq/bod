@@ -56,7 +56,7 @@ export default defineConfig({
       },
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/bodhq/bod" }],
       credits: false,
-      favicon: "/brand/logo.svg",
+      favicon: "/brand/favicon.svg",
       expressiveCode: { themes: ["github-light", "github-dark"] },
       sidebar: [
         { label: "Dokumentace", link: "/" },
