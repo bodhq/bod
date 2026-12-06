@@ -31,8 +31,8 @@ Scope je volitelný a pojmenovává vlastníka změny; seznam agend není natvrd
 v CI. `!` označuje nekompatibilní změnu. Popis musí být neprázdný.
 
 V popisu uveď řešený problém, výsledné chování a skutečně provedené ověření.
-Lokální kontroly popisuje [testování](docs/testing.md); pipelines a vydávání
-shrnuje [CI příručka](docs/ci.md).
+Lokální kontroly popisuje [testování](docs/content/development/testing.md); pipelines a vydávání
+shrnuje [CI příručka](docs/content/development/releases.md).
 
 ## Závislosti
 
@@ -53,7 +53,9 @@ Verze a lockfiles měň ve stejném PR.
 - Odkazuj relativně na skutečné soubory a sekce. Nepoužívej prázdné odkazy `#`.
 - Každý údaj má jedno hlavní místo. README představuje projekt, návody řeší postupy.
 - HTML používej jen pro hlavičku README. Technické texty piš v Markdownu.
-- Rozlišuj dostupné funkce, plán a ověřený výsledek. Uváděj jen provedené kontroly.
+- Dokumentace popisuje dostupné funkce, skutečné kontrakty a reprodukovatelné postupy.
+  Návrhy budoucího nasazení, produktové plány a průběžné výsledky práce patří do
+  lokálních poznámek, nikoli do verzovaného obsahu.
 - Pracovní audity, screenshoty a poznámky ke konkrétním instalacím ukládej lokálně
   do ignorované `.local-notes/`. Do `docs` patří trvalé návody a pravidla.
 

@@ -54,13 +54,13 @@ Python wheels přes entry pointy `bod.modules`. Neinstalované agendy se
 neimportují a jejich endpointy ani tabulky na dílčí instalaci nevzniknou.
 `GET /api/v1/system/modules` vrací instalované agendy a `/system/plugins`
 jejich verze a frontendové vstupy. Podrobnosti jsou v
-[architektuře](../../docs/architecture.md).
+[architektuře](../../docs/content/development/architecture.md).
 
 Přidání modulu používá transakční migrace s evidencí revizí v `bod_modules`.
 Původní úplné instalace se jednorázově převedou na stejný základ;
 `schema_migrations` zůstává historií tohoto převodu. Nové změny mají jedinou
 migrační cestu přes revize vlastníka. Přesná pravidla jsou v
-[architektuře](../../docs/architecture.md#databáze).
+[architektuře](../../docs/content/development/architecture.md#databáze).
 Rozvrh nepotřebuje třídnici; rodičovský výběr je dostupný pod
 `GET /api/v1/school/my-children` s vlastním rozsahem přihlášeného rodiče.
 
@@ -229,10 +229,10 @@ Neplatné vstupy vracejí HTTP 422 s `error.code: VALIDATION_ERROR` a polem
 zaslané hodnoty ani tělo požadavku se v chybě nevracejí. Doménové chyby
 používají `error.message` a mohou `details` vynechat.
 
-Instalaci, generování klienta a spuštění popisuje [vývoj](../../docs/development.md),
+Instalaci, generování klienta a spuštění popisuje [vývoj](../../docs/content/development/setup.md),
 rozsah sad včetně PostgreSQL/Redis integrací a regresních scénářů
-[testování](../../docs/testing.md). Provoz školního serveru popisuje
-[nasazení](../../docs/deployment.md).
+[testování](../../docs/content/development/testing.md). Provoz školního serveru popisuje
+[nasazení](../../docs/content/operations/deployment.md).
 
 ## Správa rozvrhů pro editor
 
@@ -394,7 +394,7 @@ počet společných žáků. Měkké porušení může mít `preference_id`, vá
 `penalty` a textové `recommendation` k ruční úpravě. Součet `penalty` všech
 problémů je `soft_penalty`; při sloučení se penalizace sčítají. Počty učitelů
 a jednotlivých žáků se u scope `both` záměrně sčítají. Doporučený konkrétní
-volný termín se zatím automaticky nehledá a doporučení nezaručuje bezkoliznost.
+volný termín se automaticky nehledá a doporučení nezaručuje bezkoliznost.
 
 ### Preference
 
@@ -499,7 +499,7 @@ Regresní scénáře jsou v `tests/api/domain/test_timetable_audit.py` a
 `tests/api/domain/test_timetable_planning.py`: souběh tří zaměření ze dvou
 zdrojových tříd, tvrdá i měkká pravidla, intervalová úplnost dělení, filtrování
 před stránkováním, atomické suplování, oprávnění, neměnnost diagnostiky a
-opakovaná migrace starého schématu na PostgreSQL. Frontend se nemění.
+opakovaná migrace starého schématu na PostgreSQL.
 
 ## Typy učeben při plánování rozvrhu
 
@@ -519,7 +519,7 @@ kódu a ID a stránkuje až po filtrování (`offset`, `limit`, nejvýše 100).
 Prázdný seznam znamená, že vhodná učebna není k dispozici; nedochází k náhradě
 jiným typem. Stejný výběr používá `planning-priorities` pro počet vhodných učeben.
 
-Výběr je podklad pro plánování a budoucí generátor, sám rozvrh negeneruje.
+Výběr poskytuje podklady pro ruční plánování rozvrhu.
 Obsazenost a nedostupnost v konkrétním termínu musí plánovač ověřit zvlášť;
 existující kontroly kolizí a publikování zůstávají platné. Databázová migrace
 není nutná, používají se existující typy a požadavky zadání.

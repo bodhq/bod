@@ -1,3 +1,8 @@
+---
+title: Architektura
+description: Jak spolupracují hostitelské aplikace, jádro a samostatně instalované agendy.
+---
+
 # Architektura
 
 bod je modulární monolit: jeden API proces, jedna databáze a samostatně
@@ -123,14 +128,13 @@ Změna jazyka nemění identitu relace, nečistí serverovou cache a neznovuvytv
 rozepsané formuláře. Odpověď jiného profilového požadavku nesmí přepsat mezitím
 uloženou volbu jazyka.
 
-První migrovaný celek zahrnuje přihlášení, shell, osobní profil a navigační
-příspěvek školy. Ostatní agendy, školní role a formátování času se převádějí
-postupně; jejich dosavadní texty se automaticky nepřekládají. Známé obecné
-chyby API se zobrazují podle kódu; konkrétní doménové vysvětlení zůstává
-zachované do přechodu příslušné agendy na vlastní překladový kontrakt.
+Přihlášení, shell, osobní profil a navigace evidence školy podporují češtinu
+a angličtinu. Doménové obrazovky ostatních agend používají české texty.
+Známé obecné chyby API se zobrazují podle kódu; konkrétní doménové vysvětlení
+vrácené serverem zůstává zachované.
 
-Podrobný postup: [vývoj](development.md), [nasazení](deployment.md),
-[vydávání a CI](ci.md).
+Podrobný postup: [vývoj](setup.md), [nasazení](../operations/deployment.md),
+[vydávání a CI](releases.md).
 
 ## Názvy a hranice balíčků
 

@@ -6,6 +6,7 @@
       "!**/.venv",
       "!**/node_modules",
       "!**/dist",
+      "!**/.astro",
       "!**/coverage",
       "!**/playwright-report",
       "!**/test-results",
@@ -66,6 +67,19 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double",

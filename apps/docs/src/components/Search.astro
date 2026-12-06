@@ -1,0 +1,12 @@
+---
+import Search from "@astrojs/starlight/components/Search.astro";
+---
+
+<Search {...Astro.props} />
+
+<script>
+  // pristupny nazev zahrne take viditelnou klavesovou zkratku
+  const trigger = document.querySelector<HTMLButtonElement>("site-search button[data-open-modal]");
+  const label = trigger?.innerText.replace(/\s+/g, " ").trim();
+  if (label) trigger?.setAttribute("aria-label", label);
+</script>

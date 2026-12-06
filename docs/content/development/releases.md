@@ -1,3 +1,8 @@
+---
+title: CI a vydávání
+description: Od kontroly změny po platformní balíčky, attestace a nové vydání.
+---
+
 # CI a vydávání
 
 GitHub zajišťuje kontroly a vydání, GitLab je školní mirror a sestavuje PDF.
@@ -62,7 +67,6 @@ scripts/run uv run --all-packages python -m scripts.packages build school
 
 Lint a typy mají vlastní příkazy. `pnpm test` spouští jednotkové sady,
 `pnpm test:e2e` scénáře prohlížeče. `pnpm build` sestaví produkční frontend.
-Sestavení ani lint samy o sobě nejsou doklad vizuálního ověření či nasazení.
 
 Instalátory sestavuje `scripts/run python3 -m scripts.packages installer --arch arm64 --libc musl`
 (nebo `amd64` a `gnu`). Docker dodá sestavovací toolchain; výsledky patří do
@@ -85,15 +89,14 @@ stejném Docker buildu pro lokální vývoj i CI.
 
 První běh nebo cache miss stále vyžaduje stažení závislostí. GitHub cache má
 pravidla viditelnosti podle větve a tagu; samotný název cache nezaručuje její
-dostupnost v dalším vydání. Čas celého workflow musí potvrdit skutečný běh
-na nativních runnerech včetně fronty. Timeout jobu není měření jeho délky.
+dostupnost v dalším vydání.
 
 Release přidává [GitHub attestace původu](https://github.com/actions/attest)
 platformních OCI balíčků, katalogu a hotových instalátorů. Podepisování používá
 OIDC identitu workflow; repozitář neukládá soukromý podpisový klíč. Modulové
 API balíčky skenuje Syft přes oficiální Anchore akci z nainstalovaných wheel
 metadat do SPDX. Webový build dodává CycloneDX seznam skutečně zabalených
-knihoven přes `rollup-plugin-sbom`, doporučený projektem CycloneDX pro Vite.
+knihoven přes `rollup-plugin-sbom`.
 Oba seznamy mají vlastní attestaci a vydání je přikládá v `sbom.tar.gz`.
 SBOM není součástí identity balíčku, aby čas skenování neměnil neměnnou verzi.
 SBOM a provenance obrazu API generuje také BuildKit. Podepisování a skenování
@@ -103,5 +106,4 @@ balíčku přímo z grafu bundleru.
 Kontrola před deploymentem ověří podpis katalogu včetně identity workflow
 a tagu. Po sestavení se každá instalační binárka spustí bez sítě na své libc
 baseline (Rocky Linux 8 nebo Alpine), načte vestavěný katalog a ověří se její
-attestace. Teprve pak může vzniknout draft release. Podpisy ani samotné vydání
-nelze ověřit lokálním lintem workflow; vyžadují skutečný běh v GitHub Actions.
+attestace. Po úspěchu těchto kontrol vznikne draft release.

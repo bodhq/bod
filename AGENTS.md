@@ -14,7 +14,7 @@
 
 ## Frontend architecture
 
-- Read `docs/architecture.md` and `docs/design-system.md` before changing shared UI.
+- Read `docs/content/development/architecture.md` and `docs/content/development/design-system.md` before changing shared UI.
 - Keep routes thin. Put screen composition in the owning area's `views`
   directory, data and derived state in hooks/API adapters, and reusable UI
   in `core/ui`.
@@ -32,7 +32,7 @@
 
 ## Visual system
 
-- `docs/design-system.md` is the canonical design specification and
+- `docs/content/development/design-system.md` is the canonical design specification and
   `packages/core-web/src/ui/styles/tokens.css` is the source of visual tokens. Do not add a
   parallel palette, spacing scale, radius scale, or control style.
 - Use `Page`, `ModuleLayout`, `Section`, `Panel`, and `PanelHeader` for page

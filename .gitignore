@@ -11,6 +11,7 @@ dist/
 build/
 .turbo/
 .vercel/
+.astro/
 *.tsbuildinfo
 next-env.d.ts
 

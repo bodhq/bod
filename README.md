@@ -16,13 +16,13 @@
     <a href="./apps/web/README.md"><img src="https://img.shields.io/badge/React%20%2B%20Vite-202329?style=flat-square&amp;logo=vite&amp;logoColor=B9FF08" alt="React + Vite"></a>
     <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/FastAPI-202329?style=flat-square&amp;logo=fastapi&amp;logoColor=B9FF08" alt="FastAPI"></a>
     <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/PostgreSQL-202329?style=flat-square&amp;logo=postgresql&amp;logoColor=B9FF08" alt="PostgreSQL"></a>
-    <a href="./docs/deployment.md"><img src="https://img.shields.io/badge/Docker-202329?style=flat-square&amp;logo=docker&amp;logoColor=B9FF08" alt="Docker"></a>
+    <a href="./docs/content/operations/deployment.md"><img src="https://img.shields.io/badge/Docker-202329?style=flat-square&amp;logo=docker&amp;logoColor=B9FF08" alt="Docker"></a>
   </p>
   <p>
-    <a href="./docs/development.md">Spuštění</a> ·
-    <a href="./docs/architecture.md">Architektura</a> ·
-    <a href="./docs/deployment.md">Nasazení</a> ·
-    <a href="./docs/architecture.md">Dokumentace</a>
+    <a href="./docs/content/development/setup.md">Spuštění</a> |
+    <a href="./docs/content/development/architecture.md">Architektura</a> |
+    <a href="./docs/content/operations/deployment.md">Nasazení</a> |
+    <a href="https://docs.bodhq.cz">Dokumentace</a>
   </p>
 </div>
 
@@ -40,12 +40,12 @@ curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
 
 Průvodce nabídne agendy, doménu a způsob HTTPS. Moduly lze zadat také přes `--modules`. Python, uv ani Node.js správce školy
 nepotřebuje. Aktualizace je `bod update`, přidání agendy `bod modules add classbook`.
-Požadavky, zálohy a offline provoz popisuje [nasazení](docs/deployment.md).
+Požadavky, zálohy a offline provoz popisuje [nasazení](docs/content/operations/deployment.md).
 
 ## Vývoj
 
 Lokální prostředí, závislosti a vytvoření prvního správce popisuje
-[vývojový návod](docs/development.md).
+[vývojový návod](docs/content/development/setup.md).
 
 ## Architektura
 
@@ -54,13 +54,17 @@ a infrastrukturu. `modules` obsahují rozšiřitelné školní agendy;
 `application` je zapojuje a skládá jejich společný přehled.
 TypeScript klient vzniká z OpenAPI; typy API se ručně nepřepisují.
 
-[Struktura projektu a pravidla závislostí](docs/architecture.md).
+[Struktura projektu a pravidla závislostí](docs/content/development/architecture.md).
 
 ## Dokumentace
 
-- [Vývoj](docs/development.md), [testování](docs/testing.md) a [CI/vydávání](docs/ci.md).
-- [Instalace na školní server](docs/deployment.md), aktualizace a zálohy.
-- [Design system](docs/design-system.md) a [směr produktu](docs/roadmap.md).
+Dokumentaci najdeš na [docs.bodhq.cz](https://docs.bodhq.cz).
+Lokálně ji spustíš příkazem `pnpm docs:dev` na `http://localhost:4321`.
+Články mají jeden zdroj v `docs/content`; školní podklady zůstávají oddělené.
+
+- [Vývoj](docs/content/development/setup.md), [testování](docs/content/development/testing.md) a [CI/vydávání](docs/content/development/releases.md).
+- [Instalace na školní server](docs/content/operations/deployment.md), aktualizace a zálohy.
+- [Design system](docs/content/development/design-system.md).
 - [Pravidla spolupráce a přispívání](CONTRIBUTING.md).
 
 ## Autoři

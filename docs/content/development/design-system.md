@@ -1,9 +1,13 @@
+---
+title: Design systém
+description: Společná vizuální pravidla, komponenty a přístupnost rozhraní bod.
+---
+
 # Design system
 
 Tento dokument je normativní příručka pro uživatelské rozhraní bod. Určuje
-vizuální jazyk, skladbu obrazovek, chování společných komponent a způsob, jak
-postupně sjednocovat stávající stránky. Platí pro každou novou nebo upravovanou
-část webu.
+vizuální jazyk, skladbu obrazovek a chování společných komponent. Platí pro
+každou novou nebo upravovanou část webu.
 
 ## Základní principy
 
@@ -23,15 +27,13 @@ postupně sjednocovat stávající stránky. Platí pro každou novou nebo uprav
 
 - **Tato příručka** stanoví cílové chování a vzory.
 - [Architektura](architecture.md#frontend) určuje hranice kódu a vlastníky komponent.
-- [Směr produktu](roadmap.md) popisuje priority a hranice modulů.
 
 ## Značka a produktová paleta
 
 **Nová generace školních systémů.** Navrženo pro lepší školu. Od studentů, pro
 studenty. **#myslimenabudoucnost**
 
-Název produktu píšeme `bod` malými písmeny. Motiv „Pevný bod školního dne“
-propojuje logo, produkt a komunikační materiály.
+Název produktu píšeme `bod` malými písmeny.
 
 | Značková role | Barva | Použití |
 | --- | --- | --- |
@@ -42,19 +44,19 @@ propojuje logo, produkt a komunikační materiály.
 | Link | `#496600` | Čitelný akcent na světlém pozadí |
 
 Produktové neutrály, stavové role a uživatelské akcenty jsou definované v
-[`tokens.css`](../packages/core-web/src/ui/styles/tokens.css). Výběr akcentu uživatele
+[`tokens.css`](../../../packages/core-web/src/ui/styles/tokens.css). Výběr akcentu uživatele
 mění aktivní prvky aplikace, ne veřejnou značku. Nepoužívej základní lime jako
 text na světlém pozadí; pro textový odkaz a fokus použij kontrastní token.
 
 **Písmo:** Plus Jakarta Sans. Licencované soubory jsou v
-[`apps/web/public/fonts`](../apps/web/public/fonts/). Volba systémového písma a
+[`apps/web/public/fonts`](../../../apps/web/public/fonts/). Volba systémového písma a
 velikosti textu musí zůstat funkční. Logo zachovává poměr stran původního
-[`logo.svg`](../apps/web/public/brand/logo.svg); jeho minimální šířka v UI je
+[`logo.svg`](../../../apps/web/public/brand/logo.svg); jeho minimální šířka v UI je
 40 px a ochranná zóna čtvrtina výšky loga.
 
 ## Tokeny
 
-[`tokens.css`](../packages/core-web/src/ui/styles/tokens.css) je autoritativní
+[`tokens.css`](../../../packages/core-web/src/ui/styles/tokens.css) je autoritativní
 zdroj hodnot pro barvy, typografii, mezery, hustotu, geometrii, rozložení a
 pohyb. Komponenty používají sémantické aliasy jako `--theme-surface-100`,
 `--color-text-primary`, `--color-border`, `--radius-panel` a `--section-gap`.
@@ -219,32 +221,25 @@ Sticky hlavička nesmí překrýt cílový obsah při navigaci ani fokusování.
 omezí vlastní obsahový scroll, nabídne zavření a potvrzení v nízkém okně a po
 zavření vrátí fokus spouštěči. Kliknutí mimo dialog není jediný způsob zrušení.
 
-## Pořadí sjednocení obrazovek
+## Skladba obrazovek
 
-Dvě obrazovky nastavení účtu jsou vizuální základ. Při úpravě každé další
-obrazovky nejdřív sjednoť její vnější strukturu a potom pokračuj po podstránkách.
-Tato tabulka je pořadí implementace, ne prohlášení, že audit všech vnitřních
-workflow je dokončen.
+| Oblast | Skladba |
+| --- | --- |
+| Osobní údaje | `Section` pro fotografii, informace a volitelnou aktivní roli; všechna pole a uložení v kartě |
+| Vzhled a přístupnost | `Section` pro každou skupinu voleb; sdílené volby, přepínače a akce |
+| Zabezpečení | Sekce pro heslo a relace; hromadné odhlášení v kartě relací |
+| Správa přístupů | Jedna hierarchie karty, panelu a záznamu napříč uživateli, rolemi a auditem |
+| Přehled | Denní úkol jako první, moduly a sekundární souhrny jako jasně odlišené karty |
+| Třídnice | Jednotný vzor záložek, hlaviček a stavů; pracovní seznamy zůstávají tabulkami, kde to pomáhá |
+| Prostory | Shodná typografie a akce okolo mapy a učeben; mapu nestavět na formulářové kartě |
+| Evidence školy | Stejný obal pro roky, třídy, žáky, skupiny, obory a předměty; pořadí školního roku je chronologické |
+| Rozvrh | Jednotný obal pracovních panelů, kontroly publikace a editačních dialogů; zachovat prostorový plán |
+| Přihlášení a sdílená workflow | Společné stavy validace, vstupů, dialogů, prázdných stavů a chyb |
 
-| Pořadí | Oblast | Referenční skladba / co ověřit |
-| --- | --- | --- |
-| 1 | Osobní údaje | `Section` pro fotografii, informace a volitelnou aktivní roli; všechna pole a uložení v kartě |
-| 2 | Vzhled a přístupnost | `Section` pro každou skupinu voleb; sdílené volby, přepínače a akce |
-| 3 | Zabezpečení | Sekce pro heslo a relace; hromadné odhlášení v kartě relací |
-| 4 | Správa přístupů | Jedna hierarchie karty, panelu a záznamu napříč uživateli, rolemi a auditem |
-| 5 | Přehled | Denní úkol jako první, moduly a sekundární souhrny jako jasně odlišené karty |
-| 6 | Třídnice | Jednotný vzor záložek, hlaviček a stavů; pracovní seznamy zůstávají tabulkami, kde to pomáhá |
-| 7 | Prostory | Shodná typografie a akce okolo mapy a učeben; mapu nestavět na formulářové kartě |
-| 8 | Evidence školy | Stejný obal pro roky, třídy, žáky, skupiny, obory a předměty; pořadí školního roku je chronologické |
-| 9 | Rozvrh | Jednotný obal pracovních panelů, kontroly publikace a editačních dialogů; zachovat prostorový plán |
-| 10 | Přihlášení a sdílená workflow | Společné stavy validace, vstupů, dialogů, prázdných stavů a chyb |
+Při úpravě stránky ověř její podstránky, prázdné a chybové stavy, dialogy,
+mobilní rozložení a chování podle oprávnění.
 
-Při změně stránky projdi všechny její podstránky, prázdné/loading/error stavy,
-dialogy, mobilní rozložení, oprávněné i nepovolené akce. Když není stránka
-prohlédnutá ve spuštěném prohlížeči, výsledek označ jako revizi zdrojového kódu,
-ne jako vizuálně ověřený.
-
-## Hotová kontrola změny
+## Kontrola změny UI
 
 - [ ] Vnější struktura stránky odpovídá skladbě výše a má právě jeden hlavní
       nadpis.

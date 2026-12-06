@@ -1,3 +1,8 @@
+---
+title: Instalace a provoz
+description: Připravte školní server, vyberte agendy a spravujte instalaci pomocí bod CLI.
+---
+
 # Nasazení
 
 Školní server potřebuje Linux amd64 nebo arm64, Docker Engine s Compose
@@ -99,8 +104,8 @@ Po prvním přihlášení změň heslo a tento soubor odstraň. Úplná odinstal
 
 ## Správa instalace
 
-Příkazy níže rozšiřují CLI od `v0.1.5`. Nainstalované `v0.1.4` je získá až
-po vydání nové verze a aktualizaci správce. `bod --help` a například
+Příkazy níže jsou dostupné od správce `v0.1.5`. Verzi zjistíš přes
+`bod --version`, správce aktualizuje `bod update`. `bod --help` a například
 `bod modules remove --help` vypíšou dostupné příkazy a volby.
 
 ```sh
@@ -249,13 +254,6 @@ online instalace v jednom OCI layoutu a jednou exportované Docker runtime
 obrazy. Závislosti nemají samostatné kopie celého systému. Offline aktualizace
 používá `bod update --bundle /cesta/k/nove-verzi`.
 
-## Vydání s novou modularitou
-
-Tento postup patří k vydání `v0.1.1` a novějším. Veřejné
-`v0.1.0` používá starší instalační kontrakt. Existující instalaci této verze
-nepřeváděj ručním kopírováním konfigurace; nejprve uchovej její úplnou zálohu.
-Přechodový průvodce není součástí tohoto refaktoru.
-
 ## Provozní soubory
 
 Zdrojový repozitář není součástí školní instalace. API a webový server mají
@@ -278,8 +276,8 @@ Zdrojový instalátor pro vývoj lze spustit jako `python -m deploy`.
 `deploy/cli.py` vlastní příkazy, `installation.py` konfiguraci a životní cyklus,
 `release.py` sestavení runtime a `artifacts.py` přenos přes ORAS.
 
-Katalog vydání používá stabilní verze `X.Y.Z`; předběžná vydání zatím
-instalátor nenabízí. PostgreSQL, Redis i Caddy jsou připnuté na přesné digesty,
+Katalog vydání používá stabilní verze `X.Y.Z`; předběžná vydání
+instalátor nepřijímá. PostgreSQL, Redis i Caddy jsou připnuté na přesné digesty,
 neberou automaticky nový obsah stejného tagu. Jejich bezpečnostní aktualizace
 se proto musí zahrnout do dalšího kontrolovaného vydání.
 

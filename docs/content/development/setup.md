@@ -1,12 +1,17 @@
+---
+title: Lokální vývoj
+description: Spuštění API, webu, databáze a vývojových nástrojů v jednom repozitáři.
+---
+
 # Lokální vývoj
 
 Příkazy spouštěj z kořene repozitáře. Potřebuješ běžící Docker a tyto nástroje:
 
 | Nástroj | Verze |
 | --- | --- |
-| Node.js | [`.nvmrc`](../.nvmrc) |
-| pnpm | `packageManager` v [`package.json`](../package.json) |
-| Python | [`.python-version`](../.python-version) |
+| Node.js | [`.nvmrc`](../../../.nvmrc) |
+| pnpm | `packageManager` v [`package.json`](../../../package.json) |
+| Python | [`.python-version`](../../../.python-version) |
 | uv | Aktuální stabilní verze |
 
 ## První spuštění
@@ -21,7 +26,7 @@ pnpm dev
 
 Existující `.env` nepřepisuj. Pro lokální HTTP má obsahovat
 `COOKIE_SECURE=false` a původ `http://localhost:3000`, stejně jako
-[`.env.example`](../.env.example). Lockfiles při běžné instalaci neměň.
+[`.env.example`](../../../.env.example). Lockfiles při běžné instalaci neměň.
 
 | Služba | Adresa |
 | --- | --- |
@@ -31,7 +36,7 @@ Existující `.env` nepřepisuj. Pro lokální HTTP má obsahovat
 | Redis | `localhost:6379` |
 
 API při startu provede verzovanou inicializaci databáze.
-Podrobnosti jsou v [migracích API](../apps/api/README.md#migrace).
+Podrobnosti jsou v [migracích API](../../../apps/api/README.md#migrace).
 
 ## První správce
 
