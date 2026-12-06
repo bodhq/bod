@@ -13,6 +13,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from . import console
+
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
@@ -45,7 +47,7 @@ class Artifacts:
 
     def run(self, *args: str, cwd: Path | None = None) -> None:
         env = dict(os.environ, ORAS_CACHE=str(self.cache))
-        subprocess.run([oras_binary(), *args], cwd=cwd, env=env, check=True)
+        console.run([oras_binary(), *args], cwd=cwd, env=env, check=True)
 
     def pull(
         self,

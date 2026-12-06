@@ -38,3 +38,5 @@ deploy/images.tar
 !dist/
 dist/*
 !dist/release.json
+
+deploy/logs

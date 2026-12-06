@@ -22,7 +22,7 @@ jeho závislostí: `bod install --modules timetable`.
 
 Pokud adresář `~/.local/bin` není v PATH, používej úplnou cestu k `bod`.
 Konfigurace a data správce jsou v `~/.local/share/bod`; vlastní umístění určuje
-`BOD_ROOT` nebo `bod --root /cesta`. První přihlášení vypíše instalační příkaz.
+`BOD_ROOT` nebo `bod --root /cesta`. První přihlašovací údaje předá instalační příkaz podle zvoleného režimu výstupu.
 Dočasné heslo správce se mění při prvním přihlášení.
 
 Za školní HTTPS proxy použij `--proxy`; proxy předává požadavky na
@@ -36,6 +36,152 @@ bod modules add classbook
 bod update
 bod logs api --tail 100
 ```
+
+## Výstup příkazů
+
+Od `v0.1.5` používají instalační a aktualizační kroky společný stručný výstup.
+Příprava obrazů, balíčků, ověření aplikace, záloha a start služeb mají vlastní
+pojmenované stavy. Běžně se nevypisují úspěšné výstupy Dockeru, ORAS a pipu.
+Při potřebě diagnostiky přidej `--verbose` před příkaz nebo za něj:
+
+```sh
+bod install --verbose
+bod --verbose update
+bod status --json
+bod update --json
+```
+
+Kroky a diagnostika jdou na stderr, výsledek na stdout. Přesměrovaný výstup
+neobsahuje ANSI barvy; `NO_COLOR=1` je vypne také v terminálu. Režim `--json`
+neklade interaktivní otázky. Nová instalace proto potřebuje úplný výběr:
+
+```sh
+bod install --domain bod.skola.cz --direct --modules timetable --yes --json
+```
+
+Výsledek změnových příkazů obsahuje `status`, `command`, `steps` a `details`.
+Jednotlivé kroky mají stabilní `id`, stav a skutečné trvání v sekundách.
+Instalace a aktivace přidávají například `core_version`, `modules`, `changed`,
+`url`, `credentials_file` nebo cestu k záloze. `changed` označuje změnu sestavy;
+kontrola stejné verze může znovu spustit zastavené služby bez nové sestavy.
+Chyba má objekt `error` s kódem, zprávou a případným `recovery_command`.
+Pole `label` a texty nejsou identifikátory pro automatizaci.
+Dotazové příkazy `modules list`, `modules info` a `status` vracejí přímo svá data.
+`logs` je proud výstupu služby a `--json` nepodporuje. Nápověda, verze a chyby
+syntaxe argumentů zůstávají standardním výstupem parseru.
+
+Lidský výstup používá běžné nadpisy a stavové popisky `[OK]`, `[CHYBA]`
+a `[...]`. `status` zobrazuje službu, její stav a dostupný výsledek kontroly;
+běžící služba bez healthchecku se neoznačuje automaticky za zdravou.
+Seznam agend obsahuje název, identifikátor, verzi a stav. Pokud se tabulka
+nevejde do terminálu, zobrazí se jako svislý seznam bez zkracování hodnot.
+`modules info` ukazuje také nainstalované agendy, které na modulu závisejí.
+
+Instalace a přidání agendy oddělují `requested_modules` od nových povinných
+závislostí v `dependencies`.
+
+Náhled odebrání vrací také `removed_modules`, `remaining_modules`,
+`preserve_data` a `dry_run`. Náhled odinstalace rozlišuje `purge` a zachování
+dat; `changed: false` výslovně označuje náhled bez provedení změny.
+Výsledný souhrn úspěšných změnových příkazů je v poli `message`.
+
+V `logs/operation-*.json` uvnitř instalace se uchovává nejvýše 20 diagnostik
+soukromých pro správce. Obsahují naše kroky a výsledky, nikoli syrové výstupy
+podprocesů nebo úvodní heslo. `--verbose` vypisuje podrobnosti nástrojů na stderr;
+známá tajemství z konfigurace se maskují. Diagnostické soubory mají práva `0600`
+a jejich adresář `0700`. Nejde o aplikační logy zobrazované přes `bod logs`.
+
+První přihlašovací údaje se ukládají do soukromého `.first-admin.txt` v adresáři
+instalace s právy `0600`. V interaktivním terminálu se také vypíšou při prvním
+spuštění; v JSON a při přesměrovaném stdout dostaneš pouze cestu k souboru.
+Po prvním přihlášení změň heslo a tento soubor odstraň. Úplná odinstalace
+`--purge` soubor s úvodními údaji smaže; diagnostiku a zálohy zachová.
+
+## Správa instalace
+
+Příkazy níže rozšiřují CLI od `v0.1.5`. Nainstalované `v0.1.4` je získá až
+po vydání nové verze a aktualizaci správce. `bod --help` a například
+`bod modules remove --help` vypíšou dostupné příkazy a volby.
+
+```sh
+bod start
+bod stop
+bod restart
+bod restart api
+bod logs api --follow --since 30m --timestamps
+bod status --json
+bod modules list --json
+bod modules info classbook
+```
+
+Bez názvu služby se start, stop a restart vztahují na celou instalaci.
+Lze zadat jednu nebo více služeb: `api`, `caddy`, `db`, `redis`.
+Start a restart čekají na healthchecky, používají již stažené obrazy a nemění
+verzi aplikace. Restart nejdřív zastaví vybrané služby a potom je znovu
+spustí. Restart databáze nebo Redis za běhu API může krátce přerušit požadavky.
+Stop zachovává kontejnery i data. Prohlížení stavu a průběžných logů neblokuje
+údržbu instalace. Sledování logů ukončí Ctrl+C.
+
+### Odebrání modulů
+
+```sh
+bod modules remove classbook --dry-run
+bod modules remove classbook
+bod modules remove school --cascade
+```
+
+Odebrání předem vypíše výslednou sestavu a vyžádá potvrzení. Pokud na modulu
+závisí další nainstalovaná agenda, operaci odmítne. `--cascade` zahrne také
+všechny závislé agendy; není to mazání nepotřebných závislostí. Například
+odebrání samotné třídnice ponechá rozvrh, učebny a evidenci školy.
+Automatické skripty mohou potvrdit operaci pomocí `--yes`.
+
+Před změnou vznikne konzistentní záloha. Nový runtime neobsahuje odebrané
+backendové ani frontendové balíčky; API a Caddy se restartují. Tabulky a školní
+záznamy se nemažou. Stejnou agendu lze později přidat zpět. Starší runtime,
+stažené balíčky a zálohy mohou její kód stále obsahovat kvůli obnově.
+Odstranění nepotřebuje novější vydání a používá katalog instalované sestavy.
+Po obnově na jiný server mohou chybět cache balíčků; bez internetu poskytni
+odpovídající offline vydání přes `--bundle /cesta`.
+
+### Odinstalace a čištění
+
+```sh
+bod uninstall --dry-run
+bod uninstall
+bod start
+```
+
+Běžná odinstalace odstraní kontejnery a sítě aktuálního Compose projektu.
+Konfigurace, databázové volumes, média, certifikáty a runtime zůstanou;
+`bod start` kontejnery znovu vytvoří. Pro úplné smazání aktuální instalace:
+
+```sh
+bod backup /bezpecna/cesta/pred-smazanim
+bod uninstall --purge --dry-run
+bod uninstall --purge
+```
+
+`--purge` navíc smaže volumes aktuálního projektu, konfiguraci, runtime a cache.
+Zálohy a binárku správce ponechá. Nesmaže sdílené Docker obrazy ani volumes
+původních projektů uchované po obnově. Záloha před úplným smazáním není
+automatická; udělej ji předem. `--yes` nahrazuje interaktivní potvrzení.
+Příkazy se vždy vztahují na instalaci vybranou přes `--root` nebo `BOD_ROOT`.
+Ani úplná odinstalace nemaže celý vlastní adresář `--root` a jeho cizí soubory.
+
+```sh
+bod cache clean --dry-run
+bod cache clean
+```
+
+Čištění maže pouze cache stažených balíčků této instalace. Nemění běžící
+aplikaci, runtime, zálohy ani Docker obrazy. Při další přípravě sestavy může
+být nutné znovu stáhnout balíčky. Instalátor nepoužívá globální Docker prune.
+
+Při nedokončené aktualizaci je dostupné zastavení a diagnostika, ale start,
+restart, odebrání modulů a odinstalace vyžadují nejprve dokončení obnovy podle
+`bod status`. `bod restore` podporuje také prázdný instalační adresář na novém
+serveru.
 
 Přidání modulu používá katalog již instalovaného vydání a dopočítá závislosti.
 Online přenos zajišťuje ORAS; instalátor jej obsahuje. Balíčky jsou připnuté
@@ -177,7 +323,7 @@ Pro nezávislé ověření před spuštěním může správce s GitHub CLI použ
 
 ```sh
 gh attestation verify ./bod-linux-amd64 --repo bodhq/bod \
-  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref refs/tags/v0.1.4
+  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref refs/tags/v0.1.5
 ```
 
 GitHub CLI není nutný pro běžnou instalaci. Podpisy vznikají při skutečném

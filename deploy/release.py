@@ -13,6 +13,7 @@ from pathlib import Path
 
 from bod_module_kit import select, validate
 
+from . import console
 from .artifacts import Artifacts, linux_platform
 from .images import SERVICE_IMAGES
 
@@ -28,7 +29,7 @@ def pinned(value: str) -> str:
 def unpack(source: Path, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     with tarfile.open(source) as archive:
-        # Artifacts contain files and directories only; never links or devices.
+        # artefakty obsahuji jen soubory a adresare, nikoli odkazy nebo zarizeni
         for member in archive.getmembers():
             if (
                 member.name.startswith("/")
@@ -37,8 +38,8 @@ def unpack(source: Path, destination: Path) -> None:
             ):
                 raise ValueError("Balíček obsahuje neplatnou cestu nebo odkaz.")
         archive.extractall(destination, filter="data")
-    # The data filter ignores archived directory modes. The CLI's private umask
-    # must not make restored code inaccessible to the API/Caddy container UIDs.
+    # filtr data neobnovuje prava adresaru z archivu; soukromy umask nesmi
+    # znemoznit pruchod a cteni obnovenych souboru uzivatelum kontejneru
     for path in destination.rglob("*"):
         if path.is_dir():
             path.chmod(0o755)
@@ -86,9 +87,39 @@ class Release:
     def selection(self, value: str) -> list[str]:
         return select(value, self.modules)
 
-    def check_upgrade(self, previous: dict, names: list[str]) -> None:
+    def removal(
+        self, installed: list[str], names: list[str], *, cascade=False
+    ) -> list[str]:
+        """odvodime zavisle agendy a zachovame platnou sestavu."""
+        removed = set(names)
+        unknown = removed - set(installed)
+        if unknown:
+            raise ValueError(
+                "Moduly nejsou nainstalované: " + ", ".join(sorted(unknown))
+            )
+        while True:
+            dependents = {
+                name
+                for name in installed
+                if name not in removed
+                and removed.intersection(self.modules[name]["requires"])
+            }
+            if not dependents:
+                break
+            if not cascade:
+                raise ValueError(
+                    "Na odebíraných modulech závisí: "
+                    + ", ".join(sorted(dependents))
+                    + ". Odeber je také, nebo použij --cascade."
+                )
+            removed.update(dependents)
+        return [name for name in installed if name not in removed]
+
+    def check_upgrade(
+        self, previous: dict, names: list[str], *, allow_removal=False
+    ) -> None:
         installed = previous["modules"]
-        if not set(installed).issubset(names):
+        if not allow_removal and not set(installed).issubset(names):
             raise ValueError("Instalované moduly nelze touto operací odebrat.")
         before = {"core": previous["core_version"]} | {
             name: record["version"] for name, record in installed.items()
@@ -97,6 +128,8 @@ class Release:
             name: self.modules[name]["version"] for name in names
         }
         for name, version in before.items():
+            if name not in after:
+                continue
             if tuple(map(int, after[name].split("."))) < tuple(
                 map(int, version.split("."))
             ):
@@ -107,7 +140,7 @@ class Release:
     def prepare(
         self, root: Path, names: list[str], *, offline: Path | None = None
     ) -> Path:
-        # Selection may be prepared more than once, including offline module adds.
+        # stejnou sestavu lze pripravovat opakovane i pri offline pridavani agend
         self.api_image = self.data["core"]["api"]
         self.service_images = dict(self.data.get("services", SERVICE_IMAGES))
         lock = {
@@ -132,57 +165,69 @@ class Release:
                 artifacts.pull(reference, destination, layout=layout, platform=platform)
             return destination
 
-        if offline:
-            self.load_offline_images(offline)
-        else:
-            for image in [self.api_image, *self.service_images.values()]:
-                present = subprocess.run(
-                    ["docker", "image", "inspect", image],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                if present.returncode != 0:
-                    subprocess.run(["docker", "pull", image], check=True)
+        with console.step("images", "Příprava provozních obrazů"):
+            if offline:
+                self.load_offline_images(offline)
+            else:
+                for image in [self.api_image, *self.service_images.values()]:
+                    present = console.run(
+                        ["docker", "image", "inspect", image],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    if present.returncode != 0:
+                        console.run(["docker", "pull", image], check=True)
         if (target / ".complete").is_file():
             return target
         with tempfile.TemporaryDirectory(prefix=".prepare-", dir=target.parent) as temp:
             staging = Path(temp) / "runtime"
             staging.mkdir()
-            core = fetch(self.data["core"]["web"])
-            shutil.copyfile(core / "LICENSE", staging / "LICENSE")
-            unpack(core / "web.tar.gz", staging / "web/core")
-            check_frontend(staging / "web/core", "bod", self.data["core"]["version"])
+            with console.step("web", "Příprava webu"):
+                core = fetch(self.data["core"]["web"])
+                shutil.copyfile(core / "LICENSE", staging / "LICENSE")
+                unpack(core / "web.tar.gz", staging / "web/core")
+                check_frontend(
+                    staging / "web/core", "bod", self.data["core"]["version"]
+                )
             wheels = staging / "wheels"
             wheels.mkdir()
             for name in names:
-                record = self.modules[name]
-                package = fetch(record["artifact"], platform=self.platform)
-                manifest = json.loads((package / "module.json").read_text())
-                if manifest["id"] != name or manifest["requires"] != record["requires"]:
-                    raise ValueError(f"Manifest neodpovídá vydání: {name}")
-                wheel_files = list(package.glob("*.whl"))
-                own_wheels = list(package.glob(f"bod_{name}-{record['version']}-*.whl"))
-                if len(own_wheels) != 1:
-                    raise ValueError(f"Balíček {name} neobsahuje svůj verzovaný wheel.")
-                for wheel in wheel_files:
-                    target_wheel = wheels / wheel.name
-                    if target_wheel.exists() and not filecmp.cmp(
-                        target_wheel, wheel, shallow=False
+                with console.step(f"module:{name}", f"Příprava agendy: {name}"):
+                    record = self.modules[name]
+                    package = fetch(record["artifact"], platform=self.platform)
+                    manifest = json.loads((package / "module.json").read_text())
+                    if (
+                        manifest["id"] != name
+                        or manifest["requires"] != record["requires"]
                     ):
-                        raise ValueError(f"Konfliktní sdílený wheel: {wheel.name}")
-                    shutil.copyfile(wheel, target_wheel)
-                unpack(
-                    package / "web.tar.gz",
-                    staging / "web" / "modules" / name / record["version"],
-                )
-                check_frontend(
-                    staging / "web/modules" / name / record["version"],
-                    name,
-                    record["version"],
-                )
+                        raise ValueError(f"Manifest neodpovídá vydání: {name}")
+                    wheel_files = list(package.glob("*.whl"))
+                    own_wheels = list(
+                        package.glob(f"bod_{name}-{record['version']}-*.whl")
+                    )
+                    if len(own_wheels) != 1:
+                        raise ValueError(
+                            f"Balíček {name} neobsahuje svůj verzovaný wheel."
+                        )
+                    for wheel in wheel_files:
+                        target_wheel = wheels / wheel.name
+                        if target_wheel.exists() and not filecmp.cmp(
+                            target_wheel, wheel, shallow=False
+                        ):
+                            raise ValueError(f"Konfliktní sdílený wheel: {wheel.name}")
+                        shutil.copyfile(wheel, target_wheel)
+                    unpack(
+                        package / "web.tar.gz",
+                        staging / "web" / "modules" / name / record["version"],
+                    )
+                    check_frontend(
+                        staging / "web/modules" / name / record["version"],
+                        name,
+                        record["version"],
+                    )
             (staging / "modules.json").write_text(json.dumps(lock, indent=2) + "\n")
             (staging / "python").mkdir()
-            # Runtime files must be readable by the unprivileged API/Caddy users.
+            # runtime musi byt citelny i neprivilegovanymi uzivateli api a caddy
             for path in [staging, *staging.rglob("*")]:
                 path.chmod(0o755 if path.is_dir() else 0o644)
             command = [
@@ -223,7 +268,8 @@ class Release:
                 "'from server.main import app; from bod_core.modules import installed; "
                 "app.openapi(); print(installed)'",
             ]
-            subprocess.run(command, check=True)
+            with console.step("runtime", "Ověření aplikace"):
+                console.run(command, check=True)
             (staging / ".complete").touch(mode=0o644)
             staging.rename(target)
         return target
@@ -248,7 +294,7 @@ class Release:
                 "Offline vydání neobsahuje přesně požadované provozní obrazy."
             )
         missing = any(
-            subprocess.run(
+            console.run(
                 ["docker", "image", "inspect", identity],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -257,11 +303,11 @@ class Release:
             for identity in images.values()
         )
         if missing:
-            subprocess.run(
+            console.run(
                 ["docker", "image", "load", "--input", str(archive)], check=True
             )
         for identity in images.values():
-            result = subprocess.run(
+            result = console.run(
                 ["docker", "image", "inspect", "--format", "{{.Id}}", identity],
                 check=True,
                 capture_output=True,
@@ -290,8 +336,8 @@ class Release:
         records = []
         saved = []
         for number, image in enumerate(images):
-            subprocess.run(["docker", "pull", image], check=True)
-            result = subprocess.run(
+            console.run(["docker", "pull", image], check=True)
+            result = console.run(
                 ["docker", "image", "inspect", "--format", "{{.Id}}", image],
                 check=True,
                 capture_output=True,
@@ -300,13 +346,13 @@ class Release:
             identity = result.stdout.strip()
             if not re.fullmatch(r"sha256:[0-9a-f]{64}", identity):
                 raise ValueError("Docker nevrátil platnou identitu obrazu.")
-            # Docker save/load preserves tags and image IDs, not registry RepoDigests.
+            # docker save/load zachova tagy a id obrazu, ale ne registry RepoDigests
             tag = f"bod-offline-{number}:{identity[7:]}"
             if tag != image:
-                subprocess.run(["docker", "image", "tag", image, tag], check=True)
+                console.run(["docker", "image", "tag", image, tag], check=True)
             records.append({"reference": image, "tag": tag, "id": identity})
             saved.append(tag)
-        subprocess.run(
+        console.run(
             [
                 "docker",
                 "image",

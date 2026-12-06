@@ -31,7 +31,10 @@ zrušený podřízený job nemůže dát zelený výsledek.
 ## Release
 
 1. Nastav `deploy/VERSION` a verze změněných balíčků. API a web jedné agendy
-   mají stejnou verzi; manifesty deklarují skutečné závislosti.
+   mají stejnou verzi; manifesty deklarují skutečné závislosti. Rozhoduje obsah
+   výsledného OCI balíčku, nejen změny API. Také změna sdíleného frontendového
+   SDK může změnit sestavený web agendy a vyžadovat novou verzi. Publikování
+   odmítne přepsat existující verzi odlišným obsahem.
 2. Po kontrole změn vytvoř tag odpovídající `deploy/VERSION`.
 3. CI sestaví jádro na nativních amd64/arm64 runnerech a publikuje multiarch
    obraz `ghcr.io/bodhq/bod/api`.

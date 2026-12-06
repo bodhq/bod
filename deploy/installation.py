@@ -16,6 +16,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import console
 from .images import SERVICE_IMAGES
 from .release import Release, unpack
 
@@ -88,9 +89,7 @@ def doctor(root):
     if shutil.which("docker") is None:
         raise ValueError("Chybí Docker Engine. Nainstaluj jej včetně Compose pluginu.")
     for command in (("compose", "version"), ("info", "--format", "{{.ServerVersion}}")):
-        subprocess.run(
-            ["docker", *command], check=True, capture_output=True, timeout=30
-        )
+        console.run(["docker", *command], check=True, capture_output=True, timeout=30)
     disk = root.resolve()
     while not disk.exists():
         disk = disk.parent
@@ -98,7 +97,8 @@ def doctor(root):
         raise ValueError(
             "Na instalačním disku jsou potřeba alespoň 3 GiB volného místa."
         )
-    print("Docker, Compose a volné místo jsou v pořádku.")
+    if console.current() is None:
+        print("Docker, Compose a volné místo jsou v pořádku.")
 
 
 def prepare(root, bundle):
@@ -151,13 +151,30 @@ class Installation:
         return None
 
     def compose(
-        self, *args, project=None, config=None, images=None, definition=None, **kwargs
+        self,
+        *args,
+        project=None,
+        config=None,
+        images=None,
+        definition=None,
+        display=False,
+        **kwargs,
     ):
-        # Ambient development variables must never override the school's files.
+        # promenne vyvojoveho prostredi nesmeji prepsat konfiguraci skoly
         env = dict(os.environ)
         env.pop("COOKIE_SECURE", None)
         for path in (config or self.config, images or self.images):
-            for key in read_env(path):
+            values = read_env(path)
+            if reporter := console.current():
+                reporter.secrets.update(
+                    value
+                    for key, value in values.items()
+                    if any(
+                        token in key for token in ("PASSWORD", "SECRET", "TOKEN", "URL")
+                    )
+                    and len(value) > 3
+                )
+            for key in values:
                 env.pop(key, None)
         command = [
             "docker",
@@ -173,7 +190,8 @@ class Installation:
         ]
         command += ["-p", project or read_env(config or self.config)["BOD_PROJECT"]]
         kwargs.setdefault("timeout", 300)
-        return subprocess.run(command + list(args), env=env, check=True, **kwargs)
+        runner = subprocess.run if display else console.run
+        return runner(command + list(args), env=env, check=True, **kwargs)
 
     @contextlib.contextmanager
     def lock(self):
@@ -233,31 +251,41 @@ class Installation:
             )
         if not offline:
             self.compose("pull", "--policy", "missing")
-        self.compose(
-            "up",
-            "-d",
-            "--wait",
-            "--wait-timeout",
-            "180",
-            *(["--pull", "never"] if offline else []),
-        )
+        with console.step("services", "Spuštění služeb"):
+            self.compose(
+                "up",
+                "-d",
+                "--wait",
+                "--wait-timeout",
+                "180",
+                *(["--pull", "never"] if offline else []),
+            )
         marker = self.root / ".initialized"
         if not marker.exists():
-            credentials = self.compose(
-                "exec",
-                "-T",
-                "api",
-                "python",
-                "-m",
-                "server.scripts.bootstrap_admin",
-                capture_output=True,
-                text=True,
-            )
-            print(credentials.stdout, end="")
+            with console.step("admin", "Příprava správce"):
+                credentials = self.compose(
+                    "exec",
+                    "-T",
+                    "api",
+                    "python",
+                    "-m",
+                    "server.scripts.bootstrap_admin",
+                    capture_output=True,
+                    text=True,
+                )
+            if reporter := console.current():
+                destination = self.root / ".first-admin.txt"
+                write_file(destination, credentials.stdout.encode())
+                reporter.field("credentials_file", str(destination), "Přihlášení")
+                if sys.stdout.isatty() and not reporter.json_mode:
+                    print(credentials.stdout, end="", flush=True)
+            else:
+                print(credentials.stdout, end="")
             marker.touch(mode=0o600)
         origins = json.loads(read_env(self.config).get("ALLOWED_ORIGINS", "[]"))
-        print(f"Instalace běží: {origins[0]}" if origins else "Instalace běží.")
-        print("Dočasné heslo správce změň při prvním přihlášení.")
+        if origins:
+            console.field("url", origins[0], "Otevřít")
+        console.notice("Dočasné heslo správce změňte při prvním přihlášení.")
 
     def backup(self, destination, *, resume=True):
         destination = destination.resolve()
@@ -271,7 +299,7 @@ class Installation:
         running = self.running()
         complete = False
         try:
-            # Stop restart loops too; no writer may return during the snapshot.
+            # zastavime i restartujici sluzby, aby behem zalohy nevznikaly dalsi zapisy
             self.compose("stop", *APP)
             for name in ("config.env", "images.env", "release.json"):
                 shutil.copyfile(self.root / name, destination / name)
@@ -326,7 +354,7 @@ class Installation:
         finally:
             if running and (resume or not complete):
                 self.compose("start", *running)
-        print(f"Záloha: {destination}")
+        console.field("backup", str(destination), "Záloha")
         return destination
 
     def validate_backup(self, source):
@@ -400,7 +428,7 @@ class Installation:
         origins = {"API_IMAGE": release.api_image, **release.service_images}
         for key, reference in origins.items():
             if restored_images[key].startswith("sha256:"):
-                present = subprocess.run(
+                present = console.run(
                     ["docker", "image", "inspect", restored_images[key]],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
@@ -419,7 +447,7 @@ class Installation:
         templates = runtime_files(source)
         if templates:
             arguments["definition"] = source / "compose.yml"
-        print(f"Projekt obnovy: {candidate}")
+        console.field("restored_project", candidate, "Obnova")
         try:
             self.compose("pull", "--policy", "missing", **arguments)
             self.compose("up", "-d", "--wait", "db", "redis", **arguments)
@@ -515,7 +543,7 @@ class Installation:
                 )
         (self.root / ".pending-update").unlink(missing_ok=True)
         sync_directory(self.root)
-        print("Obnova dokončena. Původní volumes zůstaly zachované.")
+        console.outcome("Obnova dokončena. Původní volumes zůstaly zachované.")
 
     def activate(
         self,
@@ -554,25 +582,31 @@ class Installation:
             and read_env(self.images) == refs
             and same_templates
         ):
-            self.compose(
-                "up",
-                "-d",
-                "--wait",
-                "--wait-timeout",
-                "180",
-                *(["--pull", "never"] if offline else []),
-            )
+            console.field("changed", False)
+            console.field("core_version", release.data["core"]["version"])
+            with console.step("health", "Kontrola běžících služeb"):
+                self.compose(
+                    "up",
+                    "-d",
+                    "--wait",
+                    "--wait-timeout",
+                    "180",
+                    *(["--pull", "never"] if offline else []),
+                )
             write_file(
                 self.root / "release.json", json.dumps(release.data, indent=2).encode()
             )
-            print("Verze i instalované moduly jsou aktuální.")
+            console.outcome("Verze i instalované moduly jsou aktuální.")
             return
         backup = None
         if updating:
-            backup = self.backup(
-                self.root / "backups" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
-                resume=False,
-            )
+            with console.step("backup", "Záloha před změnou"):
+                backup = self.backup(
+                    self.root
+                    / "backups"
+                    / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
+                    resume=False,
+                )
         try:
             if updating:
                 write_file(self.root / ".pending-update", str(backup).encode())
@@ -584,14 +618,15 @@ class Installation:
             for path in templates:
                 write_file(self.root / path.name, path.read_bytes())
             if updating:
-                self.compose(
-                    "up",
-                    "-d",
-                    "--wait",
-                    "--wait-timeout",
-                    "180",
-                    *(["--pull", "never"] if offline else []),
-                )
+                with console.step("services", "Spuštění nové sestavy"):
+                    self.compose(
+                        "up",
+                        "-d",
+                        "--wait",
+                        "--wait-timeout",
+                        "180",
+                        *(["--pull", "never"] if offline else []),
+                    )
             else:
                 self.install(domain, proxy, offline)
         except BaseException:
@@ -604,10 +639,13 @@ class Installation:
             raise
         (self.root / ".pending-update").unlink(missing_ok=True)
         sync_directory(self.root)
-        print(
-            "Instalované moduly: "
-            + (
-                ", ".join(json.loads((runtime / "modules.json").read_text())["modules"])
-                or "samotné jádro"
-            )
+        console.outcome(
+            "Aktualizace je dokončená." if updating else "Instalace je připravená."
+        )
+        console.field("changed", True)
+        console.field("core_version", release.data["core"]["version"])
+        console.field(
+            "modules",
+            list(json.loads((runtime / "modules.json").read_text())["modules"]),
+            "Moduly",
         )

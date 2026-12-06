@@ -71,3 +71,5 @@ playwright/.cache/
 /deploy/.pending-update
 /deploy/.first-admin.txt
 /deploy/images.tar
+
+/deploy/logs/

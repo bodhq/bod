@@ -31,8 +31,9 @@ jádro ani moduly ji neimportují. Školní rok, skupiny a školní identity pat
 
 Backend se distribuuje jako wheel s entry pointem ve skupině `bod.modules`.
 Jádro ho objeví přes `importlib.metadata.entry_points`, načte metadata a
-v pořadí závislostí zaregistruje jeho modely a routery. Neinstalovaný modul
-nepřidá endpointy, tabulky ani oprávnění. Převzetí tabulky jádra nebo duplicitní
+v pořadí závislostí zaregistruje jeho modely a routery. Nikdy neinstalovaný modul
+nepřidá endpointy, tabulky ani oprávnění. Odebraná agenda ponechává dříve
+vytvořené tabulky a historii migrací; její endpointy a oprávnění nejsou aktivní. Převzetí tabulky jádra nebo duplicitní
 vlastnictví se odmítne.
 
 Frontend exportuje `FrontendModule` přes `entry.tsx`: obrazovky, navigaci,
@@ -74,12 +75,14 @@ přes `PYTHONPATH`. Nejde o přepis souborů v kontejneru.
 Před aktualizací vzniká záloha databáze, médií, runtime souborů, konfigurace
 a release locku. Změna mountu aktivuje připravenou instalaci. Neúspěšná migrace
 neznamená automatický návrat na starý program proti změněnému schématu;
-instalátor nabídne obnovu celé zálohy. Odebrání instalované agendy se odmítá,
-aby se neztratila data a vazby.
+instalátor nabídne obnovu celé zálohy. Příkaz `modules remove` připraví novou sestavu bez agendy a před přepnutím
+vytvoří zálohu. Závislé agendy je nutné odebrat také; `--cascade` je zahrne
+automaticky. Školní záznamy zůstávají zachované pro opětovné přidání agendy.
 
 ## Databáze
 
-Tabulka `bod_modules` eviduje revize jádra a agend. Vytvoření tabulek a migrace
+Tabulka `bod_modules` eviduje revize již vytvořených schémat jádra a agend,
+včetně neaktivních. Aktuální výběr agend určuje runtime manifest. Vytvoření tabulek a migrace
 běží pod transakčním zámkem. Agenda vlastní své `schema.py` a append-only
 `migrations.UPGRADES`; jádro obecné pomocné funkce a `CORE_UPGRADES`.
 `create_all` nemění existující tabulky. Novější databázová revize odmítne starší

@@ -1,7 +1,7 @@
 """Transactional schema ownership for fresh modular installations.
 
-Historical schemas are converted once into the shared baseline. A module
-may be added, but omitting an installed module never silently discards its data.
+Historical schemas are converted once into the shared baseline. Disabled modules
+retain their tables and revision history so they can be enabled again safely.
 """
 
 from collections.abc import Callable
@@ -47,10 +47,8 @@ def migrate(
             else set()
         )
         desired = {"core", *installed}
-        if previous - desired:
-            raise RuntimeError(
-                "Nová sestava vynechává instalovaný modul. Data se neodstraňují."
-            )
+        # bod_modules eviduje vytvorena schemata vcetne neaktivnich agend
+        # pri opetovnem pridani zachovame tabulky i dokoncene migrace
         # A registered baseline has already completed all historical conversions.
         if not previous and ("users" in tables or "schema_migrations" in tables):
             if legacy_upgrade is None:
@@ -116,7 +114,6 @@ def add_user_locale(connection: Connection) -> None:
 
 
 CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (add_user_locale,)
-
 
 
 def upgrade_modules(connection: Connection) -> None:
