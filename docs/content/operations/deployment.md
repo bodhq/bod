@@ -28,7 +28,8 @@ jeho závislostí: `bod install --modules timetable`.
 Pokud adresář `~/.local/bin` není v PATH, používej úplnou cestu k `bod`.
 Konfigurace a data správce jsou v `~/.local/share/bod`; vlastní umístění určuje
 `BOD_ROOT` nebo `bod --root /cesta`. První přihlašovací údaje předá instalační příkaz podle zvoleného režimu výstupu.
-Dočasné heslo správce se mění při prvním přihlášení.
+Dočasné heslo správce se mění při prvním přihlášení. Potom pokračujte
+[prvním nastavením školy](../getting-started/school-setup.md).
 
 Za školní HTTPS proxy použij `--proxy`; proxy předává požadavky na
 `127.0.0.1:8080`. Předává celou cestu včetně `/api` a `/modules`.

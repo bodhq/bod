@@ -41,12 +41,36 @@ nepřidá endpointy, tabulky ani oprávnění. Odebraná agenda ponechává dř�
 vytvořené tabulky a historii migrací; její endpointy a oprávnění nejsou aktivní. Převzetí tabulky jádra nebo duplicitní
 vlastnictví se odmítne.
 
+Frontend zveřejňuje tři federované vstupy: `./definition` z `module.ts`
+obsahuje metadata, navigaci a povinnou komponentu `loading`; `./plugin`
+z `entry.tsx` doplňuje obrazovky a providery; `./public` z `public.ts`
+poskytuje API ostatním agendám. Načítací komponenta sdílí rozložení se skutečnou
+obrazovkou a nevyžaduje veřejné API závislých agend. Host načte definice před
+inicializací pluginů, takže může zachovat navigaci i obsahový rám při čekání.
+
 Frontend exportuje `FrontendModule` přes `entry.tsx`: obrazovky, navigaci,
 evidence a případné příspěvky do pojmenovaných rozšíření. `public.ts` je
 veřejná hranice pro jiné agendy; nepoužívají její interní cesty. Host načte
 `mf-manifest.json` podle `/api/v1/system/plugins`. React, React DOM, Query a
 `@bod/core` jsou sdílené singletony. Modul nepřibaluje vlastní kopii jádra.
 Detail docházky dodává třídnice do rozšíření rozvrhu, rozvrh třídnici neimportuje.
+
+Společný přehled načítá veřejná API potřebných agend přes asynchronní
+`loadRemote` a předá je vlastnímu typovanému provideru. Vykreslí se až po
+dokončení načítání; samotné stažení komponenty nezaručuje připravenost
+sdílených exportů. Instalace bez těchto agend používá obecný přehled dostupných
+modulů. Chybu vykreslení obsahu zachytává hranice uvnitř shellu, aby zůstala
+dostupná navigace do ostatních částí aplikace.
+
+Host přednačítá soubory registrovaných agend souběžně přes
+[`preloadRemote`](https://module-federation.io/guide/runtime/runtime-api#preloadremote).
+Samotná inicializace dodržuje pořadí závislostí z katalogu API už při načítání
+definic. Veřejné API každé agendy se dokončí před její definicí a před dalším
+modulem; teprve poté se inicializují pluginy. Definice se hostu zpřístupňují
+průběžně. I lehký vstup může po sestavení sdílet chunk s konzumentem API,
+takže souběžná inicializace definic by tuto hranici obešla.
+Samotná registrace sdíleného exportu nezaručuje připravenost jeho hodnot;
+souběžná inicializace závislých agend může jinak skončit neúplným namespace.
 
 Manifest je aplikační kontrakt bod, nikoli vlastní balíčkovací formát nebo
 síťový protokol. Python packaging, Module Federation a OCI zajišťují příslušné
@@ -120,6 +144,11 @@ modul čerpá runtime z již sdíleného SDK a nepřibaluje vlastní instanci p�
 Navigační metadata mohou obsahovat `titleKey`/`personalTitleKey`; názvy se
 vyhodnocují při vykreslení, nikoli při importu modulu.
 
+Metadata evidence mohou místo statického popisku předat do `field` typovaný
+`MessageReference`. Popisek se přeloží až při čtení `label`, takže změna
+jazyka nevyžaduje novou registraci evidence a audit používá stejný název jako
+detail záznamu. Stávající řetězcové popisky zůstávají podporované.
+
 Čistý překladový runtime nezná účty, API ani úložiště preferencí. Mohou jej
 používat také UI primitiva. `LanguageProvider` samostatně synchronizuje jazyk
 účtu a atributy dokumentu; přihlašovací stránka uchovává vlastní lokální volbu.
@@ -128,8 +157,12 @@ Změna jazyka nemění identitu relace, nečistí serverovou cache a neznovuvytv
 rozepsané formuláře. Odpověď jiného profilového požadavku nesmí přepsat mezitím
 uloženou volbu jazyka.
 
-Přihlášení, shell, osobní profil a navigace evidence školy podporují češtinu
-a angličtinu. Doménové obrazovky ostatních agend používají české texty.
+Přihlášení, shell, nastavení účtu, ovládání správy přístupů a navigace evidence
+školy podporují češtinu a angličtinu. Slovníky účtu a přístupů vlastní příslušné
+části core; sdílené formuláře a stránkování používají společné texty. Datum a čas
+se formátují podle jazyka rozhraní se zachováním školního časového pásma.
+Uživatelské názvy účtů a rolí se nepřekládají. Doménové obrazovky a popisy
+oprávnění ostatních agend používají texty dodané jejich vlastníkem.
 Známé obecné chyby API se zobrazují podle kódu; konkrétní doménové vysvětlení
 vrácené serverem zůstává zachované.
 
