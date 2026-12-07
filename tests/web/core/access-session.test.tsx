@@ -1,14 +1,13 @@
+import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
-import type { User } from "@/core/auth/api";
 
 import { createUserApiV1AdminUsersPost } from "@bod/api-client/sdk.gen";
+import { useAccessManagement } from "@core/access/hooks/useAccessManagement";
+import { useAuthStore } from "@core/auth/store";
+import { toast } from "@core/ui/feedback/toast";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-
-import { useAccessManagement } from "@/core/access/hooks/useAccessManagement";
-import { useAuthStore } from "@/core/auth/store";
-import { toast } from "@/core/ui/feedback/toast";
 
 vi.mock("@bod/api-client/sdk.gen", () => ({
   usersApiV1AdminUsersGet: vi.fn().mockResolvedValue({ data: [], response: new Response() }),
@@ -24,7 +23,7 @@ vi.mock("@bod/api-client/sdk.gen", () => ({
   deleteUserApiV1AdminUsersUserIdDelete: vi.fn(),
   resetPasswordApiV1AdminUsersUserIdResetPasswordPost: vi.fn(),
 }));
-vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const user = { id: "admin", active_role: "admin", permissions: ["users.manage"] } as User;
 let client: QueryClient;
 let finish: (value: unknown) => void;

@@ -16,3 +16,9 @@
 /tests/deploy/  @ejaprrr
 /tests/api/     @zorkonator
 /docs/          @ejaprrr @zorkonator
+
+/modules/*/api/ @zorkonator
+/modules/*/web/ @ejaprrr
+/modules/*/module.json @ejaprrr @zorkonator
+/packages/core-api/ @zorkonator
+/packages/core-web/ @ejaprrr

@@ -1,11 +1,5 @@
-"use client";
-
+import { ButtonLink, ErrorState, LoadingState, Panel } from "@bod/core";
 import { useState } from "react";
-
-import { ButtonLink } from "@/core/ui/actions/Button";
-import { ErrorState } from "@/core/ui/feedback/ErrorState";
-import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { Panel } from "@/core/ui/layout/Panel";
 
 import { useSchoolLandscape } from "../hooks/useSchoolLandscape";
 

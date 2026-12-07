@@ -403,8 +403,8 @@ def test_custom_role_school_scope_does_not_combine_permissions(api, student, cli
 
 @pytest.mark.postgres
 def test_migration_bounds_existing_annual_intervals(api, teacher, student, engine):
+    from server.compat.migrations import migrate
     from sqlalchemy import text
-    from server.core.legacy_migrations import migrate
 
     data = setup_plan(api, teacher, student)
     publish(api, data)
@@ -419,7 +419,8 @@ def test_migration_bounds_existing_annual_intervals(api, teacher, student, engin
         connection.execute(text("UPDATE class_enrollments SET valid_to=NULL"))
         connection.execute(
             text(
-                "DELETE FROM schema_migrations WHERE version='20261113_07_annual_intervals'"
+                "DELETE FROM schema_migrations "
+                "WHERE version='20261113_07_annual_intervals'"
             )
         )
     migrate(engine)
@@ -438,9 +439,10 @@ def test_independent_lessons_do_not_share_exclusive_write_lock(
     api, teacher, student, engine
 ):
     from concurrent.futures import ThreadPoolExecutor
+
     from fastapi.testclient import TestClient
-    from sqlalchemy import text
     from server.main import app
+    from sqlalchemy import text
 
     data, lesson = make_lesson(api, teacher, student)
     second = post(
@@ -564,12 +566,11 @@ def test_current_room_type_does_not_revalidate_archived_requirements(
     )
     assert response.status_code == 200, response.text
     for module in (
-        "rooms.domain_service",
-        "school.domain_service",
-        "timetable.services",
+        "bod_timetable.invariants",
+        "bod_timetable.services",
     ):
         monkeypatch.setattr(
-            "server.modules." + module + ".utcnow",
+            module + ".utcnow",
             lambda: datetime(2028, 1, 1, tzinfo=UTC),
         )
     response = api.patch(f"/api/v1/rooms/{room['id']}", json={"room_type_code": "STD"})

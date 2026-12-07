@@ -1,8 +1,6 @@
-"use client";
+import { classbookQueries } from "@bod/classbook";
+import { usePermissions } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-
-import { usePermissions } from "@/core/records/hooks";
-import { classbookQueries } from "@/modules/classbook/queries";
 
 export function useExcuseTasks() {
   const can = usePermissions();

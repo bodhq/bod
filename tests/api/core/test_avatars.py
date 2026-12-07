@@ -3,27 +3,28 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
-from .conftest import HEADERS
-from fastapi.testclient import TestClient
-from PIL import Image
-from server.core.access.repository import AccessError, AccessRepository
-from server.core.access.services import AccessService
-from server.core.audit.models import AuditEvent
-from server.core.config import settings
-from server.core.exceptions import AppException
-from server.core.legacy_migrations import migrate
-from server.core.users.avatar_service import AvatarService
-from server.core.users.avatar_storage import (
+from bod_core.access.repository import AccessError, AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.audit.models import AuditEvent
+from bod_core.config import settings
+from bod_core.exceptions import AppException
+from bod_core.users.avatar_service import AvatarService
+from bod_core.users.avatar_storage import (
     MAX_AVATAR_BYTES,
     AvatarStorageUnavailable,
     AvatarTooLarge,
     LocalAvatarStorage,
     normalize_avatar,
 )
-from server.core.users.models import User
+from bod_core.users.models import User
+from fastapi.testclient import TestClient
+from PIL import Image
+from server.compat.migrations import migrate
 from server.main import app
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
+
+from .conftest import HEADERS
 from .test_access import complete_password, issue, sign_in
 
 
@@ -403,7 +404,7 @@ def test_avatars_migrate_from_previous_rbac_version_without_resetting_accounts(
 
 
 def test_filename_collision_never_deletes_existing_file(tmp_path, monkeypatch):
-    import server.core.users.avatar_storage as module
+    import bod_core.users.avatar_storage as module
 
     identifier = uuid4()
     monkeypatch.setattr(module, "uuid4", lambda: identifier)
@@ -415,7 +416,7 @@ def test_filename_collision_never_deletes_existing_file(tmp_path, monkeypatch):
 
 
 def test_partial_write_failure_cleans_new_file(tmp_path, monkeypatch):
-    import server.core.users.avatar_storage as module
+    import bod_core.users.avatar_storage as module
 
     def fail_fsync(descriptor):
         raise OSError("Simulovaný výpadek disku")

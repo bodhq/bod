@@ -1,6 +1,5 @@
+import { apiData, apiVoid } from "@core/api/result";
 import { describe, expect, it } from "vitest";
-
-import { apiData, apiVoid } from "@/core/api/result";
 
 describe("SDK result handling", () => {
   it("accepts an empty success for commands but rejects it for required data", () => {

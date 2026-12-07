@@ -1,4 +1,4 @@
-from server.core.security import (
+from bod_core.security import (
     create_session_token,
     get_password_hash,
     hash_session_token,

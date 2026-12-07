@@ -1,28 +1,31 @@
+import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
-import type { User } from "@/core/auth/api";
 
+import { AccountsPanel } from "@core/access/components/AccountsPanel";
+import { AuditPanel } from "@core/access/components/AuditPanel";
+import { useAccessManagement } from "@core/access/hooks/useAccessManagement";
+import { apiClient } from "@core/api/client";
+import { useAuthStore } from "@core/auth/store";
+import { ExtensionProvider } from "@core/modules/extensions";
+import { RecordCatalogProvider } from "@core/records/catalog";
+import { ResourceManager } from "@core/records/components/ResourceManager";
+import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
+import { OwnExcuses } from "@modules/classbook/components/OwnExcuses";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { getResource, resources, workflows } from "@/application/catalog";
-import { AccountsPanel } from "@/core/access/components/AccountsPanel";
-import { AuditPanel } from "@/core/access/components/AuditPanel";
-import { useAccessManagement } from "@/core/access/hooks/useAccessManagement";
-import { apiClient } from "@/core/api/client";
-import { useAuthStore } from "@/core/auth/store";
-import { RecordCatalogProvider } from "@/core/records/catalog";
-import { ResourceManager } from "@/core/records/components/ResourceManager";
-import { ConfirmProvider } from "@/core/ui/overlays/ConfirmProvider";
-import { OwnExcuses } from "@/modules/classbook/components/OwnExcuses";
+import { getResource, resources, workflows } from "../fixtures/catalog";
+import { render } from "../render";
 
-vi.mock("next/navigation", () => ({
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/app",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/core/hooks/useQueryValue", async () => {
+vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@core/hooks/useQueryValue", async () => {
   const { useState } = await import("react");
   return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
 });
@@ -37,7 +40,9 @@ function wrapper({ children }: { children: ReactNode }) {
       }
     >
       <RecordCatalogProvider catalog={{ resources, workflows }}>
-        <ConfirmProvider>{children}</ConfirmProvider>
+        <ExtensionProvider value={{ "access.role-labels": { teacher: "Učitel" } }}>
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </ExtensionProvider>
       </RecordCatalogProvider>
     </QueryClientProvider>
   );
@@ -313,7 +318,7 @@ it("edits account fields through the original PATCH and exposes authorized photo
 });
 
 it("deletes only the teacher's empty draft through the existing delete endpoint", async () => {
-  const { LessonPage } = await import("@/modules/classbook/components/LessonPage");
+  const { LessonPage } = await import("@modules/classbook/components/LessonPage");
   const deleted: string[] = [];
   useAuthStore.setState({
     user: {

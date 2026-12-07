@@ -2,13 +2,14 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from server.core.access.models import RolePermission, UserRole
-from server.core.access.repository import AccessRepository
-from server.core.access.services import AccessService
-from server.core.auth.models import AuthSession
-from server.core.legacy_migrations import migrate
-from server.core.security import get_password_hash, verify_password
-from server.core.users.models import User
+from bod_core.access.models import RolePermission, UserRole
+from bod_core.access.repository import AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.auth.models import AuthSession
+from bod_core.migrations import migrate as migrate_current
+from bod_core.security import get_password_hash, verify_password
+from bod_core.users.models import User
+from server.compat.migrations import migrate, upgrade_legacy
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
@@ -86,11 +87,12 @@ def test_migration_preserves_users_passwords_and_sessions(db_engine):
                 id=session_id, user=admin_id, expires=now + timedelta(days=1), now=now
             ),
         )
-    migrate(db_engine)
-    migrate(db_engine)
+    migrate_current(db_engine, legacy_upgrade=upgrade_legacy)
+    migrate_current(db_engine, legacy_upgrade=upgrade_legacy)
     with Session(db_engine) as db:
         admin = db.get(User, admin_id)
         assert admin is not None
+        assert admin.locale == "cs"
         assert admin.username == "admin"
         assert verify_password("MojePuvodniHeslo123", admin.hashed_password)
         assert not admin.must_change_password
@@ -149,10 +151,11 @@ def test_restarting_does_not_restore_removed_role_permissions(db_engine):
 def test_audit_actor_delete_migration_preserves_history_and_allows_account_deletion(
     admin, db_engine
 ):
-    from .conftest import HEADERS
+    from bod_core.audit.models import AuditEvent
     from fastapi.testclient import TestClient
-    from server.core.audit.models import AuditEvent
     from server.main import app
+
+    from .conftest import HEADERS
     from .test_access import complete_password, issue, sign_in
 
     issued = issue(admin)

@@ -1,33 +1,35 @@
+import type { User } from "@core/auth/api";
+import type { AttendanceView } from "@modules/classbook/attendance";
 import type { ReactNode } from "react";
-import type { User } from "@/core/auth/api";
-import type { AttendanceView } from "@/modules/classbook/attendance";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-
-import { resources, workflows } from "@/application/catalog";
-import { apiClient } from "@/core/api/client";
-import { useAuthStore } from "@/core/auth/store";
-import { RecordCatalogProvider } from "@/core/records/catalog";
-import { ConfirmProvider } from "@/core/ui/overlays/ConfirmProvider";
-import { getMyAttendance } from "@/modules/classbook/api";
+import { apiClient } from "@core/api/client";
+import { useAuthStore } from "@core/auth/store";
+import { RecordCatalogProvider } from "@core/records/catalog";
+import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
+import { getMyAttendance } from "@modules/classbook/api";
 import {
   attendancePeriodError,
   attendanceSummary,
   initialAttendancePeriod,
-} from "@/modules/classbook/attendance";
-import { OwnAttendance } from "@/modules/classbook/components/OwnAttendance";
-import { OwnAttendanceOverview } from "@/modules/classbook/components/OwnAttendanceOverview";
+} from "@modules/classbook/attendance";
+import { OwnAttendance } from "@modules/classbook/components/OwnAttendance";
+import { OwnAttendanceOverview } from "@modules/classbook/components/OwnAttendanceOverview";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({
+import { resources, workflows } from "../../fixtures/catalog";
+import { render } from "../../render";
+
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/app/classbook",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/core/ui/feedback/toast", () => ({ toast: { success: vi.fn() } }));
+vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn() } }));
 
-vi.mock("@/core/hooks/useQueryValue", async () => {
+vi.mock("@core/hooks/useQueryValue", async () => {
   const { useState } = await import("react");
   return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
 });

@@ -2,7 +2,6 @@
 
 import pytest
 from fastapi.testclient import TestClient
-
 from server.main import app
 
 from .conftest import HEADERS

@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "classbook",
+  "title": "Třídnice",
+  "requires": ["school", "rooms", "timetable"],
+  "routers": ["actions", "router"],
+  "tables": [
+    "classbook_entries",
+    "classbook_participants",
+    "attendance_records",
+    "absence_excuse_requests",
+    "absence_excuse_items"
+  ],
+  "permissions": {
+    "classbook.manage": "Spravovat všechny zápisy třídnice a docházku",
+    "classbook.read": "Číst vlastní výuku nebo výuku svých dětí",
+    "classbook.write": "Zapisovat vlastní výuku do třídnice",
+    "classbook.correct": "Opravovat podepsanou vlastní výuku",
+    "attendance.mark": "Zapisovat docházku vlastní výuky",
+    "attendance.request": "Žádat o omluvení vlastní absence nebo absence dítěte",
+    "attendance.excuse": "Rozhodovat o omluvení absencí svých tříd"
+  },
+  "roles": {
+    "student": {
+      "title": "Žák",
+      "permissions": ["attendance.request", "classbook.read"]
+    },
+    "parent": {
+      "title": "Rodič",
+      "permissions": ["attendance.request", "classbook.read"]
+    },
+    "teacher": {
+      "title": "Učitel",
+      "permissions": ["attendance.excuse", "attendance.mark", "classbook.read", "classbook.write"]
+    }
+  },
+  "api": {
+    "hooks": {
+      "school.before_write": "invariants.school_before_write",
+      "timetable.before_change": "invariants.timetable_before_change"
+    }
+  }
+}

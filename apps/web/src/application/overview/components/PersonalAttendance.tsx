@@ -1,12 +1,14 @@
-"use client";
-
 import type { usePersonalDay } from "../hooks/usePersonalDay";
 
-import { ButtonLink } from "@/core/ui/actions/Button";
-import { Badge, BadgeGroup } from "@/core/ui/feedback/Badge";
-import { ErrorState } from "@/core/ui/feedback/ErrorState";
-import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
+import {
+  Badge,
+  BadgeGroup,
+  ButtonLink,
+  ErrorState,
+  LoadingState,
+  Panel,
+  PanelHeader,
+} from "@bod/core";
 
 export function PersonalAttendance({ model }: { model: ReturnType<typeof usePersonalDay> }) {
   const { can, attendance, requests, available, pending, studentQuery } = model;

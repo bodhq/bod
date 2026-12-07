@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build the joint thesis from the shared structure and both authors' chapters.
+# Build the thesis in a pinned TeX Live container; no local TeX installation.
 set -euo pipefail
-root=$(cd "$(dirname "$0")/.." && pwd)
-command -v latexmk >/dev/null || { echo 'Chybí latexmk (TeX Live).' >&2; exit 1; }
-command -v biber >/dev/null || { echo 'Chybí Biber.' >&2; exit 1; }
-mkdir -p "$root/dist/docs"
-cd "$root/docs/project/thesis"
-latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error \
-  -jobname=bod-dokumentace -outdir="$root/dist/docs" main.tex
+cd "$(dirname "$0")/.."
+mkdir -p dist/docs
+docker run --rm --platform linux/amd64 --network none --user "$(id -u):$(id -g)" --entrypoint bash \
+  -v "$PWD/docs:/work/docs:ro" -v "$PWD/scripts/latex:/work/scripts/latex:ro" \
+  -v "$PWD/dist/docs:/work/dist/docs" -w /work \
+  ghcr.io/xu-cheng/texlive-full:20260701@sha256:11383430b9a3e48c0b79339f34d8092f942f897d91ab3749d4899d06731fea7f \
+  scripts/latex

@@ -1,14 +1,15 @@
-import type { FieldDefinition } from "@/core/records/types";
+import type { FieldDefinition } from "@core/records/types";
 
+import { ReferenceField } from "@core/records/components/ReferenceField";
+import { ReferenceOptionsProvider } from "@core/records/scope";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { ReferenceField } from "@/core/records/components/ReferenceField";
-import { ReferenceOptionsProvider } from "@/core/records/scope";
+import { render } from "../render";
 
-vi.mock("@/core/auth/store", () => ({ useAuthUser: () => ({ permissions: [] }) }));
-vi.mock("@/core/records/catalog", () => ({
+vi.mock("@core/auth/store", () => ({ useAuthUser: () => ({ permissions: [] }) }));
+vi.mock("@core/records/catalog", () => ({
   useRecordCatalog: () => ({ resources: [{ id: "subjects", permission: "school.manage" }] }),
 }));
 

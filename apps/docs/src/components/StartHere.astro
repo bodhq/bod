@@ -1,0 +1,23 @@
+---
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+import releaseVersion from "../../../../deploy/VERSION?raw";
+
+const version = releaseVersion.trim();
+---
+
+<div class="docs-intro">
+  <p class="eyebrow">Jeden systém. Vlastní sestava.</p>
+  <h2>Začněte tím, co právě potřebujete.</h2>
+  <p>První instalace, běžný provoz i pohled pod kapotu. Vyberte si svou cestu.</p>
+</div>
+<CardGrid>
+  <LinkCard title="Nainstalovat bod" description="Připravte školní server, vyberte agendy a přihlaste prvního správce." href="/operations/deployment/" />
+  <LinkCard title="Porozumět systému" description="Co patří do jádra, jak fungují agendy a kde najít konkrétní kód." href="/development/architecture/" />
+  <LinkCard title="Vyvíjet vlastní agendu" description="Od manifestu a veřejného rozhraní po samostatný instalační balíček." href="/development/modules/" />
+  <LinkCard title="Spravovat instalaci" description="Přidávání agend, aktualizace, zálohování a ověřená obnova dat." href="/operations/deployment/#správa-instalace" />
+</CardGrid>
+<div class="docs-release">
+  <span>Dokumentace k vydání{" "}<a href={`https://github.com/bodhq/bod/releases/tag/${version}`}>{version}</a></span>
+  <span>Linux amd64 / arm64</span>
+</div>

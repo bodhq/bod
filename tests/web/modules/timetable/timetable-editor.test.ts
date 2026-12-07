@@ -1,7 +1,6 @@
+import { groupMembers, sharedStudents } from "@modules/school/groups/membership";
+import { assignmentProgress, entryConflicts } from "@modules/timetable/editor";
 import { expect, it } from "vitest";
-
-import { groupMembers, sharedStudents } from "@/modules/school/groups/membership";
-import { assignmentProgress, entryConflicts } from "@/modules/timetable/editor";
 
 const assignments = [
   { id: "math", teacher_id: "teacher", group_id: "1A" },
@@ -55,7 +54,7 @@ it("uses authoritative workload counts for the selected assignment and week", ()
   });
 });
 
-import { type PlanningContext, placementIssues } from "@/modules/timetable/planning";
+import { type PlanningContext, placementIssues } from "@modules/timetable/planning";
 
 const context: PlanningContext = {
   from: "2026-09-01",

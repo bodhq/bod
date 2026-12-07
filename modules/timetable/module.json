@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "id": "timetable",
+  "title": "Rozvrh",
+  "requires": ["school", "rooms"],
+  "routers": ["management", "actions", "router"],
+  "tables": [
+    "teaching_plans",
+    "teaching_assignments",
+    "teaching_cycle_weeks",
+    "teaching_cycle_steps",
+    "teaching_plan_calendar_weeks",
+    "teaching_plan_calendar_days",
+    "teaching_assignment_weeks",
+    "teaching_blocks",
+    "teaching_block_members",
+    "teacher_unavailability",
+    "time_grids",
+    "time_slots",
+    "timetable_versions",
+    "timetable_entries",
+    "timetable_preferences",
+    "lesson_occurrences",
+    "lesson_changes"
+  ],
+  "permissions": {
+    "timetable.read": "Zobrazovat rozvrh",
+    "timetable.edit": "Upravovat návrhy rozvrhu",
+    "timetable.publish": "Publikovat rozvrh",
+    "timetable.substitute": "Spravovat suplování"
+  },
+  "roles": {
+    "student": {
+      "title": "Žák",
+      "permissions": ["timetable.read"]
+    },
+    "parent": {
+      "title": "Rodič",
+      "permissions": ["timetable.read"]
+    },
+    "teacher": {
+      "title": "Učitel",
+      "permissions": ["timetable.read"]
+    }
+  },
+  "api": {
+    "hooks": {
+      "school.roster_changed": "invariants.roster_changed",
+      "rooms.changed": "invariants.rooms_changed",
+      "school.before_write": "invariants.school_before_write"
+    }
+  }
+}

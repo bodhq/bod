@@ -7,26 +7,35 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "pnpm gen:api && turbo run build",
-    "lint": "turbo run lint",
-    "format": "biome format --write .",
-    "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
-    "check": "pnpm deploy:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "dev:setup": "scripts/run uv sync --all-packages --all-groups --frozen && pnpm gen:api",
+    "dev": "pnpm modules:build && concurrently -k -n api,web,modules \"pnpm api:dev\" \"pnpm web:dev\" \"pnpm modules:dev\"",
+    "build": "pnpm gen:api && pnpm --filter @bod/web build && pnpm modules:build",
+    "build:api": "docker build -f apps/api/Dockerfile -t bod-api:local .",
+    "lint": "scripts/run python3 scripts/checks.py lint",
+    "format": "pnpm exec biome format --write . && scripts/run uv run --all-packages ruff format .",
+    "typecheck": "pnpm gen:client && scripts/run python3 scripts/checks.py typecheck",
+    "test": "pnpm gen:client && scripts/run python3 scripts/checks.py unit",
+    "test:e2e": "scripts/run pnpm --filter @bod/e2e test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "db:dev": "docker compose -f deploy/compose.dev.yml up -d",
-    "db:seed": "cd apps/api && pnpm db:seed",
-    "api:dev": "pnpm --filter @bod/api dev",
-    "api:openapi": "pnpm --filter @bod/api openapi",
+    "db:seed": "scripts/run uv run --all-packages python -m server.scripts.seed",
+    "api:dev": "scripts/run uv run --all-packages python -m uvicorn server.main:app --reload --host 0.0.0.0 --port 8000",
+    "api:openapi": "scripts/run uv run --all-packages python -m server.openapi apps/api/schema/openapi.json",
     "gen:api": "pnpm api:openapi && pnpm gen:client",
-    "web:dev": "pnpm --filter @bod/web dev",
     "gen:client": "openapi-ts --file packages/api-client/openapi-ts.config.ts",
-    "deploy:check": "uv run ruff check deploy tests/deploy scripts/modules.py packages/modules && uv run ruff format --check deploy tests/deploy scripts/modules.py packages/modules && uv run python -m unittest discover -s tests/deploy -v"
+    "web:dev": "scripts/run pnpm --filter @bod/web dev",
+    "docs:dev": "scripts/run corepack pnpm --filter @bod/docs dev",
+    "docs:build": "scripts/run corepack pnpm --filter @bod/docs build",
+    "docs:preview": "scripts/run corepack pnpm --filter @bod/docs preview",
+    "modules:build": "pnpm --filter \"./modules/*/web\" build",
+    "modules:dev": "scripts/run python3 scripts/serve_modules.py",
+    "python:path": "scripts/run uv run --all-packages python -c \"import sys; print(sys.executable)\"",
+    "test:deployment": "scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",
     "@hey-api/openapi-ts": "^0.99.0",
-    "turbo": "^2.10.7"
+    "concurrently": "^10.1.0"
   },
   "pnpm": {
     "overrides": {
@@ -35,7 +44,8 @@
       "js-yaml@4": "^4.3.2",
       "nanoid@3": "^3.3.18",
       "source-map-js@1": "^1.2.2",
-      "cross-spawn@7": "^7.1.2"
+      "cross-spawn@7": "^7.1.2",
+      "ws@8": "^8.23.0"
     }
   }
 }

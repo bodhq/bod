@@ -1,0 +1,270 @@
+import type { FieldDefinition, ResourceDefinition, Row } from "../types";
+
+import { PAGE_SIZE } from "../../api/pagination";
+import { searchText } from "../../search";
+import { addDays, dateLabel } from "../../time/school";
+import { Button } from "../../ui/actions/Button";
+import { EmptyState } from "../../ui/feedback/EmptyState";
+import { ErrorState } from "../../ui/feedback/ErrorState";
+import { LoadingState } from "../../ui/feedback/LoadingState";
+import { toast } from "../../ui/feedback/toast";
+import { Input } from "../../ui/forms/Input";
+import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Pagination } from "../../ui/navigation/Pagination";
+import { Dialog } from "../../ui/overlays/Dialog";
+import { patchRow, removeRow, request } from "../api";
+import { rowLabel, shortId, valueLabels } from "../format";
+import { useResourceManager } from "../hooks/useResourceManager";
+import { RecordDialog } from "./RecordDialog";
+import { RecordSummary } from "./RecordSummary";
+import { ResourceCanvas } from "./ResourceCanvas";
+import { WorkflowDialog } from "./WorkflowDialog";
+
+export function ResourceManager({
+  resource,
+  bound = {},
+  readOnly = false,
+  onOpen,
+  createLabel = resource.createLabel ?? "Přidat",
+}: {
+  resource: ResourceDefinition;
+  bound?: Row;
+  readOnly?: boolean;
+  onOpen?: (row: Row) => void;
+  createLabel?: string;
+}) {
+  const {
+    workflows,
+    can,
+    user,
+    confirm,
+    refresh,
+    offset,
+    setOffset,
+    search,
+    setSearch,
+    editor,
+    setEditor,
+    detail,
+    setDetail,
+    action,
+    setAction,
+    names,
+    query,
+  } = useResourceManager({ resource, bound });
+  if (!can(resource.permission))
+    return (
+      <EmptyState title="K této evidenci nemáte oprávnění">Obraťte se na správce školy.</EmptyState>
+    );
+  const format = (field: FieldDefinition, value: unknown): string => {
+    if (value === null || value === undefined) return "—";
+    if (field.reference) return names[field.reference]?.[String(value)] ?? shortId(value);
+    if (typeof value === "boolean") return value ? "Ano" : "Ne";
+    if (["date", "date-time"].includes(field.type))
+      return dateLabel(
+        field.exclusiveEnd ? addDays(String(value), -1) : String(value),
+        field.type === "date-time",
+      );
+    if (field.name === "day_of_week")
+      return (
+        ["Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota", "Neděle"][Number(value) - 1] ??
+        String(value)
+      );
+    if (typeof value === "object")
+      return Object.entries(value)
+        .map(([key, item]) => `${key}: ${item}`)
+        .join(", ");
+    return valueLabels[String(value)] ?? String(value);
+  };
+  const columns = resource.readFields
+    .filter(
+      (field) =>
+        !Object.hasOwn(bound, field.name) &&
+        ![
+          "id",
+          "created_by",
+          "updated_by",
+          "created_at",
+          "updated_at",
+          "signed_by",
+          "signed_at",
+          "frozen_at",
+          "recorded_by",
+          "parameters",
+        ].includes(field.name),
+    )
+    .sort(
+      (a, b) =>
+        Number(["name", "code", "topic", "reason"].includes(b.name)) -
+        Number(["name", "code", "topic", "reason"].includes(a.name)),
+    );
+  const rows = (query.data ?? []).filter(
+    (row) =>
+      !search ||
+      resource.readFields.some((field) =>
+        searchText(format(field, row[field.name])).includes(searchText(search)),
+      ),
+  );
+  const actionsFor = (row: Row) =>
+    workflows.filter(
+      (workflow) =>
+        can(workflow.permission) &&
+        workflow.resourceId === resource.id &&
+        (workflow.isAvailable?.(row) ?? true),
+    );
+  const locked = (row: Row) => readOnly || !!row.frozen_at || (resource.isLocked?.(row) ?? false);
+  const formFields = resource.fields.filter(
+    (field) =>
+      !Object.hasOwn(bound, field.name) &&
+      (editor?.row || !field.patchOnly) &&
+      (!editor?.row || resource.patchFields.includes(field.name)) &&
+      !["status", "requested_by", "origin"].includes(field.name) &&
+      (!editor?.row || (resource.canEditField?.(editor.row, field) ?? true)),
+  );
+  const renderActions = (row: Row) => (
+    <div className="flex flex-wrap gap-1">
+      <Button size="sm" variant="outline" onClick={() => (onOpen ? onOpen(row) : setDetail(row))}>
+        {onOpen ? "Otevřít" : "Detail"}
+      </Button>
+      {resource.parsePatch && !onOpen && !locked(row) && (
+        <Button size="sm" variant="outline" onClick={() => setEditor({ row })}>
+          Upravit
+        </Button>
+      )}
+      {actionsFor(row)
+        .filter((workflow) => !readOnly || workflow.allowReadOnly)
+        .map((workflow) => (
+          <Button
+            key={workflow.id}
+            size="sm"
+            variant="outline"
+            onClick={() => setAction({ workflow, row })}
+          >
+            {workflow.title}
+          </Button>
+        ))}
+      {!locked(row) && (resource.canDelete?.(row) ?? true) && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            confirm({
+              title: "Odstranit záznam?",
+              description: `Odstraníte záznam ${rowLabel(row) || resource.title}. Tuto změnu nelze vrátit.`,
+              confirmLabel: "Odstranit",
+              destructive: true,
+              onConfirm: async () => {
+                await removeRow(resource, row);
+                await refresh();
+                toast.success("Záznam byl odstraněn.");
+              },
+            })
+          }
+        >
+          Odstranit
+        </Button>
+      )}
+    </div>
+  );
+  return (
+    <section className="ui-stack min-w-0">
+      <Panel className="ui-stack">
+        <PanelHeader
+          title={resource.title}
+          description={
+            onOpen
+              ? "Otevřete položku a spravujte její obsah na jednom místě."
+              : resource.description
+          }
+          actions={
+            !readOnly && resource.canCreate !== false ? (
+              <Button onClick={() => setEditor({})}>{createLabel}</Button>
+            ) : undefined
+          }
+        />
+        <Input
+          fieldWidth="standard"
+          aria-label={`Hledat: ${resource.title}`}
+          placeholder="Hledat ve všech záznamech této evidence…"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </Panel>
+      {query.isLoading ? (
+        <LoadingState>Načítám záznamy…</LoadingState>
+      ) : query.isError ? (
+        <ErrorState
+          title="Evidenci se nepodařilo načíst"
+          error={query.error}
+          onRetry={() => query.refetch()}
+        />
+      ) : !rows.length ? (
+        <EmptyState
+          title={
+            search ? "Žádné odpovídající záznamy" : (resource.emptyTitle ?? "Zatím tu nic není")
+          }
+        >
+          {search
+            ? "Změňte hledaný výraz nebo přejděte na jinou stránku."
+            : readOnly || resource.canCreate === false
+              ? (resource.description ??
+                "Záznamy se zobrazí po jejich vytvoření v příslušné agendě.")
+              : `První záznam založíte tlačítkem „${createLabel}“.`}
+        </EmptyState>
+      ) : (
+        <ResourceCanvas
+          resource={resource}
+          rows={rows}
+          columns={columns}
+          format={format}
+          actions={renderActions}
+        />
+      )}
+      {!Object.keys(bound).length && !search.trim() && (
+        <Pagination
+          label={`Stránkování: ${resource.title}`}
+          offset={offset}
+          count={query.data?.length ?? 0}
+          pageSize={PAGE_SIZE}
+          pending={query.isFetching}
+          onChange={setOffset}
+        />
+      )}
+      {editor && (
+        <RecordDialog
+          title={editor.row ? `Upravit: ${rowLabel(editor.row)}` : createLabel}
+          fields={formFields}
+          initial={editor.row ?? { requested_by: user?.id, ...bound }}
+          editing={!!editor.row}
+          onClose={() => setEditor(null)}
+          onSave={async (body) => {
+            if (editor.row && resource.parsePatch) await patchRow(resource, editor.row, body);
+            else
+              await request("POST", resource.path, {
+                body: resource.parseCreate({
+                  ...body,
+                  ...bound,
+                  ...(resource.fields.some((field) => field.name === "requested_by")
+                    ? { requested_by: user?.id }
+                    : {}),
+                }),
+              });
+            await refresh();
+            setEditor(null);
+            toast.success("Záznam byl uložen.");
+          }}
+        />
+      )}
+      <Dialog open={!!detail} onClose={() => setDetail(null)} title={resource.title} showCancel>
+        {detail && <RecordSummary resource={resource} row={detail} format={format} />}
+      </Dialog>
+      {action && (
+        <WorkflowDialog
+          workflow={action.workflow}
+          row={action.row}
+          onClose={() => setAction(null)}
+        />
+      )}
+    </section>
+  );
+}

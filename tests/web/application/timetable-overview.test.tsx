@@ -1,35 +1,31 @@
 import type { VersionOverview } from "@bod/api-client/types.gen";
+import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
-import type { User } from "@/core/auth/api";
 
+import { TeacherDay } from "@application/overview/components/TeacherDay";
+import { apiClient } from "@core/api/client";
+import { useAuthStore } from "@core/auth/store";
+import { RecordCatalogProvider } from "@core/records/catalog";
+import { schoolInstant, today } from "@core/time/school";
+import { ModuleLayout } from "@core/ui/layout/Page";
+import { TimetableEditor } from "@modules/timetable/components/TimetableEditor";
+import { useTeachingPlanData } from "@modules/timetable/hooks/useTeachingPlanData";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { resources, workflows } from "@/application/catalog";
-import { TeacherDay } from "@/application/overview/components/TeacherDay";
-import { apiClient } from "@/core/api/client";
-import { useAuthStore } from "@/core/auth/store";
-import { RecordCatalogProvider } from "@/core/records/catalog";
-import { schoolInstant, today } from "@/core/time/school";
-import { ModuleLayout } from "@/core/ui/layout/Page";
-import { TimetableEditor } from "@/modules/timetable/components/TimetableEditor";
-import { useTeachingPlanData } from "@/modules/timetable/hooks/useTeachingPlanData";
+import { resources, workflows } from "../fixtures/catalog";
+import { render } from "../render";
 
-vi.mock("@/core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
-vi.mock("@/core/hooks/useQueryValue", async () => {
+vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
+vi.mock("@core/hooks/useQueryValue", async () => {
   const { useState } = await import("react");
   return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
 });
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const version = {

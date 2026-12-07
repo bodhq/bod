@@ -1,14 +1,16 @@
+import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
-import type { User } from "@/core/auth/api";
 
+import { useProfileSettings } from "@core/account/hooks/useProfileSettings";
+import { useAuthStore } from "@core/auth/store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { useProfileSettings } from "@/core/account/hooks/useProfileSettings";
-import { useAuthStore } from "@/core/auth/store";
-
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+}));
 const user = {
   id: "teacher",
   active_role: "teacher",

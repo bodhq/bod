@@ -3870,6 +3870,14 @@
             "description": "P\u0159\u00edjmen\u00ed; null vyma\u017ee \u00fadaj.",
             "title": "Last Name"
           },
+          "locale": {
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
           "phone": {
             "anyOf": [
               {
@@ -3976,18 +3984,16 @@
           "school_role_code": {
             "anyOf": [
               {
-                "enum": [
-                  "student",
-                  "parent",
-                  "teacher"
-                ],
+                "maxLength": 64,
+                "minLength": 2,
+                "pattern": "^[a-z][a-z0-9._-]{1,63}$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "\u0160koln\u00ed identita vlastn\u00ed role; neroz\u0161i\u0159uje opr\u00e1vn\u011bn\u00ed.",
+            "description": "Kontext role poskytovan\u00fd instalovanou agendou; neroz\u0161i\u0159uje opr\u00e1vn\u011bn\u00ed.",
             "title": "School Role Code"
           }
         },
@@ -4041,18 +4047,16 @@
           "school_role_code": {
             "anyOf": [
               {
-                "enum": [
-                  "student",
-                  "parent",
-                  "teacher"
-                ],
+                "maxLength": 64,
+                "minLength": 2,
+                "pattern": "^[a-z][a-z0-9._-]{1,63}$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "\u0160koln\u00ed identita vlastn\u00ed role; neroz\u0161i\u0159uje opr\u00e1vn\u011bn\u00ed.",
+            "description": "Kontext role poskytovan\u00fd instalovanou agendou; neroz\u0161i\u0159uje opr\u00e1vn\u011bn\u00ed.",
             "title": "School Role Code"
           }
         },
@@ -4119,18 +4123,16 @@
           "school_role_code": {
             "anyOf": [
               {
-                "enum": [
-                  "student",
-                  "parent",
-                  "teacher"
-                ],
+                "maxLength": 64,
+                "minLength": 2,
+                "pattern": "^[a-z][a-z0-9._-]{1,63}$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "\u0160koln\u00ed identita vlastn\u00ed role; neroz\u0161i\u0159uje opr\u00e1vn\u011bn\u00ed.",
+            "description": "Kontext role poskytovan\u00fd instalovanou agendou; neroz\u0161i\u0159uje opr\u00e1vn\u011bn\u00ed.",
             "title": "School Role Code"
           }
         },
@@ -8596,6 +8598,14 @@
             "description": "P\u0159\u00edjmen\u00ed; null vyma\u017ee \u00fadaj.",
             "title": "Last Name"
           },
+          "locale": {
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
           "phone": {
             "anyOf": [
               {
@@ -8641,6 +8651,17 @@
       "UserPublic": {
         "description": "Vlastn\u00ed profil v\u010detn\u011b rol\u00ed a opr\u00e1vn\u011bn\u00ed aktu\u00e1ln\u00ed relace.",
         "properties": {
+          "active_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Context"
+          },
           "active_role": {
             "anyOf": [
               {
@@ -8736,6 +8757,15 @@
               }
             ],
             "title": "Last Name"
+          },
+          "locale": {
+            "default": "cs",
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
           },
           "must_change_password": {
             "title": "Must Change Password",
@@ -8878,6 +8908,15 @@
               }
             ],
             "title": "Last Name"
+          },
+          "locale": {
+            "default": "cs",
+            "enum": [
+              "cs",
+              "en"
+            ],
+            "title": "Locale",
+            "type": "string"
           },
           "must_change_password": {
             "title": "Must Change Password",
@@ -9101,7 +9140,7 @@
   "info": {
     "description": "\u0160koln\u00ed informa\u010dn\u00ed syst\u00e9m bod API",
     "title": "bod API",
-    "version": "0.1.0"
+    "version": "0.1.2"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -38007,6 +38046,29 @@
           }
         },
         "summary": "Installed Modules",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/system/plugins": {
+      "get": {
+        "operationId": "plugin_catalog_api_v1_system_plugins_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Plugin Catalog Api V1 System Plugins Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Plugin Catalog",
         "tags": [
           "system"
         ]

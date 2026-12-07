@@ -1,17 +1,16 @@
 from pathlib import Path
 
 import pytest
+from bod_core.access.models import RolePermission
+from bod_core.users.models import User
+from bod_timetable import models, schemas
 from fastapi.testclient import TestClient
+from server.compat.domain.migration import migrate_rooms_permission
+from server.compat.migrations import migrate
+from server.main import app
+from server.scripts import seed
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
-
-from server.core.access.models import RolePermission
-from server.core.domain.migration import migrate_rooms_permission
-from server.core.legacy_migrations import migrate
-from server.core.users.models import User
-from server.main import app
-from server.modules.timetable import models, schemas
-from server.scripts import seed
 
 
 def test_active_roles_apply_to_canonical_schedule(admin):

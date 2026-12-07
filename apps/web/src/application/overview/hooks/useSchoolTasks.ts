@@ -1,13 +1,13 @@
-"use client";
+import { getMyLessons } from "@bod/classbook";
+import {
+  addDays,
+  recordQueries,
+  usePermissions,
+  useRecordCatalog,
+  useSchoolDay,
+  workspaceKey,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-
-import { workspaceKey } from "@/core/records/api";
-import { useRecordCatalog } from "@/core/records/catalog";
-import { usePermissions } from "@/core/records/hooks";
-import { recordQueries } from "@/core/records/queries";
-import { addDays } from "@/core/time/school";
-import { useSchoolDay } from "@/core/time/useSchoolClock";
-import { getMyLessons } from "@/modules/classbook/api";
 
 export function useSchoolTasks() {
   const can = usePermissions();

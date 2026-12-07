@@ -1,8 +1,7 @@
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
+import { buildJournalDay } from "@modules/classbook/journal";
 import { expect, it } from "vitest";
-
-import { buildJournalDay } from "@/modules/classbook/journal";
 
 const planned = {
   timetable_entry_id: "slot",
@@ -61,7 +60,7 @@ it("assigns midnight lessons to the school day in Prague and orders instants", (
 });
 
 it("keeps the same lesson selected when its scheduled hour becomes a saved entry", async () => {
-  const { chooseJournalPage, journalIdentity } = await import("@/modules/classbook/journal");
+  const { chooseJournalPage, journalIdentity } = await import("@modules/classbook/journal");
   const pending = buildJournalDay([], [planned], "2026-11-02").pages[0];
   if (!pending) throw new Error("missing fixture");
   const saved = buildJournalDay([written], [], "2026-11-02").pages;
@@ -69,7 +68,7 @@ it("keeps the same lesson selected when its scheduled hour becomes a saved entry
 });
 
 it("suggests unfinished work rather than claiming all entries are done during a signed lesson", async () => {
-  const { chooseJournalPage } = await import("@/modules/classbook/journal");
+  const { chooseJournalPage } = await import("@modules/classbook/journal");
   const current = { ...written, ends_at: "2026-11-02T08:45:00+01:00" };
   const later = { ...planned, timetable_entry_id: "later", starts_at: "2026-11-02T09:00:00Z" };
   const pages = buildJournalDay([current], [later], "2026-11-02").pages;

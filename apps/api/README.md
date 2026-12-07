@@ -48,18 +48,19 @@ FastAPI služba pro školní informační systém bod. Python balíček se jmenu
 
 ## Modulární instalace
 
-Společný manifest `packages/modules/manifest.json` určuje závislosti a vlastnictví
-tabulek. Produkční obrazy vznikají s `BOD_MODULES`; samotné jádro, škola,
-učebny, rozvrh a úplná sestava mají vlastní obrazy. Hodnota se zpracuje při
-sestavení, nikoli změnou prostředí běžícího kontejneru. Nevybrané moduly se
+Manifest `modules/<agenda>/module.json` určuje závislosti a vlastnictví tabulek.
+API jádro má jediný kontejnerový obraz; agendy se instalují jako standardní
+Python wheels přes entry pointy `bod.modules`. Neinstalované agendy se
 neimportují a jejich endpointy ani tabulky na dílčí instalaci nevzniknou.
-`GET /api/v1/system/modules` vrací seznam skutečně instalovaných agend.
+`GET /api/v1/system/modules` vrací instalované agendy a `/system/plugins`
+jejich verze a frontendové vstupy. Podrobnosti jsou v
+[architektuře](../../docs/content/development/architecture.md).
 
 Přidání modulu používá transakční migrace s evidencí revizí v `bod_modules`.
 Původní úplné instalace se jednorázově převedou na stejný základ;
 `schema_migrations` zůstává historií tohoto převodu. Nové změny mají jedinou
 migrační cestu přes revize vlastníka. Přesná pravidla jsou v
-[architektuře](../../docs/architecture.md#databáze-a-aktualizace).
+[architektuře](../../docs/content/development/architecture.md#databáze).
 Rozvrh nepotřebuje třídnici; rodičovský výběr je dostupný pod
 `GET /api/v1/school/my-children` s vlastním rozsahem přihlášeného rodiče.
 
@@ -77,7 +78,7 @@ tabulky, DTO, endpointy a pravidla jsou v modulech:
 | `classbook` | Třídnice, historické seznamy žáků, docházka a omluvenky | `classbook.manage` |
 
 Každý modul odděluje tabulky, vstupní/výstupní schémata, router a doménovou
-službu. SQL dotazy jsou v repozitářích. Společné CRUD transakce v `core/domain`
+službu. SQL dotazy jsou v repozitářích. Společné CRUD transakce v `bod_core/domain`
 ověří aktuální relaci a oprávnění pod stejným transakčním zámkem jako změny
 rolí, provedou doménovou validaci, změnu a audit. Selhání vrátí celou změnu zpět.
 
@@ -205,7 +206,7 @@ se neupravuje; nejprve se naklonuje do nového návrhu.
 
 ## Migrace
 
-Startup spouští společný migrační postup v `core/migrations.py`. Staré
+Startup spouští společný migrační postup v `packages/core-api/bod_core/migrations.py`. Staré
 databáze nejprve projdou historickým převodem; další revize se evidují
 v `bod_modules`. Účty, relace, audit a původní rozvrhová data se zachovávají.
 PostgreSQL navíc vynucuje intervalové EXCLUDE constraints a ochranu zmrazených
@@ -228,10 +229,10 @@ Neplatné vstupy vracejí HTTP 422 s `error.code: VALIDATION_ERROR` a polem
 zaslané hodnoty ani tělo požadavku se v chybě nevracejí. Doménové chyby
 používají `error.message` a mohou `details` vynechat.
 
-Instalaci, generování klienta a spuštění popisuje [vývoj](../../docs/development.md),
+Instalaci, generování klienta a spuštění popisuje [vývoj](../../docs/content/development/setup.md),
 rozsah sad včetně PostgreSQL/Redis integrací a regresních scénářů
-[testování](../../docs/testing.md). Provoz školního serveru popisuje
-[nasazení](../../docs/deployment.md).
+[testování](../../docs/content/development/testing.md). Provoz školního serveru popisuje
+[nasazení](../../docs/content/operations/deployment.md).
 
 ## Správa rozvrhů pro editor
 
@@ -393,7 +394,7 @@ počet společných žáků. Měkké porušení může mít `preference_id`, vá
 `penalty` a textové `recommendation` k ruční úpravě. Součet `penalty` všech
 problémů je `soft_penalty`; při sloučení se penalizace sčítají. Počty učitelů
 a jednotlivých žáků se u scope `both` záměrně sčítají. Doporučený konkrétní
-volný termín se zatím automaticky nehledá a doporučení nezaručuje bezkoliznost.
+volný termín se automaticky nehledá a doporučení nezaručuje bezkoliznost.
 
 ### Preference
 
@@ -498,7 +499,7 @@ Regresní scénáře jsou v `tests/api/domain/test_timetable_audit.py` a
 `tests/api/domain/test_timetable_planning.py`: souběh tří zaměření ze dvou
 zdrojových tříd, tvrdá i měkká pravidla, intervalová úplnost dělení, filtrování
 před stránkováním, atomické suplování, oprávnění, neměnnost diagnostiky a
-opakovaná migrace starého schématu na PostgreSQL. Frontend se nemění.
+opakovaná migrace starého schématu na PostgreSQL.
 
 ## Typy učeben při plánování rozvrhu
 
@@ -518,7 +519,7 @@ kódu a ID a stránkuje až po filtrování (`offset`, `limit`, nejvýše 100).
 Prázdný seznam znamená, že vhodná učebna není k dispozici; nedochází k náhradě
 jiným typem. Stejný výběr používá `planning-priorities` pro počet vhodných učeben.
 
-Výběr je podklad pro plánování a budoucí generátor, sám rozvrh negeneruje.
+Výběr poskytuje podklady pro ruční plánování rozvrhu.
 Obsazenost a nedostupnost v konkrétním termínu musí plánovač ověřit zvlášť;
 existující kontroly kolizí a publikování zůstávají platné. Databázová migrace
 není nutná, používají se existující typy a požadavky zadání.

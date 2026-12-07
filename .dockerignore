@@ -2,6 +2,7 @@
 .github
 **/node_modules
 **/.next
+**/.astro
 **/.turbo
 **/.venv
 .pnpm-store
@@ -30,5 +31,13 @@
 deploy/config.env
 deploy/.initialized
 deploy/.lock
+deploy/.pending-update
 deploy/.first-admin.txt
 deploy/images.tar
+
+# The manager embeds the release lock; other build products stay outside context.
+!dist/
+dist/*
+!dist/release.json
+
+deploy/logs

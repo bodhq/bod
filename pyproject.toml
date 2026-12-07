@@ -3,27 +3,46 @@ name = "bod"
 version = "0.1.0"
 description = "Monorepo pro modulární školní informační systém bod."
 requires-python = ">=3.12"
-dependencies = ["api"]
+dependencies = ["bod-api"]
 
 [tool.uv]
 package = false
 
 [tool.uv.sources]
-api = { workspace = true }
+bod-api = { workspace = true }
 
 [tool.uv.workspace]
-members = ["apps/api"]
+members = ["apps/api", "packages/core-api", "packages/module-kit", "modules/*/api"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/api"]
+cache_dir = "$HOME/.cache/bod/pytest"
 pythonpath = ["apps/api"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "-v --cov=server --cov-fail-under=80"
+addopts = "-v --cov=server --cov=bod_core --cov=bod_school --cov=bod_rooms --cov=bod_timetable --cov=bod_classbook --cov-fail-under=80"
 markers = [
     "postgres: PostgreSQL integrace; vyžaduje TEST_POSTGRES_URL",
     "redis: Redis integrace; vyžaduje TEST_REDIS_URL",
 ]
+
+[tool.ruff]
+target-version = "py312"
+extend-include = ["scripts/run"]
+cache-dir = "~/.cache/bod/ruff"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = []
+
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+cache_dir = "~/.cache/bod/mypy"
+files = ["apps/api/server", "packages/core-api/bod_core", "packages/module-kit/bod_module_kit", "modules"]
