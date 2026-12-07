@@ -170,6 +170,102 @@ class ClassbookRepository(DomainRepository):
             is not None
         )
 
+    def attendance_review(
+        self,
+        actor: AccessContext,
+        offset: int,
+        limit: int,
+        date_from: date,
+        date_to: date,
+    ) -> list[dict[str, Any]]:
+        records, entries = (
+            self.table("attendance_records"),
+            self.table("classbook_entries"),
+        )
+        subjects, groups = self.table("subjects"), self.table("teaching_groups")
+        users = self.table("users")
+        items, requests = (
+            self.table("absence_excuse_items"),
+            self.table("absence_excuse_requests"),
+        )
+        latest = (
+            select(items.c.decision)
+            .join(requests, requests.c.id == items.c.request_id)
+            .where(
+                items.c.attendance_record_id == records.c.id,
+                requests.c.status != "withdrawn",
+            )
+            .order_by(requests.c.created_at.desc(), requests.c.id.desc())
+            .limit(1)
+            .correlate(records)
+        )
+        request_id = (
+            select(requests.c.id)
+            .join(items, items.c.request_id == requests.c.id)
+            .where(
+                items.c.attendance_record_id == records.c.id,
+                requests.c.status == "open",
+                items.c.decision == "pending",
+            )
+            .order_by(requests.c.created_at.desc(), requests.c.id.desc())
+            .limit(1)
+            .correlate(records)
+        )
+        query = (
+            select(
+                records,
+                entries.c.starts_at,
+                entries.c.ends_at,
+                entries.c.group_id,
+                subjects.c.name.label("subject_name"),
+                groups.c.name.label("group_name"),
+                users.c.display_name,
+                users.c.first_name,
+                users.c.last_name,
+                users.c.username,
+                latest.scalar_subquery().label("latest_decision"),
+                request_id.scalar_subquery().label("request_id"),
+            )
+            .select_from(records)
+            .join(entries, entries.c.id == records.c.classbook_entry_id)
+            .join(subjects, subjects.c.id == entries.c.subject_id)
+            .join(groups, groups.c.id == entries.c.group_id)
+            .join(users, users.c.id == records.c.student_id)
+            .where(
+                records.c.status != "present",
+                entries.c.status == "signed",
+                self.decision_scope(actor),
+            )
+        )
+        query = self.filter_dates(query, entries, date_from, date_to)
+        return [
+            dict(row)
+            for row in self.db.execute(
+                query.order_by(entries.c.starts_at, records.c.student_id, records.c.id)
+                .offset(offset)
+                .limit(limit)
+            ).mappings()
+        ]
+
+    def has_pending_excuse(self, record_id: UUID) -> bool:
+        items, requests = (
+            self.table("absence_excuse_items"),
+            self.table("absence_excuse_requests"),
+        )
+        return (
+            self.db.execute(
+                select(items.c.request_id)
+                .join(requests, requests.c.id == items.c.request_id)
+                .where(
+                    items.c.attendance_record_id == record_id,
+                    items.c.decision == "pending",
+                    requests.c.status == "open",
+                )
+                .limit(1)
+            ).first()
+            is not None
+        )
+
     def requests(
         self,
         actor: AccessContext,
@@ -212,7 +308,7 @@ class ClassbookRepository(DomainRepository):
                 .where(requests.c.status == "open")
             )
         else:
-            query = query.where(requests.c.requested_by == actor.user.id)
+            query = query.where(requests.c.student_id.in_(self.students(actor)))
         if status is not None:
             query = query.where(requests.c.status == status)
         return [

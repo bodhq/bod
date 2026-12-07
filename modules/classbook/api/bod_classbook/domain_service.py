@@ -20,6 +20,7 @@ from .models import (
     ClassbookEntries,
     ClassbookParticipants,
 )
+from .schemas import AttendanceResolutionBatch
 
 
 class ClassbookDomainService(DomainService):
@@ -207,12 +208,12 @@ class ClassbookDomainService(DomainService):
                         / 60
                     )
                 self.validate_attendance(data, lesson)
-                if old and old["is_excused"]:
+                if old and (old["is_excused"] or old.get("unexcused_at")):
                     require(
                         data["status"] == old["status"]
                         and data.get("missed_minutes") == old["missed_minutes"]
                         and data.get("late_minutes") == old["late_minutes"],
-                        "Omluvenou absenci nelze přepsat běžnou změnou docházky.",
+                        "Vyřešenou absenci nelze přepsat běžnou změnou docházky.",
                     )
         elif name == "absence_excuse_requests":
             require(
@@ -322,7 +323,10 @@ class ClassbookDomainService(DomainService):
             lesson = self.repo.one("classbook_entries", id=old["classbook_entry_id"])
             self.signed_guard(actor, lesson)
             if self.resource.name == "attendance_records":
-                conflict(old["is_excused"], "Omluvenou docházku nelze odstranit.")
+                conflict(
+                    old["is_excused"] or bool(old.get("unexcused_at")),
+                    "Vyřešenou docházku nelze odstranit.",
+                )
 
     def after_write(
         self,
@@ -560,6 +564,7 @@ class ClassbookDomainService(DomainService):
                 item.decision, item.decision_note = decision, note
                 item.decided_by, item.decided_at = fresh.user.id, utcnow()
                 if decision == "approved":
+                    record.unexcused_by, record.unexcused_at = None, None
                     record.is_excused, record.excuse_reason = True, request.reason
                     record.excused_by, record.excused_at = fresh.user.id, utcnow()
                     record.updated_at = utcnow()
@@ -583,6 +588,66 @@ class ClassbookDomainService(DomainService):
             service.audit(fresh, request, "updated", old_request)
             self.repo.flush()
             return [item for item, _ in pending]
+
+        return self.transaction(actor, "attendance.excuse", action)
+
+    def resolve_attendance(
+        self, actor: AccessContext, payload: AttendanceResolutionBatch
+    ) -> list[dict[str, Any]]:
+        from .repository import ClassbookRepository
+
+        ids = [record.id for record in payload.records]
+        require(len(ids) == len(set(ids)), "Vyberte unikátní hodiny.")
+        require(bool(payload.reason.strip()), "Doplňte důvod rozhodnutí.")
+
+        def action(fresh: AccessContext) -> list[dict[str, Any]]:
+            records = [
+                self.repo.one("attendance_records", id=record_id) for record_id in ids
+            ]
+            self.repo.lock_records(
+                *("student:" + str(row["student_id"]) for row in records),
+                *("entry:" + str(row["classbook_entry_id"]) for row in records),
+            )
+            repo = ClassbookRepository(self.repo.db)
+            pending = []
+            for selected in payload.records:
+                authorize(
+                    repo.can_decide(fresh, selected.id),
+                    "Absenci může vyřídit pouze třídní učitel žáka.",
+                )
+                record = self.repo.entity(AttendanceRecords, {"id": selected.id})
+                conflict(
+                    instant(record.updated_at) != instant(selected.expected_updated_at),
+                    "Docházka se mezitím změnila. Obnovte přehled.",
+                )
+                lesson = self.repo.one(
+                    "classbook_entries", id=record.classbook_entry_id
+                )
+                require(
+                    record.status != "present" and lesson["status"] == "signed",
+                    "Vyřídit lze pouze absenci v podepsané hodině.",
+                )
+                conflict(
+                    repo.has_pending_excuse(selected.id),
+                    "Hodina patří do čekající omluvenky. Vyřiďte její žádost.",
+                )
+                pending.append(record)
+            for record in pending:
+                before = record.model_dump()
+                record.is_excused = payload.resolution == "excused"
+                record.excused_by = fresh.user.id if record.is_excused else None
+                record.excused_at = utcnow() if record.is_excused else None
+                record.unexcused_by = (
+                    fresh.user.id if payload.resolution == "unexcused" else None
+                )
+                record.unexcused_at = (
+                    utcnow() if payload.resolution == "unexcused" else None
+                )
+                record.excuse_reason = payload.reason.strip()
+                record.updated_at = utcnow()
+                self.audit(fresh, record, "updated", before)
+            self.repo.flush()
+            return [record.model_dump() for record in pending]
 
         return self.transaction(actor, "attendance.excuse", action)
 

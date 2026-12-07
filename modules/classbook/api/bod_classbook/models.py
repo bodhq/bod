@@ -156,6 +156,13 @@ class AttendanceRecords(SQLModel, table=True):
             ),
             name="attendance_excuse_valid",
         ),
+        ForeignKeyConstraint(["unexcused_by"], ["users.id"]),
+        CheckConstraint(
+            "(unexcused_at IS NULL AND unexcused_by IS NULL) OR "
+            "(unexcused_at IS NOT NULL AND unexcused_by IS NOT NULL "
+            "AND NOT is_excused AND status <> 'present')",
+            name="attendance_unexcused_valid",
+        ),
         CheckConstraint(
             "status IN ('present', 'absent', 'late', 'released_early')",
             name="ck_attendance_records_status",
@@ -188,6 +195,12 @@ class AttendanceRecords(SQLModel, table=True):
     )
     excused_by: UUID | None = Field(default=None, sa_column=Column(Uuid, nullable=True))
     excused_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    unexcused_by: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=True)
+    )
+    unexcused_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
     note: str | None = Field(default=None, sa_column=Column(Text, nullable=True))

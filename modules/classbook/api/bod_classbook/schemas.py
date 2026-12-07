@@ -92,6 +92,8 @@ class AttendanceRecordsRead(DomainRead):
     excuse_reason: str | None
     excused_by: UUID | None
     excused_at: datetime | None
+    unexcused_by: UUID | None
+    unexcused_at: datetime | None
     note: str | None
     recorded_by: UUID
     recorded_at: datetime
@@ -175,3 +177,25 @@ class ExcuseInboxRead(AbsenceExcuseRequestsRead):
 class ChildRead(DomainRead):
     student_id: UUID
     name: str
+
+
+class AttendanceReviewRead(AttendanceRecordsRead):
+    student_name: str
+    group_id: UUID
+    group_name: str
+    subject_name: str
+    starts_at: datetime
+    ends_at: datetime
+    excuse_state: Literal["unresolved", "pending", "rejected", "excused", "unexcused"]
+    request_id: UUID | None
+
+
+class AttendanceResolutionRecord(DomainInput):
+    id: UUID
+    expected_updated_at: datetime
+
+
+class AttendanceResolutionBatch(DomainInput):
+    records: list[AttendanceResolutionRecord] = Field(min_length=1, max_length=100)
+    resolution: Literal["excused", "unexcused", "unresolved"]
+    reason: str = Field(min_length=1, max_length=10000)

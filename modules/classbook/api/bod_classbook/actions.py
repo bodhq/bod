@@ -30,6 +30,8 @@ from .schemas import (
     AbsenceExcuseItemsRead,
     AbsenceExcuseRequestsRead,
     AttendanceRecordsRead,
+    AttendanceResolutionBatch,
+    AttendanceReviewRead,
     ChildRead,
     ClassbookEntriesCreate,
     ClassbookEntriesPatch,
@@ -309,3 +311,49 @@ def my_children(actor: CurrentContextDep, session: SessionDep) -> object:
         ],
         key=lambda row: str(row["name"]).casefold(),
     )
+
+
+@router.get("/attendance-review", response_model=list[AttendanceReviewRead])
+def attendance_review(
+    actor: CurrentContextDep,
+    session: SessionDep,
+    page: Annotated[Pagination, Depends()],
+    date_from: date,
+    date_to: date,
+) -> object:
+    current = service(session, "attendance_records")
+    current.access.require(actor, "attendance.excuse")
+    require(date_from < date_to, "Začátek musí být před koncem.")
+    rows = ClassbookRepository(session).attendance_review(
+        actor, page.offset, page.limit, date_from, date_to
+    )
+    return [
+        public_record(row)
+        | {
+            "student_name": person_name(row),
+            "excuse_state": "excused"
+            if row["is_excused"]
+            else "pending"
+            if row["request_id"]
+            else "unexcused"
+            if row["unexcused_at"]
+            else "rejected"
+            if row["latest_decision"] == "rejected"
+            else "unresolved",
+        }
+        for row in rows
+    ]
+
+
+@router.post("/attendance-resolution", response_model=list[AttendanceRecordsRead])
+def resolve_attendance(
+    payload: AttendanceResolutionBatch,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    return [
+        public_record(record)
+        for record in service(session, "attendance_records").resolve_attendance(
+            actor, payload
+        )
+    ]

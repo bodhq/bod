@@ -18,7 +18,7 @@
     "classbook.correct": "Opravovat podepsanou vlastní výuku",
     "attendance.mark": "Zapisovat docházku vlastní výuky",
     "attendance.request": "Žádat o omluvení vlastní absence nebo absence dítěte",
-    "attendance.excuse": "Rozhodovat o omluvení absencí svých tříd"
+    "attendance.excuse": "Rozhodovat o omluvené a neomluvené absenci svých tříd"
   },
   "roles": {
     "student": {

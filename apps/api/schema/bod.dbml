@@ -894,6 +894,8 @@ Table attendance_records {
   excuse_reason text
   excused_by uuid
   excused_at timestamptz
+  unexcused_by uuid [ref: > users.id]
+  unexcused_at timestamptz
 
   note text
 
