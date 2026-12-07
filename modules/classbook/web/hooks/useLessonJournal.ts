@@ -51,6 +51,7 @@ export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boo
       title: "Zahodit rozepsaný zápis?",
       description: "Před změnou dne nebo skupiny zápis uložte, nebo změny zahoďte.",
       confirmLabel: "Zahodit změny",
+      destructive: true,
       onConfirm: action,
     });
   };

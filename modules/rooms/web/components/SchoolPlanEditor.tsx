@@ -2,7 +2,17 @@ import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { useTransferSetup } from "../hooks/useTransferSetup";
 import type { SchoolAreaTarget } from "./SchoolAreaDialog";
 
-import { Button, Checkbox, ErrorState, Input, Select, searchText, useConfirm } from "@bod/core";
+import {
+  Button,
+  Checkbox,
+  ErrorState,
+  Input,
+  NavigationButton,
+  Select,
+  searchText,
+  useConfirm,
+  useTranslation,
+} from "@bod/core";
 import { Building2, ChevronDown, Download, Ellipsis, Plus, Undo2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -22,6 +32,7 @@ export function SchoolPlanEditor({
   rooms: RoomsRead[];
   existing: boolean;
 }) {
+  const { t } = useTranslation();
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -106,7 +117,7 @@ export function SchoolPlanEditor({
       >
         {plan.buildings.length > 0 && (
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={disabled || plan.buildings.length >= 30}
             onClick={() => setTarget({ kind: "building" })}
           >
@@ -115,7 +126,7 @@ export function SchoolPlanEditor({
         )}
         {plan.buildings.length > 0 && (
           <Button
-            variant="choice"
+            variant="secondary"
             disabled={disabled}
             onClick={() => setTarget({ kind: "betweenBuildings" })}
           >
@@ -125,7 +136,7 @@ export function SchoolPlanEditor({
         )}
         {(plan.buildings.length > 0 || setup.canUndo) && (
           <Button
-            variant="ghost"
+            variant="secondary"
             size="icon"
             aria-label="Vrátit úpravu"
             title="Vrátit úpravu"
@@ -148,13 +159,18 @@ export function SchoolPlanEditor({
             }
           }}
         >
-          <summary className="nav-link" aria-label="Další možnosti" title="Další možnosti">
+          <summary
+            tabIndex={0}
+            className="nav-link"
+            aria-label="Další možnosti"
+            title="Další možnosti"
+          >
             <Ellipsis size={20} />
             <span className="sr-only">Další možnosti</span>
           </summary>
           <div className="school-plan-options-content ui-stack">
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               disabled={!plan.buildings.length}
               onClick={() => {
@@ -165,7 +181,7 @@ export function SchoolPlanEditor({
               <Download size={14} /> Exportovat rozložení
             </Button>
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               disabled={disabled}
               onClick={() => {
@@ -200,7 +216,7 @@ export function SchoolPlanEditor({
         </details>
         <input
           ref={file}
-          className="sr-only"
+          hidden
           type="file"
           accept=".json,application/json"
           aria-label="Soubor rozložení školy"
@@ -246,7 +262,7 @@ export function SchoolPlanEditor({
             }}
           >
             <Button
-              variant="ghost"
+              variant="secondary"
               className="school-room-tray-toggle"
               aria-expanded={libraryOpen}
               onClick={() => setLibraryOpen(!libraryOpen)}
@@ -279,7 +295,7 @@ export function SchoolPlanEditor({
                 />
                 {matches.length > 0 && (
                   <Button
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     disabled={disabled}
                     onClick={() =>
@@ -297,9 +313,7 @@ export function SchoolPlanEditor({
                       aria-label="Umístit vybrané do patra"
                       value=""
                       disabled={disabled}
-                      onChange={(event) =>
-                        move(event.target.value === "unplaced" ? null : event.target.value || null)
-                      }
+                      onValueChange={(value) => move(value === "unplaced" ? null : value || null)}
                     >
                       <option value="">Umístit vybrané ({selected.length})…</option>
                       {plan.buildings.flatMap((building) =>
@@ -311,7 +325,7 @@ export function SchoolPlanEditor({
                       )}
                       <option value="unplaced">Zpět mezi neumístěné</option>
                     </Select>
-                    <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
+                    <Button variant="secondary" size="sm" onClick={() => setSelected([])}>
                       Zrušit výběr
                     </Button>
                   </>
@@ -331,25 +345,25 @@ export function SchoolPlanEditor({
               </div>
               {pages > 1 && (
                 <div className="page-actions">
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <NavigationButton
+                    size="default"
+                    aria-label={t("pagination.previous")}
                     disabled={currentPage === 0}
                     onClick={() => setPage(currentPage - 1)}
                   >
-                    Předchozí
-                  </Button>
+                    {t("pagination.previous")}
+                  </NavigationButton>
                   <span>
                     {currentPage + 1} / {pages}
                   </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <NavigationButton
+                    size="default"
+                    aria-label={t("pagination.next")}
                     disabled={currentPage + 1 >= pages}
                     onClick={() => setPage(currentPage + 1)}
                   >
-                    Další
-                  </Button>
+                    {t("pagination.next")}
+                  </NavigationButton>
                 </div>
               )}
               {unplaced.length > 0 && (

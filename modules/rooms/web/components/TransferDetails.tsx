@@ -32,7 +32,7 @@ export function TransferDetails({
         <Select
           label="Výchozí učebna"
           value={origin.id}
-          onChange={(event) => setOriginId(event.target.value)}
+          onValueChange={(value) => setOriginId(value)}
         >
           {rooms.map((room) => (
             <option key={room.id} value={room.id}>
@@ -47,7 +47,7 @@ export function TransferDetails({
           onChange={(event) => setSearch(event.target.value)}
         />
         {onEdit && (
-          <Button variant="outline" onClick={() => onEdit(origin.id)}>
+          <Button variant="secondary" onClick={() => onEdit(origin.id)}>
             Upravit výjimky
           </Button>
         )}

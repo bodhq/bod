@@ -6,8 +6,13 @@ import { resolve } from "node:path";
 import { federation } from "@module-federation/vite";
 import tailwind from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import sbom from "rollup-plugin-sbom";
 import { defineConfig } from "vite";
+
+import { ShellPlaceholder } from "../../packages/core-web/src/shell/ShellFrame";
+import { prepareAppearance } from "./src/bootstrap";
 
 // One build contract for the application host and independently shipped agendas.
 export default defineConfig((): import("vite").UserConfig => {
@@ -65,6 +70,29 @@ export default defineConfig((): import("vite").UserConfig => {
     publicDir: id ? false : "public",
     plugins: [
       react(),
+      !id && {
+        name: "app-shell-prerender",
+        transformIndexHtml(html) {
+          return {
+            html: html
+              .replace("<!--app-shell-->", renderToStaticMarkup(createElement(ShellPlaceholder)))
+              .replace(
+                /href="(\/brand\/(?:favicon\.svg|favicon\.png|apple-touch-icon\.png)|\/favicon\.ico)"/g,
+                `href="$1?v=${createHash("sha256")
+                  .update(readFileSync(resolve(import.meta.dirname, "public/brand/favicon.svg")))
+                  .digest("hex")
+                  .slice(0, 12)}"`,
+              ),
+            tags: [
+              {
+                tag: "script",
+                children: `(${prepareAppearance.toString()})()`,
+                injectTo: "head-prepend",
+              },
+            ],
+          };
+        },
+      },
       process.env.BOD_SBOM === "1" &&
         sbom({
           specVersion: "1.6",
@@ -87,10 +115,16 @@ export default defineConfig((): import("vite").UserConfig => {
       federation({
         name: id ?? "bod",
         filename: "remoteEntry.js",
+        // host inicializuje sdileni jen ve vstupu aplikace, aby HMR zachovalo exporty komponent
+        hostInitInjectLocation: id ? "html" : "entry",
         manifest: true,
         dts: false,
         exposes: id
-          ? { "./plugin": resolve(root, "entry.tsx"), "./public": resolve(root, "public.ts") }
+          ? {
+              "./plugin": resolve(root, "entry.tsx"),
+              "./definition": resolve(root, "module.ts"),
+              "./public": resolve(root, "public.ts"),
+            }
           : {},
         shared,
       }),

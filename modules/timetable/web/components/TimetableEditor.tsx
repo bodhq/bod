@@ -1,15 +1,19 @@
-import type { Row } from "@bod/core";
+import type { Row, RowAction } from "@bod/core";
 
 import {
+  Badge,
+  BadgeGroup,
   Button,
+  Checkbox,
   EmptyState,
   ErrorState,
   LoadingState,
-  ModuleToolbar,
   Panel,
   PanelHeader,
+  PanelToolbar,
   patchRow,
   RecordDialog,
+  RowActions,
   request,
   resourcePath,
   rowLabel,
@@ -73,7 +77,6 @@ export function TimetableEditor({
     workflowId,
     setWorkflowId,
     showChecks,
-    setShowChecks,
     writable,
     weeks,
     week,
@@ -93,139 +96,127 @@ export function TimetableEditor({
     unset,
     publish,
   } = studio;
-  if (data.loading) return <LoadingState>Připravuji pracovní plochu rozvrhu…</LoadingState>;
+  if (data.loading)
+    return <LoadingState layout="canvas">Připravuji pracovní plochu rozvrhu…</LoadingState>;
   if (data.error) return <ErrorState error={data.error} onRetry={data.retry} />;
   const workflow = workflows.find((row) => row.id === workflowId);
+  const versionActions: RowAction[] = [
+    ...(writable ? [{ label: "Nastavení návrhu", onClick: () => setEditingVersion(true) }] : []),
+    ...["clone", ...(version.status === "published" ? ["close"] : [])].flatMap((id) => {
+      const action = workflows.find((row) => row.id === id);
+      return action && can(action.permission)
+        ? [
+            {
+              label: action.title,
+              tone: typeof action.tone === "function" ? action.tone(version) : action.tone,
+              onClick: () => setWorkflowId(id),
+            },
+          ]
+        : [];
+    }),
+  ];
   return (
     <section className="min-w-0 space-y-3">
-      <PanelHeader
-        title={mode === "review" ? "Kontrola rozvrhu" : rowLabel(version)}
-        eyebrow={
-          mode === "review" ? rowLabel(version) : writable ? "Pracovní návrh" : "Pouze ke čtení"
-        }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {writable && mode === "edit" && (
-              <Button variant="outline" onClick={() => setEditingVersion(true)}>
-                Nastavení návrhu
-              </Button>
-            )}
-            {mode === "edit" &&
-              ["clone", ...(version.status === "published" ? ["close"] : [])].map((id) => {
-                const action = workflows.find((row) => row.id === id);
-                return action && can(action.permission) ? (
-                  <Button key={id} variant="outline" onClick={() => setWorkflowId(id)}>
-                    {action.title}
-                  </Button>
-                ) : null;
-              })}
-            {mode === "edit" && onReview && <Button onClick={onReview}>Přejít ke kontrole</Button>}
-          </div>
-        }
-      />
-      <Panel as="section" className="planner-summary">
-        <div>
-          <strong>{entries.filter((row) => row.cycle_week_id === week?.id).length}</strong>
-          <span>umístěných hodin</span>
-        </div>
-        <div>
-          <strong>{remaining}</strong>
-          <span>
-            zbývá podle úvazků{excess ? `, ${excess} navíc` : ""}
-            {unset ? `, ${unset} bez počtu` : ""}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="text-left"
-          onClick={() =>
-            mode === "review"
-              ? document.getElementById("publication-checks")?.focus()
-              : onReview
-                ? onReview()
-                : setShowChecks((previous) => !previous)
+      <Panel className="ui-stack">
+        <PanelHeader
+          title={mode === "review" ? "Kontrola rozvrhu" : rowLabel(version)}
+          eyebrow={
+            mode === "review" ? rowLabel(version) : writable ? "Pracovní návrh" : "Pouze ke čtení"
           }
-        >
-          <strong className={conflicts.length ? "text-(--color-destructive)" : ""}>
-            {conflicts.length}
-          </strong>
-          <span>hodin s nálezem, {mode === "review" ? "zobrazit nálezy" : "otevřít kontrolu"}</span>
-        </button>
-        <div>
-          <strong>{week ? String(week.code) : "—"}</strong>
-          <span>týden cyklu</span>
-        </div>
+          actions={
+            <div className="flex flex-wrap gap-2">
+              {mode === "edit" && versionActions[0] && (
+                <RowActions
+                  label={rowLabel(version)}
+                  primary={versionActions[0]}
+                  actions={versionActions.slice(1)}
+                />
+              )}
+              {mode === "edit" && onReview && (
+                <Button onClick={onReview}>Přejít ke kontrole</Button>
+              )}
+            </div>
+          }
+        />
+        <BadgeGroup>
+          <Badge>
+            {entries.filter((row) => row.cycle_week_id === week?.id).length} umístěných hodin
+          </Badge>
+          <Badge>{remaining} zbývá podle úvazků</Badge>
+          {!!excess && <Badge tone="warning">{excess} hodin navíc</Badge>}
+          {!!unset && <Badge tone="warning">{unset} úvazků bez počtu</Badge>}
+          <Badge tone={conflicts.length ? "warning" : undefined}>
+            {conflicts.length} hodin s nálezem
+          </Badge>
+        </BadgeGroup>
+        <PanelToolbar>
+          <div className="timetable-toolbar">
+            <Select
+              aria-label="Týden cyklu"
+              fieldWidth="short"
+              value={String(week?.id ?? "")}
+              onValueChange={(value) => {
+                setWeekId(value);
+                setMoving(null);
+              }}
+            >
+              {!weeks.length && <option value="">Nejprve nastavte cyklus</option>}
+              {weeks.map((row) => (
+                <option key={String(row.id)} value={String(row.id)}>
+                  {String(row.code)}
+                  {row.name ? `, ${row.name}` : ""}
+                </option>
+              ))}
+            </Select>
+            {mode === "edit" && (
+              <>
+                <Select
+                  aria-label="Zobrazit skupinu"
+                  fieldWidth="short"
+                  value={groupId}
+                  onValueChange={(value) => {
+                    setGroupId(value);
+                    setAssignmentId("");
+                    setMoving(null);
+                  }}
+                >
+                  <option value="">Všechny skupiny</option>
+                  {groups.map((id) => (
+                    <option key={id} value={id}>
+                      {name(id, "teaching_groups", "Skupina")}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Zobrazit učitele"
+                  fieldWidth="short"
+                  value={teacherId}
+                  onValueChange={(value) => {
+                    setTeacherId(value);
+                    setAssignmentId("");
+                    setMoving(null);
+                  }}
+                >
+                  <option value="">Všichni vyučující</option>
+                  {teachers.map((id) => (
+                    <option key={id} value={id}>
+                      {name(id, "users", "Vyučující")}
+                    </option>
+                  ))}
+                </Select>
+                <Checkbox
+                  label="Víkend"
+                  checked={weekend}
+                  onChange={(event) => setWeekend(event.target.checked)}
+                />
+                <p className="ml-auto pb-2 text-xs text-(--color-muted-foreground)">
+                  Změny se ukládají do pracovního návrhu.
+                </p>
+              </>
+            )}
+          </div>
+        </PanelToolbar>
       </Panel>
-      <ModuleToolbar>
-        <div className="timetable-toolbar">
-          <Select
-            aria-label="Týden cyklu"
-            fieldWidth="short"
-            value={String(week?.id ?? "")}
-            onChange={(event) => {
-              setWeekId(event.target.value);
-              setMoving(null);
-            }}
-          >
-            {!weeks.length && <option value="">Nejprve nastavte cyklus</option>}
-            {weeks.map((row) => (
-              <option key={String(row.id)} value={String(row.id)}>
-                {String(row.code)}
-                {row.name ? `, ${row.name}` : ""}
-              </option>
-            ))}
-          </Select>
-          {mode === "edit" && (
-            <>
-              <Select
-                aria-label="Zobrazit skupinu"
-                fieldWidth="short"
-                value={groupId}
-                onChange={(event) => {
-                  setGroupId(event.target.value);
-                  setAssignmentId("");
-                  setMoving(null);
-                }}
-              >
-                <option value="">Všechny skupiny</option>
-                {groups.map((id) => (
-                  <option key={id} value={id}>
-                    {name(id, "teaching_groups", "Skupina")}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                aria-label="Zobrazit učitele"
-                fieldWidth="short"
-                value={teacherId}
-                onChange={(event) => {
-                  setTeacherId(event.target.value);
-                  setAssignmentId("");
-                  setMoving(null);
-                }}
-              >
-                <option value="">Všichni vyučující</option>
-                {teachers.map((id) => (
-                  <option key={id} value={id}>
-                    {name(id, "users", "Vyučující")}
-                  </option>
-                ))}
-              </Select>
-              <Button
-                variant="choice"
-                size="sm"
-                aria-pressed={weekend}
-                onClick={() => setWeekend(!weekend)}
-              >
-                Víkend
-              </Button>
-              <p className="ml-auto pb-2 text-xs text-(--color-muted-foreground)">
-                Změny se ukládají do pracovního návrhu.
-              </p>
-            </>
-          )}
-        </div>
-      </ModuleToolbar>
       {planning.errors.length > 0 && (
         <ErrorState
           title="Část podkladů se nepodařilo načíst"
@@ -234,11 +225,13 @@ export function TimetableEditor({
         />
       )}
       {!planning.membershipAvailable && (
-        <p className="text-xs text-(--color-warning)">
-          Překryvy žáků mezi skupinami{" "}
-          {planning.loading ? "se načítají" : "nejsou ověřené — chybí přístup k jejich složení"}.
-          Stejné skupiny, učitele a obsazené učebny kontrolujeme samostatně.
-        </p>
+        <Panel as="div">
+          <p className="text-xs text-(--color-warning)">
+            Překryvy žáků mezi skupinami{" "}
+            {planning.loading ? "se načítají" : "nejsou ověřené — chybí přístup k jejich složení"}.
+            Stejné skupiny, učitele a obsazené učebny kontrolujeme samostatně.
+          </p>
+        </Panel>
       )}
       {(mode === "review" || showChecks) && (
         <PublicationChecks
@@ -251,12 +244,17 @@ export function TimetableEditor({
       {mode === "review" ? (
         <div className="form-actions">
           {onEdit && (
-            <Button variant="outline" onClick={onEdit}>
+            <Button variant="secondary" onClick={onEdit}>
               Zpět na plátno
             </Button>
           )}
           {writable && can("timetable.publish") && (
-            <Button disabled={!studio.publicationReady} onClick={publish}>
+            <Button
+              tone="success"
+              isLoading={studio.publication.isFetching}
+              disabled={!studio.publicationReady}
+              onClick={publish}
+            >
               Ověřit celý návrh a publikovat
             </Button>
           )}
@@ -265,7 +263,7 @@ export function TimetableEditor({
         <EmptyState title={!week ? "Chybí týdny cyklu" : "Chybí vyučovací hodiny zvonění"}>
           Doplňte cyklus a zvonění v podkladech. Potom můžete začít rozmísťovat výuku.
           {onPrepare && (
-            <Button variant="outline" onClick={() => onPrepare(!week ? "cycle" : "setup")}>
+            <Button variant="secondary" onClick={() => onPrepare(!week ? "cycle" : "setup")}>
               Doplnit {!week ? "cyklus" : "zvonění"}
             </Button>
           )}
@@ -273,42 +271,45 @@ export function TimetableEditor({
       ) : (
         <div className={`planner-workbench ${!writable ? "planner-workbench-readonly" : ""}`}>
           {writable && <TeachingBacklog model={studio} />}
-          <div className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-semibold">Týdenní plátno</h3>
-                <p className="text-xs text-(--color-muted-foreground)">
-                  {moving
-                    ? "Vyberte nové místo pro přesun."
-                    : selected
-                      ? `Umísťujete: ${label(selected)}`
-                      : "Vyberte výuku ze zásobníku nebo otevřete hodinu."}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3 text-xs text-(--color-muted-foreground)">
-                <span>
-                  <i className="planner-dot bg-(--color-success)" />
-                  Bez nálezu
-                </span>
-                <span>
-                  <i className="planner-dot bg-(--color-warning)" />
-                  Doporučení
-                </span>
-                <span>
-                  <i className="planner-dot bg-(--color-destructive)" />
-                  Kolize
-                </span>
-              </div>
-            </div>
-            {moving && (
-              <div className="flex items-center justify-between gap-2 rounded-lg bg-(--color-primary)/10 p-3 text-sm">
-                <span>Přesouváte {selected ? subject(selected) : "hodinu"}</span>
-                <Button variant="outline" size="sm" onClick={() => setMoving(null)}>
-                  Zrušit přesun
-                </Button>
-              </div>
-            )}
-            <TimetableCanvas model={studio} />
+          <div className="planner-canvas min-w-0 space-y-3">
+            <TimetableCanvas
+              model={studio}
+              toolbar={
+                <div className="ui-stack w-full">
+                  {" "}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-(--color-muted-foreground)">
+                        {moving
+                          ? "Vyberte nové místo pro přesun."
+                          : selected
+                            ? `Umísťujete: ${label(selected)}`
+                            : "Vyberte výuku ze zásobníku nebo otevřete hodinu."}
+                      </p>
+                    </div>
+                    <BadgeGroup>
+                      <Badge variant="plain" tone="success">
+                        Bez nálezu
+                      </Badge>
+                      <Badge variant="plain" tone="warning">
+                        Doporučení
+                      </Badge>
+                      <Badge variant="plain" tone="danger">
+                        Kolize
+                      </Badge>
+                    </BadgeGroup>
+                  </div>
+                  {moving && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-(--color-primary)/10 p-3 text-sm">
+                      <span>Přesouváte {selected ? subject(selected) : "hodinu"}</span>
+                      <Button variant="secondary" size="sm" onClick={() => setMoving(null)}>
+                        Zrušit přesun
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              }
+            />
           </div>
           <PlacementInspector model={studio} />
         </div>

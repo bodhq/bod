@@ -55,7 +55,7 @@ export function TransferCoverage({
         return onSelect ? (
           <Button
             key={room.id}
-            variant="choice"
+            variant="secondary"
             className="transfer-coverage-room"
             contentClassName="transfer-coverage-content"
             aria-label={`Z učebny ${room.code}. ${description}`}

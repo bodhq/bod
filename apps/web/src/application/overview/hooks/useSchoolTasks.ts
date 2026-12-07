@@ -1,4 +1,3 @@
-import { getMyLessons } from "@bod/classbook";
 import {
   addDays,
   recordQueries,
@@ -9,7 +8,12 @@ import {
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
+import { useOverviewApis } from "../api";
+
 export function useSchoolTasks() {
+  const {
+    classbook: { getMyLessons },
+  } = useOverviewApis();
   const can = usePermissions();
   const { getResource } = useRecordCatalog();
   const { day } = useSchoolDay();

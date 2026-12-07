@@ -12,7 +12,7 @@ import {
   workspaceKey,
 } from "@bod/core";
 import { useChildren } from "@bod/school";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { getScheduleBellSchedule } from "../api";
@@ -32,10 +32,12 @@ export function useScheduleWorkspace() {
   const end = addDays(start, 7);
   const query = useQuery({
     ...timetableQueries.week(start, end, student),
+    placeholderData: keepPreviousData,
     enabled: can("timetable.read"),
   });
   const bellSchedule = useQuery({
     queryKey: [...workspaceKey, "schedule-bell-schedule", start, end],
+    placeholderData: keepPreviousData,
     queryFn: ({ signal }) => getScheduleBellSchedule(start, end, signal),
     enabled: can("timetable.read"),
   });

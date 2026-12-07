@@ -4,17 +4,19 @@ export function classbookViews(can: (permission: string) => boolean, activeRole?
   if (personal) {
     return [
       ...(can("classbook.read") ? [{ id: "overview", title: "Přehled absence" }] : []),
-      ...(can("classbook.read") && can("attendance.request")
-        ? [{ id: "attendance", title: "Omlouvání absence" }]
-        : []),
-      ...(can("attendance.request") ? [{ id: "excuses", title: "Moje omluvenky" }] : []),
+      ...(can("attendance.request") ? [{ id: "excuses", title: "Omluvenky" }] : []),
     ];
   }
   return [
     ...(can("classbook.write") || can("classbook.manage") || can("attendance.mark")
       ? [{ id: "lessons", title: "Deník výuky" }]
       : []),
-    ...(can("attendance.excuse") ? [{ id: "decide", title: "Vyřízení omluvenky" }] : []),
+    ...(can("attendance.excuse")
+      ? [
+          { id: "students", title: "Absence žáků" },
+          { id: "decide", title: "Vyřízení omluvenky" },
+        ]
+      : []),
     ...(can("classbook.manage") ? [{ id: "manage", title: "Docházka a omluvenky" }] : []),
   ];
 }
@@ -30,7 +32,11 @@ export function classbookBreadcrumbs(
   const result: BreadcrumbItem[] = [];
   if (module === "classbook") {
     const views = classbookViews(can, activeRole);
-    const view = views.find((item) => item.id === params.get("view")) ?? views[0];
+    const view =
+      views.find(
+        (item) =>
+          item.id === (params.get("view") === "attendance" ? "excuses" : params.get("view")),
+      ) ?? views[0];
     if (!view) return [];
     result.push({ title: view.title, href: `${pathname}?view=${view.id}` });
     if (view.id !== "manage") return result;

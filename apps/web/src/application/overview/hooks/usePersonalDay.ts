@@ -1,4 +1,3 @@
-import { classbookQueries, getAttendanceView } from "@bod/classbook";
 import {
   addDays,
   schoolDay,
@@ -8,13 +7,17 @@ import {
   useSchoolDay,
   workspaceKey,
 } from "@bod/core";
-import { useChildren } from "@bod/school";
-import { timetableQueries } from "@bod/timetable";
 import { useQuery } from "@tanstack/react-query";
 
+import { useOverviewApis } from "../api";
 import { chronologicalSchedule, teachingDay, teachingDayTitle } from "../day";
 
 export function usePersonalDay() {
+  const {
+    classbook: { classbookQueries, getAttendanceView },
+    school: { useChildren },
+    timetable: { timetableQueries },
+  } = useOverviewApis();
   const user = useAuthUser();
   const can = usePermissions();
   const { parent, children } = useChildren();

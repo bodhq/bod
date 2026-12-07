@@ -2,6 +2,7 @@ import {
   Badge,
   BadgeGroup,
   Button,
+  ChoiceGroup,
   DayNavigator,
   EmptyState,
   ErrorState,
@@ -51,7 +52,7 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
           title="Den a hodina"
           actions={
             can("classbook.write") ? (
-              <Button variant="outline" onClick={() => setExtra(true)}>
+              <Button variant="secondary" onClick={() => setExtra(true)}>
                 Mimořádná výuka
               </Button>
             ) : undefined
@@ -63,8 +64,7 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             <Select
               label="Třída / skupina"
               value={group}
-              onChange={(event) => {
-                const value = event.target.value;
+              onValueChange={(value) => {
                 navigate(() => setGroup(value));
               }}
             >
@@ -76,7 +76,7 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
               ))}
             </Select>
           )}
-          {entriesQuery.isSuccess && !schedule.isLoading && (
+          {entriesQuery.isSuccess && !schedule.isLoading && pages.length > 0 && (
             <BadgeGroup aria-label="Stav zápisů dne">
               <Badge tone={pages.length > 0 && completed === pages.length ? "success" : "neutral"}>
                 Podepsáno {completed} z {pages.length}
@@ -86,8 +86,15 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
           )}
         </div>
         {chosen && (
-          <nav aria-label="Hodiny vybraného dne" className="journal-lesson-list">
-            {pages.map((page) => {
+          <ChoiceGroup
+            label="Hodiny vybraného dne"
+            className="journal-lesson-list"
+            value={chosen.key}
+            onChange={(key) => {
+              const page = pages.find((item) => item.key === key);
+              if (page) navigate(() => setSelected(journalIdentity(page)));
+            }}
+            options={pages.map((page) => {
               const groupId = page.entry?.group_id ?? page.lesson?.group_id ?? "";
               const subjectId = page.entry?.subject_id ?? page.lesson?.subject_id ?? "";
               const subject = names.subjects?.[subjectId] ?? "Výuka podle rozvrhu";
@@ -97,32 +104,28 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                   : page.entry
                     ? "Rozepsáno"
                     : "K zápisu";
-              return (
-                <Button
-                  key={page.key}
-                  variant="choice"
-                  aria-description={`Předmět: ${subject}`}
-                  aria-pressed={page.key === chosen.key}
-                  onClick={() => navigate(() => setSelected(journalIdentity(page)))}
-                  className="journal-lesson-choice"
-                  contentClassName="journal-lesson-label"
-                >
-                  <BadgeGroup className="journal-lesson-metadata">
-                    <Badge variant="plain">{time(page.starts)}</Badge>
-                    <Badge tone={page.entry?.status === "signed" ? "success" : "neutral"}>
-                      {state}
-                    </Badge>
-                  </BadgeGroup>
-                  <span className="journal-lesson-title">{subject}</span>
-                  {names.teaching_groups?.[groupId] && (
-                    <Badge className="journal-lesson-group" variant="plain">
-                      {names.teaching_groups[groupId]}
-                    </Badge>
-                  )}
-                </Button>
-              );
+              return {
+                value: page.key,
+                label: `${time(page.starts)}, ${subject}, ${names.teaching_groups?.[groupId] ?? ""}, ${state}`,
+                content: (
+                  <span className="journal-lesson-label">
+                    <BadgeGroup className="journal-lesson-metadata">
+                      <Badge variant="plain">{time(page.starts)}</Badge>
+                      <Badge tone={page.entry?.status === "signed" ? "success" : "neutral"}>
+                        {state}
+                      </Badge>
+                    </BadgeGroup>
+                    <span className="journal-lesson-title">{subject}</span>
+                    {names.teaching_groups?.[groupId] && (
+                      <Badge className="journal-lesson-group" variant="plain">
+                        {names.teaching_groups[groupId]}
+                      </Badge>
+                    )}
+                  </span>
+                ),
+              };
             })}
-          </nav>
+          />
         )}
       </Panel>
       {(entriesQuery.isLoading || schedule.isLoading) && (

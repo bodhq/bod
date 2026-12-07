@@ -34,7 +34,12 @@ export function RoomList({ model }: { model: Model }) {
             </p>
           </div>
           <div className="room-record-actions flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setSelectedId(String(row.id))}>
+            <Button
+              variant="secondary"
+              tone="info"
+              size="sm"
+              onClick={() => setSelectedId(String(row.id))}
+            >
               Zobrazit detail
             </Button>
             <Button
@@ -46,7 +51,8 @@ export function RoomList({ model }: { model: Model }) {
               <Pencil size={15} /> Upravit
             </Button>
             <Button
-              variant="destructive"
+              variant="secondary"
+              tone="danger"
               size="sm"
               aria-label={`Odstranit učebnu ${rowLabel(row)}`}
               onClick={() =>

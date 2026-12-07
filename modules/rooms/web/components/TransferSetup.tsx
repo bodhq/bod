@@ -12,7 +12,7 @@ import {
   ViewSwitcher,
 } from "@bod/core";
 import { Building2, Check, GitBranch } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { useTransferSetup } from "../hooks/useTransferSetup";
 import "../school-plan.css";
@@ -36,6 +36,7 @@ export function TransferSetup({
   onClose: () => void;
   startRoomId?: string;
 }) {
+  const formId = useId();
   const setup = useTransferSetup(editor, initial, onClose, startRoomId);
   const [view, setView] = useState(startRoomId ? "exceptions" : "plan");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -58,6 +59,7 @@ export function TransferSetup({
             ? "Dosud uložené přesuny zůstanou zachované. Zbytek přesunů bude nutné dokončit; rozložení si můžete exportovat."
             : "Příprava zatím není uložená.",
         confirmLabel: "Zavřít přípravu",
+        tone: "warning",
         onConfirm: onClose,
       });
     else onClose();
@@ -73,10 +75,12 @@ export function TransferSetup({
       open
       title={initial ? "Upravit přesuny" : "Nastavit přesuny ve škole"}
       onClose={close}
-      size="wide"
+      busy={save.isPending}
+      size={stage === 1 && view === "plan" ? "workspace" : "wide"}
       className={`transfer-setup-dialog ${stage === 1 && view === "plan" ? "school-plan-dialog" : ""}`}
     >
       <form
+        id={formId}
         className="transfer-setup ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
@@ -165,7 +169,7 @@ export function TransferSetup({
               title="Plán a přesuny se uložily, místní kopie nastavení ne"
               message="Prohlížeč odmítl uložení pravidel a výjimek pro toto nastavení. Před zavřením si je exportujte."
               action={
-                <Button variant="outline" onClick={setup.exportPlan}>
+                <Button variant="secondary" onClick={setup.exportPlan}>
                   Exportovat rozložení
                 </Button>
               }
@@ -180,7 +184,7 @@ export function TransferSetup({
           )}
         </div>
         <FormActions
-          className="transfer-setup-actions"
+          form={formId}
           onCancel={save.isSuccess ? undefined : close}
           onBack={step > 0 ? () => setup.setStep(step - 1) : undefined}
           backDisabled={save.submittedAt > 0}

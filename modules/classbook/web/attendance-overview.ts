@@ -27,6 +27,7 @@ export function summarizeAttendance(records: AttendanceView[]) {
     late: records.filter((record) => record.status === "late").length,
     early: records.filter((record) => record.status === "released_early").length,
     excused: records.filter((record) => record.status !== "present" && record.is_excused).length,
+    unexcused: records.filter((record) => !!record.unexcused_at).length,
     pending: records.filter((record) => record.excuse_state === "pending").length,
     unresolved: records.filter((record) => record.excuse_state === "unresolved").length,
     lessonMinutes,

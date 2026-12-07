@@ -25,14 +25,15 @@ export function RoomTypes({ model }: { model: Model }) {
                 </Badge>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => setTypeOpen({ row: roomType })}
                   >
                     Upravit typ
                   </Button>
                   <Button
-                    variant="outline"
+                    tone="danger"
+                    variant="secondary"
                     size="sm"
                     onClick={() =>
                       confirm({

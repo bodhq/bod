@@ -1,8 +1,10 @@
-import { AppProviders, BrowserRouter, Toaster } from "@bod/core";
-import "@bod/core/styles.css";
+import { AppProviders, BrowserRouter, bindButtonInteractions, Toaster } from "@bod/core";
 import { createRoot } from "react-dom/client";
 
 import { Application } from "./application/Application";
+
+const unbindButtonInteractions = bindButtonInteractions();
+import.meta.hot?.dispose(unbindButtonInteractions);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");

@@ -1,4 +1,5 @@
 import type { Row } from "@bod/core";
+import type { ReactNode } from "react";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import { Button, Dialog } from "@bod/core";
@@ -28,7 +29,7 @@ type Model = Pick<
   | "moving"
   | "place"
 >;
-export function TimetableCanvas({ model }: { model: Model }) {
+export function TimetableCanvas({ model, toolbar }: { model: Model; toolbar?: ReactNode }) {
   const {
     days,
     visibleEntries,
@@ -73,6 +74,7 @@ export function TimetableCanvas({ model }: { model: Model }) {
   return (
     <>
       <TimetableGrid
+        toolbar={toolbar}
         label="Příprava týdenního rozvrhu"
         days={days.map((day, index) => ({ id: String(index + 1), label: day }))}
         periods={slots.map((slot) => ({
@@ -99,7 +101,7 @@ export function TimetableCanvas({ model }: { model: Model }) {
             >
               {cell.length > 1 ? (
                 <Button
-                  variant="choice"
+                  variant="secondary"
                   className="timetable-multiple"
                   onClick={() => setMultiple(cell)}
                 >
@@ -110,6 +112,7 @@ export function TimetableCanvas({ model }: { model: Model }) {
               )}
               {writable && (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`${moving ? "Přesunout do" : "Přidat hodinu"}: ${day.label}, ${slot.position}. hodina`}
                   title={[...issues, ...advice].join(". ") || "Otevřít umístění hodiny"}

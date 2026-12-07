@@ -1,6 +1,6 @@
 import type { RoomsRead } from "@bod/api-client/types.gen";
 
-import { Button } from "@bod/core";
+import { SelectionButton } from "@bod/core";
 import { Check } from "lucide-react";
 
 export function SchoolRoomChip({
@@ -19,15 +19,13 @@ export function SchoolRoomChip({
   onSelect: () => void;
 }) {
   return (
-    <Button
-      variant="choice"
-      size="sm"
+    <SelectionButton
       className="school-room-chip"
       contentClassName="min-w-0"
       data-muted={muted || undefined}
       aria-label={`Učebna ${room.code}${room.name ? `, ${room.name}` : ""}`}
       title={room.name || room.code}
-      aria-pressed={selected}
+      selected={selected}
       disabled={disabled}
       onClick={onSelect}
       draggable={!disabled}
@@ -41,6 +39,6 @@ export function SchoolRoomChip({
         <strong>{room.code}</strong>
         {showName && room.name && room.name !== room.code && <small>{room.name}</small>}
       </span>
-    </Button>
+    </SelectionButton>
   );
 }

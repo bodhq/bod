@@ -4,11 +4,12 @@ import {
   addDays,
   Button,
   dateLabel,
+  ErrorState,
   LoadingState,
   listRows,
   monday,
   PAGE_SIZE,
-  Panel,
+  PanelToolbar,
   type RecordScope,
   RecordScopeProvider,
   Select,
@@ -79,18 +80,13 @@ export function SchoolYearScope({
   const selector = (
     <>
       {can("school.manage") && year && (
-        <Panel
-          as="div"
-          padded={!compact}
-          className={compact ? "flex items-center gap-2" : "flex flex-wrap items-end gap-4"}
-        >
+        <PanelToolbar>
           <Select
             fieldWidth={compact ? "short" : "standard"}
             label={compact ? undefined : "Výchozí školní rok"}
             aria-label="Výchozí školní rok"
             value={String(year.id)}
-            onChange={(event) => {
-              const value = event.target.value;
+            onValueChange={(value) => {
               const action = () => setChosen(value);
               if (beforeChange) beforeChange(action);
               else action();
@@ -112,7 +108,7 @@ export function SchoolYearScope({
           )}
           {years.hasNextPage && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={years.isFetchingNextPage}
               onClick={() => years.fetchNextPage()}
@@ -120,15 +116,14 @@ export function SchoolYearScope({
               Načíst další roky
             </Button>
           )}
-        </Panel>
+        </PanelToolbar>
       )}
       {years.isError && (
-        <p role="alert" className="text-sm text-(--color-destructive)">
-          Školní roky se nepodařilo načíst.{" "}
-          <Button variant="outline" size="sm" onClick={() => years.refetch()}>
-            Zkusit znovu
-          </Button>
-        </p>
+        <ErrorState
+          title="Školní roky se nepodařilo načíst"
+          error={years.error}
+          onRetry={() => years.refetch()}
+        />
       )}
     </>
   );

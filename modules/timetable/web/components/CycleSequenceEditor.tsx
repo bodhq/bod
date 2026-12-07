@@ -2,10 +2,9 @@ import type { Row } from "@bod/core";
 
 import {
   Button,
+  DatePicker,
   EmptyState,
   ErrorState,
-  Input,
-  LoadingState,
   monday,
   Panel,
   PanelHeader,
@@ -53,12 +52,12 @@ export function CycleSequenceEditor({
   } = studio;
   return (
     <section className="ui-stack" aria-label="Návrhář opakování týdnů">
-      <PanelHeader
-        eyebrow="Rytmus školního roku"
-        title="Opakování týdnů"
-        description="Typ týdne je jedna podoba rozvrhu. Opakování určuje, kdy se která podoba použije. Běžná škola může mít jen týden A; při střídání výuky použijte A a B."
-      />
       <Panel className="ui-stack">
+        <PanelHeader
+          eyebrow="Rytmus školního roku"
+          title="Opakování týdnů"
+          description="Typ týdne je jedna podoba rozvrhu. Opakování určuje, kdy se která podoba použije. Běžná škola může mít jen týden A; při střídání výuky použijte A a B."
+        />
         <PanelHeader
           title={
             <>
@@ -69,7 +68,7 @@ export function CycleSequenceEditor({
           description="Každý typ má vlastní hodiny a týdenní dotace."
           actions={
             !locked && (
-              <Button variant="outline" onClick={() => setEditor({})}>
+              <Button variant="secondary" onClick={() => setEditor({})}>
                 Nový typ týdne
               </Button>
             )
@@ -82,7 +81,7 @@ export function CycleSequenceEditor({
               <p className="mt-1 text-sm">{String(week.name ?? "Samostatná podoba rozvrhu")}</p>
               {!locked && (
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   className="mt-2 self-start"
                   onClick={() => setEditor({ row: week })}
@@ -98,6 +97,11 @@ export function CycleSequenceEditor({
             Pojmenujte ho třeba A. Další typ přidejte pouze tehdy, když se výuka mezi týdny liší.
           </EmptyState>
         )}
+        {locked && (
+          <p className="text-sm text-(--color-muted-foreground)">
+            Plán je uzamčený. Cyklus je pouze ke čtení.
+          </p>
+        )}
       </Panel>
       {weeks.length > 0 && (
         <>
@@ -110,24 +114,25 @@ export function CycleSequenceEditor({
                     odpovídat platnému cyklu.
                   </p>
                   {!locked && (
-                    <Button variant="outline" onClick={() => change(cyclePhases(steps))}>
+                    <Button variant="secondary" onClick={() => change(cyclePhases(steps))}>
                       Opravit pořadí kroků
                     </Button>
                   )}
                 </div>
               )}
-              <div>
-                <h3 className="font-semibold">
-                  <span className="visual-step-number">2</span>Poskládejte opakování
-                </h3>
-                <p className="mt-2 text-sm text-(--color-muted-foreground)">
-                  Čtěte zleva doprava. Za posledním krokem se cyklus vrací na začátek.
-                </p>
-              </div>
+              <PanelHeader
+                level="h3"
+                title={
+                  <>
+                    <span className="visual-step-number">2</span>Poskládejte opakování
+                  </>
+                }
+                description="Čtěte zleva doprava. Za posledním krokem se cyklus vrací na začátek."
+              />
               {!locked && (
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     disabled={save.isPending}
                     onClick={() =>
                       change([
@@ -139,7 +144,7 @@ export function CycleSequenceEditor({
                   </Button>
                   {weeks.length > 1 && (
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       disabled={save.isPending}
                       onClick={() =>
                         change(
@@ -159,7 +164,7 @@ export function CycleSequenceEditor({
               <CyclePhaseTrack model={studio} />
               {!locked && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   className="self-start"
                   disabled={save.isPending}
                   onClick={() =>
@@ -173,14 +178,14 @@ export function CycleSequenceEditor({
                 </Button>
               )}
               <div className="flex flex-wrap items-end gap-4">
-                <Input
+                <DatePicker
                   label="První pondělí cyklu"
-                  type="date"
+                  required
                   fieldWidth="standard"
                   value={anchor}
                   disabled={locked || save.isPending}
-                  onChange={(event) => {
-                    setAnchor(event.target.value);
+                  onChange={(value) => {
+                    setAnchor(value);
                     setSaved(false);
                   }}
                 />
@@ -204,7 +209,7 @@ export function CycleSequenceEditor({
                   </Button>
                   {dirty && (
                     <Button
-                      variant="outline"
+                      variant="secondary"
                       disabled={save.isPending}
                       onClick={() => {
                         setDraft(null);
@@ -222,17 +227,12 @@ export function CycleSequenceEditor({
                   error={save.error}
                 />
               )}
-              {saved && <LoadingState>Opakování je uložené.</LoadingState>}
+              {saved && <p role="status">Opakování je uložené.</p>}
             </Panel>
             <CyclePreview model={studio} />
           </div>
           <CommonTeachingBlocks model={studio} />
         </>
-      )}
-      {locked && (
-        <p className="text-sm text-(--color-muted-foreground)">
-          Plán je uzamčený. Cyklus je pouze ke čtení.
-        </p>
       )}
       {editor && (
         <RecordDialog

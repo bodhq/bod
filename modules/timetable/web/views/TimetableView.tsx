@@ -14,6 +14,7 @@ import { useState } from "react";
 
 import { PlannerWorkspace } from "../components/PlannerWorkspace";
 import { ScheduleWorkspace } from "../components/ScheduleWorkspace";
+import { timetableMode } from "../navigation";
 import "../timetable.css";
 
 export function TimetableView() {
@@ -30,18 +31,14 @@ export function TimetableView() {
       title: "Zahodit rozepsané opakování?",
       description: "Změny cyklu ještě nejsou uložené.",
       confirmLabel: "Zahodit změny",
+      destructive: true,
       onConfirm: action,
     });
   };
   const read = can("timetable.read");
   const manage = can("timetable.edit") || can("timetable.substitute");
 
-  const selected =
-    ((view === "schedule" || !view) && read) || !manage
-      ? "schedule"
-      : view === "changes" && can("timetable.substitute")
-        ? "changes"
-        : "manage";
+  const selected = timetableMode(view, can);
   const navigation = manage ? (
     <ViewSwitcher
       label="Rozvrh"

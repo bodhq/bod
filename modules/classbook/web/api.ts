@@ -1,4 +1,5 @@
 import type {
+  AttendanceResolutionBatch,
   ClassbookEntriesRead,
   Decision,
   MarkAttendanceBatch,
@@ -7,8 +8,9 @@ import type {
 import type { Row } from "@bod/core";
 
 import {
+  attendanceReviewApiV1ClassbookAttendanceReviewGet,
   createLessonApiV1ClassbookLessonsPost,
-  decideApiV1ClassbookExcuseRequestsRequestIdItemsRecordIdDecidePost,
+  decideBatchApiV1ClassbookExcuseRequestsRequestIdDecidePost,
   deleteLessonApiV1ClassbookLessonsEntryIdDelete,
   excuseInboxApiV1ClassbookExcuseInboxGet,
   markBatchApiV1ClassbookLessonsEntryIdAttendancePut,
@@ -20,6 +22,7 @@ import {
   readExcuseApiV1ClassbookExcuseRequestsRequestIdGet,
   readLessonApiV1ClassbookLessonsEntryIdGet,
   requestExcuseApiV1ClassbookExcuseRequestsPost,
+  resolveAttendanceApiV1ClassbookAttendanceResolutionPost,
   withdrawApiV1ClassbookExcuseRequestsRequestIdWithdrawPost,
 } from "@bod/api-client/sdk.gen";
 import { zClassbookEntriesCreate } from "@bod/api-client/zod.gen";
@@ -130,15 +133,15 @@ export async function getExcuseDetail(id: string, signal?: AbortSignal) {
 }
 export async function decideExcuse(
   requestId: string,
-  recordId: string,
+  recordIds: string[],
   decision: Decision["decision"],
   note: string,
 ) {
   return apiData(
-    await decideApiV1ClassbookExcuseRequestsRequestIdItemsRecordIdDecidePost({
+    await decideBatchApiV1ClassbookExcuseRequestsRequestIdDecidePost({
       client: apiClient,
-      path: { request_id: requestId, record_id: recordId },
-      body: { decision, note: note.trim() || null },
+      path: { request_id: requestId },
+      body: { record_ids: recordIds, decision, note: note.trim() || null },
     }),
   );
 }
@@ -216,5 +219,28 @@ export async function deleteEmptyLesson(id: string) {
       client: apiClient,
       path: { entry_id: id },
     }),
+  );
+}
+
+export async function getAttendanceReview(
+  period: { from: string; to: string },
+  signal?: AbortSignal,
+) {
+  return collectPages(
+    async (offset, limit) =>
+      apiData(
+        await attendanceReviewApiV1ClassbookAttendanceReviewGet({
+          client: apiClient,
+          signal,
+          query: { offset, limit, date_from: period.from, date_to: period.to },
+        }),
+      ),
+    signal,
+  );
+}
+
+export async function resolveAttendance(body: AttendanceResolutionBatch) {
+  return apiData(
+    await resolveAttendanceApiV1ClassbookAttendanceResolutionPost({ client: apiClient, body }),
   );
 }

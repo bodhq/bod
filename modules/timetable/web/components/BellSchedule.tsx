@@ -9,6 +9,7 @@ import {
   Input,
   LoadingState,
   Panel,
+  PanelHeader,
   RecordDialog,
   removeRow,
   request,
@@ -54,14 +55,11 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
   if (query.isError) return <ErrorState error={query.error} />;
   return (
     <section className="ui-stack">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h3 className="text-xl font-semibold">Průběh vyučovacího dne</h3>
-          <p className="mt-2 text-sm text-(--color-muted-foreground)">
-            Hodiny a přestávky v pořadí, v jakém za sebou následují. Toto zvonění se použije v
-            návrhu rozvrhu.
-          </p>
-        </div>
+      <Panel as="div" className="ui-stack">
+        <PanelHeader
+          title="Průběh vyučovacího dne"
+          description="Hodiny a přestávky v pořadí, v jakém za sebou následují. Toto zvonění se použije v návrhu rozvrhu."
+        />
         {!readOnly && (
           <div className="flex flex-wrap gap-2">
             {(!slots.length || started) && (
@@ -75,12 +73,12 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                 {started ? "Dokončit vytvoření dne" : "Připravit celý den"}
               </Button>
             )}
-            <Button variant="outline" disabled={started} onClick={add}>
+            <Button variant="secondary" disabled={started} onClick={add}>
               Přidat jednu hodinu
             </Button>
           </div>
         )}
-      </div>
+      </Panel>
       {!slots.length ? (
         <EmptyState title="Zvonění zatím není nastavené">
           Zvolte začátek výuky, počet hodin a délku přestávek. Celý den nejprve uvidíte v náhledu.
@@ -95,59 +93,57 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                 : 0;
             return (
               <li key={String(slot.id)}>
-                {gap > 0 && (
-                  <p className="px-5 py-2 text-sm text-(--color-muted-foreground)">
-                    Přestávka {gap} min
-                  </p>
-                )}
-                <Panel
-                  as="div"
-                  padded={false}
-                  className="flex flex-wrap items-center justify-between gap-3 p-5"
-                >
-                  <div className="flex items-center gap-5">
-                    <span className="flex size-11 items-center justify-center rounded-full bg-(--color-surface-200) font-semibold">
-                      {String(slot.position)}.
-                    </span>
-                    <div>
-                      <p className="font-semibold tabular-nums">
-                        {String(slot.start_time).slice(0, 5)} – {String(slot.end_time).slice(0, 5)}
-                      </p>
-                      <p className="mt-1 text-sm text-(--color-muted-foreground)">
-                        {clockMinutes(String(slot.end_time)) -
-                          clockMinutes(String(slot.start_time))}{" "}
-                        minut výuky
-                      </p>
-                    </div>
-                  </div>
-                  {!readOnly && (
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        onClick={() => setEditor({ row: slot, initial: slot })}
-                      >
-                        Upravit čas
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          confirm({
-                            title: "Odebrat vyučovací hodinu?",
-                            description:
-                              "Hodinu odeberete ze zvonění. Pokud už je použitá v rozvrhu, aplikace změnu nepovolí.",
-                            confirmLabel: "Odebrat",
-                            destructive: true,
-                            onConfirm: async () => {
-                              await removeRow(resource, slot);
-                              await refresh();
-                            },
-                          })
-                        }
-                      >
-                        Odebrat
-                      </Button>
-                    </div>
+                <Panel as="div" className="ui-stack">
+                  {gap > 0 && (
+                    <p className="text-sm text-(--color-muted-foreground)">Přestávka {gap} min</p>
                   )}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-5">
+                      <span className="flex size-11 items-center justify-center rounded-full bg-(--color-surface-200) font-semibold">
+                        {String(slot.position)}.
+                      </span>
+                      <div>
+                        <p className="font-semibold tabular-nums">
+                          {String(slot.start_time).slice(0, 5)} –{" "}
+                          {String(slot.end_time).slice(0, 5)}
+                        </p>
+                        <p className="mt-1 text-sm text-(--color-muted-foreground)">
+                          {clockMinutes(String(slot.end_time)) -
+                            clockMinutes(String(slot.start_time))}{" "}
+                          minut výuky
+                        </p>
+                      </div>
+                    </div>
+                    {!readOnly && (
+                      <div className="flex gap-2">
+                        <Button
+                          variant="secondary"
+                          onClick={() => setEditor({ row: slot, initial: slot })}
+                        >
+                          Upravit čas
+                        </Button>
+                        <Button
+                          tone="danger"
+                          variant="secondary"
+                          onClick={() =>
+                            confirm({
+                              title: "Odebrat vyučovací hodinu?",
+                              description:
+                                "Hodinu odeberete ze zvonění. Pokud už je použitá v rozvrhu, aplikace změnu nepovolí.",
+                              confirmLabel: "Odebrat",
+                              destructive: true,
+                              onConfirm: async () => {
+                                await removeRow(resource, slot);
+                                await refresh();
+                              },
+                            })
+                          }
+                        >
+                          Odebrat
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </Panel>
               </li>
             );
@@ -221,7 +217,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
               />
             </fieldset>
           )}
-          <Panel as="div" padded={false} className="p-4">
+          <Panel as="div">
             <h4 className="font-semibold">Náhled dne</h4>
             <ol className="mt-3 grid gap-2 sm:grid-cols-2">
               {preview.map((row) => (

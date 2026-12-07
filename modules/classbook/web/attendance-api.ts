@@ -49,7 +49,9 @@ export async function getAttendanceView(
             ? "excused"
             : pending.has(record.id)
               ? "pending"
-              : "unresolved";
+              : record.unexcused_at
+                ? "unexcused"
+                : "unresolved";
       return {
         ...record,
         subject_id: lesson?.subject_id ?? null,
@@ -68,7 +70,7 @@ export async function getAttendanceView(
               ? record.late_minutes
               : record.missed_minutes,
         excuse_state: state,
-        can_request_excuse: options.requests && state === "unresolved",
+        can_request_excuse: options.requests && ["unresolved", "unexcused"].includes(state),
       };
     });
 }

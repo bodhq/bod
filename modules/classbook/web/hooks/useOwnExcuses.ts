@@ -52,6 +52,8 @@ export function useOwnExcuses() {
     detail,
     setDetail,
     withdraw,
+    canWithdraw: (request: { status: string; requested_by: string }) =>
+      request.status === "open" && request.requested_by === user?.id,
     requests,
     name,
   };

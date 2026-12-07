@@ -12,7 +12,7 @@ export function GroupRelations({ model }: { model: Model }) {
   const { selected, memberIds, groups, context, accounts } = model;
   if (!selected) return null;
   return (
-    <Panel padded={false} as="div" className="space-y-6 p-5 sm:p-6">
+    <Panel as="div" className="space-y-6">
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <p className="ui-eyebrow">Složení a vazby</p>

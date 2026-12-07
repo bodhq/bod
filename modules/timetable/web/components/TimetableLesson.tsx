@@ -1,4 +1,12 @@
-import { Badge, BadgeGroup, Dialog } from "@bod/core";
+import {
+  Badge,
+  BadgeGroup,
+  DetailList,
+  Dialog,
+  DialogActions,
+  Skeleton,
+  useTranslation,
+} from "@bod/core";
 import { LockKeyhole } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -6,6 +14,7 @@ import { teacherSurname } from "../names";
 
 export function TimetableLesson({
   title,
+  pending = false,
   code,
   group,
   room,
@@ -19,6 +28,7 @@ export function TimetableLesson({
   detail,
 }: {
   title: string;
+  pending?: boolean;
   code?: string;
   group?: string;
   room?: string;
@@ -31,11 +41,27 @@ export function TimetableLesson({
   actions?: ReactNode;
   detail?: ReactNode;
 }) {
+  const { t } = useTranslation("timetable");
   const [detailOpen, setDetailOpen] = useState(false);
   const surname = teacher ? teacherSurname(teacher) : undefined;
-  const content = (
+  const content = pending ? (
+    <>
+      <span className="timetable-lesson-subject">
+        <Skeleton variant="title" />
+        <Skeleton />
+      </span>
+      <span className="timetable-lesson-context">
+        <Skeleton variant="badge" />
+        <Skeleton variant="badge" />
+      </span>
+    </>
+  ) : (
     <>
       <span className="sr-only">{onSelect ? "Vybrat hodinu:" : "Detail hodiny:"}</span>
+      <span className="timetable-lesson-subject">
+        <strong className={code ? "timetable-lesson-code" : undefined}>{code || title}</strong>
+        {code && code !== title && <span className="timetable-lesson-name">{title}</span>}
+      </span>
       <BadgeGroup className="timetable-lesson-context">
         {group && (
           <Badge
@@ -51,31 +77,27 @@ export function TimetableLesson({
             <span className="timetable-context-label">{room}</span>
           </Badge>
         )}
-      </BadgeGroup>
-      <span className="timetable-lesson-subject">
-        <strong className={code ? "timetable-lesson-code" : undefined}>{code || title}</strong>
-        {code && code !== title && <span className="timetable-lesson-name">{title}</span>}
-      </span>
-      <span className="timetable-lesson-footer">
-        {(cancelled || warning || locked) && (
-          <BadgeGroup className="timetable-lesson-status">
-            {cancelled && <Badge>Zrušená výuka</Badge>}
-            {warning && <Badge tone="warning">{warning}</Badge>}
-            {locked && (
-              <Badge variant="plain" icon={<LockKeyhole />}>
-                Zamčeno
-              </Badge>
-            )}
-          </BadgeGroup>
+        {teacher && (
+          <Badge
+            variant="plain"
+            className="timetable-lesson-teacher"
+            title={`Vyučující: ${teacher}`}
+          >
+            <span className="timetable-teacher-name">{surname}</span>
+          </Badge>
         )}
-        <BadgeGroup className="timetable-lesson-teacher">
-          {teacher && (
-            <Badge variant="plain" title={`Vyučující: ${teacher}`}>
-              <span className="timetable-teacher-name">{surname}</span>
-            </Badge>
-          )}
-        </BadgeGroup>
-      </span>
+        {cancelled && <Badge className="timetable-lesson-status">Zrušená výuka</Badge>}
+        {warning && (
+          <Badge className="timetable-lesson-status" tone="warning">
+            {warning}
+          </Badge>
+        )}
+        {locked && (
+          <Badge className="timetable-lesson-status" variant="plain" icon={<LockKeyhole />}>
+            Zamčeno
+          </Badge>
+        )}
+      </BadgeGroup>
     </>
   );
   return (
@@ -85,8 +107,13 @@ export function TimetableLesson({
       data-warning={!!warning || undefined}
       data-cancelled={cancelled || undefined}
     >
-      {onSelect ? (
+      {pending ? (
+        <div className="timetable-lesson-content" aria-hidden="true">
+          {content}
+        </div>
+      ) : onSelect ? (
         <button
+          tabIndex={0}
           type="button"
           className="timetable-lesson-content"
           aria-description={teacher ? `Vyučující: ${teacher}` : undefined}
@@ -97,6 +124,7 @@ export function TimetableLesson({
         </button>
       ) : (
         <button
+          tabIndex={0}
           type="button"
           className="timetable-lesson-content"
           onClick={() => setDetailOpen(true)}
@@ -107,7 +135,7 @@ export function TimetableLesson({
           {content}
         </button>
       )}
-      {!onSelect && (
+      {!pending && !onSelect && (
         <Dialog
           open={detailOpen}
           onClose={() => setDetailOpen(false)}
@@ -117,18 +145,74 @@ export function TimetableLesson({
           cancelLabel="Zavřít"
           showCancel
         >
-          <div className="timetable-detail">
+          <div className="ui-stack">
             {detail ?? (
-              <BadgeGroup>
-                {code && <Badge>{code}</Badge>}
-                {group && <Badge kind="group">{group}</Badge>}
-                {teacher && <Badge kind="person">{teacher}</Badge>}
-                {room && <Badge kind="room">{room}</Badge>}
-                {cancelled && <Badge>Zrušená výuka</Badge>}
-                {warning && <Badge tone="warning">{warning}</Badge>}
-              </BadgeGroup>
+              <>
+                {(cancelled || warning) && (
+                  <BadgeGroup>
+                    {cancelled && <Badge tone="warning">{t("detail.cancelled")}</Badge>}
+                    {warning && <Badge tone="warning">{warning}</Badge>}
+                  </BadgeGroup>
+                )}
+                <DetailList
+                  items={[
+                    ...(code
+                      ? [
+                          {
+                            key: "code",
+                            label: t("detail.code"),
+                            value: <Badge variant="plain">{code}</Badge>,
+                          },
+                        ]
+                      : []),
+                    ...(group
+                      ? [
+                          {
+                            key: "group",
+                            label: t("detail.group"),
+                            value: (
+                              <Badge variant="plain" kind="group">
+                                {group}
+                              </Badge>
+                            ),
+                          },
+                        ]
+                      : []),
+                    ...(teacher
+                      ? [
+                          {
+                            key: "teacher",
+                            label: t("detail.teacher"),
+                            value: (
+                              <Badge variant="plain" kind="person">
+                                {teacher}
+                              </Badge>
+                            ),
+                          },
+                        ]
+                      : []),
+                    ...(room
+                      ? [
+                          {
+                            key: "room",
+                            label: t("detail.room"),
+                            value: (
+                              <Badge variant="plain" kind="room">
+                                {room}
+                              </Badge>
+                            ),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </>
             )}
-            {actions && <div className="timetable-detail-actions">{actions}</div>}
+            {actions && (
+              <DialogActions>
+                <div className="form-actions">{actions}</div>
+              </DialogActions>
+            )}
           </div>
         </Dialog>
       )}

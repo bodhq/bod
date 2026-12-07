@@ -1,7 +1,7 @@
 import type { RoomConnectionsRead, RoomsRead } from "@bod/api-client/types.gen";
 import type { useTransferSetup } from "../hooks/useTransferSetup";
 
-import { Button } from "@bod/core";
+import { Button, DisclosureSummary } from "@bod/core";
 import { useState } from "react";
 
 import { connectionKey, directionCount, displayCost } from "../connections";
@@ -51,7 +51,7 @@ export function TransferReview({
             Rozložení budov a pater zůstává v tomto prohlížeči. Do školy se uloží výsledné
             náročnosti.
           </p>
-          <Button variant="ghost" onClick={setup.exportPlan}>
+          <Button variant="secondary" onClick={setup.exportPlan}>
             Exportovat rozložení
           </Button>
         </div>
@@ -75,7 +75,7 @@ export function TransferReview({
         </p>
         {missing[0] && (
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={frozen}
             onClick={() => onInspect(missing[0]?.room.id ?? "")}
           >
@@ -95,9 +95,9 @@ export function TransferReview({
         </p>
       )}
       <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary className="cursor-pointer text-sm">
+        <DisclosureSummary tabIndex={0} className="cursor-pointer text-sm">
           Konkrétní změny ({setup.operations.length})
-        </summary>
+        </DisclosureSummary>
         {expanded && (
           <ul className="transfer-change-list">
             {setup.operations.slice(currentPage * 100, (currentPage + 1) * 100).map((operation) => {
@@ -121,7 +121,7 @@ export function TransferReview({
         {expanded && pageCount > 1 && (
           <div className="page-actions">
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               disabled={!currentPage}
               onClick={() => setPage(currentPage - 1)}
@@ -132,7 +132,7 @@ export function TransferReview({
               {currentPage + 1} / {pageCount}
             </span>
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               disabled={currentPage + 1 >= pageCount}
               onClick={() => setPage(currentPage + 1)}

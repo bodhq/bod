@@ -5,7 +5,9 @@ import {
   searchText,
   shortId,
   useRecordCatalog,
+  useRecordScope,
   useReferenceNames,
+  useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
 import { useState } from "react";
@@ -14,7 +16,9 @@ import { usePlanningData } from "./usePlanningData";
 import { useTeachingPlanData } from "./useTeachingPlanData";
 
 export function useTeachingLoads({ planId }: { planId: string }) {
+  const { t } = useTranslation("timetable");
   const data = useTeachingPlanData(planId);
+  const scope = useRecordScope();
   const planning = usePlanningData();
   const names = useReferenceNames(["users"]);
   const { getResource } = useRecordCatalog();
@@ -49,15 +53,56 @@ export function useTeachingLoads({ planId }: { planId: string }) {
         ),
     ),
   ).length;
-  const fields = getResource("teaching_assignments")
-    .fields.filter((field) => field.name !== "teaching_plan_id")
-    .map((field) =>
-      field.name === "required_room_type_code"
+  const resource = getResource("teaching_assignments");
+  const teachers = planning
+    .rows("users")
+    .filter(
+      (row) =>
+        Array.isArray(row.roles) &&
+        row.roles.includes("teacher") &&
+        (row.is_active || row.id === editor?.row?.teacher_id),
+    );
+  const teacherOptions = Object.fromEntries(teachers.map((row) => [String(row.id), rowLabel(row)]));
+  const fields = [
+    "group_id",
+    "subject_id",
+    "teacher_id",
+    "consecutive_periods",
+    "required_room_type_code",
+    "preferred_start_position",
+  ].flatMap((name) => {
+    const field = resource.fields.find((item) => item.name === name);
+    if (!field) return [];
+    if (name === "teacher_id")
+      return [
+        {
+          ...field,
+          reference: undefined,
+          options: Object.keys(teacherOptions),
+          optionLabels: teacherOptions,
+        },
+      ];
+    return [
+      name === "required_room_type_code"
         ? { ...field, label: "Typ učebny pro všechny hodiny" }
         : field,
-    );
+    ];
+  });
+  const groupsAvailable = planning
+    .rows("teaching_groups")
+    .some((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
   return {
-    data,
+    data: {
+      ...data,
+      loading: data.loading || planning.loading,
+      error:
+        data.error ?? (planning.errors.length ? new Error(t("setup.recordsError")) : undefined),
+      retry: () => {
+        void data.retry();
+        planning.retry();
+      },
+    },
+    groupsAvailable,
     getResource,
     refresh,
     search,

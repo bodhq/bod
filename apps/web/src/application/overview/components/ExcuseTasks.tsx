@@ -1,70 +1,100 @@
-import { ExcuseRequestRow } from "@bod/classbook";
+import type { ComponentType, ReactNode } from "react";
+
 import {
+  AsyncList,
   Badge,
   BadgeGroup,
   ButtonLink,
   EmptyState,
-  ErrorState,
-  LoadingState,
   Panel,
   PanelHeader,
+  queryContent,
+  RecordRow,
+  Skeleton,
+  useExtension,
+  useTranslation,
 } from "@bod/core";
 
+import { useOverviewApis } from "../api";
 import { useExcuseTasks } from "../hooks/useExcuseTasks";
 
-export function ExcuseTasks() {
-  const { enabled, query, requests } = useExcuseTasks();
-  if (!enabled) return null;
+export function ExcuseTasksPanel({ children }: { children?: ReactNode }) {
+  const { t } = useTranslation("classbook");
+  const LoadingRow =
+    useExtension<ComponentType>("classbook.excuse-placeholder") ?? (() => <RecordRow pending />);
   return (
     <Panel className="ui-stack">
       <PanelHeader
         title="Omluvenky k vyřízení"
-        actions={<ButtonLink href="/app/classbook?view=decide">Všechny omluvenky</ButtonLink>}
+        actions={
+          <div className="page-actions">
+            <ButtonLink href="/app/classbook?view=students">{t("review.title")}</ButtonLink>
+            <ButtonLink href="/app/classbook?view=decide">Všechny omluvenky</ButtonLink>
+          </div>
+        }
       />
-      {query.isPending ? (
-        <LoadingState>Načítám žádosti…</LoadingState>
-      ) : query.isError ? (
-        <ErrorState
-          title="Omluvenky se nepodařilo načíst"
-          error={query.error}
-          onRetry={() => query.refetch()}
-        />
-      ) : (
-        <>
-          <BadgeGroup>
-            <Badge tone={requests.length ? "info" : "neutral"}>
-              Čeká na vyřízení: {requests.length}
-            </Badge>
-          </BadgeGroup>
-          {requests.length ? (
-            <ul className="excuse-request-list dashboard-requests">
-              {requests.slice(0, 3).map((request) => (
-                <ExcuseRequestRow
-                  key={request.id}
-                  request={request}
-                  studentName={request.student_name}
-                  pendingHours={request.pending_count}
-                  period={
-                    request.starts_at && request.ends_at
-                      ? { from: request.starts_at, to: request.ends_at }
-                      : undefined
-                  }
-                  actions={
-                    <ButtonLink
-                      href={`/app/classbook?view=decide&request=${encodeURIComponent(request.id)}`}
-                    >
-                      Vyřídit žádost
-                    </ButtonLink>
-                  }
-                />
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Žádné omluvenky k vyřízení" />
-          )}
-          {requests.length > 3 && <p>Zobrazeny 3 nejstarší žádosti z {requests.length}.</p>}
-        </>
+      {children ?? (
+        <ul className="dashboard-list">
+          <LoadingRow />
+          <LoadingRow />
+          <LoadingRow />
+        </ul>
       )}
     </Panel>
+  );
+}
+
+export function ExcuseTasks() {
+  const {
+    classbook: { ExcuseRequestRow, ExcuseRequestLoading },
+  } = useOverviewApis();
+  const { enabled, query, requests } = useExcuseTasks();
+  if (!enabled) return null;
+  return (
+    <ExcuseTasksPanel>
+      <BadgeGroup>
+        {query.data !== undefined ? (
+          <Badge tone={requests.length ? "warning" : "neutral"}>
+            Čeká na vyřízení: {requests.length}
+          </Badge>
+        ) : (
+          <Skeleton variant="badge" />
+        )}
+      </BadgeGroup>
+      <AsyncList
+        state={queryContent(query, () => requests)}
+        onRetry={() => query.refetch()}
+        label="Omluvenky k vyřízení"
+        className="ui-plain-list"
+        limit={3}
+        empty={<EmptyState title="Žádné omluvenky k vyřízení" />}
+        getKey={(request) => request.id}
+      >
+        {(item) =>
+          item.status === "loading" ? (
+            <ExcuseRequestLoading />
+          ) : (
+            <ExcuseRequestRow
+              request={item.data}
+              studentName={item.data.student_name}
+              pendingHours={item.data.pending_count}
+              period={
+                item.data.starts_at && item.data.ends_at
+                  ? { from: item.data.starts_at, to: item.data.ends_at }
+                  : undefined
+              }
+              actions={
+                <ButtonLink
+                  href={`/app/classbook?view=decide&request=${encodeURIComponent(item.data.id)}`}
+                >
+                  Vyřídit žádost
+                </ButtonLink>
+              }
+            />
+          )
+        }
+      </AsyncList>
+      {requests.length > 3 && <p>Zobrazeny 3 nejstarší žádosti z {requests.length}.</p>}
+    </ExcuseTasksPanel>
   );
 }

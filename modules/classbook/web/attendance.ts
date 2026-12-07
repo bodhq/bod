@@ -1,4 +1,5 @@
 import type { AttendanceRecordsRead } from "@bod/api-client/types.gen";
+import type { FieldDefinition, Row } from "@bod/core";
 
 export interface AttendanceView extends AttendanceRecordsRead {
   subject_id?: string | null;
@@ -7,17 +8,20 @@ export interface AttendanceView extends AttendanceRecordsRead {
   subject_name: string;
   group_name: string;
   absence_minutes: number | null;
-  excuse_state: "not_required" | "unresolved" | "pending" | "excused";
+  excuse_state: "not_required" | "unresolved" | "pending" | "excused" | "unexcused";
   can_request_excuse: boolean;
 }
 
 import { addDays, isSchoolDate, today } from "@bod/core";
 
+import { excuseDecisionStates, excuseRequestStates } from "./excuse-status";
+
 export const excuseStates = {
   not_required: { label: "Bez absence", tone: "neutral" },
   unresolved: { label: "Bez potvrzeného omluvení", tone: "warning" },
-  pending: { label: "Čeká na vyřízení", tone: "info" },
-  excused: { label: "Omluveno", tone: "success" },
+  pending: excuseRequestStates.open,
+  excused: excuseDecisionStates.approved,
+  unexcused: { label: "Neomluvené", tone: "danger" },
 } as const;
 
 export function initialAttendancePeriod() {
@@ -41,4 +45,17 @@ export function attendanceSummary(records: AttendanceView[]) {
     ).length,
     pending: records.filter((record) => record.excuse_state === "pending").length,
   };
+}
+
+export function attendanceRecordValue(field: FieldDefinition, row: Row) {
+  if (field.name !== "is_excused") return undefined;
+  return excuseStates[
+    row.status === "present"
+      ? "not_required"
+      : row.is_excused
+        ? "excused"
+        : row.unexcused_at
+          ? "unexcused"
+          : "unresolved"
+  ];
 }

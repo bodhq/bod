@@ -2,7 +2,7 @@ import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { SchoolPlan } from "../school-plan";
 import type { SchoolAreaTarget } from "./SchoolAreaDialog";
 
-import { Button, searchText } from "@bod/core";
+import { Button, NavigationButton, searchText } from "@bod/core";
 import {
   Building2,
   GripHorizontal,
@@ -112,28 +112,24 @@ export function SchoolCanvas({
     <div className="school-canvas-shell">
       <div className="school-canvas-controls page-actions">
         <span>Schéma školy</span>
-        <Button
-          variant="ghost"
-          size="sm"
+        <NavigationButton
           aria-label="Oddálit plán"
           disabled={zoom <= 0.5}
           onClick={() => setZoom((value) => Math.max(0.5, value - 0.1))}
         >
           −
-        </Button>
+        </NavigationButton>
         <span>{Math.round(zoom * 100)} %</span>
-        <Button
-          variant="ghost"
-          size="sm"
+        <NavigationButton
           aria-label="Přiblížit plán"
           disabled={zoom >= 1.5}
           onClick={() => setZoom((value) => Math.min(1.5, value + 0.1))}
         >
           +
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
+        </NavigationButton>
+        <NavigationButton
+          size="default"
+          aria-label="Celý plán"
           onClick={() => {
             const scale = Math.max(
               0.1,
@@ -152,9 +148,9 @@ export function SchoolCanvas({
           }}
         >
           <Maximize2 size={14} /> Celý plán
-        </Button>
+        </NavigationButton>
         <Button
-          variant="ghost"
+          variant="secondary"
           size="sm"
           disabled={disabled || !plan.buildings.length}
           aria-label="Uspořádat budovy"
@@ -263,7 +259,7 @@ export function SchoolCanvas({
                 <Button
                   key={`${from.id}/${to.id}`}
                   size="sm"
-                  variant="choice"
+                  variant="secondary"
                   className="school-canvas-link"
                   style={{
                     left: (from.x + to.x) / 2 + 140,
@@ -290,9 +286,7 @@ export function SchoolCanvas({
               aria-label={`Budova ${building.name}`}
             >
               <header>
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <NavigationButton
                   className="school-building-handle"
                   disabled={disabled}
                   aria-label={`Přesunout budovu ${building.name}`}
@@ -360,12 +354,12 @@ export function SchoolCanvas({
                   }}
                 >
                   <GripHorizontal size={16} />
-                </Button>
+                </NavigationButton>
                 <Building2 size={18} aria-hidden="true" />
                 <h4>{building.name}</h4>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   disabled={disabled}
                   aria-label={`Upravit budovu ${building.name}`}
                   onClick={() => onEdit({ kind: "building", id: building.id })}
@@ -374,16 +368,17 @@ export function SchoolCanvas({
                 </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   disabled={disabled}
                   aria-label={`Odstranit budovu ${building.name}`}
+                  tone="danger"
                   onClick={() => onRemove(building.id)}
                 >
                   <Trash2 size={14} />
                 </Button>
               </header>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 disabled={disabled}
                 onClick={() => onEdit({ kind: "building", id: building.id })}
@@ -414,7 +409,7 @@ export function SchoolCanvas({
                   >
                     <div className="school-floor-heading">
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         contentClassName="school-floor-title"
                         disabled={disabled}
@@ -431,10 +426,11 @@ export function SchoolCanvas({
                       </span>
                       {building.floors.length > 1 && (
                         <Button
-                          variant="ghost"
+                          variant="secondary"
                           size="sm"
                           disabled={disabled}
                           aria-label={`Odstranit patro ${floor.name} v budově ${building.name}`}
+                          tone="danger"
                           onClick={() => onRemove(building.id, floor.id)}
                         >
                           <Trash2 size={12} />
@@ -476,7 +472,7 @@ export function SchoolCanvas({
                     </div>
                     {!search && floor.roomIds.length > 12 && (
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         onClick={() =>
                           setExpanded((previous) => {
@@ -495,7 +491,7 @@ export function SchoolCanvas({
                     {!floor.roomIds.length && <p>Sem přetáhněte učebny</p>}
                     {selected.length > 0 && (
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         disabled={disabled || !selected.length}
                         onClick={() => onMove(floor.id)}
@@ -507,7 +503,7 @@ export function SchoolCanvas({
                 ))}
               </div>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 className="school-add-floor"
                 disabled={disabled || building.floors.length >= 25}

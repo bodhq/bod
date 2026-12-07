@@ -1,37 +1,26 @@
-import { ModuleLayout, RelatedRecords, ResourceWorkspace } from "@bod/core";
+import { RelatedRecords } from "@bod/core";
 
 import { RoomStudio } from "../components/RoomStudio";
 import { RoomTransfers } from "../components/RoomTransfers";
 import "../rooms.css";
+import { RoomsWorkspace } from "./RoomsWorkspace";
 
 export function RoomsView() {
   return (
-    <ModuleLayout title="Prostory">
-      <ResourceWorkspace
-        module="rooms"
-        labels={{ room_distance_models: "Přesuny" }}
-        aliases={{
-          room_types: "rooms",
-          room_unavailability: "rooms",
-          group_home_rooms: "rooms",
-          room_connections: "room_distance_models",
-          building_floors: "buildings",
-        }}
-        resourceIds={["rooms", "buildings", "room_distance_models"]}
-        renderResource={(resource) => {
-          if (resource.id === "buildings")
-            return (
-              <RelatedRecords
-                resourceId="buildings"
-                sections={[
-                  { id: "building_floors", parentField: "building_id", createLabel: "Nové patro" },
-                ]}
-              />
-            );
-          if (resource.id === "rooms") return <RoomStudio />;
-          if (resource.id === "room_distance_models") return <RoomTransfers />;
-        }}
-      />
-    </ModuleLayout>
+    <RoomsWorkspace
+      renderResource={(resource) => {
+        if (resource.id === "buildings")
+          return (
+            <RelatedRecords
+              resourceId="buildings"
+              sections={[
+                { id: "building_floors", parentField: "building_id", createLabel: "Nové patro" },
+              ]}
+            />
+          );
+        if (resource.id === "rooms") return <RoomStudio />;
+        if (resource.id === "room_distance_models") return <RoomTransfers />;
+      }}
+    />
   );
 }

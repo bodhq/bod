@@ -527,6 +527,7 @@ export const resources: ResourceDefinition[] = [
 ];
 export const workflows: WorkflowDefinition[] = [
   {
+    tone: "warning",
     ...{
       id: "calendar",
       resourceId: "teaching_plans",
@@ -541,6 +542,7 @@ export const workflows: WorkflowDefinition[] = [
     parse: (value) => value,
   },
   {
+    tone: "success",
     ...{
       id: "publish",
       resourceId: "timetable_versions",
@@ -556,6 +558,7 @@ export const workflows: WorkflowDefinition[] = [
     parse: (value) => value,
   },
   {
+    tone: "warning",
     ...{
       id: "close",
       resourceId: "timetable_versions",

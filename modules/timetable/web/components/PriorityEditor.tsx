@@ -1,7 +1,7 @@
 import type { Row } from "@bod/core";
 import type { options } from "../preference-options";
 
-import { Button, ErrorState, Panel, Select } from "@bod/core";
+import { Button, ErrorState, Panel, PanelHeader, Select } from "@bod/core";
 
 import { usePriorityEditor } from "../hooks/usePriorityEditor";
 
@@ -16,11 +16,8 @@ export function PriorityEditor({
 }) {
   const { weight, setWeight, save } = usePriorityEditor({ option, current, version });
   return (
-    <Panel padded={false} as="article" className="flex flex-col gap-4 p-5">
-      <div>
-        <h3 className="text-lg font-semibold">{option.title}</h3>
-        <p className="mt-2 text-sm text-(--color-muted-foreground)">{option.description}</p>
-      </div>
+    <Panel as="article" className="flex flex-col gap-4">
+      <PanelHeader level="h3" title={option.title} description={option.description} />
       <div
         className="visual-priority-meter"
         role="img"
@@ -37,7 +34,7 @@ export function PriorityEditor({
           label="Důležitost"
           value={weight}
           disabled={version.status !== "draft" || save.isPending}
-          onChange={(event) => setWeight(event.target.value)}
+          onValueChange={(value) => setWeight(value)}
         >
           {!["0", "1", "5", "10"].includes(weight) && (
             <option value={weight}>Vlastní váha {weight}</option>

@@ -1,8 +1,17 @@
 import type { Row } from "@bod/core";
 
-import { Button, Checkbox, Dialog, ErrorState, Input, rowLabel, Select } from "@bod/core";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  ErrorState,
+  Input,
+  rowLabel,
+  Select,
+} from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { weekdays } from "../editor";
 import { type PlanningContext, placementAdvice, placementIssues } from "../planning";
@@ -30,6 +39,7 @@ export function PlacementDialog({
   onClose: () => void;
   onSave: (values: Row) => Promise<void>;
 }) {
+  const formId = useId();
   const [assignmentId, setAssignmentId] = useState(String(initial.teaching_assignment_id ?? ""));
   const [roomId, setRoomId] = useState(String(initial.room_id ?? ""));
   const [locked, setLocked] = useState(Boolean(initial.is_locked));
@@ -53,7 +63,8 @@ export function PlacementDialog({
       }}
     >
       <form
-        className="mt-5 space-y-4"
+        id={formId}
+        className="ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();
@@ -64,7 +75,7 @@ export function PlacementDialog({
           required
           value={assignmentId}
           disabled={save.isPending}
-          onChange={(event) => setAssignmentId(event.target.value)}
+          onValueChange={(value) => setAssignmentId(value)}
         >
           <option value="">Vyberte výuku…</option>
           {assignments.map((row) => (
@@ -78,7 +89,7 @@ export function PlacementDialog({
             label="Učebna"
             value={roomId}
             disabled={save.isPending}
-            onChange={(event) => setRoomId(event.target.value)}
+            onValueChange={(value) => setRoomId(value)}
           >
             <option value="">Bez přiřazené učebny</option>
             {context.rooms.map((row) => (
@@ -123,18 +134,21 @@ export function PlacementDialog({
           Zamknout umístění pro další plánování
         </label>
         {save.isError && <ErrorState error={save.error} />}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" disabled={save.isPending} onClick={onClose}>
-            Zrušit
-          </Button>
-          <Button
-            type="submit"
-            disabled={!assignmentId || !!issues.length}
-            isLoading={save.isPending}
-          >
-            Uložit
-          </Button>
-        </div>
+        <DialogActions>
+          <div className="form-actions">
+            <Button variant="secondary" disabled={save.isPending} onClick={onClose}>
+              Zrušit
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              disabled={!assignmentId || !!issues.length}
+              isLoading={save.isPending}
+            >
+              Uložit
+            </Button>
+          </div>
+        </DialogActions>
       </form>
     </Dialog>
   );

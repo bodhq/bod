@@ -47,7 +47,7 @@ export function StudentSelectionTable({
         <Select
           label="Třída"
           value={filters.classId}
-          onChange={(event) => change("classId", event.target.value)}
+          onValueChange={(value) => change("classId", value)}
         >
           <option value="">Všechny třídy</option>
           {classes.map((row) => (
@@ -59,7 +59,7 @@ export function StudentSelectionTable({
         <Select
           label="Zaměření"
           value={filters.specializationId}
-          onChange={(event) => change("specializationId", event.target.value)}
+          onValueChange={(value) => change("specializationId", value)}
         >
           <option value="">Všechna zaměření</option>
           <option value="none">Bez uvedeného zaměření</option>
@@ -72,7 +72,7 @@ export function StudentSelectionTable({
         <Select
           label="Členství ve skupině"
           value={filters.groupId}
-          onChange={(event) => change("groupId", event.target.value)}
+          onValueChange={(value) => change("groupId", value)}
         >
           <option value="">Všechny skupiny</option>
           <option value="none">Bez členství ve skupině</option>
@@ -88,7 +88,7 @@ export function StudentSelectionTable({
           label="Zařazení ve školním roce"
           fieldWidth="standard"
           value={filters.enrollment}
-          onChange={(event) => change("enrollment", event.target.value)}
+          onValueChange={(value) => change("enrollment", value)}
         >
           <option value="enrolled">Zařazení do třídy</option>
           <option value="unassigned">Bez zařazení do třídy</option>
@@ -98,20 +98,18 @@ export function StudentSelectionTable({
           label="Stav účtu"
           fieldWidth="short"
           value={filters.status}
-          onChange={(event) => change("status", event.target.value)}
+          onValueChange={(value) => change("status", value)}
         >
           <option value="active">Aktivní</option>
           <option value="inactive">Neaktivní</option>
           <option value="all">Všechny účty</option>
         </Select>
-        <Button
-          variant="choice"
-          aria-pressed={filters.selectedOnly}
-          onClick={() => change("selectedOnly", !filters.selectedOnly)}
-        >
-          Jen vybrané ({selected.length})
-        </Button>
-        <Button variant="outline" size="sm" onClick={resetFilters}>
+        <Checkbox
+          label={`Jen vybrané (${selected.length})`}
+          checked={filters.selectedOnly}
+          onChange={(event) => change("selectedOnly", event.target.checked)}
+        />
+        <Button variant="secondary" size="sm" onClick={resetFilters}>
           Vymazat filtry
         </Button>
       </div>
@@ -122,11 +120,16 @@ export function StudentSelectionTable({
           {selectedOutside > 0 ? ` (${selectedOutside} mimo filtr)` : ""}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" disabled={!available.length} onClick={selectFiltered}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!available.length}
+            onClick={selectFiltered}
+          >
             Vybrat filtrované
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={!some}
             onClick={() => onChange(selected.filter((id) => !available.includes(id)))}
@@ -134,7 +137,7 @@ export function StudentSelectionTable({
             Odebrat filtrované
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={!selected.length}
             onClick={() => onChange([])}
@@ -172,6 +175,7 @@ export function StudentSelectionTable({
                 }
               >
                 <button
+                  tabIndex={0}
                   type="button"
                   className="min-h-11 font-semibold"
                   onClick={() => sortBy("name")}
@@ -190,6 +194,7 @@ export function StudentSelectionTable({
                 }
               >
                 <button
+                  tabIndex={0}
                   type="button"
                   className="min-h-11 font-semibold"
                   onClick={() => sortBy("classIds")}
@@ -208,6 +213,7 @@ export function StudentSelectionTable({
                 }
               >
                 <button
+                  tabIndex={0}
                   type="button"
                   className="min-h-11 font-semibold"
                   onClick={() => sortBy("specializationIds")}

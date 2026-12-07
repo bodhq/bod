@@ -3,7 +3,9 @@ import type { usePlanningGroups } from "../hooks/usePlanningGroups";
 import {
   addDays,
   Button,
+  DateRangePicker,
   Dialog,
+  DisclosureSummary,
   ErrorState,
   FormActions,
   Input,
@@ -87,9 +89,9 @@ export function ManualGroupDialog({ model }: { model: Model }) {
       description="Výběr zůstává zachovaný při změně filtru. Můžete spojit žáky z více tříd i existujících skupin."
       className="max-w-6xl"
     >
-      <div className="mt-5 space-y-4">
+      <div className="ui-stack">
         <StepProgress steps={["Vybrat žáky", "Zkontrolovat skupinu"]} current={review ? 1 : 0} />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="Název skupiny"
             placeholder="Např. TV dívky, 3. ročník"
@@ -97,19 +99,14 @@ export function ManualGroupDialog({ model }: { model: Model }) {
             disabled={!!created || save.isPending}
             onChange={(event) => setName(event.target.value)}
           />
-          <Input
-            label="Členství od"
-            type="date"
-            value={from}
+          <DateRangePicker
+            allowOpenEnd
+            value={{ from, to: to ? addDays(to, -1) : "" }}
             disabled={!!created || save.isPending}
-            onChange={(event) => setFrom(event.target.value)}
-          />
-          <Input
-            label="Poslední den členství"
-            type="date"
-            value={to ? addDays(to, -1) : ""}
-            disabled={!!created || save.isPending}
-            onChange={(event) => setTo(event.target.value ? addDays(event.target.value, 1) : "")}
+            onChange={({ from, to }) => {
+              setFrom(from);
+              setTo(to ? addDays(to, 1) : "");
+            }}
           />
         </div>
         {!review ? (
@@ -122,16 +119,16 @@ export function ManualGroupDialog({ model }: { model: Model }) {
               selected={chosen}
               onChange={setChosen}
             />
-            <Panel as="details" padded={false} className="p-3">
-              <summary className="cursor-pointer text-sm font-medium">
+            <Panel as="details">
+              <DisclosureSummary tabIndex={0} className="cursor-pointer text-sm font-medium">
                 Přidat členy existující skupiny
-              </summary>
+              </DisclosureSummary>
               <div className="mt-3 flex flex-wrap items-end gap-2">
                 <Select
                   label="Zdrojová skupina"
                   fieldWidth="standard"
                   value={sourceGroup}
-                  onChange={(event) => setSourceGroup(event.target.value)}
+                  onValueChange={(value) => setSourceGroup(value)}
                 >
                   <option value="">Vyberte skupinu…</option>
                   {groups.map((row) => (
@@ -141,7 +138,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
                   ))}
                 </Select>
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   disabled={!sourceGroup}
                   onClick={() =>
                     setChosen((previous) => [
@@ -173,7 +170,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
                 </p>
               ))}
             </div>
-            <Panel padded={false} className="p-4" aria-label="Překryvy nové skupiny">
+            <Panel aria-label="Překryvy nové skupiny">
               <h3 className="text-sm font-semibold">
                 Se kterými skupinami nemůže probíhat současně?
               </h3>

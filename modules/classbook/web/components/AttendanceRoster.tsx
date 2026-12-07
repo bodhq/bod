@@ -1,6 +1,15 @@
 import type { LessonStudent, MarkAttendance } from "@bod/api-client/types.gen";
 
-import { Badge, BadgeGroup, Button, Checkbox, ChoiceGroup, Input, valueLabels } from "@bod/core";
+import {
+  Badge,
+  BadgeGroup,
+  Button,
+  Checkbox,
+  ChoiceGroup,
+  Input,
+  useTranslation,
+  valueLabels,
+} from "@bod/core";
 import { Check, Clock3, Ellipsis, LogOut, X } from "lucide-react";
 import { Fragment, useState } from "react";
 
@@ -26,6 +35,7 @@ export function AttendanceRoster({
   readOnly?: boolean;
   maxMinutes: number;
 }) {
+  const { t } = useTranslation("classbook");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const byId = new Map(records.map((record) => [record.student_id, record]));
   const recordedIds = new Set(
@@ -72,7 +82,11 @@ export function AttendanceRoster({
           {participants.map((person, index) => {
             const value = byId.get(person.student_id);
             if (!value) return null;
-            const locked = disabled || readOnly || !!person.attendance?.is_excused;
+            const locked =
+              disabled ||
+              readOnly ||
+              !!person.attendance?.is_excused ||
+              !!person.attendance?.unexcused_at;
             const showDetails = expanded[person.student_id] ?? false;
             const minutes =
               value.status === "late"
@@ -117,8 +131,14 @@ export function AttendanceRoster({
                   <th scope="row" className="attendance-name">
                     {person.name}
                     {!readOnly &&
-                      (person.attendance?.is_excused ? (
-                        <span className="attendance-excused">Omluveno</span>
+                      (person.attendance?.is_excused || person.attendance?.unexcused_at ? (
+                        <span className="attendance-excused">
+                          {t(
+                            person.attendance.is_excused
+                              ? "attendance.excused"
+                              : "attendance.unexcused",
+                          )}
+                        </span>
                       ) : (
                         minutes && (
                           <span className="attendance-mobile-status">
@@ -142,7 +162,12 @@ export function AttendanceRoster({
                         >
                           {person.attendance ? valueLabels[value.status] : "Nezapsáno"}
                         </Badge>
-                        {person.attendance?.is_excused && <Badge tone="success">Omluveno</Badge>}
+                        {person.attendance?.is_excused && (
+                          <Badge tone="success">{t("attendance.excused")}</Badge>
+                        )}
+                        {person.attendance?.unexcused_at && (
+                          <Badge tone="danger">{t("attendance.unexcused")}</Badge>
+                        )}
                         {person.attendance && value.status !== "present" && (
                           <Badge kind="time">
                             {(value.status === "late"
@@ -200,7 +225,7 @@ export function AttendanceRoster({
                   </td>
                   <td className="attendance-note-toggle">
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       size="icon"
                       aria-label={`Podrobnosti: ${person.name}`}
                       aria-expanded={showDetails}

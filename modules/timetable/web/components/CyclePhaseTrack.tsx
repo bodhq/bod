@@ -22,11 +22,9 @@ export function CyclePhaseTrack({ model }: { model: Model }) {
             label="Podoba rozvrhu"
             value={phase.weekId}
             disabled={locked || save.isPending}
-            onChange={(event) =>
+            onValueChange={(value) =>
               change(
-                phases.map((item) =>
-                  item.key === phase.key ? { ...item, weekId: event.target.value } : item,
-                ),
+                phases.map((item) => (item.key === phase.key ? { ...item, weekId: value } : item)),
               )
             }
           >
@@ -55,7 +53,7 @@ export function CyclePhaseTrack({ model }: { model: Model }) {
           {!locked && (
             <div className="mt-3 flex flex-wrap gap-1">
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 aria-label={`Posunout krok ${index + 1} doleva`}
                 disabled={index === 0 || save.isPending}
@@ -68,7 +66,7 @@ export function CyclePhaseTrack({ model }: { model: Model }) {
                 ←
               </Button>
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 disabled={save.isPending}
                 onClick={() => change(phases.filter((item) => item.key !== phase.key))}

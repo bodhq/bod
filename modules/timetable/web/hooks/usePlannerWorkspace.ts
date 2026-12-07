@@ -24,9 +24,8 @@ export function usePlannerWorkspace({
     "step",
     Object.entries(sections).find(([, section]) =>
       section.ids.includes(params.get("evidence") ?? ""),
-    )?.[0] ?? defaultPlannerStep,
+    )?.[0] ?? "",
   );
-  const step = Object.hasOwn(sections, requestedStep) ? requestedStep : defaultPlannerStep;
   const refresh = useWorkspaceRefresh();
   const confirm = useConfirm();
   const [cycleDirty, setCycleDirty] = useState(false);
@@ -43,6 +42,7 @@ export function usePlannerWorkspace({
       title: "Zahodit rozepsané opakování?",
       description: "Změny cyklu ještě nejsou uložené.",
       confirmLabel: "Zahodit změny",
+      destructive: true,
       onConfirm: action,
     });
   };
@@ -51,14 +51,19 @@ export function usePlannerWorkspace({
   const [versionId, setVersionId] = useQueryValue("version");
   const [tab, setTab] = useQueryValue("tab");
   const plans = useQuery(recordQueries.all(getResource("teaching_plans")));
-  const versions = useQuery({
-    ...recordQueries.all(getResource("timetable_versions")),
-    enabled: ["versions", "preferences", "review"].includes(step),
-  });
   const availablePlans = (plans.data ?? []).filter(
     (row) =>
       !scope?.defaults.school_year_id || row.school_year_id === scope.defaults.school_year_id,
   );
+  const step = Object.hasOwn(sections, requestedStep)
+    ? requestedStep
+    : availablePlans.length
+      ? "versions"
+      : defaultPlannerStep;
+  const versions = useQuery({
+    ...recordQueries.all(getResource("timetable_versions")),
+    enabled: ["versions", "preferences", "review"].includes(step),
+  });
   const plan = availablePlans.find((row) => row.id === planId) ?? availablePlans[0];
   const activePlanId = String(plan?.id ?? "");
   const availableVersions = (versions.data ?? []).filter(

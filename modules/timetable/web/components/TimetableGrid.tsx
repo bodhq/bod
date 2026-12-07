@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 
 import {
   Badge,
-  BadgeGroup,
   ChoiceGroup,
-  ModuleToolbar,
   Panel,
   PanelHeader,
+  PanelToolbar,
+  Skeleton,
   useSchoolClock,
+  useTranslation,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -30,6 +31,7 @@ export interface TimetablePeriod {
 /** Shared axes, empty cells and narrow-screen presentation for every timetable role. */
 export function TimetableGrid({
   label,
+  pending = false,
   days,
   periods,
   renderCell,
@@ -38,6 +40,7 @@ export function TimetableGrid({
   onDayChange,
 }: {
   label: string;
+  pending?: boolean;
   days: TimetableDay[];
   periods: TimetablePeriod[];
   renderCell: (day: TimetableDay, period: TimetablePeriod) => ReactNode;
@@ -45,6 +48,7 @@ export function TimetableGrid({
   selectedDay?: string;
   onDayChange?: (day: string) => void;
 }) {
+  const { t } = useTranslation();
   const [view, setView] = useState("week");
   const { containerRef, fitsWeek } = useTimetableLayout(periods.length);
   const clock = useSchoolClock();
@@ -72,39 +76,53 @@ export function TimetableGrid({
   const cell = (day: TimetableDay, period: TimetablePeriod) =>
     renderCell(day, period) ?? <span className="timetable-empty">Volno</span>;
   return (
-    <div className="timetable-container" ref={containerRef}>
+    <div className="timetable-container" ref={containerRef} aria-busy={pending}>
+      {pending && (
+        <span className="sr-only" role="status">
+          {t("common.loading")}
+        </span>
+      )}
       <Panel padded={false} className="timetable-board" data-view={fitsWeek ? view : "day"}>
-        <ModuleToolbar>
-          <fieldset className="timetable-toolbar" aria-label={`${label}: zobrazení a filtry`}>
-            {toolbar}
-            {fitsWeek && (
-              <ChoiceGroup
-                label="Rozsah zobrazení"
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: "week", label: "Týden" },
-                  { value: "day", label: "Den" },
-                ]}
-              />
-            )}
-            {clock && (
-              <div className="timetable-clock">
-                <time
-                  dateTime={`${clock.day}T${clock.time}`}
-                  title="Aktuální čas ve škole (Europe/Prague)"
-                >
-                  {clock.time}
-                </time>
-                {currentPeriod && <Badge>{currentPeriod.position}. hodina</Badge>}
-                {showingToday &&
-                  !currentPeriod &&
-                  periods.some((period) => period.end <= clock.time) &&
-                  periods.some((period) => period.start > clock.time) && <Badge>Přestávka</Badge>}
-              </div>
-            )}
-          </fieldset>
-        </ModuleToolbar>
+        <PanelToolbar>
+          <div className="ui-stack w-full">
+            <PanelHeader title={label} />
+            <fieldset className="timetable-toolbar" aria-label={`${label}: zobrazení a filtry`}>
+              {toolbar}
+              {fitsWeek && (
+                <ChoiceGroup
+                  label="Rozsah zobrazení"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "week", label: "Týden" },
+                    { value: "day", label: "Den" },
+                  ]}
+                />
+              )}
+              {clock &&
+                showingToday &&
+                (currentPeriod ||
+                  (periods.some((period) => period.end <= clock.time) &&
+                    periods.some((period) => period.start > clock.time))) && (
+                  <div className="timetable-clock">
+                    <time
+                      dateTime={`${clock.day}T${clock.time}`}
+                      title="Aktuální čas ve škole (Europe/Prague)"
+                    >
+                      {clock.time}
+                    </time>
+                    {currentPeriod && <Badge>{currentPeriod.position}. hodina</Badge>}
+                    {showingToday &&
+                      !currentPeriod &&
+                      periods.some((period) => period.end <= clock.time) &&
+                      periods.some((period) => period.start > clock.time) && (
+                        <Badge>Přestávka</Badge>
+                      )}
+                  </div>
+                )}
+            </fieldset>
+          </div>
+        </PanelToolbar>
         <section className="timetable-desktop" aria-label={label}>
           <table className="timetable-grid">
             <colgroup>
@@ -123,10 +141,8 @@ export function TimetableGrid({
                     scope="col"
                     data-current-period={currentPeriod?.id === period.id || undefined}
                   >
-                    <strong>{period.position}.</strong>
-                    <span>
-                      {period.start}–{period.end}
-                    </span>
+                    <strong>{pending ? <Skeleton /> : `${period.position}.`}</strong>
+                    <span>{pending ? <Skeleton /> : `${period.start}–${period.end}`}</span>
                   </th>
                 ))}
               </tr>
@@ -170,57 +186,50 @@ export function TimetableGrid({
               options={days.map((day) => ({
                 value: day.id,
                 label: `${day.label.slice(0, 2)}${day.detail ? ` ${day.detail}` : ""}`,
+                content: (
+                  <span className="timetable-day-option">
+                    <span>{day.label.slice(0, 2)}</span>
+                    {day.detail && <span>{day.detail}</span>}
+                  </span>
+                ),
               }))}
             />
           </nav>
           {active && (
-            <>
-              <div className="timetable-agenda-heading">
-                <PanelHeader
-                  title={active.label}
-                  actions={
-                    <BadgeGroup>
-                      {active.detail && <Badge>{active.detail}</Badge>}
-                      {isToday(active) && <Badge>Dnes</Badge>}
-                    </BadgeGroup>
-                  }
-                />
-              </div>
-              <ol className="timetable-agenda" aria-label={`${label}: ${active.label}`}>
-                {periods.map((period) => {
-                  const content = renderCell(active, period);
-                  const current = isToday(active) && currentPeriod?.id === period.id;
-                  return (
-                    <li
-                      key={period.id}
-                      data-empty={content == null || undefined}
-                      data-current-cell={current || undefined}
-                    >
-                      <div className="timetable-agenda-time">
-                        <strong>{period.position}. hodina</strong>
-                        <span className="timetable-agenda-time-range">
-                          <time>{period.start}</time>
-                          <span aria-hidden="true">–</span>
-                          <time>{period.end}</time>
-                        </span>
-                        {current && <Badge>Teď</Badge>}
-                      </div>
-                      <div className="timetable-agenda-cell">
-                        {content ?? <span className="timetable-empty">Volná hodina</span>}
-                        {current && (
-                          <progress
-                            className="timetable-agenda-progress"
-                            value={progress}
-                            max={1}
-                            aria-label="Průběh aktuální hodiny"
-                          />
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </>
+            <ol className="timetable-agenda" aria-label={`${label}: ${active.label}`}>
+              {periods.map((period) => {
+                const content = renderCell(active, period);
+                const current = isToday(active) && currentPeriod?.id === period.id;
+                return (
+                  <li
+                    key={period.id}
+                    data-empty={content == null || undefined}
+                    data-current-cell={current || undefined}
+                  >
+                    <div className="timetable-agenda-time">
+                      <strong>{pending ? <Skeleton /> : `${period.position}. hodina`}</strong>
+                      <span className="timetable-agenda-time-range">
+                        <time>{period.start}</time>
+                        <span aria-hidden="true">–</span>
+                        <time>{period.end}</time>
+                      </span>
+                      {current && <Badge>Teď</Badge>}
+                    </div>
+                    <div className="timetable-agenda-cell">
+                      {content ?? <span className="timetable-empty">Volná hodina</span>}
+                      {current && (
+                        <progress
+                          className="timetable-agenda-progress"
+                          value={progress}
+                          max={1}
+                          aria-label="Průběh aktuální hodiny"
+                        />
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
           )}
         </div>
       </Panel>
