@@ -63,6 +63,7 @@ export function ReferenceField({
         value={value}
         onValueChange={(value) => onChange(value)}
         required={field.required}
+        aria-invalid={field.required && !value ? true : undefined}
         disabled={disabled}
       >
         <option value="">{field.required ? "Vyberte…" : "Nevybráno"}</option>

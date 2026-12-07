@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { render } from "../render";
+import { chooseOption, render } from "../render";
 
 vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -109,9 +109,9 @@ it("combines account status and role across API pages", async () => {
   await screen.findByText("Anna Nováková");
   expect(filters.some((query) => query.includes("active=false"))).toBe(true);
   expect(screen.getByText("Neaktivní", { selector: ".ui-badge-label" })).toBeVisible();
-  fireEvent.change(screen.getByLabelText("Role účtu"), { target: { value: "teacher" } });
+  await chooseOption(screen.getByLabelText("Role účtu"), "Učitel");
   await screen.findByText("Žádný účet neodpovídá filtrům");
-  fireEvent.change(screen.getByLabelText("Role účtu"), { target: { value: "student" } });
+  await chooseOption(screen.getByLabelText("Role účtu"), "Žák");
   await screen.findByText("Anna Nováková");
   expect(screen.getByText("Nalezené účty: 1")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Zrušit filtry" }));
@@ -143,5 +143,7 @@ it("requires confirmation before replacing a password and labels the issued pass
   expect(resets).toBe(0);
   fireEvent.click(screen.getByRole("button", { name: "Vytvořit dočasné heslo" }));
   await waitFor(() => expect(resets).toBe(1));
-  await screen.findByText("Dočasné heslo pro anna.novakova (zobrazí se pouze nyní)");
+  const issued = await screen.findByRole("region", { name: "Nové přihlašovací údaje" });
+  expect(issued).toHaveTextContent("anna.novakova");
+  expect(issued).toHaveTextContent("new-password");
 });

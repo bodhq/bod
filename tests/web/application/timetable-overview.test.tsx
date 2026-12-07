@@ -2,20 +2,24 @@ import type { VersionOverview } from "@bod/api-client/types.gen";
 import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
 
+import { OverviewApiProvider } from "@application/overview/api";
 import { TeacherDay } from "@application/overview/components/TeacherDay";
 import { apiClient } from "@core/api/client";
 import { useAuthStore } from "@core/auth/store";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { schoolInstant, today } from "@core/time/school";
 import { ModuleLayout } from "@core/ui/layout/Page";
+import * as classbook from "@modules/classbook/public";
+import * as school from "@modules/school/public";
 import { TimetableEditor } from "@modules/timetable/components/TimetableEditor";
 import { useTeachingPlanData } from "@modules/timetable/hooks/useTeachingPlanData";
+import * as timetable from "@modules/timetable/public";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { resources, workflows } from "../fixtures/catalog";
-import { render } from "../render";
+import { chooseOption, render } from "../render";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/hooks/useQueryValue", async () => {
@@ -158,7 +162,12 @@ it("names today's subjects and groups for a teacher without school or account ma
       throw new Error(`Unexpected directory request: ${path}`);
     }),
   );
-  render(<TeacherDay />, { wrapper });
+  render(
+    <OverviewApiProvider value={{ school, timetable, classbook }}>
+      <TeacherDay />
+    </OverviewApiProvider>,
+    { wrapper },
+  );
   expect(await screen.findByText("Matematika")).toBeVisible();
   expect(screen.getByText("1.A")).toBeVisible();
   expect(screen.queryByText("Výuka podle rozvrhu")).not.toBeInTheDocument();
@@ -181,13 +190,9 @@ it("loads one variant with named teachers and authoritative workload counts usin
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
   expect(await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" })).toBeVisible();
-  expect(
-    within(screen.getByRole("combobox", { name: "Zobrazit učitele" })).getByRole("option", {
-      name: "Jan Novák",
-    }),
-  ).toBeVisible();
+  await chooseOption(screen.getByRole("combobox", { name: "Zobrazit učitele" }), "Jan Novák");
   expect(screen.getByText("3 / 2")).toBeVisible();
-  expect(screen.getByText(/zbývá podle úvazků, 1 navíc/)).toBeVisible();
+  expect(screen.getByText("1 hodin navíc")).toBeVisible();
   await waitFor(() => expect(paths).toHaveLength(3));
   expect(paths).toContain(`/api/v1/timetable/timetable-versions/${version.id}/overview`);
 });

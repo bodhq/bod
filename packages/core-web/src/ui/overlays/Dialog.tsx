@@ -55,7 +55,8 @@ export function Dialog({
     animationRef.current?.cancel();
     const reduced =
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      document.documentElement.dataset.reduceMotion === "true";
+      document.documentElement.dataset.reduceMotion === "true" ||
+      typeof dialog.animate !== "function";
     const close = () => {
       dialog.close();
       setPresent(false);

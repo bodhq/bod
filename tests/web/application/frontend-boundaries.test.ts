@@ -55,7 +55,9 @@ it("keeps generic UI independent of auth, networking, preferences and applicatio
           !target.startsWith(ui) &&
           target !== path.join(coreRoot, "utils") &&
           // cisty prekladovy runtime patri do ui; preference a ucet resi LanguageProvider
-          target !== path.join(coreRoot, "i18n/runtime"),
+          target !== path.join(coreRoot, "i18n/runtime") &&
+          // ciste casove funkce neznaji relaci, sit ani skolni evidenci
+          target !== path.join(coreRoot, "time/school"),
       )
       .map((target) => `${path.relative(source, file)} → ${path.relative(source, target)}`),
   );

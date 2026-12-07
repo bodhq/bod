@@ -19,7 +19,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { resources, workflows } from "../../fixtures/catalog";
-import { render } from "../../render";
+import { chooseOption, chooseRange, render } from "../../render";
 
 vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
@@ -271,7 +271,7 @@ it("preserves the selected absence and reason after failure and changing the per
   await screen.findByText("Omluvenku se nepodařilo odeslat");
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).toBeChecked();
-  fireEvent.change(screen.getByLabelText("Absence od"), { target: { value: "2026-11-17" } });
+  await chooseRange(screen.getByLabelText("Období absence"), "2026-11-17", "2026-11-17");
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   failure = null;
   await waitFor(() =>
@@ -304,8 +304,8 @@ it("confirms discarding a draft before switching children and never carries the 
   rows.push(record("adam-absence", { student_id: "adam", subject_name: "Fyzika" }));
   render(<OwnAttendance />, { wrapper });
   await openRequest();
-  fireEvent.change(screen.getByRole("combobox", { name: "Dítě" }), { target: { value: "adam" } });
-  expect(screen.getByRole("combobox", { name: "Dítě" })).toHaveValue("anna");
+  await chooseOption(screen.getByRole("combobox", { name: "Dítě" }), "Adam Bartoš");
+  expect(screen.getByRole("combobox", { name: "Dítě" })).toHaveTextContent("Anna Nováková");
   const confirmation = screen.getByRole("dialog", { name: "Zahodit rozepsanou omluvenku?" });
   fireEvent.click(within(confirmation).getByRole("button", { name: "Zahodit změny" }));
   fireEvent.click(await screen.findByText("Zobrazit nebo upravit hodiny"));
@@ -315,18 +315,18 @@ it("confirms discarding a draft before switching children and never carries the 
   expect(screen.getByRole("button", { name: "Odeslat omluvenku" })).toBeDisabled();
 });
 
-it("uses inclusive date controls and avoids fetching an invalid period", async () => {
+it("uses inclusive dates and keeps unconfirmed calendar changes out of requests", async () => {
   render(<OwnAttendance />, { wrapper });
   await screen.findByText("Počet hodin: 1");
-  fireEvent.change(screen.getByLabelText("Absence od"), { target: { value: "2026-11-17" } });
-  fireEvent.change(screen.getByLabelText("Absence do"), { target: { value: "2026-11-17" } });
+  await chooseRange(screen.getByLabelText("Období absence"), "2026-11-17", "2026-11-17");
   await waitFor(() =>
     expect(attendanceCalls.at(-1)?.searchParams.get("date_to")).toBe("2026-11-18"),
   );
   expect(attendanceCalls.at(-1)?.searchParams.get("date_from")).toBe("2026-11-17");
   const count = attendanceCalls.length;
-  fireEvent.change(screen.getByLabelText("Absence do"), { target: { value: "2026-11-16" } });
-  expect(screen.getByRole("alert")).toHaveTextContent("Začátek období");
+  fireEvent.click(screen.getByLabelText("Období absence"));
+  expect(attendanceCalls).toHaveLength(count);
+  fireEvent.click(screen.getByRole("button", { name: "Zavřít kalendář", exact: true }));
   expect(attendanceCalls).toHaveLength(count);
 });
 

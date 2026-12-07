@@ -75,8 +75,15 @@ it("replaces breadcrumbs across repeated workspace changes even when two levels 
       const header = nav.closest("header");
       expect(header).toContainElement(screen.getByRole("heading", { name: "Stránka" }));
       expect(header).toHaveTextContent("Popis stránky");
-      expect(header).toContainElement(screen.getByRole("button", { name: "Otevřít navigaci" }));
-      expect(header).toContainElement(screen.getByRole("button", { name: "Přepnout motiv" }));
+      const mobileHeader = screen
+        .getByRole("button", { name: "Otevřít navigaci" })
+        .closest("header");
+      expect(mobileHeader).toContainElement(
+        screen.getByRole("button", { name: "Otevřít navigaci" }),
+      );
+      expect(
+        within(mobileHeader as HTMLElement).getByRole("link", { name: "Můj účet", exact: true }),
+      ).toBeVisible();
       expect(document.querySelector(".app-topbar")).toBeNull();
       expect(within(nav).queryAllByRole("link")).toHaveLength(
         expected.slice(0, -1).filter((item) => item.href).length,

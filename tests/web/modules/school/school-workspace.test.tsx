@@ -16,7 +16,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getResource, resources, workflows } from "../../fixtures/catalog";
-import { render } from "../../render";
+import { chooseDate, render } from "../../render";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
@@ -271,11 +271,9 @@ describe("school-year validity instead of repeated date entry", () => {
       { wrapper },
     );
     fireEvent.click(screen.getByRole("checkbox", { name: "Celý školní rok 2026/2027" }));
-    expect(screen.getByLabelText("Poslední den platnosti")).toHaveValue("2027-06-30");
-    fireEvent.change(screen.getByLabelText("Platí od"), { target: { value: "2026-10-01" } });
-    fireEvent.change(screen.getByLabelText("Poslední den platnosti"), {
-      target: { value: "2026-12-31" },
-    });
+    expect(screen.getByLabelText("Poslední den platnosti")).toHaveTextContent("30. 6. 2027");
+    await chooseDate(screen.getByLabelText("Platí od"), "2026-10-01");
+    await chooseDate(screen.getByLabelText("Poslední den platnosti"), "2026-12-31");
     fireEvent.click(screen.getByRole("button", { name: "Uložit" }));
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith({ valid_from: "2026-10-01", valid_to: "2027-01-01" }),
@@ -296,7 +294,7 @@ describe("school-year validity instead of repeated date entry", () => {
       { wrapper },
     );
     expect(screen.queryByRole("checkbox", { name: /Celý školní rok/ })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Poslední den platnosti")).toHaveValue("2026-06-30");
+    expect(screen.getByLabelText("Poslední den platnosti")).toHaveTextContent("30. 6. 2026");
     fireEvent.click(screen.getByRole("button", { name: "Uložit" }));
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith({ valid_from: "2025-09-01", valid_to: "2026-07-01" }),

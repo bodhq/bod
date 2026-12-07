@@ -21,7 +21,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { getResource, resources, workflows } from "../../fixtures/catalog";
-import { render } from "../../render";
+import { chooseOption, render } from "../../render";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
@@ -116,7 +116,7 @@ it("loads a parent's linked child and selects children by name", async () => {
   render(<OwnAttendance />, { wrapper });
   const picker = await screen.findByRole("combobox", { name: "Dítě" });
   await waitFor(() => expect(students).toContain("anna"));
-  fireEvent.change(picker, { target: { value: "jan" } });
+  await chooseOption(picker, "Jan Novák");
   await waitFor(() => expect(students).toContain("jan"));
   expect(screen.queryByLabelText(/Identifikátor/)).toBeNull();
 });

@@ -160,14 +160,20 @@ it("renders actual audit differences and paginates without account-directory per
   render(<Audit />, { wrapper });
   await screen.findAllByText("Upraveno, Zápisy třídnice");
   fireEvent.click(screen.getAllByText("Zobrazit změnu")[0]);
-  expect(screen.getAllByText("Před: Původní téma")[0]).toBeVisible();
-  expect(screen.getAllByText("Po: Nové téma")[0]).toBeVisible();
+  expect(screen.getAllByText("Původní téma")[0]).toBeVisible();
+  expect(screen.getAllByText("Nové téma")[0]).toBeVisible();
   expect(screen.queryByText(/hidden-before|hidden-after/)).toBeNull();
   const nav = screen.getByRole("navigation", { name: "Stránkování historie" });
   fireEvent.click(within(nav).getByRole("button", { name: "Další" }));
-  await waitFor(() => expect(screen.getAllByText("Zobrazit změnu")).toHaveLength(1));
-  fireEvent.click(screen.getByText("Zobrazit změnu"));
-  expect(screen.getByText("Po: Starší téma")).toBeVisible();
+  await waitFor(() =>
+    expect(
+      screen.getAllByText("Zobrazit změnu", { selector: ".ui-disclosure-label" }),
+    ).toHaveLength(1),
+  );
+  fireEvent.click(screen.getByText("Zobrazit změnu", { selector: ".ui-disclosure-label" }));
+  expect(
+    within(screen.getByRole("table", { name: "Zobrazit změnu" })).getByText("Starší téma"),
+  ).toBeVisible();
   expect(paths.every((path) => path.endsWith("/audit"))).toBe(true);
 });
 
@@ -187,7 +193,8 @@ it("looks up the audit actor only when account management is authorized", async 
   );
   render(<Audit />, { wrapper });
   fireEvent.click(screen.getByRole("button", { name: "Historie" }));
-  expect(await screen.findByText(/Jan Novák, Učitel/)).toBeVisible();
+  expect(await screen.findByText("Jan Novák")).toBeVisible();
+  expect(screen.getByText("Učitel", { selector: ".ui-badge-label" })).toBeVisible();
   expect(names).toHaveLength(1);
 });
 

@@ -4,19 +4,19 @@ test.use({ colorScheme: "light" });
 
 test("shared form styles survive stylesheet ordering and theme changes", async ({ page }) => {
   await page.goto("/login");
-  const mark = page.getByRole("img", { name: "bod logo" }).locator("use");
+  const mark = page.getByRole("img", { name: "bod logo" }).locator("image.ui-logo-light");
   await expect
     .poll(() => mark.evaluate((el) => (el instanceof SVGGraphicsElement ? el.getBBox().width : 0)))
     .toBeGreaterThan(250);
   const username = page.getByRole("textbox", { name: "Uživatelské jméno" });
   await expect(username).toHaveCSS("padding-top", "8px");
-  await expect(username).toHaveCSS("border-top-width", "0px");
+  await expect(username).toHaveCSS("border-top-width", "1px");
   await username.focus();
   await expect(username).toHaveCSS("outline-width", "2px");
   await expect(username).toHaveCSS("outline-style", "solid");
   await expect(username).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
   const button = page.getByRole("button", { name: "Přihlásit se" });
-  await expect(button.locator(".button-content")).toHaveCSS("padding-top", "8px");
+  await expect(button).toHaveCSS("padding-top", "8px");
   expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.getByRole("button", { name: "Přepnout motiv" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -27,7 +27,7 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
       probe.style.backgroundColor = `var(${token})`;
       return getComputedStyle(probe).backgroundColor;
     };
-    const result = { canvas: color("--bod-dark-canvas"), input: color("--bod-dark-input") };
+    const result = { canvas: color("--bod-dark-canvas"), input: color("--theme-surface-100") };
     probe.remove();
     return result;
   });
@@ -55,7 +55,7 @@ test("login assets are public while account pages stay protected", async ({ page
   );
   for (const path of ["/app/settings/profile", "/brand-private"]) {
     await page.goto(path);
-    await expect(page).toHaveURL(/\/login\?error=unauthorized$/);
+    await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("textbox", { name: "Uživatelské jméno" })).toBeVisible();
   }
   await page.setViewportSize({ width: 390, height: 844 });
