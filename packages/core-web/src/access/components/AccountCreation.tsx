@@ -1,15 +1,47 @@
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
+import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
+import { Badge } from "../../ui/feedback/Badge";
+import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Textarea } from "../../ui/forms/Textarea";
+import { DataTable } from "../../ui/layout/DataTable";
+import { useConfirm } from "../../ui/overlays/ConfirmProvider";
+import { Dialog } from "../../ui/overlays/Dialog";
+import { parseAccountBatch } from "../account-batch";
 
 export function AccountCreation({ model }: { model: ReturnType<typeof useAccessManagement> }) {
-  const [mode, setMode] = useState<"single" | "batch">("single");
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button disabled={!!model.issuedAccounts.length} onClick={() => setOpen(true)}>
+        {t("access.createAccountsTitle")}
+      </Button>
+      {open && <AccountCreationForm model={model} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function AccountCreationForm({
+  model,
+  onClose,
+}: {
+  model: ReturnType<typeof useAccessManagement>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  const formId = useId();
+  const [mode, setMode] = useState<"single" | "batch">("batch");
+  const [profile, setProfile] = useState({ first_name: "", last_name: "", email: "" });
   const {
     username,
     setUsername,
@@ -21,82 +53,165 @@ export function AccountCreation({ model }: { model: ReturnType<typeof useAccessM
     createAccount,
     createAccounts,
   } = model;
+  const batch = parseAccountBatch(batchUsernames, selectedRole);
+  const pending = createAccount.isPending || createAccounts.isPending;
+  const dirty = !!username || !!batchUsernames || Object.values(profile).some(Boolean);
+  useUnsavedChanges(dirty && !pending);
+  function close() {
+    if (pending) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    confirm({
+      title: t("records.discardTitle"),
+      description: t("records.discardDescription"),
+      confirmLabel: t("records.discardAction"),
+      destructive: true,
+      onConfirm: () => {
+        setUsername("");
+        setBatchUsernames("");
+        onClose();
+      },
+    });
+  }
   return (
-    <details className="account-create">
-      <summary className="min-h-11 cursor-pointer py-3 font-semibold">Vytvořit nové účty</summary>
-      <div className="ui-stack mt-4">
-        <ChoiceGroup
-          label="Způsob vytvoření účtů"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "single", label: "Jeden účet" },
-            { value: "batch", label: "Více účtů" },
-          ]}
-        />
-        <Select
-          label="Role nových účtů"
-          value={selectedRole}
-          onChange={(event) => setSelectedRole(event.target.value)}
-        >
-          <option value="">Bez role</option>
-          {(rolesQuery.data ?? []).map((role) => (
-            <option key={role.code} value={role.code}>
-              {role.name}
-            </option>
-          ))}
-        </Select>
-        {mode === "single" ? (
-          <form
-            className="flex flex-col gap-3 sm:flex-row sm:items-end"
-            onSubmit={(event) => {
-              event.preventDefault();
-              createAccount.mutate();
-            }}
+    <Dialog open title={t("access.createAccountsTitle")} onClose={close} busy={pending} size="wide">
+      <form
+        id={formId}
+        className="ui-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (mode === "single") createAccount.mutate(profile, { onSuccess: onClose });
+          else createAccounts.mutate(undefined, { onSuccess: onClose });
+        }}
+      >
+        <fieldset disabled={pending} className="ui-stack">
+          <Select
+            label={t("access.newAccountsRole")}
+            value={selectedRole}
+            onValueChange={setSelectedRole}
+            disabled={rolesQuery.isPending}
           >
-            <Input
-              className="flex-1"
-              label="Nové uživatelské jméno"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-              minLength={3}
-              maxLength={64}
-            />
-
-            <Button type="submit" isLoading={createAccount.isPending}>
-              Vytvořit účet
-            </Button>
-          </form>
-        ) : (
-          <form
-            className="mt-4 space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              createAccounts.mutate();
-            }}
-          >
-            <div>
-              <h3 className="text-sm font-semibold">Hromadné vytvoření</h3>
-              <p className="mt-1 text-xs text-(--color-muted-foreground)">
-                Zadejte jména oddělená novým řádkem, čárkou nebo středníkem (nejvýše 100).
-              </p>
+            <option value="">{t("access.withoutRole")}</option>
+            {(rolesQuery.data ?? []).map((role) => (
+              <option key={role.code} value={role.code}>
+                {role.name}
+              </option>
+            ))}
+          </Select>
+          {rolesQuery.isError && (
+            <ErrorState error={rolesQuery.error} onRetry={() => rolesQuery.refetch()} />
+          )}
+          <ChoiceGroup
+            label={t("access.creationMode")}
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "batch", label: t("access.multipleAccounts") },
+              { value: "single", label: t("access.singleAccount") },
+            ]}
+          />
+          {mode === "single" ? (
+            <div className="ui-form-grid">
+              <Input
+                label={t("access.username")}
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                required
+                minLength={3}
+                maxLength={64}
+              />
+              <Input
+                label={t("profile.firstName")}
+                value={profile.first_name}
+                onChange={(event) => setProfile({ ...profile, first_name: event.target.value })}
+                maxLength={150}
+              />
+              <Input
+                label={t("profile.lastName")}
+                value={profile.last_name}
+                onChange={(event) => setProfile({ ...profile, last_name: event.target.value })}
+                maxLength={150}
+              />
+              <Input
+                label={t("profile.email")}
+                type="email"
+                value={profile.email}
+                onChange={(event) => setProfile({ ...profile, email: event.target.value })}
+              />
             </div>
-            <Textarea
-              label="Přihlašovací jména nových účtů"
-              value={batchUsernames}
-              onChange={(event) => setBatchUsernames(event.target.value)}
-              placeholder={"novak.jan\nsvobodova.anna"}
-              required
-            />
-            <div className="flex justify-end">
-              <Button type="submit" isLoading={createAccounts.isPending}>
-                Vytvořit účty
-              </Button>
-            </div>
-          </form>
+          ) : (
+            <>
+              <Textarea
+                label={t("access.batchUsernames")}
+                description={t("access.batchDescription")}
+                value={batchUsernames}
+                onChange={(event) => setBatchUsernames(event.target.value)}
+                placeholder={
+                  "novak.jan\tJan\tNovák\tjan@example.cz\nsvobodova.anna\tAnna\tSvobodová"
+                }
+                required
+                rows={6}
+              />
+              {batch.issues.map((issue) => (
+                <p role="alert" key={issue.line} className="text-sm text-(--color-destructive)">
+                  {t(issue.kind === "duplicate" ? "access.batchDuplicate" : "access.batchInvalid", {
+                    line: issue.line,
+                  })}
+                </p>
+              ))}
+              {batch.users.length > 100 && <ErrorState message={t("access.batchCountError")} />}
+              {batch.users.length > 0 && (
+                <>
+                  <Badge>{t("access.batchPreviewCount", { count: batch.users.length })}</Badge>
+                  <DataTable
+                    label={t("access.batchPreview")}
+                    rows={batch.users.slice(0, 5)}
+                    getKey={(user) => user.username}
+                    columns={[
+                      {
+                        key: "username",
+                        label: t("access.username"),
+                        render: (user) => user.username,
+                      },
+                      {
+                        key: "name",
+                        label: t("access.batchName"),
+                        render: (user) =>
+                          [user.first_name, user.last_name].filter(Boolean).join(" ") ||
+                          t("access.batchNoName"),
+                      },
+                      {
+                        key: "email",
+                        label: t("profile.email"),
+                        render: (user) => user.email ?? "—",
+                      },
+                    ]}
+                  />
+                  <p className="text-sm text-(--color-muted-foreground)">
+                    {t("access.batchPreviewHint")}
+                  </p>
+                </>
+              )}
+            </>
+          )}
+        </fieldset>
+        {(createAccount.isError || createAccounts.isError) && (
+          <ErrorState error={mode === "single" ? createAccount.error : createAccounts.error} />
         )}
-      </div>
-    </details>
+        <FormActions
+          form={formId}
+          onCancel={close}
+          dirty={dirty}
+          pending={pending}
+          disabled={
+            mode === "batch" &&
+            (!batch.users.length || !!batch.issues.length || batch.users.length > 100)
+          }
+          submitLabel={t(mode === "batch" ? "access.createAccounts" : "access.createAccount")}
+        />
+      </form>
+    </Dialog>
   );
 }

@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
-
 import {
   Button,
+  Dialog,
   EmptyState,
   ErrorState,
+  NavigationButton,
+  Panel,
+  PanelHeader,
   RecordDialog,
   ReferenceScopeProvider,
   RelatedRecords,
@@ -11,20 +13,14 @@ import {
   request,
   rowLabel,
   Select,
-  StepProgress,
   ViewSwitcher,
 } from "@bod/core";
 import { PlanningGroups } from "@bod/school";
-import { ArrowRight, List } from "lucide-react";
+import { ArrowRight, List, Settings2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
 import { usePlannerWorkspace } from "../hooks/usePlannerWorkspace";
-import {
-  defaultPlannerStep,
-  phases,
-  plannerPhase,
-  preparationOrder,
-  steps,
-} from "../planner-navigation";
+import { preparationOrder, steps } from "../planner-navigation";
 import "../studio.css";
 import { AcademicCalendar } from "./AcademicCalendar";
 import { BellSchedule } from "./BellSchedule";
@@ -40,6 +36,7 @@ export function PlannerWorkspace({
   yearSelector?: ReactNode;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const [contextOpen, setContextOpen] = useState(false);
   const {
     getResource,
     step,
@@ -65,104 +62,126 @@ export function PlannerWorkspace({
     resource,
     bound,
   } = usePlannerWorkspace({ onDirtyChange });
-  const phase = plannerPhase(step);
-  const phaseSteps = phases[phase]?.ids ?? ["changes"];
   const go = (value: string) => {
     if (value !== step)
       navigate(() => setStep(value, { plan: activePlanId, version: String(version?.id ?? "") }));
   };
   const position = preparationOrder.indexOf(step);
   const next = position < 0 ? undefined : preparationOrder[position + 1];
+  const contextSelectors = (
+    <>
+      {yearSelector}
+      {(needsPlan || step === "plans") && (
+        <Select
+          label="Pracovní plán"
+          fieldWidth="standard"
+          value={activePlanId}
+          onValueChange={(value) => {
+            navigate(() => {
+              setPlanId(value, { version: "" });
+            });
+          }}
+        >
+          <option value="">{plans.isPending ? "Načítám plány…" : "Vyberte plán…"}</option>
+          {availablePlans.map((row) => (
+            <option key={String(row.id)} value={String(row.id)}>
+              {rowLabel(row)}
+              {row.frozen_at ? ", uzamčený" : ""}
+            </option>
+          ))}
+        </Select>
+      )}
+    </>
+  );
   return (
     <div className="min-w-0 space-y-5">
-      {!["review", "changes"].includes(step) && version && (
-        <Button variant="outline" onClick={() => go("review")}>
-          Vrátit se ke kontrole návrhu {rowLabel(version)}
-        </Button>
-      )}
-      {phase >= 0 && (
-        <div className="planner-step-navigation">
-          <StepProgress
-            label="Postup přípravy rozvrhu"
-            steps={phases.map((item) => item.title)}
-            current={phase}
-            completed={[]}
-            onChange={(index) => go(phases[index]?.ids[0] ?? defaultPlannerStep)}
-          />
-          {phaseSteps.length > 1 && (
-            <ViewSwitcher
-              label="Část přípravy rozvrhu"
-              items={phaseSteps.flatMap((id) => steps.filter((item) => item.id === id))}
-              value={step}
-              onChange={go}
-            />
-          )}
-        </div>
-      )}
       <div className="min-w-0 space-y-3">
         {
           <>
-            {!["versions", "review", "groups", "preferences", "cycle", "calendar"].includes(
-              step,
-            ) && <p className="text-sm text-(--color-muted-foreground)">{section.hint}</p>}
-            {plans.isError && <ErrorState error={plans.error} />}
-            <div className="flex flex-wrap items-end gap-3">
-              {yearSelector}
-              {(needsPlan || step === "plans") && (
-                <Select
-                  label="Pracovní plán"
-                  fieldWidth="standard"
-                  value={activePlanId}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    navigate(() => {
-                      setPlanId(value, { version: "" });
-                    });
-                  }}
-                >
-                  <option value="">{plans.isPending ? "Načítám plány…" : "Vyberte plán…"}</option>
-                  {availablePlans.map((row) => (
-                    <option key={String(row.id)} value={String(row.id)}>
-                      {rowLabel(row)}
-                      {row.frozen_at ? ", uzamčený" : ""}
-                    </option>
-                  ))}
-                </Select>
+            <Panel as="div" className="ui-stack">
+              <ViewSwitcher
+                label="Část přípravy rozvrhu"
+                items={steps.filter((item) => item.id !== "changes")}
+                value={step}
+                onChange={go}
+              />
+              {!(step === "versions" && version) && (
+                <PanelHeader
+                  title={
+                    steps.find((item) => item.id === step)?.title ??
+                    resource?.title ??
+                    "Příprava rozvrhu"
+                  }
+                  description={step === "versions" && version ? undefined : section.hint}
+                  actions={
+                    next && !["versions", "review"].includes(step) ? (
+                      <Button variant="secondary" onClick={() => go(next)}>
+                        Pokračovat: {steps.find((item) => item.id === next)?.title}
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </Button>
+                    ) : undefined
+                  }
+                />
               )}
-              {["versions", "preferences", "review"].includes(step) && plan && (
-                <>
-                  {versions.isError && <ErrorState error={versions.error} />}
-                  <Select
-                    label="Návrh rozvrhu"
-                    fieldWidth="standard"
-                    value={String(version?.id ?? "")}
-                    onChange={(event) => setVersionId(event.target.value)}
-                  >
-                    <option value="">Vyberte verzi…</option>
-                    {availableVersions.map((row) => (
-                      <option key={String(row.id)} value={String(row.id)}>
-                        {rowLabel(row)},{" "}
-                        {row.status === "draft"
-                          ? "rozepsáno"
-                          : row.status === "published"
-                            ? "zveřejněno"
-                            : "uzavřeno"}
-                      </option>
-                    ))}
-                  </Select>
-                  {step !== "review" && (
-                    <Button variant="outline" onClick={() => setCreatingVersion(true)}>
-                      Nový návrh rozvrhu
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
+              {plans.isError && <ErrorState error={plans.error} />}
+              <div className="flex flex-wrap items-end gap-3">
+                {step === "versions" && version ? (
+                  <>
+                    <NavigationButton
+                      size="default"
+                      aria-label="Školní rok a pracovní plán"
+                      onClick={() => setContextOpen(true)}
+                    >
+                      <Settings2 size={18} aria-hidden="true" />
+                      Školní rok a plán
+                    </NavigationButton>
+                    <Dialog
+                      open={contextOpen}
+                      onClose={() => setContextOpen(false)}
+                      title="Školní rok a pracovní plán"
+                      showCancel
+                    >
+                      <div className="ui-stack">{contextSelectors}</div>
+                    </Dialog>
+                  </>
+                ) : (
+                  contextSelectors
+                )}
+                {["versions", "preferences", "review"].includes(step) && plan && (
+                  <>
+                    {versions.isError && <ErrorState error={versions.error} />}
+                    <Select
+                      label="Návrh rozvrhu"
+                      fieldWidth="standard"
+                      value={String(version?.id ?? "")}
+                      onValueChange={(value) => setVersionId(value)}
+                    >
+                      <option value="">Vyberte verzi…</option>
+                      {availableVersions.map((row) => (
+                        <option key={String(row.id)} value={String(row.id)}>
+                          {rowLabel(row)},{" "}
+                          {row.status === "draft"
+                            ? "rozepsáno"
+                            : row.status === "published"
+                              ? "zveřejněno"
+                              : "uzavřeno"}
+                        </option>
+                      ))}
+                    </Select>
+                    {step !== "review" && (
+                      <Button variant="secondary" onClick={() => setCreatingVersion(true)}>
+                        Nový návrh rozvrhu
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </Panel>
             {step === "groups" ? (
               <PlanningGroups />
             ) : needsPlan && !plan ? (
               <EmptyState title="Nejprve vyberte pracovní plán">
-                <Button variant="outline" onClick={() => go("plans")}>
+                <Button variant="secondary" onClick={() => go("plans")}>
                   Založit pracovní plán
                 </Button>
               </EmptyState>
@@ -268,22 +287,16 @@ export function PlannerWorkspace({
                   !!plan?.frozen_at &&
                   resourceId !== "timetable_entries" &&
                   resourceId !== "timetable_versions" && (
-                    <p className="text-sm text-(--color-muted-foreground)">
-                      Plán je po publikaci uzamčený. Pro úpravy vytvořte kopii verze na plátně.
-                    </p>
+                    <Panel as="div">
+                      <p className="text-sm text-(--color-muted-foreground)">
+                        Plán je po publikaci uzamčený. Pro úpravy vytvořte kopii verze na plátně.
+                      </p>
+                    </Panel>
                   )}
               </>
             )}
           </>
         }
-        {next && step !== "review" && (
-          <div className="form-actions">
-            <Button variant="outline" onClick={() => go(next)}>
-              Pokračovat: {steps.find((item) => item.id === next)?.title}
-              <ArrowRight size={16} aria-hidden="true" />
-            </Button>
-          </div>
-        )}
         {creatingVersion && plan && (
           <RecordDialog
             title="Nový návrh rozvrhu"

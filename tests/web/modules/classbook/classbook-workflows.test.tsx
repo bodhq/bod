@@ -21,7 +21,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { getResource, resources, workflows } from "../../fixtures/catalog";
-import { render } from "../../render";
+import { chooseOption, render } from "../../render";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
@@ -116,7 +116,7 @@ it("loads a parent's linked child and selects children by name", async () => {
   render(<OwnAttendance />, { wrapper });
   const picker = await screen.findByRole("combobox", { name: "Dítě" });
   await waitFor(() => expect(students).toContain("anna"));
-  fireEvent.change(picker, { target: { value: "jan" } });
+  await chooseOption(picker, "Jan Novák");
   await waitFor(() => expect(students).toContain("jan"));
   expect(screen.queryByLabelText(/Identifikátor/)).toBeNull();
 });
@@ -271,7 +271,7 @@ it.each([
 it.each([
   false,
   true,
-])("loads only the opened excuse and decides selected absences with its note (batch: %s)", async (batch) => {
+])("loads only the opened excuse and decides selected absences in one batch (select all: %s)", async (selectAll) => {
   let detailLoads = 0;
   let body: unknown;
   let decisionPath = "";
@@ -307,6 +307,7 @@ it.each([
             item: { attendance_record_id: "absence", decision: "pending" },
             attendance: { status: "absent" },
             starts_at: "2026-11-14T08:00:00Z",
+            ends_at: "2026-11-14T08:45:00Z",
             subject_name: "Matematika",
             can_decide: true,
           },
@@ -325,15 +326,27 @@ it.each([
   fireEvent.click(
     await screen.findByRole("button", { name: open.getAttribute("aria-label") ?? "" }),
   );
+  fireEvent.click(await screen.findByText("Zobrazit nebo upravit hodiny"));
   await screen.findByRole("checkbox", { name: /^Vybrat Matematika/ });
-  fireEvent.change(screen.getByLabelText("Poznámka pro žáka a rodiče (nepovinná)"), {
+  fireEvent.click(screen.getByText("Přidat poznámku"));
+  fireEvent.change(screen.getByLabelText("Poznámka (nepovinná)"), {
     target: { value: "Potvrzeno rodičem" },
   });
-  if (batch) fireEvent.click(screen.getByRole("button", { name: "Vybrat všechny k vyřízení" }));
-  else fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Matematika/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Omluvit vybrané hodiny" }));
-  await waitFor(() => expect(body).toEqual({ decision: "approved", note: "Potvrzeno rodičem" }));
-  expect(decisionPath).toBe("/api/v1/classbook/excuse-requests/request/items/absence/decide");
+  if (selectAll)
+    fireEvent.click(screen.getByRole("button", { name: "Zahrnout všechny dostupné hodiny" }));
+  else {
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Matematika/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Matematika/ }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Omluvit absenci" }));
+  await waitFor(() =>
+    expect(body).toEqual({
+      record_ids: ["absence"],
+      decision: "approved",
+      note: "Potvrzeno rodičem",
+    }),
+  );
+  expect(decisionPath).toBe("/api/v1/classbook/excuse-requests/request/decide");
 });
 
 it("sends the loaded journal revision and correction reason when correcting a signed entry", async () => {

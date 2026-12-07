@@ -1,23 +1,28 @@
-import { journalHref } from "@bod/classbook";
 import {
+  AsyncList,
   Badge,
   BadgeGroup,
   ButtonLink,
   DateBadge,
   EmptyState,
-  ErrorState,
-  LoadingState,
   Panel,
   PanelHeader,
+  RecordRow,
   schoolDay,
   timeLabel,
 } from "@bod/core";
 
+import { useOverviewApis } from "../api";
 import { lessonPhase } from "../day";
 import { useTeacherDay } from "../hooks/useTeacherDay";
 
 export function TeacherDay() {
   const {
+    classbook: { journalHref },
+  } = useOverviewApis();
+  const {
+    content,
+    retryContent,
     day,
     now,
     can,
@@ -63,25 +68,13 @@ export function TeacherDay() {
             )}
           </BadgeGroup>
         )}
-        {can("timetable.read") && schedule.isError && (
-          <ErrorState
-            title="Rozvrh se nepodařilo načíst"
-            error={schedule.error}
-            onRetry={() => schedule.refetch()}
-          />
-        )}
-        {read && lessons.isError && (
-          <ErrorState
-            title="Zápisy se nepodařilo načíst"
-            error={lessons.error}
-            onRetry={() => lessons.refetch()}
-          />
-        )}
-        {(can("timetable.read") && schedule.isPending) || (read && lessons.isPending) ? (
-          <LoadingState>Načítám výuku…</LoadingState>
-        ) : !pages.length ? (
-          !schedule.isError &&
-          !lessons.isError && (
+        <AsyncList
+          state={content}
+          onRetry={retryContent}
+          label={scheduleTitle}
+          className="dashboard-list"
+          getKey={(page) => page.key}
+          empty={
             <EmptyState
               title={
                 can("timetable.read")
@@ -90,51 +83,49 @@ export function TeacherDay() {
               }
               description={can("timetable.read") ? "Další dny najdete ve svém rozvrhu." : undefined}
             />
-          )
-        ) : (
-          <ul className="dashboard-list" aria-label={scheduleTitle}>
-            {pages.map((page) => {
-              const subject = page.entry?.subject_id ?? page.lesson?.subject_id ?? "";
-              const group = page.entry?.group_id ?? page.lesson?.group_id ?? "";
-              const room = page.entry?.actual_room_id ?? page.lesson?.room_id;
-              const end = page.entry?.ends_at ?? page.lesson?.ends_at ?? page.starts;
-              return (
-                <li key={page.key} className="dashboard-row">
-                  <div className="dashboard-record">
-                    <h3>
-                      {names.subjects?.[subject] ??
-                        page.lesson?.subject_name ??
-                        "Výuka podle rozvrhu"}
-                    </h3>
-                    <BadgeGroup>
-                      <Badge kind="time">
-                        {timeLabel(page.starts)}–{timeLabel(end)}
+          }
+        >
+          {(item) => {
+            if (item.status === "loading") return <RecordRow pending />;
+            const page = item.data;
+
+            const subject = page.entry?.subject_id ?? page.lesson?.subject_id ?? "";
+            const group = page.entry?.group_id ?? page.lesson?.group_id ?? "";
+            const room = page.entry?.actual_room_id ?? page.lesson?.room_id;
+            const end = page.entry?.ends_at ?? page.lesson?.ends_at ?? page.starts;
+            return (
+              <RecordRow
+                title={
+                  names.subjects?.[subject] ?? page.lesson?.subject_name ?? "Výuka podle rozvrhu"
+                }
+                metadata={
+                  <>
+                    <Badge kind="time">
+                      {timeLabel(page.starts)}–{timeLabel(end)}
+                    </Badge>
+                    {names.teaching_groups?.[group] && (
+                      <Badge kind="group">{names.teaching_groups[group]}</Badge>
+                    )}
+                    {room && names.rooms?.[room] && <Badge kind="room">{names.rooms[room]}</Badge>}
+                    {lessonPhase(page.starts, end, now) === "current" && (
+                      <Badge tone="info">Právě probíhá</Badge>
+                    )}
+                    {read && lessons.isSuccess && (
+                      <Badge tone={page.entry?.status === "signed" ? "success" : "neutral"}>
+                        {page.entry?.status === "signed"
+                          ? "Podepsáno"
+                          : page.entry
+                            ? "Rozepsáno"
+                            : "Bez zápisu"}
                       </Badge>
-                      {names.teaching_groups?.[group] && (
-                        <Badge kind="group">{names.teaching_groups[group]}</Badge>
-                      )}
-                      {room && names.rooms?.[room] && (
-                        <Badge kind="room">{names.rooms[room]}</Badge>
-                      )}
-                      {lessonPhase(page.starts, end, now) === "current" && (
-                        <Badge tone="info">Právě probíhá</Badge>
-                      )}
-                      {read && lessons.isSuccess && (
-                        <Badge tone={page.entry?.status === "signed" ? "success" : "neutral"}>
-                          {page.entry?.status === "signed"
-                            ? "Podepsáno"
-                            : page.entry
-                              ? "Rozepsáno"
-                              : "Bez zápisu"}
-                        </Badge>
-                      )}
-                      {page.lesson?.change_type === "modified" && (
-                        <Badge tone="info">Změna výuky</Badge>
-                      )}
-                    </BadgeGroup>
-                    {page.entry?.topic && <p>{page.entry.topic}</p>}
-                  </div>
-                  {journal && (
+                    )}
+                    {page.lesson?.change_type === "modified" && (
+                      <Badge tone="info">Změna výuky</Badge>
+                    )}
+                  </>
+                }
+                actions={
+                  journal && (
                     <ButtonLink
                       href={journalHref(page, scheduleDay)}
                       variant={
@@ -142,8 +133,8 @@ export function TeacherDay() {
                         lessons.isSuccess &&
                         page.entry?.status !== "signed" &&
                         lessonPhase(page.starts, end, now) === "current"
-                          ? "default"
-                          : "outline"
+                          ? "primary"
+                          : "secondary"
                       }
                     >
                       {page.entry?.status === "signed"
@@ -152,12 +143,14 @@ export function TeacherDay() {
                           ? "Zapsat hodinu"
                           : "Docházka"}
                     </ButtonLink>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                  )
+                }
+              >
+                {page.entry?.topic && <p>{page.entry.topic}</p>}
+              </RecordRow>
+            );
+          }}
+        </AsyncList>
       </Panel>
       {journal && lessons.isSuccess && olderDrafts.length > 0 && (
         <Panel className="ui-stack">

@@ -50,6 +50,7 @@ export function WorkflowDialog({
       initial={workflow.defaults?.(row) ?? {}}
       onClose={onClose}
       label={workflow.title}
+      submitTone={workflow.tone}
       onSave={async (values) => {
         const path = workflow.path.replace(/\{([^}]+)\}/g, (_, key: string) =>
           encodeURIComponent(String(identity[key] ?? values[key])),

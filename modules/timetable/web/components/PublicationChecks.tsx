@@ -1,6 +1,6 @@
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-import { Badge, Button, ErrorState, Panel } from "@bod/core";
+import { Badge, Button, ErrorState, Panel, PanelHeader } from "@bod/core";
 
 type Model = Pick<
   ReturnType<typeof useTimetableStudio>,
@@ -45,19 +45,19 @@ export function PublicationChecks({
     writable,
   } = model;
   return (
-    <Panel id="publication-checks" tabIndex={-1} padded={false} as="div" className="space-y-3 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-semibold">Kontrola před publikací</h3>
-        {dismissible && (
-          <Button variant="outline" size="sm" onClick={() => setShowChecks(false)}>
-            Zavřít kontrolu
-          </Button>
-        )}
-      </div>
-      <p className="text-sm text-(--color-muted-foreground)">
-        Místní přehled ukazuje vybraný týden. Serverová diagnostika kontroluje konkrétní data a
-        opakování napříč návrhem.
-      </p>
+    <Panel id="publication-checks" tabIndex={-1} as="div" className="space-y-3">
+      <PanelHeader
+        level="h3"
+        title="Kontrola před publikací"
+        description="Místní přehled ukazuje vybraný týden. Serverová diagnostika kontroluje konkrétní data a opakování napříč návrhem."
+        actions={
+          dismissible && (
+            <Button variant="secondary" size="sm" onClick={() => setShowChecks(false)}>
+              Zavřít kontrolu
+            </Button>
+          )
+        }
+      />
       <div className="space-y-2 border-b border-(--color-border) pb-4" role="status">
         <h4 className="font-medium">Kontrola celého rozvrhu na serveru</h4>
         {!writable ? (
@@ -80,7 +80,7 @@ export function PublicationChecks({
           ))
         )}
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={model.publication.isFetching}
           onClick={() => model.publication.refetch()}
@@ -111,7 +111,7 @@ export function PublicationChecks({
           <ErrorState
             error={model.diagnostics.error}
             action={
-              <Button variant="outline" size="sm" onClick={() => model.diagnostics.refetch()}>
+              <Button variant="secondary" size="sm" onClick={() => model.diagnostics.refetch()}>
                 Zkusit znovu
               </Button>
             }
@@ -140,7 +140,7 @@ export function PublicationChecks({
                   {entryId && (
                     <Button
                       className="mt-2"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       onClick={() => {
                         if (issue.cycle_week_id) setWeekId(issue.cycle_week_id);
@@ -162,19 +162,19 @@ export function PublicationChecks({
       {onPrepare && (
         <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">Opravit podklady rozvrhu</legend>
-          <Button variant="outline" onClick={() => onPrepare("teaching")}>
+          <Button variant="secondary" onClick={() => onPrepare("teaching")}>
             Opravit úvazky
           </Button>
-          <Button variant="outline" onClick={() => onPrepare("calendar")}>
+          <Button variant="secondary" onClick={() => onPrepare("calendar")}>
             Opravit kalendář
           </Button>
-          <Button variant="outline" onClick={() => onPrepare("cycle")}>
+          <Button variant="secondary" onClick={() => onPrepare("cycle")}>
             Opravit cyklus a bloky
           </Button>
-          <Button variant="outline" onClick={() => onPrepare("setup")}>
+          <Button variant="secondary" onClick={() => onPrepare("setup")}>
             Opravit zvonění a nedostupnost
           </Button>
-          <Button variant="outline" onClick={() => onPrepare("versions")}>
+          <Button variant="secondary" onClick={() => onPrepare("versions")}>
             Opravit rozmístění hodin
           </Button>
         </fieldset>
@@ -201,6 +201,7 @@ export function PublicationChecks({
       )}
       {conflicts.map(({ row, issues }) => (
         <button
+          tabIndex={0}
           type="button"
           className="block w-full rounded-lg bg-(--color-destructive)/5 p-3 text-left text-sm"
           key={String(row.id)}

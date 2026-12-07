@@ -29,6 +29,11 @@ export function usePlanningData({
   });
   return {
     ...data,
+    loading: data.loading || (includeDirectory && can("users.manage") && directory.isPending),
+    errors: [
+      ...data.errors,
+      ...(includeDirectory && can("users.manage") && directory.isError ? ["users"] : []),
+    ],
     rows: (id: string): Row[] => (id === "users" ? (directory.data ?? []) : data.rows(id)),
     canSchool: can("school.manage"),
     canRooms: can("rooms.manage"),

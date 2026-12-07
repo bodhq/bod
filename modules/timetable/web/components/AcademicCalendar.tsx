@@ -3,9 +3,9 @@ import type { Row } from "@bod/core";
 import {
   addDays,
   Button,
+  DatePicker,
   dateLabel,
   ErrorState,
-  Input,
   LoadingState,
   monday,
   Panel,
@@ -40,7 +40,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
     calendarAction,
   } = useAcademicCalendar({ plan });
   if (queries.some((query) => query.isPending))
-    return <LoadingState>Skládám kalendář výuky…</LoadingState>;
+    return <LoadingState layout="canvas">Skládám kalendář výuky…</LoadingState>;
   if (queries.some((query) => query.isError))
     return (
       <ErrorState
@@ -50,12 +50,6 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
     );
   const start = `${month}-01`,
     first = monday(start);
-  const date = new Date(`${start}T12:00:00Z`);
-  const move = (offset: number) => {
-    const next = new Date(date);
-    next.setUTCMonth(next.getUTCMonth() + offset);
-    setMonth(next.toISOString().slice(0, 7));
-  };
   const weekId = (day: string) =>
     weekDates.find((row) => row.week_starts_on === monday(day))?.cycle_week_id ??
     cycleWeek(String(plan.cycle_anchor_monday ?? ""), day, phases);
@@ -70,86 +64,81 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
   );
   return (
     <section className="ui-stack" aria-label="Kalendář školního roku">
-      <PanelHeader
-        eyebrow="Rok na jednom místě"
-        title="Kalendář výuky"
-        description={`Klikněte na den pro prázdniny, volno nebo mimořádnou výuku. Pod kalendářem lze změnit typ celého týdne.${!locked && calendarAction ? " Přepočet týdnů zachová ruční výjimky." : ""}`}
-        actions={
-          !locked &&
-          calendarAction && (
-            <Button disabled={!phases.length} onClick={() => setGenerating(true)}>
-              {weekDates.length ? "Přepočítat týdny podle cyklu" : "Vytvořit týdny podle cyklu"}
-            </Button>
-          )
-        }
-      />
-      <Panel as="div" className="visual-calendar-toolbar">
-        <Button variant="outline" aria-label="Předchozí měsíc" onClick={() => move(-1)}>
-          ←
-        </Button>
-        <Input
-          aria-label="Zobrazený měsíc"
-          type="month"
-          value={month}
-          onChange={(event) => {
-            if (event.target.value) setMonth(event.target.value);
-          }}
+      <Panel className="ui-stack">
+        <PanelHeader
+          eyebrow="Rok na jednom místě"
+          title="Kalendář výuky"
+          description={`Klikněte na den pro prázdniny, volno nebo mimořádnou výuku. Pod kalendářem lze změnit typ celého týdne.${!locked && calendarAction ? " Přepočet týdnů zachová ruční výjimky." : ""}`}
+          actions={
+            !locked &&
+            calendarAction && (
+              <Button disabled={!phases.length} onClick={() => setGenerating(true)}>
+                {weekDates.length ? "Přepočítat týdny podle cyklu" : "Vytvořit týdny podle cyklu"}
+              </Button>
+            )
+          }
         />
-        <Button variant="outline" aria-label="Následující měsíc" onClick={() => move(1)}>
-          →
-        </Button>
-        <h3 className="text-lg font-semibold">
-          {date.toLocaleDateString("cs-CZ", { month: "long", year: "numeric", timeZone: "UTC" })}
-        </h3>
-      </Panel>
-      <Panel as="div" className="ui-stack">
-        <div className="visual-calendar" aria-hidden="true">
-          {["Po", "Út", "St", "Čt", "Pá", "So", "Ne"].map((day) => (
-            <span key={day} className="py-1 text-center text-xs text-(--color-muted-foreground)">
-              {day}
-            </span>
-          ))}
+        <div className="visual-calendar-toolbar">
+          <DatePicker
+            aria-label="Zobrazený měsíc"
+            selection="month"
+            required
+            fieldWidth="standard"
+            value={`${month}-01`}
+            onChange={(value) => setMonth(value.slice(0, 7))}
+          />
         </div>
-        <section className="visual-calendar" aria-label="Dny v měsíci">
-          {Array.from({ length: 42 }, (_, i) => addDays(first, i)).map((day) => {
-            const record = days.find((row) => row.calendar_date === day),
-              weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-            const teaching = record ? !!record.is_teaching_day : weekday !== 0 && weekday !== 6;
-            const outside = !!year && (day < String(year.starts_on) || day >= String(year.ends_on));
-            const materialized = weekDates.some((row) => row.week_starts_on === monday(day));
-            return (
-              <button
-                key={day}
-                type="button"
-                className="visual-calendar-day focus-visible:outline-2 focus-visible:outline-(--color-ring) enabled:hover:bg-(--color-surface-hover)"
-                data-outside={!day.startsWith(month) || outside}
-                data-off={!teaching}
-                disabled={locked || outside}
-                aria-label={`${dateLabel(day)}, ${teaching ? "výuka" : "volno"}${record?.reason ? `, ${record.reason}` : ""}`}
-                onClick={() => setEditing({ kind: "day", date: day })}
-              >
-                <span className="flex flex-wrap justify-between gap-1 text-xs">
-                  <strong>{Number(day.slice(8))}</strong>
-                  <span>
-                    {code(weekId(day))}
-                    {materialized ? "" : "*"}
+        <div className="ui-stack">
+          <div className="visual-calendar" aria-hidden="true">
+            {["Po", "Út", "St", "Čt", "Pá", "So", "Ne"].map((day) => (
+              <span key={day} className="py-1 text-center text-xs text-(--color-muted-foreground)">
+                {day}
+              </span>
+            ))}
+          </div>
+          <section className="visual-calendar" aria-label="Dny v měsíci">
+            {Array.from({ length: 42 }, (_, i) => addDays(first, i)).map((day) => {
+              const record = days.find((row) => row.calendar_date === day),
+                weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
+              const teaching = record ? !!record.is_teaching_day : weekday !== 0 && weekday !== 6;
+              const outside =
+                !!year && (day < String(year.starts_on) || day >= String(year.ends_on));
+              const materialized = weekDates.some((row) => row.week_starts_on === monday(day));
+              return (
+                <button
+                  tabIndex={0}
+                  key={day}
+                  type="button"
+                  className="visual-calendar-day focus-visible:outline-2 focus-visible:outline-(--color-ring) enabled:hover:bg-(--color-surface-hover)"
+                  data-outside={!day.startsWith(month) || outside}
+                  data-off={!teaching}
+                  disabled={locked || outside}
+                  aria-label={`${dateLabel(day)}, ${teaching ? "výuka" : "volno"}${record?.reason ? `, ${record.reason}` : ""}`}
+                  onClick={() => setEditing({ kind: "day", date: day })}
+                >
+                  <span className="flex flex-wrap justify-between gap-1 text-xs">
+                    <strong>{Number(day.slice(8))}</strong>
+                    <span>
+                      {code(weekId(day))}
+                      {materialized ? "" : "*"}
+                    </span>
                   </span>
-                </span>
-                <span className="visual-calendar-note mt-3 block break-words text-xs text-(--color-muted-foreground)">
-                  {String(record?.reason ?? (teaching ? "Výuka" : "Volno"))}
-                </span>
-                {record && <span className="mt-1 block text-xs font-semibold">Výjimka</span>}
-              </button>
-            );
-          })}
-        </section>
-        <p className="text-xs text-(--color-muted-foreground)">
-          * Náhled podle opakování cyklu. Bez hvězdičky je typ týdne už uložený v kalendáři. Výjimka
-          v jednom týdnu neposouvá další opakování.
-        </p>
+                  <span className="visual-calendar-note mt-3 block break-words text-xs text-(--color-muted-foreground)">
+                    {String(record?.reason ?? (teaching ? "Výuka" : "Volno"))}
+                  </span>
+                  {record && <span className="mt-1 block text-xs font-semibold">Výjimka</span>}
+                </button>
+              );
+            })}
+          </section>
+          <p className="text-xs text-(--color-muted-foreground)">
+            * Náhled podle opakování cyklu. Bez hvězdičky je typ týdne už uložený v kalendáři.
+            Výjimka v jednom týdnu neposouvá další opakování.
+          </p>
+        </div>
       </Panel>
-      <section className="ui-stack">
-        <h3 className="font-semibold">Podoby týdnů v tomto měsíci</h3>
+      <Panel className="ui-stack">
+        <PanelHeader level="h3" title="Podoby týdnů v tomto měsíci" />
         <div className="visual-ribbon">
           {Array.from({ length: 6 }, (_, i) => addDays(first, i * 7)).map((day) => {
             const row = weekDates.find((row) => row.week_starts_on === day);
@@ -162,7 +151,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
                 </p>
                 {!locked && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => setEditing({ kind: "week", date: day })}
                   >
@@ -173,12 +162,12 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
             );
           })}
         </div>
-      </section>
-      {locked && (
-        <p className="text-sm text-(--color-muted-foreground)">
-          Plán je uzamčený. Kalendář je pouze ke čtení.
-        </p>
-      )}
+        {locked && (
+          <p className="text-sm text-(--color-muted-foreground)">
+            Plán je uzamčený. Kalendář je pouze ke čtení.
+          </p>
+        )}
+      </Panel>
       {generating && calendarAction && (
         <WorkflowDialog workflow={calendarAction} row={plan} onClose={() => setGenerating(false)} />
       )}

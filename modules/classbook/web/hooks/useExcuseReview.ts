@@ -1,4 +1,11 @@
-import { toast, useAuthStore, useConfirm, useUnsavedChanges, useWorkspaceRefresh } from "@bod/core";
+import {
+  toast,
+  useAuthStore,
+  useConfirm,
+  useTranslation,
+  useUnsavedChanges,
+  useWorkspaceRefresh,
+} from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -6,102 +13,84 @@ import { decideExcuse } from "../api";
 import { classbookQueries } from "../queries";
 
 type Decision = "approved" | "rejected";
-interface Outcome {
-  saved: string[];
-  requested: number;
-  error?: unknown;
-}
 
 export function useExcuseReview(id: string, onClose: () => void) {
-  const [note, setNote] = useState("");
+  const { t } = useTranslation("classbook");
+  const [notes, setNotes] = useState({ approved: "", rejected: "" });
   const [decision, setDecision] = useState<Decision>("approved");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [progress, setProgress] = useState({ completed: 0, total: 0 });
+  const note = notes[decision];
+  const setNote = (value: string) => setNotes((previous) => ({ ...previous, [decision]: value }));
+  const [selection, setSelection] = useState<string[] | null>(null);
   const refresh = useWorkspaceRefresh();
   const confirm = useConfirm();
-  useUnsavedChanges(!!note.trim() || !!selected.length);
+  useUnsavedChanges(!!note.trim());
   const query = useQuery(classbookQueries.excuseDetail(id));
   const available = query.data?.items.filter((item) => item.can_decide) ?? [];
+  const selected = selection ?? available.map((item) => item.item.attendance_record_id);
   const chosen = available.filter((item) => selected.includes(item.item.attendance_record_id));
   const invalid = chosen.length !== selected.length;
   const alreadyExcused =
     decision === "approved" && chosen.some((item) => item.attendance.is_excused);
   const decide = useMutation({
-    onMutate: () => useAuthStore.getState().sessionVersion,
-    mutationFn: async (payload: {
-      ids: string[];
-      decision: Decision;
-      note: string;
-    }): Promise<Outcome> => {
-      const version = useAuthStore.getState().sessionVersion;
-      const saved: string[] = [];
-      // The public API decides one item per request. Preserve partial progress explicitly.
-      for (const recordId of payload.ids) {
-        if (version !== useAuthStore.getState().sessionVersion)
-          return { saved, requested: payload.ids.length };
-        try {
-          await decideExcuse(id, recordId, payload.decision, payload.note);
-          saved.push(recordId);
-          if (version === useAuthStore.getState().sessionVersion)
-            setProgress({ completed: saved.length, total: payload.ids.length });
-        } catch (error) {
-          return { saved, requested: payload.ids.length, error };
-        }
-      }
-      return { saved, requested: payload.ids.length };
+    onMutate: (payload: { ids: string[]; decision: Decision; note: string }) => {
+      setSelection(payload.ids);
+      return useAuthStore.getState().sessionVersion;
+    },
+    mutationFn: async (payload: { ids: string[]; decision: Decision; note: string }) => {
+      await decideExcuse(id, payload.ids, payload.decision, payload.note);
+      return payload.ids;
+    },
+    onError: async (_error, _payload, version) => {
+      if (version === useAuthStore.getState().sessionVersion) await query.refetch();
     },
     onSuccess: async (result, _payload, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
-      setOutcome(result);
-      setSelected((previous) => previous.filter((recordId) => !result.saved.includes(recordId)));
-      if (!result.error) setNote("");
+      setNotes({ approved: "", rejected: "" });
       await refresh();
       if (version !== useAuthStore.getState().sessionVersion) return;
-      if (!result.error) toast.success(`Počet vyřízených hodin: ${result.saved.length}.`);
+      toast.success(t("excuses.saved", { count: result.length }));
+      onClose();
     },
   });
-  const submit = () => {
-    if (
-      !selected.length ||
-      invalid ||
-      alreadyExcused ||
-      query.isFetching ||
-      decide.isPending ||
-      (decision === "rejected" && !note.trim())
-    )
-      return;
-    setOutcome(null);
-    setProgress({ completed: 0, total: selected.length });
-    decide.mutate({ ids: [...selected], decision, note: note.trim() });
-  };
-  const close = () => {
-    if (decide.isPending) return;
-    if (!note.trim() && !selected.length) return onClose();
-    confirm({
-      title: "Zavřít rozepsané rozhodnutí?",
-      description:
-        "Výběr hodin a neuložená poznámka se zahodí. Již uložená rozhodnutí zůstanou zachovaná.",
-      confirmLabel: "Zahodit změny",
-      onConfirm: onClose,
-    });
-  };
   return {
     query,
     available,
     chosen,
     selected,
-    setSelected,
+    setSelected: (ids: string[]) => {
+      if (!decide.isPending) setSelection(ids);
+    },
     decision,
-    setDecision,
+    setDecision: (value: Decision) => {
+      if (!decide.isPending) setDecision(value);
+    },
     note,
     setNote,
-    outcome,
-    progress,
     invalid,
     alreadyExcused,
     decide,
-    submit,
-    close,
+    submit: () => {
+      if (
+        !selected.length ||
+        invalid ||
+        alreadyExcused ||
+        query.isFetching ||
+        decide.isPending ||
+        (decision === "rejected" && !note.trim())
+      )
+        return;
+      decide.mutate({ ids: [...selected], decision, note: note.trim() });
+    },
+    close: () => {
+      if (decide.isPending) return;
+      if (!note.trim()) return onClose();
+      confirm({
+        title: t("excuses.closeDecision"),
+        description: t("excuses.discardNote"),
+        confirmLabel: t("excuses.discard"),
+        destructive: true,
+        onConfirm: onClose,
+      });
+    },
   };
 }

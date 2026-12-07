@@ -1,48 +1,35 @@
 import type { useAttendanceData } from "../hooks/useAttendanceData";
 
-import { Input } from "@bod/core";
+import { DateRangePicker } from "@bod/core";
 import { ChildPicker } from "@bod/school";
-import { useId } from "react";
 
 type AttendanceScope = Pick<
   ReturnType<typeof useAttendanceData>,
-  "parent" | "children" | "student" | "setStudent" | "period" | "rangeError" | "changePeriod"
+  "parent" | "children" | "student" | "setStudent" | "period" | "rangeError" | "setPeriod"
 >;
 
 export function AttendancePeriodFields({
   attendance,
   disabled = false,
+  label,
 }: {
   attendance: AttendanceScope;
   disabled?: boolean;
+  label?: string;
 }) {
-  const { parent, children, student, setStudent, period, rangeError, changePeriod } = attendance;
-  const errorId = useId();
+  const { parent, children, student, setStudent, period, rangeError, setPeriod } = attendance;
   return (
     <fieldset disabled={disabled} className="personal-attendance-filter-fields">
       <legend className="sr-only">{parent ? "Dítě a období docházky" : "Období docházky"}</legend>
       {parent && <ChildPicker value={student} query={children} onChange={setStudent} />}
-      <Input
-        type="date"
-        label="Docházka od"
-        value={period.from}
-        onChange={(event) => changePeriod("from", event.target.value)}
-        aria-invalid={!!rangeError}
-        aria-describedby={rangeError ? errorId : undefined}
+      <DateRangePicker
+        label={label}
+        value={period}
+        onChange={setPeriod}
+        disabled={disabled}
+        error={rangeError || undefined}
+        presets
       />
-      <Input
-        type="date"
-        label="Docházka do"
-        value={period.to}
-        onChange={(event) => changePeriod("to", event.target.value)}
-        aria-invalid={!!rangeError}
-        aria-describedby={rangeError ? errorId : undefined}
-      />
-      {rangeError && (
-        <p className="field-error" role="alert" id={errorId}>
-          {rangeError}
-        </p>
-      )}
     </fieldset>
   );
 }

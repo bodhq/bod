@@ -1,66 +1,43 @@
-/* Timetable workspace: neutral controls, clear canvas, emphasis on teaching data. */
-.planner-step-navigation {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--theme-surface-100);
-}
-.planner-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.planner-summary > * {
-  padding: 0 1.25rem;
-  border-left: 1px solid var(--color-border);
-}
-.planner-summary > :first-child {
-  border-left: 0;
-  padding-left: 0;
-}
-.planner-summary strong {
-  display: block;
-  font-size: 1.25rem;
-  line-height: 1.2;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.planner-summary span {
-  display: block;
-  margin-top: 0.375rem;
-  font-size: var(--bod-type-caption);
-  color: var(--color-muted-foreground);
-}
+/* neutralni ovladani a prehledna pracovni plocha rozvrhu */
 .planner-workbench {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "backlog" "inspector" "canvas";
   gap: var(--section-gap);
   align-items: start;
 }
-.planner-workbench > :last-child {
-  grid-column: 1;
-  grid-row: 2;
+.planner-backlog-panel {
+  grid-area: backlog;
 }
-.planner-workbench > :nth-child(2) {
-  grid-column: 2;
-  grid-row: 1 / span 2;
+.planner-inspector {
+  grid-area: inspector;
 }
-.planner-workbench-readonly {
-  grid-template-columns: minmax(0, 1fr);
+.planner-canvas {
+  grid-area: canvas;
 }
 .planner-backlog {
   display: grid;
-  gap: 0.25rem;
-  max-height: 700px;
+  gap: var(--bod-space-1);
+  max-height: 16rem;
   overflow-y: auto;
 }
-.planner-room-tag {
-  font-size: var(--bod-type-caption);
-  padding: 0.15rem 0.4rem;
-  border-radius: 0.25rem;
-  background: var(--color-surface-200);
-  color: var(--color-muted-foreground);
+.planner-workbench-readonly {
+  grid-template-areas: "canvas" "inspector";
+}
+@media (min-width: 1280px) {
+  .planner-workbench:not(.planner-workbench-readonly) {
+    grid-template-columns: 14rem minmax(0, 1fr);
+    grid-template-areas: "backlog canvas" "inspector canvas";
+  }
+  .planner-backlog {
+    max-height: 28rem;
+  }
+}
+@media (min-width: 1800px) {
+  .planner-workbench:not(.planner-workbench-readonly) {
+    grid-template-columns: 14rem minmax(0, 1fr) 16rem;
+    grid-template-areas: "backlog canvas inspector";
+  }
 }
 .planner-slot {
   min-height: calc(var(--control-height) * 2.5);
@@ -99,95 +76,4 @@
 }
 .planner-slot-advice .planner-place {
   color: var(--color-warning);
-}
-.planner-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  margin-right: 5px;
-  vertical-align: middle;
-}
-.planner-summary button:focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: 2px;
-}
-@media (min-width: 1400px) {
-  .planner-workbench {
-    grid-template-columns: 190px minmax(0, 1fr) 210px;
-  }
-  .planner-workbench > :last-child {
-    grid-column: auto;
-    grid-row: auto;
-  }
-  .planner-workbench > :nth-child(2) {
-    grid-column: auto;
-    grid-row: auto;
-  }
-  .planner-workbench-readonly {
-    grid-template-columns: minmax(0, 1fr) 210px;
-  }
-}
-@media (max-width: 1099px) {
-  .planner-workbench {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .planner-workbench > :nth-child(2) {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .planner-workbench > :last-child {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .planner-backlog {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-height: 260px;
-  }
-}
-@media (max-width: 639px) {
-  .planner-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem 0;
-  }
-  .planner-summary > :nth-child(3) {
-    border-left: 0;
-    padding-left: 0;
-  }
-  .planner-backlog {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (min-width: 1100px) {
-  .planner-summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: 0.6rem;
-  }
-  .planner-summary strong {
-    display: inline;
-    font-size: 1.1rem;
-  }
-  .planner-summary span {
-    display: inline;
-    margin-left: 0.5rem;
-    font-size: var(--bod-type-caption);
-  }
-  .planner-summary > * {
-    padding-inline: 1rem;
-  }
-}
-@media (min-width: 1100px) and (max-width: 1399px) {
-  .planner-backlog {
-    max-height: 340px;
-  }
-  .planner-workbench {
-    grid-template-rows: min-content 1fr;
-  }
-  .planner-workbench-readonly > :last-child {
-    grid-column: 1;
-    grid-row: 2;
-  }
 }

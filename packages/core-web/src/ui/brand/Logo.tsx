@@ -5,18 +5,19 @@ import { cn } from "../../utils";
 export function Logo({ className, ...props }: React.SVGProps<SVGSVGElement>) {
   return (
     <svg
-      width="269"
+      width="270"
       height="160"
-      viewBox="0 0 269 160"
+      viewBox="0 0 270 160"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label="bod logo"
-      className={cn("text-(--color-foreground)", className)}
+      className={cn("ui-logo", className)}
       {...props}
     >
       <title>bod logo</title>
-      <use href="/brand/logo.svg#bod-logo" />
+      <image className="ui-logo-light" href="/brand/logo-black.svg" width="270" height="160" />
+      <image className="ui-logo-dark" href="/brand/logo-white.svg" width="270" height="160" />
     </svg>
   );
 }

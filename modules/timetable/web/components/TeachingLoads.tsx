@@ -3,6 +3,7 @@ import type { Row } from "@bod/core";
 import {
   Badge,
   Button,
+  ButtonLink,
   Distribution,
   EmptyState,
   ErrorState,
@@ -16,6 +17,7 @@ import {
   resourcePath,
   Select,
   useRecordCatalog,
+  useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
@@ -24,7 +26,9 @@ import { useState } from "react";
 import { useTeachingLoads } from "../hooks/useTeachingLoads";
 
 export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: boolean }) {
+  const { t } = useTranslation("timetable");
   const {
+    groupsAvailable,
     data,
     getResource,
     refresh,
@@ -51,7 +55,10 @@ export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: 
           title="Úvazky výuky"
           eyebrow="Podklady podle ŠVP"
           description="Každá karta propojuje předmět se skupinou a vyučujícím. Body ukazují počet hodin v jednotlivých podobách týdne."
-          actions={!readOnly && <Button onClick={() => setEditor({})}>Přidat úvazek</Button>}
+          actions={
+            !readOnly &&
+            groupsAvailable && <Button onClick={() => setEditor({})}>Přidat úvazek</Button>
+          }
         />
         <div className="flex flex-wrap items-end gap-3">
           <Input
@@ -65,7 +72,7 @@ export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: 
             label="Vyučující"
             fieldWidth="standard"
             value={teacher}
-            onChange={(event) => setTeacher(event.target.value)}
+            onValueChange={(value) => setTeacher(value)}
           >
             <option value="">Všichni vyučující</option>
             {[...new Set(assignments.map((row) => String(row.teacher_id)))].map((id) => (
@@ -84,12 +91,24 @@ export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: 
           </p>
         )}
       </Panel>
+      {!groupsAvailable && (
+        <EmptyState
+          title={t("setup.needGroups")}
+          description={t("setup.groupsHint")}
+          action={
+            <ButtonLink variant="primary" href="/app/school?evidence=teaching_groups">
+              {t("setup.openGroups")}
+            </ButtonLink>
+          }
+        />
+      )}
       {assignments.length > 0 && (
         <Panel as="div" className="ui-stack">
-          <h3 className="font-semibold">Rozložení výuky mezi vyučující</h3>
-          <p className="text-xs text-(--color-muted-foreground)">
-            Součet uložených hodin pro všechny typy týdnů; nejde o průměrný týdenní úvazek.
-          </p>
+          <PanelHeader
+            level="h3"
+            title="Rozložení výuky mezi vyučující"
+            description="Součet uložených hodin pro všechny typy týdnů; nejde o průměrný týdenní úvazek."
+          />
           <Distribution
             label="Celkové hodiny vyučujících v cyklu"
             items={[...new Set(assignments.map((row) => String(row.teacher_id)))].map((id) => ({
@@ -116,7 +135,7 @@ export function TeachingLoads({ planId, readOnly }: { planId: string; readOnly: 
               eyebrow={label(row.group_id, "teaching_groups", "Skupina")}
               actions={
                 !readOnly && (
-                  <Button variant="outline" size="sm" onClick={() => setEditor({ row })}>
+                  <Button variant="secondary" size="sm" onClick={() => setEditor({ row })}>
                     Upravit
                   </Button>
                 )
@@ -282,7 +301,7 @@ function LoadValue({
         onChange={(event) => setValue(event.target.value)}
       />
       {!readOnly && value !== (current ? String(current.periods) : "") && (
-        <Button type="submit" variant="outline" size="sm" isLoading={save.isPending}>
+        <Button type="submit" variant="secondary" size="sm" isLoading={save.isPending}>
           Uložit
         </Button>
       )}

@@ -1,8 +1,8 @@
 import type { SchoolPlan } from "../school-plan";
 
-import { Button, Dialog, Input, useConfirm, useUnsavedChanges } from "@bod/core";
+import { Dialog, FormActions, Input, useConfirm, useUnsavedChanges } from "@bod/core";
 import { ArrowLeftRight, Building2, DoorOpen, Layers } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { relativeCost } from "../connections";
 import { suggestBuildingCode } from "../school-plan";
@@ -25,6 +25,7 @@ export function SchoolAreaDialog({
   onSave: (plan: SchoolPlan) => void;
   onClose: () => void;
 }) {
+  const formId = useId();
   const building =
     "buildingId" in target
       ? plan.buildings.find((item) => item.id === target.buildingId)
@@ -76,6 +77,7 @@ export function SchoolAreaDialog({
           title: "Zahodit úpravu oblasti?",
           description: "Změna ještě není použitá v plánu.",
           confirmLabel: "Zahodit úpravu",
+          destructive: true,
           onConfirm: onClose,
         })
       : onClose();
@@ -120,7 +122,8 @@ export function SchoolAreaDialog({
   return (
     <Dialog open title={title} onClose={close} className="school-area-dialog">
       <form
-        className="ui-stack mt-5"
+        id={formId}
+        className="ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -286,14 +289,13 @@ export function SchoolAreaDialog({
           value={value}
           onChange={setValue}
         />
-        <div className="page-actions justify-end">
-          <Button variant="outline" onClick={close}>
-            Zrušit
-          </Button>
-          <Button type="submit" disabled={!valid || (named && !name.trim())}>
-            {named && !("id" in target && target.id) ? "Přidat do plánu" : "Použít pravidlo"}
-          </Button>
-        </div>
+        <FormActions
+          form={formId}
+          dirty={dirty}
+          onCancel={close}
+          disabled={!valid || (named && !name.trim())}
+          submitLabel={named ? "Použít oblast v plánu" : "Použít pravidlo"}
+        />
       </form>
     </Dialog>
   );

@@ -1,0 +1,22 @@
+import { DetailSection, ErrorState, LoadingState, useTranslation } from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+
+import { classbookQueries } from "../queries";
+import { ExcuseHourList } from "./ExcuseHourList";
+import { ExcuseSummary } from "./ExcuseSummary";
+
+export function ExcuseDetails({ id }: { id: string }) {
+  const { t } = useTranslation("classbook");
+  const query = useQuery(classbookQueries.excuseDetail(id));
+  if (query.isPending) return <LoadingState layout="detail" />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  return (
+    <div className="ui-stack">
+      <ExcuseSummary request={query.data} />
+      <DetailSection title={t("excuses.decisionsTitle")}>
+        <ExcuseHourList items={query.data.items} status={query.data.status} />
+      </DetailSection>
+      {!query.data.items.length && <p>{t("excuses.noAccessibleHours")}</p>}
+    </div>
+  );
+}

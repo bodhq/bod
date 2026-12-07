@@ -19,13 +19,17 @@ export function useReferenceNames(references: string[]) {
   const { resources, getResource } = useRecordCatalog();
   const can = usePermissions();
   const user = useAuthUser();
-  const sources = [...new Set(references)].filter((id) =>
-    can(
-      id === "users"
-        ? "users.manage"
-        : (resources.find((resource) => resource.id === id)?.permission ?? ""),
-    ),
-  );
+  const sources: string[] = [];
+  const visited = new Set<string>();
+  const include = (id: string) => {
+    if (visited.has(id)) return;
+    visited.add(id);
+    const resource = resources.find((item) => item.id === id);
+    if (!can(id === "users" ? "users.manage" : (resource?.permission ?? ""))) return;
+    for (const dependency of resource?.labelReferences ?? []) include(dependency);
+    sources.push(id);
+  };
+  references.forEach(include);
   const queries = useQueries({
     queries: sources.map((id) => ({
       ...(id === "users" ? recordQueries.directory() : recordQueries.all(getResource(id))),
@@ -40,7 +44,7 @@ export function useReferenceNames(references: string[]) {
             ("code" in row ? row.code : undefined) ??
             ("group_id" in row ? row.group_id : undefined),
         ),
-        rowLabel(row),
+        id === "users" ? rowLabel(row) : (getResource(id).getLabel?.(row, names) ?? rowLabel(row)),
       ]),
     );
   });

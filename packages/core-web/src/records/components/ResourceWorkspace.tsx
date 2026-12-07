@@ -1,13 +1,15 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ResourceDefinition } from "../types";
 
 import { List } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 
 import { usePathname, useRouter, useSearchParams } from "../../routing/index";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { useModuleNavigation } from "../../ui/layout/Page";
 import { NavList } from "../../ui/navigation/NavList";
+import { SubNavigation } from "../../ui/navigation/SubNavigation";
 import { useRecordCatalog } from "../catalog";
 import { usePermissions } from "../hooks";
 import { ResourceManager } from "./ResourceManager";
@@ -19,12 +21,16 @@ export function ResourceWorkspace({
   beforeResource,
   aliases = {},
   labels = {},
+  navigationGroups = [],
+  navigationPlacement = "module",
 }: {
   module: string;
   resourceIds?: string[];
   beforeResource?: ReactNode;
   aliases?: Record<string, string>;
   labels?: Record<string, string>;
+  navigationPlacement?: "module" | "content";
+  navigationGroups?: { title: string; icon: LucideIcon; resources: string[] }[];
   renderResource?: (resource: ResourceDefinition) => ReactNode | undefined;
 }) {
   const { resources } = useRecordCatalog();
@@ -44,47 +50,92 @@ export function ResourceWorkspace({
   const selected = aliases[requested] ?? requested;
   const resource = available.find((item) => item.id === selected) ?? available[0];
   const activeId = resource?.id;
+  const activeGroup = navigationGroups.find((group) => group.resources.includes(activeId ?? ""));
+  const resourceHref = (id: string) => {
+    const query = new URLSearchParams(search);
+    query.set("evidence", id);
+    query.delete("record");
+    query.delete("section");
+    return `${pathname}?${query}`;
+  };
   const registerNavigation = useModuleNavigation();
   const navigationId = useId();
   const availableSignature = available.map((item) => `${item.id}:${item.title}`).join("|");
   const labelsSignature = Object.entries(labels).join("|");
-  const navigationSignature = `${availableSignature}#${labelsSignature}`;
-  const navigationSource = useRef({ available, labels, signature: navigationSignature });
-  navigationSource.current = { available, labels, signature: navigationSignature };
+  const navigationSignature = `${availableSignature}#${labelsSignature}#${JSON.stringify(navigationGroups)}`;
+  const navigationSource = useRef({
+    available,
+    labels,
+    groups: navigationGroups,
+    signature: navigationSignature,
+  });
+  navigationSource.current = {
+    available,
+    labels,
+    groups: navigationGroups,
+    signature: navigationSignature,
+  };
   useEffect(() => {
     if (!activeId || requested === activeId) return;
     const url = new URL(window.location.href);
     url.searchParams.set("evidence", activeId);
     router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
   }, [activeId, requested, router]);
-  useEffect(() => {
-    if (available.length < 2) {
+  useLayoutEffect(() => {
+    if (navigationPlacement === "content" || available.length < 2) {
       registerNavigation(navigationId, null);
       return;
     }
     const source = navigationSource.current;
     if (source.signature !== navigationSignature) return;
-    const navigationItems = source.available.map((item) => {
+    const entries = source.groups.length
+      ? source.groups.flatMap((group) => {
+          const members = source.available.filter((item) => group.resources.includes(item.id));
+          const target = members.find((item) => item.id === activeId) ?? members[0];
+          return target
+            ? [
+                {
+                  ...target,
+                  title: group.title,
+                  icon: group.icon,
+                  active: group.resources.includes(activeId ?? ""),
+                },
+              ]
+            : [];
+        })
+      : source.available.map((item) => ({
+          ...item,
+          title: source.labels[item.id] ?? item.title,
+          active: activeId === item.id,
+        }));
+    const navigationItem = (
+      item: Pick<ResourceDefinition, "id" | "title" | "icon"> & { active: boolean },
+    ) => {
       const query = new URLSearchParams(search);
       query.set("evidence", item.id);
       query.delete("record");
       query.delete("section");
       return {
-        title: source.labels[item.id] ?? item.title,
+        title: item.title,
         icon: item.icon ?? List,
         href: `${pathname}?${query}`,
-        isActive: () => activeId === item.id,
+        isActive: () => item.active,
       };
-    });
+    };
     registerNavigation(
       navigationId,
-      <NavList ariaLabel="Evidence modulu" orientation="horizontal" items={navigationItems} />,
+      <NavList
+        ariaLabel="Evidence modulu"
+        orientation="horizontal"
+        items={entries.map(navigationItem)}
+      />,
     );
     return () => registerNavigation(navigationId, null);
   }, [
     activeId,
     available.length,
     navigationId,
+    navigationPlacement,
     navigationSignature,
     pathname,
     registerNavigation,
@@ -98,6 +149,32 @@ export function ResourceWorkspace({
     );
   return (
     <div className="ui-stack min-w-0">
+      {navigationPlacement === "content" ? (
+        <SubNavigation
+          label="Evidence modulu"
+          items={available.map((item) => ({
+            title: labels[item.id] ?? item.title,
+            icon: item.icon ?? List,
+            href: resourceHref(item.id),
+            isActive: () => item.id === activeId,
+          }))}
+        />
+      ) : (
+        activeGroup &&
+        activeGroup.resources.length > 1 && (
+          <SubNavigation
+            label={activeGroup.title}
+            items={available
+              .filter((item) => activeGroup.resources.includes(item.id))
+              .map((item) => ({
+                title: labels[item.id] ?? item.title,
+                icon: item.icon ?? List,
+                href: resourceHref(item.id),
+                isActive: () => item.id === activeId,
+              }))}
+          />
+        )
+      )}
       {beforeResource}
       <div key={resource.id}>
         {renderResource?.(resource) ?? <ResourceManager resource={resource} />}

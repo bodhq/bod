@@ -1,6 +1,7 @@
 import {
   Badge,
   Button,
+  DisclosureSummary,
   EmptyState,
   ErrorState,
   Link,
@@ -63,17 +64,15 @@ export function RoomTransfers() {
     setSetup(mode);
   };
   return (
-    <section className="ui-stack transfer-studio" aria-label="Vizuální editor přesunů">
+    <Panel className="ui-stack transfer-studio" aria-label="Vizuální editor přesunů">
       <PanelHeader title="Přesuny mezi učebnami" />
       {!model ? (
-        <Panel>
-          <EmptyState
-            icon={<MapIcon size={28} />}
-            title="Postavte plán školy"
-            description="Rozmístěte učebny do budov a pater. Několik pravidel oblastí připraví přesuny pro celou školu; zvláštní případy upravíte jako výjimky."
-            action={<Button onClick={() => openSetup("new")}>Nastavit přesuny</Button>}
-          />
-        </Panel>
+        <EmptyState
+          icon={<MapIcon size={28} />}
+          title="Postavte plán školy"
+          description="Rozmístěte učebny do budov a pater. Několik pravidel oblastí připraví přesuny pro celou školu; zvláštní případy upravíte jako výjimky."
+          action={<Button onClick={() => openSetup("new")}>Nastavit přesuny</Button>}
+        />
       ) : (
         <>
           <div className="transfer-model-bar">
@@ -81,7 +80,7 @@ export function RoomTransfers() {
               <Select
                 label="Nastavení přesunů"
                 value={model.id}
-                onChange={(event) => editor.chooseModel(event.target.value)}
+                onValueChange={(value) => editor.chooseModel(value)}
                 disabled={mutation.isPending}
               >
                 {models.map((item) => (
@@ -97,7 +96,7 @@ export function RoomTransfers() {
             <div className="page-actions transfer-model-actions">
               {!locked && (
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   disabled={mutation.isPending}
                   onClick={() => setRename(true)}
                 >
@@ -105,7 +104,7 @@ export function RoomTransfers() {
                 </Button>
               )}
               <Button
-                variant="outline"
+                variant="secondary"
                 disabled={mutation.isPending}
                 onClick={() => openSetup("new")}
               >
@@ -123,9 +122,10 @@ export function RoomTransfers() {
                       ? "Rozpracované přesuny"
                       : "Všechny směry jsou vyplněné"}
                 </p>
-                <h3 className="transfer-step-title">
-                  {connections.length} z {possible} směrů nastaveno
-                </h3>
+                <PanelHeader
+                  level="h3"
+                  title={`${connections.length} z ${possible} směrů nastaveno`}
+                />
                 <p className="text-sm text-(--color-muted-foreground)">
                   {roomCount(rooms.length)}.{" "}
                   {missing
@@ -158,7 +158,7 @@ export function RoomTransfers() {
             </p>
           </div>
           <details className="transfer-individual" key={model.id}>
-            <summary>Prohlédnout uložené přesuny</summary>
+            <DisclosureSummary tabIndex={0}>Prohlédnout uložené přesuny</DisclosureSummary>
             <TransferDetails
               rooms={rooms}
               connections={connections}
@@ -196,6 +196,6 @@ export function RoomTransfers() {
           onClose={() => setRename(false)}
         />
       )}
-    </section>
+    </Panel>
   );
 }

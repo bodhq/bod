@@ -1,43 +1,86 @@
 import type { ReactNode } from "react";
-import type { FieldDefinition, ResourceDefinition, Row } from "../types";
+import type { FieldDefinition, RecordValueFormatter, ResourceDefinition, Row } from "../types";
 
+import { useTranslation } from "../../i18n/runtime";
 import { dateLabel } from "../../time/school";
-import { Badge } from "../../ui/feedback/Badge";
-import { Panel } from "../../ui/layout/Panel";
+import { Skeleton } from "../../ui/feedback/Skeleton";
+import { DataTable } from "../../ui/layout/DataTable";
+import { isTextField } from "../fields";
 import { rowLabel } from "../format";
+import { RecordValueContent } from "./RecordValueContent";
 
-/** A compact comparison list; the record dialog retains every field. */
+// seznam i placeholdery pouzivaji stejnou strukturu a definici poli
 export function ResourceCanvas({
   resource,
   rows,
   columns,
   format,
   actions,
+  pending = false,
 }: {
+  pending?: boolean;
   resource: ResourceDefinition;
   rows: Row[];
   columns: FieldDefinition[];
-  format: (field: FieldDefinition, value: unknown) => string;
+  format: RecordValueFormatter;
   actions: (row: Row) => ReactNode;
 }) {
+  const { t } = useTranslation();
+  if (resource.listFields)
+    return (
+      <DataTable<Row>
+        label={resource.title}
+        rows={rows}
+        getKey={(row) => resource.keys.map((key) => String(row[key])).join(":")}
+        actions={actions}
+        pending={pending}
+        columns={columns.map((field, index) => ({
+          key: field.name,
+          label: field.label,
+          render: (row) =>
+            row[field.name] == null && !resource.getValue?.(field, row) ? (
+              <span className="ui-data-table-empty">{t("common.notAvailable")}</span>
+            ) : index === 0 ? (
+              format(field, row[field.name], row)
+            ) : isTextField(field.name) ? (
+              <span className="ui-data-table-prose">{format(field, row[field.name], row)}</span>
+            ) : (
+              <RecordValueContent
+                label={format(field, row[field.name], row)}
+                value={resource.getValue?.(field, row)}
+                tone={field.optionTones?.[String(row[field.name])]}
+                reference={!!field.reference}
+              />
+            ),
+        }))}
+      />
+    );
+  const statusField = resource.readFields.find((field) => field.name === "status");
   return (
-    <Panel as="ul" padded={false} className="record-list" aria-label={`Přehled: ${resource.title}`}>
-      {rows.map((row) => {
-        const key = resource.keys.map((field) => String(row[field])).join(":");
-        const reference = columns.find((field) => field.reference && row[field.name] != null);
-        const heading =
-          row.name || row.topic || row.reason || row.code
-            ? rowLabel(row)
-            : reference
-              ? format(reference, row[reference.name])
-              : row.calendar_date
-                ? dateLabel(String(row.calendar_date))
-                : resource.title;
+    <ul className="record-list ui-plain-list" aria-label={`Přehled: ${resource.title}`}>
+      {(pending ? Array<null>(3).fill(null) : rows).map((row, index) => {
+        const key = row
+          ? resource.keys.map((field) => String(row[field])).join(":")
+          : `pending:${index}`;
+        const reference = columns.find(
+          (field) => field.reference && (!row || row[field.name] != null),
+        );
+        const heading = !row ? (
+          <Skeleton variant="title" />
+        ) : row.name || row.topic || row.reason || row.code ? (
+          rowLabel(row)
+        ) : reference ? (
+          format(reference, row[reference.name], row)
+        ) : row.calendar_date ? (
+          dateLabel(String(row.calendar_date))
+        ) : (
+          resource.title
+        );
         const facts = columns
           .filter(
             (field) =>
               !["id", "name", "topic", "reason", "status"].includes(field.name) &&
-              row[field.name] != null &&
+              (!row || row[field.name] != null) &&
               field !== reference,
           )
           .slice(0, 4);
@@ -46,19 +89,12 @@ export function ResourceCanvas({
             <div className="record-list-content">
               <div className="record-list-heading">
                 <h3>{heading}</h3>
-                {row.status != null && (
-                  <Badge>
-                    {format(
-                      {
-                        name: "status",
-                        label: "Stav",
-                        type: "string",
-                        required: false,
-                        nullable: false,
-                      },
-                      row.status,
-                    )}
-                  </Badge>
+                {row?.status != null && statusField && (
+                  <RecordValueContent
+                    label={format(statusField, row.status, row)}
+                    value={resource.getValue?.(statusField, row)}
+                    tone={statusField.optionTones?.[String(row.status)]}
+                  />
                 )}
               </div>
               <dl className="record-list-facts">
@@ -66,19 +102,34 @@ export function ResourceCanvas({
                   <div key={field.name}>
                     <dt>{field.label}</dt>
                     <dd>
-                      <Badge>{format(field, row[field.name])}</Badge>
+                      {row ? (
+                        <RecordValueContent
+                          label={format(field, row[field.name], row)}
+                          value={resource.getValue?.(field, row)}
+                          tone={field.optionTones?.[String(row[field.name])]}
+                          reference={!!field.reference}
+                        />
+                      ) : (
+                        <Skeleton variant="badge" />
+                      )}
                     </dd>
                   </div>
                 ))}
               </dl>
             </div>
             <fieldset className="record-list-actions">
-              <legend className="sr-only">{`Akce: ${heading}`}</legend>
-              {actions(row)}
+              {row ? (
+                <>
+                  <legend className="sr-only">{`Akce: ${heading}`}</legend>
+                  {actions(row)}
+                </>
+              ) : (
+                <Skeleton variant="control" />
+              )}
             </fieldset>
           </li>
         );
       })}
-    </Panel>
+    </ul>
   );
 }

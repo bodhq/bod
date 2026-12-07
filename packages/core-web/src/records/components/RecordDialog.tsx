@@ -1,5 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { RecordForm } from "./RecordForm";
@@ -21,6 +22,7 @@ export function RecordDialog({
   busy = false,
   ...props
 }: Props) {
+  const { t } = useTranslation();
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
   const confirm = useConfirm();
@@ -31,9 +33,10 @@ export function RecordDialog({
       return;
     }
     confirm({
-      title: "Zahodit rozpracované změny?",
-      description: "Formulář ještě není uložený.",
-      confirmLabel: "Zahodit změny",
+      title: t("records.discardTitle"),
+      description: t("records.discardDescription"),
+      confirmLabel: t("records.discardAction"),
+      destructive: true,
       onConfirm: onClose,
     });
   };
@@ -46,21 +49,19 @@ export function RecordDialog({
       busy={pending || busy}
       size={props.fields.length <= 3 ? "compact" : "standard"}
     >
-      <div className="mt-6">
-        <RecordForm
-          {...props}
-          onDirtyChange={setDirty}
-          onCancel={close}
-          onSave={async (body) => {
-            setPending(true);
-            try {
-              return await onSave(body);
-            } finally {
-              setPending(false);
-            }
-          }}
-        />
-      </div>
+      <RecordForm
+        {...props}
+        onDirtyChange={setDirty}
+        onCancel={close}
+        onSave={async (body) => {
+          setPending(true);
+          try {
+            return await onSave(body);
+          } finally {
+            setPending(false);
+          }
+        }}
+      />
       {children}
     </Dialog>
   );

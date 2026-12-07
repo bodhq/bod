@@ -1,3 +1,5 @@
+import { i18n } from "../i18n/runtime";
+
 export function today(): string {
   return schoolDay(new Date().toISOString());
 }
@@ -18,11 +20,14 @@ export function monday(day: string): string {
   return addDays(day, -(weekday === 0 ? 6 : weekday - 1));
 }
 export function dateLabel(value: string, withTime = false) {
-  return new Date(value.length === 10 ? `${value}T12:00:00Z` : value).toLocaleString("cs-CZ", {
-    timeZone: "Europe/Prague",
-    dateStyle: "medium",
-    ...(withTime ? { timeStyle: "short" as const } : {}),
-  });
+  return new Date(value.length === 10 ? `${value}T12:00:00Z` : value).toLocaleString(
+    i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ",
+    {
+      timeZone: "Europe/Prague",
+      dateStyle: "medium",
+      ...(withTime ? { timeStyle: "short" as const } : {}),
+    },
+  );
 }
 export function localInstant(value: string): string {
   const parts = new Intl.DateTimeFormat("sv-SE", {
@@ -54,7 +59,7 @@ export function schoolDay(instant: string): string {
 }
 
 export function timeLabel(instant: string): string {
-  return new Date(instant).toLocaleTimeString("cs-CZ", {
+  return new Date(instant).toLocaleTimeString(i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ", {
     timeZone: "Europe/Prague",
     hour: "2-digit",
     minute: "2-digit",

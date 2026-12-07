@@ -15,7 +15,7 @@
     align-items: flex-start;
   }
   .access-account-grid > article > div:last-child {
-    flex-shrink: 0;
+    min-width: 0;
   }
   .access-role-list {
     display: grid;
@@ -24,7 +24,7 @@
   .access-account-grid details > summary {
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
+    min-height: var(--bod-layout-touch);
     padding-inline: 8px;
     border-radius: var(--radius-control);
     color: var(--color-text-secondary);

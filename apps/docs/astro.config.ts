@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +11,10 @@ import { defineConfig } from "astro/config";
 import { documentationMarkdown } from "./src/markdown";
 
 const workspace = fileURLToPath(new URL("../../", import.meta.url));
+const iconVersion = createHash("sha256")
+  .update(readFileSync(resolve(workspace, "apps/web/public/brand/favicon.svg")))
+  .digest("hex")
+  .slice(0, 12);
 const cache =
   process.env.BOD_CACHE_DIR ??
   resolve(
@@ -36,6 +41,15 @@ export default defineConfig({
                 // aliasy tokenu funguji i bez tailwind kompilatoru
                 rule.replaceWith({ selector: ":root", nodes: rule.nodes });
               },
+              layer(rule) {
+                // sdilena tlacitka maji prednost pred vychozim vzhledem starlight
+                if (
+                  rule.params === "components" &&
+                  rule.source?.input.file?.endsWith("/ui/styles/buttons.css")
+                ) {
+                  rule.replaceWith(rule.nodes);
+                }
+              },
             },
           },
         ],
@@ -52,12 +66,33 @@ export default defineConfig({
       customCss: ["./src/styles/docs.css"],
       components: {
         Head: "./src/components/Head.astro",
+        Hero: "./src/components/Hero.astro",
         SiteTitle: "./src/components/SiteTitle.astro",
         Search: "./src/components/Search.astro",
       },
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/bodhq/bod" }],
       credits: false,
-      favicon: "/brand/favicon.svg",
+      favicon: `/brand/favicon.svg?v=${iconVersion}`,
+      head: [
+        {
+          tag: "link",
+          attrs: {
+            rel: "icon",
+            type: "image/png",
+            sizes: "32x32",
+            href: `/brand/favicon.png?v=${iconVersion}`,
+          },
+        },
+        { tag: "link", attrs: { rel: "shortcut icon", href: `/favicon.ico?v=${iconVersion}` } },
+        {
+          tag: "link",
+          attrs: {
+            rel: "apple-touch-icon",
+            sizes: "180x180",
+            href: `/brand/apple-touch-icon.png?v=${iconVersion}`,
+          },
+        },
+      ],
       expressiveCode: { themes: ["github-light", "github-dark"] },
       sidebar: [
         { label: "Dokumentace", link: "/" },
@@ -67,6 +102,7 @@ export default defineConfig({
             { label: "Co je bod", slug: "getting-started/introduction" },
             { label: "Instalace a provoz", slug: "operations/deployment" },
             { label: "Agendy a závislosti", slug: "getting-started/modules" },
+            { label: "První nastavení školy", slug: "getting-started/school-setup" },
           ],
         },
         {

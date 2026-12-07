@@ -6,15 +6,15 @@ import {
   Button,
   ButtonLink,
   DateBadge,
+  DetailList,
+  DetailSection,
   dateLabel,
   EmptyState,
   ErrorState,
   LoadingState,
-  timeLabel as lessonTime,
-  Panel,
-  PanelHeader,
   valueLabels,
 } from "@bod/core";
+import { ScheduleLessonSummary } from "@bod/timetable";
 import { useId, useState } from "react";
 
 import { excuseStates } from "../attendance";
@@ -31,9 +31,18 @@ function StudentAttendance({
   showName: boolean;
 }) {
   const record = person.attendance;
-  const excuse = excuseStates[record?.is_excused ? "excused" : pending ? "pending" : "unresolved"];
+  const excuse =
+    excuseStates[
+      record?.is_excused
+        ? "excused"
+        : pending
+          ? "pending"
+          : record?.unexcused_at
+            ? "unexcused"
+            : "unresolved"
+    ];
   return (
-    <li className="timetable-detail-attendance">
+    <li className="lesson-attendance-item">
       {showName && <h4 className="font-semibold">{person.name}</h4>}
       <BadgeGroup>
         <Badge tone={record?.status === "present" ? "success" : record ? "warning" : "neutral"}>
@@ -57,18 +66,16 @@ function StudentAttendance({
           </Badge>
         )}
       </BadgeGroup>
-      {record?.note && (
-        <div className="timetable-detail-note">
-          <p className="ui-eyebrow">Poznámka k docházce</p>
-          <p className="whitespace-pre-wrap">{record.note}</p>
-        </div>
-      )}
-      {record?.excuse_reason && (
-        <div className="timetable-detail-note">
-          <p className="ui-eyebrow">Důvod omluvení</p>
-          <p className="whitespace-pre-wrap">{record.excuse_reason}</p>
-        </div>
-      )}
+      <DetailList
+        items={[
+          ...(record?.note
+            ? [{ key: "note", label: "Poznámka k docházce", value: record.note }]
+            : []),
+          ...(record?.excuse_reason
+            ? [{ key: "reason", label: "Důvod omluvení", value: record.excuse_reason }]
+            : []),
+        ]}
+      />
     </li>
   );
 }
@@ -92,13 +99,13 @@ export function ScheduledLessonDetail({
         { key: lesson.timetable_entry_id, starts: lesson.starts_at, entry: recorded, lesson },
         model.day,
       )}
-      variant="default"
+      variant="primary"
     >
       {recorded ? "Otevřít zápis" : "Zapsat hodinu"}
     </ButtonLink>
   ) : undefined;
   const roster = (
-    <ul className="timetable-detail-roster">
+    <ul className="lesson-detail-roster">
       {participants.map((person) => (
         <StudentAttendance
           key={person.student_id}
@@ -110,159 +117,148 @@ export function ScheduledLessonDetail({
     </ul>
   );
   return (
-    <div className="timetable-lesson-detail">
-      <BadgeGroup>
-        <DateBadge value={lesson.starts_at} label="Datum výuky" />
-        <Badge kind="time">
-          {lessonTime(lesson.starts_at)}–{lessonTime(lesson.ends_at)}
-        </Badge>
-        <Badge kind="group">{lesson.group_name}</Badge>
-        <Badge kind="room">{lesson.room_code ?? lesson.room_name ?? "Učebna neurčena"}</Badge>
-        <Badge kind="person">{lesson.teacher_name}</Badge>
-        {lesson.change_type === "cancelled" && <Badge tone="warning">Zrušená výuka</Badge>}
-        {lesson.change_type === "modified" && <Badge tone="info">Změna výuky</Badge>}
-        {recorded && (
-          <Badge
-            tone={recorded.status === "signed" ? "success" : "neutral"}
-            title={
-              recorded.signed_at ? `Podepsáno: ${dateLabel(recorded.signed_at, true)}` : undefined
+    <div className="ui-stack">
+      <ScheduleLessonSummary
+        lesson={lesson}
+        status={
+          recorded && (
+            <>
+              <Badge
+                tone={recorded.status === "signed" ? "success" : "neutral"}
+                title={
+                  recorded.signed_at
+                    ? `Podepsáno: ${dateLabel(recorded.signed_at, true)}`
+                    : undefined
+                }
+              >
+                {recorded.status === "signed" ? "Podepsaný zápis" : "Rozepsaný zápis"}
+              </Badge>
+              {recorded.signed_at && <DateBadge value={recorded.signed_at} label="Podepsáno" />}
+            </>
+          )
+        }
+      />
+      {(model.changes.length > 0 ||
+        lesson.unresolved_reasons.length > 0 ||
+        lesson.change_type === "modified") && (
+        <DetailSection title="Změny výuky">
+          {model.changes.length > 0 && (
+            <DetailList
+              items={model.changes.map((change) => ({
+                key: change.label,
+                label: change.label,
+                value: (
+                  <div className="ui-stack">
+                    <BadgeGroup>
+                      <Badge variant="plain">Původně: {change.before}</Badge>
+                      <Badge variant="plain" tone="info">
+                        Nyní: {change.after}
+                      </Badge>
+                    </BadgeGroup>
+                  </div>
+                ),
+              }))}
+            />
+          )}
+          {!model.changes.length && lesson.change_type === "modified" && (
+            <p>Hodina byla upravena oproti původnímu rozvrhu.</p>
+          )}
+          {lesson.unresolved_reasons.map((reason) => (
+            <p key={reason}>
+              {reason === "teacher_unavailable"
+                ? "Vyučující není dostupný. Zastupování ještě není vyřešené."
+                : "Učebna není dostupná. Náhradní prostor ještě není vyřešený."}
+            </p>
+          ))}
+        </DetailSection>
+      )}
+      {!model.canRead ? (
+        <EmptyState title="Zápis a docházka nejsou pro tento účet dostupné" />
+      ) : model.loading ? (
+        <LoadingState layout="detail">Načítám zápis a docházku…</LoadingState>
+      ) : model.error ? (
+        <ErrorState
+          title="Zápis a docházku se nepodařilo načíst"
+          error={model.error}
+          onRetry={model.retry}
+        />
+      ) : (
+        <>
+          <DetailSection title="Probraná látka" actions={journalAction}>
+            {recorded?.topic ? (
+              <p className="whitespace-pre-wrap">{recorded.topic}</p>
+            ) : (
+              <p className="panel-description">
+                {model.personal
+                  ? "Probraná látka zatím není zveřejněná."
+                  : "Probraná látka zatím není zapsaná."}
+              </p>
+            )}
+            {recorded?.note && (
+              <DetailList
+                items={[{ key: "note", label: "Interní poznámka k hodině", value: recorded.note }]}
+              />
+            )}
+          </DetailSection>
+          <DetailSection
+            title={model.personal ? "Docházka" : "Docházka žáků"}
+            actions={
+              model.personal ? (
+                <ButtonLink
+                  href={`/app/classbook?view=attendance${student ? `&student=${encodeURIComponent(student)}` : ""}`}
+                >
+                  Absence a omluvenky
+                </ButtonLink>
+              ) : undefined
             }
           >
-            {recorded.status === "signed"
-              ? recorded.signed_at
-                ? `Podepsáno ${dateLabel(recorded.signed_at)}`
-                : "Podepsaný zápis"
-              : "Rozepsaný zápis"}
-          </Badge>
-        )}
-      </BadgeGroup>
-      <div className="timetable-detail-body">
-        {(model.changes.length > 0 ||
-          lesson.unresolved_reasons.length > 0 ||
-          lesson.change_type === "modified") && (
-          <Panel padded={false} className="ui-stack">
-            <PanelHeader title="Změny výuky" level="h3" />
-            {model.changes.length > 0 && (
-              <dl className="timetable-detail-changes">
-                {model.changes.map((change) => (
-                  <div key={change.label}>
-                    <dt className="ui-eyebrow">{change.label}</dt>
-                    <dd>
-                      <BadgeGroup>
-                        <Badge>Původně: {change.before}</Badge>
-                        <Badge tone="info">Nyní: {change.after}</Badge>
-                      </BadgeGroup>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {!model.changes.length && lesson.change_type === "modified" && (
-              <p>Hodina byla upravena oproti původnímu rozvrhu.</p>
-            )}
-            {lesson.unresolved_reasons.map((reason) => (
-              <p key={reason}>
-                {reason === "teacher_unavailable"
-                  ? "Vyučující není dostupný. Zastupování ještě není vyřešené."
-                  : "Učebna není dostupná. Náhradní prostor ještě není vyřešený."}
+            {!recorded ? (
+              <p className="panel-description">
+                {model.personal
+                  ? "Docházka zatím není zapsaná. Chybějící záznam neznamená absenci."
+                  : "K hodině zatím není zapsaná docházka."}
               </p>
-            ))}
-          </Panel>
-        )}
-        {!model.canRead ? (
-          <EmptyState title="Zápis a docházka nejsou pro tento účet dostupné" />
-        ) : model.loading ? (
-          <LoadingState>Načítám zápis a docházku…</LoadingState>
-        ) : model.error ? (
-          <ErrorState
-            title="Zápis a docházku se nepodařilo načíst"
-            error={model.error}
-            onRetry={model.retry}
-          />
-        ) : (
-          <>
-            <Panel padded={false} className="ui-stack">
-              <PanelHeader title="Probraná látka" level="h3" actions={journalAction} />
-              {recorded?.topic ? (
-                <p className="whitespace-pre-wrap">{recorded.topic}</p>
-              ) : (
-                <p className="panel-description">
-                  {model.personal
-                    ? "Probraná látka zatím není zveřejněná."
-                    : "Probraná látka zatím není zapsaná."}
-                </p>
-              )}
-              {recorded?.note && (
-                <div className="timetable-detail-note">
-                  <h4 className="ui-eyebrow">Interní poznámka k hodině</h4>
-                  <p className="whitespace-pre-wrap">{recorded.note}</p>
+            ) : !participants.length ? (
+              <p className="panel-description">Pro tento výběr nejsou dostupní účastníci hodiny.</p>
+            ) : model.personal ? (
+              roster
+            ) : (
+              <>
+                <BadgeGroup>
+                  <Badge tone="success">Přítomni {summary.present}</Badge>
+                  {summary.absent > 0 && <Badge tone="warning">Chyběli {summary.absent}</Badge>}
+                  {summary.late > 0 && <Badge>Pozdní příchod {summary.late}</Badge>}
+                  {summary.released > 0 && <Badge>Dřívější odchod {summary.released}</Badge>}
+                  {summary.missing > 0 && <Badge>Nezapsáno {summary.missing}</Badge>}
+                </BadgeGroup>
+                <div className="ui-detail-section-actions">
+                  <Button
+                    variant="secondary"
+                    aria-expanded={rosterOpen}
+                    aria-controls={rosterId}
+                    onClick={() => setRosterOpen(!rosterOpen)}
+                  >
+                    {rosterOpen
+                      ? "Skrýt seznam žáků"
+                      : `Docházka jednotlivých žáků (${participants.length})`}
+                  </Button>
                 </div>
-              )}
-            </Panel>
-            <Panel padded={false} className="ui-stack">
-              <PanelHeader
-                title={model.personal ? "Docházka" : "Docházka žáků"}
-                level="h3"
-                actions={
-                  model.personal ? (
-                    <ButtonLink
-                      href={`/app/classbook?view=attendance${student ? `&student=${encodeURIComponent(student)}` : ""}`}
-                    >
-                      Absence a omluvenky
-                    </ButtonLink>
-                  ) : undefined
-                }
+                <div id={rosterId} hidden={!rosterOpen}>
+                  {roster}
+                </div>
+              </>
+            )}
+            {model.excuses.isFetching && <p role="status">Ověřuji stav omluvenek…</p>}
+            {model.excuses.isError && (
+              <ErrorState
+                title="Stav žádostí o omluvení se nepodařilo ověřit"
+                error={model.excuses.error}
+                onRetry={() => model.excuses.refetch()}
               />
-              {!recorded ? (
-                <p className="panel-description">
-                  {model.personal
-                    ? "Docházka zatím není zapsaná. Chybějící záznam neznamená absenci."
-                    : "K hodině zatím není zapsaná docházka."}
-                </p>
-              ) : !participants.length ? (
-                <p className="panel-description">
-                  Pro tento výběr nejsou dostupní účastníci hodiny.
-                </p>
-              ) : model.personal ? (
-                roster
-              ) : (
-                <>
-                  <BadgeGroup>
-                    <Badge tone="success">Přítomni {summary.present}</Badge>
-                    {summary.absent > 0 && <Badge tone="warning">Chyběli {summary.absent}</Badge>}
-                    {summary.late > 0 && <Badge>Pozdní příchod {summary.late}</Badge>}
-                    {summary.released > 0 && <Badge>Dřívější odchod {summary.released}</Badge>}
-                    {summary.missing > 0 && <Badge>Nezapsáno {summary.missing}</Badge>}
-                  </BadgeGroup>
-                  <div className="timetable-detail-roster-toggle">
-                    <Button
-                      variant="outline"
-                      aria-expanded={rosterOpen}
-                      aria-controls={rosterId}
-                      onClick={() => setRosterOpen(!rosterOpen)}
-                    >
-                      {rosterOpen
-                        ? "Skrýt seznam žáků"
-                        : `Docházka jednotlivých žáků (${participants.length})`}
-                    </Button>
-                  </div>
-                  <div id={rosterId} hidden={!rosterOpen}>
-                    {roster}
-                  </div>
-                </>
-              )}
-              {model.excuses.isFetching && <LoadingState>Ověřuji stav omluvenek…</LoadingState>}
-              {model.excuses.isError && (
-                <ErrorState
-                  title="Stav žádostí o omluvení se nepodařilo ověřit"
-                  error={model.excuses.error}
-                  onRetry={() => model.excuses.refetch()}
-                />
-              )}
-            </Panel>
-          </>
-        )}
-      </div>
+            )}
+          </DetailSection>
+        </>
+      )}
     </div>
   );
 }

@@ -1,28 +1,24 @@
-import { Globe, Laptop, Monitor, Smartphone, Trash2 } from "lucide-react";
+import { Laptop } from "lucide-react";
+import { useId } from "react";
 
-import { DateBadge } from "../../time/DateBadge";
+import { useAuthUser } from "../../auth/store";
+import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
-import { Badge, BadgeGroup } from "../../ui/feedback/Badge";
+import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
-import { Panel } from "../../ui/layout/Panel";
 import "../account.css";
+import { SessionCard } from "../components/SessionCard";
 import { useSecuritySettings } from "../hooks/useSecuritySettings";
 import { AccountPage } from "../layout/AccountPage";
 
-const getDeviceIcon = (userAgent: string | null) => {
-  if (!userAgent) return <Globe className="w-5 h-5" />;
-  const ua = userAgent.toLowerCase();
-  if (ua.includes("mobile") || ua.includes("android") || ua.includes("iphone")) {
-    return <Smartphone className="w-5 h-5" />;
-  }
-  return <Monitor className="w-5 h-5" />;
-};
-
 export default function SecurityView() {
+  const { t } = useTranslation();
+  const firstPassword = !!useAuthUser()?.must_change_password;
+  const errorId = useId();
   const model = useSecuritySettings();
   const {
     currentPassword,
@@ -32,12 +28,11 @@ export default function SecurityView() {
     confirmPassword,
     setConfirmPassword,
     passwordError,
+    passwordErrorFields,
     setPasswordError,
     changePassword,
     sessions,
-    isLoading,
-    isError,
-    error,
+    sessionContent,
     refetchSessions,
     revokeMutation,
     revokeMultipleMutation,
@@ -47,9 +42,14 @@ export default function SecurityView() {
     handleRevokeAll,
   } = model;
   return (
-    <AccountPage title="Zabezpečení a relace">
+    <AccountPage title={t("security.title")}>
       <section className="account-settings">
-        <Section title="Změnit heslo" description="Nové heslo musí mít alespoň 12 znaků.">
+        <Section
+          title={t(firstPassword ? "security.firstPasswordTitle" : "security.changePassword")}
+          description={t(
+            firstPassword ? "security.firstPasswordDescription" : "security.passwordDescription",
+          )}
+        >
           <form
             className="account-form"
             onSubmit={(event) => {
@@ -60,20 +60,25 @@ export default function SecurityView() {
           >
             <div className="account-form-grid">
               <Input
-                label="Současné heslo"
+                label={t("security.currentPassword")}
                 className="sm:col-span-2"
                 fieldWidth="standard"
                 type="password"
                 autoComplete="current-password"
+                maxLength={128}
+                aria-describedby={passwordError ? errorId : undefined}
+                error={passwordErrorFields.includes("current")}
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
                 required
                 disabled={changePassword.isPending}
               />
               <Input
-                label="Nové heslo"
+                label={t("security.newPassword")}
                 type="password"
                 autoComplete="new-password"
+                aria-describedby={passwordError ? errorId : undefined}
+                error={passwordErrorFields.includes("new")}
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 minLength={12}
@@ -82,9 +87,11 @@ export default function SecurityView() {
                 disabled={changePassword.isPending}
               />
               <Input
-                label="Potvrzení nového hesla"
+                label={t("security.confirmPassword")}
                 type="password"
                 autoComplete="new-password"
+                aria-describedby={passwordError ? errorId : undefined}
+                error={passwordErrorFields.includes("confirmation")}
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 minLength={12}
@@ -94,119 +101,92 @@ export default function SecurityView() {
               />
             </div>
             {passwordError && (
-              <p className="text-sm text-(--color-destructive)" role="alert">
+              <p id={errorId} className="field-error" role="alert">
                 {passwordError}
               </p>
             )}
             <FormActions
+              dirty={!!(currentPassword || newPassword || confirmPassword)}
               pending={changePassword.isPending}
-              submitLabel="Změnit heslo"
+              submitLabel={t("security.changePassword")}
               status={
                 <SaveStatus
                   dirty={!!(currentPassword || newPassword || confirmPassword)}
                   pending={changePassword.isPending}
                   saved={changePassword.isSuccess}
                   error={!!passwordError}
-                  idle="Heslo změníte tlačítkem Změnit heslo."
+                  idle={t("security.passwordIdle")}
                 />
               }
             />
           </form>
         </Section>
 
-        <Section
-          title="Aktivní zařízení"
-          description="Zkontrolujte přihlášení a odhlaste nepoužívaná zařízení."
-          icon={<Laptop aria-hidden="true" />}
-          actions={
-            sessions && sessions.length > 0 ? (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleRevokeAllOther}
-                  disabled={
-                    revokeMultipleMutation.isPending || sessions.length <= 1 || !currentSessionId
-                  }
-                  title={!currentSessionId ? "Aktuální relaci nelze bezpečně určit." : undefined}
-                >
-                  Odhlásit ostatní
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleRevokeAll}
-                  disabled={revokeMultipleMutation.isPending}
-                >
-                  Odhlásit vše
-                </Button>
-              </>
-            ) : undefined
-          }
-        >
-          <div className="flex flex-col gap-(--section-gap)">
-            {isLoading ? (
-              <div className="flex flex-col gap-4">
-                <Panel as="div" padded={false} className="h-20 w-full animate-pulse" />
-                <Panel as="div" padded={false} className="h-20 w-full animate-pulse" />
-              </div>
-            ) : isError ? (
-              <ErrorState
-                error={error}
-                title="Nastala chyba při načítání relací"
-                onRetry={() => refetchSessions()}
-              />
-            ) : sessions?.length === 0 ? (
-              <ErrorState
-                title="Aktuální relaci se nepodařilo načíst"
-                message="Jste přihlášeni, ale server nevrátil žádnou aktivní relaci. Zkuste seznam načíst znovu."
-                action={
-                  <Button variant="outline" size="sm" onClick={() => refetchSessions()}>
-                    Načíst znovu
+        {!firstPassword && (
+          <Section
+            title={t("security.devices")}
+            description={t("security.devicesDescription")}
+            icon={<Laptop aria-hidden="true" />}
+            actions={
+              sessions && sessions.length > 0 ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleRevokeAllOther}
+                    tone="danger"
+                    disabled={
+                      revokeMultipleMutation.isPending ||
+                      revokeMutation.isPending ||
+                      sessions.length <= 1 ||
+                      !currentSessionId
+                    }
+                    title={!currentSessionId ? t("security.currentUnknown") : undefined}
+                  >
+                    {t("security.signOutOthers")}
                   </Button>
-                }
-              />
-            ) : (
-              sessions?.map((session) => {
-                const isCurrent = session.id === currentSessionId;
-                return (
-                  <Panel as="div" key={session.id} padded={false} className="session-card">
-                    <div className="flex min-w-0 items-center gap-3 overflow-hidden sm:w-auto">
-                      <div className="session-device-icon">
-                        {getDeviceIcon(session.user_agent ?? null)}
-                      </div>
-                      <div className="flex flex-col overflow-hidden gap-1">
-                        <h3 className="font-semibold" title={session.user_agent ?? undefined}>
-                          {session.deviceName}
-                        </h3>
-                        <BadgeGroup>
-                          {isCurrent && (
-                            <Badge tone="info" className="session-current">
-                              Tohle zařízení
-                            </Badge>
-                          )}
-                          <Badge>{session.ip_address || "Neznámá IP adresa"}</Badge>
-                          <DateBadge value={session.last_seen_at} label="Naposledy aktivní" />
-                        </BadgeGroup>
-                      </div>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => handleRevoke(session.id)}
-                      aria-label={`Odhlásit ${session.deviceName}`}
-                      disabled={revokeMutation.isPending}
-                      className="shrink-0 self-start sm:self-auto"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Odhlásit
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleRevokeAll}
+                    tone="danger"
+                    disabled={revokeMultipleMutation.isPending || revokeMutation.isPending}
+                  >
+                    {t("security.signOutAll")}
+                  </Button>
+                </>
+              ) : undefined
+            }
+          >
+            <AsyncList
+              state={sessionContent}
+              onRetry={() => refetchSessions()}
+              label={t("security.devices")}
+              className="ui-stack ui-plain-list"
+              getKey={(session) => session.id}
+              empty={
+                <ErrorState
+                  title={t("security.sessionMissing")}
+                  message={t("security.sessionMissingDescription")}
+                  action={
+                    <Button variant="secondary" size="sm" onClick={() => refetchSessions()}>
+                      {t("security.reload")}
                     </Button>
-                  </Panel>
-                );
-              })
-            )}
-          </div>
-        </Section>
+                  }
+                />
+              }
+            >
+              {(value) => (
+                <SessionCard
+                  value={value}
+                  currentId={currentSessionId}
+                  onRevoke={handleRevoke}
+                  pending={revokeMutation.isPending || revokeMultipleMutation.isPending}
+                />
+              )}
+            </AsyncList>
+          </Section>
+        )}
       </section>
     </AccountPage>
   );

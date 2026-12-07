@@ -1,6 +1,6 @@
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-import { Button, Panel, removeRow, rowLabel, Select } from "@bod/core";
+import { Button, Panel, PanelHeader, removeRow, rowLabel, Select } from "@bod/core";
 
 import { weekdays } from "../editor";
 import { placementIssues } from "../planning";
@@ -63,24 +63,24 @@ export function PlacementInspector({ model }: { model: Model }) {
     days,
     week,
   } = model;
-  if (!week) return null;
+  if (!week || (!inspected && !selected)) return null;
   return (
     <Panel
-      padded={false}
       as="aside"
-      className="min-w-0 space-y-5 p-4"
+      className="planner-inspector min-w-0 space-y-5"
       aria-label="Souvislosti hodiny"
     >
-      <div>
-        <p className="ui-eyebrow">Souvislosti</p>
-        <h3 className="mt-1 font-semibold">
-          {inspectedAssignment
+      <PanelHeader
+        level="h3"
+        eyebrow="Souvislosti"
+        title={
+          inspectedAssignment
             ? label(inspectedAssignment)
             : selected
               ? subject(selected)
-              : "Pomocník při plánování"}
-        </h3>
-      </div>
+              : "Pomocník při plánování"
+        }
+      />
       {inspected && inspectedAssignment ? (
         <>
           <p className="text-sm">
@@ -100,14 +100,14 @@ export function PlacementInspector({ model }: { model: Model }) {
           {writable && (
             <div className="flex flex-wrap gap-2">
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => setEditor({ initial: inspected, existing: inspected })}
               >
                 Upravit hodinu
               </Button>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   setMoving(inspected);
@@ -117,7 +117,8 @@ export function PlacementInspector({ model }: { model: Model }) {
                 Přesunout
               </Button>
               <Button
-                variant="outline"
+                tone="danger"
+                variant="secondary"
                 size="sm"
                 onClick={() =>
                   confirm({
@@ -138,7 +139,7 @@ export function PlacementInspector({ model }: { model: Model }) {
               </Button>
             </div>
           )}
-          <Button variant="outline" size="sm" onClick={() => setInspectedId("")}>
+          <Button variant="secondary" size="sm" onClick={() => setInspectedId("")}>
             Zpět k výběru výuky
           </Button>
         </>
@@ -154,7 +155,7 @@ export function PlacementInspector({ model }: { model: Model }) {
               label="Umísťovat do učebny"
               value={roomId}
               disabled={!!moving}
-              onChange={(event) => setRoomId(event.target.value)}
+              onValueChange={(value) => setRoomId(value)}
             >
               <option value="">Zvolím při umístění</option>
               {planning
@@ -176,7 +177,7 @@ export function PlacementInspector({ model }: { model: Model }) {
           <Select
             label="Vodítko pro tuto výuku"
             value={preferredTime}
-            onChange={(event) => setPreferredTime(event.target.value)}
+            onValueChange={(value) => setPreferredTime(value)}
           >
             <option value="">Bez preference času</option>
             <option value="morning">Ráno, první 3 hodiny</option>

@@ -6,8 +6,8 @@ import { useState } from "react";
 import { attendancePeriodError, initialAttendancePeriod } from "../attendance";
 import { getAttendanceView } from "../attendance-api";
 
-/** Shared attendance source; statistics and excuse drafts keep separate screen state. */
-export function useAttendanceData() {
+// spolecny zdroj dochazky; prehled a omluvenka maji samostatny stav
+export function useAttendanceData(initialPeriod = initialAttendancePeriod) {
   const user = useAuthUser();
   const can = usePermissions();
   const { parent, children } = useChildren();
@@ -24,7 +24,7 @@ export function useAttendanceData() {
   const studentName = parent
     ? children.data?.find((child) => child.student_id === student)?.name
     : undefined;
-  const [period, setPeriod] = useState(initialAttendancePeriod);
+  const [period, setPeriod] = useState(initialPeriod);
   const rangeError = attendancePeriodError(period.from, period.to);
   const query = useQuery({
     queryKey: [...workspaceKey, "attendance", student, period.from, period.to],
@@ -54,7 +54,6 @@ export function useAttendanceData() {
     query,
     records,
     setStudent: (id: string) => selectStudent(id),
-    changePeriod: (field: "from" | "to", value: string) =>
-      setPeriod((previous) => ({ ...previous, [field]: value })),
+    setPeriod: (next: typeof period) => setPeriod(next),
   };
 }

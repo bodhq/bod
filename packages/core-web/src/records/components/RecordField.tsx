@@ -1,7 +1,9 @@
 import type { FieldDefinition } from "../types";
 
+import { useTranslation } from "../../i18n/runtime";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { DatePicker } from "../../ui/forms/DatePicker";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Textarea } from "../../ui/forms/Textarea";
@@ -23,6 +25,7 @@ export function RecordField({
   applyScope?: boolean;
   min?: number | string;
 }) {
+  const { t } = useTranslation();
   if (field.reference)
     return (
       <ReferenceField
@@ -52,10 +55,11 @@ export function RecordField({
           onChange={onChange}
           required={field.required}
           options={[
-            ...(!field.required ? [{ value: "", label: "Bez výběru" }] : []),
+            ...(!field.required ? [{ value: "", label: t("records.noSelection") }] : []),
             ...options.map((option) => ({
               value: option,
               label: field.optionLabels?.[option] ?? valueLabels[option] ?? option,
+              tone: field.optionTones?.[option],
             })),
           ]}
         />
@@ -67,9 +71,9 @@ export function RecordField({
         label={field.label}
         value={String(value ?? "")}
         required={field.required}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(value) => onChange(value)}
       >
-        <option value="">Vyberte…</option>
+        <option value="">{t("records.select")}</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {field.name === "day_of_week"
@@ -80,6 +84,16 @@ export function RecordField({
           </option>
         ))}
       </Select>
+    );
+  if (field.type === "date")
+    return (
+      <DatePicker
+        label={field.label}
+        value={String(value ?? "")}
+        onChange={onChange}
+        required={field.required}
+        min={typeof min === "string" ? min : undefined}
+      />
     );
   if (field.type === "object")
     return <ParametersField label={field.label} value={value} onChange={onChange} />;
@@ -99,11 +113,13 @@ export function RecordField({
       type={
         field.type === "date-time"
           ? "datetime-local"
-          : ["date", "time"].includes(field.type)
-            ? field.type
-            : ["integer", "number"].includes(field.type)
-              ? "number"
-              : "text"
+          : field.type === "time"
+            ? "time"
+            : field.type === "email"
+              ? "email"
+              : ["integer", "number"].includes(field.type)
+                ? "number"
+                : "text"
       }
       step={field.type === "number" ? "any" : undefined}
       value={String(value ?? "")}

@@ -1,96 +1,139 @@
 import type { AttendanceGrouping, AttendanceOverviewGroup } from "../attendance-overview";
 
-import { BadgeGroup, DateBadge, Panel } from "@bod/core";
-
-const number = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 1 });
+import {
+  BadgeGroup,
+  type ContentValue,
+  DateBadge,
+  DisclosureSummary,
+  Skeleton,
+  useTranslation,
+} from "@bod/core";
 
 export function AttendanceOverview({
-  groups,
+  value,
   grouping = "subjects",
 }: {
-  groups: AttendanceOverviewGroup[];
+  value: ContentValue<readonly AttendanceOverviewGroup[]>;
   grouping?: AttendanceGrouping;
 }) {
+  const { t, i18n } = useTranslation("classbook");
+  const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
+  const groups = value.status === "ready" ? value.data : [null, null, null];
   return (
-    <Panel padded={false} className="attendance-overview" aria-label="Přehled absence">
+    <div className="attendance-overview">
       <table className="ui-table attendance-overview-table">
         <caption className="sr-only">
-          Absence podle {grouping === "subjects" ? "předmětů" : "dnů"} za zvolené období
+          {t(grouping === "subjects" ? "overview.captionSubjects" : "overview.captionDays")}
         </caption>
         <thead>
           <tr>
-            <th scope="col">{grouping === "subjects" ? "Předmět" : "Den"}</th>
-            <th scope="col">Absence</th>
-            <th scope="col">Celé absence</th>
-            <th scope="col">Zapsané hodiny</th>
+            <th scope="col">{t(grouping === "subjects" ? "overview.subject" : "overview.day")}</th>
+            <th scope="col">{t("overview.absence")}</th>
+            <th scope="col">{t("overview.absent")}</th>
+            <th scope="col">{t("overview.total")}</th>
           </tr>
         </thead>
         <tbody>
-          {groups.map((group) => (
-            <tr key={group.id}>
+          {groups.map((group, index) => (
+            <tr key={group?.id ?? `loading:${index}`}>
               <th scope="row" className="attendance-overview-subject">
-                <span className="attendance-overview-name">{group.label}</span>
-                {group.date && (
+                <span className="attendance-overview-name">
+                  {group ? (
+                    grouping === "days" ? (
+                      group.date ? (
+                        new Date(`${group.date}T12:00:00Z`).toLocaleDateString(
+                          i18n.resolvedLanguage,
+                          { timeZone: "Europe/Prague", weekday: "long" },
+                        )
+                      ) : (
+                        t("overview.unknownDay")
+                      )
+                    ) : (
+                      group.label
+                    )
+                  ) : (
+                    <Skeleton />
+                  )}
+                </span>
+                {grouping === "days" && (!group || group.date) && (
                   <BadgeGroup>
-                    <DateBadge value={group.date} label="Den výuky" />
+                    {group?.date ? (
+                      <DateBadge value={group.date} label={t("overview.lessonDay")} />
+                    ) : (
+                      <Skeleton variant="badge" />
+                    )}
                   </BadgeGroup>
                 )}
                 <details className="attendance-overview-details">
-                  <summary>Podrobnosti</summary>
+                  <DisclosureSummary tabIndex={0}>{t("overview.details")}</DisclosureSummary>
                   <dl className="attendance-overview-breakdown">
                     <div>
-                      <dt>Přítomnost</dt>
-                      <dd>{group.summary.present}</dd>
+                      <dt>{t("overview.present")}</dt>
+                      <dd>{group ? group.summary.present : <Skeleton />}</dd>
                     </div>
                     <div>
-                      <dt>Pozdní příchody</dt>
-                      <dd>{group.summary.late}</dd>
+                      <dt>{t("overview.late")}</dt>
+                      <dd>{group ? group.summary.late : <Skeleton />}</dd>
                     </div>
                     <div>
-                      <dt>Dřívější odchody</dt>
-                      <dd>{group.summary.early}</dd>
+                      <dt>{t("overview.early")}</dt>
+                      <dd>{group ? group.summary.early : <Skeleton />}</dd>
                     </div>
                     <div>
-                      <dt>Omluvené záznamy</dt>
-                      <dd>{group.summary.excused}</dd>
+                      <dt>{t("overview.excused")}</dt>
+                      <dd>{group ? group.summary.excused : <Skeleton />}</dd>
                     </div>
                     <div>
-                      <dt>Bez potvrzené omluvy</dt>
-                      <dd>{group.summary.unresolved + group.summary.pending}</dd>
+                      <dt>{t("attendance.unexcused")}</dt>
+                      <dd>{group ? group.summary.unexcused : <Skeleton />}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("overview.unresolved")}</dt>
+                      <dd>
+                        {group ? group.summary.unresolved + group.summary.pending : <Skeleton />}
+                      </dd>
                     </div>
                   </dl>
                 </details>
-                {group.summary.unknown > 0 && (
+                {group && group.summary.unknown > 0 && (
                   <p className="attendance-hint">
-                    Chybí úplné údaje pro výpočet procenta ({group.summary.unknown}).
+                    {t("overview.missingData", { count: group.summary.unknown })}
                   </p>
                 )}
               </th>
               <td className="attendance-overview-value">
-                <span className="attendance-overview-mobile-label">Absence</span>
+                <span className="attendance-overview-mobile-label">{t("overview.absence")}</span>
                 <strong>
-                  {group.summary.percent == null
-                    ? "—"
-                    : `${number.format(group.summary.percent)} %`}
+                  {!group ? (
+                    <Skeleton />
+                  ) : group.summary.percent == null ? (
+                    "—"
+                  ) : (
+                    `${number.format(group.summary.percent)} %`
+                  )}
                 </strong>
                 <span className="attendance-hint">
-                  {group.summary.unknown
-                    ? "Neúplné údaje"
-                    : `${number.format(group.summary.missedMinutes)} min`}
+                  {!group ? (
+                    <Skeleton />
+                  ) : group.summary.unknown ? (
+                    t("overview.incomplete")
+                  ) : (
+                    t("overview.minutes", { value: number.format(group.summary.missedMinutes) })
+                  )}
                 </span>
               </td>
               <td className="attendance-overview-value">
-                <span className="attendance-overview-mobile-label">Celé absence</span>
-                <strong>{group.summary.absent}</strong>
+                <span className="attendance-overview-mobile-label">{t("overview.absent")}</span>
+                <strong>{group ? group.summary.absent : <Skeleton />}</strong>
               </td>
               <td className="attendance-overview-value">
-                <span className="attendance-overview-mobile-label">Zapsané hodiny</span>
-                <strong>{group.summary.total}</strong>
+                <span className="attendance-overview-mobile-label">{t("overview.total")}</span>
+                <strong>{group ? group.summary.total : <Skeleton />}</strong>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </Panel>
+    </div>
   );
 }

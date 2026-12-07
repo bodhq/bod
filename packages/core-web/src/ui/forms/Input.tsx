@@ -33,6 +33,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     >
       <input
         {...props}
+        tabIndex={props.tabIndex ?? 0}
         ref={ref}
         id={inputId}
         className="ui-control"

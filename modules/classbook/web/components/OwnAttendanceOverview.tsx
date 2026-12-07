@@ -1,56 +1,57 @@
-import { ChoiceGroup, EmptyState, ErrorState, LoadingState, Panel, PanelHeader } from "@bod/core";
+import {
+  AsyncContent,
+  ChoiceGroup,
+  DisclosureSummary,
+  EmptyState,
+  Panel,
+  PanelHeader,
+  queryContent,
+  useTranslation,
+} from "@bod/core";
 
 import { useAttendanceOverview } from "../hooks/useAttendanceOverview";
 import { AttendanceOverview } from "./AttendanceOverview";
 import { AttendancePeriodFields } from "./AttendancePeriodFields";
 
 export function OwnAttendanceOverview() {
+  const { t } = useTranslation("classbook");
   const attendance = useAttendanceOverview();
-  const { student, rangeError, query, records, grouping, setGrouping, groups } = attendance;
+  const { student, rangeError, query, grouping, setGrouping, groups } = attendance;
   return (
     <section className="ui-stack">
       <Panel as="div" className="personal-attendance-filters">
-        <PanelHeader
-          title="Přehled absence"
-          description="Celková absence za zvolené období podle předmětů nebo dnů."
-        />
+        <PanelHeader title={t("overview.title")} description={t("overview.description")} />
         <div className="classbook-filter-bar">
           <AttendancePeriodFields attendance={attendance} />
           <ChoiceGroup
-            label="Zobrazení přehledu"
+            label={t("overview.grouping")}
             value={grouping}
             onChange={setGrouping}
             options={[
-              { value: "subjects", label: "Podle předmětů" },
-              { value: "days", label: "Podle dnů" },
+              { value: "subjects", label: t("overview.bySubjects") },
+              { value: "days", label: t("overview.byDays") },
             ]}
           />
         </div>
         <details className="classbook-help">
-          <summary>Jak se počítá absence?</summary>
-          <p className="attendance-hint">
-            Procenta vycházejí ze všech hodin se zapsanou docházkou v období, včetně přítomnosti.
-            Absence je podíl zameškaných minut z celkového času výuky. Zahrnuje omluvené hodiny,
-            zpoždění i dřívější odchody.
-          </p>
+          <DisclosureSummary tabIndex={0}>{t("overview.helpTitle")}</DisclosureSummary>
+          <p className="attendance-hint">{t("overview.help")}</p>
         </details>
+        {!rangeError && !!student && (
+          <AsyncContent state={queryContent(query, () => groups)} onRetry={() => query.refetch()}>
+            {(value) =>
+              value.status === "ready" && value.data.length === 0 ? (
+                <EmptyState
+                  title={t("overview.empty")}
+                  description={t("overview.emptyDescription")}
+                />
+              ) : (
+                <AttendanceOverview value={value} grouping={grouping} />
+              )
+            }
+          </AsyncContent>
+        )}
       </Panel>
-      {rangeError || !student ? null : query.isLoading ? (
-        <LoadingState>Načítám přehled absence…</LoadingState>
-      ) : query.isError ? (
-        <ErrorState
-          title="Přehled absence se nepodařilo načíst"
-          error={query.error}
-          onRetry={() => query.refetch()}
-        />
-      ) : !records.length ? (
-        <EmptyState
-          title="V tomto období není zapsaná docházka"
-          description="Zobrazují se pouze hodiny s podepsaným zápisem. Můžete zvolit jiné období."
-        />
-      ) : (
-        <AttendanceOverview groups={groups} grouping={grouping} />
-      )}
     </section>
   );
 }

@@ -3,13 +3,16 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  field,
   Input,
   LoadingState,
   Panel,
   PanelHeader,
+  RecordDialog,
   rowLabel,
   Select,
   searchText,
+  useTranslation,
 } from "@bod/core";
 
 import "../groups.css";
@@ -21,6 +24,19 @@ import { ManualGroupDialog } from "./ManualGroupDialog";
 
 export function PlanningGroups() {
   const studio = usePlanningGroups();
+  const { t } = useTranslation("school");
+  const classOptions = Object.fromEntries(
+    studio.classes
+      .filter(
+        (classroom) =>
+          !studio.groups.some(
+            (group) =>
+              group.source_class_id === classroom.id &&
+              group.membership_mode === "class_enrollment",
+          ),
+      )
+      .map((classroom) => [String(classroom.id), rowLabel(classroom)]),
+  );
   const {
     data,
     scope,
@@ -53,7 +69,7 @@ export function PlanningGroups() {
       <Panel className="ui-stack">
         <PanelHeader
           title="Výukové skupiny"
-          description="Spojte žáky napříč třídami. Než začnete rozmisťovat výuku, ověřte, které skupiny mohou běžet současně."
+          description={t("groups.description")}
           actions={
             <Button disabled={!scope} onClick={open}>
               + Sestavit skupinu
@@ -74,7 +90,7 @@ export function PlanningGroups() {
         />
       )}
       {groups.length > 0 && (
-        <Panel as="div" padded={false} className="flex flex-wrap items-end gap-3 p-4">
+        <Panel as="div" className="flex flex-wrap items-end gap-3">
           <Input
             label="Najít skupinu"
             fieldWidth="standard"
@@ -86,7 +102,7 @@ export function PlanningGroups() {
             label="Skupina pro kontrolu"
             fieldWidth="standard"
             value={String(selected?.id ?? "")}
-            onChange={(event) => setSelectedId(event.target.value)}
+            onValueChange={(value) => setSelectedId(value)}
           >
             {groups
               .filter(
@@ -106,7 +122,7 @@ export function PlanningGroups() {
         <GroupRelations model={studio} />
       ) : (
         <EmptyState title="Začněte sestavením první skupiny">
-          Například tělocvik napříč třídami nebo společná jazyková skupina.
+          {t("groups.emptyDescription")}
         </EmptyState>
       )}
       <Dialog
@@ -114,12 +130,24 @@ export function PlanningGroups() {
         onClose={() => setAdding(false)}
         title="Jak chcete vytvořit skupiny?"
         showCancel
-        description="Automaticky rozdělte třídu, nebo sestavte společnou skupinu z konkrétních žáků."
+        description={t("groups.creationDescription")}
         className="max-w-3xl"
       >
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Button
-            variant="outline"
+            variant="secondary"
+            disabled={!Object.keys(classOptions).length}
+            onClick={() => setCreationMethod("class")}
+            className="h-auto min-h-36 justify-start p-5 text-left"
+            contentClassName="flex-col items-start gap-3"
+          >
+            <span className="text-lg font-semibold">{t("groups.wholeClass")}</span>
+            <span className="text-sm font-normal text-(--color-muted-foreground)">
+              {t("groups.wholeClassDescription")}
+            </span>
+          </Button>
+          <Button
+            variant="secondary"
             className="h-auto min-h-36 justify-start p-5 text-left"
             contentClassName="flex-col items-start gap-3"
             onClick={() => setCreationMethod("automatic")}
@@ -131,7 +159,7 @@ export function PlanningGroups() {
             </span>
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             className="h-auto min-h-36 justify-start p-5 text-left"
             contentClassName="flex-col items-start gap-3"
             disabled={!can("users.manage") || !accounts.isSuccess}
@@ -145,6 +173,22 @@ export function PlanningGroups() {
           </Button>
         </div>
       </Dialog>
+      {adding && creationMethod === "class" && (
+        <RecordDialog
+          title={t("groups.wholeClass")}
+          description={t("groups.wholeClassDescription")}
+          fields={[
+            field("source_class_id", t("groups.class"), "uuid", {
+              required: true,
+              options: Object.keys(classOptions),
+              optionLabels: classOptions,
+            }),
+          ]}
+          onClose={() => setAdding(false)}
+          onSave={(body) => studio.createClassGroup.mutateAsync(body)}
+          label={t("groups.createClassGroup")}
+        />
+      )}
       <AutomaticGroupBuilder
         key={scope?.interval.start}
         open={adding && creationMethod === "automatic"}

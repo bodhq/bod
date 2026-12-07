@@ -1,8 +1,12 @@
-import { classbookQueries } from "@bod/classbook";
 import { usePermissions } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
+import { useOverviewApis } from "../api";
+
 export function useExcuseTasks() {
+  const {
+    classbook: { classbookQueries },
+  } = useOverviewApis();
   const can = usePermissions();
   const enabled = can("attendance.excuse");
   const query = useQuery({

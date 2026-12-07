@@ -1,6 +1,6 @@
 import type { useCycleSequence } from "../hooks/useCycleSequence";
 
-import { dateLabel } from "@bod/core";
+import { dateLabel, Panel, PanelHeader } from "@bod/core";
 
 import { cyclePreview } from "../cycle";
 
@@ -11,16 +11,16 @@ type Model = Pick<
 export function CyclePreview({ model }: { model: Model }) {
   const { dirty, valid, anchor, phases, tone, code } = model;
   return (
-    <section className="ui-stack xl:sticky xl:top-4">
-      <div>
-        <h3 className="font-semibold">
-          <span className="visual-step-number">3</span>Náhled opakování
-        </h3>
-        <p className="mt-2 text-sm text-(--color-muted-foreground)">
-          {dirty ? "Náhled rozepsaného nastavení" : "Náhled uloženého opakování"}, první pondělí
-          každého týdne. Výjimky a prázdniny nastavíte v Kalendáři.
-        </p>
-      </div>
+    <Panel className="ui-stack xl:sticky xl:top-4">
+      <PanelHeader
+        level="h3"
+        title={
+          <>
+            <span className="visual-step-number">3</span>Náhled opakování
+          </>
+        }
+        description={`${dirty ? "Náhled rozepsaného nastavení" : "Náhled uloženého opakování"}, první pondělí každého týdne. Výjimky a prázdniny nastavíte v Kalendáři.`}
+      />
       {valid ? (
         <section className="visual-ribbon visual-cycle-preview" aria-label="Náhled dvanácti týdnů">
           {cyclePreview(anchor, phases).map((item) => (
@@ -37,6 +37,6 @@ export function CyclePreview({ model }: { model: Model }) {
           Poskládejte opakování a zvolte počáteční pondělí pro náhled.
         </p>
       )}
-    </section>
+    </Panel>
   );
 }

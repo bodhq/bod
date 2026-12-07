@@ -26,9 +26,8 @@ export function RoomDetails({ model }: { model: Model }) {
   if (!selected) return null;
   return (
     <section className="ui-stack">
-      <Panel padded={false} className="ui-stack p-4 room-details-summary">
+      <Panel className="ui-stack room-details-summary">
         <PageHeader
-          compact
           showBreadcrumbs={false}
           showAppActions={false}
           level="h2"
@@ -36,10 +35,10 @@ export function RoomDetails({ model }: { model: Model }) {
           description={`${typeName(selected.room_type_code)}, ${String(selected.capacity)} míst`}
           actions={
             <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" onClick={() => setSelectedId("")}>
+              <Button variant="secondary" onClick={() => setSelectedId("")}>
                 ← Zpět na učebny
               </Button>
-              <Button variant="outline" onClick={() => setLayoutOpen(true)}>
+              <Button variant="secondary" onClick={() => setLayoutOpen(true)}>
                 Umístění v budově
               </Button>
               <Button onClick={() => setEditor({ row: selected })}>Upravit údaje</Button>

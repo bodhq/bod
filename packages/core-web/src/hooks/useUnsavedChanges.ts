@@ -43,6 +43,7 @@ export function useUnsavedChanges(dirty: boolean) {
         title: t("unsaved.title"),
         description: t("unsaved.description"),
         confirmLabel: t("unsaved.leave"),
+        destructive: true,
         onConfirm: () => router.push(url.pathname + url.search + url.hash),
       });
     };

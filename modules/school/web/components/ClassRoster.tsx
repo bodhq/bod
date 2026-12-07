@@ -4,13 +4,17 @@ import {
   addDays,
   Button,
   Checkbox,
+  DateRangePicker,
   Dialog,
+  DialogActions,
+  DisclosureSummary,
   dateLabel,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
   Panel,
+  PanelHeader,
   RecordDialog,
   RecordScopeProvider,
   request,
@@ -65,29 +69,26 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
     return <ErrorState error={accounts.error ?? years.error ?? enrollments.error} />;
   return (
     <section className="ui-stack">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h3 className="text-xl font-semibold">Žáci třídy</h3>
-          <p className="mt-1 text-sm text-(--color-muted-foreground)">
-            Počet žáků: {rows.length}
-            {year ? `, školní rok ${year.name}` : ""}
-          </p>
-        </div>
-        <Button
-          disabled={!year}
-          onClick={() => {
-            setPeriodStart(yearStart);
-            setPeriodEnd(yearEnd);
-            setAdding(true);
-            setSelected([]);
-            setSaved(0);
-            setSearch("");
-            assign.reset();
-          }}
-        >
-          Přidat žáky do třídy
-        </Button>
-      </div>
+      <PanelHeader
+        title="Žáci třídy"
+        description={`Počet žáků: ${rows.length}${year ? `, školní rok ${year.name}` : ""}`}
+        actions={
+          <Button
+            disabled={!year}
+            onClick={() => {
+              setPeriodStart(yearStart);
+              setPeriodEnd(yearEnd);
+              setAdding(true);
+              setSelected([]);
+              setSaved(0);
+              setSearch("");
+              assign.reset();
+            }}
+          >
+            Přidat žáky do třídy
+          </Button>
+        }
+      />
       {!rows.length ? (
         <EmptyState title="Třída zatím nemá žádné žáky">
           Vyberte žáky ze školního seznamu. Přiřazení ke třídě a školnímu roku vyplníme za vás.
@@ -117,11 +118,11 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="outline" onClick={() => setEditingRange(row)}>
+                  <Button variant="secondary" onClick={() => setEditingRange(row)}>
                     Upravit zařazení
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => setFamilyStudent(String(row.student_id))}
                   >
                     Rodiče a kontakty
@@ -186,7 +187,7 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
         }}
         description={`Vybraní žáci budou patřit do třídy ${rowLabel(classroom)} ${periodStart === yearStart && periodEnd === yearEnd ? `po celý školní rok ${year?.name ?? ""}` : "ve zvoleném období"}.`}
       >
-        <div className="mt-5 space-y-4">
+        <div className="ui-stack">
           <Input
             label="Najít žáka"
             placeholder="Jméno nebo uživatelské jméno"
@@ -194,30 +195,21 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
             disabled={assign.isPending}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <Panel as="details" padded={false} className="p-3">
-            <summary className="cursor-pointer text-sm font-medium">
+          <Panel as="details">
+            <DisclosureSummary tabIndex={0} className="cursor-pointer text-sm font-medium">
               Jiné období než celý školní rok
-            </summary>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <Input
-                label="Zařadit od"
-                type="date"
+            </DisclosureSummary>
+            <div className="mt-4">
+              <DateRangePicker
+                allowOpenEnd
                 min={yearStart}
                 max={yearEnd ? addDays(yearEnd, -1) : undefined}
-                value={periodStart}
+                value={{ from: periodStart, to: periodEnd ? addDays(periodEnd, -1) : "" }}
                 disabled={assign.isPending}
-                onChange={(event) => setPeriodStart(event.target.value)}
-              />
-              <Input
-                label="Poslední den ve třídě"
-                type="date"
-                min={periodStart}
-                max={yearEnd ? addDays(yearEnd, -1) : undefined}
-                value={periodEnd ? addDays(periodEnd, -1) : ""}
-                disabled={assign.isPending}
-                onChange={(event) =>
-                  setPeriodEnd(event.target.value ? addDays(event.target.value, 1) : "")
-                }
+                onChange={({ from, to }) => {
+                  setPeriodStart(from);
+                  setPeriodEnd(to ? addDays(to, 1) : "");
+                }}
               />
             </div>
           </Panel>
@@ -263,18 +255,24 @@ export function ClassRoster({ classroom }: { classroom: Row }) {
               error={assign.error}
             />
           )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" disabled={assign.isPending} onClick={() => setAdding(false)}>
-              Zrušit
-            </Button>
-            <Button
-              isLoading={assign.isPending}
-              disabled={!selected.length}
-              onClick={() => assign.mutate()}
-            >
-              Přidat vybrané žáky ({selected.length})
-            </Button>
-          </div>
+          <DialogActions>
+            <div className="form-actions">
+              <Button
+                variant="secondary"
+                disabled={assign.isPending}
+                onClick={() => setAdding(false)}
+              >
+                Zrušit
+              </Button>
+              <Button
+                isLoading={assign.isPending}
+                disabled={!selected.length}
+                onClick={() => assign.mutate()}
+              >
+                Přidat vybrané žáky ({selected.length})
+              </Button>
+            </div>
+          </DialogActions>
         </div>
       </Dialog>
     </section>

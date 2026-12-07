@@ -1,27 +1,11 @@
 import type { LessonDetailProps } from "./LessonDetailContext";
 
-import { Badge, BadgeGroup, DateBadge, timeLabel } from "@bod/core";
-
 import { useClassbookLessonDetail } from "./LessonDetailContext";
+import { ScheduleLessonSummary } from "./ScheduleLessonSummary";
 
 export function ScheduleLessonDetail(props: LessonDetailProps) {
   const Detail = useClassbookLessonDetail();
   if (Detail) return <Detail {...props} />;
   const { lesson } = props;
-  return (
-    <div className="ui-stack">
-      <BadgeGroup>
-        <DateBadge value={lesson.starts_at} />
-        <Badge kind="time">
-          {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
-        </Badge>
-        <Badge kind="group">{lesson.group_name}</Badge>
-        <Badge kind="person">{lesson.teacher_name}</Badge>
-        {lesson.room_id && <Badge kind="room">{lesson.room_code ?? lesson.room_name}</Badge>}
-        {lesson.change_type === "cancelled" && <Badge tone="warning">Zrušená výuka</Badge>}
-        {lesson.change_type === "modified" && <Badge tone="info">Změna výuky</Badge>}
-      </BadgeGroup>
-      <p>{lesson.subject_name}</p>
-    </div>
-  );
+  return <ScheduleLessonSummary lesson={lesson} />;
 }

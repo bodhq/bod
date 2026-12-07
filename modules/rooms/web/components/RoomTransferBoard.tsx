@@ -1,7 +1,7 @@
 import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { useTransferSetup } from "../hooks/useTransferSetup";
 
-import { Button, Checkbox, Input, Select, searchText } from "@bod/core";
+import { Button, Checkbox, Input, Select, SelectionButton, searchText } from "@bod/core";
 import { Check, DoorOpen, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -55,7 +55,7 @@ export function RoomTransferBoard({
         <Select
           label="Jsem v učebně"
           value={origin.id}
-          onChange={(event) => setup.setOriginId(event.target.value)}
+          onValueChange={(value) => setup.setOriginId(value)}
           disabled={busy}
         >
           {setup.coverage.map(({ room, counts }) => (
@@ -65,7 +65,7 @@ export function RoomTransferBoard({
           ))}
         </Select>
         <Button
-          variant="outline"
+          variant="secondary"
           disabled={
             busy ||
             !setup.coverage.some((item) => item.room.id !== origin.id && item.counts.missing > 0)
@@ -104,21 +104,21 @@ export function RoomTransferBoard({
         />
         <div className="page-actions">
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={busy || !selected.length}
             onClick={() => assign(selected, custom)}
           >
             Použít na vybrané ({selected.length})
           </Button>
           <Button
-            variant="ghost"
+            variant="secondary"
             disabled={busy || !selected.length}
             onClick={() => assign(selected, null)}
           >
             Zrušit zařazení
           </Button>
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             disabled={busy || !setup.canUndo}
             onClick={() => {
@@ -145,7 +145,7 @@ export function RoomTransferBoard({
           onChange={(event) => setOnlyMissing(event.target.checked)}
         />
         <Button
-          variant="ghost"
+          variant="secondary"
           size="sm"
           disabled={busy || !visible.length}
           onClick={() =>
@@ -157,7 +157,7 @@ export function RoomTransferBoard({
           Vybrat zobrazené
         </Button>
         {selected.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
+          <Button variant="secondary" size="sm" onClick={() => setSelected([])}>
             Zrušit výběr
           </Button>
         )}
@@ -211,13 +211,12 @@ export function RoomTransferBoard({
                     changed.has(`${origin.id}/${room.id}`) ||
                     changed.has(`${room.id}/${origin.id}`);
                   return (
-                    <Button
+                    <SelectionButton
                       key={room.id}
-                      variant="choice"
                       className="transfer-target"
                       contentClassName="transfer-target-content"
                       data-draft={draft}
-                      aria-pressed={selected.includes(room.id)}
+                      selected={selected.includes(room.id)}
                       aria-label={`Učebna ${room.code}. ${level.label}${cost ? `, náročnost ${displayCost(cost)}` : ""}${differentReverse ? `, zpět ${displayCost(reverse)}` : ""}`}
                       disabled={busy}
                       onClick={() =>
@@ -244,7 +243,7 @@ export function RoomTransferBoard({
                         {differentReverse && `, Zpět: ${displayCost(reverse)}`}
                         {room.is_active ? "" : ", mimo provoz"}
                       </small>
-                    </Button>
+                    </SelectionButton>
                   );
                 })}
                 {!targets.length && (

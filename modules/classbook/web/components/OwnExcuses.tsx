@@ -7,35 +7,20 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
+  RowActions,
+  usePermissions,
   useQueryValue,
+  useTranslation,
 } from "@bod/core";
 import { ChildPicker } from "@bod/school";
-import { useQuery } from "@tanstack/react-query";
 
 import { useOwnExcuses } from "../hooks/useOwnExcuses";
-import { classbookQueries } from "../queries";
-import { ExcuseHourList } from "./ExcuseHourList";
-import { ExcuseRequestRow } from "./ExcuseRequestRow";
-import { ExcuseSummary } from "./ExcuseSummary";
-
-function ExcuseDetails({ id }: { id: string }) {
-  const query = useQuery(classbookQueries.excuseDetail(id));
-  if (query.isPending) return <LoadingState>Načítám žádost a rozhodnutí…</LoadingState>;
-  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
-  const request = query.data;
-  return (
-    <div className="ui-stack excuse-detail">
-      <ExcuseSummary request={request} />
-      <section className="excuse-section">
-        <h3 className="font-semibold">Hodiny a rozhodnutí školy</h3>
-        <ExcuseHourList items={request.items} status={request.status} />
-      </section>
-      {!request.items.length && <p>Žádost neobsahuje žádné dostupné hodiny.</p>}
-    </div>
-  );
-}
+import { ExcuseDetails } from "./ExcuseDetails";
+import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
 
 export function OwnExcuses() {
+  const { t } = useTranslation("classbook");
+  const can = usePermissions();
   const {
     confirm,
     query,
@@ -48,6 +33,7 @@ export function OwnExcuses() {
     detail,
     setDetail,
     withdraw,
+    canWithdraw,
     requests,
     name,
   } = useOwnExcuses();
@@ -56,12 +42,14 @@ export function OwnExcuses() {
     <section className="ui-stack">
       <Panel as="div" className="ui-stack">
         <PanelHeader
-          title="Moje omluvenky"
-          description="Odeslané žádosti a rozhodnutí třídního učitele."
+          title={t("excuses.title")}
+          description={t("excuses.historyDescription")}
           actions={
-            <Button onClick={() => setView("attendance", { student, request: "" })}>
-              Nová žádost
-            </Button>
+            can("classbook.read") ? (
+              <Button onClick={() => setView("attendance", { student, request: "" })}>
+                {t("excuses.newTitle")}
+              </Button>
+            ) : undefined
           }
         />
         <div className="excuse-filters">
@@ -78,80 +66,86 @@ export function OwnExcuses() {
             ]}
           />
         </div>
+        {withdraw.isError && (
+          <ErrorState title="Žádost se nepodařilo stáhnout" error={withdraw.error} />
+        )}
+        {query.isPending ? (
+          <LoadingState
+            placeholder={
+              <ul className="ui-plain-list">
+                <ExcuseRequestLoading reasonAsTitle />
+                <ExcuseRequestLoading reasonAsTitle />
+                <ExcuseRequestLoading reasonAsTitle />
+              </ul>
+            }
+          />
+        ) : query.isError ? (
+          <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : !requests.length ? (
+          <EmptyState
+            title={
+              query.data.length
+                ? "Zvolenému výběru neodpovídají žádné omluvenky"
+                : "Zatím nemáte žádné žádosti"
+            }
+            description={
+              query.data.length
+                ? "Zkuste zobrazit všechny stavy žádostí."
+                : t("excuses.emptyDescription")
+            }
+            action={
+              query.data.length && status ? (
+                <Button variant="secondary" onClick={() => setStatus("")}>
+                  Zobrazit všechny stavy
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <ul className="ui-plain-list" aria-label="Moje žádosti o omluvení">
+            {requests.map((item) => (
+              <ExcuseRequestRow
+                key={item.id}
+                request={item}
+                studentName={name(item.student_id)}
+                reasonAsTitle
+                showStudent={parent}
+                actions={
+                  <RowActions
+                    label={item.reason}
+                    primary={{ label: "Detail žádosti", onClick: () => setDetail(item.id) }}
+                    actions={
+                      canWithdraw(item)
+                        ? [
+                            {
+                              label: "Stáhnout žádost",
+                              tone: "danger",
+                              disabled: withdraw.isPending,
+                              isLoading: withdraw.isPending && withdraw.variables === item.id,
+                              onClick: () =>
+                                confirm({
+                                  title: "Stáhnout žádost?",
+                                  description:
+                                    "Žádost se uzavře bez dalšího rozhodování. Dosavadní rozhodnutí zůstanou v historii.",
+                                  confirmLabel: "Stáhnout žádost",
+                                  destructive: true,
+                                  onConfirm: () => withdraw.mutateAsync(item.id),
+                                }),
+                            },
+                          ]
+                        : []
+                    }
+                  />
+                }
+              />
+            ))}
+          </ul>
+        )}
       </Panel>
-      {withdraw.isError && (
-        <ErrorState title="Žádost se nepodařilo stáhnout" error={withdraw.error} />
-      )}
-      {query.isPending ? (
-        <LoadingState>Načítám omluvenky…</LoadingState>
-      ) : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : !requests.length ? (
-        <EmptyState
-          title={
-            query.data.length
-              ? "Zvolenému výběru neodpovídají žádné omluvenky"
-              : "Zatím nemáte žádné žádosti"
-          }
-          description={
-            query.data.length
-              ? "Zkuste zobrazit všechny stavy žádostí."
-              : "Žádost vytvoříte výběrem hodin v záložce Omlouvání absence."
-          }
-          action={
-            query.data.length && status ? (
-              <Button variant="outline" onClick={() => setStatus("")}>
-                Zobrazit všechny stavy
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <Panel
-          as="ul"
-          padded={false}
-          className="excuse-request-list"
-          aria-label="Moje žádosti o omluvení"
-        >
-          {requests.map((item) => (
-            <ExcuseRequestRow
-              key={item.id}
-              request={item}
-              studentName={name(item.student_id)}
-              reasonAsTitle
-              showStudent={parent}
-              actions={
-                <>
-                  <Button variant="outline" onClick={() => setDetail(item.id)}>
-                    Detail žádosti
-                  </Button>
-                  {item.status === "open" && (
-                    <Button
-                      variant="ghost"
-                      disabled={withdraw.isPending}
-                      onClick={() =>
-                        confirm({
-                          title: "Stáhnout žádost?",
-                          description:
-                            "Žádost se uzavře bez dalšího rozhodování. Dosavadní rozhodnutí zůstanou v historii.",
-                          confirmLabel: "Stáhnout žádost",
-                          onConfirm: () => withdraw.mutateAsync(item.id),
-                        })
-                      }
-                    >
-                      Stáhnout žádost
-                    </Button>
-                  )}
-                </>
-              }
-            />
-          ))}
-        </Panel>
-      )}
       <Dialog
         open={!!detail}
         onClose={() => setDetail("")}
-        title="Omluvenka a rozhodnutí"
+        title={t("excuses.detailsTitle")}
         initialFocus="title"
         cancelLabel="Zavřít"
         showCancel

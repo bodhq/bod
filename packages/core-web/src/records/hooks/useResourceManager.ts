@@ -3,6 +3,7 @@ import type { ResourceDefinition, Row, WorkflowDefinition } from "../types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { keepPreviousPage } from "../../api/query-content";
 import { useAuthUser } from "../../auth/store";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { listAllRows, listRows, workspaceKey } from "../api";
@@ -29,15 +30,10 @@ export function useResourceManager({
   const names = useReferenceNames(
     resource.readFields.flatMap((field) => (field.reference ? [field.reference] : [])),
   );
+  const queryScope = [...workspaceKey, "records", resource.id, bound, !!search.trim()];
   const query = useQuery({
-    queryKey: [
-      ...workspaceKey,
-      "records",
-      resource.id,
-      search.trim() ? 0 : offset,
-      bound,
-      !!search.trim(),
-    ],
+    queryKey: [...queryScope, search.trim() ? 0 : offset],
+    placeholderData: keepPreviousPage(queryScope),
     queryFn: async ({ signal }) =>
       Object.keys(bound).length || search.trim()
         ? (await listAllRows(resource, signal)).filter((row) =>

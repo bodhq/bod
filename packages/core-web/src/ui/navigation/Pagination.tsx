@@ -1,4 +1,5 @@
-import { Button } from "../actions/Button";
+import { useTranslation } from "../../i18n/runtime";
+import { NavigationButton } from "./NavigationButton";
 
 export function Pagination({
   offset,
@@ -7,7 +8,7 @@ export function Pagination({
   pageSize = 50,
   pending = false,
   onChange,
-  label = "Stránkování",
+  label,
 }: {
   offset: number;
   count: number;
@@ -17,27 +18,32 @@ export function Pagination({
   onChange: (offset: number) => void;
   label?: string;
 }) {
+  const { t } = useTranslation();
   if (offset === 0 && count < pageSize) return null;
   return (
-    <nav aria-label={label} className="ui-pagination">
-      <span>
-        Stránka {Math.floor(offset / pageSize) + 1}, {count} záznamů
+    <nav aria-label={label ?? t("pagination.label")} className="ui-pagination">
+      <span role="status">
+        {pending
+          ? t("common.loading")
+          : t("pagination.summary", { page: Math.floor(offset / pageSize) + 1, count })}
       </span>
       <div>
-        <Button
-          variant="outline"
+        <NavigationButton
+          size="default"
+          aria-label={t("pagination.previous")}
           disabled={pending || offset === 0}
           onClick={() => onChange(Math.max(0, offset - pageSize))}
         >
-          Předchozí
-        </Button>
-        <Button
-          variant="outline"
+          {t("pagination.previous")}
+        </NavigationButton>
+        <NavigationButton
+          size="default"
+          aria-label={t("pagination.next")}
           disabled={pending || count < pageSize || (total != null && offset + count >= total)}
           onClick={() => onChange(offset + pageSize)}
         >
-          Další
-        </Button>
+          {t("pagination.next")}
+        </NavigationButton>
       </div>
     </nav>
   );

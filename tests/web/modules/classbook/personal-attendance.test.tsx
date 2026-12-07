@@ -19,7 +19,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { resources, workflows } from "../../fixtures/catalog";
-import { render } from "../../render";
+import { chooseOption, chooseRange, render } from "../../render";
 
 vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
@@ -213,21 +213,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const selectFirst = async () =>
-  fireEvent.click(await screen.findByRole("checkbox", { name: /^Vybrat: Matematika/ }));
+async function showHours() {
+  fireEvent.click(await screen.findByText("Zobrazit nebo upravit hodiny"));
+}
 async function openRequest() {
-  await selectFirst();
-  fireEvent.click(screen.getByRole("button", { name: "Pokračovat k žádosti" }));
-  const dialog = screen.getByRole("dialog", { name: "Žádost o omluvení absence" });
-  fireEvent.change(within(dialog).getByLabelText("Důvod omluvení"), {
+  await showHours();
+  const form = screen.getByRole("form", { name: "Nová omluvenka" });
+  fireEvent.change(within(form).getByLabelText("Důvod omluvení"), {
     target: { value: "Návštěva lékaře" },
   });
-  return dialog;
+  return form;
 }
 
 it("combines the original endpoints and does not invent another guardian's pending state", async () => {
   rows = [record("pending", { excuse_state: "pending", can_request_excuse: false })];
   render(<OwnAttendance />, { wrapper });
+  await showHours();
   expect(await screen.findByText("Matematika")).toBeVisible();
   expect(screen.getByText("17. 11. 2026", { selector: "time" })).toBeVisible();
   expect(screen.getByText("08:00–08:45")).toBeVisible();
@@ -251,86 +252,81 @@ it("sends the selected records together and refreshes their state", async () => 
     }),
   );
   render(<OwnAttendance />, { wrapper });
-  fireEvent.click(await screen.findByRole("button", { name: "Vybrat vše k omluvení" }));
-  fireEvent.click(screen.getByRole("button", { name: "Pokračovat k žádosti" }));
-  const dialog = screen.getByRole("dialog", { name: "Žádost o omluvení absence" });
-  fireEvent.change(within(dialog).getByLabelText("Důvod omluvení"), { target: { value: "Nemoc" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Odeslat žádost" }));
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "Žádost o omluvení absence" })).toBeNull(),
-  );
+  await screen.findByText("Počet hodin: 2");
+  fireEvent.change(screen.getByLabelText("Důvod omluvení"), { target: { value: "Nemoc" } });
+  fireEvent.click(screen.getByRole("button", { name: "Odeslat omluvenku" }));
+  await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts).toEqual([
     { student_id: "anna", reason: "Nemoc", attendance_record_ids: ["second", "absence"] },
   ]);
-  expect(await screen.findByRole("status")).toHaveTextContent("Žádost byla odeslána");
+  await waitFor(() => expect(screen.getByLabelText("Důvod omluvení")).toHaveValue(""));
   await waitFor(() => expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull());
 });
 
-it("preserves the selected absence and reason after failure and closing the dialog", async () => {
+it("preserves the selected absence and reason after failure and changing the period", async () => {
   failure = 503;
   render(<OwnAttendance />, { wrapper });
-  const dialog = await openRequest();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Odeslat žádost" }));
-  await screen.findByText("Žádost se nepodařilo odeslat");
-  expect(within(dialog).getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Zpět k výběru" }));
+  const form = await openRequest();
+  fireEvent.click(within(form).getByRole("button", { name: "Odeslat omluvenku" }));
+  await screen.findByText("Omluvenku se nepodařilo odeslat");
+  expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).toBeChecked();
-  fireEvent.click(screen.getByRole("button", { name: "Pokračovat k žádosti" }));
+  await chooseRange(screen.getByLabelText("Období absence"), "2026-11-17", "2026-11-17");
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   failure = null;
-  fireEvent.click(screen.getByRole("button", { name: "Odeslat žádost" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "Žádost o omluvení absence" })).toBeNull(),
+    expect(screen.getByRole("button", { name: "Odeslat omluvenku" })).toBeEnabled(),
   );
-  expect(posts).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Odeslat omluvenku" }));
+  await waitFor(() => expect(posts).toHaveLength(2));
 });
 
 it("refreshes a concurrent request conflict and blocks retry without silently changing the submission", async () => {
   failure = 409;
   render(<OwnAttendance />, { wrapper });
-  const dialog = await openRequest();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Odeslat žádost" }));
+  const form = await openRequest();
+  fireEvent.click(within(form).getByRole("button", { name: "Odeslat omluvenku" }));
   await waitFor(() =>
-    expect(within(dialog).getByRole("button", { name: "Odeslat žádost" })).toBeDisabled(),
+    expect(within(form).getByRole("button", { name: "Odeslat omluvenku" })).toBeDisabled(),
   );
-  await screen.findByText(/Vraťte se k výběru a zkontrolujte hodiny/);
-  expect(within(dialog).getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
+  await screen.findByText("Stav hodin se změnil");
+  expect(within(form).getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   expect(posts).toHaveLength(1);
-  fireEvent.click(within(dialog).getByRole("button", { name: "Zpět k výběru" }));
   const box = screen.getByRole("checkbox", { name: /^Vybrat:/ });
   expect(box).toBeChecked();
   expect(box).not.toBeDisabled();
   fireEvent.click(box);
   expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Pokračovat k žádosti" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Odeslat omluvenku" })).toBeDisabled();
 });
 
 it("confirms discarding a draft before switching children and never carries the selection across", async () => {
   rows.push(record("adam-absence", { student_id: "adam", subject_name: "Fyzika" }));
   render(<OwnAttendance />, { wrapper });
   await openRequest();
-  fireEvent.click(screen.getByRole("button", { name: "Zpět k výběru" }));
-  fireEvent.change(screen.getByRole("combobox", { name: "Dítě" }), { target: { value: "adam" } });
-  expect(screen.getByRole("combobox", { name: "Dítě" })).toHaveValue("anna");
+  await chooseOption(screen.getByRole("combobox", { name: "Dítě" }), "Adam Bartoš");
+  expect(screen.getByRole("combobox", { name: "Dítě" })).toHaveTextContent("Anna Nováková");
   const confirmation = screen.getByRole("dialog", { name: "Zahodit rozepsanou omluvenku?" });
   fireEvent.click(within(confirmation).getByRole("button", { name: "Zahodit změny" }));
+  fireEvent.click(await screen.findByText("Zobrazit nebo upravit hodiny"));
   expect(await screen.findByText("Fyzika")).toBeVisible();
-  expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).not.toBeChecked();
-  expect(screen.queryByRole("button", { name: "Pokračovat k žádosti" })).toBeNull();
+  expect(screen.getByRole("checkbox", { name: /^Vybrat: Fyzika/ })).toBeChecked();
+  expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Odeslat omluvenku" })).toBeDisabled();
 });
 
-it("uses inclusive date controls and avoids fetching an invalid period", async () => {
+it("uses inclusive dates and keeps unconfirmed calendar changes out of requests", async () => {
   render(<OwnAttendance />, { wrapper });
-  await screen.findByText("Matematika");
-  fireEvent.change(screen.getByLabelText("Docházka od"), { target: { value: "2026-11-17" } });
-  fireEvent.change(screen.getByLabelText("Docházka do"), { target: { value: "2026-11-17" } });
+  await screen.findByText("Počet hodin: 1");
+  await chooseRange(screen.getByLabelText("Období absence"), "2026-11-17", "2026-11-17");
   await waitFor(() =>
     expect(attendanceCalls.at(-1)?.searchParams.get("date_to")).toBe("2026-11-18"),
   );
   expect(attendanceCalls.at(-1)?.searchParams.get("date_from")).toBe("2026-11-17");
   const count = attendanceCalls.length;
-  fireEvent.change(screen.getByLabelText("Docházka od"), { target: { value: "2026-11-18" } });
-  expect(screen.getByRole("alert")).toHaveTextContent("Začátek období");
+  fireEvent.click(screen.getByLabelText("Období absence"));
+  expect(attendanceCalls).toHaveLength(count);
+  fireEvent.click(screen.getByRole("button", { name: "Zavřít kalendář", exact: true }));
   expect(attendanceCalls).toHaveLength(count);
 });
 
@@ -351,15 +347,16 @@ it("keeps period filters on every page", async () => {
 it("limits a batch explicitly and shows unknown duration without inventing minutes", async () => {
   rows = Array.from({ length: 101 }, (_, i) => record(`record-${i}`, { absence_minutes: null }));
   render(<OwnAttendance />, { wrapper });
-  fireEvent.click(await screen.findByRole("button", { name: "Vybrat prvních 100 k omluvení" }));
+  await screen.findByText("V omluvence může být nejvýše 100 hodin");
+  await showHours();
   expect(
     screen
       .getAllByRole("checkbox", { name: /^Vybrat:/ })
       .filter((box) => (box as HTMLInputElement).checked),
-  ).toHaveLength(100);
+  ).toHaveLength(101);
   expect(screen.queryByText(/Součet minut je nezahrnuje/)).toBeNull();
   expect(screen.getAllByText(/délka neuvedena/)).toHaveLength(101);
-}, 15_000); // The full 101-row fixture also runs under coverage on shared CI workers.
+}, 15_000); // plna sada 101 radku bezi v CI i pod coverage
 
 it("shows a read-only guardian the context without offering submission", async () => {
   useAuthStore.setState({
@@ -393,7 +390,7 @@ it("counts actual minutes and rejects malformed periods", () => {
 it("does not offer an already submitted absence in a new excuse draft", async () => {
   ownPending.add("absence");
   render(<OwnAttendance />, { wrapper });
-  expect(await screen.findByText("Nemáte další hodiny k omluvení")).toBeVisible();
+  expect(await screen.findByText("V tomto období není absence k omluvení")).toBeVisible();
   expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull();
 });
 

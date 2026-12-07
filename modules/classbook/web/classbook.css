@@ -30,11 +30,7 @@
     gap: var(--bod-space-2);
     min-width: 0;
   }
-  .journal-lesson-choice {
-    width: 100%;
-    min-width: 0;
-  }
-  .journal-lesson-choice > .journal-lesson-label {
+  .journal-lesson-label {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
@@ -284,19 +280,11 @@
 }
 
 @layer components {
-  .personal-attendance-tools,
-  .personal-attendance-selection {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 1rem;
-    min-width: 0;
-  }
   .personal-attendance-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
-    padding: 1rem;
+    padding-block: var(--bod-space-4);
   }
   .personal-attendance-list[data-selection-enabled="true"] > .personal-attendance-row {
     grid-template-columns: 44px minmax(0, 1fr);
@@ -313,25 +301,9 @@
   .personal-attendance-row p {
     overflow-wrap: anywhere;
   }
-  .personal-attendance-selection {
-    position: sticky;
-    bottom: 1rem;
-    z-index: 2;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
-    align-items: center;
-  }
-  @media (max-width: 40rem) {
-    .personal-attendance-selection {
-      bottom: 0.5rem;
-      gap: 0.5rem;
-    }
-  }
 }
 
 @layer components {
-  .excuse-detail {
-    padding-top: var(--section-gap);
-  }
   .excuse-filters {
     display: flex;
     flex-wrap: wrap;
@@ -343,40 +315,19 @@
     flex: 1 1 14rem;
     max-width: 24rem;
   }
-  .excuse-request-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-  }
-  .excuse-request-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "heading heading" "metadata actions" "reason actions";
-    gap: var(--bod-space-2) var(--bod-space-6);
-    padding: var(--section-gap);
-  }
-  .excuse-request-heading {
-    grid-area: heading;
-  }
-  .excuse-request-metadata {
-    grid-area: metadata;
-  }
-  .excuse-request-actions {
-    grid-area: actions;
-    align-self: end;
-    justify-content: flex-end;
-  }
-  .excuse-request-row + .excuse-request-row {
-    border-top: 1px solid var(--color-border);
-  }
   .excuse-hour-content {
     display: grid;
     gap: var(--bod-space-2);
     min-width: 0;
   }
+  .excuse-request-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
   .excuse-request-reason {
-    grid-area: reason;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
@@ -384,32 +335,6 @@
     max-width: 65ch;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-  .excuse-summary {
-    display: grid;
-    gap: var(--bod-space-5);
-    padding-bottom: var(--bod-space-5);
-    border-bottom: 1px solid var(--color-border);
-    min-width: 0;
-  }
-  .excuse-summary-heading {
-    overflow-wrap: anywhere;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--bod-space-2) var(--bod-space-4);
-    min-width: 0;
-  }
-  .excuse-summary-heading > :where(.excuse-section) {
-    flex: 1 1 12rem;
-  }
-  .excuse-decision-note {
-    display: grid;
-    justify-items: start;
-    gap: var(--bod-space-2);
-    padding-top: var(--bod-space-2);
-    min-width: 0;
   }
   .excuse-section {
     display: grid;
@@ -430,8 +355,11 @@
     min-width: 0;
   }
   .excuse-hour-row {
-    padding-block: var(--bod-space-3);
+    padding-block: var(--bod-space-4);
     border-bottom: 1px solid var(--color-border);
+  }
+  .excuse-hour-row:first-child {
+    padding-top: 0;
   }
   .excuse-hour-row:last-child {
     border-bottom: 0;
@@ -456,14 +384,6 @@
     grid-column: 2;
   }
   @media (max-width: 639px) {
-    .excuse-request-row {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "heading" "metadata" "reason" "actions";
-    }
-    .excuse-request-actions {
-      justify-content: flex-start;
-      padding-top: var(--bod-space-2);
-    }
     .excuse-filters > .ui-field {
       max-width: none;
       flex-basis: 100%;
@@ -483,9 +403,7 @@
     flex: 1 1 24rem;
     width: auto;
   }
-  .classbook-filter-bar > .personal-attendance-tools {
-    flex: 1 1 20rem;
-  }
+
   .classbook-help > summary,
   .attendance-overview-details > summary {
     cursor: pointer;
@@ -592,23 +510,19 @@
 }
 
 @layer components {
-  .excuse-request-row[data-reason-title="true"] {
-    grid-template-areas: "heading actions" "metadata actions";
-    align-items: start;
+  .lesson-detail-roster {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .excuse-request-row[data-reason-title="true"] .excuse-request-heading h3 {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
+  .lesson-attendance-item {
+    display: grid;
+    gap: var(--bod-space-2);
+    min-width: 0;
   }
-  .excuse-request-row[data-reason-title="true"] .excuse-request-actions {
-    align-self: center;
-  }
-  @media (max-width: 40rem) {
-    .excuse-request-row[data-reason-title="true"] {
-      grid-template-areas: "heading" "metadata" "actions";
-    }
+  .lesson-attendance-item + .lesson-attendance-item {
+    padding-block-start: var(--bod-space-4);
+    margin-block-start: var(--bod-space-4);
+    border-block-start: 1px solid var(--color-border);
   }
 }

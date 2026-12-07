@@ -7,7 +7,7 @@ import { cn } from "../../utils";
 export const Checkbox = forwardRef<
   HTMLInputElement,
   Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label?: ReactNode }
->(function Checkbox({ id, label, className, ...props }, ref) {
+>(function Checkbox({ id, label, className, tabIndex = 0, ...props }, ref) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const input = (
@@ -16,6 +16,7 @@ export const Checkbox = forwardRef<
       id={inputId}
       ref={ref}
       type="checkbox"
+      tabIndex={tabIndex}
       className={cn("ui-checkbox", className)}
     />
   );

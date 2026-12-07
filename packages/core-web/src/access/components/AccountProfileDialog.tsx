@@ -14,48 +14,13 @@ import { apiClient } from "../../api/client";
 import { apiData, apiVoid } from "../../api/result";
 import { refreshAuthUser } from "../../auth/session";
 import { useAuthStore, useAuthUser } from "../../auth/store";
+import { useTranslation } from "../../i18n/runtime";
 import { RecordDialog } from "../../records/components/RecordDialog";
 import { Button } from "../../ui/actions/Button";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { Input } from "../../ui/forms/Input";
+import { DetailSection } from "../../ui/layout/Detail";
 
-const fields: FieldDefinition[] = [
-  {
-    name: "username",
-    label: "Přihlašovací jméno",
-    type: "string",
-    required: true,
-    nullable: false,
-    maxLength: 64,
-  },
-  ...[
-    { name: "first_name", label: "Jméno" },
-    { name: "last_name", label: "Příjmení" },
-    { name: "display_name", label: "Zobrazované jméno" },
-  ].map((field) => ({
-    ...field,
-    type: "string" as const,
-    required: false,
-    nullable: true,
-    maxLength: 150,
-  })),
-  {
-    name: "email",
-    label: "E-mail",
-    type: "email",
-    required: false,
-    nullable: true,
-    maxLength: 254,
-  },
-  {
-    name: "phone",
-    label: "Telefon",
-    type: "string",
-    required: false,
-    nullable: true,
-    maxLength: 32,
-  },
-];
 export function AccountProfileDialog({
   account,
   model,
@@ -65,6 +30,44 @@ export function AccountProfileDialog({
   model: ReturnType<typeof useAccessManagement>;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
+  const fields: FieldDefinition[] = [
+    {
+      name: "username",
+      label: t("access.username"),
+      type: "string",
+      required: true,
+      nullable: false,
+      maxLength: 64,
+    },
+    ...[
+      { name: "first_name", label: t("profile.firstName") },
+      { name: "last_name", label: t("profile.lastName") },
+      { name: "display_name", label: t("profile.displayName") },
+    ].map((field) => ({
+      ...field,
+      type: "string" as const,
+      required: false,
+      nullable: true,
+      maxLength: 150,
+    })),
+    {
+      name: "email",
+      label: t("profile.email"),
+      type: "email",
+      required: false,
+      nullable: true,
+      maxLength: 254,
+    },
+    {
+      name: "phone",
+      label: t("profile.phone"),
+      type: "string",
+      required: false,
+      nullable: true,
+      maxLength: 32,
+    },
+  ];
   const client = useQueryClient();
   const user = useAuthUser();
   const canPhoto = account.id !== user?.id || !!user?.permissions?.includes("profile.self.update");
@@ -81,9 +84,9 @@ export function AccountProfileDialog({
         );
         return null;
       }
-      if (file.size > 5 * 1024 * 1024) throw new Error("Fotografie může mít nejvýše 5 MB.");
+      if (file.size > 5 * 1024 * 1024) throw new Error(t("profile.photoSizeError"));
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-        throw new Error("Vyberte obrázek PNG, JPEG nebo WebP.");
+        throw new Error(t("profile.photoTypeError"));
       return apiData(
         await uploadAvatarApiV1UsersUserIdAvatarPut({
           client: apiClient,
@@ -102,7 +105,7 @@ export function AccountProfileDialog({
   });
   return (
     <RecordDialog
-      title={`Upravit účet: ${account.display_name || account.username}`}
+      title={t("access.editAccount", { name: account.display_name || account.username })}
       editing
       initial={{ ...account }}
       fields={fields}
@@ -117,15 +120,11 @@ export function AccountProfileDialog({
       }}
     >
       {canPhoto && (
-        <section
-          className="ui-stack mt-4 border-t border-(--color-border) pt-4"
-          aria-label="Fotografie účtu"
-        >
-          <h3 className="font-semibold">Profilová fotografie</h3>
+        <DetailSection title={t("profile.photo")}>
           {avatar && (
             <img
               src={avatar}
-              alt={`Fotografie: ${account.display_name || account.username}`}
+              alt={t("access.accountPhoto", { name: account.display_name || account.username })}
               width={64}
               height={64}
               className="rounded-(--radius) object-cover"
@@ -133,8 +132,8 @@ export function AccountProfileDialog({
           )}
           <Input
             type="file"
-            label="Nahrát fotografii"
-            description="PNG, JPEG nebo WebP, nejvýše 5 MB. Fotografie se ukládá samostatně."
+            label={t("access.uploadPhoto")}
+            description={t("access.photoDescription")}
             accept="image/png,image/jpeg,image/webp"
             disabled={photo.isPending || model.updateAccount.isPending}
             onChange={(event) => {
@@ -145,17 +144,17 @@ export function AccountProfileDialog({
           />
           {avatar && (
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={photo.isPending || model.updateAccount.isPending}
               onClick={() => photo.mutate(null)}
             >
-              Odstranit fotografii
+              {t("access.removePhoto")}
             </Button>
           )}
-          {photo.isPending && <p role="status">Ukládám fotografii…</p>}
-          {photo.isSuccess && <p role="status">Fotografie byla aktualizována.</p>}
+          {photo.isPending && <p role="status">{t("access.savingPhoto")}</p>}
+          {photo.isSuccess && <p role="status">{t("access.photoSaved")}</p>}
           {photo.isError && <ErrorState error={photo.error} />}
-        </section>
+        </DetailSection>
       )}
     </RecordDialog>
   );

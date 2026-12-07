@@ -1,12 +1,24 @@
 import type { ResourceDefinition, WorkflowDefinition } from "@bod/core";
 
 import * as schemas from "@bod/api-client/zod.gen";
-import { defineResource, field } from "@bod/core";
+import { dateLabel, defineResource, field } from "@bod/core";
 import { ClipboardCheck, MessageSquare, NotebookPen, UserCheck, Users } from "lucide-react";
+
+import { attendanceRecordValue } from "./attendance";
+import { excuseRequestValue } from "./excuse-status";
 
 export const resources: ResourceDefinition[] = [
   defineResource({
     id: "classbook_entries",
+    labelReferences: ["subjects", "teaching_groups"],
+    getLabel: (row, references) =>
+      [
+        references?.subjects?.[String(row.subject_id)],
+        references?.teaching_groups?.[String(row.group_id)],
+        row.starts_at ? dateLabel(String(row.starts_at), true) : row.topic,
+      ]
+        .filter(Boolean)
+        .join(" / "),
     canDelete: (row) => row.status !== "signed",
     canEditField: (row, field) =>
       row.status !== "signed" || ["topic", "note", "correction_reason"].includes(field.name),
@@ -83,6 +95,8 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "attendance_records",
+    listFields: ["student_id", "classbook_entry_id", "status"],
+    getValue: attendanceRecordValue,
     module: "classbook",
     title: "Docházka",
     createLabel: "Zapsat docházku",
@@ -93,14 +107,14 @@ export const resources: ResourceDefinition[] = [
     permission: "classbook.manage",
     keys: ["id"],
     fields: [
-      field("classbook_entry_id", "Zápis třídnice", "uuid", {
+      field("classbook_entry_id", "Výuka", "uuid", {
         required: true,
         reference: "classbook_entries",
       }),
       field("late_minutes", "Zpoždění v minutách", "integer", { nullable: true }),
       field("missed_minutes", "Zameškané minuty", "integer", { nullable: true }),
       field("note", "Poznámka", "string", { nullable: true }),
-      field("status", "Stav", "string", {
+      field("status", "Účast a absence", "string", {
         required: true,
         options: ["present", "absent", "late", "released_early"],
       }),
@@ -108,16 +122,34 @@ export const resources: ResourceDefinition[] = [
     ],
     readFields: [
       "classbook_entry_id",
-      field("excuse_reason", "Důvod omluvení", "string", { required: true, nullable: true }),
+      field("excuse_reason", { namespace: "classbook", key: "review.reason" }, "string", {
+        required: true,
+        nullable: true,
+      }),
       field("excused_at", "Omluveno dne", "date-time", { required: true, nullable: true }),
-      field("excused_by", "Omluvil", "uuid", { required: true, nullable: true }),
+      field("excused_by", "Omluvil", "uuid", {
+        required: true,
+        nullable: true,
+        reference: "users",
+      }),
+      field("unexcused_at", { namespace: "classbook", key: "audit.unexcusedAt" }, "date-time", {
+        required: true,
+        nullable: true,
+      }),
+      field("unexcused_by", { namespace: "classbook", key: "audit.unexcusedBy" }, "uuid", {
+        required: true,
+        nullable: true,
+        reference: "users",
+      }),
       "id",
-      field("is_excused", "Omluveno", "boolean", { required: true }),
+      field("is_excused", { namespace: "classbook", key: "review.status" }, "boolean", {
+        required: true,
+      }),
       "late_minutes",
       "missed_minutes",
       "note",
-      field("recorded_at", "recorded_at", "date-time", { required: true }),
-      field("recorded_by", "Zapsal", "uuid", { required: true }),
+      field("recorded_at", "Zapsáno", "date-time", { required: true }),
+      field("recorded_by", "Zapsal", "uuid", { required: true, reference: "users" }),
       "status",
       "student_id",
       "updated_at",
@@ -127,11 +159,13 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "absence_excuse_requests",
+    listFields: ["student_id", "reason", "status"],
+    getValue: excuseRequestValue,
     canDelete: () => false,
     canCreate: false,
     module: "classbook",
     createLabel: "Nová omluvenka",
-    description: "Otevřete omluvenku a vyřiďte jednotlivé absence.",
+    description: "Přehled omluvenek a rozhodnutí o jednotlivých hodinách.",
     icon: MessageSquare,
     title: "Žádosti o omluvení",
     path: "/api/v1/classbook/absence-excuse-requests",
@@ -185,7 +219,11 @@ export const resources: ResourceDefinition[] = [
     readFields: [
       "attendance_record_id",
       field("decided_at", "Rozhodnuto", "date-time", { required: true, nullable: true }),
-      field("decided_by", "Rozhodl", "uuid", { required: true, nullable: true }),
+      field("decided_by", "Rozhodl", "uuid", {
+        required: true,
+        nullable: true,
+        reference: "users",
+      }),
       field("decision", "Rozhodnutí", "string", {
         required: true,
         options: ["pending", "approved", "rejected"],
@@ -199,6 +237,7 @@ export const resources: ResourceDefinition[] = [
 ];
 export const workflows: WorkflowDefinition[] = [
   {
+    tone: "success",
     ...{
       id: "sign",
       resourceId: "classbook_entries",
@@ -236,6 +275,12 @@ export const workflows: WorkflowDefinition[] = [
     parse: (value) => schemas.zMarkAttendance.parse(value),
   },
   {
+    tone: (values) =>
+      values.decision === "rejected"
+        ? "danger"
+        : values.decision === "approved"
+          ? "success"
+          : "info",
     ...{
       id: "decide",
       resourceId: "absence_excuse_items",
@@ -249,6 +294,7 @@ export const workflows: WorkflowDefinition[] = [
         field("decision", "Rozhodnutí", "string", {
           required: true,
           options: ["approved", "rejected"],
+          optionTones: { approved: "success", rejected: "danger" },
         }),
         field("note", "Poznámka", "string", { nullable: true, maxLength: 10000 }),
       ],

@@ -1,10 +1,12 @@
-import type { FieldDefinition, ResourceDefinition, Row } from "../types";
+import type { RecordValueFormatter, ResourceDefinition, Row } from "../types";
 
 import { Badge } from "../../ui/feedback/Badge";
+import { DetailHeader, DetailList } from "../../ui/layout/Detail";
 import { isTextField } from "../fields";
-import { rowLabel } from "../format";
+import { recordLabel } from "../format";
+import { RecordValueContent } from "./RecordValueContent";
 
-/** Present a record's identity and useful facts without exposing storage metadata. */
+// identita zaznamu a jeho podrobnosti bez technickych popisku
 export function RecordSummary({
   resource,
   row,
@@ -12,9 +14,10 @@ export function RecordSummary({
 }: {
   resource: ResourceDefinition;
   row: Row;
-  format: (field: FieldDefinition, value: unknown) => string;
+  format: RecordValueFormatter;
 }) {
   const metadata = new Set([
+    ...(resource.getLabel || !resource.listFields?.length ? [] : [resource.listFields[0]]),
     "id",
     "created_by",
     "updated_by",
@@ -28,39 +31,38 @@ export function RecordSummary({
     (field) => !metadata.has(field.name) && row[field.name] != null,
   );
   const status = resource.readFields.find((field) => field.name === "status");
-  const start = fields.find((field) =>
-    ["starts_on", "valid_from", "starts_at"].includes(field.name),
-  );
-  const end = fields.find((field) => ["ends_on", "valid_to", "ends_at"].includes(field.name));
-  const renderField = (field: FieldDefinition) => (
-    <div key={field.name}>
-      <dt>{field.label}</dt>
-      <dd>
-        {isTextField(field.name) ? (
-          format(field, row[field.name])
-        ) : (
-          <Badge>{format(field, row[field.name])}</Badge>
-        )}
-      </dd>
-    </div>
-  );
   return (
-    <div className="ui-stack mt-5">
-      <header className="record-summary-identity">
-        <p className="font-semibold text-lg">{rowLabel(row) || resource.title}</p>
-        {row.code != null && <Badge>Kód {String(row.code)}</Badge>}
-        {status && row.status != null && <Badge>{format(status, row.status)}</Badge>}
-      </header>
-      {start && end && (
-        <dl className="record-summary-period" aria-label="Období platnosti">
-          {[start, end].map(renderField)}
-        </dl>
-      )}
-      <dl className="record-summary-facts">
-        {fields
-          .filter((field) => !(start && end && (field === start || field === end)))
-          .map(renderField)}
-      </dl>
+    <div className="ui-stack">
+      <DetailHeader
+        title={recordLabel(resource, row, format)}
+        metadata={row.code != null ? <Badge variant="plain">{String(row.code)}</Badge> : undefined}
+        status={
+          status && row.status != null ? (
+            <RecordValueContent
+              label={format(status, row.status, row)}
+              value={resource.getValue?.(status, row)}
+              tone={status.optionTones?.[String(row.status)]}
+            />
+          ) : undefined
+        }
+      />
+      <DetailList
+        items={fields.map((field) => ({
+          key: field.name,
+          label: field.label,
+          value: isTextField(field.name) ? (
+            format(field, row[field.name], row)
+          ) : (
+            <RecordValueContent
+              label={format(field, row[field.name], row)}
+              value={resource.getValue?.(field, row)}
+              tone={field.optionTones?.[String(row[field.name])]}
+              reference={!!field.reference}
+              variant="plain"
+            />
+          ),
+        }))}
+      />
     </div>
   );
 }

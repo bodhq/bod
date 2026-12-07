@@ -1,8 +1,10 @@
+import type { ButtonProps } from "../actions/Button";
+
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../actions/Button";
 import { ErrorState } from "../feedback/ErrorState";
+import { FormActions } from "../forms/FormActions";
 import { Dialog } from "./Dialog";
 
 interface Confirmation {
@@ -10,6 +12,7 @@ interface Confirmation {
   description: string;
   confirmLabel: string;
   destructive?: boolean;
+  tone?: ButtonProps["tone"];
   onConfirm: () => unknown;
 }
 const ConfirmContext = createContext<((options: Confirmation) => void) | null>(null);
@@ -43,30 +46,25 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         size="compact"
       >
         {error && <ErrorState className="mt-4" message={error} />}
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <Button variant="outline" autoFocus disabled={busy} onClick={close}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            variant={request?.destructive ? "destructive" : "default"}
-            isLoading={busy}
-            onClick={async () => {
-              if (!request || busy) return;
-              setBusy(true);
-              try {
-                await request.onConfirm();
-                active.current = false;
-                setRequest(null);
-              } catch (cause) {
-                setError(cause instanceof Error ? cause.message : t("common.actionError"));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? t("common.working") : request?.confirmLabel}
-          </Button>
-        </div>
+        <FormActions
+          onCancel={close}
+          pending={busy}
+          submitLabel={request?.confirmLabel ?? t("common.confirmation")}
+          submitTone={request?.destructive ? "danger" : request?.tone}
+          onSubmit={async () => {
+            if (!request || busy) return;
+            setBusy(true);
+            try {
+              await request.onConfirm();
+              active.current = false;
+              setRequest(null);
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : t("common.actionError"));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
       </Dialog>
     </ConfirmContext.Provider>
   );

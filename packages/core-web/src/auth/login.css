@@ -1,4 +1,61 @@
-@import "../ui/styles/layers.css";
+@layer components {
+  .login-view {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+    place-items: center;
+    padding: var(--bod-space-6) var(--bod-space-4);
+    background: var(--theme-surface-0);
+    color: var(--color-text-primary);
+  }
+  .login-main {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: var(--bod-space-5);
+    min-width: 0;
+    width: min(100%, 26rem);
+  }
+  .login-panel {
+    display: grid;
+    gap: var(--bod-space-8);
+  }
+  .login-preferences {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+    min-width: 0;
+  }
+  .login-preferences > .ui-choice-group {
+    flex: 1;
+  }
+  .login-preferences > .ui-navigation-button {
+    flex: 0 0 auto;
+  }
+  .login-footer {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.2em;
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+  }
+  .login-footer .login-logo {
+    display: block;
+    flex: none;
+    width: auto;
+    height: 0.8em;
+    color: inherit;
+  }
+  .login-panel .panel-header {
+    margin: 0;
+  }
+  .login-panel .panel-description {
+    max-width: 32ch;
+  }
+}
 
 @layer components {
   .login-view {

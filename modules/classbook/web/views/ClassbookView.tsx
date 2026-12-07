@@ -1,42 +1,44 @@
 import {
   EmptyState,
   ModuleLayout,
-  RelatedRecords,
   ResourceWorkspace,
   useAuthUser,
   useConfirm,
   usePermissions,
   useQueryValue,
-  ViewSwitcher,
+  useRouter,
 } from "@bod/core";
 import { SchoolYearScope, schoolRole } from "@bod/school";
-import {
-  BookOpen,
-  ChartColumn,
-  ClipboardCheck,
-  MessageSquare,
-  SlidersHorizontal,
-  UserCheck,
-} from "lucide-react";
 import { useState } from "react";
 
 import "../classbook.css";
+import { AttendanceRecords } from "../components/AttendanceRecords";
+import { ClassbookNavigation } from "../components/ClassbookNavigation";
 import { ExcuseInbox } from "../components/ExcuseInbox";
+import { ExcuseRecords } from "../components/ExcuseRecords";
 import { LessonJournal } from "../components/LessonJournal";
 import { OwnAttendance } from "../components/OwnAttendance";
 import { OwnAttendanceOverview } from "../components/OwnAttendanceOverview";
 import { OwnExcuses } from "../components/OwnExcuses";
 import { classbookViews } from "../navigation";
+import { AttendanceReviewView } from "./AttendanceReviewView";
 
 export function ClassbookView() {
   const can = usePermissions();
   const confirm = useConfirm();
+  const router = useRouter();
   const [dirty, setDirty] = useState(false);
   const user = useAuthUser();
   const personal = ["student", "parent"].includes(schoolRole(user) ?? "");
   const views = classbookViews(can, schoolRole(user));
-  const [selected, setSelected] = useQueryValue("view");
-  const current = views.some((view) => view.id === selected) ? selected : views[0]?.id;
+  const [selected] = useQueryValue("view");
+  const creatingExcuse =
+    personal && selected === "attendance" && can("classbook.read") && can("attendance.request");
+  const current = creatingExcuse
+    ? "attendance"
+    : views.some((view) => view.id === selected)
+      ? selected
+      : views[0]?.id;
 
   return (
     <ModuleLayout
@@ -44,28 +46,24 @@ export function ClassbookView() {
       className="classbook-page"
       navigation={
         views.length > 1 ? (
-          <ViewSwitcher
+          <ClassbookNavigation
+            views={views}
+            active={creatingExcuse ? "excuses" : (current ?? "")}
             label={personal ? "Docházka a omluvenky" : "Třídnice"}
-            items={views.map((item) => ({
-              ...item,
-              icon:
-                (
-                  {
-                    lessons: BookOpen,
-                    attendance: UserCheck,
-                    overview: ChartColumn,
-                    excuses: MessageSquare,
-                    decide: ClipboardCheck,
-                    manage: SlidersHorizontal,
-                  } as Record<string, typeof BookOpen>
-                )[item.id] ?? BookOpen,
-            }))}
-            value={current ?? ""}
-            onChange={(value) => {
-              if (!dirty) {
-                setSelected(value);
+            onNavigate={(event) => {
+              if (
+                event.defaultPrevented ||
+                !dirty ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
                 return;
-              }
+              event.preventDefault();
+              const href = event.currentTarget.getAttribute("href");
+              if (!href) return;
               confirm({
                 title:
                   current === "attendance"
@@ -76,7 +74,8 @@ export function ClassbookView() {
                     ? "Výběr hodin a důvod žádosti ještě nejsou odeslané."
                     : "Zápis ještě není uložený.",
                 confirmLabel: "Zahodit změny",
-                onConfirm: () => setSelected(value),
+                destructive: true,
+                onConfirm: () => router.push(href),
               });
             }}
           />
@@ -91,6 +90,7 @@ export function ClassbookView() {
         </EmptyState>
       ) : (
         <div className="ui-stack classbook-workspace">
+          {current === "students" && <AttendanceReviewView />}
           {current === "lessons" && <LessonJournal onDirtyChange={setDirty} />}
           {current === "overview" && <OwnAttendanceOverview />}
           {current === "attendance" && <OwnAttendance onDirtyChange={setDirty} />}
@@ -98,24 +98,21 @@ export function ClassbookView() {
           {current === "decide" && <ExcuseInbox />}
           {current === "manage" && (
             <SchoolYearScope>
-              <ResourceWorkspace
-                module="classbook"
-                resourceIds={["attendance_records", "absence_excuse_requests"]}
-                renderResource={(resource) =>
-                  resource.id === "absence_excuse_requests" ? (
-                    <RelatedRecords
-                      resourceId={resource.id}
-                      sections={[
-                        {
-                          id: "absence_excuse_items",
-                          parentField: "request_id",
-                          title: "Absence v omluvence",
-                        },
-                      ]}
-                    />
-                  ) : undefined
-                }
-              />
+              {(yearSelector) => (
+                <ResourceWorkspace
+                  beforeResource={yearSelector}
+                  module="classbook"
+                  navigationPlacement="content"
+                  resourceIds={["attendance_records", "absence_excuse_requests"]}
+                  renderResource={(resource) =>
+                    resource.id === "absence_excuse_requests" ? (
+                      <ExcuseRecords resource={resource} />
+                    ) : resource.id === "attendance_records" ? (
+                      <AttendanceRecords resource={resource} />
+                    ) : undefined
+                  }
+                />
+              )}
             </SchoolYearScope>
           )}
         </div>

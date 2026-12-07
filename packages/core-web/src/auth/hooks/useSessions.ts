@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing/index";
 import { toast } from "../../ui/feedback/toast";
 import { getSessions } from "../api";
@@ -16,6 +17,7 @@ export function useSessions(enabled = true) {
 }
 
 function useRevokeSessions<T>(toIds: (value: T) => string[], successMessage: string) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const router = useRouter();
   return useMutation({
@@ -33,7 +35,7 @@ function useRevokeSessions<T>(toIds: (value: T) => string[], successMessage: str
     },
     onError: (error: Error, _value, version) => {
       if (version === useAuthStore.getState().sessionVersion)
-        toast.error(error.message || "Nepodařilo se odhlásit všechna vybraná zařízení.");
+        toast.error(error.message || t("security.revokeError"));
     },
     onSettled: async (_data, _error, _value, version) => {
       if (version === useAuthStore.getState().sessionVersion) {
@@ -44,9 +46,11 @@ function useRevokeSessions<T>(toIds: (value: T) => string[], successMessage: str
 }
 
 export function useRevokeSession() {
-  return useRevokeSessions<string>((id) => [id], "Zařízení bylo úspěšně odhlášeno.");
+  const { t } = useTranslation();
+  return useRevokeSessions<string>((id) => [id], t("security.sessionRevoked"));
 }
 
 export function useRevokeMultipleSessions() {
-  return useRevokeSessions<string[]>((ids) => ids, "Zařízení byla úspěšně odhlášena.");
+  const { t } = useTranslation();
+  return useRevokeSessions<string[]>((ids) => ids, t("security.sessionsRevoked"));
 }

@@ -1,0 +1,31 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero ?? {};
+---
+
+<div class="hero">
+  <div class="hero-copy">
+    <h1 id="_top" data-page-title>{title}</h1>
+    {tagline && <p class="tagline">{tagline}</p>}
+  </div>
+  {actions.length > 0 && (
+    <div class="actions">
+      {actions.map(({ link, text, icon, variant, attrs }) => (
+        <a
+          {...attrs}
+          class="ui-button"
+          data-variant={variant === "secondary" ? "secondary" : "primary"}
+          data-size="lg"
+          href={link}
+        >
+          <span class="button-content">
+            {text}
+            {icon?.name && <Icon name={icon.name} />}
+          </span>
+        </a>
+      ))}
+    </div>
+  )}
+</div>

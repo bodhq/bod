@@ -1,43 +1,58 @@
 import {
   AccessView,
   AppearanceView,
-  AuthProvider,
   EmptyState,
-  LoadingState,
+  ErrorState,
   LoginView,
   ModuleLayout,
   ProfileView,
   SecurityView,
   useAuthUser,
   usePermissions,
+  useTranslation,
 } from "@bod/core";
-import { lazy, Suspense } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router";
 
 import { useModules } from "./catalog";
 import ModuleOverview from "./ModuleOverview";
 import { ModuleProvider } from "./ModuleProvider";
+import { loadOverviewApis, OverviewApiProvider } from "./overview/api";
+import { OverviewLoading } from "./overview/views/OverviewLoading";
+import Overview from "./overview/views/OverviewView";
 
-const Overview = lazy(() => import("./overview/views/OverviewView"));
 function Home() {
+  const { t } = useTranslation();
   const modules = useModules();
-  return ["school", "rooms", "timetable", "classbook"].every((id) =>
+  const available = ["school", "rooms", "timetable", "classbook"].every((id) =>
     modules.some((module) => module.id === id),
-  ) ? (
-    <Suspense fallback={<LoadingState />}>
+  );
+  const apis = useQuery({
+    queryKey: ["overview-apis"],
+    queryFn: loadOverviewApis,
+    enabled: available,
+    staleTime: Infinity,
+  });
+  if (!available) return <ModuleOverview />;
+  if (!apis.data)
+    return apis.isError ? (
+      <ModuleLayout title={t("nav.overview")}>
+        <ErrorState error={apis.error} onRetry={() => apis.refetch()} />
+      </ModuleLayout>
+    ) : (
+      <OverviewLoading />
+    );
+  return (
+    <OverviewApiProvider value={apis.data}>
       <Overview />
-    </Suspense>
-  ) : (
-    <ModuleOverview />
+    </OverviewApiProvider>
   );
 }
 function Protected() {
   return (
-    <AuthProvider>
-      <ModuleProvider>
-        <AgendaRoutes />
-      </ModuleProvider>
-    </AuthProvider>
+    <ModuleProvider>
+      <AgendaRoutes />
+    </ModuleProvider>
   );
 }
 function AgendaRoutes() {

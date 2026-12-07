@@ -81,17 +81,17 @@ export function RelatedRecords({
   const child = getResource(section.id);
   return (
     <section className="ui-stack">
-      <Panel padded={false} className="ui-stack p-4">
+      <Panel className="ui-stack">
         <PanelHeader
           title={rowLabel(selected)}
           eyebrow={resource.title}
           actions={
             <>
-              <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
+              <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>
                 ← Zpět na {resource.title.toLocaleLowerCase("cs")}
               </Button>
               {!locked && resource.parsePatch && (
-                <Button variant="outline" onClick={() => setEditing(true)}>
+                <Button variant="secondary" onClick={() => setEditing(true)}>
                   Upravit údaje
                 </Button>
               )}

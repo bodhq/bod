@@ -1,21 +1,22 @@
 import type { ReactNode } from "react";
 
-import { createContext, Fragment, useCallback, useContext, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import {
+  createContext,
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { cn } from "../../utils";
 import { PageBreadcrumbs, PageHeaderActions } from "../navigation/PageBreadcrumbs";
-import { Panel } from "./Panel";
+import { Panel, PanelHeader, PanelToolbar } from "./Panel";
 
 const ModuleNavigationContext = createContext<(id: string, navigation: ReactNode | null) => void>(
   () => {},
 );
-const ModuleToolbarContext = createContext<HTMLElement | null>(null);
-
-export function ModuleToolbar({ children }: { children: ReactNode }) {
-  const host = useContext(ModuleToolbarContext);
-  return host ? createPortal(children, host) : null;
-}
 
 export function useModuleNavigation() {
   return useContext(ModuleNavigationContext);
@@ -25,21 +26,29 @@ export function Page({ children, className }: { children: ReactNode; className?:
   return <div className={cn("app-page", className)}>{children}</div>;
 }
 
+export function useDocumentTitle(title: string) {
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+}
+
 export function ModuleLayout({
   title,
   actions,
   navigation,
   children,
   className,
+  showTitle = false,
 }: {
   title: string;
   actions?: ReactNode;
   navigation?: ReactNode;
   children?: ReactNode;
   className?: string;
+  showTitle?: boolean;
 }) {
+  useDocumentTitle(title);
   const [registeredNavigation, setRegisteredNavigation] = useState<Record<string, ReactNode>>({});
-  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   const registerNavigation = useCallback((id: string, value: ReactNode | null) => {
     setRegisteredNavigation((current) => {
       if (value === null) {
@@ -63,24 +72,34 @@ export function ModuleLayout({
   );
   return (
     <div className="module-layout">
-      <header className="module-topbar" data-has-navigation={navigations.length > 0}>
+      <header
+        className="module-topbar"
+        data-has-navigation={navigations.length > 0}
+        data-has-actions={false}
+      >
         <div className="module-topbar-navigation">
           {navigations.map(({ id, content }) => (
             <Fragment key={id}>{content}</Fragment>
           ))}
-          <div className="module-toolbar-host" ref={setToolbarHost} />
         </div>
         <div className="module-topbar-actions">
-          {actions}
           <PageHeaderActions />
         </div>
       </header>
       <Page className={cn("module-layout-content", className)}>
-        <h1 className="sr-only">{title}</h1>
+        {showTitle ? (
+          <PageHeader
+            title={title}
+            showBreadcrumbs={false}
+            showAppActions={false}
+            actions={actions}
+          />
+        ) : (
+          <h1 className="sr-only">{title}</h1>
+        )}
         <ModuleNavigationContext.Provider value={registerNavigation}>
-          <ModuleToolbarContext.Provider value={toolbarHost}>
-            {children}
-          </ModuleToolbarContext.Provider>
+          {!showTitle && actions && <PanelToolbar>{actions}</PanelToolbar>}
+          {children}
         </ModuleNavigationContext.Provider>
       </Page>
     </div>
@@ -91,42 +110,32 @@ export function PageHeader({
   title,
   description,
   actions,
-  compact = true,
   showBreadcrumbs = true,
   showAppActions = true,
-  fullWidth = false,
   level = "h1",
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
-  compact?: boolean;
   showBreadcrumbs?: boolean;
   showAppActions?: boolean;
-  fullWidth?: boolean;
   level?: "h1" | "h2";
 }) {
-  const Heading = level;
   return (
-    <header
-      className={cn(
-        "page-header",
-        compact && "page-header-compact",
-        fullWidth && "page-header-fullwidth",
-      )}
-    >
-      <div className="page-header-copy">
-        {showBreadcrumbs && <PageBreadcrumbs currentTitle={title} />}
-        <Heading className="page-title">{title}</Heading>
-        {description && <p>{description}</p>}
-      </div>
-      {(actions || showAppActions) && (
-        <div className="page-actions">
-          {actions}
-          {showAppActions && <PageHeaderActions />}
-        </div>
-      )}
-    </header>
+    <PanelHeader
+      title={title}
+      description={description}
+      level={level}
+      context={showBreadcrumbs && <PageBreadcrumbs currentTitle={title} />}
+      actions={
+        (actions || showAppActions) && (
+          <>
+            {actions}
+            {showAppActions && <PageHeaderActions />}
+          </>
+        )
+      }
+    />
   );
 }
 
@@ -147,13 +156,9 @@ export function Section({
 }) {
   return (
     <Panel as="section" className={cn("ui-section", className)}>
-      <header className="section-header">
-        <h2>
-          {icon && <span aria-hidden="true">{icon}</span>}
-          {title}
-        </h2>
-        {description && <p>{description}</p>}
-      </header>
+      <div className="section-header">
+        <PanelHeader title={title} description={description} icon={icon} />
+      </div>
       <div className="section-content">
         {actions && <div className="section-actions">{actions}</div>}
         {children}

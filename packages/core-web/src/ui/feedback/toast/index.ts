@@ -1,4 +1,4 @@
-export type { Toast, ToastVariant } from "./useToast";
+export type { Toast, ToastVariant } from "./toast";
 
 export { Toaster } from "./Toaster";
-export { toast, useToastStore } from "./useToast";
+export { toast } from "./toast";

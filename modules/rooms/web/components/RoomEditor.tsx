@@ -14,7 +14,7 @@ import {
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 import { Users } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export function RoomEditor({
   initial,
@@ -27,6 +27,7 @@ export function RoomEditor({
   onSave: (values: Row) => Promise<void>;
   onClose: () => void;
 }) {
+  const formId = useId();
   const [code, setCode] = useState(String(initial?.code ?? "")),
     [name, setName] = useState(String(initial?.name ?? "")),
     [capacity, setCapacity] = useState(String(initial?.capacity ?? 30)),
@@ -58,6 +59,7 @@ export function RoomEditor({
         title: "Zahodit rozpracovanou učebnu?",
         description: "Změny nejsou uložené.",
         confirmLabel: "Zahodit změny",
+        destructive: true,
         onConfirm: onClose,
       });
     else onClose();
@@ -70,7 +72,8 @@ export function RoomEditor({
       busy={save.isPending}
     >
       <form
-        className="ui-stack mt-5"
+        id={formId}
+        className="ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();
@@ -117,7 +120,7 @@ export function RoomEditor({
           required
           value={type}
           disabled={save.isPending}
-          onChange={(event) => setType(event.target.value)}
+          onValueChange={(value) => setType(value)}
         >
           <option value="">Vyberte využití prostoru…</option>
           {type && !types.some((row) => row.code === type) && <option value={type}>{type}</option>}
@@ -150,6 +153,8 @@ export function RoomEditor({
         />
         {save.isError && <ErrorState error={save.error} />}
         <FormActions
+          form={formId}
+          dirty={changed && !save.isSuccess}
           onCancel={close}
           pending={save.isPending}
           disabled={

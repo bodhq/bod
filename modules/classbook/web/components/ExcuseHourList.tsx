@@ -5,8 +5,10 @@ import {
   BadgeGroup,
   Checkbox,
   DateBadge,
+  DetailList,
   dateLabel,
   timeLabel as time,
+  useTranslation,
   valueLabels,
 } from "@bod/core";
 
@@ -25,6 +27,7 @@ export function ExcuseHourList({
   onSelectionChange?: (ids: string[]) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("classbook");
   return (
     <ul className="excuse-hour-list" data-selection-enabled={!!onSelectionChange || undefined}>
       {items.map((detail) => (
@@ -49,33 +52,68 @@ export function ExcuseHourList({
               />
             )}
             <div className="excuse-hour-content">
-              <h4 className="font-semibold">{detail.subject_name}</h4>
+              <div className="ui-detail-heading">
+                <h4 className="font-semibold">{detail.subject_name}</h4>
+                <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
+              </div>
               <BadgeGroup>
-                <DateBadge value={detail.starts_at} label="Datum výuky" />
-                <Badge kind="time">
+                <DateBadge value={detail.starts_at} label="Datum výuky" variant="plain" />
+                <Badge kind="time" variant="plain">
                   {time(detail.starts_at)}–{time(detail.ends_at)}
                 </Badge>
-                <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
-                <Badge>{valueLabels[detail.attendance.status]}</Badge>
-                {detail.attendance.late_minutes != null && (
-                  <Badge kind="time">Zpoždění {detail.attendance.late_minutes} min</Badge>
-                )}
-                {detail.attendance.missed_minutes != null && (
-                  <Badge kind="time">Absence {detail.attendance.missed_minutes} min</Badge>
-                )}
-                {detail.attendance.is_excused && detail.item.decision !== "approved" && (
-                  <Badge tone="success">Absence je omluvená</Badge>
-                )}
-                {detail.item.decided_at && (
-                  <Badge kind="date">Rozhodnuto {dateLabel(detail.item.decided_at, true)}</Badge>
-                )}
               </BadgeGroup>
-              {detail.item.decision_note && (
-                <div className="excuse-decision-note">
-                  <p className="ui-eyebrow">Vyjádření školy</p>
-                  <p className="whitespace-pre-wrap wrap-anywhere">{detail.item.decision_note}</p>
-                </div>
-              )}
+              <DetailList
+                items={[
+                  {
+                    key: "attendance",
+                    label: t("excuses.attendanceLabel"),
+                    value: (
+                      <BadgeGroup>
+                        <Badge variant="plain">{valueLabels[detail.attendance.status]}</Badge>
+                        {detail.attendance.late_minutes != null && (
+                          <Badge variant="plain" kind="time">
+                            {t("excuses.lateMinutes", { count: detail.attendance.late_minutes })}
+                          </Badge>
+                        )}
+                        {detail.attendance.missed_minutes != null && (
+                          <Badge variant="plain" kind="time">
+                            {t("excuses.missedMinutes", {
+                              count: detail.attendance.missed_minutes,
+                            })}
+                          </Badge>
+                        )}
+                        {detail.attendance.is_excused && detail.item.decision !== "approved" && (
+                          <Badge tone="success">{t("excuses.attendanceExcused")}</Badge>
+                        )}
+                      </BadgeGroup>
+                    ),
+                  },
+                  ...(detail.item.decided_at
+                    ? [
+                        {
+                          key: "decided",
+                          label: t("excuses.decided"),
+                          value: (
+                            <Badge kind="date" variant="plain">
+                              <time dateTime={detail.item.decided_at}>
+                                {dateLabel(detail.item.decided_at, true)}
+                              </time>
+                            </Badge>
+                          ),
+                        },
+                      ]
+                    : []),
+                  ...(detail.item.decision_note
+                    ? [
+                        {
+                          key: "note",
+                          label: t("excuses.schoolNote"),
+                          value: detail.item.decision_note,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </div>
           </div>
         </li>

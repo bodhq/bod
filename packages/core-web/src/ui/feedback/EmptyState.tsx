@@ -1,6 +1,7 @@
 import type * as React from "react";
 
 import { cn } from "../../utils";
+import { PanelBoundary } from "../layout/Panel";
 
 export interface EmptyStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   icon?: React.ReactNode;
@@ -19,16 +20,18 @@ export function EmptyState({
   ...props
 }: EmptyStateProps) {
   return (
-    <div className={cn("ui-empty", className)} {...props}>
-      {icon && (
-        <div className="empty-icon" aria-hidden="true">
-          {icon}
-        </div>
-      )}
-      <p className="empty-title">{title}</p>
-      {description && <p>{description}</p>}
-      {children && <div className="mt-3">{children}</div>}
-      {action && <div className="mt-4">{action}</div>}
-    </div>
+    <PanelBoundary>
+      <div className={cn("ui-empty", className)} {...props}>
+        {icon && (
+          <div className="empty-icon" aria-hidden="true">
+            {icon}
+          </div>
+        )}
+        <p className="empty-title">{title}</p>
+        {description && <p>{description}</p>}
+        {children && <div className="mt-3">{children}</div>}
+        {action && <div className="mt-4">{action}</div>}
+      </div>
+    </PanelBoundary>
   );
 }

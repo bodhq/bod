@@ -1,17 +1,14 @@
 import {
-  addDays,
-  Button,
+  DatePicker,
   EmptyState,
   ErrorState,
-  Input,
   LoadingState,
-  ModuleToolbar,
-  monday,
+  Panel,
+  PanelHeader,
+  PanelToolbar,
   shortId,
-  today,
 } from "@bod/core";
 import { ChildPicker } from "@bod/school";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useScheduleWorkspace } from "../hooks/useScheduleWorkspace";
 import { ScheduleBoard } from "./ScheduleBoard";
@@ -39,57 +36,42 @@ export function ScheduleWorkspace() {
         Správa návrhů je dostupná samostatně podle vaší provozní role.
       </EmptyState>
     );
+  const toolbar = (
+    <>
+      <DatePicker selection="week" required value={start} onChange={setStart} />
+      {parent && <ChildPicker value={student} onChange={setStudent} query={children} all />}
+    </>
+  );
+  const feedback =
+    query.isError || bellSchedule.isError ? (
+      <ErrorState
+        title="Rozvrh se nepodařilo načíst"
+        error={query.error ?? bellSchedule.error}
+        onRetry={() => {
+          query.refetch();
+          bellSchedule.refetch();
+        }}
+      />
+    ) : bellSchedule.isLoading ||
+      (query.isLoading && !bellSchedule.data?.some((schedule) => schedule.time_slots.length)) ? (
+      <LoadingState layout="canvas">Načítám rozvrh…</LoadingState>
+    ) : !query.isLoading && !query.data?.length && !bellSchedule.data?.length ? (
+      <EmptyState title="V tomto týdnu nemáte naplánovanou výuku">
+        Zkuste jiný týden. Publikovaná výuka se zde zobrazí automaticky.
+      </EmptyState>
+    ) : null;
   return (
     <div className="ui-stack timetable-workspace">
-      <ModuleToolbar>
-        <div className="timetable-date-navigation">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Předchozí týden"
-            onClick={() => setStart(addDays(start, -7))}
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </Button>
-          <Input
-            aria-label="Týden od"
-            type="date"
-            value={start}
-            onChange={(event) => {
-              if (event.target.value) setStart(monday(event.target.value));
-            }}
-          />
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Další týden"
-            onClick={() => setStart(addDays(start, 7))}
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </Button>
-          <Button variant="outline" onClick={() => setStart(monday(today()))}>
-            Dnes
-          </Button>
-        </div>
-        {parent && <ChildPicker value={student} onChange={setStudent} query={children} all />}
-      </ModuleToolbar>
-      {query.isLoading || bellSchedule.isLoading ? (
-        <LoadingState>Načítám rozvrh…</LoadingState>
-      ) : query.isError || bellSchedule.isError ? (
-        <ErrorState
-          title="Rozvrh se nepodařilo načíst"
-          error={query.error ?? bellSchedule.error}
-          onRetry={() => {
-            query.refetch();
-            bellSchedule.refetch();
-          }}
-        />
-      ) : !query.data?.length && !bellSchedule.data?.length ? (
-        <EmptyState title="V tomto týdnu nemáte naplánovanou výuku">
-          Zkuste jiný týden. Publikovaná výuka se zde zobrazí automaticky.
-        </EmptyState>
+      {feedback ? (
+        <Panel className="ui-stack">
+          <PanelHeader title="Týdenní rozvrh" />
+          <PanelToolbar>{toolbar}</PanelToolbar>
+          {feedback}
+        </Panel>
       ) : (
         <ScheduleBoard
+          toolbar={toolbar}
+          pending={query.isLoading || query.isPlaceholderData || bellSchedule.isPlaceholderData}
           start={start}
           day={day}
           onDayChange={setDay}

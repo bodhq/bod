@@ -9,9 +9,10 @@ export interface SwitchProps
 }
 
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
-  ({ className, checked, onChange, disabled, ...props }, ref) => (
+  ({ className, checked, onChange, disabled, tabIndex = 0, ...props }, ref) => (
     <button
       type="button"
+      tabIndex={tabIndex}
       role="switch"
       aria-checked={checked}
       disabled={disabled}

@@ -32,7 +32,7 @@ export function ChildPicker({
       label="Dítě"
       value={value}
       disabled={query.isPending}
-      onChange={(event) => onChange(event.target.value)}
+      onValueChange={(value) => onChange(value)}
     >
       {query.isPending && <option value="">Načítám děti…</option>}
       {all && <option value="">Všechny děti</option>}

@@ -1,11 +1,14 @@
 import { EmptyState, ErrorState, LoadingState, Panel } from "@bod/core";
-import { ChildPicker } from "@bod/school";
 
+import { useOverviewApis } from "../api";
 import { usePersonalDay } from "../hooks/usePersonalDay";
 import { PersonalAttendance } from "./PersonalAttendance";
 import { PersonalSchedule } from "./PersonalSchedule";
 
 export function PersonalDay() {
+  const {
+    school: { ChildPicker },
+  } = useOverviewApis();
   const model = usePersonalDay();
   const { parent, children, student, setSelected, can } = model;
   if (parent && !can("classbook.read"))

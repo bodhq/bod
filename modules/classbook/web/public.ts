@@ -1,5 +1,5 @@
 export { getMyLessons } from "./api";
 export { getAttendanceView } from "./attendance-api";
-export { ExcuseRequestRow } from "./components/ExcuseRequestRow";
+export { ExcuseRequestLoading, ExcuseRequestRow } from "./components/ExcuseRequestRow";
 export { buildJournalDay, journalHref } from "./journal";
 export { classbookQueries } from "./queries";

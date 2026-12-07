@@ -14,9 +14,11 @@ import {
 import { useState } from "react";
 
 import { TimetableGrid } from "./TimetableGrid";
+import { TimetableLesson } from "./TimetableLesson";
 
 export function ScheduleBoard({
   start,
+  pending = false,
   day,
   onDayChange,
   lessons,
@@ -24,8 +26,10 @@ export function ScheduleBoard({
   overview = false,
   bellSchedules,
   preferredTeacher,
+  toolbar,
 }: {
   start: string;
+  pending?: boolean;
   day: string;
   onDayChange: (day: string) => void;
   lessons: ScheduleLesson[];
@@ -33,6 +37,7 @@ export function ScheduleBoard({
   overview?: boolean;
   bellSchedules: ScheduleBellSchedule[];
   preferredTeacher?: string;
+  toolbar?: ReactNode;
 }) {
   const [scope, setScope] = useState("");
   const [multiple, setMultiple] = useState<ScheduleLesson[] | null>(null);
@@ -97,22 +102,26 @@ export function ScheduleBoard({
   return (
     <>
       <TimetableGrid
+        pending={pending}
         selectedDay={day}
         onDayChange={onDayChange}
         toolbar={
-          overview && options.length > 0 ? (
-            <Select
-              aria-label="Čí rozvrh zobrazit"
-              value={selectedScope ?? ""}
-              onChange={(event) => setScope(event.target.value)}
-            >
-              {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          ) : undefined
+          <>
+            {toolbar}
+            {overview && options.length > 0 ? (
+              <Select
+                aria-label="Čí rozvrh zobrazit"
+                value={selectedScope ?? ""}
+                onValueChange={(value) => setScope(value)}
+              >
+                {options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            ) : undefined}
+          </>
         }
         label="Týdenní rozvrh"
         days={days.map((day) => ({
@@ -131,6 +140,7 @@ export function ScheduleBoard({
           end: slot.end_time.slice(0, 5),
         }))}
         renderCell={(day, period) => {
+          if (pending) return <TimetableLesson title="" pending />;
           const cell = visible.filter(
             (lesson) =>
               localDay(lesson.starts_at) === day.id &&
@@ -140,7 +150,7 @@ export function ScheduleBoard({
           if (cell.length > 1)
             return (
               <Button
-                variant="choice"
+                variant="secondary"
                 className="timetable-multiple"
                 onClick={() => setMultiple(cell)}
               >

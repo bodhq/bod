@@ -5,12 +5,14 @@ import { defineResource, field } from "@bod/core";
 import {
   BookOpen,
   CalendarDays,
-  GitBranch,
+  ContactRound,
+  Focus,
   GraduationCap,
-  Link2,
   ListChecks,
-  Tags,
+  Presentation,
+  Split,
   UserCheck,
+  UserRoundPlus,
   Users,
 } from "lucide-react";
 
@@ -64,12 +66,12 @@ export const resources: ResourceDefinition[] = [
     permission: "school.manage",
     keys: ["id"],
     fields: [
+      field("name", "Název", "string", { required: true, maxLength: 20 }),
+      field("starts_on", "První den školního roku", "date", { required: true }),
       field("ends_on", "Poslední den školního roku", "date", {
         required: true,
         exclusiveEnd: true,
       }),
-      field("name", "Název", "string", { required: true, maxLength: 20 }),
-      field("starts_on", "První den školního roku", "date", { required: true }),
     ],
     readFields: ["ends_on", "id", "name", "starts_on"],
     createSchema: schemas.zSchoolYearsCreate,
@@ -80,7 +82,7 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     title: "Zaměření",
     createLabel: "Nové zaměření",
-    icon: Tags,
+    icon: Focus,
     path: "/api/v1/school/specializations",
     itemPath: "/api/v1/school/specializations/{id}",
     permission: "school.manage",
@@ -101,7 +103,7 @@ export const resources: ResourceDefinition[] = [
     title: "Třídy",
     createLabel: "Nová třída",
     description: "Otevřete třídu a přidejte do ní žáky.",
-    icon: GraduationCap,
+    icon: Presentation,
     path: "/api/v1/school/classes",
     itemPath: "/api/v1/school/classes/{id}",
     permission: "school.manage",
@@ -155,7 +157,7 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     title: "Rodiče a děti",
     createLabel: "Přiřadit rodiče",
-    icon: Link2,
+    icon: ContactRound,
     path: "/api/v1/school/parent-students",
     itemPath: "/api/v1/school/parent-students/{parent_id}/{student_id}",
     permission: "school.manage",
@@ -179,9 +181,9 @@ export const resources: ResourceDefinition[] = [
     permission: "school.manage",
     keys: ["id"],
     fields: [
-      field("is_vocational", "Odborný předmět", "boolean", { defaultValue: false }),
-      field("code", "Zkratka", "string", { required: true, maxLength: 20 }),
       field("name", "Název", "string", { required: true, maxLength: 100 }),
+      field("code", "Zkratka", "string", { required: true, maxLength: 20 }),
+      field("is_vocational", "Odborný předmět", "boolean", { defaultValue: false }),
     ],
     readFields: ["code", "id", "is_vocational", "name"],
     createSchema: schemas.zSubjectsCreate,
@@ -193,7 +195,7 @@ export const resources: ResourceDefinition[] = [
     title: "Dělení tříd",
     createLabel: "Rozdělit třídu",
     description: "Rozdělte žáky třídy pro výuku v menších skupinách.",
-    icon: GitBranch,
+    icon: Split,
     path: "/api/v1/school/group-divisions",
     itemPath: "/api/v1/school/group-divisions/{id}",
     permission: "school.manage",
@@ -255,7 +257,7 @@ export const resources: ResourceDefinition[] = [
     module: "school",
     title: "Členství ve skupinách",
     createLabel: "Přidat žáka do skupiny",
-    icon: Users,
+    icon: UserRoundPlus,
     path: "/api/v1/school/teaching-group-memberships",
     itemPath: "/api/v1/school/teaching-group-memberships/{id}",
     permission: "school.manage",
@@ -306,6 +308,7 @@ export const resources: ResourceDefinition[] = [
 ];
 export const workflows: WorkflowDefinition[] = [
   {
+    tone: "warning",
     ...{
       id: "divide",
       resourceId: "group_divisions",

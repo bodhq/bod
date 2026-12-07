@@ -7,7 +7,9 @@ import { LanguageChoice } from "../../i18n/LanguageChoice";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Logo } from "../../ui/brand/Logo";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
+import { PageHeader, useDocumentTitle } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
 import { useAuth } from "../hooks/useAuth";
 import { useLoginError } from "../hooks/useLoginError";
@@ -16,40 +18,32 @@ import { type LoginFormData, loginSchema } from "../validations";
 
 export default function LoginView() {
   const { t } = useTranslation();
+  useDocumentTitle(t("auth.title"));
   return (
-    <div className="login-view relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-(--color-background) p-4 text-(--color-foreground) sm:p-8">
+    <div className="login-view">
       <div className="login-pattern" aria-hidden="true">
         <div className="login-pattern__tiles" />
       </div>
-      <ThemeToggle className="absolute top-4 right-4 z-20 sm:top-6 sm:right-6" />
+      <main className="login-main">
+        <Panel className="login-panel">
+          <PageHeader
+            title={t("auth.title")}
+            description={t("auth.description")}
+            showAppActions={false}
+            showBreadcrumbs={false}
+          />
 
-      <main className="relative z-10 w-full max-w-sm">
-        <Panel>
-          <header className="mb-8 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">{t("auth.title")}</h1>
-            <p className="mt-2 text-sm text-(--color-muted-foreground)">{t("auth.description")}</p>
-          </header>
-
-          <Suspense
-            fallback={
-              <div
-                className="flex h-52 items-center justify-center"
-                role="status"
-                aria-label={t("common.loading")}
-              >
-                <div className="size-6 animate-spin rounded-full border-2 border-(--color-primary) border-t-transparent" />
-              </div>
-            }
-          >
+          <Suspense fallback={<LoadingState layout="detail" />}>
             <LoginForm />
-            <div className="mt-6">
+            <div className="login-preferences">
               <LanguageChoice />
+              <ThemeToggle />
             </div>
           </Suspense>
         </Panel>
-        <footer className="absolute top-full left-0 right-0 mt-5 flex items-center justify-center gap-2 text-center">
-          <span className="text-xs text-(--color-muted-foreground)">{t("auth.poweredBy")}</span>
-          <Logo className="h-4 w-auto text-(--color-muted-foreground)" />
+        <footer className="login-footer">
+          <span>{t("auth.poweredBy")}</span>
+          <Logo className="login-logo" />
         </footer>
       </main>
     </div>
@@ -78,7 +72,7 @@ function LoginForm() {
     try {
       await loginAsync(data.username, data.password);
     } catch {
-      // Error is handled in useAuth hook
+      // chybu zpracuje useAuth
     }
   };
 
@@ -97,6 +91,9 @@ function LoginForm() {
             label={t("auth.username")}
             error={errors.username ? t("auth.usernameRequired") : undefined}
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-describedby={authError ? `${formId}-auth-error` : undefined}
             {...register("username")}
           />
           <Input
@@ -105,11 +102,12 @@ function LoginForm() {
             type="password"
             error={errors.password ? t("auth.passwordRequired") : undefined}
             autoComplete="current-password"
+            aria-describedby={authError ? `${formId}-auth-error` : undefined}
             {...register("password")}
           />
         </div>
 
-        <Button type="submit" variant="default" className="w-full" isLoading={isSubmitting}>
+        <Button type="submit" variant="primary" className="w-full" isLoading={isSubmitting}>
           {t("auth.signIn")}
         </Button>
       </fieldset>

@@ -1,10 +1,12 @@
-import type { FrontendModule } from "@bod/core";
+import type { FrontendModule, ModuleDefinition } from "@bod/core";
 
-import { loadRemote, registerRemotes } from "@module-federation/enhanced/runtime";
+import { loadRemote, preloadRemote, registerRemotes } from "@module-federation/enhanced/runtime";
 
 import { version } from "../../package.json";
 
-export async function loadModules(): Promise<FrontendModule[]> {
+export async function loadModules(
+  onDefinitions?: (definitions: ModuleDefinition[]) => void,
+): Promise<FrontendModule[]> {
   const response = await fetch("/api/v1/system/plugins", {
     credentials: "same-origin",
     cache: "no-store",
@@ -31,7 +33,30 @@ export async function loadModules(): Promise<FrontendModule[]> {
   }
   sessionStorage.removeItem(mismatchKey);
   registerRemotes(catalog.modules.map((item) => ({ name: item.id, entry: item.entry })));
+  const definitions: ModuleDefinition[] = [];
+  // stahovani neblokuje zobrazeni definic; jejich inicializace dodrzuje zavislosti
+  await Promise.all([
+    preloadRemote(
+      catalog.modules.map((item) => ({
+        nameOrAlias: item.id,
+        exposes: ["definition", "plugin", "public"],
+        resourceCategory: "sync",
+      })),
+    ),
+    (async () => {
+      for (const item of catalog.modules) {
+        // verejne API musi byt pripravene drive, nez se inicializuje dalsi agenda
+        const api = await loadRemote(`${item.id}/public`);
+        const entry = await loadRemote<{ definition: ModuleDefinition }>(`${item.id}/definition`);
+        if (!api || !entry || entry.definition.id !== item.id)
+          throw new Error(`Neplatný frontend modulu ${item.id}.`);
+        definitions.push(entry.definition);
+        onDefinitions?.([...definitions]);
+      }
+    })(),
+  ]);
   const modules: FrontendModule[] = [];
+  // katalog API uz radi moduly podle deklarovanych zavislosti
   for (const item of catalog.modules) {
     const entry = await loadRemote<{ default: FrontendModule }>(`${item.id}/plugin`);
     if (!entry || entry.default.id !== item.id)

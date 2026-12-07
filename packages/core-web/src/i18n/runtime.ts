@@ -43,6 +43,12 @@ export function messageLabel(reference: MessageReference) {
   return String(i18n.t(reference.key, { ns: reference.namespace }));
 }
 
+export function messageError(reference: MessageReference): Error {
+  const error = new Error(messageLabel(reference));
+  Object.defineProperty(error, "message", { get: () => messageLabel(reference) });
+  return error;
+}
+
 declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: "core";

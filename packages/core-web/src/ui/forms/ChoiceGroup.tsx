@@ -1,14 +1,17 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+
+import { cn } from "../../utils";
 
 export interface Choice<T extends string> {
   value: T;
   label: string;
+  content?: ReactNode;
   lang?: string;
   icon?: ReactNode;
-  tone?: "danger" | "warning" | "info";
+  tone?: "danger" | "warning" | "info" | "success";
 }
 
-/** One choice, with native radio navigation and a full-size pointer target. */
+// jedna volba s nativnim ovladanim radii a celou klikaci plochou
 export function ChoiceGroup<T extends string>({
   label,
   options,
@@ -17,6 +20,8 @@ export function ChoiceGroup<T extends string>({
   disabled = false,
   optionContext,
   required = false,
+  layout = "wrap",
+  className,
 }: {
   label: string;
   options: readonly Choice<T>[];
@@ -25,14 +30,59 @@ export function ChoiceGroup<T extends string>({
   disabled?: boolean;
   optionContext?: string;
   required?: boolean;
+  layout?: "wrap" | "scroll" | "list" | "grid";
+  className?: string;
 }) {
   const name = useId();
+  const tabValue = options.some((option) => option.value === value) ? value : options[0]?.value;
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const group = ref.current;
+    if (!group || layout !== "scroll") return;
+    let active = true;
+    const reveal = () => {
+      if (!active) return;
+      const selected = Array.from(group.querySelectorAll<HTMLInputElement>("input"))
+        .find((input) => input.value === value)
+        ?.closest("label");
+      if (!selected) return;
+      const start =
+        selected.getBoundingClientRect().left -
+        group.getBoundingClientRect().left +
+        group.scrollLeft;
+      const end = start + selected.getBoundingClientRect().width;
+      if (start < group.scrollLeft) group.scrollTo({ left: start, behavior: "auto" });
+      else if (end > group.scrollLeft + group.clientWidth)
+        group.scrollTo({ left: end - group.clientWidth, behavior: "auto" });
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(group);
+    void document.fonts.ready.then(reveal);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [layout, value]);
   return (
-    <div className="ui-choice-group" role="radiogroup" aria-label={label}>
+    <div
+      ref={ref}
+      className={cn("ui-choice-group", className)}
+      data-layout={layout}
+      role="radiogroup"
+      aria-label={label}
+    >
       {options.map((option) => (
-        <label key={option.value} className="ui-choice" data-tone={option.tone} lang={option.lang}>
+        <label
+          key={option.value}
+          className="ui-choice"
+          data-tone={option.tone}
+          lang={option.lang}
+          title={option.content ? option.label : undefined}
+        >
           <input
             type="radio"
+            tabIndex={option.value === tabValue ? 0 : -1}
             name={name}
             value={option.value}
             checked={value === option.value}
@@ -43,7 +93,9 @@ export function ChoiceGroup<T extends string>({
           />
           <span>
             {option.icon}
-            <span>{option.label}</span>
+            <span className={option.content != null ? "ui-choice-content" : undefined}>
+              {option.content ?? option.label}
+            </span>
           </span>
         </label>
       ))}

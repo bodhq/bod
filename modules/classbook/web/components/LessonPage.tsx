@@ -5,6 +5,7 @@ import {
   BadgeGroup,
   Button,
   DateBadge,
+  DisclosureSummary,
   ErrorState,
   Link,
   LoadingState,
@@ -143,9 +144,12 @@ export function LessonPage({
                 open={noteOpen}
                 onToggle={(event) => setNoteOpen(event.currentTarget.open)}
               >
-                <summary className="cursor-pointer rounded py-2 text-sm font-medium text-(--color-muted-foreground) focus-visible:outline-2 focus-visible:outline-(--color-ring)">
+                <DisclosureSummary
+                  tabIndex={0}
+                  className="cursor-pointer rounded py-2 text-sm font-medium text-(--color-muted-foreground) focus-visible:outline-2 focus-visible:outline-(--color-ring)"
+                >
                   Poznámka k hodině
-                </summary>
+                </DisclosureSummary>
                 <div className="mt-2">
                   {" "}
                   <Textarea
@@ -186,7 +190,7 @@ export function LessonPage({
                   <>
                     <Button
                       type="submit"
-                      variant="outline"
+                      variant="secondary"
                       isLoading={busy}
                       disabled={showAttendance && !attendanceQuery.isSuccess}
                     >
@@ -194,6 +198,7 @@ export function LessonPage({
                     </Button>
                     {can("classbook.write") && current?.status !== "signed" && (
                       <Button
+                        tone="success"
                         disabled={
                           busy || !topic.trim() || (showAttendance && !attendanceQuery.isSuccess)
                         }
@@ -220,7 +225,7 @@ export function LessonPage({
               )}
               <div className="flex flex-wrap gap-2">
                 {writable && (
-                  <Button variant="outline" onClick={() => setOpen(true)}>
+                  <Button variant="secondary" onClick={() => setOpen(true)}>
                     Upravit zápis
                   </Button>
                 )}
@@ -256,11 +261,14 @@ export function LessonPage({
       </div>
       {current && (canDiscard || can("audit.read")) && (
         <details className="px-3 pb-3">
-          <summary className="min-h-11 cursor-pointer py-3 text-sm">Další úkony hodiny</summary>
+          <DisclosureSummary tabIndex={0} className="min-h-11 cursor-pointer py-3 text-sm">
+            Další úkony hodiny
+          </DisclosureSummary>
           <div className="flex flex-wrap gap-2">
             {canDiscard && (
               <Button
-                variant="outline"
+                tone="danger"
+                variant="secondary"
                 disabled={busy || discard.isPending}
                 onClick={() =>
                   confirm({
@@ -292,12 +300,15 @@ export function LessonPage({
           className="px-5 pb-5 sm:px-6"
           onToggle={(event) => setAdminOpen(event.currentTarget.open)}
         >
-          <summary className="cursor-pointer py-2 text-sm font-medium text-(--color-muted-foreground)">
+          <DisclosureSummary
+            tabIndex={0}
+            className="cursor-pointer py-2 text-sm font-medium text-(--color-muted-foreground)"
+          >
             Správa této hodiny
-          </summary>
+          </DisclosureSummary>
           <div className="mt-4 space-y-4">
             {!writable && (
-              <Button variant="outline" onClick={() => setAdminEditor(true)}>
+              <Button variant="secondary" onClick={() => setAdminEditor(true)}>
                 Opravit zápis hodiny
               </Button>
             )}

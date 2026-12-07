@@ -1,6 +1,6 @@
 import type { useCycleSequence } from "../hooks/useCycleSequence";
 
-import { Panel, RelatedRecords, Select } from "@bod/core";
+import { DisclosureSummary, Panel, RelatedRecords, Select } from "@bod/core";
 
 type Model = Pick<
   ReturnType<typeof useCycleSequence>,
@@ -10,7 +10,9 @@ export function CommonTeachingBlocks({ model }: { model: Model }) {
   const { blockWeek, weeks, setBlockWeek, locked } = model;
   return (
     <Panel as="details">
-      <summary className="cursor-pointer font-semibold">Společné bloky výuky</summary>
+      <DisclosureSummary tabIndex={0} className="cursor-pointer font-semibold">
+        Společné bloky výuky
+      </DisclosureSummary>
       <p className="my-3 text-sm text-(--color-muted-foreground)">
         Hodiny, které mají probíhat současně, propojte do bloku. Blok vždy patří ke konkrétní podobě
         týdne.
@@ -19,7 +21,7 @@ export function CommonTeachingBlocks({ model }: { model: Model }) {
         label="Bloky pro týden"
         fieldWidth="standard"
         value={blockWeek || String(weeks[0]?.id)}
-        onChange={(event) => setBlockWeek(event.target.value)}
+        onValueChange={(value) => setBlockWeek(value)}
       >
         {weeks.map((week) => (
           <option key={String(week.id)} value={String(week.id)}>

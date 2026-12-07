@@ -1,5 +1,8 @@
-import type { FieldDefinition, Row } from "../types";
+import type { FieldDefinition, RecordActionTone, Row } from "../types";
 
+import { useId } from "react";
+
+import { useTranslation } from "../../i18n/runtime";
 import { addDays, dateLabel } from "../../time/school";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
@@ -13,7 +16,8 @@ export function RecordForm({
   initial = {},
   onSave,
   onCancel,
-  label = "Uložit",
+  label,
+  submitTone,
   editing = false,
   onDirtyChange,
   useScopeDefaults = true,
@@ -23,10 +27,13 @@ export function RecordForm({
   onSave: (body: Row) => Promise<unknown>;
   onCancel: () => void;
   label?: string;
+  submitTone?: RecordActionTone;
   editing?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   useScopeDefaults?: boolean;
 }) {
+  const formId = useId();
+  const { t } = useTranslation();
   const {
     scope,
     values,
@@ -42,7 +49,7 @@ export function RecordForm({
   const visibleFields = fields.filter(
     (field) => !wholeYear || !interval || !["valid_from", "valid_to"].includes(field.name),
   );
-  // Keep interval inputs chronological even when a resource's field declaration changes order.
+  // pole intervalu zustavaji chronologicka bez ohledu na poradi v definici evidence
   const orderPair = (start: string, end: string) => {
     const startIndex = visibleFields.findIndex((field) => field.name === start);
     const endIndex = visibleFields.findIndex((field) => field.name === end);
@@ -56,15 +63,16 @@ export function RecordForm({
   orderPair("valid_from", "valid_to");
   return (
     <form
+      id={formId}
       className="ui-stack"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
       }}
     >
-      <fieldset disabled={save.isPending} className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <fieldset disabled={save.isPending} className="ui-form-grid">
         {interval && (
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2">
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
               <Checkbox
                 checked={wholeYear}
@@ -90,7 +98,7 @@ export function RecordForm({
         )}
         {visibleFields.map((field) =>
           !editing && scope && scope.labels?.[field.name] !== undefined ? (
-            <p key={field.name} className="text-sm sm:col-span-2">
+            <p key={field.name} className="text-sm">
               <span className="text-(--color-muted-foreground)">{field.label}: </span>
               {scope.labels?.[field.name]}
             </p>
@@ -112,19 +120,24 @@ export function RecordForm({
           ),
         )}
       </fieldset>
-      {save.isError && <ErrorState title="Změnu se nepodařilo uložit" error={save.error} />}
+      {save.isError && <ErrorState title={t("records.saveError")} error={save.error} />}
       <FormActions
+        form={formId}
+        dirty={dirty}
+        submitTone={typeof submitTone === "function" ? submitTone(values) : submitTone}
         status={
-          <SaveStatus
-            dirty={dirty}
-            pending={save.isPending}
-            saved={save.isSuccess}
-            error={save.isError}
-          />
+          !save.isError && (
+            <SaveStatus
+              dirty={dirty}
+              pending={save.isPending}
+              saved={save.isSuccess}
+              error={save.isError}
+            />
+          )
         }
         onCancel={onCancel}
         pending={save.isPending}
-        submitLabel={save.isPending ? "Ukládám…" : label}
+        submitLabel={save.isPending ? t("records.saving") : (label ?? t("common.save"))}
       />
     </form>
   );

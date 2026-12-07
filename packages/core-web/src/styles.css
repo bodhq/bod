@@ -2,7 +2,10 @@
 
 @import "tailwindcss" source(none);
 @import "./ui/styles/tokens.css";
+@import "react-loading-skeleton/dist/skeleton.css" layer(components);
 @import "./ui/styles/primitives.css";
+@import "./ui/styles/calendar.css";
+@import "./ui/styles/buttons.css";
 @import "./shell/shell.css";
 @import "./records/records.css";
 @source "./";
@@ -44,4 +47,15 @@
 }
 :root {
   --font-jakarta: "Plus Jakarta Sans";
+}
+
+@layer accessibility {
+  @media (prefers-reduced-motion: reduce) {
+    .ui-skeleton .react-loading-skeleton::after {
+      display: none;
+    }
+  }
+  :root[data-reduce-motion="true"] .ui-skeleton .react-loading-skeleton::after {
+    display: none;
+  }
 }

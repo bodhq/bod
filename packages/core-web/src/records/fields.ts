@@ -1,9 +1,11 @@
 import type { FieldDefinition } from "./types";
 
-/** Form and read metadata share explicit defaults; validation remains in the API schemas. */
+import { type MessageReference, messageLabel } from "../i18n/runtime";
+
+// formular a detail sdileji metadata; preklad popisku se vyhodnoti az pri cteni
 export function field(
   name: string,
-  label: string,
+  label: string | MessageReference,
   type: string = "string",
   {
     required = false,
@@ -11,8 +13,17 @@ export function field(
     ...options
   }: Partial<Omit<FieldDefinition, "name" | "label" | "type">> = {},
 ): FieldDefinition {
-  return { name, label, type, required, nullable, ...options };
+  return {
+    name,
+    get label() {
+      return typeof label === "string" ? label : messageLabel(label);
+    },
+    type,
+    required,
+    nullable,
+    ...options,
+  };
 }
 
 export const isTextField = (name: string) =>
-  ["description", "note", "topic", "reason", "decision_note"].includes(name);
+  ["description", "note", "topic", "reason", "excuse_reason", "decision_note"].includes(name);

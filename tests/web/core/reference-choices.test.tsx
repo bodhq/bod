@@ -3,10 +3,10 @@ import type { FieldDefinition } from "@core/records/types";
 import { ReferenceField } from "@core/records/components/ReferenceField";
 import { ReferenceOptionsProvider } from "@core/records/scope";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { render } from "../render";
+import { chooseOption, render } from "../render";
 
 vi.mock("@core/auth/store", () => ({ useAuthUser: () => ({ permissions: [] }) }));
 vi.mock("@core/records/catalog", () => ({
@@ -23,7 +23,7 @@ const field: FieldDefinition = {
   nullable: false,
 };
 
-it("offers named authorized choices without asking the teacher to enter an ID", () => {
+it("offers named authorized choices without asking the teacher to enter an ID", async () => {
   const change = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -33,10 +33,7 @@ it("offers named authorized choices without asking the teacher to enter an ID", 
     </QueryClientProvider>,
   );
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  expect(screen.getByRole("option", { name: "Matematika" })).toBeVisible();
-  fireEvent.change(screen.getByRole("combobox", { name: "Předmět" }), {
-    target: { value: "math-id" },
-  });
+  await chooseOption(screen.getByRole("combobox", { name: "Předmět" }), "Matematika");
   expect(change).toHaveBeenCalledWith("math-id");
 });
 

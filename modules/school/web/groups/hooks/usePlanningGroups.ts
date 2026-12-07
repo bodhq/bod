@@ -3,10 +3,12 @@ import type { Row } from "@bod/core";
 import {
   recordQueries,
   request,
+  rowLabel,
   usePermissions,
   useRecordCatalog,
   useRecordData,
   useRecordScope,
+  useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -15,6 +17,7 @@ import { useState } from "react";
 import { type GroupContext, groupMembers } from "../membership";
 
 export function usePlanningGroups() {
+  const { t } = useTranslation("school");
   const data = useRecordData([
     "teaching_groups",
     "teaching_group_memberships",
@@ -124,6 +127,24 @@ export function usePlanningGroups() {
     setTo(scope?.interval.end ?? "");
     save.reset();
   };
+  const createClassGroup = useMutation({
+    mutationFn: async (body: Row) => {
+      const classroom = classes.find((row) => row.id === body.source_class_id);
+      if (!classroom) throw new Error(t("groups.selectClass"));
+      const resource = getResource("teaching_groups");
+      const created = await request<Row>("POST", resource.path, {
+        body: resource.parseCreate({
+          name: rowLabel(classroom),
+          school_year_id: classroom.school_year_id,
+          source_class_id: classroom.id,
+          membership_mode: "class_enrollment",
+        }),
+      });
+      await refresh();
+      setSelectedId(String(created.id));
+      setAdding(false);
+    },
+  });
   return {
     data,
     scope,
@@ -158,5 +179,6 @@ export function usePlanningGroups() {
     memberIds,
     save,
     open,
+    createClassGroup,
   };
 }

@@ -4,6 +4,7 @@ import type { GroupContext } from "../membership";
 import {
   Button,
   Checkbox,
+  DatePicker,
   Dialog,
   ErrorState,
   FormActions,
@@ -87,7 +88,7 @@ export function AutomaticGroupBuilder({
       description="Rozdělte žáky jedné třídy abecedně nebo podle zaměření. Nejdřív zkontrolujte počty a pravidla, potom spusťte vytvoření členství."
       className="max-w-4xl"
     >
-      <div className="mt-5 space-y-5">
+      <div className="ui-stack">
         <StepProgress
           steps={["Nastavit dělení", "Zkontrolovat skupiny"]}
           current={review ? 1 : 0}
@@ -109,11 +110,11 @@ export function AutomaticGroupBuilder({
                     fieldWidth="standard"
                     value={source}
                     disabled={locked}
-                    onChange={(event) => {
-                      setSource(event.target.value);
+                    onValueChange={(value) => {
+                      setSource(value);
                       setConfirmRecompute(false);
                       setMapping({});
-                      const division = divisions.find((row) => row.id === event.target.value);
+                      const division = divisions.find((row) => row.id === value);
                       if (division) setDay(String(division.effective_from));
                     }}
                   >
@@ -131,7 +132,7 @@ export function AutomaticGroupBuilder({
                       ))}
                   </Select>
                   {!prepared && (
-                    <Button variant="outline" onClick={reset}>
+                    <Button variant="secondary" onClick={reset}>
                       Nová příprava
                     </Button>
                   )}
@@ -141,8 +142,8 @@ export function AutomaticGroupBuilder({
                     label="Zdrojová třída"
                     value={String(classroom?.id ?? "")}
                     disabled={!!existing || locked}
-                    onChange={(event) => {
-                      setClassId(event.target.value);
+                    onValueChange={(value) => {
+                      setClassId(value);
                       setNames({});
                       setMapping({});
                     }}
@@ -158,7 +159,7 @@ export function AutomaticGroupBuilder({
                     label="Způsob automatického dělení"
                     value={selectedMethod}
                     disabled={!!existing || locked}
-                    onChange={(event) => setMethod(event.target.value)}
+                    onValueChange={(value) => setMethod(value)}
                   >
                     <option value="alphabetical">Abecedně, přibližně stejné počty</option>
                     <option value="specialization">Podle zaměření, vlastní pravidla</option>
@@ -171,15 +172,15 @@ export function AutomaticGroupBuilder({
                     placeholder={title}
                     onChange={(event) => setDivisionName(event.target.value)}
                   />
-                  <Input
+                  <DatePicker
                     label="Dělení platí od"
-                    type="date"
+                    required
                     min={earliest}
                     max={scope?.interval.end}
                     value={day}
                     disabled={locked}
-                    onChange={(event) => {
-                      setDay(event.target.value);
+                    onChange={(value) => {
+                      setDay(value);
                       setConfirmRecompute(false);
                     }}
                   />
@@ -239,10 +240,10 @@ export function AutomaticGroupBuilder({
                         )}
                         value={groupIndex(id)}
                         disabled={!!existing || locked}
-                        onChange={(event) =>
+                        onValueChange={(value) =>
                           setMapping((previous) => ({
                             ...previous,
-                            [id]: Number(event.target.value),
+                            [id]: Number(value),
                           }))
                         }
                       >
@@ -264,7 +265,7 @@ export function AutomaticGroupBuilder({
                 )}
               </>
             )}
-            <Panel as="div" padded={false} className="p-4">
+            <Panel as="div">
               <h3 className="font-semibold">
                 {review ? "Kontrola před vytvořením" : "Náhled počtů"}
               </h3>

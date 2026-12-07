@@ -1,4 +1,5 @@
 @import "../../../../packages/core-web/src/ui/styles/tokens.css";
+@import "../../../../packages/core-web/src/ui/styles/buttons.css";
 
 @font-face {
   font-family: "Plus Jakarta Sans";
@@ -18,7 +19,7 @@
   --sl-text-h2: 1.65rem;
   --sl-text-h3: 1.25rem;
   --sl-text-body: 1rem;
-  --sl-color-accent-low: var(--bod-brand-ink);
+  --sl-color-accent-low: var(--selection-background);
   --sl-color-accent: var(--bod-brand-lime);
   --sl-color-accent-high: var(--bod-brand-lime);
   --sl-color-white: var(--bod-dark-text);
@@ -30,7 +31,7 @@
   --sl-color-gray-6: var(--bod-dark-muted);
   --sl-color-black: var(--bod-dark-canvas);
   --sl-color-bg-nav: var(--bod-dark-surface);
-  --sl-color-bg-sidebar: var(--bod-dark-canvas);
+  --sl-color-bg-sidebar: var(--bod-dark-surface);
   --sl-color-bg-inline-code: var(--bod-dark-muted);
   --sl-color-hairline-light: var(--bod-dark-border);
   --sl-color-hairline-shade: var(--bod-dark-border);
@@ -38,7 +39,7 @@
 }
 
 :root[data-theme="light"] {
-  --sl-color-accent-low: var(--bod-brand-paper);
+  --sl-color-accent-low: var(--selection-background);
   --sl-color-accent: var(--bod-brand-lime-ink);
   --sl-color-accent-high: var(--bod-brand-ink);
   --sl-color-white: var(--bod-light-text);
@@ -48,9 +49,9 @@
   --sl-color-gray-4: var(--bod-light-border-hover);
   --sl-color-gray-5: var(--bod-light-border);
   --sl-color-gray-6: var(--bod-light-muted);
-  --sl-color-black: var(--bod-brand-white);
+  --sl-color-black: var(--bod-light-canvas);
   --sl-color-bg-nav: var(--bod-brand-white);
-  --sl-color-bg-sidebar: var(--bod-light-canvas);
+  --sl-color-bg-sidebar: var(--bod-light-surface);
   --sl-color-bg-inline-code: var(--bod-light-input);
   --sl-color-hairline-light: var(--bod-light-border);
   --sl-color-hairline-shade: var(--bod-light-border);
@@ -65,7 +66,7 @@ body {
   font-family: var(--sl-font);
 }
 
-:focus-visible {
+:focus-visible:not(.ui-button) {
   outline: var(--focus-ring-width) solid var(--sl-color-text-accent);
   outline-offset: var(--focus-ring-offset);
 }
@@ -83,7 +84,7 @@ site-search button[data-close-modal] {
   height: auto;
   padding-inline: var(--bod-space-3);
   border: 1px solid var(--sl-color-hairline-light);
-  border-radius: var(--bod-shape-soft);
+  border-radius: var(--radius-control);
   background: var(--sl-color-bg-nav);
 }
 
@@ -92,7 +93,7 @@ site-search button[data-close-modal] {
 }
 
 .sl-menu-button {
-  border-radius: var(--bod-shape-soft);
+  border-radius: var(--radius-control);
   box-shadow: none;
   background: transparent;
   color: var(--sl-color-white);
@@ -101,8 +102,16 @@ site-search button[data-close-modal] {
 h1,
 h2,
 h3 {
-  letter-spacing: -0.035em;
-  font-weight: var(--bod-type-bold);
+  letter-spacing: var(--bod-tracking-heading);
+  font-weight: var(--bod-type-strong);
+}
+
+.social-icons a {
+  color: var(--sl-color-gray-2);
+}
+
+.social-icons a:hover {
+  color: var(--sl-color-white);
 }
 
 .site-title {
@@ -112,6 +121,15 @@ h3 {
   color: var(--sl-color-white);
   text-decoration: none;
   white-space: nowrap;
+}
+
+.brand-logo-dark,
+:root[data-theme="dark"] .brand-logo-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .brand-logo-dark {
+  display: inline;
 }
 
 .brand-symbol svg {
@@ -133,11 +151,20 @@ h3 {
   padding-block: var(--bod-space-16);
 }
 
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bod-space-4);
+}
+
 .hero h1 {
+  color: var(--sl-color-white);
+  min-width: 0;
   max-width: 17ch;
   font-size: clamp(2.65rem, 6vw, 4.7rem);
   line-height: 1.08;
-  letter-spacing: -0.055em;
+  letter-spacing: var(--bod-tracking-display);
+  overflow-wrap: anywhere;
 }
 
 .hero .tagline {
@@ -145,24 +172,6 @@ h3 {
   font-size: 1.15rem;
   line-height: 1.8;
   color: var(--sl-color-gray-2);
-}
-
-.hero .sl-link-button {
-  min-height: var(--bod-layout-touch);
-  border-radius: var(--bod-shape-soft);
-  font-size: var(--bod-type-small);
-  font-weight: var(--bod-type-semibold);
-}
-
-.hero .sl-link-button.primary {
-  background: var(--bod-brand-lime);
-  border-color: var(--bod-brand-lime-edge);
-  color: var(--bod-brand-ink);
-}
-
-.hero .sl-link-button.secondary {
-  color: var(--sl-color-white);
-  border-color: var(--sl-color-gray-5);
 }
 
 .docs-intro {
@@ -187,8 +196,8 @@ h3 {
 }
 
 .sl-link-card {
-  border-radius: var(--bod-shape-soft);
-  box-shadow: none;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
   padding: var(--bod-space-6);
 }
 
@@ -202,13 +211,19 @@ h3 {
   font-size: var(--bod-type-small);
 }
 
+.docs-release > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--bod-space-1);
+}
+
 .expressive-code .frame {
-  border-radius: var(--bod-shape-soft);
+  border-radius: var(--radius-panel);
 }
 
 nav.sidebar a[aria-current="page"] {
-  color: var(--bod-brand-ink);
-  background: var(--bod-brand-lime);
+  color: var(--sl-color-text-accent);
+  background: var(--selection-background);
   border-radius: var(--bod-shape-subtle);
   font-weight: var(--bod-type-semibold);
 }
@@ -231,6 +246,15 @@ nav.sidebar a[aria-current="page"] {
 
   .hero {
     padding-block: var(--bod-space-8);
+    text-align: center;
+  }
+
+  .hero-copy {
+    align-items: center;
+  }
+
+  .hero .actions {
+    justify-content: center;
   }
 
   .brand-label {
@@ -243,4 +267,12 @@ nav.sidebar a[aria-current="page"] {
   starlight-theme-select select {
     min-height: var(--bod-layout-touch);
   }
+}
+
+.hero .actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--bod-space-6);
+  margin-top: var(--bod-space-8);
 }

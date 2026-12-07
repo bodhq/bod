@@ -28,5 +28,10 @@ class Assets(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class ModuleServer(ThreadingHTTPServer):
+    # prohlizec a vite proxy nacitaji mnoho souboru soubezne
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 8080), Assets).serve_forever()
+    ModuleServer(("127.0.0.1", 8080), Assets).serve_forever()

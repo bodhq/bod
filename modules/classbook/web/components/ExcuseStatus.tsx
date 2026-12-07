@@ -2,19 +2,10 @@ import type { AbsenceExcuseItemsRead, AbsenceExcuseRequestsRead } from "@bod/api
 
 import { Badge } from "@bod/core";
 
-const requestStates = {
-  open: { label: "Čeká na vyřízení", tone: "info" },
-  closed: { label: "Vyřízená žádost", tone: "neutral" },
-  withdrawn: { label: "Stažená žádost", tone: "neutral" },
-} as const;
-const decisionStates = {
-  pending: { label: "Čeká na rozhodnutí", tone: "info" },
-  approved: { label: "Omluveno", tone: "success" },
-  rejected: { label: "Zamítnuto", tone: "danger" },
-} as const;
+import { excuseDecisionStates, excuseRequestStates } from "../excuse-status";
 
 export function ExcuseRequestStatus({ status }: { status: AbsenceExcuseRequestsRead["status"] }) {
-  const state = requestStates[status];
+  const state = excuseRequestStates[status];
   return <Badge tone={state.tone}>{state.label}</Badge>;
 }
 
@@ -27,6 +18,6 @@ export function ExcuseDecisionStatus({
 }) {
   if (status === "withdrawn" && decision === "pending")
     return <Badge>Staženo bez rozhodnutí</Badge>;
-  const state = decisionStates[decision];
+  const state = excuseDecisionStates[decision];
   return <Badge tone={state.tone}>{state.label}</Badge>;
 }

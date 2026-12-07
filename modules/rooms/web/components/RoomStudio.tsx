@@ -1,6 +1,8 @@
 import {
   Button,
   Dialog,
+  DialogActions,
+  DisclosureSummary,
   Distribution,
   EmptyState,
   ErrorState,
@@ -46,7 +48,7 @@ export function RoomStudio() {
     visible,
   } = studio;
   if (queries.some((query) => query.isLoading))
-    return <LoadingState>Připravuji přehled učeben…</LoadingState>;
+    return <LoadingState layout="canvas">Připravuji přehled učeben…</LoadingState>;
   if (queries.some((query) => query.isError))
     return (
       <ErrorState
@@ -61,12 +63,12 @@ export function RoomStudio() {
         <RoomDetails model={studio} />
       ) : (
         <>
-          <Panel padded={false} className="ui-stack p-4 room-overview-card">
+          <Panel className="ui-stack room-overview-card">
             <PanelHeader
               title="Přehled učeben"
               actions={
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => setTypesOpen(true)}>
+                  <Button variant="secondary" onClick={() => setTypesOpen(true)}>
                     Typy učeben
                   </Button>
                   {types.length > 0 && <Button onClick={() => setEditor({})}>Nová učebna</Button>}
@@ -75,11 +77,11 @@ export function RoomStudio() {
             />
             {rooms.length > 0 && (
               <details className="visual-room-summary">
-                <summary className="cursor-pointer text-sm">
+                <DisclosureSummary tabIndex={0} className="cursor-pointer text-sm">
                   <strong>{rooms.length} učeben</strong>,{" "}
                   {rooms.filter((row) => row.is_active !== false).length} aktivních,{" "}
                   {rooms.reduce((sum, row) => sum + Number(row.capacity ?? 0), 0)} míst celkem
-                </summary>
+                </DisclosureSummary>
                 <div className="mt-4">
                   <h3 className="mb-3 text-sm font-semibold">Počet učeben podle typu</h3>
                   <Distribution
@@ -101,11 +103,7 @@ export function RoomStudio() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <Select
-                  label="Typ prostoru"
-                  value={type}
-                  onChange={(event) => setType(event.target.value)}
-                >
+                <Select label="Typ prostoru" value={type} onValueChange={(value) => setType(value)}>
                   <option value="">Všechny typy</option>
                   {types.map((row) => (
                     <option key={String(row.code)} value={String(row.code)}>
@@ -116,7 +114,7 @@ export function RoomStudio() {
                 <Select
                   label="Kapacita alespoň"
                   value={capacity}
-                  onChange={(event) => setCapacity(event.target.value)}
+                  onValueChange={(value) => setCapacity(value)}
                 >
                   {[0, 12, 16, 24, 30, 40].map((size) => (
                     <option key={size} value={String(size)}>
@@ -163,16 +161,12 @@ export function RoomStudio() {
         onClose={() => setTypesOpen(false)}
         showCancel
       >
-        <div className="ui-stack mt-5">
-          <Panel padded className="room-types-toolbar">
-            <PanelHeader
-              title="Typy prostor"
-              level="h3"
-              actions={<Button onClick={() => setTypeOpen({})}>Nový typ</Button>}
-            />
-          </Panel>
-          <RoomTypes model={studio} />
-        </div>
+        <RoomTypes model={studio} />
+        <DialogActions>
+          <div className="form-actions">
+            <Button onClick={() => setTypeOpen({})}>Nový typ</Button>
+          </div>
+        </DialogActions>
       </Dialog>
       {editor && (
         <RoomEditor

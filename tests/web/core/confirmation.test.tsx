@@ -76,7 +76,8 @@ describe("contextual confirmations", () => {
     fireEvent.click(screen.getByRole("button", { name: "Odstranit alice" }));
     expect(screen.getByRole("button", { name: "Zrušit" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Zavřít", exact: true })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Provádím změnu…" }));
+    expect(screen.getByRole("button", { name: "Odstranit alice" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Odstranit alice" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(action).toHaveBeenCalledTimes(1);

@@ -1,16 +1,16 @@
 import type { RoomDistanceModelsCreate, RoomDistanceModelsRead } from "@bod/api-client/types.gen";
 
 import {
-  Button,
   Dialog,
   ErrorState,
+  FormActions,
   Input,
   Textarea,
   useConfirm,
   useUnsavedChanges,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export function DistanceModelDialog({
   initial,
@@ -21,6 +21,7 @@ export function DistanceModelDialog({
   onSave: (id: string, body: RoomDistanceModelsCreate) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const formId = useId();
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description ?? "");
   const confirm = useConfirm();
@@ -38,6 +39,7 @@ export function DistanceModelDialog({
         title: "Zahodit úpravy nastavení?",
         description: "Název a popis ještě nejsou uložené.",
         confirmLabel: "Zahodit změny",
+        destructive: true,
         onConfirm: onClose,
       });
     else onClose();
@@ -48,9 +50,11 @@ export function DistanceModelDialog({
       title="Přejmenovat nastavení přesunů"
       description="Tento název uvidíte při přípravě rozvrhu. Uložené přesuny zůstanou zachované."
       onClose={close}
+      busy={save.isPending}
     >
       <form
-        className="ui-stack mt-5"
+        id={formId}
+        className="ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();
@@ -73,14 +77,14 @@ export function DistanceModelDialog({
           disabled={save.isPending}
         />
         {save.isError && <ErrorState error={save.error} />}
-        <div className="page-actions justify-end">
-          <Button variant="outline" onClick={close} disabled={save.isPending}>
-            Zrušit
-          </Button>
-          <Button type="submit" isLoading={save.isPending} disabled={!name.trim()}>
-            Uložit název
-          </Button>
-        </div>
+        <FormActions
+          form={formId}
+          dirty={dirty}
+          onCancel={close}
+          pending={save.isPending}
+          disabled={!name.trim()}
+          submitLabel="Uložit název"
+        />
       </form>
     </Dialog>
   );
