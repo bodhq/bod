@@ -1,6 +1,12 @@
 @layer components {
   .app-shell {
-    --sidebar-motion: calc(var(--bod-motion-fast) * 2) cubic-bezier(0.2, 0.8, 0.2, 1);
+    --sidebar-duration: 260ms;
+    --sidebar-easing: cubic-bezier(0.22, 1, 0.36, 1);
+    --sidebar-motion: var(--sidebar-duration) var(--sidebar-easing);
+    --sidebar-icon-padding: calc(
+      (var(--bod-layout-sidebar-collapsed) - var(--bod-space-3) * 2 - 18px) /
+      2
+    );
     position: fixed;
     inset: 0;
     display: grid;
@@ -23,32 +29,35 @@
   .app-sidebar {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--bod-space-4);
     min-width: 0;
     min-height: 0;
-    padding: 18px 12px 12px;
+    padding: var(--bod-space-3);
     background: var(--theme-surface-100);
     border-right: 1px solid var(--theme-border-subtle);
     overflow: hidden;
-    transition:
-      background-color var(--bod-motion-surface) ease,
-      border-color var(--bod-motion-surface) ease;
   }
   .sidebar-brand {
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    gap: 6px;
-    min-height: 48px;
+    justify-content: space-between;
+    gap: var(--bod-space-2);
+    min-height: var(--bod-layout-touch);
     flex-shrink: 0;
-    padding: 0 7px 8px;
-    transition: padding var(--sidebar-motion);
+    padding-inline: var(--sidebar-icon-padding) var(--bod-space-1);
+    transition:
+      padding var(--sidebar-motion),
+      gap var(--sidebar-motion);
+  }
+  .sidebar-brand > .ui-navigation-button {
+    flex-shrink: 0;
   }
   .sidebar-home {
     display: flex;
     flex: 1;
     align-items: center;
-    max-width: 300px;
+    min-height: var(--bod-layout-touch);
+    max-width: var(--bod-layout-sidebar);
     min-width: 0;
     overflow: hidden;
     color: var(--color-text-primary);
@@ -61,16 +70,17 @@
   }
   .sidebar-mark {
     width: auto;
-    height: 24px;
+    height: var(--bod-space-6);
     flex-shrink: 0;
   }
   .app-sidebar[data-collapsed="true"] .sidebar-brand {
-    padding-inline: 0;
+    padding-inline-start: 0;
+    gap: 0;
   }
   .app-sidebar[data-collapsed="true"] .sidebar-home {
     max-width: 0;
     opacity: 0;
-    transform: translateX(-4px);
+    transform: translateX(-6px);
   }
   .app-sidebar > .nav-list {
     min-height: 0;
@@ -78,148 +88,111 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .app-sidebar .nav-link {
+  .app-sidebar > :where(.nav-list) .nav-link {
     justify-content: flex-start;
+    padding-inline: var(--sidebar-icon-padding);
     overflow: hidden;
-    transition:
-      padding var(--sidebar-motion),
-      gap var(--sidebar-motion),
-      background-color var(--bod-motion-fast),
-      color var(--bod-motion-fast);
   }
-  .app-sidebar .nav-label {
-    max-width: 160px;
+  .app-sidebar .nav-label,
+  .sidebar-identity,
+  .sidebar-account-icon {
+    min-width: 0;
+    max-width: var(--bod-layout-sidebar);
     opacity: 1;
     transform: translateX(0);
     transition:
       max-width var(--sidebar-motion),
-      opacity var(--bod-motion-fast),
+      opacity var(--bod-motion-fast) ease 60ms,
       transform var(--sidebar-motion);
   }
-  .app-sidebar[data-collapsed="true"] .nav-link {
-    padding-inline: 17px;
-    gap: 0;
+  .app-sidebar .nav-label,
+  .sidebar-identity {
+    overflow: hidden;
+    white-space: nowrap;
   }
-  .app-sidebar[data-collapsed="true"] .nav-label {
+  .app-sidebar[data-collapsed="true"] > :where(.nav-list) .nav-label,
+  .app-sidebar[data-collapsed="true"] .sidebar-identity,
+  .app-sidebar[data-collapsed="true"] .sidebar-account-icon {
     max-width: 0;
     opacity: 0;
-    transform: translateX(-4px);
+    transform: translateX(-6px);
+    transition-delay: 0ms;
   }
   .sidebar-bottom {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
     flex-shrink: 0;
     margin-top: auto;
-    padding-top: 20px;
+    padding-top: var(--bod-space-4);
   }
   .sidebar-user {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    align-items: center;
-    gap: 4px;
-    padding-top: 14px;
-    border-top: 1px solid var(--theme-border-subtle);
+    gap: var(--bod-space-3);
+    padding-top: var(--bod-space-3);
   }
-  .sidebar-profile {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    min-height: 48px;
-    padding: 4px;
+  .sidebar-account.nav-link {
+    gap: var(--bod-space-2);
+    min-height: calc(var(--control-height) + var(--bod-space-3));
+    padding: var(--bod-space-1)
+      calc((var(--bod-layout-sidebar-collapsed) - var(--bod-space-3) * 2 - var(--bod-space-8)) / 2);
     overflow: hidden;
     transition:
-      padding var(--sidebar-motion),
       gap var(--sidebar-motion),
-      background-color var(--bod-motion-fast);
-    border-radius: var(--radius);
-    text-decoration: none;
-    color: var(--color-text-primary);
-  }
-  .sidebar-profile:hover {
-    background: var(--theme-surface-hover);
-  }
-  .sidebar-profile:focus-visible {
-    outline: 2px solid var(--color-brand-accessible);
-    outline-offset: 2px;
+      background-color var(--bod-motion-fast),
+      color var(--bod-motion-fast);
   }
   .sidebar-avatar {
     display: grid;
-    width: 32px;
-    height: 32px;
+    width: var(--bod-space-8);
+    height: var(--bod-space-8);
     flex-shrink: 0;
     place-items: center;
     border-radius: 50%;
     background: var(--theme-surface-200);
+    color: var(--color-text-primary);
     font-size: var(--bod-type-caption);
-    font-weight: 650;
+    font-weight: var(--bod-type-strong);
+  }
+  .sidebar-identity {
+    flex: 1;
   }
   .sidebar-name {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--bod-type-caption);
-    font-weight: 600;
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-semibold);
   }
-  .sidebar-role {
-    display: block;
+  .sidebar-account-icon {
+    flex-shrink: 0;
     color: var(--color-text-secondary);
-    font-size: var(--bod-type-caption);
   }
-  .sidebar-identity,
-  .sidebar-logout-label {
+  .sidebar-account {
+    width: 100%;
+  }
+  .sidebar-account .sidebar-account-content {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-2);
     min-width: 0;
-    max-width: 160px;
-    overflow: hidden;
-    white-space: nowrap;
-    opacity: 1;
-    transform: translateX(0);
-    transition:
-      max-width var(--sidebar-motion),
-      opacity var(--bod-motion-fast),
-      transform var(--sidebar-motion);
-  }
-  .sidebar-logout.ui-button {
-    justify-content: flex-start;
-    padding-inline: 12px;
-    text-align: left;
-    font-weight: 500;
-    transition:
-      padding var(--sidebar-motion),
-      background-color var(--bod-motion-fast),
-      color var(--bod-motion-fast);
-  }
-  .sidebar-logout .button-content {
     width: 100%;
     justify-content: flex-start;
-    gap: 10px;
-    transition: gap var(--sidebar-motion);
+    text-align: left;
   }
-  .sidebar-logout svg {
-    flex-shrink: 0;
-  }
-  .app-sidebar[data-collapsed="true"] .sidebar-profile {
-    gap: 0;
-    padding-inline: 10px;
-  }
-  .app-sidebar[data-collapsed="true"] .sidebar-logout {
-    padding-inline: 17px;
-  }
-  .app-sidebar[data-collapsed="true"] .sidebar-logout .button-content {
+  .app-sidebar[data-collapsed="true"] .sidebar-account .sidebar-account-content {
     gap: 0;
   }
-  .app-sidebar[data-collapsed="true"] .sidebar-identity,
-  .app-sidebar[data-collapsed="true"] .sidebar-logout-label {
-    max-width: 0;
-    opacity: 0;
-    transform: translateX(-4px);
+  .account-menu-theme {
+    display: grid;
+    gap: var(--bod-space-2);
+    padding-block: var(--bod-space-3);
+    border-block: 1px solid var(--theme-border-subtle);
   }
   .app-main {
     flex: 1;
     min-width: 0;
     min-height: 0;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
     overflow: auto;
     overscroll-behavior: contain;
     scroll-padding-block: 1rem 10rem;
@@ -234,7 +207,7 @@
     display: flex;
     align-items: center;
     gap: 16px;
-    min-height: 84px;
+    min-height: calc(var(--nav-height) + var(--bod-space-6));
     padding: 8px var(--page-padding);
     border-bottom: 1px solid var(--theme-border-subtle);
     background: var(--theme-surface-100);
@@ -254,17 +227,17 @@
   }
   .module-topbar .nav-list[data-orientation="horizontal"] {
     align-items: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: var(--nav-gap);
     min-height: var(--nav-height);
-    overflow-x: auto;
     padding-bottom: 0;
     border-bottom: 0;
     scrollbar-width: thin;
   }
   .module-topbar .nav-link {
-    flex: 0 0 auto;
-    white-space: nowrap;
+    flex: 0 1 auto;
+    max-width: 100%;
+    white-space: normal;
   }
   .module-topbar-actions {
     display: flex;
@@ -272,7 +245,7 @@
     align-items: center;
     gap: 8px;
   }
-  .mobile-menu.ui-button {
+  .mobile-shell-header {
     display: none;
   }
   .skip-link {
@@ -291,11 +264,11 @@
     outline: 2px solid var(--color-brand-accessible);
   }
   .mobile-navigation.app-dialog {
-    width: min(320px, 88vw);
+    width: min(360px, 100vw);
     height: 100dvh;
     max-height: 100dvh;
-    overflow: hidden;
     max-width: none;
+    overflow: hidden;
     padding: 0;
     margin: 0;
     border-radius: 0;
@@ -312,119 +285,186 @@
     clip-path: inset(50%);
   }
   .mobile-navigation .app-sidebar {
+    display: flex;
     flex: 1;
+    gap: var(--bod-space-3);
+    min-height: 0;
     height: auto;
-    border-right: 0;
-    padding-top: max(12px, env(safe-area-inset-top));
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border: 0;
+    padding: 0 max(var(--bod-space-4), env(safe-area-inset-right))
+      max(var(--bod-space-4), env(safe-area-inset-bottom))
+      max(var(--bod-space-4), env(safe-area-inset-left));
   }
-  .mobile-navigation .sidebar-brand,
-  .mobile-navigation .sidebar-bottom {
+  .mobile-navigation .sidebar-brand {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     flex-shrink: 0;
+    gap: var(--bod-space-4);
+    padding: max(var(--bod-space-3), env(safe-area-inset-top)) 0 var(--bod-space-3);
+    background: var(--theme-surface-100);
+  }
+  .mobile-navigation .sidebar-home {
+    flex: 0 0 auto;
+    max-width: none;
   }
   .mobile-navigation .app-sidebar > .nav-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .mobile-navigation .nav-label {
+    max-width: none;
+    white-space: normal;
+  }
+  .mobile-navigation .app-sidebar > .nav-list .nav-link {
+    min-height: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    padding-inline: var(--bod-space-4);
+  }
+  .mobile-navigation .sidebar-bottom {
+    flex-shrink: 0;
+    padding-top: var(--bod-space-4);
+  }
+  .module-topbar-actions:empty,
+  .page-actions:empty {
+    display: none;
   }
   @media (max-width: 1023px) {
-    .module-topbar,
-    .module-topbar[data-has-navigation="false"] {
-      display: flex;
-      min-height: 56px;
-      padding-block: 6px;
+    .module-topbar {
+      min-height: 0;
+      gap: var(--bod-space-2);
+      padding-block: var(--bod-space-2);
     }
-    .module-topbar-navigation {
-      order: 1;
+    .responsive-navigation .nav-list[data-orientation="horizontal"] {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--bod-space-3);
+      scrollbar-width: none;
     }
-    .module-topbar .nav-list[data-icons-only="true"] .nav-link {
-      min-width: var(--nav-height);
-      padding-inline: 8px;
+    .responsive-navigation .nav-list[data-orientation="horizontal"]::-webkit-scrollbar {
+      display: none;
     }
-    .module-topbar-actions {
-      order: 2;
+    .responsive-navigation .nav-list[data-orientation="horizontal"] > .nav-link {
+      flex: 0 0 auto;
+      max-width: none;
+      min-height: var(--bod-layout-touch);
+      scroll-snap-align: center;
     }
+    .responsive-navigation .nav-label {
+      white-space: nowrap;
+    }
+  }
+  @media (max-width: 767px) {
     .app-shell {
       grid-template-columns: minmax(0, 1fr);
     }
-    .app-sidebar {
+    .app-shell > .app-sidebar {
       display: none;
     }
-    .app-sidebar-mobile {
+    .mobile-shell-header {
       display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--bod-space-3);
+      min-height: 56px;
+      padding: max(var(--bod-space-1), env(safe-area-inset-top))
+        max(var(--bod-space-3), env(safe-area-inset-right)) var(--bod-space-1)
+        max(var(--bod-space-3), env(safe-area-inset-left));
+      border-bottom: 1px solid var(--theme-border-subtle);
+      background: var(--theme-surface-100);
     }
-    .mobile-menu.ui-button {
-      display: inline-flex;
+    .mobile-shell-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: var(--bod-type-section);
+      font-weight: var(--bod-type-semibold);
     }
-  }
-  @media (max-width: 767px) {
+    .mobile-shell-account.nav-link {
+      flex-shrink: 0;
+      justify-content: center;
+      min-width: var(--bod-layout-touch);
+      min-height: var(--bod-layout-touch);
+      padding: 0;
+    }
     .module-topbar {
-      gap: 0;
-      padding: 4px 12px 0;
+      flex-direction: column;
+      align-items: stretch;
+      padding-inline: var(--bod-space-3);
     }
     .module-topbar-navigation {
-      order: 2;
-      grid-area: navigation;
+      flex: 0 0 auto;
       width: 100%;
     }
     .module-topbar-actions {
-      order: 1;
-      grid-area: actions;
-      justify-content: space-between;
-      width: 100%;
-      min-height: 44px;
-    }
-    .module-topbar[data-has-navigation="true"] {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "actions" "navigation";
-      padding-bottom: 0;
-    }
-    .module-topbar .nav-list[data-orientation="horizontal"] {
-      min-height: 48px;
-      gap: 2px;
-      scroll-padding-inline: 8px;
-      overscroll-behavior-x: contain;
-    }
-    .module-topbar .nav-link {
-      min-height: 44px;
-      padding-inline: 10px;
-    }
-    .module-topbar .nav-list[data-icons-only="true"] .nav-link {
-      min-width: 44px;
-      padding-inline: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
     .mobile-navigation.app-dialog {
-      width: min(340px, calc(100vw - 40px));
-      padding-top: max(8px, env(safe-area-inset-top));
+      width: 100vw;
     }
   }
-}
-
-@layer components {
-  .module-toolbar-host:empty {
+  .sidebar-placeholder .nav-link {
+    cursor: default;
+  }
+  .sidebar-placeholder .nav-label {
+    flex: 1;
+  }
+  .sidebar-placeholder-icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+  .sidebar-identity > .ui-skeleton[data-variant="badge"] {
+    height: 1em;
+  }
+  .sidebar-identity > .ui-skeleton + .ui-skeleton {
+    margin-top: var(--bod-space-2);
+  }
+  .sidebar-account-content > .ui-skeleton.sidebar-avatar {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    max-width: none;
+    border-radius: 50%;
+  }
+  :where(:root[data-sidebar-collapsed="true"]) .shell-placeholder {
+    --sidebar-width: var(--bod-layout-sidebar-collapsed);
+  }
+  :where(:root[data-sidebar-collapsed="true"]) .shell-placeholder .nav-label,
+  :where(:root[data-sidebar-collapsed="true"]) .shell-placeholder .sidebar-home,
+  :where(:root[data-sidebar-collapsed="true"]) .shell-placeholder .sidebar-identity {
     display: none;
   }
-  .module-toolbar-host {
-    min-width: 0;
-  }
-}
-
-@layer components {
-  @media (max-width: 767px) {
-    .module-topbar:has(.module-toolbar-host:not(:empty)) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "actions" "navigation";
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .shell-placeholder {
+      --sidebar-width: var(--bod-layout-sidebar-collapsed);
+    }
+    .shell-placeholder .nav-label,
+    .shell-placeholder .sidebar-home,
+    .shell-placeholder .sidebar-identity {
+      display: none;
     }
   }
-}
-
-@layer components {
-  .module-toolbar-host {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 16px;
+  .shell-placeholder-open {
+    display: none;
+  }
+  :where(:root[data-sidebar-collapsed="true"]) .shell-placeholder .shell-placeholder-open {
+    display: block;
+  }
+  :where(:root[data-sidebar-collapsed="true"]) .shell-placeholder .shell-placeholder-close {
+    display: none;
+  }
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .shell-placeholder .shell-placeholder-open {
+      display: block;
+    }
+    .shell-placeholder .shell-placeholder-close {
+      display: none;
+    }
   }
 }

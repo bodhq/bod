@@ -6,9 +6,6 @@ import { useAppearanceStore } from "./preferences";
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
   const appearance = useAppearanceStore();
   useLayoutEffect(() => {
-    void useAppearanceStore.persist.rehydrate();
-  }, []);
-  useLayoutEffect(() => {
     const root = document.documentElement;
     const attributes = {
       "data-accent": appearance.accentColor,

@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { accentOptions } from "./accents";
+
 export const appearanceDefaults = {
   accentColor: "lime",
   textSize: "md",
@@ -16,7 +18,7 @@ export const appearanceDefaults = {
 };
 type AppearancePreferences = typeof appearanceDefaults;
 const choices: Partial<Record<keyof AppearancePreferences, readonly string[]>> = {
-  accentColor: ["lime", "cyan", "purple", "pink", "orange", "mint", "yellow", "neutral"],
+  accentColor: accentOptions,
   textSize: ["sm", "md", "lg"],
   density: ["compact", "standard", "relaxed"],
   contentWidth: ["focused", "wide"],
@@ -73,7 +75,6 @@ export const useAppearanceStore = create<AppearanceState>()(
     {
       name: "bod-appearance-storage",
       version: 1,
-      skipHydration: true,
       partialize: (state) => normalizeAppearance(state),
       migrate: (state) => normalizeAppearance(state),
       merge: (persisted, current) => ({ ...current, ...normalizeAppearance(persisted) }),

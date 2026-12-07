@@ -19,6 +19,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
     max,
     value,
     coarseStep,
+    tabIndex = 0,
     onChange,
     onPointerDown,
     onPointerMove,
@@ -55,6 +56,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
           ref={ref}
           id={inputId}
           type="range"
+          tabIndex={tabIndex}
           className="ui-slider"
           min={min}
           max={max}

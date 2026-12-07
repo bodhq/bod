@@ -5,11 +5,13 @@ import { useState } from "react";
 
 import { PAGE_SIZE } from "../../api/pagination";
 import { useAuthUser } from "../../auth/store";
+import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Select } from "../../ui/forms/Select";
 import { listAllRows, listRows, userOptions, workspaceKey } from "../api";
 import { useRecordCatalog } from "../catalog";
 import { rowLabel } from "../format";
+import { useReferenceNames } from "../hooks";
 import { useRecordScope, useReferenceOptions, useReferenceScope } from "../scope";
 
 export function ReferenceField({
@@ -25,6 +27,7 @@ export function ReferenceField({
   disabled?: boolean;
   applyScope?: boolean;
 }) {
+  const { t } = useTranslation();
   const { resources } = useRecordCatalog();
   const scope = useRecordScope();
   const user = useAuthUser();
@@ -35,6 +38,7 @@ export function ReferenceField({
     (applyScope ? scope?.referenceFilters?.[field.reference ?? ""] : undefined);
   const [offset, setOffset] = useState(0);
   const source = resources.find((resource) => resource.id === field.reference);
+  const labels = useReferenceNames(source?.labelReferences ?? []);
   const canRead = user?.permissions?.includes(source?.permission ?? "users.manage") ?? false;
   const query = useQuery({
     queryKey: [...workspaceKey, "reference", field.reference, offset, filter],
@@ -57,7 +61,7 @@ export function ReferenceField({
             : "Pro tento výběr nemáte dostupné údaje. Požádejte správce školy o jejich zpřístupnění."
         }
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(value) => onChange(value)}
         required={field.required}
         disabled={disabled}
       >
@@ -80,19 +84,19 @@ export function ReferenceField({
       <Select
         label={field.label}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(value) => onChange(value)}
         required={field.required}
         disabled={disabled || query.isLoading}
       >
         <option value="">{query.isLoading ? "Načítám…" : "Vyberte…"}</option>
         {value && !choices.some((row) => String(row.id ?? row.code ?? row.group_id) === value) && (
-          <option value={value}>{value}</option>
+          <option value={value}>{t("records.currentReference")}</option>
         )}
         {choices.map((row) => {
           const key = String(row.id ?? row.code ?? row.group_id);
           return (
             <option key={key} value={key}>
-              {rowLabel(row)}
+              {source?.getLabel?.(row, labels) || rowLabel(row)}
             </option>
           );
         })}
@@ -100,7 +104,7 @@ export function ReferenceField({
       {query.isError && (
         <p role="alert" className="text-sm text-(--color-destructive)">
           {query.error.message}{" "}
-          <Button variant="outline" size="sm" onClick={() => query.refetch()}>
+          <Button variant="secondary" size="sm" onClick={() => query.refetch()}>
             Zkusit znovu
           </Button>
         </p>
@@ -121,7 +125,7 @@ export function ReferenceField({
         <div className="flex items-center gap-2 text-xs">
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={offset === 0 || query.isFetching}
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
           >
@@ -132,7 +136,7 @@ export function ReferenceField({
           </span>
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             disabled={rows.length < PAGE_SIZE || query.isFetching}
             onClick={() => setOffset(offset + PAGE_SIZE)}
           >

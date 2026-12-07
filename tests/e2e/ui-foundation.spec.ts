@@ -39,7 +39,7 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
 
 test("login assets are public while account pages stay protected", async ({ page }) => {
   await page.goto("/login");
-  for (const asset of ["/brand/logo.svg", "/brand/login-tile.svg"]) {
+  for (const asset of ["/brand/logo-black.svg", "/brand/logo-white.svg", "/brand/login-tile.svg"]) {
     const response = await page.request.get(asset);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("image/svg+xml");

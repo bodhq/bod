@@ -33,7 +33,6 @@ export function useProfileSettings() {
   const user = useAuthUser();
   const queryClient = useQueryClient();
   const [values, setValues] = useState<ProfileValues>(() => profileValues(user));
-  const [avatarError, setAvatarError] = useState(false);
   const [dirty, setDirty] = useState(false);
   const identity = useRef(user?.id);
   useEffect(() => {
@@ -86,7 +85,6 @@ export function useProfileSettings() {
     },
     onSuccess: (data, _variables, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
-      setAvatarError(false);
       syncUser(data);
       toast.success(t("profile.photoChanged"));
     },
@@ -114,8 +112,6 @@ export function useProfileSettings() {
     user,
     values,
     dirty,
-    avatarError,
-    setAvatarError,
     saveProfile,
     uploadAvatar,
     deleteAvatar,

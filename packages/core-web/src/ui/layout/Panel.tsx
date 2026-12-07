@@ -6,6 +6,26 @@ import { cn } from "../../utils";
 
 const PanelContext = createContext(false);
 
+export function usePanelContext() {
+  return useContext(PanelContext);
+}
+
+export function PanelBoundary({ children }: { children: ReactNode }) {
+  const insidePanel = usePanelContext();
+  return insidePanel ? children : <Panel as="div">{children}</Panel>;
+}
+
+export function PanelToolbar({ children }: { children: ReactNode }) {
+  const insidePanel = usePanelContext();
+  return insidePanel ? (
+    <div className="ui-panel-toolbar">{children}</div>
+  ) : (
+    <Panel as="div" className="ui-panel-toolbar">
+      {children}
+    </Panel>
+  );
+}
+
 export function Panel({
   as: Element = "section",
   padded = true,
@@ -31,19 +51,31 @@ export function PanelHeader({
   eyebrow,
   actions,
   level: Heading = "h2",
+  icon,
+  context,
 }: {
   title: ReactNode;
   description?: ReactNode;
   eyebrow?: ReactNode;
   actions?: ReactNode;
-  level?: "h2" | "h3";
+  level?: "h1" | "h2" | "h3";
+  icon?: ReactNode;
+  context?: ReactNode;
 }) {
   const insidePanel = useContext(PanelContext);
   const header = (
     <header className="panel-header">
-      <div className="min-w-0">
+      <div className="panel-header-copy">
         {eyebrow && <p className="ui-eyebrow">{eyebrow}</p>}
-        <Heading>{title}</Heading>
+        {context && <div className="panel-header-context">{context}</div>}
+        <Heading>
+          {icon && (
+            <span className="panel-heading-icon" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          {title}
+        </Heading>
         {description && <p className="panel-description">{description}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}

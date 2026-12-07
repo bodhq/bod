@@ -3,6 +3,8 @@ import type { BreadcrumbItem, NavigationItem } from "../shell/navigation";
 
 export interface ModuleDefinition {
   id: string;
+  loading: import("react").ComponentType;
+  audience?: (user: import("../auth/api").User | null) => string | null | undefined;
   navigation: NavigationItem;
   resources: ResourceDefinition[];
   workflows: WorkflowDefinition[];
@@ -20,5 +22,4 @@ export interface FrontendModule extends ModuleDefinition {
   pages: { path: string; component: import("react").ComponentType }[];
   provider?: import("react").ComponentType<{ children: import("react").ReactNode }>;
   extensions?: Record<string, unknown>;
-  audience?: (user: import("../auth/api").User | null) => string | null | undefined;
 }

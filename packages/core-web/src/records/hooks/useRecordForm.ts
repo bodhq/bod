@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
+import { useTranslation } from "../../i18n/runtime";
 import { addDays } from "../../time/school";
 import { formDefaults, formPayload } from "../form-values";
 import { useRecordScope } from "../scope";
@@ -23,6 +24,7 @@ export function useRecordForm({
   onDirtyChange?: (dirty: boolean) => void;
   useScopeDefaults?: boolean;
 }) {
+  const { t } = useTranslation();
   const scope = useRecordScope();
   const [values, setValues] = useState<Row>(() =>
     formDefaults(
@@ -61,9 +63,9 @@ export function useRecordForm({
         ) {
           const labels = error.issues.map(
             (issue: { path?: unknown[] }) =>
-              fields.find((field) => field.name === issue.path?.[0])?.label ?? "Formulář",
+              fields.find((field) => field.name === issue.path?.[0])?.label ?? t("records.form"),
           );
-          throw new Error(`Zkontrolujte zadané hodnoty: ${[...new Set(labels)].join(", ")}.`);
+          throw new Error(t("records.validation", { fields: [...new Set(labels)].join(", ") }));
         }
         throw error;
       }

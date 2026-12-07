@@ -2,7 +2,7 @@ export type { ApiError } from "./api/api-errors";
 export type { User } from "./auth/api";
 export type { FrontendModule, ModuleDefinition } from "./modules/contracts";
 export type { RecordScope } from "./records/scope";
-export type { ResourceDefinition, Row, WorkflowDefinition } from "./records/types";
+export type { FieldDefinition, ResourceDefinition, Row, WorkflowDefinition } from "./records/types";
 export type { BreadcrumbItem } from "./shell/navigation";
 
 export { createAccount } from "./access/api";
@@ -69,11 +69,15 @@ export {
 } from "./time/school";
 export { useSchoolClock, useSchoolDay } from "./time/useSchoolClock";
 export { Button, ButtonLink } from "./ui/actions/Button";
+export { bindButtonInteractions } from "./ui/actions/button-interactions";
+export { type RowAction, RowActions } from "./ui/actions/RowActions";
+export { Avatar } from "./ui/feedback/Avatar";
 export { Badge, BadgeGroup } from "./ui/feedback/Badge";
 export { EmptyState } from "./ui/feedback/EmptyState";
 export { ErrorState } from "./ui/feedback/ErrorState";
 export { LoadingState } from "./ui/feedback/LoadingState";
 export { SaveStatus } from "./ui/feedback/SaveStatus";
+export { Skeleton } from "./ui/feedback/Skeleton";
 export { toast } from "./ui/feedback/toast";
 export { Toaster } from "./ui/feedback/toast/Toaster";
 export { Checkbox } from "./ui/forms/Checkbox";
@@ -81,14 +85,16 @@ export { ChoiceGroup } from "./ui/forms/ChoiceGroup";
 export { FormActions } from "./ui/forms/FormActions";
 export { Input } from "./ui/forms/Input";
 export { Select } from "./ui/forms/Select";
+export { SelectionButton } from "./ui/forms/SelectionButton";
 export { Slider } from "./ui/forms/Slider";
 export { Textarea } from "./ui/forms/Textarea";
-export { ModuleLayout, ModuleToolbar, PageHeader } from "./ui/layout/Page";
-export { Panel, PanelHeader } from "./ui/layout/Panel";
+export { ModuleLayout, Page, PageHeader } from "./ui/layout/Page";
+export { Panel, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
 export { StepProgress } from "./ui/navigation/StepProgress";
 export { ViewSwitcher } from "./ui/navigation/ViewSwitcher";
 export { useConfirm } from "./ui/overlays/ConfirmProvider";
 export { Dialog } from "./ui/overlays/Dialog";
+export { DialogActions } from "./ui/overlays/DialogActions";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
 
 export interface TranslationCatalogs {
@@ -97,4 +103,22 @@ export interface TranslationCatalogs {
 export type { MessageShape } from "./i18n/messages";
 export type { Locale, MessageReference } from "./i18n/runtime";
 
+export { queryContent } from "./api/query-content";
 export { registerTranslations, useTranslation } from "./i18n/runtime";
+export { ResourceLoading } from "./records/components/ResourceLoading";
+export {
+  AsyncContent,
+  AsyncList,
+  type ContentState,
+  type ContentValue,
+} from "./ui/feedback/AsyncContent";
+export { DatePicker } from "./ui/forms/DatePicker";
+export { DateRangePicker, type DateRangeValue } from "./ui/forms/DateRangePicker";
+export { DataTable, type DataTableColumn } from "./ui/layout/DataTable";
+export { DetailHeader, DetailList, DetailSection } from "./ui/layout/Detail";
+export { DisclosureSummary } from "./ui/layout/DisclosureSummary";
+export { DataRow, RecordRow } from "./ui/layout/RecordRow";
+export { WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
+export { NavigationButton } from "./ui/navigation/NavigationButton";
+export { type NavItem, NavList } from "./ui/navigation/NavList";
+export { SubNavigation } from "./ui/navigation/SubNavigation";

@@ -19,6 +19,7 @@ export function Badge({
   return (
     <span
       {...props}
+      title={props.title ?? (typeof children === "string" ? children : undefined)}
       className={cn("ui-badge", className)}
       data-tone={tone}
       data-variant={variant}

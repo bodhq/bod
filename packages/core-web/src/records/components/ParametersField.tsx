@@ -65,7 +65,7 @@ export function ParametersField({
           />
           <Button
             aria-label={`Odebrat nastavení ${index + 1}`}
-            variant="outline"
+            variant="secondary"
             onClick={() => update(rows.filter((row) => row.id !== entry.id))}
           >
             Odebrat
@@ -73,7 +73,7 @@ export function ParametersField({
         </div>
       ))}
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() =>
           update([...rows, { id: crypto.randomUUID(), name: `volba${rows.length + 1}`, value: "" }])

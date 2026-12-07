@@ -1,13 +1,29 @@
-import type { SelectHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-import { ChevronDown } from "lucide-react";
-import { forwardRef, useId } from "react";
+import { Combobox } from "@base-ui/react/combobox";
+import { Select as ListSelect } from "@base-ui/react/select";
+import { Check, ChevronDown } from "lucide-react";
+import { forwardRef, useCallback, useId, useState } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { Field, type FieldProps, fieldDescription } from "./Field";
+import { selectOptions } from "./select-options";
 
-export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement>, FieldProps {}
+export interface SelectProps
+  extends Omit<
+      ButtonHTMLAttributes<HTMLButtonElement>,
+      "value" | "defaultValue" | "onChange" | "children"
+    >,
+    FieldProps {
+  value: string | number;
+  onValueChange: (value: string) => void;
+  children: ReactNode;
+  required?: boolean;
+  searchable?: boolean;
+  autoComplete?: string;
+}
 
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
+export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
   {
     id,
     label,
@@ -15,14 +31,55 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     error,
     fieldWidth,
     className,
+    value,
+    onValueChange,
+    children,
+    required,
+    disabled,
+    searchable,
+    name,
+    form,
+    autoComplete,
     "aria-describedby": describedBy,
     "aria-invalid": invalid,
-    ...props
+    ...triggerProps
   },
   ref,
 ) {
+  const { t } = useTranslation();
   const generatedId = useId();
   const fieldId = id ?? generatedId;
+  const options = selectOptions(children);
+  const current = options.find((option) => option.value === String(value));
+  const selected = required && value === "" ? null : (current ?? null);
+  const filterable = searchable ?? options.length > 10;
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  const bindTrigger = useCallback(
+    (element: HTMLButtonElement | null) => {
+      setContainer(element?.closest("dialog") ?? null);
+      if (typeof ref === "function") ref(element);
+      else if (ref) ref.current = element;
+    },
+    [ref],
+  );
+  const control = {
+    ...triggerProps,
+    tabIndex: triggerProps.tabIndex ?? 0,
+    ref: bindTrigger,
+    id: fieldId,
+    className: "ui-control ui-select-control",
+    "aria-invalid": invalid ?? Boolean(error),
+    "aria-describedby": fieldDescription(fieldId, description, error, describedBy),
+  };
+  const root = { name, form, required, disabled, modal: false };
+  const content = (
+    <>
+      <span className="ui-select-value">
+        {current?.label ?? (value ? String(value) : (options[0]?.label ?? t("records.select")))}
+      </span>
+      <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
+    </>
+  );
   return (
     <Field
       id={fieldId}
@@ -32,20 +89,94 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       fieldWidth={fieldWidth}
       className={className}
     >
-      <div className="relative">
-        <select
-          {...props}
-          ref={ref}
-          id={fieldId}
-          className="ui-control ui-select-control pr-10"
-          aria-invalid={invalid ?? Boolean(error)}
-          aria-describedby={fieldDescription(fieldId, description, error, describedBy)}
-        />
-        <ChevronDown
-          className="ui-select-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2"
-          aria-hidden="true"
-        />
-      </div>
+      {filterable ? (
+        <Combobox.Root
+          {...root}
+          items={options}
+          value={selected}
+          onValueChange={(item) => onValueChange(item?.value ?? "")}
+          isItemEqualToValue={(a, b) => a.value === b.value}
+        >
+          <Combobox.Trigger {...control}>{content}</Combobox.Trigger>
+          <Combobox.Portal container={container ?? undefined}>
+            <Combobox.Positioner
+              className="ui-select-positioner"
+              positionMethod="fixed"
+              collisionBoundary={[]}
+              sideOffset={8}
+              align="start"
+              collisionPadding={12}
+            >
+              <Combobox.Popup className="ui-panel ui-select-popup">
+                <div className="ui-select-search">
+                  <Combobox.Input
+                    className="ui-control"
+                    aria-label={t("select.search")}
+                    placeholder={t("select.search")}
+                    autoComplete="off"
+                  />
+                </div>
+                <Combobox.Empty className="ui-select-empty">{t("select.empty")}</Combobox.Empty>
+                <Combobox.List className="ui-select-list">
+                  {(item: (typeof options)[number]) => (
+                    <Combobox.Item
+                      key={item.value}
+                      value={item}
+                      disabled={item.disabled}
+                      className="nav-link ui-select-option"
+                    >
+                      <span>{item.label}</span>
+                      <Combobox.ItemIndicator className="ui-select-indicator">
+                        <Check size={16} />
+                      </Combobox.ItemIndicator>
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ) : (
+        <ListSelect.Root
+          {...root}
+          autoComplete={autoComplete}
+          items={options}
+          value={selected?.value ?? null}
+          onValueChange={(next) => onValueChange(next ?? "")}
+        >
+          <ListSelect.Trigger {...control}>{content}</ListSelect.Trigger>
+          <ListSelect.Portal container={container ?? undefined}>
+            <ListSelect.Positioner
+              className="ui-select-positioner"
+              positionMethod="fixed"
+              collisionBoundary={[]}
+              sideOffset={8}
+              align="start"
+              alignItemWithTrigger={false}
+              collisionPadding={12}
+            >
+              <ListSelect.Popup className="ui-panel ui-select-popup">
+                <ListSelect.List className="ui-select-list">
+                  {options.map((item) => (
+                    <ListSelect.Item
+                      key={item.value}
+                      value={item.value}
+                      label={item.label}
+                      disabled={item.disabled}
+                      className="nav-link ui-select-option"
+                    >
+                      <ListSelect.ItemText>{item.label}</ListSelect.ItemText>
+                      <ListSelect.ItemIndicator className="ui-select-indicator">
+                        <Check size={16} />
+                      </ListSelect.ItemIndicator>
+                    </ListSelect.Item>
+                  ))}
+                </ListSelect.List>
+              </ListSelect.Popup>
+            </ListSelect.Positioner>
+          </ListSelect.Portal>
+        </ListSelect.Root>
+      )}
     </Field>
   );
 });

@@ -1,4 +1,4 @@
-import type { Row } from "./types";
+import type { RecordValueFormatter, ResourceDefinition, Row } from "./types";
 
 export const valueLabels: Record<string, string> = {
   draft: "Návrh",
@@ -45,5 +45,17 @@ export function rowLabel(row: Row): string {
       row.week_starts_on ||
       row.calendar_date ||
       shortId(row.id),
+  );
+}
+
+// stejny lidsky nazev v seznamu, detailu i potvrzeni akce
+export function recordLabel(resource: ResourceDefinition, row: Row, format: RecordValueFormatter) {
+  const primary = resource.readFields.find((field) => field.name === resource.listFields?.[0]);
+  return (
+    resource.getLabel?.(row) ||
+    (primary && row[primary.name] != null
+      ? format(primary, row[primary.name], row)
+      : rowLabel(row)) ||
+    resource.title
   );
 }

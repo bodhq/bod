@@ -1,9 +1,11 @@
-import { Monitor, Moon, RotateCcw, Sun } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 
 import { accentOptions } from "../../appearance/accents";
 import { useAppearanceStore } from "../../appearance/preferences";
+import { ThemeChoice } from "../../appearance/ThemeChoice";
+import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { SwitchField } from "../../ui/forms/Switch";
@@ -11,60 +13,42 @@ import { Section } from "../../ui/layout/Page";
 import "../account.css";
 import { AccountPage } from "../layout/AccountPage";
 
-const themes = [
-  { value: "light", label: "Světlý", icon: Sun },
-  { value: "dark", label: "Tmavý", icon: Moon },
-  { value: "system", label: "Podle systému", icon: Monitor },
-];
-
 export default function AppearanceView() {
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const { t } = useTranslation();
+  const { setTheme } = useTheme();
   const state = useAppearanceStore();
   const id = useId();
   return (
-    <AccountPage title="Vzhled a přístupnost">
+    <AccountPage title={t("appearance.title")}>
       <section className="account-settings">
         <Section
-          title="Barevný motiv"
-          description="Vyberte si světlé, tmavé nebo automatické prostředí."
+          title={t("appearance.theme")}
+          description={t("appearance.themeDescription")}
           actions={
             <Button
-              variant="ghost"
+              variant="secondary"
+              tone="warning"
               onClick={() => {
                 state.reset();
                 setTheme("system");
               }}
             >
               <RotateCcw size={15} aria-hidden="true" />
-              Obnovit výchozí
+              {t("appearance.reset")}
             </Button>
           }
         >
-          <ChoiceGroup
-            label="Barevný motiv"
-            value={mounted ? (theme ?? "system") : "system"}
-            onChange={setTheme}
-            disabled={!mounted}
-            options={themes.map(({ value, label, icon: Icon }) => ({
-              value,
-              label,
-              icon: <Icon size={19} aria-hidden="true" />,
-            }))}
-          />
+          <ThemeChoice />
         </Section>
-        <Section
-          title="Akcentní barva"
-          description="Zvýrazní hlavní akce a aktivní ovládací prvky."
-        >
+        <Section title={t("appearance.accent")} description={t("appearance.accentDescription")}>
           <ChoiceGroup
-            label="Akcentní barva"
+            label={t("appearance.accent")}
+            layout="grid"
             value={state.accentColor}
             onChange={state.setAccentColor}
-            options={accentOptions.map(({ value, label }) => ({
+            options={accentOptions.map((value) => ({
               value,
-              label,
+              label: t(`appearance.${value}`),
               icon: (
                 <span
                   aria-hidden="true"
@@ -75,118 +59,112 @@ export default function AppearanceView() {
             }))}
           />
         </Section>
-        <Section
-          title="Rozložení"
-          description="Hustota upraví rozestupy, výšku formulářů i navigaci."
-        >
+        <Section title={t("appearance.layout")} description={t("appearance.layoutDescription")}>
           <div className="preference-groups">
             <div className="preference-field">
-              <p>Hustota rozhraní</p>
+              <p>{t("appearance.density")}</p>
               <ChoiceGroup
-                label="Hustota rozhraní"
+                label={t("appearance.density")}
                 value={state.density}
                 onChange={state.setDensity}
                 options={[
-                  { value: "compact", label: "Kompaktní" },
-                  { value: "standard", label: "Standardní" },
-                  { value: "relaxed", label: "Prostorné" },
+                  { value: "compact", label: t("appearance.compact") },
+                  { value: "standard", label: t("appearance.standard") },
+                  { value: "relaxed", label: t("appearance.relaxed") },
                 ]}
               />
             </div>
             <div className="preference-field">
-              <p>Šířka obsahu</p>
+              <p>{t("appearance.width")}</p>
               <ChoiceGroup
-                label="Šířka obsahu"
+                label={t("appearance.width")}
                 value={state.contentWidth}
                 onChange={state.setContentWidth}
                 options={[
-                  { value: "wide", label: "Celá pracovní plocha" },
-                  { value: "focused", label: "Soustředěné zobrazení" },
+                  { value: "wide", label: t("appearance.wide") },
+                  { value: "focused", label: t("appearance.focused") },
                 ]}
               />
             </div>
           </div>
           <SwitchField
             id={`${id}-sidebar`}
-            label="Zúžený sidebar"
-            description="V postranní navigaci zobrazí jen ikony agend."
+            label={t("appearance.sidebar")}
+            description={t("appearance.sidebarDescription")}
             checked={state.sidebarCollapsed}
             onChange={state.setSidebarCollapsed}
           />
           <SwitchField
             id={`${id}-tabs`}
-            label="Kompaktní záložky"
-            description="Na stránkách se záložkami zobrazí jen jejich ikony."
+            label={t("appearance.tabs")}
+            description={t("appearance.tabsDescription")}
             checked={state.tabsIconsOnly}
             onChange={state.setTabsIconsOnly}
           />
           <SwitchField
             id={`${id}-rows`}
-            label="Vodicí pruhy v tabulkách"
-            description="Usnadní sledování delších řádků."
+            label={t("appearance.rows")}
+            description={t("appearance.rowsDescription")}
             checked={state.stripedRows}
             onChange={state.setStripedRows}
           />
         </Section>
-        <Section title="Písmo" description="Přizpůsobte čitelnost textu a podobu písma.">
+        <Section title={t("appearance.font")} description={t("appearance.fontDescription")}>
           <div className="preference-groups">
             <div className="preference-field">
-              <p>Velikost textu</p>
+              <p>{t("appearance.textSize")}</p>
               <ChoiceGroup
-                label="Velikost textu"
+                label={t("appearance.textSize")}
                 value={state.textSize}
                 onChange={state.setTextSize}
                 options={[
-                  { value: "sm", label: "Menší" },
-                  { value: "md", label: "Výchozí" },
-                  { value: "lg", label: "Větší" },
+                  { value: "sm", label: t("appearance.small") },
+                  { value: "md", label: t("appearance.default") },
+                  { value: "lg", label: t("appearance.large") },
                 ]}
               />
             </div>
             <div className="preference-field">
-              <p>Rodina písma</p>
+              <p>{t("appearance.fontFamily")}</p>
               <ChoiceGroup
-                label="Rodina písma"
+                label={t("appearance.fontFamily")}
                 value={state.fontFamily}
                 onChange={state.setFontFamily}
                 options={[
                   { value: "brand", label: "Jakarta" },
-                  { value: "system", label: "Systémové písmo" },
+                  { value: "system", label: t("appearance.systemFont") },
                 ]}
               />
             </div>
           </div>
         </Section>
-        <Section
-          title="Tvar prvků"
-          description="Stejné zaoblení použijí tlačítka, formuláře i panely."
-        >
+        <Section title={t("appearance.shape")} description={t("appearance.shapeDescription")}>
           <ChoiceGroup
-            label="Zaoblení"
+            label={t("appearance.corners")}
             value={state.corners}
             onChange={state.setCorners}
             options={[
-              { value: "subtle", label: "Jemné" },
-              { value: "soft", label: "Standardní" },
-              { value: "round", label: "Výrazné" },
+              { value: "subtle", label: t("appearance.subtle") },
+              { value: "soft", label: t("appearance.standard") },
+              { value: "round", label: t("appearance.round") },
             ]}
           />
         </Section>
         <Section
-          title="Přístupnost"
-          description="Upravte pohyb a zvýraznění rozhraní podle svých potřeb."
+          title={t("appearance.accessibility")}
+          description={t("appearance.accessibilityDescription")}
         >
           <SwitchField
             id={`${id}-motion`}
-            label="Omezit animace"
-            description="Zkrátí pohybové přechody. Respektuje se také nastavení vašeho systému."
+            label={t("appearance.reduceMotion")}
+            description={t("appearance.reduceMotionDescription")}
             checked={state.reduceMotion}
             onChange={state.setReduceMotion}
           />
           <SwitchField
             id={`${id}-contrast`}
-            label="Vyšší kontrast"
-            description="Zvýrazní text a hranice ovládacích prvků."
+            label={t("appearance.contrast")}
+            description={t("appearance.contrastDescription")}
             checked={state.highContrast}
             onChange={state.setHighContrast}
           />

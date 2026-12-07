@@ -3,7 +3,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
 import { useTranslation } from "../i18n/runtime";
-import { Button } from "../ui/actions/Button";
+import { NavigationButton } from "../ui/navigation/NavigationButton";
 
 export function ThemeToggle({ className }: { className?: string }) {
   const { t } = useTranslation();
@@ -17,12 +17,11 @@ export function ThemeToggle({ className }: { className?: string }) {
   const isDark = mounted && resolvedTheme === "dark";
 
   return (
-    <Button
+    <NavigationButton
       disabled={!mounted}
-      variant="muted"
-      size="icon"
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={t("common.theme")}
+      title={t("common.theme")}
       className={className}
     >
       {isDark ? (
@@ -30,6 +29,6 @@ export function ThemeToggle({ className }: { className?: string }) {
       ) : (
         <Sun className="h-[1.1rem] w-[1.1rem]" />
       )}
-    </Button>
+    </NavigationButton>
   );
 }

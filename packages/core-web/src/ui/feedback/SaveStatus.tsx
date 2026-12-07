@@ -1,5 +1,5 @@
 import { useTranslation } from "../../i18n/runtime";
-/** Keep save feedback visible after transient notifications disappear. */
+// viditelna zpetna vazba patri prubehu a vysledku ulozeni
 export function SaveStatus({
   dirty = false,
   pending = false,
@@ -18,12 +18,17 @@ export function SaveStatus({
   const text = {
     pending: t("save.pending"),
     error: t("save.error"),
-    dirty: t("save.dirty"),
+    dirty: "",
     saved: t("save.saved"),
-    idle: idle ?? t("save.idle"),
+    idle: idle ?? "",
   }[state];
   return (
-    <p className="ui-save-status" role="status" aria-atomic="true" data-state={state}>
+    <p
+      className={text ? "ui-save-status" : "sr-only"}
+      role="status"
+      aria-atomic="true"
+      data-state={state}
+    >
       {text}
     </p>
   );

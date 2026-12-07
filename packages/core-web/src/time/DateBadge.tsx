@@ -1,10 +1,24 @@
+import { useTranslation } from "../i18n/runtime";
 import { Badge } from "../ui/feedback/Badge";
 import { dateLabel } from "./school";
 
-/** A short visible date; the context and precise instant remain in the tooltip. */
-export function DateBadge({ value, label = "Datum" }: { value: string; label?: string }) {
+// kratke datum; kontext a presny cas zustavaji v tooltipu
+export function DateBadge({
+  value,
+  label,
+  variant,
+}: {
+  value: string;
+  label?: string;
+  variant?: "soft" | "plain";
+}) {
+  const { t } = useTranslation();
   return (
-    <Badge kind="date" title={`${label}: ${dateLabel(value, value.length !== 10)}`}>
+    <Badge
+      kind="date"
+      variant={variant}
+      title={`${label ?? t("date.label")}: ${dateLabel(value, value.length !== 10)}`}
+    >
       <time dateTime={value}>{dateLabel(value)}</time>
     </Badge>
   );

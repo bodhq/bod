@@ -40,6 +40,7 @@ export function StepProgress({
             >
               {onChange ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   className="step-progress-link"
                   onClick={() => onChange(index)}

@@ -7,18 +7,8 @@ import { cn } from "../../utils";
 import { Link } from "../navigation/Link";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?:
-    | "default"
-    | "secondary"
-    | "destructive"
-    | "outline"
-    | "ghost"
-    | "muted"
-    | "choice"
-    | "link"
-    | "success"
-    | "warning"
-    | "info";
+  variant?: "primary" | "secondary";
+  tone?: "danger" | "warning" | "info" | "success";
   size?: "default" | "sm" | "lg" | "icon";
   isLoading?: boolean;
   isPressed?: boolean;
@@ -29,18 +19,20 @@ function buttonAppearance(
   variant: ButtonProps["variant"],
   size: ButtonProps["size"],
   className?: string,
+  tone?: ButtonProps["tone"],
 ) {
   return {
     "data-variant": variant,
     "data-size": size,
-    "data-depth": variant === "default" || variant === "destructive" ? "raised" : "flat",
+    "data-tone": tone,
     className: cn("ui-button", className),
   };
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
-    variant = "default",
+    variant = "primary",
+    tone,
     size = "default",
     isLoading = false,
     isPressed,
@@ -49,6 +41,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     contentClassName,
     children,
     type = "button",
+    tabIndex = 0,
     ...props
   },
   ref,
@@ -58,10 +51,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...props}
       ref={ref}
       type={type}
+      tabIndex={tabIndex}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
       aria-pressed={props["aria-pressed"] ?? isPressed}
-      {...buttonAppearance(variant, size, className)}
+      {...buttonAppearance(variant, size, className, tone)}
     >
       <span className={cn("button-content", contentClassName)}>
         {isLoading && <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
@@ -71,16 +65,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-/** Navigation and actions share one appearance while keeping native link semantics. */
+// navigace a akce sdileji vzhled pri zachovani semantiky odkazu
 export function ButtonLink({
-  variant = "outline",
+  variant = "secondary",
+  tone,
   size = "default",
   className,
   children,
   ...props
-}: ComponentProps<typeof Link> & Pick<ButtonProps, "variant" | "size">) {
+}: ComponentProps<typeof Link> & Pick<ButtonProps, "variant" | "size" | "tone">) {
   return (
-    <Link {...props} {...buttonAppearance(variant, size, className)}>
+    <Link {...props} {...buttonAppearance(variant, size, className, tone)}>
       <span className="button-content">{children}</span>
     </Link>
   );

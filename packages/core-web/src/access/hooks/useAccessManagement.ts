@@ -1,4 +1,10 @@
-import type { IssuedAccount, RoleRead, UserPatch, UserRead } from "@bod/api-client/types.gen";
+import type {
+  IssuedAccount,
+  RoleRead,
+  UserCreate,
+  UserPatch,
+  UserRead,
+} from "@bod/api-client/types.gen";
 
 import {
   auditApiV1AdminAuditGet,
@@ -20,9 +26,15 @@ import { useState } from "react";
 
 import { apiClient } from "../../api/client";
 import { collectPages, PAGE_SIZE } from "../../api/pagination";
+import { keepPreviousPage } from "../../api/query-content";
 import { apiData, apiVoid } from "../../api/result";
+import { refreshAuthUser } from "../../auth/session";
 import { useAuthStore, useAuthUser } from "../../auth/store";
+import { useQueryValue } from "../../hooks/useQueryValue";
+import { useTranslation } from "../../i18n/runtime";
+import { workspaceKey } from "../../records/api";
 import { toast } from "../../ui/feedback/toast";
+import { parseAccountBatch } from "../account-batch";
 
 const isCurrentSession = (version: number | undefined) =>
   version === useAuthStore.getState().sessionVersion;
@@ -36,6 +48,7 @@ const sessionMutation = {
 
 type Section = "accounts" | "roles" | "audit";
 export function useAccessManagement() {
+  const { t } = useTranslation();
   const user = useAuthUser();
   const queryClient = useQueryClient();
   const [auditScope] = useState(() =>
@@ -46,22 +59,17 @@ export function useAccessManagement() {
           record: new URLSearchParams(window.location.search).get("record") ?? "",
         },
   );
-  const [section, setSection] = useState<Section>(() =>
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("section") === "audit"
-      ? "audit"
-      : "accounts",
-  );
+  const [section, setSection] = useQueryValue("section", "accounts");
   const [accountsOffset, setAccountsOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
   const [accountsSearch, setAccountsSearch] = useState("");
   const [accountsFilter, setAccountsFilter] = useState({ status: "all", role: "" });
   const [username, setUsername] = useState("");
   const [batchUsernames, setBatchUsernames] = useState("");
-  const [selectedRole, setSelectedRole] = useState("");
-  const [temporaryPasswordAccount, setTemporaryPasswordAccount] = useState("");
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
-  const [batchIssuedAccounts, setBatchIssuedAccounts] = useState<IssuedAccount[]>([]);
+  const [selectedRole, setSelectedRole] = useState(
+    () => new URLSearchParams(window.location.search).get("role") ?? "",
+  );
+  const [issuedAccounts, setIssuedAccounts] = useState<IssuedAccount[]>([]);
   const [roleCode, setRoleCode] = useState("");
   const [roleName, setRoleName] = useState("");
   const [roleDescription, setRoleDescription] = useState("");
@@ -83,8 +91,11 @@ export function useAccessManagement() {
         : canManageRoles
           ? "roles"
           : "audit";
+  const accountsScope = ["access", "users", accountsSearch, accountsFilter];
+  const auditQueryScope = ["access", "audit", auditScope];
   const accountsQuery = useQuery({
-    queryKey: ["access", "users", accountsOffset, accountsSearch, accountsFilter],
+    queryKey: [...accountsScope, accountsOffset],
+    placeholderData: keepPreviousPage(accountsScope),
     queryFn: async ({ signal }) =>
       apiData(
         await userDirectoryApiV1AdminUserDirectoryGet({
@@ -104,16 +115,19 @@ export function useAccessManagement() {
   });
   const rolesQuery = useQuery({
     queryKey: ["access", "roles"],
-    queryFn: async () => apiData(await rolesApiV1AdminRolesGet({ client: apiClient })),
+    queryFn: async ({ signal }) =>
+      apiData(await rolesApiV1AdminRolesGet({ client: apiClient, signal })),
     enabled: canManageRoles && (activeSection === "roles" || activeSection === "accounts"),
   });
   const permissionsQuery = useQuery({
     queryKey: ["access", "permissions"],
-    queryFn: async () => apiData(await permissionsApiV1AdminPermissionsGet({ client: apiClient })),
-    enabled: canManageRoles && activeSection === "roles",
+    queryFn: async ({ signal }) =>
+      apiData(await permissionsApiV1AdminPermissionsGet({ client: apiClient, signal })),
+    enabled: canManageRoles && ["roles", "audit"].includes(activeSection),
   });
   const auditQuery = useQuery({
-    queryKey: ["access", "audit", auditOffset, auditScope],
+    queryKey: [...auditQueryScope, auditOffset],
+    placeholderData: keepPreviousPage(auditQueryScope),
     queryFn: async ({ signal }) => {
       if (auditScope.entity || auditScope.record) {
         const rows = await collectPages(
@@ -187,49 +201,51 @@ export function useAccessManagement() {
   };
   const createAccount = useMutation({
     ...sessionMutation,
-    mutationFn: async () => {
+    mutationFn: async (profile: Partial<UserCreate> = {}) => {
+      if (issuedAccounts.length) throw new Error(t("access.credentialsFirst"));
       const result = await createUserApiV1AdminUsersPost({
         client: apiClient,
-        body: { username: username.trim(), role_codes: selectedRole ? [selectedRole] : [] },
+        body: {
+          ...profile,
+          first_name: profile.first_name || null,
+          last_name: profile.last_name || null,
+          email: profile.email || null,
+          username: username.trim(),
+          role_codes: selectedRole ? [selectedRole] : [],
+        },
       });
       return apiData(result);
     },
     onSuccess: async ({ temporary_password, user: issuedUser }, _variables, version) => {
       if (!isCurrentSession(version)) return;
-      setTemporaryPassword(temporary_password);
-      setTemporaryPasswordAccount(issuedUser.username);
+      setIssuedAccounts([{ user: issuedUser, temporary_password }]);
       setUsername("");
-      await refresh(["access", "users"]);
-      if (isCurrentSession(version)) toast.success("Účet byl vytvořen.");
+      await refresh(["access", "users"], workspaceKey);
+      if (isCurrentSession(version)) toast.success(t("access.accountCreated"));
     },
   });
   const createAccounts = useMutation({
     ...sessionMutation,
     mutationFn: async () => {
-      const usernames = batchUsernames
-        .split(/[\n,;]/)
-        .map((name) => name.trim())
-        .filter(Boolean);
-      if (usernames.length < 1 || usernames.length > 100) {
-        throw new Error("Zadejte 1 až 100 uživatelských jmen.");
-      }
+      if (issuedAccounts.length) throw new Error(t("access.credentialsFirst"));
+      const batch = parseAccountBatch(batchUsernames, selectedRole);
+      if (batch.issues.length)
+        throw new Error(t("access.batchInvalid", { line: batch.issues[0]?.line ?? 1 }));
+      if (batch.users.length < 1 || batch.users.length > 100)
+        throw new Error(t("access.batchCountError"));
       const result = await generateUsersApiV1AdminUsersGeneratePost({
         client: apiClient,
-        body: {
-          users: usernames.map((name) => ({
-            username: name,
-            role_codes: selectedRole ? [selectedRole] : [],
-          })),
-        },
+        body: { users: batch.users },
       });
       return apiData(result);
     },
     onSuccess: async (accounts, _variables, version) => {
       if (!isCurrentSession(version)) return;
-      setBatchIssuedAccounts(accounts);
+      setIssuedAccounts(accounts);
       setBatchUsernames("");
-      await refresh(["access", "users"]);
-      if (isCurrentSession(version)) toast.success(`Vytvořeno účtů: ${accounts.length}.`);
+      await refresh(["access", "users"], workspaceKey);
+      if (isCurrentSession(version))
+        toast.success(t("access.accountsCreated", { count: accounts.length }));
     },
   });
   const updateAccount = useMutation({
@@ -256,8 +272,8 @@ export function useAccessManagement() {
     },
     onSuccess: async (_data, _variables, version) => {
       if (!isCurrentSession(version)) return;
-      await refresh(["access", "users"]);
-      if (isCurrentSession(version)) toast.success("Účet byl odstraněn.");
+      await refresh(["access", "users"], workspaceKey);
+      if (isCurrentSession(version)) toast.success(t("access.accountDeleted"));
     },
   });
   const resetPassword = useMutation({
@@ -271,8 +287,7 @@ export function useAccessManagement() {
     },
     onSuccess: ({ temporary_password }, account, version) => {
       if (isCurrentSession(version)) {
-        setTemporaryPassword(temporary_password);
-        setTemporaryPasswordAccount(account.username);
+        setIssuedAccounts([{ user: account, temporary_password }]);
       }
     },
   });
@@ -314,7 +329,10 @@ export function useAccessManagement() {
       setRolePermissions([]);
       setRoleContext("");
       await refresh(["access", "roles"], ["access", "permissions"], ["access", "users"]);
-      if (isCurrentSession(version)) toast.success("Role byla uložena.");
+      if (isCurrentSession(version)) {
+        toast.success(t("access.roleSaved"));
+        if (editingRole && user?.roles?.includes(editingRole)) await refreshAuthUser(queryClient);
+      }
     },
   });
   const deleteRole = useMutation({
@@ -329,7 +347,7 @@ export function useAccessManagement() {
     onSuccess: async (_data, _variables, version) => {
       if (!isCurrentSession(version)) return;
       await refresh(["access", "roles"], ["access", "users"]);
-      if (isCurrentSession(version)) toast.success("Role byla odstraněna.");
+      if (isCurrentSession(version)) toast.success(t("access.roleDeleted"));
     },
   });
   const beginEditRole = (role: RoleRead) => {
@@ -340,10 +358,24 @@ export function useAccessManagement() {
     setRolePermissions(role.permission_codes ?? []);
     setRoleContext(role.school_role_code ?? "");
   };
+  const original = rolesQuery.data?.find((role) => role.code === editingRole);
+  const roleDirty = editingRole
+    ? !!original &&
+      (roleName !== original.name ||
+        roleDescription !== (original.description ?? "") ||
+        roleContext !== (original.school_role_code ?? "") ||
+        [...rolePermissions].sort().join("\n") !==
+          [...(original.permission_codes ?? [])].sort().join("\n"))
+    : !!(roleCode || roleName || roleDescription || roleContext || rolePermissions.length);
+  const roleFormUnavailable =
+    rolesQuery.isPending ||
+    rolesQuery.isError ||
+    permissionsQuery.isPending ||
+    permissionsQuery.isError;
   const sections: { id: Section; title: string; visible: boolean }[] = [
-    { id: "accounts", title: "Účty", visible: canManageUsers },
-    { id: "roles", title: "Role a oprávnění", visible: canManageRoles },
-    { id: "audit", title: "Záznamy změn", visible: canReadAudit },
+    { id: "accounts", title: t("access.accounts"), visible: canManageUsers },
+    { id: "roles", title: t("access.roles"), visible: canManageRoles },
+    { id: "audit", title: t("access.audit"), visible: canReadAudit },
   ];
   const visibleSections = sections.filter((item) => item.visible);
   return {
@@ -370,11 +402,8 @@ export function useAccessManagement() {
     setBatchUsernames,
     selectedRole,
     setSelectedRole,
-    temporaryPasswordAccount,
-    temporaryPassword,
-    setTemporaryPassword,
-    batchIssuedAccounts,
-    setBatchIssuedAccounts,
+    issuedAccounts,
+    dismissIssuedAccounts: () => setIssuedAccounts([]),
     roleCode,
     setRoleCode,
     roleName,
@@ -403,6 +432,8 @@ export function useAccessManagement() {
     saveRole,
     deleteRole,
     beginEditRole,
+    roleDirty,
+    roleFormUnavailable,
     visibleSections,
   };
 }

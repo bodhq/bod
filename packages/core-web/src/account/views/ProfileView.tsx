@@ -1,19 +1,22 @@
-import { Camera, Trash2, UserRound } from "lucide-react";
-import { useRef } from "react";
+import { Camera, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { useRoleLabel } from "../../auth/roles";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { LanguageChoice } from "../../i18n/LanguageChoice";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
+import { Avatar } from "../../ui/feedback/Avatar";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { toast } from "../../ui/feedback/toast";
+import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import "../account.css";
+import { AvatarCropDialog } from "../components/AvatarCropDialog";
 import { useLanguageSettings } from "../hooks/useLanguageSettings";
 import { useProfileSettings } from "../hooks/useProfileSettings";
 import { AccountPage } from "../layout/AccountPage";
@@ -23,20 +26,11 @@ export default function ProfileView() {
   const language = useLanguageSettings();
   const roleLabel = useRoleLabel();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const confirm = useConfirm();
   const model = useProfileSettings();
   useUnsavedChanges(model.dirty);
-  const {
-    user,
-    values,
-    avatarError,
-    setAvatarError,
-    saveProfile,
-    uploadAvatar,
-    deleteAvatar,
-    switchRole,
-    setField,
-  } = model;
+  const { user, values, saveProfile, uploadAvatar, deleteAvatar, switchRole, setField } = model;
   return (
     <AccountPage title={t("nav.profile")}>
       <section className="account-settings">
@@ -58,23 +52,17 @@ export default function ProfileView() {
         </Section>
         <Section title={t("profile.photo")} description={t("profile.photoDescription")}>
           <div className="profile-photo">
-            <div className="profile-avatar">
-              {user?.avatar_url && !avatarError ? (
-                // Avatar URL is served by the same API origin and can change after each upload.
-                <img
-                  src={user.avatar_url}
-                  alt={t("profile.photo")}
-                  onError={() => setAvatarError(true)}
-                  className="size-full object-cover"
-                />
-              ) : (
-                <UserRound aria-hidden="true" className="size-7" />
-              )}
-            </div>
+            <Avatar
+              src={user?.avatar_url}
+              name={user?.display_name || user?.first_name || user?.username || ""}
+              label={t("profile.photo")}
+              className="profile-avatar"
+            />
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="secondary"
                 isLoading={uploadAvatar.isPending}
+                disabled={deleteAvatar.isPending || uploadAvatar.isPending}
                 onClick={() => fileInput.current?.click()}
               >
                 <Camera className="size-4" aria-hidden="true" />
@@ -86,7 +74,7 @@ export default function ProfileView() {
                 aria-label={t("profile.photo")}
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                disabled={uploadAvatar.isPending}
+                disabled={uploadAvatar.isPending || deleteAvatar.isPending}
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = "";
@@ -94,27 +82,23 @@ export default function ProfileView() {
                   if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
                   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
                     return toast.error(t("profile.photoTypeError"));
-                  uploadAvatar.mutate(file);
+                  setPhotoFile(file);
                 }}
               />
               {user?.avatar_url && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="icon"
                   aria-label={t("profile.removePhoto")}
+                  tone="danger"
                   onClick={() => deleteAvatar.mutate()}
-                  disabled={deleteAvatar.isPending}
+                  disabled={deleteAvatar.isPending || uploadAvatar.isPending}
                 >
                   <Trash2 className="size-4" />
                 </Button>
               )}
             </div>
           </div>
-          {avatarError && (
-            <p className="field-error" role="alert">
-              {t("profile.photoLoadError")}
-            </p>
-          )}
         </Section>
 
         <Section title={t("profile.information")} description={t("profile.description")}>
@@ -164,6 +148,7 @@ export default function ProfileView() {
               <ErrorState title={t("profile.saveError")} error={saveProfile.error} />
             )}
             <FormActions
+              dirty={model.dirty}
               pending={saveProfile.isPending}
               submitLabel={t("common.saveChanges")}
               status={
@@ -180,33 +165,31 @@ export default function ProfileView() {
 
         {user?.roles && user.roles.length > 1 && (
           <Section title={t("profile.activeRole")} description={t("profile.roleDescription")}>
-            <div className="flex flex-wrap gap-2">
-              {user.roles.map((role) => (
-                <Button
-                  key={role}
-                  variant="choice"
-                  aria-pressed={user.active_role === role}
-                  onClick={() => {
-                    if (role === user.active_role) return;
-                    confirm({
-                      title: t("profile.changeRoleTitle"),
-                      description: t("profile.changeRoleDescription"),
-                      confirmLabel: t("profile.changeRole"),
-                      destructive: false,
-                      onConfirm: async () => {
-                        await switchRole.mutateAsync(role);
-                      },
-                    });
-                  }}
-                  disabled={switchRole.isPending}
-                >
-                  {roleLabel(role)}
-                </Button>
-              ))}
-            </div>
+            <ChoiceGroup
+              label={t("profile.activeRole")}
+              value={user.active_role ?? ""}
+              disabled={switchRole.isPending}
+              options={user.roles.map((role) => ({ value: role, label: roleLabel(role) }))}
+              onChange={(role) => {
+                if (role === user.active_role) return;
+                confirm({
+                  title: t("profile.changeRoleTitle"),
+                  description: t("profile.changeRoleDescription"),
+                  confirmLabel: t("profile.changeRole"),
+                  onConfirm: () => switchRole.mutateAsync(role),
+                });
+              }}
+            />
           </Section>
         )}
       </section>
+      {photoFile && (
+        <AvatarCropDialog
+          file={photoFile}
+          onSave={(file) => uploadAvatar.mutateAsync(file)}
+          onClose={() => setPhotoFile(null)}
+        />
+      )}
     </AccountPage>
   );
 }

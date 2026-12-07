@@ -1,15 +1,28 @@
 import type { ComponentType } from "react";
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
+import { useId, useState } from "react";
+
+import { queryContent } from "../../api/query-content";
+import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { Button } from "../../ui/actions/Button";
-import { Checkbox } from "../../ui/forms/Checkbox";
+import { AsyncList } from "../../ui/feedback/AsyncContent";
+import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
-import { Panel } from "../../ui/layout/Panel";
+import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
+import { Dialog } from "../../ui/overlays/Dialog";
+import { PermissionOption } from "./PermissionOption";
+import { RoleCard } from "./RoleCard";
+
 export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManagement> }) {
+  const { t } = useTranslation();
   const confirm = useConfirm();
+  const formId = useId();
+  const [creating, setCreating] = useState(false);
   const contexts = useExtension<{ value: string; label: string }[]>("access.role-contexts") ?? [];
   const defaults = useExtension<string[]>("access.default-roles") ?? [];
   const Help =
@@ -32,145 +45,183 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     saveRole,
     deleteRole,
     beginEditRole,
+    roleDirty: dirty,
+    roleFormUnavailable: unavailable,
   } = model;
+  function reset() {
+    setCreating(false);
+    setEditingRole(null);
+    setRoleCode("");
+    setRoleName("");
+    setRoleDescription("");
+    setRolePermissions([]);
+    setRoleContext("");
+  }
+  function close() {
+    if (saveRole.isPending) return;
+    if (!dirty) {
+      reset();
+      return;
+    }
+    confirm({
+      title: t("records.discardTitle"),
+      description: t("records.discardDescription"),
+      confirmLabel: t("records.discardAction"),
+      destructive: true,
+      onConfirm: reset,
+    });
+  }
   return (
     <div className="space-y-6">
-      <Panel
-        as="form"
-        padded={false}
-        className="ui-stack p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          saveRole.mutate();
-        }}
-      >
-        <h2 className="font-semibold">
-          {editingRole ? `Upravit roli ${editingRole}` : "Nová role"}
-        </h2>
-        {!editingRole && (
-          <Input
-            label="Kód role"
-            value={roleCode}
-            onChange={(event) => setRoleCode(event.target.value)}
-            required
-            pattern="[a-z][a-z0-9_-]*"
-            maxLength={64}
-          />
-        )}
-        <Input
-          label="Název role"
-          value={roleName}
-          onChange={(event) => setRoleName(event.target.value)}
-          required
-          maxLength={100}
-        />
-        <Input
-          label="Popis"
-          value={roleDescription}
-          onChange={(event) => setRoleDescription(event.target.value)}
-          maxLength={255}
-        />
-        {contexts.length > 0 && (
-          <div className="ui-field">
-            <p className="text-sm font-medium">Kontext role</p>
-            <ChoiceGroup
-              label="Kontext role"
-              value={roleContext}
-              disabled={["admin", ...defaults].includes(editingRole ?? "")}
-              onChange={(value) => setRoleContext(value as typeof roleContext)}
-              options={[{ value: "", label: "Provozní role" }, ...contexts]}
-            />
-          </div>
-        )}
-        {Help && <Help context={roleContext} permissions={rolePermissions} />}
-        <fieldset className="grid gap-2 sm:grid-cols-2">
-          <legend className="mb-2 text-sm font-medium">Oprávnění</legend>
-          {(permissionsQuery.data ?? []).map((permission) => (
-            <label
-              key={permission.code}
-              className="flex min-w-0 items-start gap-2 rounded-lg bg-(--color-surface-200) p-3 text-sm"
-            >
-              <Checkbox
-                className="mt-1"
-                checked={rolePermissions.includes(permission.code)}
-                onChange={(event) =>
-                  setRolePermissions((current) =>
-                    event.target.checked
-                      ? [...current, permission.code]
-                      : current.filter((code) => code !== permission.code),
-                  )
-                }
-              />
-              <span className="min-w-0">
-                <span className="block font-medium">{permission.description}</span>
-                <code className="text-xs text-(--color-muted-foreground)">{permission.code}</code>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" isLoading={saveRole.isPending}>
-            Uložit roli
-          </Button>
-          {editingRole && (
+      <Panel>
+        <PanelHeader
+          title={t("access.roles")}
+          description={t("access.rolesDescription")}
+          actions={
             <Button
-              type="button"
-              variant="outline"
               onClick={() => {
-                setEditingRole(null);
-                setRoleCode("");
-                setRoleName("");
-                setRoleDescription("");
-                setRolePermissions([]);
-                setRoleContext("");
+                reset();
+                setCreating(true);
               }}
             >
-              Zrušit úpravy
+              {t("access.newRole")}
             </Button>
-          )}
-        </div>
+          }
+        />
       </Panel>
-      <div className="access-role-list">
-        {(rolesQuery.data ?? []).map((role) => (
-          <Panel
-            as="article"
-            key={role.code}
-            className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      {(creating || editingRole) && (
+        <Dialog
+          open
+          title={editingRole ? t("access.editRole", { code: editingRole }) : t("access.newRole")}
+          onClose={close}
+          busy={saveRole.isPending}
+          size="wide"
+        >
+          <form
+            id={formId}
+            className="ui-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!unavailable && !saveRole.isPending)
+                saveRole.mutate(undefined, { onSuccess: () => setCreating(false) });
+            }}
           >
-            <div className="min-w-0">
-              <p className="font-semibold">
-                {role.name}{" "}
-                <code className="ml-1 text-xs font-normal text-(--color-muted-foreground)">
-                  {role.code}
-                </code>
-              </p>
-              <p className="mt-1 text-sm text-(--color-muted-foreground)">
-                {role.description || `${role.permission_codes?.length ?? 0} oprávnění`}
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => beginEditRole(role)}>
-                Upravit
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  confirm({
-                    title: "Odstranit roli?",
-                    description: `Opravdu chcete odstranit roli ${role.name}?`,
-                    confirmLabel: "Odstranit",
-                    destructive: true,
-                    onConfirm: () => deleteRole.mutateAsync(role),
-                  })
-                }
+            {!editingRole && (
+              <Input
+                disabled={saveRole.isPending}
+                label={t("access.roleCode")}
+                description={t("access.codeDescription")}
+                value={roleCode}
+                onChange={(event) => setRoleCode(event.target.value)}
+                required
+                pattern={"[a-z][a-z0-9_\\-]*"}
+                maxLength={64}
+              />
+            )}
+            <Input
+              disabled={saveRole.isPending}
+              label={t("access.roleName")}
+              value={roleName}
+              onChange={(event) => setRoleName(event.target.value)}
+              required
+              maxLength={100}
+            />
+            <Input
+              disabled={saveRole.isPending}
+              label={t("access.description")}
+              value={roleDescription}
+              onChange={(event) => setRoleDescription(event.target.value)}
+              maxLength={255}
+            />
+            {contexts.length > 0 && (
+              <div className="ui-field">
+                <p className="text-sm font-medium">{t("access.roleContext")}</p>
+                <ChoiceGroup
+                  label={t("access.roleContext")}
+                  value={roleContext}
+                  disabled={
+                    saveRole.isPending || ["admin", ...defaults].includes(editingRole ?? "")
+                  }
+                  onChange={(value) => setRoleContext(value as typeof roleContext)}
+                  options={[{ value: "", label: t("access.operationalRole") }, ...contexts]}
+                />
+              </div>
+            )}
+            {Help && <Help context={roleContext} permissions={rolePermissions} />}
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">{t("access.permissions")}</legend>
+              <AsyncList
+                state={queryContent(permissionsQuery)}
+                onRetry={() => permissionsQuery.refetch()}
+                label={t("access.permissions")}
+                className="ui-plain-list grid gap-2 sm:grid-cols-2"
+                empty={<EmptyState title={t("access.noPermissions")} />}
+                getKey={(permission) => permission.code}
+                loadingCount={6}
               >
-                Odstranit
-              </Button>
-            </div>
-          </Panel>
-        ))}
-      </div>
+                {(value) => (
+                  <li>
+                    <PermissionOption
+                      value={value}
+                      selected={rolePermissions}
+                      disabled={saveRole.isPending || unavailable}
+                      onChange={(code, checked) =>
+                        setRolePermissions((current) =>
+                          checked ? [...current, code] : current.filter((item) => item !== code),
+                        )
+                      }
+                    />
+                  </li>
+                )}
+              </AsyncList>
+            </fieldset>
+            <FormActions
+              form={formId}
+              onCancel={close}
+              dirty={dirty}
+              pending={saveRole.isPending}
+              disabled={unavailable}
+              submitLabel={t("access.saveRole")}
+            />
+          </form>
+        </Dialog>
+      )}
+      <AsyncList
+        state={queryContent(rolesQuery)}
+        onRetry={() => rolesQuery.refetch()}
+        label={t("access.roles")}
+        className="access-role-list ui-plain-list"
+        empty={<EmptyState title={t("access.noRoles")} />}
+        getKey={(role) => role.code}
+      >
+        {(value) => (
+          <li>
+            <RoleCard
+              value={value}
+              onEdit={(role) => {
+                if (dirty)
+                  confirm({
+                    title: t("records.discardTitle"),
+                    description: t("records.discardDescription"),
+                    confirmLabel: t("records.discardAction"),
+                    destructive: true,
+                    onConfirm: () => beginEditRole(role),
+                  });
+                else beginEditRole(role);
+              }}
+              onDelete={(role) =>
+                confirm({
+                  title: t("access.deleteRoleTitle"),
+                  description: t("access.deleteRoleDescription", { name: role.name }),
+                  confirmLabel: t("access.delete"),
+                  destructive: true,
+                  onConfirm: () => deleteRole.mutateAsync(role),
+                })
+              }
+            />
+          </li>
+        )}
+      </AsyncList>
     </div>
   );
 }

@@ -25,15 +25,18 @@
     gap: 16px;
   }
   .profile-avatar {
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
+    width: var(--bod-space-16);
+    height: var(--bod-space-16);
+    font-size: var(--bod-type-section);
+  }
+  .avatar-crop-canvas {
+    position: relative;
+    width: 100%;
+    height: min(20rem, 42dvh);
+    min-height: 10rem;
     overflow: hidden;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: var(--theme-surface-200);
-    color: var(--color-text-secondary);
+    border-radius: var(--radius-control);
+    background: var(--theme-surface-300);
   }
   .session-card {
     display: grid;
