@@ -1195,3 +1195,160 @@ a odlišuje změnu vah i časového pásma. Balení, instalátor a CI respektuj�
 Kontrola registrace routerů nezjistila duplicitní metody a cesty.
 Funkční, integrační a zátěžové testy ani prohlížeč nebyly spuštěné;
 provozní databáze ani instalace školy se neměnily.
+
+## Změny API podle požadavků z 8. 12. 2026
+
+Obnova uložených podkladů generátoru i historických snímků rozpoznává UUID,
+datum, čas a datum s časem podle SQL typu sloupce. Nevyžaduje `python_type`,
+který některé typy SQLAlchemy neposkytují. Hodnoty JSON se nepřevádějí podle
+obsahu řetězců. Chybná hodnota se neskrývá přeskočením načítání.
+
+### Generátor a převzetí
+
+`GET /timetable/generation-capabilities` vyžaduje `timetable.edit` a vrací režimy,
+výchozí a maximální limity. Limit 200 úvazků platí pro vybranou část včetně
+jejích souběžných bloků; plán může být větší. Zůstává limit osmi typů týdnů
+a hloubky 800, počítané jako počet dvojic úvazek/týden plus jejich dotace.
+Časový limit je nejvýše 300 sekund, uzlový limit 1 000 000.
+
+Běh zachovává dosavadní stavy. `termination_reason` odlišuje `time_limit`,
+`node_limit`, `complete`, `search_exhausted`, `search_incomplete`, `invalid_inputs`,
+`cancelled`, `worker_stopped`, `worker_lease_expired` a `internal_error`.
+Výsledek zlepšování může být dokončený i při vyčerpání limitu; tento údaj
+neprokazuje optimalitu. U chybných podkladů `error_reason` obsahuje například
+`workload_missing`, `calendar_incomplete`, `time_grid_empty`, `block_workload`,
+`block_length`, `teacher_invalid`, `assignment_outside_plan` nebo konkrétní
+překročený limit. `error_context` obsahuje související identity nebo chybějící
+úvazky/týdny. Interní výjimka vrací `solver_failure`; traceback zůstává v logu.
+Identifikátorem pro podporu je `run.id`.
+
+Detail běhu před stránkováním výsledku znovu posoudí aktuální revizi, stav
+varianty a validitu navrženého umístění. `result.can_accept` a
+`blocking_reasons` určují přípustnost převzetí. `confirmation_required` a
+`acceptance_warnings` označují například neověřenou odbornost, přesuny či
+chybějící učebnu. Při těchto upozorněních musí příkaz převzetí výslovně poslat
+`confirm_warnings: true`. `verification_complete` a `optimality_proven` mají
+samostatný význam; neprokázaná optimalita sama převzetí nezakazuje. Stejná
+kontrola se provádí při zápisu, který znovu validuje aktuální podklady.
+
+Po převzetí zůstává stav `succeeded`. Pole `accepted_at` a
+`accepted_operation_id` trvale odlišují výpočet od potvrzené změny rozvrhu.
+Převzetí vytváří standardní operaci s původním a výsledným umístěním a lze
+bezpečně opakovat původní příkaz se stejným `command_id`. Migrace doplní čas
+historických převzetí z auditu; vazby na dříve neukládané operace nevymýšlí.
+Neúspěšný ani nepřevzatý běh rozvrh nemění.
+
+### Čtecí kontexty, bloky a historie
+
+- `GET /timetable/my-teaching-context?date_from=…&date_to=…` vrací učiteli
+  s `timetable.read` revizi a stránkovanou vlastní výuku. Období má nejvýše
+  93 dní a konec je výlučný. Výuka zahrnuje i jeho původní hodiny se suplováním;
+  neobsahuje seznam žáků ani plánování cizí výuky. Pro dosud nematerializovanou
+  hodinu zůstává `lesson_occurrence_id=null`; použije se dosavadní materializace.
+- `GET /timetable/change-requests/{id}/context` vrací vlastní návrh, případně
+  návrh dostupný s `timetable.substitute`, aktuální revizi, příznak zastarání
+  a oprávněná rozhodnutí. Získání revize nevyžaduje přehrání navrhované změny.
+  Zastaralý návrh lze stáhnout či zamítnout; přijetí dál ověřuje jeho původní revizi.
+- `GET /timetable/planning-school-years` a
+  `GET /timetable/planning-resources?school_year_id=…` vyžadují `timetable.edit`.
+  Podklady obsahují rok, předměty, skupiny daného roku, učebny, jejich typy
+  a učitele včetně vlastních školních rolí. U učitelů se vrací jen ID,
+  zobrazované jméno a aktivita. Kontakty, hesla ani správa účtů nejsou součástí
+  tohoto kontextu. Katalogy předmětů a učeben jsou v této instalaci společné
+  pro školu; skupiny se omezují školním rokem.
+- `PUT /timetable/teaching-blocks/{block_id}/command` uloží celý blok jedním
+  příkazem. Klient zvolí UUID i při založení. Tělo obsahuje `command_id`,
+  `expected_revision`, `name`, `cycle_week_id` a úplný seznam
+  `teaching_assignment_ids` (2–200). Kontrolují se plán, zmrazení, dotace,
+  délky navazující výuky, příslušnost k jiným blokům a již uložené termíny.
+  Definice, členové, audit a potvrzení příkazu tvoří jednu transakci.
+- `GET /timetable/timetable-versions/{id}/operations?scope=variant` vrací
+  s `timetable.edit` historii celé varianty. Výchozí `scope=own` zachovává
+  vlastní historii. Každá položka má autora a `summary` s počty přidaných,
+  odstraněných a změněných položek a identitami dotčených úvazků/týdnů.
+- Připravenost přijímá filtry `status`, `resource_type`, `code` a
+  `cycle_week_id`. `total` počítá filtrované nálezy před stránkováním;
+  `total_findings`, `blocking_count`, `incomplete_count` a `status_counts`
+  popisují celý rozsah. Blokující nález je prokázaný nedostatek nebo obsahuje
+  chybu; neúplnost se počítá samostatně a může se s blokováním překrývat.
+  Výsledky výpočtu sdílí omezená procesní cache pro stejnou revizi a variantu.
+
+### Historické intervaly odbornosti
+
+Dvojice učitel/předmět může mít více nepřekrývajících se intervalů `[od, do)`.
+Primární klíč zahrnuje `valid_from`; migrace zachová stávající řádky a databáze
+vynucuje zákaz překryvu. GET detailu a seznamu přijímají `on_date`; bez něj
+seznam vrací všechny intervaly a detail nejnovější podle začátku platnosti.
+Revize zahrnuje celou historii dvojice, takže souběžné přidání období způsobí
+konflikt revize.
+
+PUT upraví interval se stejným začátkem nebo přidá nový. Překryv odmítne;
+`close_previous: true` výslovně dovolí uzavřít starší překrývající se interval
+k začátku nového. Starší status a zdroj zůstávají zachované. Odstranění při
+více intervalech vyžaduje `valid_from`. Kontroly rozvrhu vybírají odbornost
+podle data skutečné výuky a připravenost uznává i navazující doložená období.
+Uložené historické snímky nadále používají své vlastní podklady.
+
+### Uložené profilovky a návrh stylu
+
+`avatar_url` zůstává jediným způsobem načítání. Generovaný PNG se nyní fyzicky
+ukládá do dosavadního úložiště profilovek při založení účtu. Účet a jeho API
+obsahují `avatar_kind=generated|uploaded` a `avatar_style_version`; u vlastní
+fotografie je verze null. Migrace doplní chybějící generované soubory a označí
+původ obrázků. Nahrání vlastní fotky, její normalizace a návrat ke generované
+profilovce zůstávají dostupné. Údržba generovaných obrázků vlastní fotky přeskočí.
+
+Aktivní verze 5 kreslí dvoubarevné typografické profilovky: výraznou iniciálu
+v geometrické kompozici s jedním obloukem. Normalizované jméno určuje seed
+společně s UUID, takže jsou odlišené i účty jmenovců. Přednost má zobrazované
+jméno, následuje jméno s příjmením a přihlašovací jméno. Iniciála zachovává
+českou diakritiku, zůstává vzpřímená a při změně jména se přepočítá i URL,
+aby prohlížeč nepoužil původní obrázek z cache. Generátor nepoužívá postavy,
+obličeje ani náhodný stav. Původní návrhy abstraktních tvarů a linek byly odstraněny.
+
+Všechny iniciály používají stejnou velikost fontu bez deformace šířky či výšky.
+Diakritika písmeno nezmenšuje; celá viditelná kresba včetně háčků a čárek
+se centruje vodorovně i svisle. Migrace převede uložené generované profilovky
+na novou verzi a změní URL pro obnovení cache. Verze 4 zůstává dostupná
+pro historickou kompatibilitu.
+
+Barvy přebírá z osmi frontendových akcentů a jejich kontrastních textových
+rolí. Soubor `avatar-palette.json` je generovaný snímek
+`packages/core-web/src/ui/styles/tokens.css`, který se balí do API; po změně
+tokenů se obnovuje přepínačem `--sync-palette`. Font Plus Jakarta Sans a jeho
+licence jsou přibalené v `bod_core/users/fonts`; jde o kopii fontu z
+`apps/web/public/fonts`, bez závislosti na systémových fontech serveru.
+Náhled 16 účtů včetně jmenovců ve velikostech 24/32/48/104 px na světlém
+i tmavém pozadí lze vytvořit bez databáze:
+
+```sh
+scripts/run uv run --all-packages python -m server.scripts.generated_avatars \
+  --sync-palette --preview /tmp/bod-avatar-v5.png
+```
+
+Samotný `--sync-palette` pouze obnoví snímek barev bez přístupu k databázi.
+Stejný modul bez `--preview` a bez `--sync-palette` provede migrace a převede
+pouze generované profilovky na aktivní verzi, uloží jejich PNG a aktualizuje
+URL. Shodné aktuální URL se při opakovaném převodu přeskočí. Vlastní fotky
+zůstávají zachované, včetně změn jména. Původní pixelová verze 1 je dostupná
+přes `--version 1` pro historickou kompatibilitu.
+
+Nová migrace při běžném startu API převede uložené generované profilovky
+na verzi 4. Staré soubory ponechá pro následný běžný úklid sirotků;
+soubory se nemažou před potvrzením databázové transakce. Migrační verze
+jsou jádro 8, škola 6 a rozvrh 6 v evidenci `bod_modules`.
+
+Ověření této změny: Ruff včetně formátu, Bandit, striktní mypy nad 134 zdrojovými
+soubory a export OpenAPI prošly. V dočasné PostgreSQL databázi proběhly čerstvé
+i opakované migrace, převod staršího schématu se zachováním uloženého intervalu
+odbornosti a obnovení historického převzetí z auditu. Skutečný pracovník
+načetl uložený snímek a sestavil souběžnou výuku; ověřené bylo potvrzení
+upozornění, převzetí s operací, opakování příkazu a uzlový limit bez změny rozvrhu.
+Výběr části plánu s 203 úvazky uspěl, celý plán byl odmítnut konkrétním limitem.
+Konfliktní zápis bloku vrátil původní definici i členy. Učitel s čtecími právy
+podal a stáhl vlastní návrh; pověřená osoba zamítla zastaralý návrh. Aktualizace
+profilovek zachovala nahranou fotografii a návrat ke generované fungoval.
+Náhled kandidáta profilovek byl vizuálně zkontrolován na obou pozadích a ve třech
+malých velikostech. Testovací sada projektu ani prohlížeč se nespouštěly.
+Původní školní databáze a konkrétní nahlášený běh nebyly dostupné; jeho opakování
+nad skutečnými školními podklady zůstává akceptačním krokem před nasazením.

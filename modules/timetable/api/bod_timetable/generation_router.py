@@ -3,8 +3,10 @@ from uuid import UUID
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from fastapi import APIRouter, Query
 
-from .generation import accept_run, control_run, start_run
+from .generation import accept_run, assess_acceptance, control_run, start_run
 from .generation_schemas import (
+    GenerationAccept,
+    GenerationCapabilities,
     GenerationRequest,
     GenerationResult,
     GenerationResultPage,
@@ -13,6 +15,7 @@ from .generation_schemas import (
 from .planning_router import router as base_router
 from .planning_router import service
 from .planning_schemas import PlacementResult, PlanningCommand
+from .repository import PlanningSnapshot
 
 router = APIRouter(
     prefix=base_router.prefix,
@@ -20,6 +23,14 @@ router = APIRouter(
     dependencies=base_router.dependencies,
     responses=base_router.responses,
 )
+
+
+@router.get("/generation-capabilities", response_model=GenerationCapabilities)
+def capabilities(actor: CurrentContextDep, session: SessionDep) -> object:
+    current = service(session, readonly=True)
+    return current.transaction(
+        actor, "timetable.edit", lambda _fresh: GenerationCapabilities()
+    )
 
 
 @router.post(
@@ -54,6 +65,7 @@ def run_status(
         total = len(result.replacements) if result else 0
         differences = len(result.differences) if result else 0
         if result:
+            assess_acceptance(current, PlanningSnapshot(current.repo), run, result)
             result.replacements = result.replacements[offset : offset + limit]
             result.differences = result.differences[offset : offset + limit]
         return GenerationResultPage(
@@ -99,7 +111,7 @@ def list_runs(
 @router.post("/generation-runs/{run_id}/accept", response_model=PlacementResult)
 def accept(
     run_id: UUID,
-    payload: PlanningCommand,
+    payload: GenerationAccept,
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:

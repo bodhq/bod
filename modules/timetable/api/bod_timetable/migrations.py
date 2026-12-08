@@ -70,9 +70,32 @@ def finalize_planning_contracts(connection: Connection) -> None:
     planning_workflows(connection)
 
 
+def generation_outcomes(connection: Connection) -> None:
+    for definition in (
+        "error_context jsonb",
+        "termination_reason varchar(100)",
+        "accepted_at timestamptz",
+        "accepted_operation_id uuid REFERENCES timetable_operations(id)",
+    ):
+        connection.execute(
+            text(f"ALTER TABLE timetable_runs ADD COLUMN IF NOT EXISTS {definition}")
+        )
+    connection.execute(
+        text(
+            "WITH accepted AS (SELECT entity_id, min(created_at) AS accepted_at "
+            "FROM audit_events WHERE event_code='timetable.generation_accepted' "
+            "AND entity_type='timetable_runs' GROUP BY entity_id) "
+            "UPDATE timetable_runs SET accepted_at=accepted.accepted_at "
+            "FROM accepted WHERE accepted.entity_id=timetable_runs.id::text "
+            "AND timetable_runs.accepted_at IS NULL"
+        )
+    )
+
+
 UPGRADES = (
     initialize,
     planning_contracts,
     planning_workflows,
     finalize_planning_contracts,
+    generation_outcomes,
 )

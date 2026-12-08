@@ -16,32 +16,64 @@ def qualification_status(
     rows = repo.rows(
         "teacher_subject_qualifications", teacher_id=teacher_id, subject_id=subject_id
     )
-    row = rows[0] if rows else None
-    if (
-        row
-        and row["valid_from"] <= day
-        and (row["valid_to"] is None or day < row["valid_to"])
-    ):
+    row = next(
+        (
+            r
+            for r in rows
+            if r["valid_from"] <= day and (r["valid_to"] is None or day < r["valid_to"])
+        ),
+        None,
+    )
+    if row:
         return "qualified" if row["status"] == "qualified" else "not_qualified"
+    return "unknown"
+
+
+def qualification_interval_status(
+    repo: DomainRepository, teacher_id: UUID, subject_id: UUID, start: date, end: date
+) -> Literal["qualified", "not_qualified", "unknown"]:
+    rows = sorted(
+        repo.rows(
+            "teacher_subject_qualifications",
+            teacher_id=teacher_id,
+            subject_id=subject_id,
+        ),
+        key=lambda r: r["valid_from"],
+    )
+    cursor = start
+    for row in rows:
+        stop = row["valid_to"] or date.max
+        if stop <= cursor or row["valid_from"] >= end:
+            continue
+        if row["valid_from"] > cursor:
+            return "unknown"
+        if row["status"] != "qualified":
+            return "not_qualified"
+        cursor = min(stop, end)
+        if cursor == end:
+            return "qualified"
     return "unknown"
 
 
 def qualification_issues(
     repo: DomainRepository, lessons: list[dict[str, Any]]
 ) -> Iterator[TimetableIssue]:
-    qualifications = {
-        (r["teacher_id"], r["subject_id"]): r
-        for r in repo.rows("teacher_subject_qualifications")
-    }
+    qualifications: dict[tuple[UUID, UUID], list[dict[str, Any]]] = defaultdict(list)
+    for r in repo.rows("teacher_subject_qualifications"):
+        qualifications[(r["teacher_id"], r["subject_id"])].append(r)
     entries = {e["id"]: e for e in repo.rows("timetable_entries")}
     for row in lessons:
         day = row["starts_at"].date()
-        record = qualifications.get((row["teacher_id"], row["subject_id"]))
-        known = (
-            record is not None
-            and record["valid_from"] <= day
-            and (record["valid_to"] is None or day < record["valid_to"])
+        record = next(
+            (
+                r
+                for r in qualifications[(row["teacher_id"], row["subject_id"])]
+                if r["valid_from"] <= day
+                and (r["valid_to"] is None or day < r["valid_to"])
+            ),
+            None,
         )
+        known = record is not None
         if known and record is not None and record["status"] == "qualified":
             continue
         entry = entries[row["timetable_entry_id"]]

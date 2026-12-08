@@ -54,4 +54,41 @@ def parent_access(connection: Connection) -> None:
         )
 
 
-UPGRADES = (initialize, school_workflows, teacher_qualifications, parent_access)
+def qualification_intervals(connection: Connection) -> None:
+    from bod_core.schema import exclusion
+    from sqlalchemy import inspect, text
+
+    primary = inspect(connection).get_pk_constraint("teacher_subject_qualifications")
+    if set(primary["constrained_columns"]) != {
+        "teacher_id",
+        "subject_id",
+        "valid_from",
+    }:
+        if not primary["name"]:
+            raise RuntimeError("Primární klíč odbornosti nemá jméno.")
+        name = connection.dialect.identifier_preparer.quote(primary["name"])
+        connection.execute(
+            text(f"ALTER TABLE teacher_subject_qualifications DROP CONSTRAINT {name}")
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE teacher_subject_qualifications ADD PRIMARY KEY "
+                "(teacher_id, subject_id, valid_from)"
+            )
+        )
+    exclusion(
+        connection,
+        "teacher_subject_qualifications",
+        "ex_teacher_qualification",
+        "teacher_id WITH =, subject_id WITH =, "
+        "daterange(valid_from, valid_to, '[)') WITH &&",
+    )
+
+
+UPGRADES = (
+    initialize,
+    school_workflows,
+    teacher_qualifications,
+    parent_access,
+    qualification_intervals,
+)

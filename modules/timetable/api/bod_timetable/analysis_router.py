@@ -5,7 +5,14 @@ from uuid import UUID
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from fastapi import APIRouter, Query
 
-from .analysis import SchoolReadiness, TimetableAnalysis, analyze, readiness
+from .analysis import (
+    ReadinessResource,
+    ReadinessStatus,
+    SchoolReadiness,
+    TimetableAnalysis,
+    analyze,
+    readiness,
+)
 from .planning_router import router as base_router
 from .planning_router import service
 from .repository import PlanningSnapshot
@@ -63,12 +70,24 @@ def school_readiness(
     session: SessionDep,
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=100),
+    status: ReadinessStatus | None = None,
+    resource_type: ReadinessResource | None = None,
+    code: str | None = None,
+    cycle_week_id: UUID | None = None,
 ) -> object:
     current = service(session, readonly=True)
     return current.transaction(
         actor,
         "timetable.edit",
         lambda _fresh: readiness(
-            current, PlanningSnapshot(current.repo), version_id, offset, limit
+            current,
+            PlanningSnapshot(current.repo),
+            version_id,
+            offset,
+            limit,
+            status=status,
+            resource_type=resource_type,
+            code=code,
+            cycle_week_id=cycle_week_id,
         ),
     )

@@ -1,10 +1,12 @@
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
 from bod_core.access.repository import AccessError
+from bod_core.access.services import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import require
+from bod_core.domain.services import authorize, require
 from fastapi import APIRouter, Query
 from pydantic import Field
 
@@ -37,6 +39,111 @@ router = APIRouter(
 
 class SubstitutionPreviewRequest(DomainInput):
     changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
+
+
+class OwnTeachingLesson(DomainRead):
+    lesson_occurrence_id: UUID | None
+    timetable_entry_id: UUID
+    teacher_id: UUID
+    original_teacher_id: UUID
+    subject_id: UUID
+    group_id: UUID
+    room_id: UUID | None
+    starts_at: datetime
+    ends_at: datetime
+    change_type: str | None
+
+
+class OwnTeachingContext(DomainRead):
+    revision: str
+    lessons: list[OwnTeachingLesson]
+    total: int
+    offset: int
+    limit: int
+
+
+@router.get("/my-teaching-context", response_model=OwnTeachingContext)
+def own_teaching_context(
+    actor: CurrentContextDep,
+    session: SessionDep,
+    date_from: date,
+    date_to: date,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+) -> object:
+    current = service(session, readonly=True)
+
+    def read(fresh: AccessContext) -> OwnTeachingContext:
+        authorize(fresh.context_type == "teacher", "Kontext je určen učiteli.")
+        require(0 < (date_to - date_from).days <= 93, "Neplatné období výuky.")
+        snapshot = PlanningSnapshot(current.repo)
+        lessons = sorted(
+            [
+                OwnTeachingLesson.model_validate(row)
+                for row in resolved_lessons(
+                    snapshot,
+                    date_from=date_from,
+                    date_to=date_to,
+                    include_cancelled=True,
+                )
+                if fresh.user.id in {row["teacher_id"], row["original_teacher_id"]}
+            ],
+            key=lambda row: (row.starts_at, str(row.timetable_entry_id)),
+        )
+        return OwnTeachingContext(
+            revision=snapshot.revision(),
+            lessons=lessons[offset : offset + limit],
+            total=len(lessons),
+            offset=offset,
+            limit=limit,
+        )
+
+    return current.transaction(actor, "timetable.read", read)
+
+
+class ChangeRequestContext(DomainRead):
+    request: ChangeRequestRead
+    current_revision: str
+    stale: bool
+    allowed_decisions: list[Literal["apply", "reject", "withdraw"]]
+
+
+@router.get(
+    "/change-requests/{request_id}/context", response_model=ChangeRequestContext
+)
+def proposal_context(
+    request_id: UUID, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    current = service(session, readonly=True)
+
+    def read(fresh: AccessContext) -> ChangeRequestContext:
+        row = current.repo.one("timetable_change_requests", id=request_id)
+        own = row["created_by"] == fresh.user.id
+        reviewer = "timetable.substitute" in fresh.permissions
+        authorize(own or reviewer, "Návrh patří jinému uživateli.")
+        revision = PlanningSnapshot(current.repo).revision()
+        decisions: list[Literal["apply", "reject", "withdraw"]] = []
+        if row["status"] == "proposed":
+            if own:
+                decisions.append("withdraw")
+            if reviewer:
+                decisions.append("reject")
+                if row["revision"] == revision:
+                    decisions.append("apply")
+        return ChangeRequestContext(
+            request=ChangeRequestRead.model_validate(row),
+            current_revision=revision,
+            stale=row["revision"] != revision,
+            allowed_decisions=decisions,
+        )
+
+    return current.transaction(
+        actor,
+        "timetable.substitute"
+        if "timetable.substitute" in actor.permissions
+        else "timetable.read",
+        read,
+    )
 
 
 @router.post("/lesson-changes/preview", response_model=SubstitutionPreview)

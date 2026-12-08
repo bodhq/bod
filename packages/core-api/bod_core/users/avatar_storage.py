@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import tempfile
 from io import BytesIO
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -112,6 +113,23 @@ class LocalAvatarStorage:
                 self.delete(key)
             raise AvatarStorageUnavailable() from error
         return key
+
+    def store_generated(self, key: str, image: bytes) -> None:
+        target = self.path(key)
+        temporary: str | None = None
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with tempfile.NamedTemporaryFile(dir=self.directory, delete=False) as file:
+                temporary = file.name
+                file.write(image)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temporary, target)
+        except OSError as error:
+            raise AvatarStorageUnavailable() from error
+        finally:
+            if temporary is not None:
+                Path(temporary).unlink(missing_ok=True)
 
     def read(self, key: str) -> bytes:
         try:

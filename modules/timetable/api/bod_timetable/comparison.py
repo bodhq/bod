@@ -6,6 +6,8 @@ from bod_core.access.services import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainRead
 from fastapi.encoders import jsonable_encoder
+from sqlalchemy import Date, DateTime, Time, Uuid
+from sqlalchemy.types import TypeDecorator, TypeEngine
 
 from .analysis import analyze
 from .models import TimetableSnapshots
@@ -38,11 +40,19 @@ def frozen_snapshot(source: DomainRepository, data: dict[str, Any]) -> PlanningS
             for key, value in record.items():
                 if value is None or key not in table.c:
                     continue
-                kind = table.c[key].type.python_type
-                if kind is UUID and isinstance(value, str):
-                    record[key] = UUID(value)
-                elif kind in {datetime, date, time} and isinstance(value, str):
-                    record[key] = kind.fromisoformat(value)
+                column_type = table.c[key].type
+                while isinstance(column_type, TypeDecorator):
+                    column_type = cast(TypeEngine[Any], column_type.impl)
+                # JSON a ostatni hodnoty zustavaji beze zmeny; python_type neni povinne
+                if isinstance(value, str):
+                    if isinstance(column_type, Uuid):
+                        record[key] = UUID(value)
+                    elif isinstance(column_type, DateTime):
+                        record[key] = datetime.fromisoformat(value)
+                    elif isinstance(column_type, Date):
+                        record[key] = date.fromisoformat(value)
+                    elif isinstance(column_type, Time):
+                        record[key] = time.fromisoformat(value)
             converted.append(record)
         snapshot.data[name] = converted
     return snapshot
