@@ -27,6 +27,17 @@ def group_candidates(
     filters: GroupCandidateFilters,
 ) -> list[dict[str, Any]]:
     """Return the complete filtered selection before any preview pagination."""
+    if filters.gender is not None and not repo.rows(
+        "data_policies", dataset="users.gender"
+    ):
+        from bod_core.operations.service import reject
+
+        reject(
+            "data_policy_missing",
+            "Před použitím pohlaví doplň ověřené podmínky zpracování "
+            "ve školním nastavení.",
+            dataset="users.gender",
+        )
     day = filters.on_date
     year = repo.one("school_years", id=group["school_year_id"])
     require(year["starts_on"] <= day < year["ends_on"], "Datum je mimo školní rok.")
@@ -66,7 +77,19 @@ def group_candidates(
     ):
         if value is not None:
             query = query.where(column == value)
-    members = group_students(repo, group["id"], day)
+    if filters.class_ids:
+        query = query.where(enrollments.c.class_id.in_(filters.class_ids))
+    if filters.grade_level is not None:
+        query = query.where(classes.c.grade_level == filters.grade_level)
+    if filters.excluded_student_ids:
+        query = query.where(
+            enrollments.c.student_id.not_in(filters.excluded_student_ids)
+        )
+    members = (
+        group_students(repo, group["id"], day)
+        if repo.rows("teaching_groups", id=group["id"])
+        else set()
+    )
     tokens = normalized(filters.q).split()
     result = []
     for row in repo.db.execute(query).mappings():

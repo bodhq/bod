@@ -56,6 +56,50 @@ class OfficeParameters(DomainInput):
     max_distance: StrictInt = Field(default=200, ge=0, le=100000)
 
 
+class TeachingScopeParameters(DomainInput):
+    teaching_assignment_id: UUID | None = None
+    subject_id: UUID | None = None
+    group_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def single_target(self) -> "TeachingScopeParameters":
+        if (
+            sum(
+                value is not None
+                for value in (
+                    self.teaching_assignment_id,
+                    self.subject_id,
+                    self.group_id,
+                )
+            )
+            != 1
+        ):
+            raise ValueError("Zvol právě jedno zadání, předmět nebo skupinu.")
+        return self
+
+
+class TeachingTimeParameters(TeachingScopeParameters):
+    earliest_start: time | None = None
+    latest_end: time | None = None
+    preferred_days: list[StrictInt] = Field(default_factory=lambda: [1, 2, 3, 4, 5])
+
+    @model_validator(mode="after")
+    def valid_window(self) -> "TeachingTimeParameters":
+        if (
+            self.earliest_start
+            and self.latest_end
+            and self.earliest_start >= self.latest_end
+        ):
+            raise ValueError("Neplatné preferované časové okno.")
+        if not self.preferred_days or any(d < 1 or d > 7 for d in self.preferred_days):
+            raise ValueError("Neplatné preferované dny.")
+        return self
+
+
+class PreferredRoomParameters(TeachingScopeParameters):
+    room_id: UUID
+
+
 class EmptyParameters(DomainInput):
     pass
 
@@ -68,6 +112,8 @@ PARAMETERS: dict[str, type[DomainInput]] = {
     "prefer_near_office": OfficeParameters,
     "minimize_transfers": ScopeParameters,
     "prefer_home_room": EmptyParameters,
+    "teaching_time": TeachingTimeParameters,
+    "prefer_room": PreferredRoomParameters,
 }
 
 
@@ -84,6 +130,27 @@ def validate_preference(service: Any, data: dict[str, Any]) -> None:
     if values.get("office_room_id"):
         room = service.repo.one("rooms", id=values["office_room_id"])
         require(room["is_active"], "Kabinet musí být aktivní místnost.")
+    if values.get("room_id"):
+        room = service.repo.one("rooms", id=values["room_id"])
+        require(room["is_active"], "Preferovaná učebna musí být aktivní.")
+    version = service.repo.one("timetable_versions", id=data["timetable_version_id"])
+    plan = service.repo.one("teaching_plans", id=version["teaching_plan_id"])
+    for key, table in (
+        ("teaching_assignment_id", "teaching_assignments"),
+        ("group_id", "teaching_groups"),
+        ("subject_id", "subjects"),
+    ):
+        if values.get(key):
+            target = service.repo.one(table, id=values[key])
+            if key == "teaching_assignment_id":
+                require(
+                    target["teaching_plan_id"] == plan["id"], "Zadání má jiný plán."
+                )
+            if key == "group_id":
+                require(
+                    target["school_year_id"] == plan["school_year_id"],
+                    "Skupina má jiný školní rok.",
+                )
     data["parameters"] = parsed.model_dump(mode="json")
 
 
@@ -155,6 +222,8 @@ def assignment_structure_issues(
                         code="preferred_start",
                         severity="warning",
                         penalty=preferred - first["position"],
+                        preference_weight=1,
+                        violation_units=preferred - first["position"],
                         message="Výuka začíná dříve než v doporučené hodině.",
                         recommendation=(
                             f"Posuň začátek nejdříve na {preferred}. hodinu."
@@ -177,6 +246,7 @@ def preference_issues(
     }
     slots = repo.rows("time_slots", time_grid_id=version["time_grid_id"])
     rooms = {r["id"]: r for r in repo.rows("rooms")}
+    plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
     homes: dict[Any, set[Any]] = defaultdict(set)
     for home in repo.rows("group_home_rooms"):
         homes[home["group_id"]].add(home["room_id"])
@@ -194,6 +264,26 @@ def preference_issues(
                 repo.one("users", id=params["teacher_id"])
             if params.get("office_room_id"):
                 repo.one("rooms", id=params["office_room_id"])
+            for key, table in (
+                ("teaching_assignment_id", "teaching_assignments"),
+                ("group_id", "teaching_groups"),
+                ("subject_id", "subjects"),
+                ("room_id", "rooms"),
+            ):
+                if params.get(key):
+                    target = repo.one(table, id=params[key])
+                    if key == "teaching_assignment_id":
+                        require(
+                            target["teaching_plan_id"] == plan["id"],
+                            "Zadání má jiný plán.",
+                        )
+                    if key == "group_id":
+                        require(
+                            target["school_year_id"] == plan["school_year_id"],
+                            "Skupina má jiný školní rok.",
+                        )
+                    if key == "room_id":
+                        require(target["is_active"], "Preferovaná učebna není aktivní.")
         except (ValidationError, AccessError):
             issues.append(
                 TimetableIssue(
@@ -221,6 +311,8 @@ def preference_issues(
                     message=message,
                     preference_id=preference["id"],
                     penalty=units * preference["weight"],
+                    preference_weight=preference["weight"],
+                    violation_units=units,
                     entry_ids=sorted({r["timetable_entry_id"] for r in rows}, key=str),
                     teaching_assignment_ids=sorted(
                         {
@@ -236,7 +328,49 @@ def preference_issues(
             )
 
         code = preference["code"]
-        if code in {"minimize_gaps", "avoid_late_ends", "minimize_transfers"}:
+        if code in {"teaching_time", "prefer_room"}:
+            for row in lessons:
+                assignment_id = entries[row["timetable_entry_id"]][
+                    "teaching_assignment_id"
+                ]
+                if any(
+                    params.get(key) is not None and params[key] != value
+                    for key, value in (
+                        ("teaching_assignment_id", assignment_id),
+                        ("subject_id", row["subject_id"]),
+                        ("group_id", row["group_id"]),
+                    )
+                ):
+                    continue
+                if code == "prefer_room":
+                    if row["room_id"] != params["room_id"]:
+                        emit(
+                            "room_preference",
+                            "Výuka nevyužívá preferovanou učebnu.",
+                            [row],
+                            1,
+                            "Zvaž preferovanou učebnu, pokud splňuje tvrdá pravidla.",
+                            room_id=row["room_id"],
+                        )
+                elif (
+                    row["starts_at"].isoweekday() not in params["preferred_days"]
+                    or (
+                        params["earliest_start"]
+                        and row["starts_at"].time() < params["earliest_start"]
+                    )
+                    or (
+                        params["latest_end"]
+                        and row["ends_at"].time() > params["latest_end"]
+                    )
+                ):
+                    emit(
+                        "teaching_time_preference",
+                        "Výuka je mimo preferované časové okno.",
+                        [row],
+                        1,
+                        "Zvaž preferované dny a časové okno výuky.",
+                    )
+        elif code in {"minimize_gaps", "avoid_late_ends", "minimize_transfers"}:
             daily: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
             for row in lessons:
                 day = row["starts_at"].date()

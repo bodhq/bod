@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "communication",
+  "title": "Komunikace",
+  "requires": ["school"],
+  "routers": ["router"],
+  "tables": ["conversations", "conversation_members", "messages", "conversation_reads"],
+  "permissions": {
+    "communication.use": "Používat školní komunikaci",
+    "communication.manage": "Spravovat školní komunikaci"
+  },
+  "roles": {},
+  "api": {
+    "hooks": {
+      "media.authorize": "router.media_authorize"
+    }
+  },
+  "web": {
+    "enabled": false
+  }
+}

@@ -1,0 +1,345 @@
+from datetime import datetime, timedelta
+from typing import Any, Literal
+from uuid import UUID, uuid4
+
+from bod_core.access.services import AccessContext
+from bod_core.domain.schemas import DomainRead
+from bod_core.domain.services import authorize, require
+from bod_core.users.models import utcnow
+from fastapi.encoders import jsonable_encoder
+from pydantic import Field
+
+from .checks import (
+    TimetableIssue,
+    block_occurrence_issues,
+    lesson_issues,
+    summarize_issues,
+)
+from .models import LessonChanges, TimetableChangeRequests
+from .planning import command, fail
+from .planning_schemas import PlanningCommand
+from .preferences import consecutive_occurrence_issues
+from .repository import PlanningSnapshot, resolved_lessons
+from .resources import RESOURCES
+from .schemas import LessonChangesCreate, LessonChangesRead
+from .services import TimetableService
+
+
+class BatchLessonChanges(PlanningCommand):
+    changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
+
+
+class SubstitutionPreview(DomainRead):
+    revision: str
+    expires_at: datetime
+    can_apply: bool
+    before: list[dict[str, Any]]
+    after: list[dict[str, Any]]
+    issues: list[TimetableIssue]
+    affected_teacher_ids: list[UUID]
+    affected_student_ids: list[UUID]
+    unsupported_rules: list[str] = Field(
+        default_factory=lambda: [
+            "unrecorded_teacher_qualifications",
+            "unrecorded_transfer_routes",
+        ]
+    )
+
+
+class BatchLessonChangesResult(DomainRead):
+    command_id: UUID
+    revision: str
+    changes: list[LessonChangesRead]
+
+
+def substitution_state(
+    current: TimetableService,
+    snapshot: PlanningSnapshot,
+    changes: list[LessonChangesCreate],
+) -> tuple[PlanningSnapshot, SubstitutionPreview]:
+    require(
+        len({c.lesson_occurrence_id for c in changes}) == len(changes),
+        "Hodina je v dávce vícekrát.",
+    )
+    all_before = resolved_lessons(snapshot, include_cancelled=True)
+    selected_ids = {c.lesson_occurrence_id for c in changes}
+    require(
+        selected_ids <= {r["lesson_occurrence_id"] for r in all_before},
+        "Některá konkrétní hodina neexistuje v publikované výuce.",
+    )
+    before = [r for r in all_before if r["lesson_occurrence_id"] in selected_ids]
+    existing = {c["lesson_occurrence_id"]: c for c in snapshot.rows("lesson_changes")}
+    resource = next(r for r in RESOURCES if r.name == "lesson_changes")
+    validator = TimetableService(current.repo.db, resource)
+    validator.repo = snapshot
+    pending = []
+    for change in changes:
+        old = existing.get(change.lesson_occurrence_id)
+        data = change.model_dump()
+        validator.validate_change(data, old)
+        pending.append(
+            (
+                old
+                or {
+                    "id": uuid4(),
+                    "created_by": UUID(int=0),
+                    "updated_by": UUID(int=0),
+                    "created_at": utcnow(),
+                    "updated_at": utcnow(),
+                }
+            )
+            | data
+        )
+    proposed = snapshot.with_entries(snapshot.rows("timetable_entries"))
+    proposed.data = proposed.data | {
+        "lesson_changes": [
+            c
+            for c in snapshot.rows("lesson_changes")
+            if c["lesson_occurrence_id"] not in selected_ids
+        ]
+        + pending
+    }
+    all_after = resolved_lessons(proposed, include_cancelled=True)
+    after = [r for r in all_after if r["lesson_occurrence_id"] in selected_ids]
+    entry_ids = {r["timetable_entry_id"] for r in before}
+    issues = summarize_issues(
+        [
+            i
+            for i in [
+                *lesson_issues(
+                    proposed,
+                    [r for r in all_after if r["change_type"] != "cancelled"],
+                    include_warnings=True,
+                ),
+                *block_occurrence_issues(proposed, all_after),
+                *consecutive_occurrence_issues(
+                    proposed, [r for r in all_after if r["change_type"] != "cancelled"]
+                ),
+            ]
+            if entry_ids.intersection(i.entry_ids)
+        ]
+    )
+    return proposed, SubstitutionPreview(
+        revision=snapshot.revision(),
+        expires_at=utcnow() + timedelta(minutes=15),
+        can_apply=not any(i.severity == "error" for i in issues),
+        before=jsonable_encoder(before),
+        after=jsonable_encoder(after),
+        issues=issues,
+        affected_teacher_ids=sorted(
+            {r["teacher_id"] for r in [*before, *after]}, key=str
+        ),
+        affected_student_ids=sorted(
+            set().union(*(r["students"] for r in [*before, *after])), key=str
+        ),
+    )
+
+
+def persist_changes(
+    current: TimetableService,
+    fresh: AccessContext,
+    snapshot: PlanningSnapshot,
+    payload: BatchLessonChanges,
+) -> BatchLessonChangesResult:
+    _proposed, preview = substitution_state(current, snapshot, payload.changes)
+    if not preview.can_apply:
+        fail(
+            "substitution_invalid",
+            "Změna výuky porušuje pravidla.",
+            issues=[i.model_dump(mode="json") for i in preview.issues],
+        )
+    resource = next(r for r in RESOURCES if r.name == "lesson_changes")
+    changes_service = TimetableService(current.repo.db, resource)
+    result = []
+    written = []
+    for change in payload.changes:
+        old = current.repo.rows(
+            "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
+        )
+        entity = (
+            current.repo.entity(LessonChanges, {"id": old[0]["id"]})
+            if old
+            else LessonChanges(
+                **change.model_dump(),
+                created_by=fresh.user.id,
+                updated_by=fresh.user.id,
+            )
+        )
+        if old:
+            for k, v in change.model_dump().items():
+                setattr(entity, k, v)
+            entity.updated_by = fresh.user.id
+            entity.updated_at = utcnow()
+        current.repo.add(entity)
+        current.repo.flush()
+        changes_service.audit(
+            fresh, entity, "updated" if old else "created", old[0] if old else None
+        )
+        written.append((entity.model_dump(), old[0] if old else None))
+        result.append(LessonChangesRead.model_validate(entity))
+    for written_data, previous in written:
+        changes_service.after_write(written_data, previous, fresh)
+    return BatchLessonChangesResult(
+        command_id=payload.command_id,
+        revision=PlanningSnapshot(current.repo).revision(),
+        changes=result,
+    )
+
+
+def apply_changes(
+    current: TimetableService, actor: AccessContext, payload: BatchLessonChanges
+) -> dict[str, Any]:
+    return command(
+        current,
+        actor,
+        payload,
+        "lesson_changes_batch",
+        UUID(int=0),
+        lambda fresh, snapshot: persist_changes(current, fresh, snapshot, payload),
+        permission="timetable.substitute",
+    )
+
+
+class ChangeProposal(PlanningCommand):
+    reason: str = Field(min_length=1, max_length=10000)
+    changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
+
+
+class ChangeRequestRead(DomainRead):
+    id: UUID
+    created_by: UUID
+    reason: str
+    changes: list[LessonChangesCreate]
+    original_lessons: list[dict[str, Any]]
+    revision: str
+    status: Literal["proposed", "applied", "rejected", "withdrawn"]
+    decision_by: UUID | None
+    decision_note: str | None
+    created_at: datetime
+    decided_at: datetime | None
+
+
+def propose(
+    current: TimetableService, actor: AccessContext, payload: ChangeProposal
+) -> dict[str, Any]:
+    def action(fresh: AccessContext, snapshot: PlanningSnapshot) -> ChangeRequestRead:
+        authorize(fresh.context_type == "teacher", "Návrh změny podává učitel.")
+        ids = {c.lesson_occurrence_id for c in payload.changes}
+        lessons = [
+            r
+            for r in resolved_lessons(snapshot, include_cancelled=True)
+            if r["lesson_occurrence_id"] in ids
+        ]
+        require(len(lessons) == len(ids), "Výuka nebyla nalezena.")
+        authorize(
+            all(
+                r["teacher_id"] == fresh.user.id
+                or r["original_teacher_id"] == fresh.user.id
+                for r in lessons
+            ),
+            "Navrhnout lze změnu vlastní výuky.",
+        )
+        entity = TimetableChangeRequests(
+            created_by=fresh.user.id,
+            reason=payload.reason,
+            changes=[c.model_dump(mode="json") for c in payload.changes],
+            original_lessons=jsonable_encoder(lessons),
+            revision=snapshot.revision(),
+        )
+        current.repo.add(entity)
+        current.repo.flush()
+        current.access.repo.audit(
+            fresh,
+            "timetable.change_proposed",
+            "timetable_change_requests",
+            str(entity.id),
+            after={
+                "reason": payload.reason,
+                "lesson_occurrence_ids": sorted(map(str, ids)),
+            },
+            operation="created",
+        )
+        return ChangeRequestRead.model_validate(entity)
+
+    return command(
+        current,
+        actor,
+        payload,
+        "change_proposal",
+        UUID(int=0),
+        action,
+        permission="timetable.read",
+        authorize_command=lambda fresh: authorize(
+            fresh.context_type == "teacher", "Návrh změny podává učitel."
+        ),
+    )
+
+
+class ProposalDecision(PlanningCommand):
+    decision: Literal["apply", "reject", "withdraw"]
+    note: str | None = Field(default=None, max_length=10000)
+
+
+def decide_proposal(
+    current: TimetableService,
+    actor: AccessContext,
+    request_id: UUID,
+    payload: ProposalDecision,
+) -> dict[str, Any]:
+    def action(fresh: AccessContext, snapshot: PlanningSnapshot) -> ChangeRequestRead:
+        entity = current.repo.entity(TimetableChangeRequests, {"id": request_id})
+        require(entity.status == "proposed", "O návrhu již bylo rozhodnuto.")
+        if payload.decision == "withdraw":
+            authorize(entity.created_by == fresh.user.id, "Stáhnout lze vlastní návrh.")
+            entity.status = "withdrawn"
+        else:
+            current.access.require(fresh, "timetable.substitute")
+            if payload.decision == "apply":
+                if entity.revision != snapshot.revision():
+                    fail(
+                        "stale_revision",
+                        "Podklady návrhu se změnily. "
+                        "Založ aktuální návrh nebo změnu zadej přímo.",
+                        expected_revision=entity.revision,
+                        current_revision=snapshot.revision(),
+                    )
+                persist_changes(
+                    current,
+                    fresh,
+                    snapshot,
+                    BatchLessonChanges(
+                        command_id=payload.command_id,
+                        expected_revision=payload.expected_revision,
+                        changes=[
+                            LessonChangesCreate.model_validate(c)
+                            for c in entity.changes
+                        ],
+                    ),
+                )
+            entity.status = "applied" if payload.decision == "apply" else "rejected"
+        entity.decision_by = fresh.user.id
+        entity.decision_note = payload.note
+        entity.decided_at = utcnow()
+        current.repo.add(entity)
+        current.repo.flush()
+        current.access.repo.audit(
+            fresh,
+            "timetable.change_decided",
+            "timetable_change_requests",
+            str(request_id),
+            after={"status": entity.status, "note": entity.decision_note},
+            operation="updated",
+        )
+        return ChangeRequestRead.model_validate(entity)
+
+    return command(
+        current,
+        actor,
+        payload,
+        "change_decision",
+        request_id,
+        action,
+        permission="timetable.read"
+        if payload.decision == "withdraw"
+        else "timetable.substitute",
+    )

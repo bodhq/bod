@@ -262,18 +262,24 @@ class AccessRepository:
         after: dict[str, Any] | None = None,
         operation: str = "updated",
     ) -> None:
-        self.db.add(
-            AuditEvent(
-                actor_user_id=actor.user.id if actor else None,
-                actor_role_code=actor.active_role_code if actor else None,
-                operation=operation,
-                event_code=event,
-                entity_type=entity_type,
-                entity_id=entity_id,
-                before_data=before,
-                after_data=after,
-            )
+        from fastapi.encoders import jsonable_encoder
+
+        before = jsonable_encoder(before)
+        after = jsonable_encoder(after)
+        record = AuditEvent(
+            actor_user_id=actor.user.id if actor else None,
+            actor_role_code=actor.active_role_code if actor else None,
+            operation=operation,
+            event_code=event,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            before_data=before,
+            after_data=after,
         )
+        self.db.add(record)
+        from bod_core.modules import run_hooks
+
+        run_hooks("audit.recorded", self.db, record)
 
     def add(self, entity: SQLModel) -> None:
         self.db.add(entity)

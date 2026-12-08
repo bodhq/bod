@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "assignments",
+  "title": "Úkoly",
+  "requires": ["school"],
+  "routers": ["router"],
+  "tables": ["school_assignments", "assignment_submissions", "submission_revisions"],
+  "permissions": {
+    "assignments.read": "Číst vlastní úkoly",
+    "assignments.write": "Zadávat úkoly vlastní výuce",
+    "assignments.submit": "Odevzdávat vlastní úkoly",
+    "assignments.manage": "Spravovat úkoly školy"
+  },
+  "roles": {},
+  "api": {
+    "hooks": {
+      "media.authorize": "router.media_authorize"
+    }
+  },
+  "web": {
+    "enabled": false
+  }
+}

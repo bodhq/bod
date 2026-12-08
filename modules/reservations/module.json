@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "reservations",
+  "title": "Rezervace",
+  "requires": ["school", "rooms"],
+  "routers": ["router"],
+  "tables": ["reservable_resources", "resource_reservations"],
+  "permissions": {
+    "reservations.use": "Rezervovat školní zdroje",
+    "reservations.manage": "Spravovat rezervace a zdroje"
+  },
+  "roles": {},
+  "api": {
+    "hooks": {
+      "media.authorize": "router.media_authorize",
+      "timetable.additional_issues": "router.timetable_additional_issues"
+    }
+  },
+  "web": {
+    "enabled": false
+  }
+}

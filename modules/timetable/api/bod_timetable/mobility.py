@@ -1,0 +1,149 @@
+from collections import defaultdict
+from collections.abc import Iterator
+from datetime import date
+from typing import Any, Literal
+from uuid import UUID
+
+from bod_core.domain.repository import DomainRepository
+from bod_core.domain.services import instant
+
+from .checks import TimetableIssue
+
+
+def qualification_status(
+    repo: DomainRepository, teacher_id: UUID, subject_id: UUID, day: date
+) -> Literal["qualified", "not_qualified", "unknown"]:
+    rows = repo.rows(
+        "teacher_subject_qualifications", teacher_id=teacher_id, subject_id=subject_id
+    )
+    row = rows[0] if rows else None
+    if (
+        row
+        and row["valid_from"] <= day
+        and (row["valid_to"] is None or day < row["valid_to"])
+    ):
+        return "qualified" if row["status"] == "qualified" else "not_qualified"
+    return "unknown"
+
+
+def qualification_issues(
+    repo: DomainRepository, lessons: list[dict[str, Any]]
+) -> Iterator[TimetableIssue]:
+    qualifications = {
+        (r["teacher_id"], r["subject_id"]): r
+        for r in repo.rows("teacher_subject_qualifications")
+    }
+    entries = {e["id"]: e for e in repo.rows("timetable_entries")}
+    for row in lessons:
+        day = row["starts_at"].date()
+        record = qualifications.get((row["teacher_id"], row["subject_id"]))
+        known = (
+            record is not None
+            and record["valid_from"] <= day
+            and (record["valid_to"] is None or day < record["valid_to"])
+        )
+        if known and record is not None and record["status"] == "qualified":
+            continue
+        entry = entries[row["timetable_entry_id"]]
+        yield TimetableIssue(
+            code="teacher_not_qualified" if known else "teacher_qualification_unknown",
+            severity="warning",
+            message="Podle uložených podkladů nemá učitel odbornost pro předmět."
+            if known
+            else "Pro předmět a datum výuky není doložena odbornost učitele.",
+            teacher_id=row["teacher_id"],
+            entry_ids=[entry["id"]],
+            teaching_assignment_ids=[entry["teaching_assignment_id"]],
+            cycle_week_id=entry["cycle_week_id"],
+            first_date=day,
+        )
+
+
+def transfer_issues(
+    repo: DomainRepository,
+    lessons: list[dict[str, Any]],
+    *,
+    include_warnings: bool,
+) -> Iterator[TimetableIssue]:
+    times = {
+        (r["from_room_id"], r["to_room_id"]): r["seconds"]
+        for r in repo.rows("room_transfer_times")
+    }
+    entries = {e["id"]: e for e in repo.rows("timetable_entries")}
+    people: dict[tuple[str, UUID, date], list[dict[str, Any]]] = defaultdict(list)
+    for row in lessons:
+        day = row["starts_at"].date()
+        people[("teacher", row["teacher_id"], day)].append(row)
+        for student_id in row["students"]:
+            people[("student", student_id, day)].append(row)
+    pairs: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for (kind, person_id, _day), rows in people.items():
+        ordered = sorted(
+            rows, key=lambda r: (instant(r["starts_at"]), str(r["timetable_entry_id"]))
+        )
+        previous = ordered[0]
+        for row in ordered[1:]:
+            if instant(previous["ends_at"]) > instant(row["starts_at"]):
+                if instant(row["ends_at"]) > instant(previous["ends_at"]):
+                    previous = row
+                continue
+            origin, destination = previous["room_id"], row["room_id"]
+            if origin is not None and destination is not None and origin != destination:
+                seconds = times.get((origin, destination))
+                available = max(
+                    0,
+                    int(
+                        (
+                            instant(row["starts_at"]) - instant(previous["ends_at"])
+                        ).total_seconds()
+                    ),
+                )
+                if (seconds is None and include_warnings) or (
+                    seconds is not None and seconds > available
+                ):
+                    key = (
+                        previous["timetable_entry_id"],
+                        row["timetable_entry_id"],
+                        previous["starts_at"],
+                        row["starts_at"],
+                    )
+                    pair = pairs.setdefault(
+                        key,
+                        {
+                            "before": previous,
+                            "after": row,
+                            "teacher_ids": set(),
+                            "student_ids": set(),
+                            "seconds": seconds,
+                            "available": available,
+                        },
+                    )
+                    pair[kind + "_ids"].add(person_id)
+            previous = row
+    for pair in pairs.values():
+        before, after = pair["before"], pair["after"]
+        ids = sorted(
+            {before["timetable_entry_id"], after["timetable_entry_id"]}, key=str
+        )
+        yield TimetableIssue(
+            code="transfer_time_unknown"
+            if pair["seconds"] is None
+            else "transfer_time_insufficient",
+            severity="warning" if pair["seconds"] is None else "error",
+            message="Pro přesun mezi místnostmi není uložena ověřená doba."
+            if pair["seconds"] is None
+            else "Mezi hodinami není dost času na přesun.",
+            entry_ids=ids,
+            teaching_assignment_ids=sorted(
+                {entries[i]["teaching_assignment_id"] for i in ids}, key=str
+            ),
+            cycle_week_id=entries[after["timetable_entry_id"]]["cycle_week_id"],
+            first_date=after["starts_at"].date(),
+            teacher_id=next(iter(pair["teacher_ids"]), None),
+            student_ids=sorted(pair["student_ids"], key=str),
+            shared_student_count=len(pair["student_ids"]),
+            from_room_id=before["room_id"],
+            to_room_id=after["room_id"],
+            required_transfer_seconds=pair["seconds"],
+            available_transfer_seconds=pair["available"],
+        )

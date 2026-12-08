@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "calendar",
+  "title": "Školní kalendář",
+  "requires": ["school"],
+  "routers": ["router"],
+  "tables": ["school_events"],
+  "permissions": {
+    "calendar.read": "Číst školní kalendář",
+    "calendar.write": "Pořádat školní události",
+    "calendar.manage": "Spravovat školní kalendář"
+  },
+  "roles": {},
+  "api": {
+    "hooks": {
+      "media.authorize": "router.media_authorize"
+    }
+  },
+  "web": {
+    "enabled": false
+  }
+}

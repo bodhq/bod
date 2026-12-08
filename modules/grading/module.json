@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "grading",
+  "title": "Hodnocení",
+  "requires": ["school"],
+  "routers": ["router"],
+  "tables": ["student_grades", "grade_revisions"],
+  "permissions": {
+    "grading.read": "Číst vlastní hodnocení",
+    "grading.write": "Zapisovat hodnocení vlastní výuky",
+    "grading.manage": "Spravovat hodnocení školy"
+  },
+  "roles": {},
+  "api": {
+    "hooks": {
+      "media.authorize": "router.media_authorize"
+    }
+  },
+  "web": {
+    "enabled": false
+  }
+}

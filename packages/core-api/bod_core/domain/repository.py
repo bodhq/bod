@@ -33,19 +33,19 @@ class DomainRepository:
                     {"key": f"bod:{self.lock_namespace}:" + key},
                 )
 
-    def rows(self, name: str, **filters: Any) -> list[dict[str, Any]]:
-        if not table_available(name):
+    def rows(self, table_name: str, **filters: Any) -> list[dict[str, Any]]:
+        if not table_available(table_name):
             return []
-        table = self.table(name)
+        table = self.table(table_name)
         query = select(table)
         for key, value in filters.items():
             query = query.where(table.c[key] == value)
         return [dict(row) for row in self.db.execute(query).mappings()]
 
-    def one(self, name: str, **identity: Any) -> dict[str, Any]:
-        rows = self.rows(name, **identity)
+    def one(self, table_name: str, **identity: Any) -> dict[str, Any]:
+        rows = self.rows(table_name, **identity)
         if not rows:
-            raise AccessError("not_found", f"Záznam {name} nebyl nalezen.")
+            raise AccessError("not_found", f"Záznam {table_name} nebyl nalezen.")
         return rows[0]
 
     def entity(self, model: type[M], key: dict[str, Any]) -> M:

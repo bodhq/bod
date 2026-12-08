@@ -25,8 +25,17 @@ from server.database import init_db
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    from bod_core.auth.delivery import start, stop
+    from bod_core.modules import run_hooks
+
     init_db()
-    yield
+    start(engine)
+    run_hooks("system.startup", engine)
+    try:
+        yield
+    finally:
+        run_hooks("system.shutdown", engine)
+        stop()
 
 
 app = FastAPI(

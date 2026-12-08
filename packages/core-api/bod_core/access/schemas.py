@@ -150,6 +150,7 @@ class UserRead(BaseModel):
     display_name: str | None
     gender: Literal["female", "male", "other"] | None = None
     email: str | None
+    email_verified_at: datetime | None = None
     phone: str | None
     avatar_url: str | None = None
     created_at: datetime
@@ -163,6 +164,7 @@ class UserDirectoryRead(BaseModel):
 
 
 class MeRead(UserRead):
+    mfa_setup_required: bool = False
     active_role: str | None = None
     active_context: str | None = None
     permissions: list[str] = Field(default_factory=list)

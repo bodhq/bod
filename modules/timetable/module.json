@@ -3,7 +3,17 @@
   "id": "timetable",
   "title": "Rozvrh",
   "requires": ["school", "rooms"],
-  "routers": ["management", "actions", "router"],
+  "routers": [
+    "management",
+    "planning_router",
+    "actions",
+    "router",
+    "analysis_router",
+    "operations_router",
+    "comparison_router",
+    "generation_router",
+    "substitution_router"
+  ],
   "tables": [
     "teaching_plans",
     "teaching_assignments",
@@ -21,7 +31,13 @@
     "timetable_entries",
     "timetable_preferences",
     "lesson_occurrences",
-    "lesson_changes"
+    "lesson_changes",
+    "timetable_commands",
+    "timetable_operations",
+    "timetable_origins",
+    "timetable_snapshots",
+    "timetable_runs",
+    "timetable_change_requests"
   ],
   "permissions": {
     "timetable.read": "Zobrazovat rozvrh",
@@ -47,7 +63,17 @@
     "hooks": {
       "school.roster_changed": "invariants.roster_changed",
       "rooms.changed": "invariants.rooms_changed",
-      "school.before_write": "invariants.school_before_write"
+      "school.before_write": "invariants.school_before_write",
+      "system.startup": "generation.start_worker",
+      "system.shutdown": "generation.stop_worker",
+      "audit.recorded": "notifications.audit_recorded",
+      "notification.authorize": "notifications.notification_authorize",
+      "school.teaches_group": "invariants.teaches_group",
+      "reservations.room_occupancy": "invariants.room_occupancy",
+      "school.rollover_inputs": "rollover.inputs",
+      "school.rollover_summary": "rollover.summary",
+      "school.rollover_apply": "rollover.apply",
+      "operations.acknowledge": "invariants.acknowledge_command"
     }
   }
 }

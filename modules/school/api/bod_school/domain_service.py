@@ -140,6 +140,47 @@ class SchoolDomainService(DomainService):
         old: dict[str, Any] | None,
         actor: AccessContext,
     ) -> None:
+        if self.resource.name == "parent_students":
+            from bod_core.domain.workflows import audit
+            from bod_core.users.models import utcnow
+
+            from .models import ParentAccessGrants
+
+            link = data or old
+            if link:
+                rows = self.repo.rows(
+                    "parent_access_grants",
+                    parent_id=link["parent_id"],
+                    student_id=link["student_id"],
+                )
+                if data is not None and not rows:
+                    grant = ParentAccessGrants(
+                        parent_id=data["parent_id"],
+                        student_id=data["student_id"],
+                        relationship="unspecified",
+                        access_from=date.min,
+                        can_read=True,
+                        can_request_excuse=True,
+                        source="legacy_parent_students",
+                        legacy=True,
+                        created_by=actor.user.id,
+                    )
+                    self.repo.add(grant)
+                    self.repo.flush()
+                    audit(self, actor, "school.parent_access_granted", grant)
+                elif data is None:
+                    for row in rows:
+                        if row["revoked_at"] is None:
+                            grant = self.repo.entity(
+                                ParentAccessGrants, {"id": row["id"]}
+                            )
+                            grant.revoked_at, grant.revoked_by = utcnow(), actor.user.id
+                            grant.revocation_reason = "parent_link_removed"
+                            self.repo.add(grant)
+                            audit(
+                                self, actor, "school.parent_access_revoked", grant, row
+                            )
+                    self.repo.flush()
         if self.resource.name not in {"subjects", "parent_students", "study_fields"}:
             self.validate_school()
         if self.resource.name in {

@@ -51,6 +51,11 @@ class TeachingPlans(SQLModel, table=True):
     school_year_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     name: str = Field(sa_column=Column(String(150), nullable=False))
     cycle_anchor_monday: date = Field(sa_column=Column(Date, nullable=False))
+    timezone: str = Field(
+        default="Europe/Prague",
+        max_length=100,
+        sa_column_kwargs={"server_default": "Europe/Prague"},
+    )
     created_by: UUID = Field(sa_column=Column(Uuid, nullable=False))
     created_at: datetime = Field(
         default_factory=utcnow,
@@ -204,7 +209,7 @@ class TeachingAssignmentWeeks(SQLModel, table=True):
         ForeignKeyConstraint(["cycle_week_id"], ["teaching_cycle_weeks.id"]),
         PrimaryKeyConstraint("teaching_assignment_id", "cycle_week_id"),
         Index("ix_teaching_assignment_weeks_cycle_week_id", "cycle_week_id"),
-        CheckConstraint("periods > 0", name="assignment_weeks_periods_positive"),
+        CheckConstraint("periods >= 0", name="assignment_weeks_periods_nonnegative"),
     )
     teaching_assignment_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     cycle_week_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
@@ -456,7 +461,7 @@ class TimetablePreferences(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "timetable_preferences"
     __table_args__ = (
         ForeignKeyConstraint(["timetable_version_id"], ["timetable_versions.id"]),
-        UniqueConstraint("timetable_version_id", "code"),
+        Index("ix_timetable_preferences_version_code", "timetable_version_id", "code"),
         CheckConstraint("weight >= 0", name="timetable_preferences_weight_nonnegative"),
     )
     id: UUID = Field(
@@ -473,6 +478,20 @@ class TimetablePreferences(SQLModel, table=True):
     weight: int = Field(sa_column=Column(Integer, nullable=False))
     parameters: dict[str, Any] | None = Field(
         default=None, sa_column=Column(JSONB, nullable=True)
+    )
+
+
+class TimetableCommands(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_commands"
+    __table_args__ = (ForeignKeyConstraint(["actor_id"], ["users.id"]),)
+    actor_id: UUID = Field(sa_column=Column(Uuid, primary_key=True))
+    command_id: UUID = Field(sa_column=Column(Uuid, primary_key=True))
+    operation: str = Field(sa_column=Column(String(100), nullable=False))
+    request_hash: str = Field(sa_column=Column(String(64), nullable=False))
+    response: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )
 
 
@@ -573,4 +592,130 @@ class LessonChanges(SQLModel, table=True):
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=text("now()")
         ),
+    )
+
+
+class TimetableOperations(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_operations"
+    __table_args__ = (
+        ForeignKeyConstraint(["actor_id"], ["users.id"]),
+        ForeignKeyConstraint(["timetable_version_id"], ["timetable_versions.id"]),
+        CheckConstraint("status IN ('preview', 'applied', 'undone')"),
+        Index("ix_timetable_operations_version", "timetable_version_id", "created_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    actor_id: UUID
+    timetable_version_id: UUID
+    revision: str = Field(max_length=64)
+    replacements: list[dict[str, Any]] = Field(sa_column=Column(JSONB, nullable=False))
+    before: list[dict[str, Any]] = Field(sa_column=Column(JSONB, nullable=False))
+    after: list[dict[str, Any]] = Field(sa_column=Column(JSONB, nullable=False))
+    status: str = "preview"
+    created_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+        default_factory=utcnow,
+    )
+    expires_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    applied_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    undone_by: UUID | None = None
+
+
+class TimetableOrigins(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_origins"
+    __table_args__ = (
+        UniqueConstraint("entity_type", "copy_id"),
+        Index("ix_timetable_origins_version", "timetable_version_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    timetable_version_id: UUID
+    entity_type: str = Field(max_length=100)
+    copy_id: UUID
+    source_id: UUID
+    root_id: UUID
+
+
+class TimetableSnapshots(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_snapshots"
+    __table_args__ = (
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        Index("ix_timetable_snapshots_version", "timetable_version_id", "created_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    timetable_version_id: UUID
+    revision: str = Field(max_length=64)
+    data: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    created_by: UUID
+    created_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+        default_factory=utcnow,
+    )
+
+
+class TimetableRuns(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_runs"
+    __table_args__ = (
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        ForeignKeyConstraint(["timetable_version_id"], ["timetable_versions.id"]),
+        Index("ix_timetable_runs_status", "status", "created_at"),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'infeasible', "
+            "'timed_out', 'cancelled', 'failed', 'interrupted')"
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    timetable_version_id: UUID
+    created_by: UUID
+    revision: str = Field(max_length=64)
+    request: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    inputs: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    result: dict[str, Any] | None = Field(default=None, sa_column=Column(JSONB))
+    status: str = "queued"
+    cancel_requested: bool = False
+    evaluated_nodes: int = 0
+    attempt: int = 0
+    worker_id: UUID | None = None
+    created_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+        default_factory=utcnow,
+    )
+    started_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    heartbeat_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    finished_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    error_reason: str | None = Field(default=None, max_length=100)
+
+
+class TimetableChangeRequests(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_change_requests"
+    __table_args__ = (
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        CheckConstraint("status IN ('proposed', 'applied', 'rejected', 'withdrawn')"),
+        Index("ix_timetable_change_requests_status", "status", "created_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    created_by: UUID
+    reason: str
+    changes: list[dict[str, Any]] = Field(sa_column=Column(JSONB, nullable=False))
+    original_lessons: list[dict[str, Any]] = Field(
+        sa_column=Column(JSONB, nullable=False)
+    )
+    revision: str = Field(max_length=64)
+    status: str = "proposed"
+    decision_by: UUID | None = None
+    decision_note: str | None = None
+    created_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+        default_factory=utcnow,
+    )
+    decided_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )

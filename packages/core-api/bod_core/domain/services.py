@@ -132,6 +132,21 @@ class DomainService:
             self.resource.create_schema.model_validate(
                 {key: value for key, value in data.items() if key in writable}
             )
+            if (
+                payload.model_dump(exclude_unset=True).get("expected_updated_at")
+                is not None
+                and old.get("updated_at") is not None
+                and instant(data["expected_updated_at"]) != instant(old["updated_at"])
+            ):
+                from bod_core.operations.service import reject
+
+                reject(
+                    "stale_record",
+                    "Záznam se mezitím změnil.",
+                    expected_updated_at=data["expected_updated_at"].isoformat(),
+                    current_updated_at=old["updated_at"].isoformat(),
+                    record_key={k: str(v) for k, v in key.items()},
+                )
             self.validate(data, old, fresh)
             # Validation may normalize dependent values (e.g. interval ends).
             for field in self.resource.create_schema.model_fields:
@@ -204,7 +219,6 @@ class DomainService:
         for field in (
             "capacity",
             "position",
-            "periods",
             "duration_weeks",
             "relative_cost",
         ):

@@ -59,6 +59,8 @@ class AuthService:
         password: str,
         client_ip: str,
         user_agent: str | None,
+        otp: str | None = None,
+        recovery_code: str | None = None,
     ) -> LoginResult | None:
         normalized_username = canonical_username(username)
         self.login_limiter.assert_allowed(normalized_username, client_ip)
@@ -74,6 +76,13 @@ class AuthService:
                 normalized_username,
                 client_ip,
             ):
+                raise LoginRateLimitExceeded
+            return None
+
+        from .mfa import verify_factor
+
+        if not verify_factor(self.users.db, user.id, otp, recovery_code):
+            if self.login_limiter.record_failed_attempt(normalized_username, client_ip):
                 raise LoginRateLimitExceeded
             return None
 

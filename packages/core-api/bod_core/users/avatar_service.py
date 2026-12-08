@@ -6,6 +6,7 @@ from bod_core.access.schemas import UserRead
 from bod_core.access.services import AccessContext, AccessService
 from bod_core.exceptions import NotFoundException
 from bod_core.users.avatar_storage import normalize_avatar
+from bod_core.users.generated_avatar import generated_key, generated_url, render_avatar
 from bod_core.users.models import utcnow
 
 
@@ -38,7 +39,9 @@ class AvatarService:
         if filename is not None and filename != key:
             raise NotFoundException("Profilová fotka již není aktuální.")
         return AvatarImage(
-            data=self.storage.read(key),
+            data=render_avatar(user_id)
+            if key == generated_key(user_id)
+            else self.storage.read(key),
             media_type="image/webp" if key.endswith(".webp") else "image/png",
         )
 
@@ -78,9 +81,9 @@ class AvatarService:
         user = self.access.repo.user(user_id, lock=True)
         old_url = user.avatar_url
         old_key = self.storage.key_from_url(user_id, old_url) if old_url else None
-        if old_key is None:
+        if old_url == generated_url(user_id):
             return
-        user.avatar_url = None
+        user.avatar_url = generated_url(user_id)
         user.updated_at = utcnow()
         self.access.repo.audit(
             actor,
@@ -88,7 +91,7 @@ class AvatarService:
             "users",
             str(user_id),
             before={"avatar_url": old_url},
-            after={"avatar_url": None},
+            after={"avatar_url": user.avatar_url},
         )
         self.access.repo.commit()
         self.storage.delete(old_key)
@@ -109,7 +112,7 @@ class AvatarService:
         """Převede původní PNG; soubory se mažou až po potvrzení nové URL."""
         converted = 0
         for user_id, url in self.access.repo.avatar_references():
-            if not url.endswith(".png"):
+            if not url.endswith(".png") or url == generated_url(user_id):
                 continue
             self.access.repo.lock_management()
             user = self.access.repo.user(user_id, lock=True)

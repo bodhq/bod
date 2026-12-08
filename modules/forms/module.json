@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "forms",
+  "title": "Formuláře",
+  "requires": ["school"],
+  "routers": ["router"],
+  "tables": ["school_forms", "form_versions", "form_responses"],
+  "permissions": {
+    "forms.read": "Číst vlastní formuláře",
+    "forms.respond": "Odpovídat na vlastní formuláře",
+    "forms.write": "Vytvářet školní formuláře",
+    "forms.manage": "Spravovat školní formuláře"
+  },
+  "roles": {},
+  "api": {
+    "hooks": {
+      "media.authorize": "router.media_authorize"
+    }
+  },
+  "web": {
+    "enabled": false
+  }
+}

@@ -1,4 +1,7 @@
+from datetime import date
 from typing import Any
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from bod_core.access.services import AccessContext
 from bod_core.domain.services import (
@@ -10,7 +13,7 @@ from bod_core.domain.services import (
 )
 from bod_core.users.models import utcnow
 from bod_school.repository import group_students
-from bod_timetable.repository import SCHOOL_ZONE, resolved_lessons
+from bod_timetable.repository import resolved_lessons
 from pydantic import BaseModel
 
 from .models import (
@@ -42,15 +45,91 @@ class ClassbookDomainService(DomainService):
             request = self.repo.one("absence_excuse_requests", id=data["request_id"])
             self.repo.lock_records("student:" + str(request["student_id"]))
 
-    def owns_student(self, actor: AccessContext, student_id: Any) -> bool:
-        return (actor.context_type == "student" and actor.user.id == student_id) or (
-            actor.context_type == "parent"
-            and bool(
-                self.repo.rows(
-                    "parent_students", parent_id=actor.user.id, student_id=student_id
-                )
-            )
+    def owns_student(
+        self,
+        actor: AccessContext,
+        student_id: Any,
+        *,
+        day: date | None = None,
+        school_year_id: Any = None,
+        purpose: str = "read",
+    ) -> bool:
+        if actor.context_type == "student":
+            return actor.user.id == student_id  # type: ignore[no-any-return]
+        if actor.context_type != "parent":
+            return False
+        from bod_school.parent_access import ParentAccessSnapshot
+
+        return student_id in ParentAccessSnapshot(self.repo, actor.user.id).students(
+            day=day,
+            school_year_id=school_year_id,
+            purpose="request_excuse" if purpose == "request_excuse" else "read",
         )
+
+    def owns_student_lesson(
+        self,
+        actor: AccessContext,
+        student_id: Any,
+        lesson: dict[str, Any],
+        purpose: str = "read",
+    ) -> bool:
+        return self.owns_student(
+            actor,
+            student_id,
+            day=instant(lesson["starts_at"])
+            .astimezone(ZoneInfo(lesson["timezone"]))
+            .date(),
+            school_year_id=self.repo.one("teaching_groups", id=lesson["group_id"])[
+                "school_year_id"
+            ],
+            purpose=purpose,
+        )
+
+    def owns_request(
+        self, actor: AccessContext, request: dict[str, Any], purpose: str = "read"
+    ) -> bool:
+        if not self.owns_student(actor, request["student_id"], purpose=purpose):
+            return False
+        from datetime import timedelta
+
+        from bod_core.operations.configuration import school_zone
+        from bod_school.parent_access import ParentAccessSnapshot
+
+        if actor.context_type == "parent" and request.get("announced_from"):
+            access = ParentAccessSnapshot(self.repo, actor.user.id)
+            first = (
+                instant(request["announced_from"])
+                .astimezone(school_zone(self.repo))
+                .date()
+            )
+            last = (
+                (instant(request["announced_to"]) - timedelta(microseconds=1))
+                .astimezone(school_zone(self.repo))
+                .date()
+            )
+            years = self.repo.rows("school_years")
+            for n in range((last - first).days + 1):
+                day = first + timedelta(days=n)
+                year = next(
+                    (y["id"] for y in years if y["starts_on"] <= day < y["ends_on"]),
+                    None,
+                )
+                if request["student_id"] not in access.students(
+                    day=day,
+                    school_year_id=year,
+                    purpose="request_excuse" if purpose == "request_excuse" else "read",
+                ):
+                    return False
+        for item in self.repo.rows("absence_excuse_items", request_id=request["id"]):
+            record = self.repo.one(
+                "attendance_records", id=item["attendance_record_id"]
+            )
+            lesson = self.repo.one("classbook_entries", id=record["classbook_entry_id"])
+            if not self.owns_student_lesson(
+                actor, request["student_id"], lesson, purpose
+            ):
+                return False
+        return True
 
     def owns_lesson(self, actor: AccessContext, lesson: dict[str, Any]) -> None:
         authorize(
@@ -76,6 +155,23 @@ class ClassbookDomainService(DomainService):
         super().validate(data, old, actor)
         name = self.resource.name
         if name == "classbook_entries":
+            if old is None:
+                from bod_core.operations.configuration import configuration
+
+                data["timezone"] = configuration(self.repo)["timezone"]
+                if data.get("lesson_occurrence_id"):
+                    occurrence = self.repo.one(
+                        "lesson_occurrences", id=data["lesson_occurrence_id"]
+                    )
+                    entry = self.repo.one(
+                        "timetable_entries", id=occurrence["timetable_entry_id"]
+                    )
+                    version = self.repo.one(
+                        "timetable_versions", id=entry["timetable_version_id"]
+                    )
+                    data["timezone"] = self.repo.one(
+                        "teaching_plans", id=version["teaching_plan_id"]
+                    )["timezone"]
             self.owns_lesson(actor, data)
             if old:
                 require(
@@ -121,13 +217,16 @@ class ClassbookDomainService(DomainService):
                 self.user_role(data["actual_teacher_id"], "teacher")
             group = self.repo.one("teaching_groups", id=data["group_id"])
             year = self.repo.one("school_years", id=group["school_year_id"])
-            day = instant(data["starts_at"]).astimezone(SCHOOL_ZONE).date()
+            day = (
+                instant(data["starts_at"]).astimezone(ZoneInfo(data["timezone"])).date()
+            )
             require(
                 year["starts_on"] <= day < year["ends_on"],
                 "Výuka je mimo školní rok skupiny.",
             )
             require(
-                instant(data["ends_at"]).astimezone(SCHOOL_ZONE).date() == day,
+                instant(data["ends_at"]).astimezone(ZoneInfo(data["timezone"])).date()
+                == day,
                 "Výuka musí začít i skončit ve stejný školní den.",
             )
             if not old:
@@ -225,11 +324,16 @@ class ClassbookDomainService(DomainService):
                 "Žadatel musí být přihlášený uživatel.",
             )
             require(
-                self.owns_student(actor, data["student_id"])
+                self.owns_student(actor, data["student_id"], purpose="request_excuse")
                 or "classbook.manage" in actor.permissions,
                 "Žadatel nemá přístup k žákovi.",
             )
             if old:
+                authorize(
+                    self.owns_request(actor, old, "request_excuse")
+                    or "classbook.manage" in actor.permissions,
+                    "Pověření nepokrývá všechny záznamy žádosti.",
+                )
                 conflict(old["status"] != "open", "Žádost už je uzavřená.")
                 conflict(
                     any(
@@ -256,6 +360,19 @@ class ClassbookDomainService(DomainService):
                 and attendance["status"] != "present",
                 "Položka musí odkazovat na absenci žáka žádosti.",
             )
+            if (
+                "classbook.manage" not in actor.permissions
+                and request["requested_by"] == actor.user.id
+            ):
+                lesson = self.repo.one(
+                    "classbook_entries", id=attendance["classbook_entry_id"]
+                )
+                authorize(
+                    self.owns_student_lesson(
+                        actor, request["student_id"], lesson, purpose="request_excuse"
+                    ),
+                    "Pověření nepovoluje omlouvat tuto hodinu.",
+                )
             if old:
                 conflict(
                     old["decision"] != "pending",
@@ -335,7 +452,9 @@ class ClassbookDomainService(DomainService):
         actor: AccessContext,
     ) -> None:
         if self.resource.name == "classbook_entries" and data and old is None:
-            day = instant(data["starts_at"]).astimezone(SCHOOL_ZONE).date()
+            day = (
+                instant(data["starts_at"]).astimezone(ZoneInfo(data["timezone"])).date()
+            )
             for student in group_students(self.repo, data["group_id"], day):
                 self.repo.add(
                     ClassbookParticipants(
@@ -361,6 +480,9 @@ class ClassbookDomainService(DomainService):
             )
             self.touch(entity, fresh)
             self.repo.flush()
+            from .absence_notices import link_notices
+
+            link_notices(self, fresh, entity.id)
             self.audit(fresh, entity, "updated", old)
             return entity
 
@@ -406,6 +528,9 @@ class ClassbookDomainService(DomainService):
                 self.repo.add(entity)
                 old, operation = None, "created"
             self.repo.flush()
+            from .absence_notices import link_notices
+
+            link_notices(self, fresh, entry_id)
             service.audit(fresh, entity, operation, old)
             return entity
 
@@ -436,59 +561,108 @@ class ClassbookDomainService(DomainService):
         student_id: Any,
         reason: str,
         record_ids: list[Any],
+        command_id: UUID | None = None,
     ) -> Any:
         def action(fresh: AccessContext) -> Any:
             self.repo.lock_records("student:" + str(student_id))
             require(
-                self.owns_student(fresh, student_id),
+                self.owns_student(fresh, student_id, purpose="request_excuse"),
                 "Žádost může podat žák nebo jeho rodič.",
             )
             require(
                 len(set(record_ids)) == len(record_ids) and bool(record_ids),
                 "Seznam absencí je prázdný nebo duplicitní.",
             )
-            entity = AbsenceExcuseRequests(
-                student_id=student_id, requested_by=fresh.user.id, reason=reason
-            )
-            self.repo.add(entity)
-            self.repo.flush()
             for record_id in record_ids:
                 attendance = self.repo.one("attendance_records", id=record_id)
                 lesson = self.repo.one(
                     "classbook_entries", id=attendance["classbook_entry_id"]
                 )
-                require(
-                    lesson["status"] == "signed",
-                    "Žádost vyžaduje docházku z podepsané hodiny.",
-                )
-                require(
+                authorize(
                     attendance["student_id"] == student_id
-                    and attendance["status"] != "present"
-                    and not attendance["is_excused"],
-                    "Požadována je neomluvená absence daného žáka.",
-                )
-                pending = self.repo.rows(
-                    "absence_excuse_items", attendance_record_id=record_id
-                )
-                conflict(
-                    any(
-                        i["decision"] == "pending"
-                        and self.repo.one(
-                            "absence_excuse_requests", id=i["request_id"]
-                        )["status"]
-                        == "open"
-                        for i in pending
+                    and self.owns_student_lesson(
+                        fresh, student_id, lesson, purpose="request_excuse"
                     ),
-                    "Absence už má otevřenou žádost.",
+                    "Pověření nepovoluje omlouvat tuto hodinu.",
                 )
-                self.repo.add(
-                    AbsenceExcuseItems(
-                        request_id=entity.id, attendance_record_id=record_id
+
+            def apply() -> Any:
+                entity = AbsenceExcuseRequests(
+                    student_id=student_id, requested_by=fresh.user.id, reason=reason
+                )
+                self.repo.add(entity)
+                self.repo.flush()
+                for record_id in record_ids:
+                    attendance = self.repo.one("attendance_records", id=record_id)
+                    lesson = self.repo.one(
+                        "classbook_entries", id=attendance["classbook_entry_id"]
                     )
-                )
-            self.repo.flush()
-            self.audit(fresh, entity, "created", None)
-            return entity
+                    authorize(
+                        self.owns_student_lesson(
+                            fresh, student_id, lesson, purpose="request_excuse"
+                        ),
+                        "Pověření nepovoluje omlouvat tuto hodinu.",
+                    )
+                    require(
+                        lesson["status"] == "signed",
+                        "Žádost vyžaduje docházku z podepsané hodiny.",
+                    )
+                    require(
+                        attendance["student_id"] == student_id
+                        and attendance["status"] != "present"
+                        and not attendance["is_excused"],
+                        "Požadována je neomluvená absence daného žáka.",
+                    )
+                    pending = self.repo.rows(
+                        "absence_excuse_items", attendance_record_id=record_id
+                    )
+                    conflict(
+                        any(
+                            i["decision"] == "pending"
+                            and self.repo.one(
+                                "absence_excuse_requests", id=i["request_id"]
+                            )["status"]
+                            == "open"
+                            for i in pending
+                        ),
+                        "Absence už má otevřenou žádost.",
+                    )
+                    self.repo.add(
+                        AbsenceExcuseItems(
+                            request_id=entity.id, attendance_record_id=record_id
+                        )
+                    )
+                self.repo.flush()
+                self.audit(fresh, entity, "created", None)
+                return entity
+
+            if command_id is None:
+                return apply()
+            from bod_core.operations.service import IdempotentCommand, execute
+
+            from .schemas import AbsenceExcuseRequestsRead
+
+            class SubmissionCommand(IdempotentCommand):
+                student_id: UUID
+                reason: str
+                attendance_record_ids: list[UUID]
+
+            payload = SubmissionCommand(
+                command_id=command_id,
+                student_id=student_id,
+                reason=reason,
+                attendance_record_ids=record_ids,
+            )
+            return execute(
+                self.repo,
+                fresh,
+                payload,
+                "classbook.excuse_submit",
+                student_id,
+                lambda: AbsenceExcuseRequestsRead.model_validate(apply()).model_dump(
+                    mode="json"
+                ),
+            )
 
         return self.transaction(actor, "attendance.request", action)
 
@@ -499,8 +673,11 @@ class ClassbookDomainService(DomainService):
         record_id: Any,
         decision: str,
         note: str | None,
+        command_id: UUID | None = None,
     ) -> Any:
-        return self.decide_many(actor, request_id, [record_id], decision, note)[0]
+        return self.decide_many(
+            actor, request_id, [record_id], decision, note, command_id
+        )[0]
 
     def decide_many(
         self,
@@ -509,6 +686,7 @@ class ClassbookDomainService(DomainService):
         record_ids: list[Any],
         decision: str,
         note: str | None,
+        command_id: UUID | None = None,
     ) -> list[Any]:
         from .repository import ClassbookRepository
         from .resources import RESOURCES
@@ -519,7 +697,7 @@ class ClassbookDomainService(DomainService):
         )
         require(decision in {"approved", "rejected"}, "Neplatné rozhodnutí.")
 
-        def action(fresh: AccessContext) -> list[Any]:
+        def apply(fresh: AccessContext) -> list[Any]:
             request_data = self.repo.one("absence_excuse_requests", id=request_id)
             records = [
                 self.repo.one("attendance_records", id=record_id)
@@ -578,7 +756,10 @@ class ClassbookDomainService(DomainService):
                     service.audit(fresh, entity, "updated", before)
             self.repo.flush()
             items = self.repo.rows("absence_excuse_items", request_id=request_id)
-            if all(i["decision"] != "pending" for i in items):
+            if all(i["decision"] != "pending" for i in items) and (
+                request.announced_to is None
+                or instant(request.announced_to) <= utcnow()
+            ):
                 request.status, request.closed_at = "closed", utcnow()
                 request.updated_at = utcnow()
             service = ClassbookDomainService(
@@ -588,6 +769,48 @@ class ClassbookDomainService(DomainService):
             service.audit(fresh, request, "updated", old_request)
             self.repo.flush()
             return [item for item, _ in pending]
+
+        def action(fresh: AccessContext) -> Any:
+            if command_id is None:
+                return apply(fresh)
+            from bod_core.operations.service import IdempotentCommand, execute
+
+            from .repository import ClassbookRepository
+            from .schemas import AbsenceExcuseItemsRead
+
+            for record_id in record_ids:
+                authorize(
+                    ClassbookRepository(self.repo.db).can_decide(fresh, record_id),
+                    "K rozhodnutí o absenci nemáš aktuální oprávnění.",
+                )
+
+            class DecisionCommand(IdempotentCommand):
+                record_ids: list[UUID]
+                decision: str
+                note: str | None
+
+            payload = DecisionCommand(
+                command_id=command_id,
+                record_ids=record_ids,
+                decision=decision,
+                note=note,
+            )
+            result = execute(
+                self.repo,
+                fresh,
+                payload,
+                "classbook.excuse_decide",
+                request_id,
+                lambda: {
+                    "items": [
+                        AbsenceExcuseItemsRead.model_validate(item).model_dump(
+                            mode="json"
+                        )
+                        for item in apply(fresh)
+                    ]
+                },
+            )
+            return result["items"]
 
         return self.transaction(actor, "attendance.excuse", action)
 
@@ -659,6 +882,10 @@ class ClassbookDomainService(DomainService):
             require(
                 entity.requested_by == fresh.user.id,
                 "Žádost může stáhnout její žadatel.",
+            )
+            authorize(
+                self.owns_request(fresh, request_data, "request_excuse"),
+                "Pověření k žákovi již není platné.",
             )
             require(entity.status == "open", "Žádost už není otevřená.")
             old = entity.model_dump()

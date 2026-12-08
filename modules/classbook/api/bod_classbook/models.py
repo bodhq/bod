@@ -76,6 +76,11 @@ class ClassbookEntries(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), nullable=False)
     )
     ends_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    timezone: str = Field(
+        default="Europe/Prague",
+        max_length=100,
+        sa_column_kwargs={"server_default": "Europe/Prague"},
+    )
     topic: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     note: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     status: str = Field(
@@ -222,6 +227,12 @@ class AttendanceRecords(SQLModel, table=True):
 class AbsenceExcuseRequests(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "absence_excuse_requests"
     __table_args__ = (
+        CheckConstraint(
+            "(announced_from IS NULL AND announced_to IS NULL) OR "
+            "(announced_from IS NOT NULL AND announced_to IS NOT NULL "
+            "AND announced_from < announced_to)",
+            name="excuse_notice_interval",
+        ),
         ForeignKeyConstraint(["student_id"], ["users.id"]),
         ForeignKeyConstraint(["requested_by"], ["users.id"]),
         Index(
@@ -257,6 +268,12 @@ class AbsenceExcuseRequests(SQLModel, table=True):
     student_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     requested_by: UUID = Field(sa_column=Column(Uuid, nullable=False))
     reason: str = Field(sa_column=Column(Text, nullable=False))
+    announced_from: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True))
+    )
+    announced_to: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True))
+    )
     status: str = Field(
         default="open",
         sa_column=Column(String(32), nullable=False, server_default=text("'open'")),

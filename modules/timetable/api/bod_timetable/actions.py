@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 
 from .models import LessonChanges
+from .publication import PublicationErrorResponse
 from .repository import referenced_rows, resolved_lessons
 from .resources import RESOURCES
 from .schemas import (
@@ -159,7 +160,12 @@ def batch_lesson_changes(
 
 
 @router.post(
-    "/timetable-versions/{version_id}/publish", response_model=TimetableVersionsRead
+    "/timetable-versions/{version_id}/publish",
+    response_model=TimetableVersionsRead,
+    responses={
+        409: {"model": PublicationErrorResponse},
+        422: {"model": PublicationErrorResponse},
+    },
 )
 def publish(version_id: UUID, actor: CurrentContextDep, session: SessionDep) -> object:
     return service(session, "timetable_versions").publish(actor, {"id": version_id})
@@ -250,14 +256,15 @@ def schedule(
             ),
             "Nemáš přístup k rozvrhu žáka.",
         )
-    children = (
-        {
-            p["student_id"]
-            for p in current.repo.rows("parent_students", parent_id=actor.user.id)
-        }
+    from bod_school.parent_access import ParentAccessSnapshot
+
+    parent_access = (
+        ParentAccessSnapshot(current.repo, actor.user.id)
         if actor.context_type == "parent"
-        else set()
+        else None
     )
+    plans = {p["id"]: p for p in current.repo.rows("teaching_plans")}
+    versions = {v["id"]: v for v in current.repo.rows("timetable_versions")}
     result = []
     for lesson in resolved_lessons(
         current.repo,
@@ -268,8 +275,23 @@ def schedule(
         actual_day = lesson["starts_at"].date()
         if not date_from <= actual_day < date_to:
             continue
+        children = (
+            parent_access.students(
+                day=actual_day,
+                school_year_id=plans[
+                    versions[lesson["timetable_version_id"]]["teaching_plan_id"]
+                ]["school_year_id"],
+            )
+            if parent_access
+            else set()
+        )
         visible = (
-            (student_id in lesson["students"])
+            (
+                student_id in lesson["students"]
+                and (
+                    manager or actor.context_type != "parent" or student_id in children
+                )
+            )
             if student_id
             else (
                 manager
@@ -341,8 +363,20 @@ def materialize(
     payload: LessonOccurrencesCreate, actor: CurrentContextDep, session: SessionDep
 ) -> object:
     current = service(session, "lesson_occurrences")
-    # A teacher may materialize only their own effective lesson for classbook use.
-    resource = replace(current.resource, permission="classbook.write")
+    permission = next(
+        (
+            code
+            for code in (
+                "timetable.substitute",
+                "classbook.manage",
+                "classbook.write",
+                "timetable.read",
+            )
+            if code in actor.permissions
+        ),
+        "timetable.read",
+    )
+    resource = replace(current.resource, permission=permission)
     current = TimetableService(session, resource)
 
     def action(fresh: Any) -> object:
@@ -359,6 +393,7 @@ def materialize(
         assert lesson is not None
         authorize(
             "classbook.manage" in fresh.permissions
+            or "timetable.substitute" in fresh.permissions
             or (
                 fresh.context_type == "teacher"
                 and lesson["teacher_id"] == fresh.user.id
@@ -379,4 +414,4 @@ def materialize(
         current.audit(fresh, entity, "created", None)
         return entity
 
-    return current.transaction(actor, "classbook.write", action)
+    return current.transaction(actor, permission, action)

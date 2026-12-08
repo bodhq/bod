@@ -2,7 +2,7 @@ import os
 from importlib.metadata import version
 from pathlib import Path
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(os.environ.get("BOD_PROJECT_ROOT", Path.cwd())).resolve()
@@ -25,6 +25,14 @@ class Settings(BaseSettings):
     )
     session_activity_interval_seconds: int = Field(default=300, gt=0)
 
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_sender: str | None = None
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    credential_encryption_key: SecretStr | None = None
+    require_privileged_mfa: bool = False
+
     cookie_secure: bool = True
     cookie_samesite: str = "lax"
     allowed_origins: list[str] = ["http://localhost:3000"]
@@ -44,6 +52,10 @@ class Settings(BaseSettings):
         if self.database_url.startswith("postgresql://"):
             self.database_url = self.database_url.replace(
                 "postgresql://", "postgresql+psycopg://", 1
+            )
+        if self.require_privileged_mfa and self.credential_encryption_key is None:
+            raise ValueError(
+                "REQUIRE_PRIVILEGED_MFA vyžaduje CREDENTIAL_ENCRYPTION_KEY."
             )
         if not self.media_root.is_absolute():
             self.media_root = PROJECT_ROOT / self.media_root

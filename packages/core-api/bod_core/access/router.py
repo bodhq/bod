@@ -9,7 +9,7 @@ from bod_core.access.dependencies import (
     UsersManager,
 )
 from bod_core.audit.models import AuditEvent
-from bod_core.auth.dependencies import mutation_guard, no_store
+from bod_core.auth.dependencies import CurrentContextDep, mutation_guard, no_store
 from bod_core.exceptions import ErrorResponse
 from bod_core.validation import RoleCode
 from fastapi import APIRouter, Depends, Query
@@ -166,3 +166,30 @@ def audit(
     context: Auditor, service: ServiceDep, page: Annotated[Pagination, Query()]
 ) -> list[AuditEvent]:
     return service.read_audit(context, page.offset, page.limit)
+
+
+class RoleCatalogRead(BaseModel):
+    code: str
+    name: str
+    school_role_code: str | None
+
+
+@admin_router.get("/role-catalog", response_model=list[RoleCatalogRead])
+def role_catalog(context: CurrentContextDep, service: ServiceDep) -> object:
+    permission = next(
+        (
+            p
+            for p in ("users.manage", "school.manage", "roles.manage")
+            if p in context.permissions
+        ),
+        "users.manage",
+    )
+    service.manage(context, permission)
+    return [
+        RoleCatalogRead(
+            code=role.code,
+            name=role.name,
+            school_role_code=service.repo.role_context(role.code),
+        )
+        for role in service.repo.roles()
+    ]

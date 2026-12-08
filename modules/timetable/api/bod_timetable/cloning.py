@@ -16,9 +16,16 @@ def clone_version(
     version_id: UUID,
     name: str,
     plan_name: str,
+    *,
+    _actor: AccessContext | None = None,
 ) -> Any:
     def action(fresh: AccessContext) -> Any:
+        from .comparison import capture
+        from .models import TimetableOrigins
+
         repo = service.repo
+        capture(service, fresh, version_id)
+        copied_entities: list[tuple[str, UUID, UUID]] = []
         version = repo.one("timetable_versions", id=version_id)
         plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
         mapping: dict[UUID, UUID] = {}
@@ -46,6 +53,20 @@ def clone_version(
                 if field in resource.model.model_fields:
                     data[field] = fresh.user.id
             data.update(overrides)
+            if table == "timetable_preferences" and data.get("parameters"):
+                parameters = dict(data["parameters"])
+                if parameters.get("teaching_assignment_id"):
+                    try:
+                        source_id = UUID(str(parameters["teaching_assignment_id"]))
+                    except ValueError:
+                        pass
+                    else:
+                        parameters["teaching_assignment_id"] = str(
+                            mapping.get(source_id, source_id)
+                        )
+                data["parameters"] = parameters
+            if "id" in row:
+                copied_entities.append((table, row["id"], data["id"]))
             entity = resource.model.model_validate(data)
             repo.add(entity)
             repo.flush()
@@ -90,7 +111,25 @@ def clone_version(
         for table in ("timetable_entries", "timetable_preferences"):
             for row in repo.rows(table, timetable_version_id=version_id):
                 copy_row(table, row)
+        origins = {
+            (r["entity_type"], r["copy_id"]): r["root_id"]
+            for r in repo.rows("timetable_origins")
+        }
+        for table, source_id, copy_id in copied_entities:
+            repo.add(
+                TimetableOrigins(
+                    timetable_version_id=entity.id,
+                    entity_type=table,
+                    copy_id=copy_id,
+                    source_id=source_id,
+                    root_id=origins.get((table, source_id), source_id),
+                )
+            )
+        repo.flush()
+        capture(service, fresh, entity.id)
         require(entity.teaching_plan_id == new_plan_id, "Kopie musí mít vlastní plán.")
         return entity
 
+    if _actor is not None:
+        return action(_actor)
     return service.transaction(actor, "timetable.edit", action)

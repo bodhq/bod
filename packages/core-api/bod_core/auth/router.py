@@ -101,6 +101,8 @@ def login(
             payload.password,
             client_ip,
             user_agent,
+            payload.otp,
+            payload.recovery_code,
         )
     except LoginRateLimitExceeded as error:
         raise AccountLockedException() from error

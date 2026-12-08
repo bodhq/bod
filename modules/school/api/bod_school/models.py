@@ -346,3 +346,109 @@ class RoleSchoolScope(SQLModel, table=True):
         primary_key=True, foreign_key="roles.code", ondelete="CASCADE"
     )
     school_role_code: str = Field(max_length=16)
+
+
+class SchoolImportIdentity(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_import_identities"
+    __table_args__ = (ForeignKeyConstraint(["user_id"], ["users.id"]),)
+    source: str = Field(primary_key=True, max_length=100)
+    external_id: str = Field(primary_key=True, max_length=200)
+    user_id: UUID
+
+
+class TeacherSubjectQualifications(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "teacher_subject_qualifications"
+    __table_args__ = (
+        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
+        ForeignKeyConstraint(["updated_by"], ["users.id"]),
+        CheckConstraint(
+            "valid_to IS NULL OR valid_from < valid_to", name="qualification_interval"
+        ),
+        CheckConstraint(
+            "status IN ('qualified', 'not_qualified')", name="qualification_status"
+        ),
+    )
+    teacher_id: UUID = Field(primary_key=True)
+    subject_id: UUID = Field(primary_key=True)
+    valid_from: date
+    valid_to: date | None = None
+    status: str = Field(max_length=20)
+    source: str = Field(max_length=1000)
+    updated_by: UUID
+    updated_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("now()")
+        ),
+    )
+
+
+class StudentAccessContexts(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "student_access_contexts"
+    __table_args__ = (
+        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["updated_by"], ["users.id"]),
+    )
+    student_id: UUID = Field(primary_key=True)
+    adulthood_on: date | None = None
+    source: str = Field(max_length=1000)
+    updated_by: UUID
+    updated_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("now()")
+        ),
+    )
+
+
+class ParentAccessGrants(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "parent_access_grants"
+    __table_args__ = (
+        ForeignKeyConstraint(["parent_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        ForeignKeyConstraint(["revoked_by"], ["users.id"]),
+        Index("ix_parent_access_pair", "parent_id", "student_id"),
+        CheckConstraint("parent_id <> student_id", name="parent_access_distinct"),
+        CheckConstraint(
+            "access_until IS NULL OR access_from < access_until",
+            name="parent_access_interval",
+        ),
+        CheckConstraint(
+            "record_to IS NULL OR record_from IS NULL OR record_from < record_to",
+            name="parent_record_interval",
+        ),
+        CheckConstraint(
+            "relationship IN ('parent','legal_guardian',"
+            "'authorized_contact','unspecified')",
+            name="parent_relationship_valid",
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    parent_id: UUID
+    student_id: UUID
+    school_year_id: UUID | None = None
+    relationship: str = Field(max_length=24)
+    access_from: date
+    access_until: date | None = None
+    record_from: date | None = None
+    record_to: date | None = None
+    can_read: bool = True
+    can_request_excuse: bool = False
+    adult_consent: bool = False
+    source: str = Field(max_length=1000)
+    legacy: bool = False
+    created_by: UUID | None = None
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("now()")
+        ),
+    )
+    revoked_by: UUID | None = None
+    revoked_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    revocation_reason: str | None = Field(default=None, max_length=1000)

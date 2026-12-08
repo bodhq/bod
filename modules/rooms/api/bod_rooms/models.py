@@ -191,3 +191,27 @@ class RoomUnavailability(SQLModel, table=True):
     )
     ends_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
     reason: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+
+
+class RoomTransferTimes(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "room_transfer_times"
+    __table_args__ = (
+        ForeignKeyConstraint(["from_room_id"], ["rooms.id"]),
+        ForeignKeyConstraint(["to_room_id"], ["rooms.id"]),
+        ForeignKeyConstraint(["updated_by"], ["users.id"]),
+        CheckConstraint("from_room_id <> to_room_id", name="room_transfer_distinct"),
+        CheckConstraint(
+            "seconds >= 0 AND seconds <= 86400", name="room_transfer_seconds"
+        ),
+    )
+    from_room_id: UUID = Field(primary_key=True)
+    to_room_id: UUID = Field(primary_key=True)
+    seconds: int
+    source: str = Field(max_length=1000)
+    updated_by: UUID
+    updated_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=False, server_default=text("now()")
+        ),
+    )

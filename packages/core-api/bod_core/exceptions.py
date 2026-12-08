@@ -1,6 +1,6 @@
 import logging
 from enum import StrEnum
-from typing import cast
+from typing import Any, cast
 
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
@@ -40,6 +40,8 @@ class ErrorDetail(BaseModel):
     code: ErrorCode
     message: str
     details: list[ValidationIssue] | None = None
+    reason: str | None = None
+    context: dict[str, Any] | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -52,10 +54,15 @@ class AppException(Exception):
         status_code: int,
         code: ErrorCode,
         message: str,
+        *,
+        reason: str | None = None,
+        context: dict[str, Any] | None = None,
     ) -> None:
         self.status_code = status_code
         self.code = code
         self.message = message
+        self.reason = reason
+        self.context = context
 
 
 class InvalidCredentialsException(AppException):
@@ -119,12 +126,17 @@ def error_response(
     code: ErrorCode,
     message: str,
     details: list[ValidationIssue] | None = None,
+    *,
+    reason: str | None = None,
+    context: dict[str, Any] | None = None,
 ) -> JSONResponse:
     body = ErrorResponse(
         error=ErrorDetail(
             code=code,
             message=message,
             details=details,
+            reason=reason,
+            context=context,
         )
     )
 
@@ -145,6 +157,8 @@ async def app_exception_handler(
         app_exception.status_code,
         app_exception.code,
         app_exception.message,
+        reason=app_exception.reason,
+        context=app_exception.context,
     )
 
 

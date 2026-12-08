@@ -103,7 +103,7 @@ export function useLessonPage({
             previous
               ? {
                   ...previous,
-                  lesson: saved,
+                  lesson: { ...previous.lesson, ...saved },
                   participants: previous.participants.map((person) => ({
                     ...person,
                     attendance: byStudent.get(person.student_id) ?? person.attendance,

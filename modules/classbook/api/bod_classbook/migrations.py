@@ -33,4 +33,41 @@ def add_unexcused_resolution(connection: Connection) -> None:
         )
 
 
-UPGRADES = (add_unexcused_resolution,)
+def future_absence_notices(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE classbook_entries ADD COLUMN IF NOT EXISTS timezone "
+            "varchar(100) NOT NULL DEFAULT 'Europe/Prague'"
+        )
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE absence_excuse_requests "
+            "ADD COLUMN IF NOT EXISTS announced_from timestamptz, "
+            "ADD COLUMN IF NOT EXISTS announced_to timestamptz"
+        )
+    )
+    if not any(
+        item["name"] == "excuse_notice_interval"
+        for item in inspect(connection).get_check_constraints("absence_excuse_requests")
+    ):
+        connection.execute(
+            text(
+                "ALTER TABLE absence_excuse_requests "
+                "ADD CONSTRAINT excuse_notice_interval "
+                "CHECK ((announced_from IS NULL AND announced_to IS NULL) OR "
+                "(announced_from IS NOT NULL AND announced_to IS NOT NULL "
+                "AND announced_from < announced_to))"
+            )
+        )
+
+
+def finalize_classbook_contracts(connection: Connection) -> None:
+    future_absence_notices(connection)
+
+
+UPGRADES = (
+    add_unexcused_resolution,
+    future_absence_notices,
+    finalize_classbook_contracts,
+)
