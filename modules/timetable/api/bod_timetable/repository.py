@@ -1,5 +1,8 @@
 """Resolve recurring entries and substitutions to concrete school-local times."""
 
+import hashlib
+import json
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -10,6 +13,97 @@ from sqlalchemy import select
 from sqlmodel import SQLModel
 
 SCHOOL_ZONE = ZoneInfo("Europe/Prague")
+
+
+def content_hash(value: Any) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            value,
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
+        ).encode()
+    ).hexdigest()
+
+
+class PlanningSnapshot(DomainRepository):
+    checkpoint: Callable[[], None] | None = None
+
+    def __init__(self, source: DomainRepository) -> None:
+        super().__init__(source.db, source.lock_namespace)
+        from .resources import RESOURCES
+
+        names = {r.name for r in RESOURCES} | {
+            "school_years",
+            "classes",
+            "class_enrollments",
+            "subjects",
+            "teaching_groups",
+            "teaching_group_memberships",
+            "group_divisions",
+            "rooms",
+            "room_types",
+            "room_transfer_times",
+            "teacher_subject_qualifications",
+            "group_home_rooms",
+            "room_unavailability",
+            "buildings",
+            "building_floors",
+            "role_school_scopes",
+            "user_roles",
+        }
+        from bod_core.modules import table_available
+
+        names.update(
+            {
+                "school_configuration",
+                "reservable_resources",
+                "resource_reservations",
+                "classbook_entries",
+            }
+        )
+        self.frozen = False
+        self.data = {
+            name: source.rows(name) for name in sorted(names) if table_available(name)
+        }
+        if "classbook_entries" in self.data:
+            self.data["classbook_entries"] = [
+                {
+                    key: row[key]
+                    for key in ("id", "lesson_occurrence_id", "updated_at", "status")
+                }
+                for row in self.data["classbook_entries"]
+            ]
+        self.data["users"] = [
+            {key: row[key] for key in ("id", "is_active")}
+            for row in source.rows("users")
+        ]
+
+    def rows(self, table_name: str, **filters: Any) -> list[dict[str, Any]]:
+        if self.checkpoint is not None:
+            self.checkpoint()
+        if table_name not in self.data:
+            if self.frozen:
+                return []
+            return super().rows(table_name, **filters)
+        return [
+            row
+            for row in self.data[table_name]
+            if all(row[k] == v for k, v in filters.items())
+        ]
+
+    def revision(self) -> str:
+        return content_hash(
+            {name: sorted(rows, key=content_hash) for name, rows in self.data.items()}
+        )
+
+    def with_entries(self, entries: list[dict[str, Any]]) -> "PlanningSnapshot":
+        snapshot = object.__new__(PlanningSnapshot)
+        DomainRepository.__init__(snapshot, self.db, self.lock_namespace)
+        snapshot.data = self.data | {"timetable_entries": entries}
+        snapshot.frozen = self.frozen
+        snapshot.checkpoint = self.checkpoint
+        return snapshot
 
 
 def resolved_lessons(
@@ -53,6 +147,7 @@ def resolved_lessons(
     for version in versions:
         plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
         year = repo.one("school_years", id=plan["school_year_id"])
+        school_zone = ZoneInfo(plan["timezone"])
         start = max(version["valid_from"] or year["starts_on"], year["starts_on"])
         end = min(version["valid_to"] or year["ends_on"], year["ends_on"])
         weeks = {
@@ -79,6 +174,8 @@ def resolved_lessons(
                 day for day in moved_dates.get(entry["id"], set()) if start <= day < end
             )
         for current in sorted(dates):
+            if isinstance(repo, PlanningSnapshot) and repo.checkpoint is not None:
+                repo.checkpoint()
             monday = current - timedelta(days=current.weekday())
             for entry in entries:
                 if (
@@ -131,18 +228,18 @@ def resolved_lessons(
                         "original_starts_at": datetime.combine(
                             current,
                             slots[entry["time_slot_id"]]["start_time"],
-                            SCHOOL_ZONE,
+                            school_zone,
                         ),
                         "original_ends_at": datetime.combine(
                             current,
                             slots[entry["time_slot_id"]]["end_time"],
-                            SCHOOL_ZONE,
+                            school_zone,
                         ),
                         "starts_at": datetime.combine(
-                            actual_date, slot["start_time"], SCHOOL_ZONE
+                            actual_date, slot["start_time"], school_zone
                         ),
                         "ends_at": datetime.combine(
-                            actual_date, slot["end_time"], SCHOOL_ZONE
+                            actual_date, slot["end_time"], school_zone
                         ),
                         "students": roster.students(
                             assignment["group_id"], actual_date
@@ -177,6 +274,8 @@ def referenced_rows(
 ) -> dict[Any, dict[str, Any]]:
     if not identities:
         return {}
+    if isinstance(repo, PlanningSnapshot):
+        return {r["id"]: r for r in repo.rows(name) if r["id"] in identities}
     table = repo.table(name)
     rows = repo.db.execute(select(table).where(table.c.id.in_(identities))).mappings()
     return {row["id"]: dict(row) for row in rows}
@@ -185,10 +284,8 @@ def referenced_rows(
 def assignment_workloads(
     repo: DomainRepository, assignment_ids: set[Any]
 ) -> dict[tuple[Any, Any], int]:
-    table = repo.table("teaching_assignment_weeks")
-    loads = repo.db.execute(
-        select(table).where(table.c.teaching_assignment_id.in_(assignment_ids))
-    ).mappings()
     return {
-        (r["teaching_assignment_id"], r["cycle_week_id"]): r["periods"] for r in loads
+        (r["teaching_assignment_id"], r["cycle_week_id"]): r["periods"]
+        for r in repo.rows("teaching_assignment_weeks")
+        if r["teaching_assignment_id"] in assignment_ids
     }

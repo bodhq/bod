@@ -6,6 +6,8 @@ from uuid import UUID
 
 from bod_core.access.services import AccessContext
 from bod_core.domain.repository import DomainRepository
+from bod_school.audiences import own_students
+from bod_school.parent_access import student_scope
 from sqlalchemy import Date, and_, cast, exists, false, func, or_, select
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -30,14 +32,21 @@ class ClassbookRepository(DomainRepository):
         )
 
     def students(self, actor: AccessContext) -> set[UUID]:
-        if actor.context_type == "student":
-            return {actor.user.id}
-        if actor.context_type == "parent":
-            return {
-                row["student_id"]
-                for row in self.rows("parent_students", parent_id=actor.user.id)
-            }
-        return set()
+        return own_students(self, actor)
+
+    def student_record_scope(
+        self, actor: AccessContext, student: Any, entries: Any
+    ) -> ColumnElement[bool]:
+        groups = self.table("teaching_groups")
+        year = (
+            select(groups.c.school_year_id)
+            .where(groups.c.id == entries.c.group_id)
+            .correlate_except(groups)
+            .scalar_subquery()
+        )
+        return student_scope(
+            self, actor, student, self.local_day(entries.c.starts_at), year
+        )
 
     def lesson_scope(self, actor: AccessContext) -> ColumnElement[bool]:
         entries = self.table("classbook_entries")
@@ -51,7 +60,9 @@ class ClassbookRepository(DomainRepository):
             exists(
                 select(1).where(
                     participants.c.classbook_entry_id == entries.c.id,
-                    participants.c.student_id.in_(self.students(actor)),
+                    self.student_record_scope(
+                        actor, participants.c.student_id, entries
+                    ),
                 )
             ),
         )
@@ -89,7 +100,17 @@ class ClassbookRepository(DomainRepository):
 
     def local_day(self, column: Any) -> Any:
         if self.db.get_bind().dialect.name == "postgresql":
-            return cast(func.timezone("Europe/Prague", column), Date)
+            from bod_core.operations.configuration import configuration
+
+            return cast(
+                func.timezone(
+                    column.table.c.timezone
+                    if "timezone" in column.table.c
+                    else configuration(self)["timezone"],
+                    column,
+                ),
+                Date,
+            )
         return func.school_date(column)
 
     def filter_dates(
@@ -113,6 +134,7 @@ class ClassbookRepository(DomainRepository):
         limit: int,
         date_from: date | None,
         date_to: date | None,
+        actor: AccessContext | None = None,
     ) -> list[dict[str, Any]]:
         records, entries = (
             self.table("attendance_records"),
@@ -123,6 +145,10 @@ class ClassbookRepository(DomainRepository):
             .join(entries, entries.c.id == records.c.classbook_entry_id)
             .where(records.c.student_id == student_id, entries.c.status == "signed")
         )
+        if actor is not None:
+            query = query.where(
+                self.student_record_scope(actor, records.c.student_id, entries)
+            )
         query = self.filter_dates(query, entries, date_from, date_to)
         return [
             dict(row)
@@ -266,6 +292,50 @@ class ClassbookRepository(DomainRepository):
             is not None
         )
 
+    def notice_scope(self, actor: AccessContext) -> ColumnElement[bool]:
+        requests = self.table("absence_excuse_requests")
+        if "classbook.manage" in actor.permissions:
+            return requests.c.id.is_not(None)
+        if (
+            actor.context_type != "teacher"
+            or "attendance.excuse" not in actor.permissions
+        ):
+            return false()
+        enrollments, classes, years = (
+            self.table(name)
+            for name in ("class_enrollments", "classes", "school_years")
+        )
+        day = self.local_day(requests.c.announced_from)
+        return exists(
+            select(1)
+            .select_from(
+                enrollments.join(classes, classes.c.id == enrollments.c.class_id).join(
+                    years, years.c.id == classes.c.school_year_id
+                )
+            )
+            .where(
+                requests.c.announced_from.is_not(None),
+                enrollments.c.student_id == requests.c.student_id,
+                classes.c.class_teacher_id == actor.user.id,
+                enrollments.c.valid_from <= day,
+                or_(enrollments.c.valid_to.is_(None), day < enrollments.c.valid_to),
+                years.c.starts_on <= day,
+                day < years.c.ends_on,
+            )
+            .correlate(requests)
+        )
+
+    def can_read_notice(self, actor: AccessContext, request_id: UUID) -> bool:
+        requests = self.table("absence_excuse_requests")
+        return (
+            self.db.execute(
+                select(requests.c.id).where(
+                    requests.c.id == request_id, self.notice_scope(actor)
+                )
+            ).first()
+            is not None
+        )
+
     def requests(
         self,
         actor: AccessContext,
@@ -301,16 +371,82 @@ class ClassbookRepository(DomainRepository):
                 .subquery()
             )
             query = (
-                query.join(summary, summary.c.request_id == requests.c.id)
+                query.outerjoin(summary, summary.c.request_id == requests.c.id)
                 .add_columns(
-                    summary.c.pending_count, summary.c.starts_at, summary.c.ends_at
+                    func.coalesce(summary.c.pending_count, 0).label("pending_count"),
+                    func.coalesce(summary.c.starts_at, requests.c.announced_from).label(
+                        "starts_at"
+                    ),
+                    func.coalesce(summary.c.ends_at, requests.c.announced_to).label(
+                        "ends_at"
+                    ),
                 )
-                .where(requests.c.status == "open")
+                .where(
+                    requests.c.status == "open",
+                    or_(summary.c.request_id.is_not(None), self.notice_scope(actor)),
+                )
             )
         else:
-            query = query.where(requests.c.student_id.in_(self.students(actor)))
+            items, records, entries = (
+                self.table(n)
+                for n in (
+                    "absence_excuse_items",
+                    "attendance_records",
+                    "classbook_entries",
+                )
+            )
+            visible_item = exists(
+                select(1)
+                .select_from(
+                    items.join(
+                        records, records.c.id == items.c.attendance_record_id
+                    ).join(entries, entries.c.id == records.c.classbook_entry_id)
+                )
+                .where(
+                    items.c.request_id == requests.c.id,
+                    self.student_record_scope(actor, records.c.student_id, entries),
+                )
+                .correlate(requests)
+            )
+            years = self.table("school_years")
+            day = self.local_day(requests.c.announced_from)
+            year = (
+                select(years.c.id)
+                .where(years.c.starts_on <= day, day < years.c.ends_on)
+                .correlate_except(years)
+                .scalar_subquery()
+            )
+            visible_notice = and_(
+                requests.c.announced_from.is_not(None),
+                student_scope(self, actor, requests.c.student_id, day, year),
+            )
+            query = query.where(or_(visible_item, visible_notice))
         if status is not None:
             query = query.where(requests.c.status == status)
+        if not inbox and actor.context_type == "parent":
+            from .domain_service import ClassbookDomainService
+            from .resources import RESOURCES
+
+            current = ClassbookDomainService(self.db, RESOURCES[0])
+            visible = []
+            skipped = 0
+            # cely pozadavek musi mit opravneny rozsah pred strankovanim
+            with self.db.execute(
+                query.order_by(requests.c.created_at, requests.c.id).execution_options(
+                    yield_per=100
+                )
+            ) as result:
+                for mapping in result.mappings():
+                    row = dict(mapping)
+                    if not current.owns_request(actor, row):
+                        continue
+                    if skipped < offset:
+                        skipped += 1
+                        continue
+                    visible.append(row)
+                    if len(visible) >= limit:
+                        break
+            return visible
         return [
             dict(row)
             for row in self.db.execute(

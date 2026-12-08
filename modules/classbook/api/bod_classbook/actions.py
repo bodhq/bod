@@ -20,6 +20,7 @@ from .queries import (
     can_read_internal_notes,
     excuse_detail,
     lesson_detail,
+    lesson_summaries,
     person_name,
     public_record,
     require_lesson_read,
@@ -39,6 +40,7 @@ from .schemas import (
     ExcuseDetail,
     ExcuseInboxRead,
     LessonDetail,
+    LessonSummary,
 )
 
 router = APIRouter(
@@ -58,6 +60,7 @@ class MarkAttendance(DomainInput):
 
 
 class ExcuseRequest(DomainInput):
+    command_id: UUID | None = None
     student_id: UUID
     reason: str = Field(min_length=1, max_length=10000)
     attendance_record_ids: list[UUID] = Field(min_length=1, max_length=100)
@@ -68,6 +71,7 @@ class MarkAttendanceBatch(DomainInput):
 
 
 class Decision(DomainInput):
+    command_id: UUID | None = None
     decision: Literal["approved", "rejected"]
     note: str | None = Field(default=None, max_length=10000)
 
@@ -145,7 +149,11 @@ def request_excuse(
     payload: ExcuseRequest, actor: CurrentContextDep, session: SessionDep
 ) -> object:
     return service(session, "absence_excuse_requests").request_excuse(
-        actor, payload.student_id, payload.reason, payload.attendance_record_ids
+        actor,
+        payload.student_id,
+        payload.reason,
+        payload.attendance_record_ids,
+        payload.command_id,
     )
 
 
@@ -161,7 +169,7 @@ def decide(
     session: SessionDep,
 ) -> object:
     return service(session, "absence_excuse_items").decide(
-        actor, request_id, record_id, payload.decision, payload.note
+        actor, request_id, record_id, payload.decision, payload.note, payload.command_id
     )
 
 
@@ -176,7 +184,12 @@ def decide_batch(
     session: SessionDep,
 ) -> object:
     return service(session, "absence_excuse_items").decide_many(
-        actor, request_id, payload.record_ids, payload.decision, payload.note
+        actor,
+        request_id,
+        payload.record_ids,
+        payload.decision,
+        payload.note,
+        payload.command_id,
     )
 
 
@@ -207,7 +220,7 @@ def my_attendance(
     return [
         public_record(row)
         for row in ClassbookRepository(session).attendance(
-            student_id, page.offset, page.limit, date_from, date_to
+            student_id, page.offset, page.limit, date_from, date_to, actor
         )
     ]
 
@@ -229,7 +242,7 @@ def my_excuses(
     )
 
 
-@router.get("/my-lessons", response_model=list[ClassbookEntriesRead])
+@router.get("/my-lessons", response_model=list[LessonSummary])
 def my_lessons(
     actor: CurrentContextDep,
     session: SessionDep,
@@ -244,12 +257,14 @@ def my_lessons(
         "Začátek musí být před koncem.",
     )
     internal = can_read_internal_notes(actor)
-    return [
-        public_record(row, internal=internal)
-        for row in ClassbookRepository(session).lessons(
-            actor, page.offset, page.limit, date_from, date_to
-        )
-    ]
+    repo = ClassbookRepository(session)
+    return lesson_summaries(
+        repo,
+        [
+            public_record(row, internal=internal)
+            for row in repo.lessons(actor, page.offset, page.limit, date_from, date_to)
+        ],
+    )
 
 
 @router.get("/lessons/{entry_id}", response_model=LessonDetail)

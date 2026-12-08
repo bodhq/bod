@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from bod_core.access.services import AccessContext
@@ -51,6 +51,9 @@ def candidates(
     session: SessionDep,
     q: str = Query(default="", max_length=100),
     class_id: UUID | None = None,
+    class_ids: Annotated[list[UUID] | None, Query(max_length=100)] = None,
+    grade_level: int | None = Query(default=None, ge=1, le=13),
+    excluded_student_ids: Annotated[list[UUID] | None, Query(max_length=10000)] = None,
     study_field_id: UUID | None = None,
     specialization_id: UUID | None = None,
     gender: Literal["female", "male", "other"] | None = None,
@@ -68,6 +71,9 @@ def candidates(
             on_date=on_date,
             q=q,
             class_id=class_id,
+            class_ids=class_ids or [],
+            grade_level=grade_level,
+            excluded_student_ids=excluded_student_ids or [],
             study_field_id=study_field_id,
             specialization_id=specialization_id,
             gender=gender,
@@ -273,10 +279,9 @@ def my_children(actor: CurrentContextDep, session: SessionDep) -> object:
     )
     current.access.require(actor, "profile.self.read")
     authorize(actor.context_type == "parent", "Přehled je určen rodičům.")
-    students = {
-        row["student_id"]
-        for row in current.repo.rows("parent_students", parent_id=actor.user.id)
-    }
+    from .audiences import own_students
+
+    students = own_students(current.repo, actor)
     result = []
     for student in students:
         user = current.repo.one("users", id=student)

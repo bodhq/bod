@@ -50,6 +50,7 @@ class AccessContext:
     # Snapshot pro audit: při odebrání vlastní role se session může změnit.
     active_role_code: str | None
     context_type: str | None = None
+    mfa_setup_required: bool = False
 
 
 class AccessService:
@@ -77,8 +78,24 @@ class AccessService:
             for code in self.repo.permission_codes(active)
             if permission_available(code)
         }
+        mfa_setup_required = False
+        if settings.require_privileged_mfa and permissions & ADMIN_PERMISSIONS:
+            from bod_core.auth.models import MfaCredential
+
+            credential = self.repo.db.get(
+                MfaCredential, user.id, populate_existing=True
+            )
+            mfa_setup_required = credential is None or not credential.enabled
+            if mfa_setup_required:
+                permissions &= {"profile.self.read", "profile.self.update"}
         return AccessContext(
-            user, session, roles, permissions, active, self.repo.role_context(active)
+            user,
+            session,
+            roles,
+            permissions,
+            active,
+            self.repo.role_context(active),
+            mfa_setup_required,
         )
 
     def me(self, context: AccessContext) -> MeRead:
@@ -87,6 +104,7 @@ class AccessService:
             **data,
             active_role=context.active_role_code,
             active_context=context.context_type,
+            mfa_setup_required=context.mfa_setup_required,
             permissions=[]
             if context.user.must_change_password
             else sorted(context.permissions),
@@ -95,6 +113,15 @@ class AccessService:
     def require(self, context: AccessContext, permission: str) -> None:
         if context.user.must_change_password:
             raise AccessError("password_change_required", "Nejdřív změň dočasné heslo.")
+        if context.mfa_setup_required and permission not in {
+            "profile.self.read",
+            "profile.self.update",
+        }:
+            error = AccessError(
+                "forbidden", "Pro správu systému nejdřív aktivuj druhý faktor."
+            )
+            error.reason = "mfa_setup_required"
+            raise error
         if permission not in context.permissions:
             raise AccessError(
                 "forbidden", "Pro tuto operaci nemáš oprávnění v aktivní roli."
@@ -223,6 +250,13 @@ class AccessService:
             self.validate_roles(roles)
             password = generate_password()
             fields = payload.model_dump(exclude={"username", "role_codes"})
+            if "locale" not in payload.model_fields_set:
+                from bod_core.domain.repository import DomainRepository
+                from bod_core.operations.configuration import configuration
+
+                fields["locale"] = configuration(DomainRepository(self.repo.db))[
+                    "locale"
+                ]
             username = payload.username or f"u_{secrets.token_hex(6)}"
             user = User(
                 username=username, hashed_password=hash_password(password), **fields

@@ -43,3 +43,73 @@ def school_before_write(
         "teaching_assignments", group_id=old["id"]
     ):
         validate_group_source(data, old)
+
+
+def teaches_group(
+    repo: DomainRepository, actor: Any, group_id: Any, day: Any, subject_id: Any
+) -> bool:
+    plans = {p["id"]: p for p in repo.rows("teaching_plans")}
+    years = {y["id"]: y for y in repo.rows("school_years")}
+    return any(
+        a["teacher_id"] == actor.user.id
+        and a["group_id"] == group_id
+        and (subject_id is None or a["subject_id"] == subject_id)
+        and years[plans[a["teaching_plan_id"]]["school_year_id"]]["starts_on"]
+        <= day
+        < years[plans[a["teaching_plan_id"]]["school_year_id"]]["ends_on"]
+        for a in repo.rows("teaching_assignments")
+    )
+
+
+def room_occupancy(
+    repo: DomainRepository, room_id: Any, start: Any, end: Any
+) -> dict[str, bool]:
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    from bod_core.domain.services import overlaps
+
+    from .repository import resolved_lessons
+
+    versions = [
+        v
+        for v in repo.rows("timetable_versions")
+        if v["status"] in {"published", "archived"}
+    ]
+    plans = {p["id"]: p for p in repo.rows("teaching_plans")}
+    years = {y["id"]: y for y in repo.rows("school_years")}
+    lessons = []
+    coverage = False
+    for version in versions:
+        plan = plans[version["teaching_plan_id"]]
+        year = years[plan["school_year_id"]]
+        zone = ZoneInfo(plan["timezone"])
+        first = start.astimezone(zone).date()
+        last = (end - timedelta(microseconds=1)).astimezone(zone).date()
+        lessons.extend(
+            resolved_lessons(
+                repo, [version], date_from=first, date_to=last + timedelta(days=1)
+            )
+        )
+        coverage = coverage or (
+            max(version["valid_from"], year["starts_on"])
+            <= first
+            <= last
+            < min(version["valid_to"] or year["ends_on"], year["ends_on"])
+        )
+    return {
+        "occupied": any(
+            r["room_id"] == room_id
+            and overlaps(start, end, r["starts_at"], r["ends_at"])
+            for r in lessons
+        ),
+        "coverage_complete": coverage,
+    }
+
+
+def acknowledge_command(
+    repo: DomainRepository, actor: Any, command_id: Any
+) -> list[dict[str, Any]]:
+    return repo.rows(
+        "timetable_commands", actor_id=actor.user.id, command_id=command_id
+    )

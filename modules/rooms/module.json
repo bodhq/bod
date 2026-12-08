@@ -3,7 +3,7 @@
   "id": "rooms",
   "title": "Učebny",
   "requires": ["school"],
-  "routers": ["router"],
+  "routers": ["transfer_times", "router"],
   "tables": [
     "room_types",
     "buildings",
@@ -12,7 +12,8 @@
     "group_home_rooms",
     "room_distance_models",
     "room_connections",
-    "room_unavailability"
+    "room_unavailability",
+    "room_transfer_times"
   ],
   "permissions": {
     "rooms.manage": "Spravovat místnosti a jejich dostupnost"

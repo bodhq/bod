@@ -13,6 +13,11 @@ from pydantic import Field
 from .room_selection import room_type_matches
 
 IssueCode = Literal[
+    "transfer_time_insufficient",
+    "transfer_time_unknown",
+    "teacher_qualification_unknown",
+    "teacher_not_qualified",
+    "reservation_collision",
     "teacher_collision",
     "room_collision",
     "group_collision",
@@ -41,6 +46,13 @@ IssueCode = Literal[
     "home_room",
     "room_transfer",
     "preference_invalid",
+    "teaching_time_preference",
+    "room_preference",
+    "workload_missing",
+    "block_workload",
+    "group_composition_unknown",
+    "suitable_room_missing",
+    "calendar_no_teaching_dates",
 ]
 
 
@@ -61,7 +73,13 @@ class TimetableIssue(DomainRead):
     student_ids: list[UUID] = Field(default_factory=list)
     preference_id: UUID | None = None
     penalty: float = 0
+    preference_weight: int | None = None
+    violation_units: float = 0
     recommendation: str | None = None
+    from_room_id: UUID | None = None
+    to_room_id: UUID | None = None
+    required_transfer_seconds: int | None = None
+    available_transfer_seconds: int | None = None
 
 
 def lesson_issues(
@@ -72,6 +90,17 @@ def lesson_issues(
     check_resources: bool = True,
     include_warnings: bool = False,
 ) -> Iterator[TimetableIssue]:
+    from bod_core.modules import hook_results
+
+    if check_resources:
+        for findings in hook_results("timetable.additional_issues", repo, lessons):
+            for finding in findings:
+                yield TimetableIssue.model_validate(finding)
+    from .mobility import qualification_issues, transfer_issues
+
+    yield from transfer_issues(repo, lessons, include_warnings=include_warnings)
+    if include_warnings:
+        yield from qualification_issues(repo, lessons)
     rooms = {r["id"]: r for r in repo.rows("rooms")}
     assignments = {a["id"]: a for a in repo.rows("teaching_assignments")}
     entries = {e["id"]: e for e in repo.rows("timetable_entries")}
@@ -193,6 +222,20 @@ def lesson_issues(
                     "Souběžné skupiny obsahují stejné žáky.",
                 ),
             ]
+            if (
+                include_warnings
+                and row["group_id"] != other["group_id"]
+                and (not row["students"] or not other["students"])
+            ):
+                yield TimetableIssue(
+                    code="group_composition_unknown",
+                    severity="warning",
+                    message=(
+                        "U souběžné výuky nelze doložit disjunkci skupin "
+                        "bez známého složení obou skupin."
+                    ),
+                    **pair_context,
+                )
             for invalid, code, message in collision_checks:
                 if invalid:
                     yield TimetableIssue(code=code, message=message, **pair_context)
@@ -214,6 +257,10 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             issue.division_id,
             tuple(issue.student_ids),
             issue.preference_id,
+            issue.from_room_id,
+            issue.to_room_id,
+            issue.required_transfer_seconds,
+            issue.available_transfer_seconds,
         )
         if key not in result:
             result[key] = issue.model_copy()
@@ -221,6 +268,7 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             existing = result[key]
             existing.occurrences += issue.occurrences
             existing.penalty += issue.penalty
+            existing.violation_units += issue.violation_units
             existing.shared_student_count = max(
                 existing.shared_student_count, issue.shared_student_count
             )

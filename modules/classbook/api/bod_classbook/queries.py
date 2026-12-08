@@ -59,14 +59,19 @@ def lesson_detail(
     participants = repo.rows("classbook_participants", classbook_entry_id=entry_id)
     if not staff:
         students = repo.students(actor)
-        participants = [row for row in participants if row["student_id"] in students]
+        participants = [
+            row
+            for row in participants
+            if row["student_id"] in students
+            and current.owns_student_lesson(actor, row["student_id"], lesson)
+        ]
     records = {
         row["student_id"]: public_record(row, internal=internal)
         for row in repo.rows("attendance_records", classbook_entry_id=entry_id)
     }
     users = referenced_rows(repo, "users", {p["student_id"] for p in participants})
     return {
-        "lesson": public_record(lesson, internal=internal),
+        "lesson": lesson_summaries(repo, [public_record(lesson, internal=internal)])[0],
         "participants": sorted(
             [
                 {
@@ -89,6 +94,11 @@ def excuse_detail(
     repo = ClassbookRepository(current.repo.db)
     request = repo.one("absence_excuse_requests", id=request_id)
     owner = current.owns_student(actor, request["student_id"])
+    if actor.context_type == "parent":
+        authorize(
+            current.owns_request(actor, request),
+            "Pověření nepokrývá celé období a všechny položky žádosti.",
+        )
     manager = "classbook.manage" in actor.permissions
     current.access.require(
         actor,
@@ -104,9 +114,12 @@ def excuse_detail(
         allowed = "attendance.excuse" in actor.permissions and repo.can_decide(
             actor, record["id"]
         )
-        if not (owner or manager or allowed):
-            continue
         lesson = repo.one("classbook_entries", id=record["classbook_entry_id"])
+        item_owner = owner and current.owns_student_lesson(
+            actor, request["student_id"], lesson
+        )
+        if not (item_owner or manager or allowed):
+            continue
         subject = repo.one("subjects", id=lesson["subject_id"])
         details.append(
             {
@@ -122,6 +135,49 @@ def excuse_detail(
                 and item["decision"] == "pending",
             }
         )
-    authorize(owner or manager or bool(details), "Nemáš přístup k této žádosti.")
+    if request.get("announced_from"):
+        from zoneinfo import ZoneInfo
+
+        from bod_core.domain.services import instant
+        from bod_core.operations.configuration import configuration
+
+        day = (
+            instant(request["announced_from"])
+            .astimezone(ZoneInfo(configuration(repo)["timezone"]))
+            .date()
+        )
+        year = next(
+            (
+                y["id"]
+                for y in repo.rows("school_years")
+                if y["starts_on"] <= day < y["ends_on"]
+            ),
+            None,
+        )
+        owner = owner and current.owns_student(
+            actor, request["student_id"], day=day, school_year_id=year
+        )
+    else:
+        owner = owner and bool(details)
+    authorize(
+        owner or manager or bool(details) or repo.can_read_notice(actor, request_id),
+        "Nemáš přístup k této žádosti.",
+    )
     user = repo.one("users", id=request["student_id"])
     return request | {"student_name": person_name(user), "items": details}
+
+
+def lesson_summaries(
+    repo: ClassbookRepository, rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    subjects = referenced_rows(repo, "subjects", {r["subject_id"] for r in rows})
+    groups = referenced_rows(repo, "teaching_groups", {r["group_id"] for r in rows})
+    return [
+        r
+        | {
+            "subject_code": subjects[r["subject_id"]]["code"],
+            "subject_name": subjects[r["subject_id"]]["name"],
+            "group_name": groups[r["group_id"]]["name"],
+        }
+        for r in rows
+    ]

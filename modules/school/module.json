@@ -3,7 +3,15 @@
   "id": "school",
   "title": "Evidence školy",
   "requires": [],
-  "routers": ["actions", "router"],
+  "routers": [
+    "parent_access",
+    "teacher_qualifications",
+    "rollover",
+    "imports",
+    "group_preview",
+    "actions",
+    "router"
+  ],
   "tables": [
     "school_years",
     "study_fields",
@@ -17,7 +25,11 @@
     "teaching_group_memberships",
     "group_specialization_rules",
     "group_study_field_rules",
-    "role_school_scopes"
+    "role_school_scopes",
+    "school_import_identities",
+    "teacher_subject_qualifications",
+    "student_access_contexts",
+    "parent_access_grants"
   ],
   "permissions": {
     "school.manage": "Spravovat evidenci školy, tříd a skupin"

@@ -19,6 +19,13 @@ from scripts.wheels import bundle
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def has_frontend(name):
+    if name == "core-web":
+        return True
+    manifest = json.loads((ROOT / "modules" / name / "module.json").read_text())
+    return manifest.get("web", {}).get("enabled", True)
+
+
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
@@ -37,6 +44,8 @@ def metadata(name):
             raise ValueError("API a frontend jádra mají různé verze.")
         return data["project"]["version"]
     data = tomllib.loads((ROOT / "modules" / name / "api/pyproject.toml").read_text())
+    if not has_frontend(name):
+        return data["project"]["version"]
     web = json.loads((ROOT / "modules" / name / "web/package.json").read_text())
     if web["version"] != data["project"]["version"]:
         raise ValueError(f"API a frontend modulu {name} mají různé verze.")
@@ -75,15 +84,10 @@ def build(name, architecture):
         env.pop("BOD_MODULE", None)
     (target / ".gitignore").unlink(missing_ok=True)
     shutil.copyfile(ROOT / "LICENSE", target / "LICENSE")
-    run("corepack", "pnpm", "--filter", "@bod/web", "build", env=env)
-    source = ROOT / (
-        "apps/web/dist" if name == "core-web" else f"modules/{name}/web/dist"
-    )
     inventory = ROOT / "dist/sbom" / name / architecture
     if inventory.exists():
         shutil.rmtree(inventory)
     inventory.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source / "sbom/web.cdx.json", inventory / "web.cdx.json")
     if name != "core-web":
         run(
             "uv",
@@ -100,6 +104,14 @@ def build(name, architecture):
             str(inventory / "site-packages"),
             *(str(wheel) for wheel in sorted(target.glob("*.whl"))),
         )
+    if not has_frontend(name):
+        print(target)
+        return
+    run("corepack", "pnpm", "--filter", "@bod/web", "build", env=env)
+    source = ROOT / (
+        "apps/web/dist" if name == "core-web" else f"modules/{name}/web/dist"
+    )
+    shutil.copyfile(source / "sbom/web.cdx.json", inventory / "web.cdx.json")
     with (
         (target / "web.tar.gz").open("wb") as raw,
         gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as compressed,

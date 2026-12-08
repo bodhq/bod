@@ -14,8 +14,8 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["bod_classbook"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"../module.json" = "bod_classbook/module.json"
+[tool.hatch.build.hooks.custom]
+path = ".hatch/bod.py"
 
 [tool.uv.sources]
 bod-core = { workspace = true }

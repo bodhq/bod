@@ -199,6 +199,8 @@ class Release:
                     if (
                         manifest["id"] != name
                         or manifest["requires"] != record["requires"]
+                        or manifest.get("web", {}).get("enabled", True)
+                        != record.get("web", {}).get("enabled", True)
                     ):
                         raise ValueError(f"Manifest neodpovídá vydání: {name}")
                     wheel_files = list(package.glob("*.whl"))
@@ -216,15 +218,16 @@ class Release:
                         ):
                             raise ValueError(f"Konfliktní sdílený wheel: {wheel.name}")
                         shutil.copyfile(wheel, target_wheel)
-                    unpack(
-                        package / "web.tar.gz",
-                        staging / "web" / "modules" / name / record["version"],
-                    )
-                    check_frontend(
-                        staging / "web/modules" / name / record["version"],
-                        name,
-                        record["version"],
-                    )
+                    if manifest.get("web", {}).get("enabled", True):
+                        unpack(
+                            package / "web.tar.gz",
+                            staging / "web" / "modules" / name / record["version"],
+                        )
+                        check_frontend(
+                            staging / "web/modules" / name / record["version"],
+                            name,
+                            record["version"],
+                        )
             (staging / "modules.json").write_text(json.dumps(lock, indent=2) + "\n")
             (staging / "python").mkdir()
             # runtime musi byt citelny i neprivilegovanymi uzivateli api a caddy

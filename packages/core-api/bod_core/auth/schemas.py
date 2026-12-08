@@ -8,6 +8,19 @@ from pydantic import BaseModel, ConfigDict, Field
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: Username
+    otp: str | None = Field(
+        default=None,
+        pattern=r"^\d{6}$",
+        repr=False,
+        json_schema_extra={"writeOnly": True},
+    )
+    recovery_code: str | None = Field(
+        default=None,
+        min_length=16,
+        max_length=100,
+        repr=False,
+        json_schema_extra={"writeOnly": True},
+    )
     password: str = Field(
         min_length=1,
         max_length=1024,

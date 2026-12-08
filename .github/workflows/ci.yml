@@ -187,7 +187,7 @@ jobs:
           push-to-registry: true
           create-storage-record: false
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
-        if: needs.changes.outputs.release == 'true'
+        if: needs.changes.outputs.release == 'true' && hashFiles(format('dist/sbom/{0}/{1}/web.cdx.json', matrix.name, matrix.arch)) != ''
         with:
           subject-name: ghcr.io/bodhq/bod/web
           subject-digest: ${{ steps.published.outputs.digest }}

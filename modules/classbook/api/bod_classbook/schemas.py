@@ -30,6 +30,7 @@ class ClassbookEntriesPatch(DomainInput):
 
 
 class ClassbookEntriesRead(DomainRead):
+    timezone: str
     id: UUID
     lesson_occurrence_id: UUID | None
     group_id: UUID
@@ -47,6 +48,12 @@ class ClassbookEntriesRead(DomainRead):
     updated_by: UUID
     created_at: datetime
     updated_at: datetime
+
+
+class LessonSummary(ClassbookEntriesRead):
+    group_name: str
+    subject_code: str
+    subject_name: str
 
 
 class ClassbookParticipantsCreate(DomainInput):
@@ -112,6 +119,8 @@ class AbsenceExcuseRequestsPatch(DomainInput):
 
 
 class AbsenceExcuseRequestsRead(DomainRead):
+    announced_from: datetime | None
+    announced_to: datetime | None
     id: UUID
     student_id: UUID
     requested_by: UUID
@@ -148,7 +157,7 @@ class LessonStudent(DomainRead):
 
 
 class LessonDetail(DomainRead):
-    lesson: ClassbookEntriesRead
+    lesson: LessonSummary
     participants: list[LessonStudent]
 
 

@@ -113,7 +113,62 @@ def add_user_locale(connection: Connection) -> None:
     )
 
 
-CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (add_user_locale,)
+def operational_contracts(connection: Connection) -> None:
+    for name in (
+        "core_commands",
+        "core_operation_plans",
+        "notification_events",
+        "notifications",
+        "notification_preferences",
+        "media_files",
+        "media_links",
+        "school_configuration",
+        "data_policies",
+    ):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+
+
+def backfill_generated_avatars(connection: Connection) -> None:
+    from uuid import UUID
+
+    from bod_core.users.generated_avatar import generated_url
+
+    for identity in connection.execute(
+        text("SELECT id FROM users WHERE avatar_url IS NULL")
+    ).scalars():
+        connection.execute(
+            text(
+                "UPDATE users SET avatar_url=:url WHERE id=:id AND avatar_url IS NULL"
+            ),
+            {"url": generated_url(UUID(str(identity))), "id": identity},
+        )
+
+
+def identity_lifecycle(connection: Connection) -> None:
+    connection.execute(
+        text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at timestamptz")
+    )
+    for name in (
+        "identity_tokens",
+        "identity_rate_buckets",
+        "mfa_credentials",
+        "identity_deliveries",
+    ):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+
+
+def finalize_api_contracts(connection: Connection) -> None:
+    operational_contracts(connection)
+    identity_lifecycle(connection)
+
+
+CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
+    add_user_locale,
+    operational_contracts,
+    backfill_generated_avatars,
+    identity_lifecycle,
+    finalize_api_contracts,
+)
 
 
 def upgrade_modules(connection: Connection) -> None:

@@ -110,3 +110,17 @@ def run_hooks(event: str, *args: Any) -> None:
                 import_module(f"{namespace(identifier)}.{module}"), function
             )
             callback(*args)
+
+
+def hook_results(event: str, *args: Any) -> list[Any]:
+    results = []
+    for identifier, manifest in definitions.items():
+        target = manifest.get("api", {}).get("hooks", {}).get(event)
+        if target:
+            module, _, function = target.rpartition(".")
+            results.append(
+                getattr(import_module(f"{namespace(identifier)}.{module}"), function)(
+                    *args
+                )
+            )
+    return results

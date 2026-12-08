@@ -22,6 +22,7 @@ class TeachingPlansPatch(DomainInput):
 
 
 class TeachingPlansRead(DomainRead):
+    timezone: str
     id: UUID
     school_year_id: UUID
     name: str
@@ -147,11 +148,13 @@ class TeachingPlanCalendarDaysRead(DomainRead):
 class TeachingAssignmentWeeksCreate(DomainInput):
     teaching_assignment_id: UUID = Field(default=...)
     cycle_week_id: UUID = Field(default=...)
-    periods: StrictInt = Field(default=...)
+    periods: StrictInt = Field(
+        ge=0, description="0 znamená bez výuky; chybějící řádek znamená nezadáno."
+    )
 
 
 class TeachingAssignmentWeeksPatch(DomainInput):
-    periods: StrictInt | None = Field(default=None)
+    periods: StrictInt | None = Field(default=None, ge=0)
 
 
 class TeachingAssignmentWeeksRead(DomainRead):
@@ -337,6 +340,8 @@ PreferenceCode = Literal[
     "avoid_late_ends",
     "teacher_time",
     "prefer_near_office",
+    "teaching_time",
+    "prefer_room",
 ]
 
 

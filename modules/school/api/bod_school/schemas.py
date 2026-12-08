@@ -249,6 +249,9 @@ class GroupCandidateFilters(BaseModel):
     on_date: date
     q: str = Field(default="", max_length=100)
     class_id: UUID | None = None
+    class_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    grade_level: StrictInt | None = Field(default=None, ge=1, le=13)
+    excluded_student_ids: list[UUID] = Field(default_factory=list, max_length=10000)
     study_field_id: UUID | None = None
     specialization_id: UUID | None = None
     gender: Literal["female", "male", "other"] | None = None
