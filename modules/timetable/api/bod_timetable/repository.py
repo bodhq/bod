@@ -9,10 +9,37 @@ from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
 from bod_school.repository import RosterSnapshot
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlmodel import SQLModel
 
 SCHOOL_ZONE = ZoneInfo("Europe/Prague")
+
+
+def planning_teachers(repo: DomainRepository) -> list[dict[str, Any]]:
+    users = repo.table("users")
+    roles = repo.table("user_roles")
+    scopes = repo.table("role_school_scopes")
+    identities = (
+        select(roles.c.user_id)
+        .outerjoin(scopes, scopes.c.role_code == roles.c.role_code)
+        .where(
+            or_(roles.c.role_code == "teacher", scopes.c.school_role_code == "teacher")
+        )
+    )
+    query = select(
+        *(
+            users.c[name]
+            for name in (
+                "id",
+                "username",
+                "first_name",
+                "last_name",
+                "display_name",
+                "is_active",
+            )
+        )
+    ).where(users.c.id.in_(identities))
+    return [dict(row) for row in repo.db.execute(query).mappings()]
 
 
 def content_hash(value: Any) -> str:

@@ -5,11 +5,16 @@ from time import monotonic
 from uuid import UUID
 
 from bod_core.access.repository import AccessError
-from bod_core.domain.services import require
 
 from .diagnostics import version_issues
-from .generation_schemas import GenerationRequest, GenerationResult
-from .planning import placement_issues, placement_state, validation_service
+from .generation_schemas import (
+    MAX_ASSIGNMENTS,
+    MAX_CYCLE_WEEKS,
+    MAX_SEARCH_DEPTH,
+    GenerationRequest,
+    GenerationResult,
+)
+from .planning import fail, placement_issues, placement_state, validation_service
 from .planning_schemas import AssignmentWeekPlacement, PlacementTerm, ScoreComponent
 from .repository import PlanningSnapshot, resolved_lessons
 from .room_selection import room_type_matches
@@ -27,30 +32,42 @@ def solve(
     version_id: UUID,
     payload: GenerationRequest,
     progress: Callable[[int], bool],
-) -> tuple[str, GenerationResult | None, int]:
+) -> tuple[str, GenerationResult | None, int, str]:
     started = monotonic()
     nodes = 0
     version = snapshot.one("timetable_versions", id=version_id)
-    require(version["status"] == "draft", "Generátor pracuje pouze s návrhem.")
+    if version["status"] != "draft":
+        fail(
+            "version_not_draft",
+            "Generátor pracuje pouze s návrhem.",
+            timetable_version_id=str(version_id),
+        )
     assignments = snapshot.rows(
         "teaching_assignments", teaching_plan_id=version["teaching_plan_id"]
     )
-    require(len(assignments) <= 200, "Běh podporuje nejvýše 200 úvazků v plánu.")
     all_ids = {a["id"] for a in assignments}
     requested = set(payload.teaching_assignment_ids) or all_ids
-    require(requested <= all_ids, "Výběr obsahuje úvazek z jiného plánu.")
+    if not requested <= all_ids:
+        fail(
+            "assignment_outside_plan",
+            "Výběr obsahuje úvazek z jiného plánu.",
+            teaching_assignment_ids=sorted(map(str, requested - all_ids)),
+        )
     weeks = snapshot.rows(
         "teaching_cycle_weeks", teaching_plan_id=version["teaching_plan_id"]
     )
-    require(len(weeks) <= 8, "Běh podporuje nejvýše osm typů týdnů.")
+    if len(weeks) > MAX_CYCLE_WEEKS:
+        fail(
+            "cycle_week_limit",
+            "Běh podporuje nejvýše osm typů týdnů.",
+            teaching_plan_id=str(version["teaching_plan_id"]),
+            maximum=MAX_CYCLE_WEEKS,
+            actual=len(weeks),
+        )
     loads = {
         (r["teaching_assignment_id"], r["cycle_week_id"]): r["periods"]
         for r in snapshot.rows("teaching_assignment_weeks")
     }
-    require(
-        all((a["id"], w["id"]) in loads for a in assignments for w in weeks),
-        "Nejdřív doplň všechny dotace; nula označuje týden bez výuky.",
-    )
     from .cycles import mondays
 
     plan = snapshot.one("teaching_plans", id=version["teaching_plan_id"])
@@ -59,23 +76,47 @@ def solve(
         version["valid_from"] or year["starts_on"],
         version["valid_to"] or year["ends_on"],
     )
-    require(bool(assignments) and bool(weeks), "Nejdřív doplň zadání a typy týdnů.")
-    require(
-        year["starts_on"] <= start < end <= year["ends_on"], "Neplatné období rozvrhu."
-    )
+    if not assignments or not weeks:
+        fail(
+            "generation_setup_missing",
+            "Nejdřív doplň zadání a typy týdnů.",
+            teaching_plan_id=str(plan["id"]),
+            assignments_missing=not assignments,
+            cycle_weeks_missing=not weeks,
+        )
+    if not year["starts_on"] <= start < end <= year["ends_on"]:
+        fail(
+            "generation_period_invalid",
+            "Neplatné období rozvrhu.",
+            timetable_version_id=str(version_id),
+            school_year_id=str(year["id"]),
+        )
     calendar = {
         r["week_starts_on"]
         for r in snapshot.rows(
             "teaching_plan_calendar_weeks", teaching_plan_id=plan["id"]
         )
     }
-    require(
-        not (set(mondays(start, end)) - calendar),
-        "Nejdřív doplň kalendář celého posuzovaného období.",
-    )
+    missing_calendar = set(mondays(start, end)) - calendar
+    if missing_calendar:
+        fail(
+            "calendar_incomplete",
+            "Nejdřív doplň kalendář celého posuzovaného období.",
+            teaching_plan_id=str(plan["id"]),
+            week_starts_on=sorted(d.isoformat() for d in missing_calendar),
+        )
     validator = validation_service(current, snapshot)
     for assignment in assignments:
-        validator.user_role(assignment["teacher_id"], "teacher")
+        try:
+            validator.user_role(assignment["teacher_id"], "teacher")
+        except AccessError as error:
+            fail(
+                "teacher_invalid",
+                "Učitel úvazku nemá platnou učitelskou roli.",
+                teacher_id=str(assignment["teacher_id"]),
+                teaching_assignment_id=str(assignment["id"]),
+                underlying_reason=error.reason,
+            )
     entries = snapshot.rows("timetable_entries", timetable_version_id=version_id)
     occurrences = {o["timetable_entry_id"] for o in snapshot.rows("lesson_occurrences")}
     members = snapshot.rows("teaching_block_members")
@@ -99,16 +140,57 @@ def solve(
                 for m in members
                 if m["block_id"] in block_ids
             )
+            if not identities <= all_ids:
+                fail(
+                    "block_assignment_invalid",
+                    "Blok odkazuje na zadání jiného plánu.",
+                    block_ids=sorted(map(str, block_ids)),
+                    cycle_week_id=str(week["id"]),
+                )
             seen.update(identities)
             own = [by_id[i] for i in sorted(identities, key=str)]
             target_scopes = {(i, week["id"]) for i in identities}
             scopes.update(target_scopes)
+            missing_loads = target_scopes - loads.keys()
+            if missing_loads:
+                fail(
+                    "workload_missing",
+                    "Nejdřív doplň dotace vybrané výuky.",
+                    missing=[
+                        {"teaching_assignment_id": str(a), "cycle_week_id": str(w)}
+                        for a, w in sorted(missing_loads, key=str)
+                    ],
+                )
             required = {loads[s] for s in target_scopes}
-            require(len(required) == 1, "Členové bloku musí mít stejné dotace.")
+            if len(required) != 1:
+                fail(
+                    "block_workload",
+                    "Členové bloku musí mít stejné dotace.",
+                    block_ids=sorted(map(str, block_ids)),
+                    cycle_week_id=str(week["id"]),
+                    teaching_assignment_ids=sorted(map(str, identities)),
+                )
             length = lcm(*(a["consecutive_periods"] for a in own))
             count = next(iter(required))
-            require(count % length == 0, "Dotace není násobkem požadované délky bloku.")
+            if count % length:
+                fail(
+                    "block_length",
+                    "Dotace není násobkem požadované délky bloku.",
+                    block_ids=sorted(map(str, block_ids)),
+                    cycle_week_id=str(week["id"]),
+                    teaching_assignment_ids=sorted(map(str, identities)),
+                    required_periods=count,
+                    consecutive_periods=length,
+                )
             tasks.append((own, week["id"], length, count))
+    selected_count = len({a for a, _week in scopes})
+    if selected_count > MAX_ASSIGNMENTS:
+        fail(
+            "assignment_limit",
+            "Výběr včetně členů bloků překračuje limit úvazků.",
+            maximum=MAX_ASSIGNMENTS,
+            actual=selected_count,
+        )
     fixed = [
         e
         for e in entries
@@ -139,7 +221,12 @@ def solve(
         for a in assignments
         if a["id"] in {scope[0] for scope in scopes}
     }
-    require(bool(slots), "Nejdřív doplň zvonění.")
+    if not slots:
+        fail(
+            "time_grid_empty",
+            "Nejdřív doplň zvonění.",
+            time_grid_id=str(version["time_grid_id"]),
+        )
     tasks.sort(
         key=lambda t: (
             sum(len(room_options[a["id"]]) for a in t[0]),
@@ -149,21 +236,24 @@ def solve(
             str(t[0][0]["id"]),
         )
     )
-    require(
-        len(scopes) + sum(loads[scope] for scope in scopes) <= 800,
-        "Běh překračuje limit hloubky hledání; rozděl generování na menší části.",
-    )
+    depth = len(scopes) + sum(loads[scope] for scope in scopes)
+    if depth > MAX_SEARCH_DEPTH:
+        fail(
+            "search_depth_limit",
+            "Rozděl generování na menší části.",
+            maximum=MAX_SEARCH_DEPTH,
+            actual=depth,
+        )
     best: GenerationResult | None = None
     best_count = -1
 
     def check() -> None:
-        if (
-            nodes >= payload.node_limit
-            or monotonic() - started >= payload.time_limit_seconds
-        ):
-            raise SearchStopped("timed_out")
         if progress(nodes):
             raise SearchStopped("cancelled")
+        if monotonic() - started >= payload.time_limit_seconds:
+            raise SearchStopped("time_limit")
+        if nodes >= payload.node_limit:
+            raise SearchStopped("node_limit")
 
     def replacements_for(repo: PlanningSnapshot) -> list[AssignmentWeekPlacement]:
         return [
@@ -262,7 +352,7 @@ def solve(
             if any(
                 i.severity == "error"
                 and not (
-                    i.code == "workload_mismatch"
+                    i.code in {"workload_mismatch", "workload_missing"}
                     and not set(i.teaching_assignment_ids)
                     & {scope[0] for scope in scopes}
                 )
@@ -434,19 +524,29 @@ def solve(
         return (
             (
                 "succeeded"
-                if best and best.complete and error.reason == "timed_out"
+                if best
+                and best.complete
+                and error.reason in {"time_limit", "node_limit"}
+                else "timed_out"
+                if error.reason in {"time_limit", "node_limit"}
                 else error.reason
             ),
             best,
             nodes,
+            error.reason,
         )
     finally:
         state.checkpoint = None
         snapshot.checkpoint = None
     if best and best.complete:
-        return "succeeded", best, nodes
+        return "succeeded", best, nodes, "complete"
     # hledani navazujicich bloku je omezene; jeho neuspech neni dukaz neproveditelnosti
     exhaustive = all(a["consecutive_periods"] == 1 for a in assignments) and all(
         room_options.values()
     )
-    return ("infeasible" if exhaustive else "failed"), best, nodes
+    return (
+        ("infeasible" if exhaustive else "failed"),
+        best,
+        nodes,
+        ("search_exhausted" if exhaustive else "search_incomplete"),
+    )

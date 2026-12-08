@@ -6,7 +6,11 @@ from bod_core.access.schemas import UserRead
 from bod_core.access.services import AccessContext, AccessService
 from bod_core.exceptions import NotFoundException
 from bod_core.users.avatar_storage import normalize_avatar
-from bod_core.users.generated_avatar import generated_key, generated_url, render_avatar
+from bod_core.users.generated_avatar import (
+    GENERATOR_VERSION,
+    generated_url,
+    materialize_avatar,
+)
 from bod_core.users.models import utcnow
 
 
@@ -39,9 +43,7 @@ class AvatarService:
         if filename is not None and filename != key:
             raise NotFoundException("Profilová fotka již není aktuální.")
         return AvatarImage(
-            data=render_avatar(user_id)
-            if key == generated_key(user_id)
-            else self.storage.read(key),
+            data=self.storage.read(key),
             media_type="image/webp" if key.endswith(".webp") else "image/png",
         )
 
@@ -56,6 +58,8 @@ class AvatarService:
         new_key = self.storage.write(image)
         try:
             user.avatar_url = self.storage.url_for(user_id, new_key)
+            user.avatar_kind = "uploaded"
+            user.avatar_style_version = None
             user.updated_at = utcnow()
             self.access.repo.audit(
                 actor,
@@ -81,9 +85,14 @@ class AvatarService:
         user = self.access.repo.user(user_id, lock=True)
         old_url = user.avatar_url
         old_key = self.storage.key_from_url(user_id, old_url) if old_url else None
-        if old_url == generated_url(user_id):
+        if (
+            old_url == generated_url(user_id, name=user.avatar_name)
+            and user.avatar_kind == "generated"
+        ):
             return
-        user.avatar_url = generated_url(user_id)
+        user.avatar_url = materialize_avatar(user_id, name=user.avatar_name)
+        user.avatar_kind = "generated"
+        user.avatar_style_version = GENERATOR_VERSION
         user.updated_at = utcnow()
         self.access.repo.audit(
             actor,
@@ -94,7 +103,8 @@ class AvatarService:
             after={"avatar_url": user.avatar_url},
         )
         self.access.repo.commit()
-        self.storage.delete(old_key)
+        if old_url != user.avatar_url:
+            self.storage.delete(old_key)
 
     def clean_orphans(self) -> int:
         # Stejný zámek jako při zápisu: úklid nesmí smazat právě nahrávaný soubor.
@@ -112,12 +122,16 @@ class AvatarService:
         """Převede původní PNG; soubory se mažou až po potvrzení nové URL."""
         converted = 0
         for user_id, url in self.access.repo.avatar_references():
-            if not url.endswith(".png") or url == generated_url(user_id):
+            if not url.endswith(".png"):
                 continue
             self.access.repo.lock_management()
             user = self.access.repo.user(user_id, lock=True)
             old_url = user.avatar_url
-            if old_url is None or not old_url.endswith(".png"):
+            if (
+                old_url is None
+                or not old_url.endswith(".png")
+                or user.avatar_kind == "generated"
+            ):
                 self.access.repo.commit()
                 continue
             old_key = self.storage.key_from_url(user_id, old_url)
@@ -141,3 +155,36 @@ class AvatarService:
             self.storage.delete(old_key)
             converted += 1
         return converted
+
+    def backfill_generated(self, version: int = GENERATOR_VERSION) -> int:
+        self.access.repo.lock_management()
+        changed = 0
+        removed = []
+        for user_id, _url in self.access.repo.avatar_references():
+            user = self.access.repo.user(user_id, lock=True)
+            if user.avatar_kind != "generated":
+                continue
+            old_url = user.avatar_url
+            if old_url == generated_url(user_id, version, name=user.avatar_name):
+                continue
+            user.avatar_url = materialize_avatar(
+                user_id, version, name=user.avatar_name
+            )
+            user.avatar_style_version = version
+            if old_url != user.avatar_url:
+                user.updated_at = utcnow()
+                changed += 1
+                if old_url:
+                    removed.append(self.storage.key_from_url(user_id, old_url))
+                self.access.repo.audit(
+                    None,
+                    "avatar.generated",
+                    "users",
+                    str(user_id),
+                    before={"avatar_url": old_url},
+                    after={"avatar_url": user.avatar_url, "style_version": version},
+                )
+        self.access.repo.commit()
+        for key in removed:
+            self.storage.delete(key)
+        return changed

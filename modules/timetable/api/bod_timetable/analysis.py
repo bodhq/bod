@@ -1,6 +1,7 @@
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from datetime import date, datetime, timedelta
 from math import lcm
+from threading import Lock
 from typing import Any, Literal
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from pydantic import Field
 
 from .checks import TimetableIssue
 from .diagnostics import version_issues
+from .mobility import qualification_interval_status
 from .planning import validation_service
 from .repository import PlanningSnapshot, content_hash, resolved_lessons
 from .room_selection import assignment_rooms
@@ -34,7 +36,7 @@ def room_absences(snapshot: PlanningSnapshot) -> list[dict[str, Any]]:
     ]
 
 
-CALCULATION_VERSION = "timetable-analysis-2"
+CALCULATION_VERSION = "timetable-analysis-3"
 
 
 class MetricSource(DomainRead):
@@ -579,12 +581,18 @@ def analyze(
     )
 
 
+ReadinessStatus = Literal[
+    "proven_shortage", "incomplete", "not_proven", "verified_bound"
+]
+ReadinessResource = Literal[
+    "teacher", "room_type", "assignment", "block", "group", "calendar"
+]
+
+
 class ReadinessFinding(DomainRead):
     code: str
-    status: Literal["proven_shortage", "incomplete", "not_proven", "verified_bound"]
-    resource_type: Literal[
-        "teacher", "room_type", "assignment", "block", "group", "calendar"
-    ]
+    status: ReadinessStatus
+    resource_type: ReadinessResource
     resource_id: UUID | None = None
     room_type_code: str | None = None
     cycle_week_id: UUID | None = None
@@ -600,10 +608,20 @@ class SchoolReadiness(DomainRead):
     revision: str
     calculation_version: str = CALCULATION_VERSION
     feasibility_proven: bool = False
+    total_findings: int
+    blocking_count: int
+    incomplete_count: int
+    status_counts: dict[str, int]
     findings: list[ReadinessFinding]
     total: int
     offset: int
     limit: int
+
+
+_readiness_cache: OrderedDict[tuple[str, UUID, str], list[ReadinessFinding]] = (
+    OrderedDict()
+)
+_readiness_lock = Lock()
 
 
 def readiness(
@@ -612,7 +630,65 @@ def readiness(
     version_id: UUID,
     offset: int,
     limit: int,
+    *,
+    status: ReadinessStatus | None = None,
+    resource_type: ReadinessResource | None = None,
+    code: str | None = None,
+    cycle_week_id: UUID | None = None,
 ) -> SchoolReadiness:
+    snapshot.one("timetable_versions", id=version_id)
+    revision = snapshot.revision()
+    key = (revision, version_id, CALCULATION_VERSION)
+    with _readiness_lock:
+        findings = _readiness_cache.get(key)
+        if findings is not None:
+            _readiness_cache.move_to_end(key)
+    if findings is None:
+        findings = _readiness_findings(current, snapshot, version_id)
+        with _readiness_lock:
+            _readiness_cache[key] = findings
+            while len(_readiness_cache) > 8:
+                _readiness_cache.popitem(last=False)
+    counts: Counter[str] = Counter(f.status for f in findings)
+    filtered = [
+        f
+        for f in findings
+        if (status is None or f.status == status)
+        and (resource_type is None or f.resource_type == resource_type)
+        and (code is None or f.code == code)
+        and (cycle_week_id is None or f.cycle_week_id == cycle_week_id)
+    ]
+    return SchoolReadiness(
+        timetable_version_id=version_id,
+        revision=revision,
+        total_findings=len(findings),
+        blocking_count=sum(
+            f.status == "proven_shortage"
+            or any(i.severity == "error" for i in f.issues)
+            for f in findings
+        ),
+        incomplete_count=counts["incomplete"],
+        status_counts={
+            status: counts[status]
+            for status in (
+                "proven_shortage",
+                "incomplete",
+                "not_proven",
+                "verified_bound",
+            )
+        },
+        findings=filtered[offset : offset + limit],
+        total=len(filtered),
+        offset=offset,
+        limit=limit,
+    )
+
+
+def _readiness_findings(
+    current: TimetableService,
+    snapshot: PlanningSnapshot,
+    version_id: UUID,
+) -> list[ReadinessFinding]:
     version = snapshot.one("timetable_versions", id=version_id)
     plan = snapshot.one("teaching_plans", id=version["teaching_plan_id"])
     year = snapshot.one("school_years", id=plan["school_year_id"])
@@ -770,29 +846,21 @@ def readiness(
                 )
             )
         for assignment in assignments:
-            qualifications = snapshot.rows(
-                "teacher_subject_qualifications",
-                teacher_id=assignment["teacher_id"],
-                subject_id=assignment["subject_id"],
+            qualification = qualification_interval_status(
+                snapshot, assignment["teacher_id"], assignment["subject_id"], start, end
             )
-            qualification = qualifications[0] if qualifications else None
-            covered = (
-                qualification is not None
-                and qualification["valid_from"] <= start
-                and (
-                    qualification["valid_to"] is None
-                    or end <= qualification["valid_to"]
-                )
-            )
-            if loads.get((assignment["id"], week["id"]), 0) > 0 and (
-                not covered or qualification and qualification["status"] != "qualified"
+            if (
+                loads.get((assignment["id"], week["id"]), 0) > 0
+                and qualification != "qualified"
             ):
                 findings.append(
                     ReadinessFinding(
                         code="teacher_qualification_unknown"
-                        if not covered
+                        if qualification == "unknown"
                         else "teacher_not_qualified",
-                        status="incomplete" if not covered else "not_proven",
+                        status="incomplete"
+                        if qualification == "unknown"
+                        else "not_proven",
                         resource_type="teacher",
                         resource_id=assignment["teacher_id"],
                         cycle_week_id=week["id"],
@@ -908,11 +976,4 @@ def readiness(
                 code="calendar_missing", status="incomplete", resource_type="calendar"
             )
         )
-    return SchoolReadiness(
-        timetable_version_id=version_id,
-        revision=snapshot.revision(),
-        findings=findings[offset : offset + limit],
-        total=len(findings),
-        offset=offset,
-        limit=limit,
-    )
+    return findings

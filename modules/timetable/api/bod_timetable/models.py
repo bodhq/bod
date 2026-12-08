@@ -692,6 +692,14 @@ class TimetableRuns(SQLModel, table=True):
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
     error_reason: str | None = Field(default=None, max_length=100)
+    error_context: dict[str, Any] | None = Field(default=None, sa_column=Column(JSONB))
+    termination_reason: str | None = Field(default=None, max_length=100)
+    accepted_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    accepted_operation_id: UUID | None = Field(
+        default=None, foreign_key="timetable_operations.id"
+    )
 
 
 class TimetableChangeRequests(SQLModel, table=True):

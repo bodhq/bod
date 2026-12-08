@@ -371,7 +371,7 @@ class TeacherSubjectQualifications(SQLModel, table=True):
     )
     teacher_id: UUID = Field(primary_key=True)
     subject_id: UUID = Field(primary_key=True)
-    valid_from: date
+    valid_from: date = Field(primary_key=True)
     valid_to: date | None = None
     status: str = Field(max_length=20)
     source: str = Field(max_length=1000)

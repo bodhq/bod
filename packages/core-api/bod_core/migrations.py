@@ -140,7 +140,7 @@ def backfill_generated_avatars(connection: Connection) -> None:
             text(
                 "UPDATE users SET avatar_url=:url WHERE id=:id AND avatar_url IS NULL"
             ),
-            {"url": generated_url(UUID(str(identity))), "id": identity},
+            {"url": generated_url(UUID(str(identity)), 1), "id": identity},
         )
 
 
@@ -162,12 +162,93 @@ def finalize_api_contracts(connection: Connection) -> None:
     identity_lifecycle(connection)
 
 
+def stored_generated_avatars(connection: Connection) -> None:
+    from uuid import UUID
+
+    from bod_core.users.generated_avatar import generated_url, materialize_avatar
+
+    connection.execute(
+        text(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_kind varchar(16) "
+            "NOT NULL DEFAULT 'generated', "
+            "ADD COLUMN IF NOT EXISTS avatar_style_version integer DEFAULT 1"
+        )
+    )
+    for row in connection.execute(text("SELECT id, avatar_url FROM users")).mappings():
+        identity = UUID(str(row["id"]))
+        generated = row["avatar_url"] is None or row["avatar_url"] == generated_url(
+            identity, 1
+        )
+        if generated:
+            url = materialize_avatar(identity, 1)
+            connection.execute(
+                text(
+                    "UPDATE users SET avatar_url=:url, avatar_kind='generated', "
+                    "avatar_style_version=1 WHERE id=:id"
+                ),
+                {"url": url, "id": identity},
+            )
+        else:
+            connection.execute(
+                text(
+                    "UPDATE users SET avatar_kind='uploaded', "
+                    "avatar_style_version=NULL WHERE id=:id"
+                ),
+                {"id": identity},
+            )
+    if not any(
+        c["name"] == "ck_users_avatar_source"
+        for c in inspect(connection).get_check_constraints("users")
+    ):
+        connection.execute(
+            text(
+                "ALTER TABLE users ADD CONSTRAINT ck_users_avatar_source CHECK ("
+                "(avatar_kind = 'generated' AND avatar_style_version IS NOT NULL "
+                "AND avatar_style_version > 0) OR "
+                "(avatar_kind = 'uploaded' AND avatar_style_version IS NULL))"
+            )
+        )
+
+
+def monogram_avatars(connection: Connection, version: int = 4) -> None:
+    from uuid import UUID
+
+    from bod_core.users.generated_avatar import avatar_name, materialize_avatar
+
+    # pevna verze zachovava reprodukovatelnost migrace pri budoucich zmenach
+    for row in connection.execute(
+        text(
+            "SELECT id, first_name, last_name, display_name, username FROM users "
+            "WHERE avatar_kind='generated'"
+        )
+    ).mappings():
+        identity = UUID(str(row["id"]))
+        name = avatar_name(
+            row["first_name"], row["last_name"], row["display_name"], row["username"]
+        )
+        url = materialize_avatar(identity, version, name=name)
+        connection.execute(
+            text(
+                "UPDATE users SET avatar_url=:url, avatar_style_version=:version "
+                "WHERE id=:id"
+            ),
+            {"url": url, "version": version, "id": identity},
+        )
+
+
+def uniform_monogram_avatars(connection: Connection) -> None:
+    monogram_avatars(connection, 5)
+
+
 CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     add_user_locale,
     operational_contracts,
     backfill_generated_avatars,
     identity_lifecycle,
     finalize_api_contracts,
+    stored_generated_avatars,
+    monogram_avatars,
+    uniform_monogram_avatars,
 )
 
 

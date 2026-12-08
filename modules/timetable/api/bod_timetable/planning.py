@@ -380,50 +380,58 @@ def persist_placements(
     )
 
 
+def persist_placement_operation(
+    current: TimetableService,
+    fresh: AccessContext,
+    snapshot: PlanningSnapshot,
+    version_id: UUID,
+    payload: ApplyPlacements,
+) -> PlacementResult:
+    from datetime import timedelta
+
+    from bod_core.users.models import utcnow
+    from fastapi.encoders import jsonable_encoder
+
+    from .models import TimetableOperations
+
+    proposed, affected_ids = placement_state(
+        current, snapshot, version_id, payload.replacements
+    )
+    result = persist_placements(current, fresh, snapshot, version_id, payload)
+    operation = TimetableOperations(
+        actor_id=fresh.user.id,
+        timetable_version_id=version_id,
+        revision=snapshot.revision(),
+        replacements=[r.model_dump(mode="json") for r in payload.replacements],
+        before=jsonable_encoder(
+            [e for e in snapshot.rows("timetable_entries") if e["id"] in affected_ids]
+        ),
+        after=jsonable_encoder(
+            [e for e in proposed.rows("timetable_entries") if e["id"] in affected_ids]
+        ),
+        status="applied",
+        expires_at=utcnow() + timedelta(minutes=15),
+        applied_at=utcnow(),
+    )
+    current.repo.add(operation)
+    current.repo.flush()
+    result.operation_id = operation.id
+    return result
+
+
 def apply_placements(
     current: TimetableService,
     actor: AccessContext,
     version_id: UUID,
     payload: ApplyPlacements,
 ) -> dict[str, Any]:
-    def action(fresh: AccessContext, snapshot: PlanningSnapshot) -> PlacementResult:
-        from datetime import timedelta
-
-        from bod_core.users.models import utcnow
-        from fastapi.encoders import jsonable_encoder
-
-        from .models import TimetableOperations
-
-        proposed, affected_ids = placement_state(
-            current, snapshot, version_id, payload.replacements
-        )
-        result = persist_placements(current, fresh, snapshot, version_id, payload)
-        operation = TimetableOperations(
-            actor_id=fresh.user.id,
-            timetable_version_id=version_id,
-            revision=snapshot.revision(),
-            replacements=[r.model_dump(mode="json") for r in payload.replacements],
-            before=jsonable_encoder(
-                [
-                    e
-                    for e in snapshot.rows("timetable_entries")
-                    if e["id"] in affected_ids
-                ]
-            ),
-            after=jsonable_encoder(
-                [
-                    e
-                    for e in proposed.rows("timetable_entries")
-                    if e["id"] in affected_ids
-                ]
-            ),
-            status="applied",
-            expires_at=utcnow() + timedelta(minutes=15),
-            applied_at=utcnow(),
-        )
-        current.repo.add(operation)
-        current.repo.flush()
-        result.operation_id = operation.id
-        return result
-
-    return command(current, actor, payload, "placements", version_id, action)
+    return command(
+        current,
+        actor,
+        payload,
+        "placements",
+        version_id,
+        lambda fresh, snapshot: persist_placement_operation(
+            current, fresh, snapshot, version_id, payload
+        ),
+    )

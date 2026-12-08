@@ -6,6 +6,7 @@
   "routers": [
     "management",
     "planning_router",
+    "planning_context",
     "actions",
     "router",
     "analysis_router",

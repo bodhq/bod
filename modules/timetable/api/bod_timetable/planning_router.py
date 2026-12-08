@@ -11,6 +11,7 @@ from bod_core.domain.router import ERROR_RESPONSES
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
+from .block_management import BlockResult, BlockWrite, save_block
 from .cycle_management import cycle_overview, replace_cycle
 from .planning import apply_placements, command
 from .planning_schemas import (
@@ -41,6 +42,13 @@ router = APIRouter(
 def service(session: SessionDep, *, readonly: bool = False) -> TimetableService:
     resource = next(r for r in RESOURCES if r.name == "timetable_versions")
     return TimetableService(session, replace(resource, shared_lock=readonly))
+
+
+@router.put("/teaching-blocks/{block_id}/command", response_model=BlockResult)
+def write_block(
+    block_id: UUID, payload: BlockWrite, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    return save_block(service(session), actor, block_id, payload)
 
 
 @router.get("/teaching-plans/{plan_id}/cycle", response_model=CycleOverview)

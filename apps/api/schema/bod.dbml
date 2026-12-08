@@ -84,6 +84,8 @@ Table users {
   is_active boolean [not null, default: true]
   must_change_password boolean [not null, default: true]
   avatar_url varchar(512)
+  avatar_kind varchar(16) [not null, default: 'generated']
+  avatar_style_version integer
 
   first_name varchar(100)
   last_name varchar(100)
@@ -1467,6 +1469,10 @@ Table timetable_runs {
   heartbeat_at timestamptz
   finished_at timestamptz
   error_reason varchar(100)
+  error_context jsonb
+  termination_reason varchar(100)
+  accepted_at timestamptz
+  accepted_operation_id uuid [ref: > timetable_operations.id]
 }
 
 Table resource_reservations {
@@ -1670,7 +1676,7 @@ Table teacher_subject_qualifications {
   updated_by uuid [not null, ref: > users.id]
   updated_at timestamptz [not null]
   indexes {
-    (teacher_id, subject_id) [pk]
+    (teacher_id, subject_id, valid_from) [pk]
   }
 }
 

@@ -153,6 +153,8 @@ class UserRead(BaseModel):
     email_verified_at: datetime | None = None
     phone: str | None
     avatar_url: str | None = None
+    avatar_kind: Literal["generated", "uploaded"] = "generated"
+    avatar_style_version: int | None = None
     created_at: datetime
     updated_at: datetime
     roles: list[str] = Field(default_factory=list)

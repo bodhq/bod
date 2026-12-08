@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from bod_core.access.services import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.schemas import DomainRead
 from fastapi import APIRouter, Query
@@ -34,6 +35,18 @@ class OperationRead(DomainRead):
     expires_at: datetime
     applied_at: datetime | None
     undone_by: UUID | None
+    actor_id: UUID
+    actor_name: str
+    summary: "OperationSummary"
+
+
+class OperationSummary(DomainRead):
+    kind: Literal["placements"] = "placements"
+    added_entries: int
+    removed_entries: int
+    changed_entries: int
+    teaching_assignment_ids: list[UUID]
+    cycle_week_ids: list[UUID]
 
 
 @router.post(
@@ -77,21 +90,61 @@ def operations(
     session: SessionDep,
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
+    scope: Literal["own", "variant"] = "own",
 ) -> object:
     current = service(session, readonly=True)
 
-    def read(fresh: object) -> object:
+    def read(fresh: AccessContext) -> object:
         current.repo.one("timetable_versions", id=version_id)
-        return sorted(
+        selected = sorted(
             [
                 r
                 for r in current.repo.rows(
                     "timetable_operations", timetable_version_id=version_id
                 )
-                if r["actor_id"] == actor.user.id
+                if scope == "variant" or r["actor_id"] == fresh.user.id
             ],
             key=lambda r: (r["created_at"], str(r["id"])),
             reverse=True,
         )[offset : offset + limit]
+        authors = {
+            r["id"]: r
+            for r in current.repo.rows("users")
+            if r["id"] in {o["actor_id"] for o in selected}
+        }
+        result = []
+        for row in selected:
+            author = authors[row["actor_id"]]
+            before = {e["id"]: e for e in row["before"]}
+            after = {e["id"]: e for e in row["after"]}
+            result.append(
+                row
+                | {
+                    "actor_name": author["display_name"]
+                    or " ".join(
+                        p for p in (author["first_name"], author["last_name"]) if p
+                    )
+                    or author["username"],
+                    "summary": OperationSummary(
+                        added_entries=len(after.keys() - before.keys()),
+                        removed_entries=len(before.keys() - after.keys()),
+                        changed_entries=sum(
+                            before[i] != after[i] for i in before.keys() & after.keys()
+                        ),
+                        teaching_assignment_ids=sorted(
+                            {
+                                UUID(p["teaching_assignment_id"])
+                                for p in row["replacements"]
+                            },
+                            key=str,
+                        ),
+                        cycle_week_ids=sorted(
+                            {UUID(p["cycle_week_id"]) for p in row["replacements"]},
+                            key=str,
+                        ),
+                    ),
+                }
+            )
+        return result
 
     return current.transaction(actor, "timetable.edit", read)
