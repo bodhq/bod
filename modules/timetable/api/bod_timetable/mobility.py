@@ -97,6 +97,9 @@ def transfer_issues(
     *,
     include_warnings: bool,
 ) -> Iterator[TimetableIssue]:
+    from bod_core.operations.configuration import school_zone
+
+    zone = school_zone(repo)
     times = {
         (r["from_room_id"], r["to_room_id"]): r["seconds"]
         for r in repo.rows("room_transfer_times")
@@ -109,7 +112,7 @@ def transfer_issues(
         (instant(row["starts_at"]), str(row["timetable_entry_id"])) for row in lessons
     ]
     for index, row in enumerate(lessons):
-        day = row["starts_at"].date()
+        day = instant(row["starts_at"]).astimezone(zone).date()
         people[("teacher", row["teacher_id"], day)].append(index)
         for student_id in row["students"]:
             people[("student", student_id, day)].append(index)
@@ -170,6 +173,15 @@ def transfer_issues(
         ids = sorted(
             {before["timetable_entry_id"], after["timetable_entry_id"]}, key=str
         )
+        regular_ids = [identity for identity in ids if identity in entries]
+        extra_ids = sorted(
+            {
+                row["extra_lesson_id"]
+                for row in (before, after)
+                if row.get("extra_lesson_id") is not None
+            },
+            key=str,
+        )
         yield TimetableIssue(
             code="transfer_time_unknown"
             if pair["seconds"] is None
@@ -178,12 +190,19 @@ def transfer_issues(
             message="Pro přesun mezi místnostmi není uložena ověřená doba."
             if pair["seconds"] is None
             else "Mezi hodinami není dost času na přesun.",
-            entry_ids=ids,
+            entry_ids=regular_ids,
+            extra_lesson_ids=extra_ids,
             teaching_assignment_ids=sorted(
-                {entries[i]["teaching_assignment_id"] for i in ids}, key=str
+                {entries[i]["teaching_assignment_id"] for i in regular_ids}, key=str
             ),
-            cycle_week_id=entries[after["timetable_entry_id"]]["cycle_week_id"],
-            first_date=after["starts_at"].date(),
+            cycle_week_id=(
+                entries[after["timetable_entry_id"]]["cycle_week_id"]
+                if after["timetable_entry_id"] in entries
+                else entries[regular_ids[0]]["cycle_week_id"]
+                if regular_ids
+                else None
+            ),
+            first_date=instant(after["starts_at"]).astimezone(zone).date(),
             teacher_id=next(iter(pair["teacher_ids"]), None),
             student_ids=sorted(pair["student_ids"], key=str),
             shared_student_count=len(pair["student_ids"]),

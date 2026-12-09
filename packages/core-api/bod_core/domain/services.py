@@ -21,9 +21,9 @@ from .resource import Resource
 T = TypeVar("T")
 
 
-def require(condition: bool, message: str) -> None:
+def require(condition: bool, message: str, *, reason: str | None = None) -> None:
     if not condition:
-        raise AccessError("invalid_request", message)
+        raise AccessError("invalid_request", message, reason=reason)
 
 
 def conflict(condition: bool, message: str) -> None:

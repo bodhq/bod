@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from bod_core.domain.types import MondayCheck
 from bod_core.users.models import utcnow
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -359,6 +360,10 @@ class TimetableVersions(SQLModel, table=True):
             "status IN ('draft', 'published', 'archived')",
             name="ck_timetable_versions_status",
         ),
+        CheckConstraint(
+            "NOT is_fully_replaced OR status = 'archived'",
+            name="ck_timetable_versions_fully_replaced_archived",
+        ),
     )
     id: UUID = Field(
         default_factory=uuid4,
@@ -378,6 +383,10 @@ class TimetableVersions(SQLModel, table=True):
     status: str = Field(
         default="draft",
         sa_column=Column(String(32), nullable=False, server_default=text("'draft'")),
+    )
+    is_fully_replaced: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default=text("false")),
     )
     based_on_version_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, nullable=True)
@@ -726,4 +735,172 @@ class TimetableChangeRequests(SQLModel, table=True):
     )
     decided_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
+class TeachingAssignmentRequests(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "teaching_assignment_requests"
+    __table_args__ = (
+        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["decided_by"], ["users.id"]),
+        ForeignKeyConstraint(["source_group_id"], ["teaching_groups.id"]),
+        ForeignKeyConstraint(["target_school_year_id"], ["school_years.id"]),
+        ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
+        CheckConstraint("valid_from < valid_to"),
+        CheckConstraint("status IN ('proposed', 'approved', 'rejected', 'withdrawn')"),
+        Index(
+            "ix_teaching_assignment_requests_teacher_year",
+            "teacher_id",
+            "target_school_year_id",
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    teacher_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    source_group_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    target_school_year_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    subject_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    valid_from: date = Field(sa_column=Column(Date, nullable=False))
+    valid_to: date = Field(sa_column=Column(Date, nullable=False))
+    note: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    status: str = Field(
+        default="proposed", sa_column=Column(String(32), nullable=False)
+    )
+    decided_by: UUID | None = Field(default=None, sa_column=Column(Uuid, nullable=True))
+    decision_note: str | None = Field(
+        default=None, sa_column=Column(Text, nullable=True)
+    )
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    decided_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
+class CalendarSubscriptions(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_calendar_subscriptions"
+    __table_args__ = (
+        ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["student_id"], ["users.id"], ondelete="CASCADE"),
+        UniqueConstraint("token_hash"),
+        Index("ix_timetable_calendar_subscriptions_owner", "owner_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    owner_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    student_id: UUID | None = Field(default=None, sa_column=Column(Uuid, nullable=True))
+    role_code: str = Field(sa_column=Column(String(64), nullable=False))
+    token_hash: str = Field(sa_column=Column(String(64), nullable=False))
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    revoked_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
+class CalendarRevisions(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_calendar_revisions"
+    entity_type: str = Field(
+        sa_column=Column(String(40), nullable=False, primary_key=True)
+    )
+    entity_id: UUID = Field(sa_column=Column(Uuid, nullable=False, primary_key=True))
+    sequence: int = Field(sa_column=Column(BigInteger, nullable=False))
+    changed_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+
+
+class OccurrenceTransfers(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_occurrence_transfers"
+    __table_args__ = (
+        ForeignKeyConstraint(["lesson_occurrence_id"], ["lesson_occurrences.id"]),
+        ForeignKeyConstraint(["timetable_entry_id"], ["timetable_entries.id"]),
+        UniqueConstraint("timetable_entry_id", "scheduled_date"),
+    )
+    lesson_occurrence_id: UUID = Field(sa_column=Column(Uuid, primary_key=True))
+    timetable_entry_id: UUID = Field(sa_column=Column(Uuid, primary_key=True))
+    scheduled_date: date = Field(sa_column=Column(Date, nullable=False))
+
+
+class OccurrenceRetirements(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_occurrence_retirements"
+    __table_args__ = (
+        ForeignKeyConstraint(["lesson_occurrence_id"], ["lesson_occurrences.id"]),
+        ForeignKeyConstraint(["source_entry_id"], ["timetable_entries.id"]),
+        ForeignKeyConstraint(["replacement_version_id"], ["timetable_versions.id"]),
+    )
+    lesson_occurrence_id: UUID = Field(sa_column=Column(Uuid, primary_key=True))
+    source_entry_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    source_scheduled_date: date = Field(sa_column=Column(Date, nullable=False))
+    replacement_version_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    retired_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class ExtraLessonRequests(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_extra_lessons"
+    __table_args__ = (
+        ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
+        ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
+        ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
+        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["room_id"], ["rooms.id"]),
+        ForeignKeyConstraint(["required_room_type_code"], ["room_types.code"]),
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        ForeignKeyConstraint(["decided_by"], ["users.id"]),
+        CheckConstraint("starts_at < ends_at"),
+        CheckConstraint(
+            "status IN ('proposed', 'published', 'rejected', 'withdrawn', 'cancelled')"
+        ),
+        Index("ix_timetable_extra_lessons_year_starts", "school_year_id", "starts_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    school_year_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    group_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    subject_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    teacher_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    room_id: UUID | None = Field(default=None, sa_column=Column(Uuid, nullable=True))
+    required_room_type_code: str | None = Field(default=None, max_length=50)
+    starts_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    ends_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    note: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    status: str = Field(
+        default="proposed", sa_column=Column(String(32), nullable=False)
+    )
+    created_by: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    decided_by: UUID | None = Field(default=None, sa_column=Column(Uuid, nullable=True))
+    decision_note: str | None = Field(
+        default=None, sa_column=Column(Text, nullable=True)
+    )
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    decided_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
+class ExtraLessonDecisions(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_extra_lesson_decisions"
+    __table_args__ = (
+        ForeignKeyConstraint(["extra_lesson_id"], ["timetable_extra_lessons.id"]),
+        ForeignKeyConstraint(["actor_id"], ["users.id"]),
+        CheckConstraint("decision IN ('publish', 'reject', 'withdraw', 'cancel')"),
+        Index("ix_extra_lesson_decisions_lesson", "extra_lesson_id", "created_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    extra_lesson_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    actor_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    decision: str = Field(sa_column=Column(String(32), nullable=False))
+    note: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )

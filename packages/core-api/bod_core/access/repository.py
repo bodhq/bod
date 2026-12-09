@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 class AccessError(AppException):
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, *, reason: str | None = None) -> None:
         statuses = {
             "invalid_request": (422, ErrorCode.VALIDATION_ERROR),
             "invalid_credentials": (401, ErrorCode.AUTH_INVALID_CREDENTIALS),
@@ -30,7 +30,7 @@ class AccessError(AppException):
             "conflict": (409, ErrorCode.RESOURCE_CONFLICT),
         }
         status, error_code = statuses[code]
-        super().__init__(status, error_code, message)
+        super().__init__(status, error_code, message, reason=reason)
 
 
 class AccessRepository:

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainInput
-from bod_school.repository import active_on
+from bod_school.repository import RosterSnapshot, active_on
 from pydantic import Field, StrictInt, model_validator
 
 from .checks import TimetableIssue
@@ -71,18 +71,81 @@ def free_lunch(
 def evaluate_lunch(
     repo: DomainRepository, lessons: list[dict[str, Any]]
 ) -> tuple[list[TimetableIssue], dict[tuple[UUID, date], list[tuple[float, float]]]]:
+    if not repo.rows("timetable_preferences", code="lunch_break"):
+        return [], {}
+    issues, breaks, _results = lunch_results(repo, lessons)
+    return issues, breaks
+
+
+def lunch_results(
+    repo: DomainRepository,
+    lessons: list[dict[str, Any]],
+    *,
+    scoped_versions: list[dict[str, Any]] | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> tuple[
+    list[TimetableIssue],
+    dict[tuple[UUID, date], list[tuple[float, float]]],
+    list[dict[str, Any]],
+]:
     from pydantic import ValidationError
 
     rules = repo.rows("timetable_preferences", code="lunch_break")
-    if not rules:
-        return [], {}
     groups = {g["id"]: g for g in repo.rows("teaching_groups")}
     plans = {p["id"]: p for p in repo.rows("teaching_plans")}
     versions = {v["id"]: v for v in repo.rows("timetable_versions")}
     entries = {e["id"]: e for e in repo.rows("timetable_entries")}
     enrollments = repo.rows("class_enrollments")
+    included_versions = (
+        scoped_versions
+        if scoped_versions is not None
+        else [
+            versions[identity]
+            for identity in {row["timetable_version_id"] for row in lessons}
+        ]
+    )
+    roster = RosterSnapshot(repo)
+    combined = list(lessons)
+    for version in included_versions:
+        plan = plans[version["teaching_plan_id"]]
+        zone = ZoneInfo(plan["timezone"])
+        version_days = [
+            row["starts_at"].astimezone(zone).date()
+            for row in lessons
+            if row["timetable_version_id"] == version["id"]
+        ]
+        for extra in repo.rows(
+            "timetable_extra_lessons",
+            school_year_id=plan["school_year_id"],
+            status="published",
+        ):
+            day = extra["starts_at"].astimezone(zone).date()
+            if (
+                scoped_versions is None
+                and version_days
+                and not min(version_days) <= day <= max(version_days)
+            ):
+                continue
+            if (date_from is not None and day < date_from) or (
+                date_to is not None and day >= date_to
+            ):
+                continue
+            if version["valid_from"] is not None and day < version["valid_from"]:
+                continue
+            if version["valid_to"] is not None and day >= version["valid_to"]:
+                continue
+            combined.append(
+                extra
+                | {
+                    "timetable_version_id": version["id"],
+                    "timetable_entry_id": extra["id"],
+                    "extra_lesson_id": extra["id"],
+                    "students": roster.students(extra["group_id"], day),
+                }
+            )
     by_version_day: dict[tuple[UUID, date], list[dict[str, Any]]] = defaultdict(list)
-    for row in lessons:
+    for row in combined:
         version_id = row["timetable_version_id"]
         zone = ZoneInfo(plans[versions[version_id]["teaching_plan_id"]]["timezone"])
         by_version_day[(version_id, row["starts_at"].astimezone(zone).date())].append(
@@ -90,10 +153,12 @@ def evaluate_lunch(
         )
     issues: list[TimetableIssue] = []
     breaks: dict[tuple[UUID, date], list[tuple[float, float]]] = defaultdict(list)
+    results: list[dict[str, Any]] = []
     for (version_id, day), daily in by_version_day.items():
         plan = plans[versions[version_id]["teaching_plan_id"]]
         zone = ZoneInfo(plan["timezone"])
         applicable = []
+        invalid_rules: list[tuple[dict[str, Any], UUID | None]] = []
         for rule in rules:
             if rule["timetable_version_id"] != version_id:
                 continue
@@ -110,13 +175,37 @@ def evaluate_lunch(
                 applicable.append((rule, parameters))
             except (ValidationError, ValueError):
                 if rule["weight"] > 0:
+                    raw_parameters = rule["parameters"]
+                    raw_group = (
+                        raw_parameters.get("group_id")
+                        if isinstance(raw_parameters, dict)
+                        else None
+                    )
+                    try:
+                        target_group = UUID(str(raw_group)) if raw_group else None
+                    except (TypeError, ValueError):
+                        target_group = None
+                    invalid_rules.append((rule, target_group))
                     issues.append(
                         TimetableIssue(
                             code="lunch_rule_invalid",
                             message="lunch_rule_invalid",
                             preference_id=rule["id"],
                             entry_ids=sorted(
-                                {r["timetable_entry_id"] for r in daily}, key=str
+                                {
+                                    r["timetable_entry_id"]
+                                    for r in daily
+                                    if r["timetable_entry_id"] in entries
+                                },
+                                key=str,
+                            ),
+                            extra_lesson_ids=sorted(
+                                {
+                                    r["extra_lesson_id"]
+                                    for r in daily
+                                    if r.get("extra_lesson_id")
+                                },
+                                key=str,
                             ),
                             first_date=day,
                         )
@@ -139,6 +228,7 @@ def evaluate_lunch(
             for group_id in targets:
                 rows_by_group[group_id].append(row)
         for group in class_groups:
+            class_id = group["source_class_id"]
             specific = [
                 (rule, params)
                 for rule, params in applicable
@@ -151,10 +241,74 @@ def evaluate_lunch(
             rows = rows_by_group.get(group["id"], [])
             if not rows:
                 continue
+            invalid_specific = [
+                rule for rule, target in invalid_rules if target == group["id"]
+            ]
+            if invalid_specific and not specific:
+                selected = []
+            invalid_selected = invalid_specific or (
+                [rule for rule, target in invalid_rules if target is None]
+                if not specific
+                else []
+            )
+            for rule in invalid_selected:
+                results.append(
+                    {
+                        "timetable_version_id": version_id,
+                        "group_id": group["id"],
+                        "class_id": class_id,
+                        "date": day,
+                        "timezone": plan["timezone"],
+                        "preference_id": rule["id"],
+                        "status": "invalid",
+                        "interval": None,
+                        "students": students,
+                    }
+                )
+            if not selected and not invalid_selected:
+                results.append(
+                    {
+                        "timetable_version_id": version_id,
+                        "group_id": group["id"],
+                        "class_id": class_id,
+                        "date": day,
+                        "timezone": plan["timezone"],
+                        "preference_id": None,
+                        "status": "disabled",
+                        "interval": None,
+                        "students": students,
+                    }
+                )
             for rule, params in selected:
                 if rule["weight"] <= 0:
+                    results.append(
+                        {
+                            "timetable_version_id": version_id,
+                            "group_id": group["id"],
+                            "class_id": class_id,
+                            "date": day,
+                            "timezone": plan["timezone"],
+                            "preference_id": rule["id"],
+                            "status": "disabled",
+                            "interval": None,
+                            "students": students,
+                        }
+                    )
                     continue
                 interval = free_lunch(rows, params, zone)
+                results.append(
+                    {
+                        "timetable_version_id": version_id,
+                        "group_id": group["id"],
+                        "class_id": class_id,
+                        "date": day,
+                        "timezone": plan["timezone"],
+                        "preference_id": rule["id"],
+                        "status": "found" if interval is not None else "missing",
+                        "interval": interval,
+                        "students": students,
+                    }
+                )
                 if interval is not None:
                     for student in students:
                         breaks[(student, day)].append(interval)
@@ -162,11 +316,25 @@ def evaluate_lunch(
                 issues.append(
                     TimetableIssue(
                         code="lunch_break_missing",
+                        required_lunch_minutes=params.duration_minutes,
                         message="lunch_break_missing",
                         preference_id=rule["id"],
                         first_date=day,
                         entry_ids=sorted(
-                            {r["timetable_entry_id"] for r in rows}, key=str
+                            {
+                                r["timetable_entry_id"]
+                                for r in rows
+                                if r["timetable_entry_id"] in entries
+                            },
+                            key=str,
+                        ),
+                        extra_lesson_ids=sorted(
+                            {
+                                r["extra_lesson_id"]
+                                for r in rows
+                                if r.get("extra_lesson_id")
+                            },
+                            key=str,
                         ),
                         teaching_assignment_ids=sorted(
                             {
@@ -174,10 +342,11 @@ def evaluate_lunch(
                                     "teaching_assignment_id"
                                 ]
                                 for r in rows
+                                if r["timetable_entry_id"] in entries
                             },
                             key=str,
                         ),
                         student_ids=sorted(students, key=str),
                     )
                 )
-    return issues, dict(breaks)
+    return issues, dict(breaks), results

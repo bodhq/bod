@@ -5,7 +5,7 @@ from typing import Any, cast
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,7 @@ class ValidationIssue(BaseModel):
     location: list[str | int]
     message: str
     type: str
+    parameters: dict[str, int | float] = Field(default_factory=dict)
 
 
 class ErrorDetail(BaseModel):
@@ -167,12 +168,26 @@ async def validation_exception_handler(
     exc: Exception,
 ) -> JSONResponse:
     validation_error = cast(RequestValidationError, exc)
-    # Záměrně neposíláme input, ctx ani tělo požadavku: mohou obsahovat hesla.
+    # vstup ani libovolny kontext neposilame, mohou obsahovat citlive udaje
+    numeric_parameters = {
+        "min_length",
+        "max_length",
+        "ge",
+        "gt",
+        "le",
+        "lt",
+        "multiple_of",
+    }
     details = [
         ValidationIssue(
             location=list(issue["loc"]),
             message=issue["msg"],
             type=issue["type"],
+            parameters={
+                key: value
+                for key, value in (issue.get("ctx") or {}).items()
+                if key in numeric_parameters and type(value) in (int, float)
+            },
         )
         for issue in validation_error.errors()
     ]

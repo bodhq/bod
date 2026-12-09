@@ -13,7 +13,11 @@ from bod_core.domain.services import (
 )
 from bod_core.users.models import utcnow
 from bod_school.repository import group_students
-from bod_timetable.repository import resolved_lessons
+from bod_timetable.repository import (
+    effective_occurrence_entry,
+    resolved_lessons,
+    retired_occurrence_lesson,
+)
 from pydantic import BaseModel
 
 from .models import (
@@ -163,9 +167,7 @@ class ClassbookDomainService(DomainService):
                     occurrence = self.repo.one(
                         "lesson_occurrences", id=data["lesson_occurrence_id"]
                     )
-                    entry = self.repo.one(
-                        "timetable_entries", id=occurrence["timetable_entry_id"]
-                    )
+                    entry = effective_occurrence_entry(self.repo, occurrence)
                     version = self.repo.one(
                         "timetable_versions", id=entry["timetable_version_id"]
                     )
@@ -262,6 +264,20 @@ class ClassbookDomainService(DomainService):
                     ),
                     None,
                 )
+                if lesson is None:
+                    retired = self.repo.rows(
+                        "timetable_occurrence_retirements",
+                        lesson_occurrence_id=occurrence["id"],
+                    )
+                    if retired:
+                        historical = retired_occurrence_lesson(self.repo, retired[0])
+                        if (
+                            historical
+                            and historical["change_type"] != "cancelled"
+                            and instant(historical["ends_at"])
+                            <= instant(retired[0]["retired_at"])
+                        ):
+                            lesson = historical
                 require(
                     lesson is not None,
                     "Zrušená hodina nemůže mít zápis skutečné výuky.",

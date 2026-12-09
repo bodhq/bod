@@ -16,7 +16,10 @@
     "operations_router",
     "comparison_router",
     "generation.router",
-    "substitution_router"
+    "substitution_router",
+    "assignment_requests",
+    "calendar_router",
+    "extra_lessons"
   ],
   "tables": [
     "teaching_plans",
@@ -41,13 +44,24 @@
     "timetable_origins",
     "timetable_snapshots",
     "timetable_runs",
-    "timetable_change_requests"
+    "timetable_change_requests",
+    "teaching_assignment_requests",
+    "timetable_calendar_subscriptions",
+    "timetable_calendar_revisions",
+    "timetable_occurrence_transfers",
+    "timetable_occurrence_retirements",
+    "timetable_extra_lessons",
+    "timetable_extra_lesson_decisions"
   ],
   "permissions": {
     "timetable.read": "Zobrazovat rozvrh",
     "timetable.edit": "Upravovat návrhy rozvrhu",
     "timetable.publish": "Publikovat rozvrh",
-    "timetable.substitute": "Spravovat suplování"
+    "timetable.substitute": "Spravovat suplování",
+    "timetable.assignment.request": "Podávat požadavky na přidělení výuky",
+    "timetable.assignment.review": "Rozhodovat o požadavcích na přidělení výuky",
+    "timetable.extra.request": "Navrhovat mimořádnou výuku",
+    "timetable.extra.review": "Rozhodovat o mimořádné výuce"
   },
   "roles": {
     "student": {
@@ -65,7 +79,9 @@
     "teacher": {
       "title": "Učitel",
       "permissions": [
-        "timetable.read"
+        "timetable.read",
+        "timetable.assignment.request",
+        "timetable.extra.request"
       ]
     }
   },

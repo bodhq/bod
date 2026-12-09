@@ -75,6 +75,7 @@ def room_occupancy(
         v
         for v in repo.rows("timetable_versions")
         if v["status"] in {"published", "archived"}
+        and not v.get("is_fully_replaced", False)
     ]
     plans = {p["id"]: p for p in repo.rows("teaching_plans")}
     years = {y["id"]: y for y in repo.rows("school_years")}
@@ -102,6 +103,11 @@ def room_occupancy(
             r["room_id"] == room_id
             and overlaps(start, end, r["starts_at"], r["ends_at"])
             for r in lessons
+        )
+        or any(
+            row["room_id"] == room_id
+            and overlaps(start, end, row["starts_at"], row["ends_at"])
+            for row in repo.rows("timetable_extra_lessons", status="published")
         ),
         "coverage_complete": coverage,
     }

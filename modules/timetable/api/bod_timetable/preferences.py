@@ -218,6 +218,9 @@ def assignment_structure_issues(
                             "navazujících hodin."
                         ),
                         recommendation="Spoj hodiny do požadované délky v jednom dni.",
+                        recommendation_code="join_consecutive_periods",
+                        required_consecutive_periods=assignment["consecutive_periods"],
+                        actual_consecutive_periods=len(run),
                         **context,
                     )
                 )
@@ -235,6 +238,9 @@ def assignment_structure_issues(
                         recommendation=(
                             f"Posuň začátek nejdříve na {preferred}. hodinu."
                         ),
+                        recommendation_code="move_to_preferred_start",
+                        preferred_start_position=preferred,
+                        actual_start_position=first["position"],
                         **context,
                     )
                 )
@@ -315,6 +321,7 @@ def preference_issues(
             rows: list[dict[str, Any]],
             units: float,
             recommendation: str,
+            recommendation_code: str,
             preference: dict[str, Any] = preference,
             repeated: dict[tuple[Any, ...], TimetableIssue] = repeated,
             **extra: Any,
@@ -355,6 +362,7 @@ def preference_issues(
                 ),
                 first_date=first_date,
                 recommendation=recommendation,
+                recommendation_code=recommendation_code,
                 **extra,
             )
             issues.append(issue)
@@ -384,6 +392,7 @@ def preference_issues(
                             [row],
                             1,
                             "Zvaž preferovanou učebnu, pokud splňuje tvrdá pravidla.",
+                            "consider_preferred_room",
                             room_id=row["room_id"],
                         )
                 elif (
@@ -403,6 +412,7 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž preferované dny a časové okno výuky.",
+                        "consider_teaching_time_preference",
                     )
         elif code in {"minimize_gaps", "avoid_late_ends", "minimize_transfers"}:
             daily: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
@@ -429,6 +439,7 @@ def preference_issues(
                             [last],
                             1,
                             "Přesuň poslední hodinu do dřívějšího volného termínu.",
+                            "move_last_lesson_earlier",
                             **context,
                         )
                 elif code == "minimize_gaps":
@@ -458,6 +469,7 @@ def preference_issues(
                             rows,
                             gaps - params["max_gaps"],
                             "Přesuň krajní hodinu do mezery a znovu ověř kolize.",
+                            "reduce_schedule_gaps",
                             **context,
                         )
                 else:
@@ -473,6 +485,7 @@ def preference_issues(
                                 [previous, following],
                                 1,
                                 "Zvaž společnou vhodnou učebnu pro navazující výuku.",
+                                "consider_shared_room",
                                 **context,
                             )
         elif code == "spread_subjects":
@@ -517,6 +530,7 @@ def preference_issues(
                             day_rows,
                             len(day_rows) - limit,
                             "Rozlož část výuky předmětu do jiného dne.",
+                            "spread_daily_subject_load",
                         )
                 for left, right in zip(days, days[1:], strict=False):
                     distance = (right - left).days
@@ -527,6 +541,7 @@ def preference_issues(
                             by_day[left] + by_day[right],
                             params["min_day_distance"] - distance,
                             "Zvol mezi výukovými dny větší odstup.",
+                            "increase_subject_day_spacing",
                         )
         elif code == "teacher_time":
             for row in lessons:
@@ -549,6 +564,7 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž termín v preferovaných dnech a časovém okně učitele.",
+                        "consider_teacher_time_preference",
                         teacher_id=row["teacher_id"],
                     )
         elif code == "prefer_home_room":
@@ -563,6 +579,7 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž kmenovou učebnu, pokud splňuje typ a kapacitu.",
+                        "consider_home_room",
                         room_id=row["room_id"],
                     )
         elif code == "prefer_near_office":
@@ -585,6 +602,7 @@ def preference_issues(
                         [row],
                         0,
                         "Doplň patro a polohu kabinetu i učebny.",
+                        "provide_room_locations",
                         teacher_id=row["teacher_id"],
                         room_id=room["id"],
                     )
@@ -608,6 +626,7 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž vhodnou učebnu na stejném patře blíže ke kabinetu.",
+                        "consider_room_near_office",
                         teacher_id=row["teacher_id"],
                         room_id=room["id"],
                     )
@@ -662,6 +681,8 @@ def consecutive_occurrence_issues(
                 issues.append(
                     TimetableIssue(
                         code="consecutive_substitution",
+                        required_consecutive_periods=length,
+                        actual_consecutive_periods=len(run),
                         message=(
                             "Konkrétní výuka nedodržuje požadovanou délku "
                             "navazujícího bloku."

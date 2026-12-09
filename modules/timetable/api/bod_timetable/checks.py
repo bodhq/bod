@@ -107,6 +107,7 @@ class TimetableIssue(DomainRead):
     severity: Literal["error", "warning"] = "error"
     message: str
     entry_ids: list[UUID] = Field(default_factory=list)
+    extra_lesson_ids: list[UUID] = Field(default_factory=list)
     teaching_assignment_ids: list[UUID] = Field(default_factory=list)
     cycle_week_id: UUID | None = None
     block_id: UUID | None = None
@@ -122,6 +123,18 @@ class TimetableIssue(DomainRead):
     preference_weight: int | None = None
     violation_units: float = 0
     recommendation: str | None = None
+    recommendation_code: str | None = None
+    expected_periods: int | None = None
+    scheduled_periods: int | None = None
+    room_capacity: int | None = None
+    student_count: int | None = None
+    required_room_type_code: str | None = None
+    actual_room_type_code: str | None = None
+    required_consecutive_periods: int | None = None
+    actual_consecutive_periods: int | None = None
+    required_lunch_minutes: int | None = None
+    preferred_start_position: int | None = None
+    actual_start_position: int | None = None
     from_room_id: UUID | None = None
     to_room_id: UUID | None = None
     required_transfer_seconds: int | None = None
@@ -138,17 +151,37 @@ def lesson_issues(
 ) -> Iterator[TimetableIssue]:
     from bod_core.modules import hook_results
 
+    from .extra_lessons import extra_row, regular_extra_collisions
     from .lunch import evaluate_lunch
 
     yield from evaluate_lunch(repo, lessons)[0]
+    yield from regular_extra_collisions(repo, lessons)
 
     if check_resources:
         for findings in hook_results("timetable.additional_issues", repo, lessons):
             for finding in findings:
                 yield TimetableIssue.model_validate(finding)
+    from bod_core.operations.configuration import school_zone
+    from bod_school.repository import RosterSnapshot
+
     from .mobility import qualification_issues, transfer_issues
 
-    yield from transfer_issues(repo, lessons, include_warnings=include_warnings)
+    zone = school_zone(repo)
+    days = {instant(row["starts_at"]).astimezone(zone).date() for row in lessons}
+    relevant_extras = [
+        row
+        for row in repo.rows("timetable_extra_lessons", status="published")
+        if instant(row["starts_at"]).astimezone(zone).date() in days
+    ]
+    extra_mobility = []
+    if relevant_extras:
+        roster = RosterSnapshot(repo)
+        extra_mobility = [
+            extra_row(repo, row, roster=roster, zone=zone) for row in relevant_extras
+        ]
+    yield from transfer_issues(
+        repo, [*lessons, *extra_mobility], include_warnings=include_warnings
+    )
     if include_warnings:
         yield from qualification_issues(repo, lessons)
     rooms = {r["id"]: r for r in repo.rows("rooms")}
@@ -196,7 +229,23 @@ def lesson_issues(
             ]
             for invalid, code, message in resource_checks:
                 if invalid:
-                    yield TimetableIssue(code=code, message=message, **context)
+                    yield TimetableIssue(
+                        code=code,
+                        message=message,
+                        room_capacity=room["capacity"]
+                        if code == "room_capacity"
+                        else None,
+                        student_count=len(row["students"])
+                        if code == "room_capacity"
+                        else None,
+                        required_room_type_code=required_type
+                        if code == "room_type"
+                        else None,
+                        actual_room_type_code=room["room_type_code"]
+                        if code == "room_type"
+                        else None,
+                        **context,
+                    )
         if include_warnings and not row["students"]:
             yield TimetableIssue(
                 code="empty_group",
@@ -278,6 +327,7 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             issue.code,
             issue.severity,
             tuple(issue.entry_ids),
+            tuple(issue.extra_lesson_ids),
             tuple(issue.teaching_assignment_ids),
             issue.cycle_week_id,
             issue.block_id,
@@ -290,6 +340,18 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             issue.to_room_id,
             issue.required_transfer_seconds,
             issue.available_transfer_seconds,
+            issue.expected_periods,
+            issue.scheduled_periods,
+            issue.room_capacity,
+            issue.student_count,
+            issue.required_room_type_code,
+            issue.actual_room_type_code,
+            issue.required_consecutive_periods,
+            issue.actual_consecutive_periods,
+            issue.required_lunch_minutes,
+            issue.preferred_start_position,
+            issue.actual_start_position,
+            issue.recommendation_code,
         )
         if key not in result:
             result[key] = issue.model_copy()

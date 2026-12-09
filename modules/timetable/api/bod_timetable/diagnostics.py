@@ -69,6 +69,8 @@ def version_issues(
                             f"Úvazek vyžaduje {expected} hodin, "
                             f"rozvrženo je {scheduled}."
                         ),
+                        expected_periods=expected,
+                        scheduled_periods=scheduled,
                         teaching_assignment_ids=[assignment["id"]],
                         cycle_week_id=week["id"],
                         entry_ids=[

@@ -61,12 +61,18 @@ class StudentDestination(DomainInput):
 class RolloverRequest(DomainInput):
     source_school_year_id: UUID
     target_school_year_id: UUID
-    classes: list[ClassTransition] = Field(min_length=1, max_length=200)
+    classes: list[ClassTransition] = Field(default_factory=list, max_length=200)
+    graduate_class_ids: list[UUID] = Field(default_factory=list, max_length=200)
+    skip_class_ids: list[UUID] = Field(default_factory=list, max_length=200)
     student_destinations: list[StudentDestination] = Field(
         default_factory=list, max_length=10000
     )
     copy_groups: bool = True
     copy_teaching_assignments: bool = True
+    teaching_assignment_ids: list[UUID] | None = Field(default=None, max_length=10000)
+    source_timetable_version_ids: list[UUID] = Field(
+        default_factory=list, max_length=200
+    )
 
 
 class RolloverStudent(DomainRead):
@@ -74,6 +80,20 @@ class RolloverStudent(DomainRead):
     source_class_id: UUID
     target_class_name: str | None
     graduated: bool
+
+
+class RolloverWorkloadPeriod(DomainRead):
+    cycle_week_id: UUID
+    periods: int
+
+
+class RolloverWorkloadReview(DomainRead):
+    id: UUID
+    group_id: UUID
+    teacher_id: UUID
+    subject_id: UUID
+    periods: list[RolloverWorkloadPeriod]
+    review_required: bool = True
 
 
 class RolloverPreview(DomainRead):
@@ -88,6 +108,9 @@ class RolloverPreview(DomainRead):
     students: list[RolloverStudent]
     group_count: int
     teaching_plan_count: int
+    copied_assignment_ids: list[UUID] = Field(default_factory=list)
+    skipped_assignment_ids: list[UUID] = Field(default_factory=list)
+    workload_review: list[RolloverWorkloadReview] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -106,6 +129,24 @@ def projected_students(
     source = current.repo.one("school_years", id=payload.source_school_year_id)
     target = current.repo.one("school_years", id=payload.target_school_year_id)
     require(
+        not payload.copy_teaching_assignments or payload.copy_groups,
+        "Přenos úvazků vyžaduje přenos skupin.",
+    )
+    require(
+        payload.copy_teaching_assignments
+        or (
+            payload.teaching_assignment_ids is None
+            and not payload.source_timetable_version_ids
+        ),
+        "Výběr úvazků a variant vyžaduje přenos úvazků.",
+    )
+    if payload.teaching_assignment_ids is not None:
+        require(
+            len(set(payload.teaching_assignment_ids))
+            == len(payload.teaching_assignment_ids),
+            "Výběr obsahuje stejný úvazek vícekrát.",
+        )
+    require(
         source["ends_on"] <= target["starts_on"],
         "Cílový rok musí následovat po zdrojovém.",
     )
@@ -118,9 +159,28 @@ def projected_students(
         for c in payload.classes
         if c.default_for_source
     }
+    graduates = set(payload.graduate_class_ids)
+    skipped = set(payload.skip_class_ids)
+    require(
+        len(graduates) == len(payload.graduate_class_ids)
+        and len(skipped) == len(payload.skip_class_ids)
+        and not (graduates & skipped)
+        and not ({c.source_class_id for c in payload.classes} & (graduates | skipped)),
+        "Zdrojová třída má více postupů.",
+    )
+    require(bool(payload.classes or graduates or skipped), "Vyber alespoň jednu třídu.")
+    for class_id in graduates | skipped:
+        cls = current.repo.one("classes", id=class_id)
+        require(
+            cls["school_year_id"] == source["id"], "Zdrojová třída je z jiného roku."
+        )
     require(
         len(defaults) == sum(c.default_for_source for c in payload.classes),
         "Zdrojová třída má více výchozích cílů.",
+    )
+    require(
+        {c.source_class_id for c in payload.classes} <= set(defaults),
+        "Každá postupující třída musí mít výchozí cíl.",
     )
     for transition in payload.classes:
         cls = current.repo.one("classes", id=transition.source_class_id)
@@ -146,7 +206,7 @@ def projected_students(
     rows = [
         e
         for e in current.repo.rows("class_enrollments")
-        if e["class_id"] in defaults
+        if e["class_id"] in (set(defaults) | graduates)
         and active_on(e, source["ends_on"] - timedelta(days=1))
     ]
     require(
@@ -156,7 +216,11 @@ def projected_students(
     targets = {c.target_name for c in payload.classes}
     result = []
     for row in rows:
-        destination = overrides.get(row["student_id"], defaults[row["class_id"]])
+        destination = overrides.get(row["student_id"], defaults.get(row["class_id"]))
+        require(
+            row["class_id"] not in graduates or destination is None,
+            "Žák ukončované třídy nemůže mít cílovou třídu.",
+        )
         require(
             destination is None or destination in targets,
             "Cíl žáka není mezi navrženými třídami.",
@@ -211,16 +275,60 @@ def preview(
         )
         if sum(item["teaching_plan_count"] for item in dependent) > 0:
             current.access.require(fresh, "timetable.edit")
-        missing = {identity for item in dependent for identity in item["group_ids"]} - {
-            str(g["id"]) for g in groups
+        assignments = [a for item in dependent for a in item["assignments"]]
+        available = {a["id"] for a in assignments}
+        requested = (
+            {str(identity) for identity in payload.teaching_assignment_ids}
+            if payload.teaching_assignment_ids is not None
+            else available
+        )
+        require(requested <= available, "Výběr obsahuje neznámý úvazek.")
+        group_ids = {str(g["id"]) for g in groups}
+        copied = {
+            a["id"]
+            for a in assignments
+            if a["id"] in requested and a["group_id"] in group_ids
         }
-        if missing:
-            reject(
-                "rollover_groups_incomplete",
-                "Některé úvazky odkazují na skupiny, které nepřecházejí. "
-                "Uprav výběr tříd a skupin.",
-                missing_group_ids=sorted(missing),
-            )
+        version_ids = {
+            str(identity) for identity in payload.source_timetable_version_ids
+        }
+        versions = [
+            v for item in dependent for v in item["versions"] if v["id"] in version_ids
+        ]
+        require(
+            len(version_ids)
+            == len(payload.source_timetable_version_ids)
+            == len(versions)
+            and len({v["teaching_plan_id"] for v in versions}) == len(versions),
+            "Vyber nejvýše jednu existující variantu každého přenášeného plánu.",
+        )
+        for item in dependent:
+            for rule in item["preferences"]:
+                if rule["timetable_version_id"] not in version_ids:
+                    continue
+                parameters = rule["parameters"]
+                if (
+                    parameters.get("group_id")
+                    and str(parameters["group_id"]) not in group_ids
+                ) or (
+                    parameters.get("teaching_assignment_id")
+                    and str(parameters["teaching_assignment_id"]) not in copied
+                ):
+                    reject(
+                        "rollover_preference_scope_missing",
+                        "Pravidlo odkazuje na nepřenesený záznam.",
+                        preference_id=rule["id"],
+                    )
+        for item in dependent:
+            for block in item["blocks"]:
+                members = set(block["assignment_ids"])
+                if members & copied and not members <= copied:
+                    reject(
+                        "rollover_block_incomplete",
+                        "Nelze přenést neúplný souběžný blok.",
+                        block_id=block["block_id"],
+                        assignment_ids=sorted(members),
+                    )
         plan = OperationPlan(
             kind="school.year_rollover",
             created_by=fresh.user.id,
@@ -230,6 +338,7 @@ def preview(
                 "students": [s.model_dump(mode="json") for s in students],
                 "group_count": len(groups),
                 "teaching_plan_count": sum(s["teaching_plan_count"] for s in dependent),
+                "copied_assignment_ids": sorted(copied),
             },
             expires_at=utcnow() + timedelta(hours=1),
         )
@@ -246,6 +355,13 @@ def preview(
             limit=limit,
             group_count=len(groups),
             teaching_plan_count=sum(s["teaching_plan_count"] for s in dependent),
+            copied_assignment_ids=sorted(copied),
+            skipped_assignment_ids=sorted(available - copied),
+            workload_review=[
+                RolloverWorkloadReview.model_validate(a)
+                for a in assignments
+                if a["id"] in copied
+            ],
             warnings=["division_memberships_require_review"]
             if payload.student_destinations
             else [],
@@ -381,7 +497,7 @@ def confirm(
                     "teaching_groups", school_year_id=source["id"]
                 ):
                     if (
-                        group["membership_mode"] == "class_enrollment"
+                        group["source_class_id"] is not None
                         and group["source_class_id"] not in class_map
                     ):
                         continue
@@ -469,6 +585,10 @@ def confirm(
                     target,
                     group_map,
                     plan_id,
+                    [UUID(identity) for identity in plan.data["copied_assignment_ids"]]
+                    if "copied_assignment_ids" in plan.data
+                    else request.teaching_assignment_ids,
+                    request.source_timetable_version_ids,
                 )
             plan.status = "completed"
             plan.completed_at = utcnow()
@@ -510,6 +630,7 @@ class RolloverState(DomainRead):
     status: str
     expires_at: datetime
     completed_at: datetime | None
+    request: RolloverRequest
     students: list[RolloverStudent]
     total_students: int
     offset: int
@@ -541,6 +662,7 @@ def state(
             "status": plan["status"],
             "expires_at": plan["expires_at"],
             "completed_at": plan["completed_at"],
+            "request": plan["data"]["request"],
             "students": students[offset : offset + limit],
             "total_students": len(students),
             "offset": offset,
