@@ -7,6 +7,7 @@ from ortools.sat.python import cp_model_helper
 from pydantic import ValidationError
 
 from ..preferences import parse_parameters
+from .resource_slots import compile_slot_transfers, resource_slots
 
 if TYPE_CHECKING:
     from .model import Event, TimetableModel
@@ -214,7 +215,30 @@ def compile_preferences(builder: "TimetableModel") -> None:
                             day - timedelta(days=day.weekday()),
                         )
                     ][day].append(event)
+            patterns: dict[
+                tuple[tuple[int, tuple[tuple[int, int], ...]], ...],
+                tuple[dict[Any, list[Event]], int],
+            ] = {}
+            # shodne tydny sdileji vyraz a jejich pocet zustava ve vaze skore
             for by_day in weekly.values():
+                pattern = tuple(
+                    (
+                        day.weekday(),
+                        tuple(
+                            sorted(
+                                (e.present.index, e.assignment["consecutive_periods"])
+                                for e in events
+                            )
+                        ),
+                    )
+                    for day, events in sorted(by_day.items())
+                )
+                previous_pattern = patterns.get(pattern)
+                patterns[pattern] = (
+                    by_day,
+                    (previous_pattern[1] if previous_pattern else 0) + 1,
+                )
+            for by_day, multiplier in patterns.values():
                 active_days: dict[Any, cp_model_helper.Literal] = {}
                 for day, events in by_day.items():
                     literals = [e.present for e in events]
@@ -238,7 +262,7 @@ def compile_preferences(builder: "TimetableModel") -> None:
                         0, len(events), f"spread_excess_{len(builder.costs)}"
                     )
                     model.add_max_equality(excess, [0, sum(literals) - limit])
-                    builder.costs.append(excess * weight)
+                    builder.costs.append(excess * weight * multiplier)
                 days = sorted(active_days)
                 for i, left in enumerate(days):
                     for j in range(i + 1, len(days)):
@@ -251,7 +275,9 @@ def compile_preferences(builder: "TimetableModel") -> None:
                                     active_days[right],
                                     *[active_days[d].Not() for d in days[i + 1 : j]],
                                 ),
-                                (params["min_day_distance"] - distance) * weight,
+                                (params["min_day_distance"] - distance)
+                                * weight
+                                * multiplier,
                             )
         elif code in {"avoid_late_ends", "minimize_gaps", "minimize_transfers"}:
             cohorts: dict[tuple[int, ...], tuple[list[Event], int, list[Any]]] = {}
@@ -296,13 +322,16 @@ def compile_preferences(builder: "TimetableModel") -> None:
                     )
                 elif code == "minimize_gaps":
                     gaps = []
-                    for slot in builder.slots:
+                    sequence = resource_slots(builder, rows)
+                    for index, slot in enumerate(builder.slots):
                         start, end = (
                             seconds(slot["start_time"]),
                             seconds(slot["end_time"]),
                         )
                         before = either(
-                            [
+                            sequence.occupied[: index + 1]
+                            if sequence is not None
+                            else [
                                 builder.both(
                                     e.present, compare(e.start, "gt", start).Not()
                                 )
@@ -310,20 +339,26 @@ def compile_preferences(builder: "TimetableModel") -> None:
                             ]
                         )
                         after = either(
-                            [
+                            sequence.occupied[index:]
+                            if sequence is not None
+                            else [
                                 builder.both(e.present, compare(e.end, "lt", end).Not())
                                 for e in rows
                             ]
                         )
-                        occupied = either(
-                            [
-                                builder.both(
-                                    e.present,
-                                    compare(e.start, "lt", end),
-                                    compare(e.end, "gt", start),
-                                )
-                                for e in rows
-                            ]
+                        occupied = (
+                            sequence.occupied[index]
+                            if sequence is not None
+                            else either(
+                                [
+                                    builder.both(
+                                        e.present,
+                                        compare(e.start, "lt", end),
+                                        compare(e.end, "gt", start),
+                                    )
+                                    for e in rows
+                                ]
+                            )
                         )
                         lunch_overlap = either(
                             [
@@ -345,6 +380,10 @@ def compile_preferences(builder: "TimetableModel") -> None:
                     model.add_max_equality(excess, [0, sum(gaps) - params["max_gaps"]])
                     builder.costs.append(excess * weight * multiplier)
                 else:
+                    sequence = resource_slots(builder, rows)
+                    if sequence is not None:
+                        compile_slot_transfers(builder, sequence, weight * multiplier)
+                        continue
                     route_active = either([e.present for e in rows])
                     arcs: list[tuple[int, int, cp_model_helper.Literal]] = [
                         (0, 0, route_active.Not())

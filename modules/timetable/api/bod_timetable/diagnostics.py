@@ -157,7 +157,7 @@ def version_issues(
         issues.extend(consecutive_occurrence_issues(repo, lessons))
     issues.extend(assignment_structure_issues(repo, version))
     if valid_entries and include_preferences:
-        issues.extend(preference_issues(repo, version, lessons))
+        issues.extend(preference_issues(repo, version, lessons, summarized=True))
     from bod_school.repository import division_completeness
 
     plan = repo.one("teaching_plans", id=version["teaching_plan_id"])

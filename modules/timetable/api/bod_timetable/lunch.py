@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainInput
+from bod_school.repository import active_on
 from pydantic import Field, StrictInt, model_validator
 
 from .checks import TimetableIssue
@@ -29,6 +30,24 @@ class LunchParameters(DomainInput):
 
 def minutes(value: time) -> float:
     return value.hour * 60 + value.minute + value.second / 60
+
+
+def lunch_rosters(
+    groups: list[dict[str, Any]], enrollments: list[dict[str, Any]], day: date
+) -> tuple[dict[UUID, set[UUID]], dict[UUID, set[UUID]]]:
+    by_class: dict[UUID, list[UUID]] = defaultdict(list)
+    for group in groups:
+        if group["source_class_id"] is not None:
+            by_class[group["source_class_id"]].append(group["id"])
+    students: dict[UUID, set[UUID]] = defaultdict(set)
+    by_student: dict[UUID, set[UUID]] = defaultdict(set)
+    for row in enrollments:
+        if row["class_id"] not in by_class or not active_on(row, day):
+            continue
+        for group_id in by_class[row["class_id"]]:
+            students[group_id].add(row["student_id"])
+            by_student[row["student_id"]].add(group_id)
+    return dict(students), dict(by_student)
 
 
 def free_lunch(
@@ -102,10 +121,24 @@ def evaluate_lunch(
                             first_date=day,
                         )
                     )
-        for group in groups.values():
-            class_id = group["source_class_id"]
-            if class_id is None or group["school_year_id"] != plan["school_year_id"]:
-                continue
+        class_groups = [
+            group
+            for group in groups.values()
+            if group["source_class_id"] is not None
+            and group["school_year_id"] == plan["school_year_id"]
+        ]
+        students_by_group, groups_by_student = lunch_rosters(
+            class_groups, enrollments, day
+        )
+        class_group_ids = {group["id"] for group in class_groups}
+        rows_by_group: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
+        for row in daily:
+            targets = {row["group_id"]} if row["group_id"] in class_group_ids else set()
+            for student in row["students"]:
+                targets.update(groups_by_student.get(student, ()))
+            for group_id in targets:
+                rows_by_group[group_id].append(row)
+        for group in class_groups:
             specific = [
                 (rule, params)
                 for rule, params in applicable
@@ -114,18 +147,8 @@ def evaluate_lunch(
             selected = specific or [
                 (rule, params) for rule, params in applicable if params.group_id is None
             ]
-            students = {
-                e["student_id"]
-                for e in enrollments
-                if e["class_id"] == class_id
-                and e["valid_from"] <= day
-                and (e["valid_to"] is None or day < e["valid_to"])
-            }
-            rows = [
-                r
-                for r in daily
-                if r["group_id"] == group["id"] or students.intersection(r["students"])
-            ]
+            students = students_by_group.get(group["id"], set())
+            rows = rows_by_group.get(group["id"], [])
             if not rows:
                 continue
             for rule, params in selected:

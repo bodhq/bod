@@ -10,6 +10,14 @@ instalované agendy. Modul není další Docker služba. Web je statická React
 aplikace obsluhovaná Caddy, agenda se načítá přes Module Federation.
 
 Generování rozvrhu používá OR-Tools CP-SAT v samostatném procesu pracovníka.
+První fáze hledá úplný návrh nad tvrdými podmínkami a přednostně doplňuje
+učebny. Po ověření a uložení kandidáta se sestaví model celého preferenčního
+skóre a pokračuje ze stejného rozmístění. Před hledáním dopočítá pomocné
+proměnné s dočasně zafixovaným kandidátem; do plné optimalizace předá úplnou
+nápovědu bez těchto dočasných omezení. Skutečně uzamčené hodiny zůstávají
+uzamčené. Chybějící učebny mají při výběru kandidáta přednost před nižší
+penalizací preferencí. Výchozí učebny jsou
+jen opravitelné návrhy pro hledání, nikoli nová tvrdá omezení.
 API ukládá požadavky a neměnné vstupy do databázové fronty; výpočet neprobíhá
 v obsluze HTTP požadavku. Pracovník průběžně ukládá ověřený návrh a reaguje
 na zastavení. Převzetí návrhu je samostatný příkaz, který znovu kontroluje
@@ -131,7 +139,7 @@ Analytická část API rozvrhu má vlastní balíčky:
 api/bod_timetable/
   generation/
     router.py, schemas.py, service.py
-    process.py, solver.py, model.py, objective.py
+    process.py, solver.py, model.py, objective.py, resource_slots.py
   analysis/
     router.py, schemas.py, service.py
 ```
@@ -139,6 +147,10 @@ api/bod_timetable/
 `router.py` zajišťuje HTTP rozhraní, `schemas.py` vstupy a výstupy a
 `service.py` vlastní postup operace. Generování navíc odděluje dohled nad
 pracovním procesem, CP-SAT solver, model omezení a optimalizační cíle.
+Pravidelná výuka sdílí obsazenost slotů pro hodnocení oken a změn učeben.
+Identické kalendářní vzory se kompilují jednou s násobností skóre; výjimky
+zůstávají součástí konkrétních vstupů. Pro výuku mimo zvonění se používá
+obecný časový model. Agregace tedy nesmí měnit význam pravidel ani období.
 Manifest registruje routery jako `generation.router` a `analysis.router`;
 životní cyklus pracovníka přes `generation.service`. Pracovní proces se spouští
 metodou `spawn`, a proto musí být jeho vstup importovatelný z nainstalovaného

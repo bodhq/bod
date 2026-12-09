@@ -2,7 +2,7 @@ from collections.abc import Callable
 from math import ceil, lcm
 from threading import Event, Thread
 from time import monotonic
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from bod_core.access.repository import AccessError
@@ -22,6 +22,8 @@ from .schemas import (
     GenerationRequest,
     GenerationResult,
 )
+
+SearchPhase = Literal["feasibility", "seed", "optimization"]
 
 
 class SearchStopped(Exception):
@@ -250,6 +252,8 @@ def solve(
     )
     best: GenerationResult | None = None
     best_native: float | None = None
+    best_missing_rooms: int | None = None
+    best_entries: list[dict[str, Any]] | None = None
 
     def check() -> None:
         if progress(nodes):
@@ -391,13 +395,29 @@ def solve(
         )
         if not any(i.severity == "error" for i in baseline):
             best = result(source, True, baseline)
+            best_entries = source.rows(
+                "timetable_entries", timetable_version_id=version_id
+            )
+            best_missing_rooms = sum(e["room_id"] is None for e in best_entries)
             if on_solution is not None:
                 on_solution(best, nodes)
     stopped: str | None = None
     complete_search = False
     try:
+        phase: SearchPhase = (
+            "feasibility" if best is None or best_missing_rooms else "seed"
+        )
+        excluded: list[list[int]] = []
         compiled = TimetableModel(
-            snapshot, version, tasks, scopes, fixed, slots, room_options, check
+            snapshot,
+            version,
+            tasks,
+            scopes,
+            fixed,
+            slots,
+            room_options,
+            check,
+            optimize=phase != "feasibility",
         )
         compiled.hint(
             (initial or snapshot).rows(
@@ -409,6 +429,19 @@ def solve(
             fail("solver_model_invalid", "solver_model_invalid", model_error=invalid)
         while True:
             check()
+            search_model = compiled.model
+            completed_hint: list[int] | None = None
+            if phase == "seed":
+                search_model = compiled.model.clone()
+                for index, value in zip(
+                    search_model.proto.solution_hint.vars,
+                    search_model.proto.solution_hint.values,
+                    strict=True,
+                ):
+                    search_model.add(
+                        search_model.get_int_var_from_proto_index(index) == value
+                    )
+                search_model.proto.clear_objective()
             solver = cp_model.CpSolver()
             if payload.time_limit_seconds is not None:
                 solver.parameters.max_time_in_seconds = max(
@@ -421,21 +454,30 @@ def solve(
             callback_error: Exception | None = None
 
             class Candidate(cp_model.CpSolverSolutionCallback):
-                def __init__(self, base_nodes: int) -> None:
+                def __init__(
+                    self,
+                    base_nodes: int,
+                    search_phase: SearchPhase,
+                    candidate_model: TimetableModel,
+                ) -> None:
                     super().__init__()
                     self.base_nodes = base_nodes
+                    self.phase = search_phase
+                    self.compiled = candidate_model
 
                 def on_solution_callback(self) -> None:
                     nonlocal best, nodes, rejected, callback_error, best_native
+                    nonlocal best_missing_rooms, best_entries, completed_hint
                     try:
                         nodes = max(nodes, self.base_nodes + self.num_branches)
+                        candidate_entries = self.compiled.entries(self)
                         proposed = snapshot.with_entries(
                             [
                                 e
                                 for e in snapshot.rows("timetable_entries")
                                 if e["timetable_version_id"] != version_id
                             ]
-                            + compiled.entries(self)
+                            + candidate_entries
                         )
                         findings = version_issues(
                             validation_service(current, proposed), version
@@ -468,27 +510,52 @@ def solve(
                             )
                         ]
                         if hard:
+                            if self.phase == "seed":
+                                self.stop_search()
+                                return
                             rejected = {
-                                v.index: self.value(v) for v in compiled.decisions
+                                v.index: self.value(v) for v in self.compiled.decisions
                             }
                             self.stop_search()
                             return
                         candidate = result(proposed, True, findings)
+                        missing_rooms = sum(
+                            e["room_id"] is None for e in candidate_entries
+                        )
                         if (
                             best is None
-                            or candidate.soft_penalty < best.soft_penalty
+                            or best_missing_rooms is None
+                            or missing_rooms < best_missing_rooms
                             or (
-                                candidate.soft_penalty == best.soft_penalty
+                                missing_rooms == best_missing_rooms
                                 and (
-                                    best_native is None
-                                    or self.objective_value < best_native
+                                    candidate.soft_penalty < best.soft_penalty
+                                    or (
+                                        candidate.soft_penalty == best.soft_penalty
+                                        and (
+                                            best_native is None
+                                            or self.objective_value < best_native
+                                        )
+                                    )
                                 )
                             )
                         ):
                             best = candidate
                             best_native = self.objective_value
+                            best_missing_rooms = missing_rooms
+                            best_entries = candidate_entries
                             if on_solution is not None:
                                 on_solution(candidate, nodes)
+                        if self.phase == "seed":
+                            completed_hint = [
+                                self.value(
+                                    self.compiled.model.get_int_var_from_proto_index(i)
+                                )
+                                for i in range(len(self.compiled.model.proto.variables))
+                            ]
+                            self.stop_search()
+                        elif self.phase == "feasibility" and missing_rooms == 0:
+                            self.stop_search()
                     except Exception as error:
                         callback_error = error
                         self.stop_search()
@@ -510,7 +577,10 @@ def solve(
             watcher = Thread(target=monitor, name="timetable-control", daemon=True)
             watcher.start()
             try:
-                status = solver.solve(compiled.model, Candidate(attempt_nodes))
+                status = solver.solve(
+                    search_model,
+                    Candidate(attempt_nodes, phase, compiled),
+                )
                 nodes = max(nodes, attempt_nodes + solver.num_branches)
             finally:
                 finished.set()
@@ -519,13 +589,40 @@ def solve(
                 raise callback_error
             if stopped is not None:
                 break
+            if phase == "seed":
+                phase = "optimization"
+                best_native = None
+                compiled.model.proto.clear_solution_hint()
+                if completed_hint is not None:
+                    # pomocne promenne doplnime z overeneho rozmisteni
+                    # pro dalsi hledani zustavaji vsechny volby opet volne
+                    for index, value in enumerate(completed_hint):
+                        compiled.model.add_hint(
+                            compiled.model.get_int_var_from_proto_index(index), value
+                        )
+                continue
             if rejected is not None:
                 compiled.model.proto.clear_solution_hint()
-                compiled.model.add_forbidden_assignments(
-                    compiled.decisions,
-                    [[rejected[v.index] for v in compiled.decisions]],
-                )
+                values = [rejected[v.index] for v in compiled.decisions]
+                excluded.append(values)
+                compiled.model.add_forbidden_assignments(compiled.decisions, [values])
                 continue
+            if phase == "feasibility" and best is not None:
+                # uplny navrh je ulozeny; dalsi hledani pouzije puvodni preference
+                phase = "seed"
+                best_native = None
+                compiled = TimetableModel(
+                    snapshot, version, tasks, scopes, fixed, slots, room_options, check
+                )
+                for values in excluded:
+                    compiled.model.add_forbidden_assignments(
+                        compiled.decisions, [values]
+                    )
+                if best_entries is not None:
+                    compiled.hint(best_entries)
+                if compiled.costs:
+                    continue
+                break
             if status == cp_model.MODEL_INVALID:
                 fail("solver_model_invalid", "solver_model_invalid")
             if status in {cp_model.OPTIMAL, cp_model.INFEASIBLE}:

@@ -242,7 +242,11 @@ def assignment_structure_issues(
 
 
 def preference_issues(
-    repo: DomainRepository, version: dict[str, Any], lessons: list[dict[str, Any]]
+    repo: DomainRepository,
+    version: dict[str, Any],
+    lessons: list[dict[str, Any]],
+    *,
+    summarized: bool = False,
 ) -> list[TimetableIssue]:
     from bod_core.access.repository import AccessError
     from pydantic import ValidationError
@@ -303,6 +307,8 @@ def preference_issues(
             )
             continue
 
+        repeated: dict[tuple[Any, ...], TimetableIssue] = {}
+
         def emit(
             code: Any,
             message: str,
@@ -310,30 +316,50 @@ def preference_issues(
             units: float,
             recommendation: str,
             preference: dict[str, Any] = preference,
+            repeated: dict[tuple[Any, ...], TimetableIssue] = repeated,
             **extra: Any,
         ) -> None:
-            issues.append(
-                TimetableIssue(
-                    code=code,
-                    severity="warning",
-                    message=message,
-                    preference_id=preference["id"],
-                    penalty=units * preference["weight"],
-                    preference_weight=preference["weight"],
-                    violation_units=units,
-                    entry_ids=sorted({r["timetable_entry_id"] for r in rows}, key=str),
-                    teaching_assignment_ids=sorted(
-                        {
-                            entries[r["timetable_entry_id"]]["teaching_assignment_id"]
-                            for r in rows
-                        },
-                        key=str,
-                    ),
-                    first_date=min(r["starts_at"].date() for r in rows),
-                    recommendation=recommendation,
-                    **extra,
-                )
+            entry_ids = sorted({r["timetable_entry_id"] for r in rows}, key=str)
+            first_date = min(r["starts_at"].date() for r in rows)
+            key = (
+                code,
+                tuple(entry_ids),
+                tuple(
+                    (name, tuple(value) if isinstance(value, list) else value)
+                    for name, value in sorted(extra.items())
+                ),
             )
+            previous = repeated.get(key) if summarized else None
+            if previous is not None:
+                previous.occurrences += 1
+                previous.penalty += units * preference["weight"]
+                previous.violation_units += units
+                if previous.first_date is None or first_date < previous.first_date:
+                    previous.first_date = first_date
+                return
+            issue = TimetableIssue(
+                code=code,
+                severity="warning",
+                message=message,
+                preference_id=preference["id"],
+                penalty=units * preference["weight"],
+                preference_weight=preference["weight"],
+                violation_units=units,
+                entry_ids=entry_ids,
+                teaching_assignment_ids=sorted(
+                    {
+                        entries[identity]["teaching_assignment_id"]
+                        for identity in entry_ids
+                    },
+                    key=str,
+                ),
+                first_date=first_date,
+                recommendation=recommendation,
+                **extra,
+            )
+            issues.append(issue)
+            if summarized:
+                repeated[key] = issue
 
         code = preference["code"]
         if code in {"teaching_time", "prefer_room"}:
