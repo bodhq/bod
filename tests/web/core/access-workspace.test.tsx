@@ -138,7 +138,12 @@ it("requires confirmation before replacing a password and labels the issued pass
   );
   render(<Accounts />, { wrapper });
   const reset = await screen.findByRole("button", { name: "Resetovat heslo", hidden: true });
-  fireEvent.click(screen.getByText("Oprávnění a další úkony"));
+  Object.defineProperty(
+    screen.getByLabelText("Akce: anna.novakova", { selector: "section" }),
+    "hidePopover",
+    { value: vi.fn(), configurable: true },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Akce: anna.novakova" }));
   fireEvent.click(reset);
   expect(resets).toBe(0);
   fireEvent.click(screen.getByRole("button", { name: "Vytvořit dočasné heslo" }));

@@ -1,3 +1,4 @@
+import { i18n as moduleI18n } from "@bod/core";
 import { loadRemote } from "@module-federation/enhanced/runtime";
 import { createContext, type ReactNode, useContext } from "react";
 
@@ -15,7 +16,8 @@ export async function loadOverviewApis(): Promise<OverviewApis> {
     loadRemote<OverviewApis["timetable"]>("timetable/public"),
     loadRemote<OverviewApis["classbook"]>("classbook/public"),
   ]);
-  if (!school || !timetable || !classbook) throw new Error("Overview module APIs are unavailable.");
+  if (!school || !timetable || !classbook)
+    throw new Error(moduleI18n.t("application:copy.overviewUnavailable"));
   return { school, timetable, classbook };
 }
 

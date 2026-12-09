@@ -25,10 +25,11 @@ modules/library/
       router.py
   web/
     package.json
-    entry.tsx
-    module.ts
-    public.ts
-    views/
+    src/
+      entry.tsx
+      module.ts
+      public.ts
+      views/
 ```
 
 Jde o orientační strukturu. Soubory přidávejte podle skutečné odpovědnosti,
@@ -60,10 +61,12 @@ modulu z runtime.
 `entry.tsx` exportuje objekt odpovídající `FrontendModule` z `@bod/core`.
 Definice obsahuje identitu, stránky, navigaci a pravidla přístupu.
 `public.ts` exportuje rozhraní, které smějí používat ostatní agendy.
+Veřejný export v `web/package.json` nastavte na `".": "./src/public.ts"`.
+Sestavení od něj odvodí umístění všech tří federovaných vstupů.
 
 Sdílené UI a runtime poskytuje jádro. Jiné agendy nepřebírají interní soubory
 modulu a agenda neimportuje hostitelskou `application`.
-Referencí je [frontendový vstup prostorů](../../../modules/rooms/web/entry.tsx).
+Referencí je [frontendový vstup prostorů](../../../modules/rooms/web/src/entry.tsx).
 
 ## Ověření a distribuce
 

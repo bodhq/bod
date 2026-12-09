@@ -1,6 +1,6 @@
 import { workspaceBreadcrumbs } from "@application/navigation";
 import { pageBreadcrumbs } from "@core/shell/navigation";
-import { classbookViews } from "@modules/classbook/navigation";
+import { classbookViews } from "@modules/classbook/workspace/navigation";
 import { describe, expect, it } from "vitest";
 
 import { modules, resources } from "../fixtures/catalog";
@@ -38,23 +38,22 @@ describe("workspace navigation", () => {
     ]);
     expect(trail("/app/timetable", "view=manage&step=cycle").map((item) => item.title)).toEqual([
       "Příprava rozvrhu",
-      "Čas a pravidla",
-      "Cyklus a bloky",
+      "Podklady",
+      "Týdny výuky",
     ]);
     expect(trail("/app/timetable", "step=setup&tab=teacher_unavailability").at(-1)?.title).toBe(
       resources.find((item) => item.id === "teacher_unavailability")?.title,
     );
     expect(trail("/app/timetable", "evidence=teaching_cycle_steps").at(-1)?.title).toBe(
-      "Cyklus a bloky",
+      "Týdny výuky",
     );
   });
-  it("starts with a working plan and keeps review distinct from editing", () => {
+  it("starts with preparation and keeps review distinct from editing", () => {
     expect(trail("/app/timetable", "view=manage").map((item) => item.title)).toEqual([
       "Příprava rozvrhu",
-      "Skupiny a úvazky",
-      "Pracovní plán",
+      "Podklady",
     ]);
-    expect(trail("/app/timetable", "step=review").at(-1)?.title).toBe("Kontrola");
+    expect(trail("/app/timetable", "step=review").at(-1)?.title).toBe("Kontrola a zveřejnění");
     expect(trail("/app/timetable", "view=changes").map((item) => item.title)).toEqual([
       "Suplování",
     ]);

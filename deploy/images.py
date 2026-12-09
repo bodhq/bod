@@ -1,6 +1,11 @@
 """Official multiarch service images reviewed with each installer release."""
 
 PYTHON_IMAGE = (
+    "python:3.12-slim-bookworm@sha256:"
+    "44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64"
+)
+
+ALPINE_PYTHON_IMAGE = (
     "python:3.12-alpine3.22@sha256:"
     "a190708a2dec1bd18b1decb539f8e8f5407abaa9bf39cacda583f7f8c11db322"
 )
@@ -10,7 +15,7 @@ INSTALLER_IMAGES = {
         "rockylinux:8-minimal@sha256:"
         "860ad920951eb014f5d6edb12187df5d201ad0f37e76cc5dcc3a57b4f1567db0"
     ),
-    "musl": PYTHON_IMAGE,
+    "musl": ALPINE_PYTHON_IMAGE,
 }
 
 SERVICE_IMAGES = {

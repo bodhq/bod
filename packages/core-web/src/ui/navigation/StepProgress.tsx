@@ -1,54 +1,88 @@
 import { Check } from "lucide-react";
+import { type CSSProperties, useId } from "react";
 
-import { ResponsiveNavigation } from "./ResponsiveNavigation";
+import { useTranslation } from "../../i18n/runtime";
+import { NavigationButton } from "./NavigationButton";
 
 export function StepProgress({
   steps,
   current,
   completed,
   onChange,
-  label = "Postup nastavení",
+  disabled = false,
+  label,
+  compactOnNarrow = false,
 }: {
-  steps: string[];
+  steps: readonly string[];
   current: number;
-  /** Omit for a linear wizard; provide actual completion for freely navigable steps. */
-  completed?: boolean[];
+  // volna navigace vyzaduje skutecne dokonceni; samotna navsteva kroku nestaci
+  completed?: readonly boolean[];
   onChange?: (index: number) => void;
+  disabled?: boolean;
   label?: string;
+  compactOnNarrow?: boolean;
 }) {
-  const content = (
+  const { t } = useTranslation();
+  const id = useId();
+  if (!steps.length) return null;
+  const active = current >= 0 && current < steps.length;
+  const isComplete = (index: number) =>
+    completed ? completed[index] === true : !onChange && index < current;
+  return (
     <div className="step-progress-wrap">
-      <p className="step-progress-caption">
-        Krok {current + 1} z {steps.length}
+      <p className="step-progress-caption" aria-live="polite" aria-atomic="true">
+        {active
+          ? t("steps.position", { current: current + 1, total: steps.length })
+          : steps.every((_, index) => isComplete(index))
+            ? t("steps.finished")
+            : t("steps.overview")}
       </p>
-      <ol className="step-progress" aria-label={label}>
+      <ol
+        className="step-progress"
+        data-compact={compactOnNarrow || undefined}
+        data-interactive={!!onChange || undefined}
+        style={{ "--step-count": steps.length } as CSSProperties}
+        aria-label={label ?? t("steps.label")}
+      >
         {steps.map((title, index) => {
-          const done = completed ? completed[index] === true : !onChange && index < current;
+          const done = isComplete(index);
+          const statusId = `${id}-${index}`;
           const content = (
             <>
               <span className="step-progress-number" aria-hidden="true">
-                {done ? <Check size={14} /> : index + 1}
+                {done ? <Check /> : index + 1}
               </span>
-              <span>{title}</span>
+              <span className="step-progress-title">{title}</span>
+              <span id={statusId} className="sr-only">
+                {t(
+                  done
+                    ? "steps.complete"
+                    : current === index
+                      ? "steps.current"
+                      : "steps.incomplete",
+                )}
+              </span>
             </>
           );
           return (
             <li
               key={title}
-              aria-current={index === current ? "step" : undefined}
+              aria-current={current === index ? "step" : undefined}
               data-complete={done}
             >
               {onChange ? (
-                <button
-                  tabIndex={0}
-                  type="button"
+                <NavigationButton
+                  size="default"
                   className="step-progress-link"
+                  aria-label={title}
+                  aria-describedby={statusId}
+                  disabled={disabled}
                   onClick={() => onChange(index)}
                 >
                   {content}
-                </button>
+                </NavigationButton>
               ) : (
-                content
+                <div className="step-progress-link">{content}</div>
               )}
             </li>
           );
@@ -56,5 +90,4 @@ export function StepProgress({
       </ol>
     </div>
   );
-  return onChange ? <ResponsiveNavigation>{content}</ResponsiveNavigation> : content;
 }

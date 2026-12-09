@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { FieldDefinition, RecordValueFormatter, ResourceDefinition, Row } from "../types";
 
-import { useTranslation } from "../../i18n/runtime";
+import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { dateLabel } from "../../time/school";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { DataTable } from "../../ui/layout/DataTable";
@@ -57,7 +57,10 @@ export function ResourceCanvas({
     );
   const statusField = resource.readFields.find((field) => field.name === "status");
   return (
-    <ul className="record-list ui-plain-list" aria-label={`Přehled: ${resource.title}`}>
+    <ul
+      className="record-list ui-plain-list"
+      aria-label={moduleI18n.t("core:copy.overview", { value0: resource.title })}
+    >
       {(pending ? Array<null>(3).fill(null) : rows).map((row, index) => {
         const key = row
           ? resource.keys.map((field) => String(row[field])).join(":")
@@ -94,6 +97,7 @@ export function ResourceCanvas({
                     label={format(statusField, row.status, row)}
                     value={resource.getValue?.(statusField, row)}
                     tone={statusField.optionTones?.[String(row.status)]}
+                    supplemental
                   />
                 )}
               </div>
@@ -120,7 +124,9 @@ export function ResourceCanvas({
             <fieldset className="record-list-actions">
               {row ? (
                 <>
-                  <legend className="sr-only">{`Akce: ${heading}`}</legend>
+                  <legend className="sr-only">
+                    {moduleI18n.t("core:copy.actionsFor", { title: rowLabel(row) })}
+                  </legend>
                   {actions(row)}
                 </>
               ) : (

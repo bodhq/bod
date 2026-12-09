@@ -2,45 +2,52 @@ import type { User } from "@core/auth/api";
 import type { ReactNode } from "react";
 
 import { useAuthStore } from "@core/auth/store";
-import {
-  getBuildingLayouts,
-  getConnections,
-  getDistanceModel,
-  getDistanceModels,
-  getRooms,
-  roomKeys,
-  saveDistanceModel,
-  saveSchoolLayout,
-  writeConnection,
-} from "@modules/rooms/api";
-import { connectionKey } from "@modules/rooms/connections";
-import { useRoomTransfers } from "@modules/rooms/hooks/useRoomTransfers";
-import { useTransferSetup } from "@modules/rooms/hooks/useTransferSetup";
-import { emptySchoolPlan, schoolPlanStorageKey } from "@modules/rooms/school-plan";
+import { emptySchoolPlan, schoolPlanStorageKey } from "@modules/rooms/floor-plans/school-plan";
+import { connectionKey } from "@modules/rooms/transfers/connections";
+import { useRoomTransfers } from "@modules/rooms/transfers/hooks/useRoomTransfers";
+import { useTransferSetup } from "@modules/rooms/transfers/hooks/useTransferSetup";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import {
+  getBuildingLayouts,
+  saveSchoolLayout,
+} from "../../../../modules/rooms/web/src/floor-plans/api";
+import { getRooms } from "../../../../modules/rooms/web/src/inventory/api";
+import {
+  getConnections,
+  getDistanceModel,
+  getDistanceModels,
+  saveDistanceModel,
+  writeConnection,
+} from "../../../../modules/rooms/web/src/transfers/api";
+import { roomKeys } from "../../../../modules/rooms/web/src/workspace/query-keys";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("@modules/rooms/api", () => ({
+vi.mock("@modules/rooms/workspace/query-keys", () => ({
   roomKeys: {
     rooms: ["module-records", "rooms"],
     layouts: ["module-records", "layouts"],
     models: ["module-records", "models"],
     connections: ["module-records", "connections"],
   },
-  getConnections: vi.fn(),
+}));
+vi.mock("@modules/rooms/inventory/api", () => ({ getRooms: vi.fn() }));
+vi.mock("@modules/rooms/floor-plans/api", () => ({
   getBuildingLayouts: vi.fn(),
+  saveSchoolLayout: vi.fn(),
+}));
+vi.mock("@modules/rooms/transfers/api", () => ({
+  getConnections: vi.fn(),
   getDistanceModel: vi.fn(),
   getDistanceModels: vi.fn(),
-  getRooms: vi.fn(),
   writeConnection: vi.fn(),
   saveDistanceModel: vi.fn(),
-  saveSchoolLayout: vi.fn(),
 }));
 const user = { id: "admin", active_role: "admin", permissions: ["rooms.manage"] } as User;
 const model = {

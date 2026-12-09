@@ -5,7 +5,8 @@ import type { ResourceDefinition } from "../types";
 import { List } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 
-import { usePathname, useRouter, useSearchParams } from "../../routing/index";
+import { useTranslation } from "../../i18n/runtime";
+import { usePathname, useRouter, useSearchParams } from "../../routing";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { useModuleNavigation } from "../../ui/layout/Page";
 import { NavList } from "../../ui/navigation/NavList";
@@ -26,13 +27,14 @@ export function ResourceWorkspace({
 }: {
   module: string;
   resourceIds?: string[];
-  beforeResource?: ReactNode;
+  beforeResource?: ReactNode | ((resource: ResourceDefinition) => ReactNode);
   aliases?: Record<string, string>;
   labels?: Record<string, string>;
   navigationPlacement?: "module" | "content";
   navigationGroups?: { title: string; icon: LucideIcon; resources: string[] }[];
   renderResource?: (resource: ResourceDefinition) => ReactNode | undefined;
 }) {
+  const { t } = useTranslation();
   const { resources } = useRecordCatalog();
   const can = usePermissions();
   const available = resources.filter(
@@ -125,7 +127,7 @@ export function ResourceWorkspace({
     registerNavigation(
       navigationId,
       <NavList
-        ariaLabel="Evidence modulu"
+        ariaLabel={t("records.navigation")}
         orientation="horizontal"
         items={entries.map(navigationItem)}
       />,
@@ -140,18 +142,16 @@ export function ResourceWorkspace({
     pathname,
     registerNavigation,
     search,
+    t,
   ]);
   if (!resource)
-    return (
-      <EmptyState title="K této agendě nemáte oprávnění">
-        Správce školy vám může přiřadit odpovídající provozní roli.
-      </EmptyState>
-    );
+    return <EmptyState title={t("records.noAccess")} description={t("records.noAccessHint")} />;
   return (
     <div className="ui-stack min-w-0">
+      {typeof beforeResource === "function" ? beforeResource(resource) : beforeResource}
       {navigationPlacement === "content" ? (
         <SubNavigation
-          label="Evidence modulu"
+          label={t("records.navigation")}
           items={available.map((item) => ({
             title: labels[item.id] ?? item.title,
             icon: item.icon ?? List,
@@ -175,7 +175,6 @@ export function ResourceWorkspace({
           />
         )
       )}
-      {beforeResource}
       <div key={resource.id}>
         {renderResource?.(resource) ?? <ResourceManager resource={resource} />}
       </div>

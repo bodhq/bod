@@ -11,6 +11,7 @@ import {
   usePermissions,
   useRecordCatalog,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 
 import { useSchoolSetup } from "../hooks/useSchoolSetup";
@@ -70,7 +71,9 @@ function SchoolSetupContent() {
               <Skeleton variant="badge" />
             ) : (
               <>
-                <Badge>{t("setup.progress", { count: complete, total: model.steps.length })}</Badge>
+                <ValueText>
+                  {t("setup.progress", { count: complete, total: model.steps.length })}
+                </ValueText>
                 {model.year && <Badge kind="group">{String(model.year.name)}</Badge>}
               </>
             )}
@@ -86,7 +89,7 @@ function SchoolSetupContent() {
                 title={model.pending ? undefined : t(`setup.${step.id}.title`)}
                 metadata={
                   model.pending ? undefined : (
-                    <Badge tone={step.id === next?.id ? "warning" : "neutral"}>
+                    <Badge kind="status" tone={step.id === next?.id ? "warning" : "neutral"}>
                       {t(step.id === next?.id ? "setup.next" : "setup.remaining")}
                     </Badge>
                   )
@@ -122,9 +125,9 @@ function SchoolSetupContent() {
                       key={step.id}
                       title={t(`setup.${step.id}.title`)}
                       metadata={
-                        <Badge>
+                        <ValueText>
                           {step.count != null ? String(step.count) : t("setup.published")}
-                        </Badge>
+                        </ValueText>
                       }
                       actions={
                         <ButtonLink variant="secondary" href={step.href}>

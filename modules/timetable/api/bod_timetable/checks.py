@@ -13,6 +13,8 @@ from pydantic import Field
 from .room_selection import room_type_matches
 
 IssueCode = Literal[
+    "lunch_break_missing",
+    "lunch_rule_invalid",
     "transfer_time_insufficient",
     "transfer_time_unknown",
     "teacher_qualification_unknown",
@@ -56,6 +58,50 @@ IssueCode = Literal[
 ]
 
 
+COLLISION_MESSAGES: dict[IssueCode, str] = {
+    "teacher_collision": "Učitel má současně více hodin.",
+    "room_collision": "Místnost je současně obsazena více hodinami.",
+    "group_collision": "Skupina má současně více hodin.",
+    "student_collision": "Souběžné skupiny obsahují stejné žáky.",
+}
+
+
+def collision_codes(
+    first: dict[str, Any], second: dict[str, Any], shared_students: int
+) -> tuple[IssueCode, ...]:
+    checks: tuple[tuple[IssueCode, bool], ...] = (
+        ("teacher_collision", first["teacher_id"] == second["teacher_id"]),
+        (
+            "room_collision",
+            first["room_id"] is not None and first["room_id"] == second["room_id"],
+        ),
+        ("group_collision", first["group_id"] == second["group_id"]),
+        (
+            "student_collision",
+            first["group_id"] != second["group_id"] and shared_students > 0,
+        ),
+    )
+    return tuple(code for code, invalid in checks if invalid)
+
+
+def has_lesson_collisions(
+    lessons: list[dict[str, Any]], affected_ids: set[UUID]
+) -> bool:
+    active: list[dict[str, Any]] = []
+    for row in sorted(lessons, key=lambda lesson: instant(lesson["starts_at"])):
+        start = instant(row["starts_at"])
+        active = [other for other in active if instant(other["ends_at"]) > start]
+        for other in active:
+            if not affected_ids.intersection(
+                (row["timetable_entry_id"], other["timetable_entry_id"])
+            ):
+                continue
+            if collision_codes(row, other, len(row["students"] & other["students"])):
+                return True
+        active.append(row)
+    return False
+
+
 class TimetableIssue(DomainRead):
     code: IssueCode
     severity: Literal["error", "warning"] = "error"
@@ -91,6 +137,10 @@ def lesson_issues(
     include_warnings: bool = False,
 ) -> Iterator[TimetableIssue]:
     from bod_core.modules import hook_results
+
+    from .lunch import evaluate_lunch
+
+    yield from evaluate_lunch(repo, lessons)[0]
 
     if check_resources:
         for findings in hook_results("timetable.additional_issues", repo, lessons):
@@ -200,28 +250,6 @@ def lesson_issues(
                 else None,
                 room_id=row["room_id"] if row["room_id"] == other["room_id"] else None,
             )
-            collision_checks: list[tuple[bool, IssueCode, str]] = [
-                (
-                    row["teacher_id"] == other["teacher_id"],
-                    "teacher_collision",
-                    "Učitel má současně více hodin.",
-                ),
-                (
-                    row["room_id"] is not None and row["room_id"] == other["room_id"],
-                    "room_collision",
-                    "Místnost je současně obsazena více hodinami.",
-                ),
-                (
-                    row["group_id"] == other["group_id"],
-                    "group_collision",
-                    "Skupina má současně více hodin.",
-                ),
-                (
-                    row["group_id"] != other["group_id"] and shared_students > 0,
-                    "student_collision",
-                    "Souběžné skupiny obsahují stejné žáky.",
-                ),
-            ]
             if (
                 include_warnings
                 and row["group_id"] != other["group_id"]
@@ -236,9 +264,10 @@ def lesson_issues(
                     ),
                     **pair_context,
                 )
-            for invalid, code, message in collision_checks:
-                if invalid:
-                    yield TimetableIssue(code=code, message=message, **pair_context)
+            for code in collision_codes(row, other, shared_students):
+                yield TimetableIssue(
+                    code=code, message=COLLISION_MESSAGES[code], **pair_context
+                )
 
 
 def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:

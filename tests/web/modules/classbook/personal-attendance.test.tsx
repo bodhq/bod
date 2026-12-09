@@ -1,23 +1,23 @@
 import type { User } from "@core/auth/api";
-import type { AttendanceView } from "@modules/classbook/attendance";
+import type { AttendanceView } from "@modules/classbook/attendance/attendance";
 import type { ReactNode } from "react";
 
 import { apiClient } from "@core/api/client";
 import { useAuthStore } from "@core/auth/store";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
-import { getMyAttendance } from "@modules/classbook/api";
 import {
   attendancePeriodError,
   attendanceSummary,
   initialAttendancePeriod,
-} from "@modules/classbook/attendance";
-import { OwnAttendance } from "@modules/classbook/components/OwnAttendance";
-import { OwnAttendanceOverview } from "@modules/classbook/components/OwnAttendanceOverview";
+} from "@modules/classbook/attendance/attendance";
+import { OwnAttendance } from "@modules/classbook/attendance/components/OwnAttendance";
+import { OwnAttendanceOverview } from "@modules/classbook/attendance/components/OwnAttendanceOverview";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { getMyAttendance } from "../../../../modules/classbook/web/src/attendance/api";
 import { resources, workflows } from "../../fixtures/catalog";
 import { chooseOption, chooseRange, render } from "../../render";
 

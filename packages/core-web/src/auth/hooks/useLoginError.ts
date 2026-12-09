@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { i18n } from "../../i18n/runtime";
-import { useSearchParams } from "../../routing/index";
+import { useSearchParams } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 
 /**

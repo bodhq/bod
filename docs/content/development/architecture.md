@@ -5,9 +5,15 @@ description: Jak spolupracují hostitelské aplikace, jádro a samostatně insta
 
 # Architektura
 
-bod je modulární monolit: jeden API proces, jedna databáze a samostatně
+bod je modulární monolit: jedna API služba, jedna databáze a samostatně
 instalované agendy. Modul není další Docker služba. Web je statická React
 aplikace obsluhovaná Caddy, agenda se načítá přes Module Federation.
+
+Generování rozvrhu používá OR-Tools CP-SAT v samostatném procesu pracovníka.
+API ukládá požadavky a neměnné vstupy do databázové fronty; výpočet neprobíhá
+v obsluze HTTP požadavku. Pracovník průběžně ukládá ověřený návrh a reaguje
+na zastavení. Převzetí návrhu je samostatný příkaz, který znovu kontroluje
+revizi podkladů a doménová pravidla. Výpočet nepoužívá další frontovací službu.
 
 ## Vlastnictví
 
@@ -82,6 +88,63 @@ požadavků posledních agend na předchozí. Odvozují se z jejich skutečných
 a cizích klíčů. Jádro je nezávislé. Instalátor dopočítá závislosti z manifestů,
 nevybírá předem sestavený profil systému.
 
+## Organizace zdrojů agendy
+
+Frontend každé agendy má zdroje v `web/src`. Sestavení určuje zdrojovou složku
+z veřejného exportu `exports["."]` v `web/package.json`; stejné pravidlo
+používají vývojové aliasy. Cesty k jednotlivým agendám se neudržují zvlášť.
+
+Příklad členění rozvrhu:
+
+```text
+web/src/
+  entry.tsx, module.ts, public.ts
+  workspace/
+  schedule/
+  preparation/
+    calendar/, cycles/, bells/, blocks/, teaching-loads/
+  planning/
+    editor/, generation/, analysis/, preferences/, versions/
+  substitution/
+  exports/
+  grid/
+  i18n/
+```
+
+Oblast vlastní své obrazovky v `views`, datové hooks, API adaptér a překlady.
+Pomocné komponenty se oddělují do `components` při větším počtu; malá oblast
+nepotřebuje prázdné podsložky ani reexport v každé složce. `workspace` skládá
+navigaci a registraci agendy. `grid` vlastní doménové vykreslení rozvrhu;
+obecné ovládací prvky zůstávají v jádře. `i18n` registruje slovníky oblastí
+a drží společné texty. Ostatní agendy smějí importovat jen veřejný vstup.
+
+Škola odděluje `classes`, `families`, `years`, `groups`, `student-import`
+a `qualifications`. Třídnice odděluje `journal`, `attendance` a `excuses`.
+Prostory oddělují `inventory`, `floor-plans` a `transfers`. API adaptéry
+patří do příslušné oblasti; `workspace` pouze skládá agendu a její navigaci.
+Adresáře frontendových a backendových částí nemusí mít shodnou hierarchii.
+
+
+Analytická část API rozvrhu má vlastní balíčky:
+
+```text
+api/bod_timetable/
+  generation/
+    router.py, schemas.py, service.py
+    process.py, solver.py, model.py, objective.py
+  analysis/
+    router.py, schemas.py, service.py
+```
+
+`router.py` zajišťuje HTTP rozhraní, `schemas.py` vstupy a výstupy a
+`service.py` vlastní postup operace. Generování navíc odděluje dohled nad
+pracovním procesem, CP-SAT solver, model omezení a optimalizační cíle.
+Manifest registruje routery jako `generation.router` a `analysis.router`;
+životní cyklus pracovníka přes `generation.service`. Pracovní proces se spouští
+metodou `spawn`, a proto musí být jeho vstup importovatelný z nainstalovaného
+balíčku. Sdílené doménové služby, evidence a ostatní části API zůstávají
+mimo tyto analytické balíčky. Přesun zdrojů nemění HTTP kontrakt.
+
 ## Distribuce a aktivace
 
 API jádra je jeden kontejnerový obraz pro amd64/arm64. Frontend jádra a každá
@@ -137,6 +200,16 @@ mají přežít obnovení, patří do URL.
 
 ### Lokalizace
 
+Lokalizační pravidla v `biome.json` pokrývají frontend jádra, kompozici aplikace
+a frontend všech školních agend. Běžný `pnpm lint` odmítá textové JSX literály,
+přímé texty v pojmenovaných UI a přístupnostních atributech i textové popisky
+v konfiguraci akcí. Vestavěné `noJsxLiterals` doplňuje pravidlo `scripts/lint/localized-ui.grit`; další linter není potřeba.
+Nové obrazovky v těchto adresářích podléhají stejnému pravidlu automaticky.
+Slovníky patří do jmenné oblasti vlastníka, nikoli do výjimek linteru.
+Kontrola nenahrazuje revizi nepřímých textů z funkcí,
+API nebo dosud nemigrovaných částí; neověřuje úplnost překladu celého produktu.
+Změna pravidla spouští webové CI bez sestavování nezměněných balíčků.
+
 `@bod/core` poskytuje jednu instanci i18next a React hook `useTranslation`.
 Core vlastní jmennou oblast `core`; agenda dodává své slovníky přes
 `registerTranslations` a rozšíří typovaný `TranslationCatalogs`. Samostatný
@@ -147,7 +220,10 @@ vyhodnocují při vykreslení, nikoli při importu modulu.
 Metadata evidence mohou místo statického popisku předat do `field` typovaný
 `MessageReference`. Popisek se přeloží až při čtení `label`, takže změna
 jazyka nevyžaduje novou registraci evidence a audit používá stejný název jako
-detail záznamu. Stávající řetězcové popisky zůstávají podporované.
+detail záznamu. Názvy a popisy definic evidencí používají stejné pozdní
+vyhodnocení přes
+gettery; `defineResource` zachovává jejich deskriptory. Stávající řetězcové
+popisky zůstávají podporované.
 
 Čistý překladový runtime nezná účty, API ani úložiště preferencí. Mohou jej
 používat také UI primitiva. `LanguageProvider` samostatně synchronizuje jazyk
@@ -203,7 +279,7 @@ stávající transakci a jeho chyba vrátí celou změnu zpět. Nejde o asynchro
 události ani další službu.
 
 Modulové OCI artefakty mají standardní index pro `linux/amd64` a `linux/arm64`.
-CI připraví wheelhouse v odpovídajícím Python/Alpine prostředí, pouze z binárních
+CI připraví wheelhouse v odpovídajícím Python/Debian prostředí, pouze z binárních
 wheels a s ověřením hashů exportovaných z `uv.lock`. `requirements.txt` v balíčku
 zachycuje externí závislosti. ORAS vybírá platformu a sdílené blob objekty znovu
 používá. Offline export připne přímo vybraný platformní manifest, aby nemusel

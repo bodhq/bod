@@ -5,9 +5,11 @@ import {
   ErrorState,
   LoginView,
   ModuleLayout,
+  i18n as moduleI18n,
   ProfileView,
   SecurityView,
   useAuthUser,
+  useTranslation as useModuleTranslation,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -15,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router";
 
 import { useModules } from "./catalog";
+import "./i18n";
 import ModuleOverview from "./ModuleOverview";
 import { ModuleProvider } from "./ModuleProvider";
 import { loadOverviewApis, OverviewApiProvider } from "./overview/api";
@@ -56,6 +59,7 @@ function Protected() {
   );
 }
 function AgendaRoutes() {
+  useModuleTranslation("application");
   const modules = useModules();
   const can = usePermissions();
   const user = useAuthUser();
@@ -78,7 +82,9 @@ function AgendaRoutes() {
                 <View />
               ) : (
                 <ModuleLayout title={module.navigation.title}>
-                  <EmptyState title="K této agendě nemáte oprávnění" />
+                  <EmptyState
+                    title={moduleI18n.t("application:copy.youDoNotHavePermissionToAccess")}
+                  />
                 </ModuleLayout>
               )
             }
@@ -88,8 +94,8 @@ function AgendaRoutes() {
       <Route
         path="*"
         element={
-          <ModuleLayout title="Stránka není dostupná">
-            <EmptyState title="Tato stránka neexistuje nebo agenda není nainstalovaná." />
+          <ModuleLayout title={moduleI18n.t("application:copy.pageUnavailable")}>
+            <EmptyState title={moduleI18n.t("application:copy.thisPageDoesNotExistOrIts")} />
           </ModuleLayout>
         }
       />

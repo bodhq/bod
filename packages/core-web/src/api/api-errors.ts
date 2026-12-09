@@ -24,7 +24,12 @@ const errorKeys = {
 } as const satisfies Record<ErrorCode, string>;
 const translated = (code: ErrorCode) => i18n.t(errorKeys[code]);
 
-export type ApiError = Error & { code?: string; status?: number };
+export type ApiError = Error & {
+  code?: string;
+  status?: number;
+  reason?: string;
+  context?: Record<string, unknown>;
+};
 
 function makeApiError(
   message: string | (() => string),
@@ -44,6 +49,10 @@ function makeApiError(
       : typeof response?.status === "number"
         ? response.status
         : undefined);
+  const detail =
+    value.error && typeof value.error === "object"
+      ? (value.error as Record<string, unknown>)
+      : value;
   const result = Object.assign(
     new Error(
       typeof message === "function" ? message() : message,
@@ -51,6 +60,10 @@ function makeApiError(
     ),
     {
       ...(code ? { code } : {}),
+      ...(typeof detail.reason === "string" ? { reason: detail.reason } : {}),
+      ...(detail.context && typeof detail.context === "object" && !Array.isArray(detail.context)
+        ? { context: detail.context as Record<string, unknown> }
+        : {}),
       ...(status ? { status } : {}),
     },
   );

@@ -4,10 +4,10 @@ import type { AuditChange } from "../audit";
 import type { useAuditPresentation } from "../hooks/useAuditPresentation";
 
 import { useTranslation } from "../../i18n/runtime";
-import { Badge, BadgeGroup } from "../../ui/feedback/Badge";
 import { DataTable } from "../../ui/layout/DataTable";
 import { DetailList } from "../../ui/layout/Detail";
 import { DisclosureSummary } from "../../ui/layout/DisclosureSummary";
+import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
 import { technicalAuditValue } from "../audit";
 
 type Presentation = ReturnType<typeof useAuditPresentation>;
@@ -32,16 +32,18 @@ function AuditValue({
   if (Array.isArray(value)) {
     const occurrences = new Map<string, number>();
     return value.length ? (
-      <BadgeGroup>
+      <ValueGroup>
         {value.map((item) => {
           const serialized = JSON.stringify(item);
           const occurrence = (occurrences.get(serialized) ?? 0) + 1;
           occurrences.set(serialized, occurrence);
           return (
-            <Badge key={`${serialized}:${occurrence}`}>{format(field, item, row, resource)}</Badge>
+            <ValueText key={`${serialized}:${occurrence}`}>
+              {format(field, item, row, resource)}
+            </ValueText>
           );
         })}
-      </BadgeGroup>
+      </ValueGroup>
     ) : (
       <span>—</span>
     );
@@ -49,15 +51,17 @@ function AuditValue({
   const label = format(field, value, row, resource);
   if (["date", "date-time"].includes(field.type))
     return (
-      <Badge kind="date">
+      <ValueText>
         <time dateTime={String(value)}>{label}</time>
-      </Badge>
+      </ValueText>
     );
   if (typeof value === "boolean" || field.options || resource?.getValue?.(field, row))
     return (
-      <Badge tone={resource?.getValue?.(field, row)?.tone ?? field.optionTones?.[String(value)]}>
+      <ValueText
+        tone={resource?.getValue?.(field, row)?.tone ?? field.optionTones?.[String(value)]}
+      >
         {label}
-      </Badge>
+      </ValueText>
     );
   return <span className="whitespace-pre-wrap break-words">{label}</span>;
 }

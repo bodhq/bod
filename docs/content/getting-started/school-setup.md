@@ -90,10 +90,45 @@ Ve zvonění založte nové zvonění, otevřete ho a pomocí **Připravit celý
 vytvořte hodiny a přestávky. Před uložením zkontrolujte náhled.
 
 Na plátně vytvořte návrh rozvrhu s tímto zvoněním. Vyberte výuku ze zásobníku,
-klikněte na volnou hodinu, zvolte učebnu a uložte. V části Kontrola spusťte
-**Ověřit celý návrh a publikovat**. Server ověří celý návrh; publikaci ještě
-výslovně potvrdíte. Publikovaný návrh uzamkne své podklady. Pro další úpravy
+klikněte na volnou hodinu, zvolte učebnu a uložte. V části **Kontrola a zveřejnění** projděte překážky a upozornění. Opakované
+nálezy jsou seskupené podle příčiny; otevřete jejich seznam a přejděte na
+konkrétní hodinu nebo podklady. U chybné dotace uvidíte umístěný a požadovaný
+počet hodin. Po dokončení obou kontrol zvolte **Zveřejnit rozvrh**. V potvrzení
+ověřte variantu, první a poslední den platnosti i upozornění. Jejich kontrolu
+potvrďte před zveřejněním. Server při zápisu znovu ověří podklady a revizi. Publikovaný návrh uzamkne své podklady. Pro další úpravy
 vytvořte kopii podle možností přípravy rozvrhu.
+
+Pokud se platnost návrhu překrývá s již zveřejněným rozvrhem, zveřejnění se
+zablokuje. Opravit můžete nesprávně zadané období. Bezpečné nahrazení
+publikované varianty jedním potvrzením zatím není dostupné; původní rozvrh
+kvůli obejití kontroly nemažte. Jednotlivé datované změny řešte v Suplování.
 
 Příprava školy na přehledu se průběžně aktualizuje. Kontroluje přítomnost
 základních podkladů; úplnost výuky a kolize ověřuje kontrola rozvrhu.
+
+
+## Přechod do nového školního roku
+
+Ve **Škole → Podklady školy → Školní roky** nejprve založte navazující rok.
+Potom zvolte **Připravit nový rok**. Průvodce vyžaduje správu školy a účtů.
+
+1. Vyberte výchozí a nový rok. Přenos skupin je zapnutý; kopie úvazků je
+   volitelná a vyžaduje oprávnění upravovat rozvrhy.
+2. Ověřte navržené názvy a ročníky tříd a jejich třídní učitele. Končící třídy
+   vynechte, pokud se nemají převádět. Ve **Výjimkách žáků** nastavte přestupy,
+   opakování ročníku nebo žáky, kteří nemají mít nové zařazení. Výběr vychází
+   ze zařazení na konci výchozího roku.
+3. V náhledu projděte převody tříd, vynechané třídy, žáky a rozsah kopírovaných
+   podkladů. Potvrďte kontrolu a teprve poté proveďte převod. Při změně podkladů
+   nebo vypršení platnosti vytvořte nový náhled; návrat zachová rozepsané nastavení.
+
+Převod vytváří nové třídy a zařazení, původní historii zachovává. Kopírované
+úvazky ponechávají původní učitele a dotace; neprovádějí úpravu podle ŠVP
+nového ročníku. Po převodu zkontrolujte skupiny, úvazky, kalendář i pravidla
+rozvrhu včetně oběda. Publikované rozvrhy ani pravidla jejich variant se
+nepřenášejí. Přijímané žáky přidejte importem nebo rozdělením do tříd.
+
+Nové třídy musejí mít jedinečné názvy a nesmějí již existovat v cílovém roce.
+Přesun do již existujících tříd, slučování či rozdělení jedné třídy na více
+nových tříd tento průvodce nenabízí. Pokud vynechané skupiny používají loňské
+úvazky, jejich kopii vypněte a podklady připravte v novém roce samostatně.

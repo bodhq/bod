@@ -2,7 +2,7 @@ import type { FieldDefinition, ResourceDefinition, Row } from "../types";
 
 import { PAGE_SIZE } from "../../api/pagination";
 import { queryContent } from "../../api/query-content";
-import { useTranslation } from "../../i18n/runtime";
+import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { searchText } from "../../search";
 import { addDays, dateLabel } from "../../time/school";
 import { type RowAction, RowActions } from "../../ui/actions/RowActions";
@@ -27,7 +27,7 @@ export function ResourceManager({
   bound = {},
   readOnly = false,
   onOpen,
-  createLabel = resource.createLabel ?? "Přidat",
+  createLabel = resource.createLabel ?? moduleI18n.t("core:copy.add"),
 }: {
   resource: ResourceDefinition;
   bound?: Row;
@@ -57,7 +57,9 @@ export function ResourceManager({
   } = useResourceManager({ resource, bound });
   if (!can(resource.permission))
     return (
-      <EmptyState title="K této evidenci nemáte oprávnění">Obraťte se na správce školy.</EmptyState>
+      <EmptyState title={moduleI18n.t("core:copy.youDoNotHavePermissionToAccess")}>
+        {moduleI18n.t("core:copy.contactASchoolAdministrator")}
+      </EmptyState>
     );
   const format = (field: FieldDefinition, value: unknown, row?: Row): string => {
     const presentation = row ? resource.getValue?.(field, row) : undefined;
@@ -68,7 +70,7 @@ export function ResourceManager({
     if (value === null || value === undefined) return "—";
     if (field.reference)
       return names[field.reference]?.[String(value)] || t("records.referenceUnavailable");
-    if (typeof value === "boolean") return value ? "Ano" : "Ne";
+    if (typeof value === "boolean") return value ? t("copy.yes") : t("copy.no");
     if (["date", "date-time"].includes(field.type))
       return dateLabel(
         field.exclusiveEnd ? addDays(String(value), -1) : String(value),
@@ -76,8 +78,15 @@ export function ResourceManager({
       );
     if (field.name === "day_of_week")
       return (
-        ["Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota", "Neděle"][Number(value) - 1] ??
-        String(value)
+        [
+          moduleI18n.t("core:copy.monday"),
+          moduleI18n.t("core:copy.tuesday"),
+          moduleI18n.t("core:copy.wednesday"),
+          moduleI18n.t("core:copy.thursday"),
+          moduleI18n.t("core:copy.friday"),
+          moduleI18n.t("core:copy.saturday"),
+          moduleI18n.t("core:copy.sunday"),
+        ][Number(value) - 1] ?? String(value)
       );
     if (typeof value === "object")
       return Object.entries(value)
@@ -115,7 +124,7 @@ export function ResourceManager({
     const label = recordLabel(resource, row, format) || resource.title;
     const actions: RowAction[] = [];
     if (resource.parsePatch && !onOpen && !locked(row))
-      actions.push({ label: "Upravit", onClick: () => setEditor({ row }) });
+      actions.push({ label: moduleI18n.t("core:copy.edit"), onClick: () => setEditor({ row }) });
     for (const workflow of actionsFor(row).filter((item) => !readOnly || item.allowReadOnly))
       actions.push({
         label: workflow.title,
@@ -124,18 +133,20 @@ export function ResourceManager({
       });
     if (!locked(row) && (resource.canDelete?.(row) ?? true))
       actions.push({
-        label: "Odstranit",
+        label: moduleI18n.t("core:copy.delete"),
         tone: "danger",
         onClick: () =>
           confirm({
-            title: "Odstranit záznam?",
-            description: `Odstraníte záznam ${label}. Tuto změnu nelze vrátit.`,
-            confirmLabel: "Odstranit",
+            title: moduleI18n.t("core:copy.deleteRecord"),
+            description: moduleI18n.t("core:copy.recordWillBeDeletedThisCannotBe", {
+              value0: label,
+            }),
+            confirmLabel: moduleI18n.t("core:copy.delete"),
             destructive: true,
             onConfirm: async () => {
               await removeRow(resource, row);
               await refresh();
-              toast.success("Záznam byl odstraněn.");
+              toast.success(moduleI18n.t("core:copy.recordDeleted"));
             },
           }),
       });
@@ -143,7 +154,7 @@ export function ResourceManager({
       <RowActions
         label={label}
         primary={{
-          label: onOpen ? "Otevřít" : "Detail",
+          label: onOpen ? moduleI18n.t("core:copy.open") : t("copy.detail"),
           onClick: () => (onOpen ? onOpen(row) : setDetail(row)),
         }}
         actions={actions}
@@ -158,7 +169,7 @@ export function ResourceManager({
           createLabel={createLabel}
           description={
             resource.description ??
-            (onOpen ? "Otevřete položku a spravujte její obsah na jednom místě." : undefined)
+            (onOpen ? moduleI18n.t("core:copy.openAnItemToManageItsContents") : undefined)
           }
           canCreate={!readOnly}
           onCreate={() => setEditor({})}
@@ -171,16 +182,18 @@ export function ResourceManager({
               <EmptyState
                 title={
                   search
-                    ? "Žádné odpovídající záznamy"
-                    : (resource.emptyTitle ?? "Zatím tu nic není")
+                    ? moduleI18n.t("core:copy.noMatchingRecords")
+                    : (resource.emptyTitle ?? moduleI18n.t("core:copy.nothingHereYet"))
                 }
               >
                 {search
-                  ? "Změňte hledaný výraz nebo přejděte na jinou stránku."
+                  ? moduleI18n.t("core:copy.changeTheSearchOrGoToAnother")
                   : readOnly || resource.canCreate === false
                     ? (resource.description ??
-                      "Záznamy se zobrazí po jejich vytvoření v příslušné agendě.")
-                    : `První záznam založíte tlačítkem „${createLabel}“.`}
+                      moduleI18n.t("core:copy.recordsAppearAfterTheyAreCreatedIn"))
+                    : moduleI18n.t("core:copy.createTheFirstRecordWithTheButton", {
+                        value0: createLabel,
+                      })}
               </EmptyState>
             ) : (
               <ResourceCanvas
@@ -196,7 +209,7 @@ export function ResourceManager({
         </AsyncContent>
         {!Object.keys(bound).length && !search.trim() && (
           <Pagination
-            label={`Stránkování: ${resource.title}`}
+            label={moduleI18n.t("core:copy.pagination", { value0: resource.title })}
             offset={offset}
             count={query.data?.length ?? 0}
             pageSize={PAGE_SIZE}
@@ -226,7 +239,7 @@ export function ResourceManager({
               });
             await refresh();
             setEditor(null);
-            toast.success("Záznam byl uložen.");
+            toast.success(moduleI18n.t("core:copy.recordSaved"));
           }}
         />
       )}

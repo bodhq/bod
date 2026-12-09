@@ -5,6 +5,7 @@ import { usersApiV1AdminUsersGet } from "@bod/api-client/sdk.gen";
 import { apiClient } from "../api/client";
 import { collectPages, PAGE_SIZE } from "../api/pagination";
 import { apiData, apiVoid } from "../api/result";
+import { i18n as moduleI18n } from "../i18n/runtime";
 
 export const workspaceKey = ["module-records"];
 export async function request<T>(
@@ -26,7 +27,7 @@ export function resourcePath(resource: ResourceDefinition, row: Row): string {
   return resource.itemPath.replace(/\{([^}]+)\}/g, (_, key: string) => {
     const value = row[key];
     if (value === null || value === undefined || value === "")
-      throw new Error("Záznam nemá úplný identifikátor.");
+      throw new Error(moduleI18n.t("core:copy.theRecordDoesNotHaveAComplete"));
     return encodeURIComponent(String(value));
   });
 }
@@ -45,7 +46,7 @@ export async function removeRow(resource: ResourceDefinition, row: Row) {
   apiVoid(await apiClient.delete({ url: resourcePath(resource, row) }));
 }
 export function patchRow(resource: ResourceDefinition, row: Row, values: Row) {
-  if (!resource.parsePatch) throw new Error("Tuto evidenci nelze upravovat.");
+  if (!resource.parsePatch) throw new Error(moduleI18n.t("core:copy.resourceReadOnly"));
   return request<Row>("PATCH", resourcePath(resource, row), {
     body: resource.parsePatch(resource.preparePatch?.(values, row) ?? values),
   });

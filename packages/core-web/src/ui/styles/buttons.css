@@ -182,12 +182,10 @@
   }
   .ui-button[data-size="sm"] {
     padding: 0.286em 0.857em;
-    font-size: var(--bod-type-small);
   }
   .ui-button[data-size="lg"] {
     min-height: max(44px, calc(var(--control-height) + 0.5em), 3em);
     padding-inline: 1.333em;
-    font-size: calc(var(--bod-type-control) * 1.125);
   }
   .ui-button[data-size="icon"] {
     width: max(44px, var(--control-height), 2.75em);

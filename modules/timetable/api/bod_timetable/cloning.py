@@ -111,6 +111,9 @@ def clone_version(
         for table in ("timetable_entries", "timetable_preferences"):
             for row in repo.rows(table, timetable_version_id=version_id):
                 copy_row(table, row)
+        from .preference_defaults import install_defaults
+
+        install_defaults(service, fresh, entity.id)
         origins = {
             (r["entity_type"], r["copy_id"]): r["root_id"]
             for r in repo.rows("timetable_origins")

@@ -6,22 +6,25 @@ import { useId, useState } from "react";
 import { queryContent } from "../../api/query-content";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
+import { searchText } from "../../search";
 import { Button } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
+import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
-import { PermissionOption } from "./PermissionOption";
-import { RoleCard } from "./RoleCard";
+import { PermissionPicker } from "./PermissionPicker";
+import { RoleRow } from "./RoleRow";
 
 export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManagement> }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
   const formId = useId();
+  const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const contexts = useExtension<{ value: string; label: string }[]>("access.role-contexts") ?? [];
   const defaults = useExtension<string[]>("access.default-roles") ?? [];
@@ -49,6 +52,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     roleFormUnavailable: unavailable,
   } = model;
   function reset() {
+    saveRole.reset();
     setCreating(false);
     setEditingRole(null);
     setRoleCode("");
@@ -72,27 +76,38 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     });
   }
   return (
-    <div className="space-y-6">
-      <Panel>
-        <PanelHeader
-          title={t("access.roles")}
-          description={t("access.rolesDescription")}
-          actions={
-            <Button
-              onClick={() => {
-                reset();
-                setCreating(true);
-              }}
-            >
-              {t("access.newRole")}
-            </Button>
-          }
-        />
-      </Panel>
+    <Panel className="ui-stack">
+      <PanelHeader
+        title={t("access.roles")}
+        description={t("access.rolesDescription")}
+        actions={
+          <Button
+            onClick={() => {
+              reset();
+              setCreating(true);
+            }}
+          >
+            {t("access.newRole")}
+          </Button>
+        }
+      />
+      <Input
+        type="search"
+        label={t("access.searchRole")}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
       {(creating || editingRole) && (
         <Dialog
           open
-          title={editingRole ? t("access.editRole", { code: editingRole }) : t("access.newRole")}
+          title={
+            editingRole
+              ? t("access.editRole", {
+                  code:
+                    rolesQuery.data?.find((role) => role.code === editingRole)?.name ?? editingRole,
+                })
+              : t("access.newRole")
+          }
           onClose={close}
           busy={saveRole.isPending}
           size="wide"
@@ -106,6 +121,14 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
                 saveRole.mutate(undefined, { onSuccess: () => setCreating(false) });
             }}
           >
+            <Input
+              disabled={saveRole.isPending}
+              label={t("access.roleName")}
+              value={roleName}
+              onChange={(event) => setRoleName(event.target.value)}
+              required
+              maxLength={100}
+            />
             {!editingRole && (
               <Input
                 disabled={saveRole.isPending}
@@ -118,14 +141,6 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
                 maxLength={64}
               />
             )}
-            <Input
-              disabled={saveRole.isPending}
-              label={t("access.roleName")}
-              value={roleName}
-              onChange={(event) => setRoleName(event.target.value)}
-              required
-              maxLength={100}
-            />
             <Input
               disabled={saveRole.isPending}
               label={t("access.description")}
@@ -147,81 +162,72 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
                 />
               </div>
             )}
+            {rolesQuery.isError && (
+              <ErrorState error={rolesQuery.error} onRetry={() => rolesQuery.refetch()} />
+            )}
+            <PermissionPicker
+              permissions={permissionsQuery.data ?? []}
+              selected={rolePermissions}
+              onChange={setRolePermissions}
+              disabled={saveRole.isPending || unavailable}
+              state={queryContent(permissionsQuery)}
+              onRetry={() => permissionsQuery.refetch()}
+            />
             {Help && <Help context={roleContext} permissions={rolePermissions} />}
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">{t("access.permissions")}</legend>
-              <AsyncList
-                state={queryContent(permissionsQuery)}
-                onRetry={() => permissionsQuery.refetch()}
-                label={t("access.permissions")}
-                className="ui-plain-list grid gap-2 sm:grid-cols-2"
-                empty={<EmptyState title={t("access.noPermissions")} />}
-                getKey={(permission) => permission.code}
-                loadingCount={6}
-              >
-                {(value) => (
-                  <li>
-                    <PermissionOption
-                      value={value}
-                      selected={rolePermissions}
-                      disabled={saveRole.isPending || unavailable}
-                      onChange={(code, checked) =>
-                        setRolePermissions((current) =>
-                          checked ? [...current, code] : current.filter((item) => item !== code),
-                        )
-                      }
-                    />
-                  </li>
-                )}
-              </AsyncList>
-            </fieldset>
+            {saveRole.isError && <ErrorState error={saveRole.error} />}
             <FormActions
               form={formId}
               onCancel={close}
               dirty={dirty}
               pending={saveRole.isPending}
-              disabled={unavailable}
+              disabled={unavailable || !dirty}
               submitLabel={t("access.saveRole")}
             />
           </form>
         </Dialog>
       )}
       <AsyncList
-        state={queryContent(rolesQuery)}
+        state={queryContent(rolesQuery, () =>
+          (rolesQuery.data ?? []).filter((role) =>
+            searchText(`${role.name} ${role.code} ${role.description ?? ""}`).includes(
+              searchText(search),
+            ),
+          ),
+        )}
         onRetry={() => rolesQuery.refetch()}
         label={t("access.roles")}
-        className="access-role-list ui-plain-list"
-        empty={<EmptyState title={t("access.noRoles")} />}
+        className="ui-plain-list"
+        empty={
+          <EmptyState title={t(search.trim() ? "access.noMatchingRoles" : "access.noRoles")} />
+        }
         getKey={(role) => role.code}
       >
         {(value) => (
-          <li>
-            <RoleCard
-              value={value}
-              onEdit={(role) => {
-                if (dirty)
-                  confirm({
-                    title: t("records.discardTitle"),
-                    description: t("records.discardDescription"),
-                    confirmLabel: t("records.discardAction"),
-                    destructive: true,
-                    onConfirm: () => beginEditRole(role),
-                  });
-                else beginEditRole(role);
-              }}
-              onDelete={(role) =>
+          <RoleRow
+            value={value}
+            onEdit={(role) => {
+              if (dirty)
                 confirm({
-                  title: t("access.deleteRoleTitle"),
-                  description: t("access.deleteRoleDescription", { name: role.name }),
-                  confirmLabel: t("access.delete"),
+                  title: t("records.discardTitle"),
+                  description: t("records.discardDescription"),
+                  confirmLabel: t("records.discardAction"),
                   destructive: true,
-                  onConfirm: () => deleteRole.mutateAsync(role),
-                })
-              }
-            />
-          </li>
+                  onConfirm: () => beginEditRole(role),
+                });
+              else beginEditRole(role);
+            }}
+            onDelete={(role) =>
+              confirm({
+                title: t("access.deleteRoleTitle"),
+                description: t("access.deleteRoleDescription", { name: role.name }),
+                confirmLabel: t("access.delete"),
+                destructive: true,
+                onConfirm: () => deleteRole.mutateAsync(role),
+              })
+            }
+          />
         )}
       </AsyncList>
-    </div>
+    </Panel>
   );
 }

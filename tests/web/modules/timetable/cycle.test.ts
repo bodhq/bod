@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { cyclePhases, cyclePreview, cycleWeek } from "../../../../modules/timetable/web/cycle";
+import {
+  cyclePhases,
+  cyclePreview,
+  cycleWeek,
+} from "../../../../modules/timetable/web/src/preparation/cycles/cycle";
 
 const phases = [
   { key: "a", weekId: "A", duration: 2 },

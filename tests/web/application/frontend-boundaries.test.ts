@@ -65,7 +65,7 @@ it("keeps generic UI independent of auth, networking, preferences and applicatio
 });
 
 it("keeps school group workflows independent of other feature modules", () => {
-  const shared = path.join(moduleRoot, "school/web/groups") + path.sep;
+  const shared = path.join(moduleRoot, "school/web/src/groups") + path.sep;
   const modules = moduleRoot + path.sep;
   const violations = files(shared).flatMap((file) =>
     imports(file)

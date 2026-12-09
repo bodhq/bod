@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useTranslation } from "../../i18n/runtime";
-import { useRouter } from "../../routing/index";
+import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { getSessions } from "../api";
 import { replaceAuthUser, revokeSessionsInOrder } from "../session";

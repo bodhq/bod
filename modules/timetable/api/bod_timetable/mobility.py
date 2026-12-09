@@ -101,18 +101,30 @@ def transfer_issues(
         (r["from_room_id"], r["to_room_id"]): r["seconds"]
         for r in repo.rows("room_transfer_times")
     }
+    if not times and not include_warnings:
+        return
     entries = {e["id"]: e for e in repo.rows("timetable_entries")}
-    people: dict[tuple[str, UUID, date], list[dict[str, Any]]] = defaultdict(list)
-    for row in lessons:
+    people: dict[tuple[str, UUID, date], list[int]] = defaultdict(list)
+    ordering = [
+        (instant(row["starts_at"]), str(row["timetable_entry_id"])) for row in lessons
+    ]
+    for index, row in enumerate(lessons):
         day = row["starts_at"].date()
-        people[("teacher", row["teacher_id"], day)].append(row)
+        people[("teacher", row["teacher_id"], day)].append(index)
         for student_id in row["students"]:
-            people[("student", student_id, day)].append(row)
-    pairs: dict[tuple[Any, ...], dict[str, Any]] = {}
-    for (kind, person_id, _day), rows in people.items():
-        ordered = sorted(
-            rows, key=lambda r: (instant(r["starts_at"]), str(r["timetable_entry_id"]))
+            people[("student", student_id, day)].append(index)
+    # shodny denni sled hodin pocitame jednou, dotcene osoby ve vystupu zachovame
+    routes: dict[tuple[int, ...], dict[str, set[UUID]]] = {}
+    for (kind, person_id, _day), indices in people.items():
+        route = routes.setdefault(
+            tuple(indices), {"teacher_ids": set(), "student_ids": set()}
         )
+        route[kind + "_ids"].add(person_id)
+    pairs: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for route_indices, participants in routes.items():
+        ordered = [
+            lessons[index] for index in sorted(route_indices, key=ordering.__getitem__)
+        ]
         previous = ordered[0]
         for row in ordered[1:]:
             if instant(previous["ends_at"]) > instant(row["starts_at"]):
@@ -150,7 +162,8 @@ def transfer_issues(
                             "available": available,
                         },
                     )
-                    pair[kind + "_ids"].add(person_id)
+                    pair["teacher_ids"].update(participants["teacher_ids"])
+                    pair["student_ids"].update(participants["student_ids"])
             previous = row
     for pair in pairs.values():
         before, after = pair["before"], pair["after"]

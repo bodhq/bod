@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/runtime";
 import "./quantity.css";
 
 export function Quantity({
@@ -10,9 +11,14 @@ export function Quantity({
   limit?: number;
 }) {
   const count = Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
+  const { t } = useTranslation();
   const visibleLimit = Math.max(0, Math.min(96, Math.floor(Number.isFinite(limit) ? limit : 48)));
   return (
-    <div className="visual-quantity" role="img" aria-label={`${label}: ${count}`}>
+    <div
+      className="visual-quantity"
+      role="img"
+      aria-label={t("copy.labelValue", { label, value: count })}
+    >
       <div className="visual-dots" aria-hidden="true">
         {Array.from(
           { length: Math.min(count, visibleLimit) },

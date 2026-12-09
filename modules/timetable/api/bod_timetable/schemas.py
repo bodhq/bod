@@ -333,6 +333,7 @@ class TimetableEntriesRead(DomainRead):
 
 
 PreferenceCode = Literal[
+    "lunch_break",
     "minimize_gaps",
     "minimize_transfers",
     "prefer_home_room",

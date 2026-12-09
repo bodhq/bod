@@ -79,6 +79,15 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
       })),
   ];
   const extensions = Object.assign({}, ...installed.map((module) => module.extensions ?? {}));
+  extensions["access.permission-groups"] = Object.fromEntries(
+    installed.flatMap((module) => {
+      const title = navigationTitle(module.navigation);
+      return [
+        [module.id, title],
+        ...module.resources.map((resource) => [resource.permission.split(".")[0], title]),
+      ];
+    }),
+  );
   extensions["access.role-contexts"] = installed.flatMap(
     (module) =>
       (module.extensions?.["access.role-contexts"] ?? []) as { value: string; label: string }[],

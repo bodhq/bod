@@ -1,3 +1,4 @@
+from collections import defaultdict
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -47,6 +48,11 @@ class CloneVersion(DomainInput):
     plan_name: str = Field(min_length=1, max_length=150)
 
 
+class ScheduleClass(DomainRead):
+    id: UUID
+    name: str
+
+
 class ScheduleLesson(DomainRead):
     timetable_entry_id: UUID
     lesson_occurrence_id: UUID | None
@@ -59,6 +65,8 @@ class ScheduleLesson(DomainRead):
     starts_at: datetime
     ends_at: datetime
     group_name: str
+    classes: list[ScheduleClass] = Field(default_factory=list)
+    group_source_class_id: UUID | None = None
     subject_code: str
     subject_name: str
     teacher_name: str
@@ -320,7 +328,34 @@ def schedule(
     )
     teacher_absences = current.repo.rows("teacher_unavailability")
     room_absences = current.repo.rows("room_unavailability")
+    classes = (
+        {row["id"]: row for row in current.repo.rows("classes")} if manager else {}
+    )
+    enrollments: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
+    if manager:
+        for enrollment in current.repo.rows("class_enrollments"):
+            enrollments[enrollment["student_id"]].append(enrollment)
     for lesson in result:
+        class_ids: set[UUID] = set()
+        if manager:
+            actual_day = lesson["starts_at"].date()
+            year_id = plans[
+                versions[lesson["timetable_version_id"]]["teaching_plan_id"]
+            ]["school_year_id"]
+            class_ids = {
+                enrollment["class_id"]
+                for student in lesson["students"]
+                for enrollment in enrollments[student]
+                if enrollment["valid_from"] <= actual_day
+                and (
+                    enrollment["valid_to"] is None
+                    or actual_day < enrollment["valid_to"]
+                )
+                and classes[enrollment["class_id"]]["school_year_id"] == year_id
+            }
+            source_class = groups[lesson["group_id"]]["source_class_id"]
+            if source_class is not None:
+                class_ids.add(source_class)
         subject, teacher = (
             subjects[lesson["subject_id"]],
             teachers[lesson["teacher_id"]],
@@ -345,6 +380,15 @@ def schedule(
                 ):
                     reasons.append(name)
         lesson.update(
+            classes=[
+                ScheduleClass(id=class_id, name=classes[class_id]["name"])
+                for class_id in sorted(
+                    class_ids, key=lambda value: classes[value]["name"]
+                )
+            ],
+            group_source_class_id=groups[lesson["group_id"]]["source_class_id"]
+            if manager
+            else None,
             group_name=groups[lesson["group_id"]]["name"],
             subject_code=subject["code"],
             subject_name=subject["name"],

@@ -1,0 +1,228 @@
+from __future__ import annotations
+
+import logging
+import os
+from importlib import import_module
+from multiprocessing import get_context
+from multiprocessing.connection import Connection
+from threading import Event
+from time import monotonic
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
+
+from bod_core.access.repository import AccessError
+from bod_core.users.models import utcnow
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import Engine, create_engine
+from sqlmodel import Session
+
+if TYPE_CHECKING:
+    from .schemas import GenerationResult
+
+logger = logging.getLogger(__name__)
+
+
+def _solve_job(
+    database_url: str,
+    run_id: UUID,
+    channel: Connection,
+    cancelled: Any,
+) -> None:
+    # jadro musi zaregistrovat vlastnictvi tabulek pred importem modelu agendy
+    import_module("bod_core.database")
+    from ..comparison import frozen_snapshot
+    from ..models import TimetableRuns
+    from ..planning import placement_state
+    from ..planning_router import service
+    from .schemas import GenerationRequest, GenerationResult
+    from .service import result_replacements
+    from .solver import solve
+
+    parent = os.getppid()
+    last_progress = 0.0
+
+    def progress(nodes: int) -> bool:
+        nonlocal last_progress
+        if cancelled.is_set() or os.getppid() != parent:
+            return True
+        if monotonic() - last_progress >= 0.5:
+            last_progress = monotonic()
+            try:
+                channel.send(("progress", nodes))
+            except (BrokenPipeError, EOFError, OSError):
+                return True
+        return False
+
+    def publish(result: GenerationResult, nodes: int) -> None:
+        channel.send(("candidate", nodes, result.model_dump(mode="json")))
+
+    engine = create_engine(database_url, pool_pre_ping=True)
+    try:
+        with Session(engine) as session:
+            run = session.get(TimetableRuns, run_id)
+            if run is None:
+                channel.send(
+                    ("finished", "interrupted", None, 0, "worker_lease_expired", None)
+                )
+                return
+            current = service(session, readonly=True)
+            version_id = run.timetable_version_id
+            request = GenerationRequest.model_validate(run.request)
+            snapshot = frozen_snapshot(current.repo, run.inputs)
+            initial = None
+            if run.result:
+                saved = GenerationResult.model_validate(run.result)
+                if saved.complete:
+                    initial, _ = placement_state(
+                        current,
+                        snapshot,
+                        version_id,
+                        result_replacements(snapshot, saved),
+                    )
+            session.rollback()
+            status, result, nodes, reason = solve(
+                current,
+                snapshot,
+                version_id,
+                request,
+                progress,
+                publish,
+                initial,
+            )
+            channel.send(
+                (
+                    "finished",
+                    status,
+                    result.model_dump(mode="json") if result else None,
+                    nodes,
+                    reason,
+                    None,
+                )
+            )
+    except AccessError as error:
+        channel.send(
+            (
+                "finished",
+                "failed",
+                None,
+                0,
+                error.reason or "invalid_inputs",
+                jsonable_encoder(error.context or {}),
+            )
+        )
+    except (BrokenPipeError, EOFError, OSError):
+        logger.info("generation_channel_closed")
+    except Exception:
+        logger.exception("generation_process_failed")
+        channel.send(("finished", "failed", None, 0, "solver_failure", None))
+    finally:
+        channel.close()
+        engine.dispose()
+
+
+def execute_process(
+    engine: Engine,
+    worker_id: UUID,
+    run_id: UUID,
+    stop: Event,
+) -> tuple[str, GenerationResult | None, int, str, dict[str, Any] | None]:
+    from ..models import TimetableRuns
+    from .schemas import GenerationResult
+
+    context = get_context("spawn")
+    receiver, sender = context.Pipe(duplex=False)
+    cancelled = context.Event()
+    process = context.Process(
+        target=_solve_job,
+        args=(
+            engine.url.render_as_string(hide_password=False),
+            run_id,
+            sender,
+            cancelled,
+        ),
+        name="timetable-solver",
+    )
+    try:
+        process.start()
+    except BaseException:
+        sender.close()
+        receiver.close()
+        raise
+    sender.close()
+    nodes = 0
+    best: dict[str, Any] | None = None
+    outcome: tuple[Any, ...] | None = None
+    last_save = 0.0
+    cancelling_since: float | None = None
+    try:
+        while process.is_alive() or receiver.poll():
+            if receiver.poll(0.1):
+                try:
+                    message = receiver.recv()
+                except EOFError:
+                    break
+                if message[0] == "progress":
+                    nodes = max(nodes, message[1])
+                elif message[0] == "candidate":
+                    nodes = max(nodes, message[1])
+                    best = message[2]
+                    last_save = 0.0
+                elif message[0] == "finished":
+                    outcome = message[1:]
+                    break
+            if monotonic() - last_save >= 0.5:
+                with Session(engine) as control:
+                    run = control.get(TimetableRuns, run_id, with_for_update=True)
+                    if (
+                        run is None
+                        or run.worker_id != worker_id
+                        or run.status != "running"
+                    ):
+                        cancelled.set()
+                    else:
+                        if run.cancel_requested or stop.is_set():
+                            cancelled.set()
+                        run.heartbeat_at = utcnow()
+                        run.evaluated_nodes = nodes
+                        if best is not None:
+                            run.result = best
+                        control.add(run)
+                        control.commit()
+                last_save = monotonic()
+            if cancelled.is_set():
+                if cancelling_since is None:
+                    cancelling_since = monotonic()
+                if monotonic() - cancelling_since >= 5:
+                    process.terminate()
+                    break
+    finally:
+        if process.is_alive():
+            process.join(timeout=1)
+        if process.is_alive():
+            process.terminate()
+        process.join(timeout=2)
+        receiver.close()
+    if outcome is not None:
+        status, result, final_nodes, reason, error_context = outcome
+        return (
+            status,
+            GenerationResult.model_validate(result)
+            if result
+            else GenerationResult.model_validate(best)
+            if best
+            else None,
+            max(nodes, final_nodes),
+            reason,
+            error_context,
+        )
+    return (
+        "interrupted" if stop.is_set() or not cancelled.is_set() else "cancelled",
+        GenerationResult.model_validate(best) if best else None,
+        nodes,
+        "worker_stopped"
+        if stop.is_set()
+        else "cancelled"
+        if cancelled.is_set()
+        else "worker_process_exited",
+        None,
+    )

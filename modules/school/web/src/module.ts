@@ -1,0 +1,26 @@
+import type { ModuleDefinition } from "@bod/core";
+
+import { i18n as moduleI18n } from "@bod/core";
+import { GraduationCap } from "lucide-react";
+
+import "./i18n/index";
+import { resources, workflows } from "./workspace/resources";
+import { schoolRole } from "./workspace/roles";
+import { SchoolLoadingView } from "./workspace/views/SchoolLoadingView";
+
+export const definition: ModuleDefinition = {
+  id: "school",
+  loading: SchoolLoadingView,
+  audience: schoolRole,
+  navigation: {
+    get title() {
+      return moduleI18n.t("school:copy.school");
+    },
+    titleKey: { namespace: "school", key: "navigation.title" },
+    href: "/app/school",
+    icon: GraduationCap,
+  },
+  resources,
+  workflows,
+  canAccess: (can) => can("school.manage"),
+};

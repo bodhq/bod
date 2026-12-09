@@ -2,7 +2,7 @@ import type { NavItem } from "../ui/navigation/NavList";
 
 import { LayoutDashboard } from "lucide-react";
 
-import { i18n, type MessageReference, messageLabel } from "../i18n/runtime";
+import { i18n, type MessageReference, messageLabel, i18n as moduleI18n } from "../i18n/runtime";
 
 export interface NavigationItem extends NavItem {
   personalTitle?: string;
@@ -12,7 +12,9 @@ export interface NavigationItem extends NavItem {
 
 export const HOME_NAVIGATION: NavigationItem[] = [
   {
-    title: "Přehled",
+    get title() {
+      return moduleI18n.t("core:copy.overview2");
+    },
     titleKey: { namespace: "core", key: "nav.overview" },
     href: "/app",
     icon: LayoutDashboard,

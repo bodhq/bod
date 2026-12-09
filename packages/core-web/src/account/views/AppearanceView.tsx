@@ -131,7 +131,7 @@ export default function AppearanceView() {
                 value={state.fontFamily}
                 onChange={state.setFontFamily}
                 options={[
-                  { value: "brand", label: "Jakarta" },
+                  { value: "brand", label: t("copy.brandFont") },
                   { value: "system", label: t("appearance.systemFont") },
                 ]}
               />
@@ -145,7 +145,7 @@ export default function AppearanceView() {
             onChange={state.setCorners}
             options={[
               { value: "subtle", label: t("appearance.subtle") },
-              { value: "soft", label: t("appearance.standard") },
+              { value: "soft", label: t("appearance.roundedDefault") },
               { value: "round", label: t("appearance.round") },
             ]}
           />

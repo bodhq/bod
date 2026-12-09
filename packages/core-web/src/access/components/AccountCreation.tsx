@@ -5,7 +5,6 @@ import { useId, useState } from "react";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
-import { Badge } from "../../ui/feedback/Badge";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
@@ -13,6 +12,7 @@ import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Textarea } from "../../ui/forms/Textarea";
 import { DataTable } from "../../ui/layout/DataTable";
+import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { parseAccountBatch } from "../account-batch";
@@ -148,9 +148,7 @@ function AccountCreationForm({
                 description={t("access.batchDescription")}
                 value={batchUsernames}
                 onChange={(event) => setBatchUsernames(event.target.value)}
-                placeholder={
-                  "novak.jan\tJan\tNovák\tjan@example.cz\nsvobodova.anna\tAnna\tSvobodová"
-                }
+                placeholder={t("copy.accountExample")}
                 required
                 rows={6}
               />
@@ -164,7 +162,9 @@ function AccountCreationForm({
               {batch.users.length > 100 && <ErrorState message={t("access.batchCountError")} />}
               {batch.users.length > 0 && (
                 <>
-                  <Badge>{t("access.batchPreviewCount", { count: batch.users.length })}</Badge>
+                  <ValueText>
+                    {t("access.batchPreviewCount", { count: batch.users.length })}
+                  </ValueText>
                   <DataTable
                     label={t("access.batchPreview")}
                     rows={batch.users.slice(0, 5)}

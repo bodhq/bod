@@ -6,6 +6,19 @@ import { cn } from "../../utils";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActionsContext } from "./DialogActions";
 
+// nativni navrat fokusu po odpojeni dialogu nemusi zachovat puvodni ovladac
+function restoreFocus(previous: Element | null) {
+  const target =
+    previous instanceof HTMLElement &&
+    previous !== document.body &&
+    previous.isConnected &&
+    previous.getClientRects().length &&
+    !previous.matches(":disabled")
+      ? previous
+      : document.getElementById("main-content");
+  target?.focus({ preventScroll: true });
+}
+
 export function Dialog({
   open,
   onClose,
@@ -60,11 +73,8 @@ export function Dialog({
     const close = () => {
       dialog.close();
       setPresent(false);
-      if (
-        previousFocus.current instanceof HTMLElement &&
-        (!previousFocus.current.isConnected || !previousFocus.current.getClientRects().length)
-      )
-        document.getElementById("main-content")?.focus();
+      restoreFocus(previousFocus.current);
+      previousFocus.current = null;
     };
     if (open) {
       const entering = !dialog.open;
@@ -161,10 +171,10 @@ export function Dialog({
     const dialog = ref.current;
     return () => {
       animationRef.current?.cancel();
-      if (dialog?.open) {
-        dialog.close();
-        if (previousFocus.current instanceof HTMLElement && !previousFocus.current.isConnected)
-          document.getElementById("main-content")?.focus();
+      if (dialog?.open) dialog.close();
+      if (previousFocus.current) {
+        restoreFocus(previousFocus.current);
+        previousFocus.current = null;
       }
     };
   }, []);
@@ -247,11 +257,6 @@ export function Dialog({
                   </NavigationButton>
                 )}
               </div>
-              {description && (
-                <p id={descriptionId} className="dialog-description">
-                  {description}
-                </p>
-              )}
             </div>
           )}
           {presentation === "drawer" ? (
@@ -259,6 +264,11 @@ export function Dialog({
           ) : (
             // biome-ignore lint/a11y/noNoninteractiveTabindex: posuvna oblast musi byt pristupna klavesnici i bez formularovych poli
             <section className="dialog-content" aria-labelledby={titleId} tabIndex={0}>
+              {description && (
+                <p id={descriptionId} className="dialog-description">
+                  {description}
+                </p>
+              )}
               <DialogActionsContext.Provider value={footer}>
                 {children}
               </DialogActionsContext.Provider>

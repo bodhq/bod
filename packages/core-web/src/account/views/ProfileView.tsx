@@ -85,7 +85,7 @@ export default function ProfileView() {
                   setPhotoFile(file);
                 }}
               />
-              {user?.avatar_url && (
+              {user?.avatar_kind === "uploaded" && (
                 <Button
                   variant="secondary"
                   size="icon"

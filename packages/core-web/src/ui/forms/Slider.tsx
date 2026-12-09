@@ -2,6 +2,7 @@ import type { InputHTMLAttributes } from "react";
 
 import { forwardRef, useId, useRef } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 
 type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "min" | "max"> &
@@ -32,6 +33,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
   },
   ref,
 ) {
+  const { i18n } = useTranslation();
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const motion = useRef<{
@@ -113,7 +115,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
           aria-invalid={Boolean(error)}
           aria-describedby={fieldDescription(inputId, description, error, describedBy)}
         />
-        <output htmlFor={inputId}>{value.toLocaleString("cs-CZ")}</output>
+        <output htmlFor={inputId}>{value.toLocaleString(i18n.resolvedLanguage)}</output>
       </div>
       <div className="ui-slider-scale" aria-hidden="true">
         <span>{min}</span>

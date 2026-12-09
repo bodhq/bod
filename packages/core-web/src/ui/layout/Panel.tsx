@@ -15,12 +15,20 @@ export function PanelBoundary({ children }: { children: ReactNode }) {
   return insidePanel ? children : <Panel as="div">{children}</Panel>;
 }
 
-export function PanelToolbar({ children }: { children: ReactNode }) {
+export function PanelToolbar({
+  children,
+  compact = false,
+}: {
+  children: ReactNode;
+  compact?: boolean;
+}) {
   const insidePanel = usePanelContext();
   return insidePanel ? (
-    <div className="ui-panel-toolbar">{children}</div>
+    <div className="ui-panel-toolbar" data-compact={compact || undefined}>
+      {children}
+    </div>
   ) : (
-    <Panel as="div" className="ui-panel-toolbar">
+    <Panel as="div" className="ui-panel-toolbar" data-compact={compact || undefined}>
       {children}
     </Panel>
   );

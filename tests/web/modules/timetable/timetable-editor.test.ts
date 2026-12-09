@@ -1,5 +1,5 @@
 import { groupMembers, sharedStudents } from "@modules/school/groups/membership";
-import { assignmentProgress, entryConflicts } from "@modules/timetable/editor";
+import { assignmentProgress, entryConflicts } from "@modules/timetable/planning/editor/model";
 import { expect, it } from "vitest";
 
 const assignments = [
@@ -54,7 +54,10 @@ it("uses authoritative workload counts for the selected assignment and week", ()
   });
 });
 
-import { type PlanningContext, placementIssues } from "@modules/timetable/planning";
+import {
+  type PlanningContext,
+  placementIssues,
+} from "@modules/timetable/planning/editor/validation";
 
 const context: PlanningContext = {
   from: "2026-09-01",
@@ -95,7 +98,9 @@ it("detects shared students across explicit and whole-class groups", () => {
       [assignments[0] ?? {}, { ...assignments[1], teacher_id: "other" }],
       context,
     ),
-  ).toEqual(["Překryv skupin: 1 společných žáků"]);
+  ).toMatchObject([
+    { code: "students_overlap", count: 1, entry: { id: "two" }, slot: { start_time: "08:30:00" } },
+  ]);
 });
 it("does not treat successive memberships as simultaneous", () => {
   expect(
@@ -114,11 +119,18 @@ it("allows touching time slots but detects actual time overlap", () => {
   expect(placementIssues(entry, [entry, other], assignments, context)).toEqual([]);
   expect(
     placementIssues(entry, [entry, { ...other, time_slot_id: "overlap" }], assignments, context),
-  ).toContain("Vyučující má současně jinou hodinu");
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        code: "teacher_busy",
+        entry: expect.objectContaining({ id: "two" }),
+      }),
+    ]),
+  );
 });
 it("validates room type and peak capacity with membership turnover", () => {
   const rows = [{ ...assignments[0], required_room_type_code: "gym" }];
-  expect(placementIssues(entry, [entry], rows, context)).toEqual(["Učebna nemá požadovaný typ"]);
+  expect(placementIssues(entry, [entry], rows, context)).toEqual([{ code: "room_type" }]);
   const enrollments = [
     { student_id: "one", class_id: "classA", valid_from: "2026-09-01", valid_to: "2027-01-01" },
     { student_id: "two", class_id: "classA", valid_from: "2027-01-01", valid_to: "2027-07-01" },
@@ -137,7 +149,7 @@ it("validates room type and peak capacity with membership turnover", () => {
         },
       ],
     }),
-  ).toContain("Kapacita učebny 1 nestačí pro 2 žáků");
+  ).toEqual(expect.arrayContaining([{ code: "room_capacity", capacity: 1, count: 2 }]));
 });
 it("does not claim student collisions without membership access", () => {
   expect(

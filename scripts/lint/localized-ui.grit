@@ -1,0 +1,42 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+  JsxExpressionChild(expression=$value) where {
+    $value <: or {
+      JsStringLiteralExpression(),
+      JsTemplateExpression()
+    },
+    $value <: r"(?s).*[a-zA-ZěščřžýáíéůúťďňĚŠČŘŽÝÁÍÉŮÚŤĎŇ].*",
+    register_diagnostic(span=$value, message="Move user-facing text to the owning translation catalog.")
+  },
+  JsxAttribute(name=$name, initializer=JsxAttributeInitializerClause(value=$value)) as $attribute where {
+    $name <: r"^(?:title|label|description|placeholder|aria-label|aria-description|alt|cancelLabel|confirmLabel|createLabel)$",
+    $value <: or {
+      JsxString(),
+      JsxExpressionAttributeValue(expression=or {
+        JsStringLiteralExpression(),
+        JsTemplateExpression()
+      })
+    },
+    $value <: r"(?s).*[a-zA-ZěščřžýáíéůúťďňĚŠČŘŽÝÁÍÉŮÚŤĎŇ].*",
+    register_diagnostic(span=$attribute, message="Move user-facing text to the owning translation catalog.")
+  },
+  JsPropertyObjectMember(name=$name, value=$value) where {
+    $name <: or {
+      `title`,
+      `label`,
+      `description`,
+      `placeholder`,
+      `cancelLabel`,
+      `confirmLabel`,
+      `createLabel`
+    },
+    $value <: or {
+      JsStringLiteralExpression(),
+      JsTemplateExpression()
+    },
+    $value <: r"(?s).*[a-zA-ZěščřžýáíéůúťďňĚŠČŘŽÝÁÍÉŮÚŤĎŇ].*",
+    register_diagnostic(span=$value, message="Move user-facing text to the owning translation catalog.")
+  }
+}

@@ -1,6 +1,10 @@
 import type { RoomConnectionsRead } from "@bod/api-client/types.gen";
 
-import { applyConnections, planConnectionEdits, relativeCost } from "@modules/rooms/connections";
+import {
+  applyConnections,
+  planConnectionEdits,
+  relativeCost,
+} from "@modules/rooms/transfers/connections";
 import { describe, expect, it, vi } from "vitest";
 
 const edge = (from: string, to: string, cost = "1.000", model = "model"): RoomConnectionsRead => ({

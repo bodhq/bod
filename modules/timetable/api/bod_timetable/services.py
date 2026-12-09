@@ -486,6 +486,10 @@ class TimetableService(DomainService):
         actor: AccessContext,
     ) -> None:
         name = self.resource.name
+        if name == "timetable_versions" and data and old is None:
+            from .preference_defaults import install_defaults
+
+            install_defaults(self, actor, data["id"])
         if name in {"teaching_cycle_steps", "teaching_plans"}:
             rows = [row for row in (data, old) if row]
             plan_ids = {

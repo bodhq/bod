@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Input } from "../../ui/forms/Input";
 
@@ -12,6 +13,7 @@ export function ParametersField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  useModuleTranslation("core");
   const [rows, setRows] = useState(() =>
     (value && typeof value === "object" ? Object.entries(value) : []).map(([name, item]) => ({
       id: crypto.randomUUID(),
@@ -29,7 +31,7 @@ export function ParametersField({
       {rows.map((entry, index) => (
         <div key={entry.id} className="flex gap-2">
           <Input
-            aria-label={`Název nastavení ${index + 1}`}
+            aria-label={moduleI18n.t("core:copy.settingName", { value0: index + 1 })}
             value={entry.name}
             onChange={(event) =>
               update(
@@ -40,7 +42,7 @@ export function ParametersField({
             }
           />
           <Input
-            aria-label={`Hodnota nastavení ${index + 1}`}
+            aria-label={moduleI18n.t("core:copy.settingValue", { value0: index + 1 })}
             value={String(entry.value)}
             onChange={(event) => {
               const raw = event.target.value;
@@ -64,11 +66,11 @@ export function ParametersField({
             }}
           />
           <Button
-            aria-label={`Odebrat nastavení ${index + 1}`}
+            aria-label={moduleI18n.t("core:copy.removeSetting", { value0: index + 1 })}
             variant="secondary"
             onClick={() => update(rows.filter((row) => row.id !== entry.id))}
           >
-            Odebrat
+            {moduleI18n.t("core:copy.remove")}
           </Button>
         </div>
       ))}
@@ -79,7 +81,7 @@ export function ParametersField({
           update([...rows, { id: crypto.randomUUID(), name: `volba${rows.length + 1}`, value: "" }])
         }
       >
-        Přidat nastavení
+        {moduleI18n.t("core:copy.addSetting")}
       </Button>
     </fieldset>
   );

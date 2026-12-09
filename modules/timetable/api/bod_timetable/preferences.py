@@ -12,6 +12,7 @@ from bod_core.domain.services import require
 from pydantic import Field, StrictInt, model_validator
 
 from .checks import TimetableIssue
+from .lunch import LunchParameters, evaluate_lunch, minutes
 
 
 class ScopeParameters(DomainInput):
@@ -27,8 +28,8 @@ class LateParameters(ScopeParameters):
 
 
 class SpreadParameters(DomainInput):
-    min_day_distance: StrictInt = Field(default=2, ge=1, le=6)
-    max_periods_per_day: StrictInt = Field(default=2, ge=1, le=16)
+    min_day_distance: StrictInt = Field(default=1, ge=1, le=6)
+    max_periods_per_day: StrictInt = Field(default=1, ge=1, le=16)
 
 
 class TeacherParameters(DomainInput):
@@ -105,6 +106,7 @@ class EmptyParameters(DomainInput):
 
 
 PARAMETERS: dict[str, type[DomainInput]] = {
+    "lunch_break": LunchParameters,
     "minimize_gaps": GapParameters,
     "avoid_late_ends": LateParameters,
     "spread_subjects": SpreadParameters,
@@ -147,6 +149,11 @@ def validate_preference(service: Any, data: dict[str, Any]) -> None:
                     target["teaching_plan_id"] == plan["id"], "Zadání má jiný plán."
                 )
             if key == "group_id":
+                if data["code"] == "lunch_break":
+                    from .planning import fail
+
+                    if target["source_class_id"] is None:
+                        fail("lunch_scope_invalid", "lunch_scope_invalid")
                 require(
                     target["school_year_id"] == plan["school_year_id"],
                     "Skupina má jiný školní rok.",
@@ -251,6 +258,7 @@ def preference_issues(
     for home in repo.rows("group_home_rooms"):
         homes[home["group_id"]].add(home["room_id"])
     issues: list[TimetableIssue] = []
+    lunch_breaks = evaluate_lunch(repo, lessons)[1]
     for preference in repo.rows(
         "timetable_preferences", timetable_version_id=version["id"]
     ):
@@ -406,6 +414,11 @@ def preference_issues(
                         for s in slots
                         if first <= s["start_time"]
                         and s["end_time"] <= last_end
+                        and not any(
+                            minutes(s["start_time"]) < end
+                            and start < minutes(s["end_time"])
+                            for start, end in lunch_breaks.get((identity, _day), [])
+                        )
                         and not any(
                             r["starts_at"].time() < s["end_time"]
                             and s["start_time"] < r["ends_at"].time()

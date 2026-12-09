@@ -847,7 +847,7 @@
             "items": {
               "$ref": "#/components/schemas/AssignmentWeekPlacement"
             },
-            "maxItems": 1600,
+            "maxItems": 40000,
             "minItems": 1,
             "title": "Replacements",
             "type": "array"
@@ -5494,14 +5494,26 @@
             "type": "string"
           },
           "default_node_limit": {
-            "default": 10000,
-            "title": "Default Node Limit",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Node Limit"
           },
           "default_time_limit_seconds": {
-            "default": 30,
-            "title": "Default Time Limit Seconds",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Time Limit Seconds"
           },
           "max_cycle_weeks": {
             "default": 8,
@@ -5513,18 +5525,13 @@
             "title": "Max Node Limit",
             "type": "integer"
           },
-          "max_search_depth": {
-            "default": 800,
-            "title": "Max Search Depth",
-            "type": "integer"
-          },
           "max_selected_assignments": {
-            "default": 200,
+            "default": 5000,
             "title": "Max Selected Assignments",
             "type": "integer"
           },
           "max_time_limit_seconds": {
-            "default": 300,
+            "default": 604800,
             "title": "Max Time Limit Seconds",
             "type": "integer"
           },
@@ -5545,9 +5552,10 @@
             "title": "Modes",
             "type": "array"
           },
-          "search_depth_basis": {
-            "default": "assignment_week_scopes_plus_required_periods",
-            "title": "Search Depth Basis",
+          "solver": {
+            "const": "cp_sat",
+            "default": "cp_sat",
+            "title": "Solver",
             "type": "string"
           }
         },
@@ -5578,27 +5586,39 @@
             "type": "string"
           },
           "node_limit": {
-            "default": 10000,
-            "maximum": 1000000.0,
-            "minimum": 1.0,
-            "title": "Node Limit",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Limit"
           },
           "teaching_assignment_ids": {
             "items": {
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 200,
+            "maxItems": 5000,
             "title": "Teaching Assignment Ids",
             "type": "array"
           },
           "time_limit_seconds": {
-            "default": 30,
-            "maximum": 300.0,
-            "minimum": 1.0,
-            "title": "Time Limit Seconds",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 604800.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit Seconds"
           }
         },
         "required": [
@@ -5665,12 +5685,34 @@
             "title": "Optimality Proven",
             "type": "boolean"
           },
+          "placed_periods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Periods"
+          },
           "replacements": {
             "items": {
               "$ref": "#/components/schemas/AssignmentWeekPlacement"
             },
             "title": "Replacements",
             "type": "array"
+          },
+          "required_periods": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Periods"
           },
           "score_breakdown": {
             "items": {
@@ -6392,6 +6434,14 @@
       },
       "GroupChoice": {
         "properties": {
+          "class_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Class Ids",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6400,6 +6450,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "source_class_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Class Id"
           }
         },
         "required": [
@@ -9526,6 +9588,96 @@
         "title": "PopulateGroupFromFilter",
         "type": "object"
       },
+      "PreferenceDefault": {
+        "properties": {
+          "code": {
+            "enum": [
+              "lunch_break",
+              "minimize_gaps",
+              "minimize_transfers",
+              "prefer_home_room",
+              "spread_subjects",
+              "avoid_late_ends",
+              "teacher_time",
+              "prefer_near_office",
+              "teaching_time",
+              "prefer_room"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "requires_target": {
+            "title": "Requires Target",
+            "type": "boolean"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "weight",
+          "parameters",
+          "requires_target"
+        ],
+        "title": "PreferenceDefault",
+        "type": "object"
+      },
+      "PreferenceDefaultsApplied": {
+        "properties": {
+          "created_rule_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Created Rule Ids",
+            "type": "array"
+          },
+          "profile_id": {
+            "default": "school-defaults-1",
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "timetable_version_id": {
+            "format": "uuid",
+            "title": "Timetable Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timetable_version_id",
+          "created_rule_ids"
+        ],
+        "title": "PreferenceDefaultsApplied",
+        "type": "object"
+      },
+      "PreferenceProfile": {
+        "properties": {
+          "id": {
+            "default": "school-defaults-1",
+            "title": "Id",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PreferenceDefault"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "PreferenceProfile",
+        "type": "object"
+      },
       "PreferenceWrite": {
         "additionalProperties": false,
         "properties": {
@@ -9970,6 +10122,8 @@
             "anyOf": [
               {
                 "enum": [
+                  "lunch_break_missing",
+                  "lunch_rule_invalid",
                   "transfer_time_insufficient",
                   "transfer_time_unknown",
                   "teacher_qualification_unknown",
@@ -10071,6 +10225,8 @@
             "anyOf": [
               {
                 "enum": [
+                  "lunch_break_missing",
+                  "lunch_rule_invalid",
                   "transfer_time_insufficient",
                   "transfer_time_unknown",
                   "teacher_qualification_unknown",
@@ -12366,6 +12522,25 @@
         "title": "ScheduleBellSchedule",
         "type": "object"
       },
+      "ScheduleClass": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ScheduleClass",
+        "type": "object"
+      },
       "ScheduleLesson": {
         "properties": {
           "change_type": {
@@ -12383,6 +12558,13 @@
             ],
             "title": "Change Type"
           },
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleClass"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -12396,6 +12578,18 @@
           "group_name": {
             "title": "Group Name",
             "type": "string"
+          },
+          "group_source_class_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Source Class Id"
           },
           "lesson_occurrence_id": {
             "anyOf": [
@@ -16045,6 +16239,8 @@
           },
           "code": {
             "enum": [
+              "lunch_break_missing",
+              "lunch_rule_invalid",
               "transfer_time_insufficient",
               "transfer_time_unknown",
               "teacher_qualification_unknown",
@@ -16380,6 +16576,7 @@
         "properties": {
           "code": {
             "enum": [
+              "lunch_break",
               "minimize_gaps",
               "minimize_transfers",
               "prefer_home_room",
@@ -16433,6 +16630,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "lunch_break",
                   "minimize_gaps",
                   "minimize_transfers",
                   "prefer_home_room",
@@ -68529,6 +68727,167 @@
         ]
       }
     },
+    "/api/v1/timetable/preference-defaults": {
+      "get": {
+        "operationId": "preference_defaults_api_v1_timetable_preference_defaults_get",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Preference Defaults",
+        "tags": [
+          "timetable analysis"
+        ]
+      }
+    },
     "/api/v1/timetable/schedule": {
       "get": {
         "operationId": "schedule_api_v1_timetable_schedule_get",
@@ -85869,6 +86228,187 @@
         "summary": "Priorities",
         "tags": [
           "timetable management"
+        ]
+      }
+    },
+    "/api/v1/timetable/timetable-versions/{version_id}/preference-defaults": {
+      "post": {
+        "operationId": "apply_preference_defaults_api_v1_timetable_timetable_versions__version_id__preference_defaults_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanningCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferenceDefaultsApplied"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Apply Preference Defaults",
+        "tags": [
+          "timetable analysis"
         ]
       }
     },

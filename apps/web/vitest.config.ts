@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -26,10 +27,11 @@ export default defineConfig({
       "@core": path.resolve(import.meta.dirname, "../../packages/core-web/src"),
       "@application": path.resolve(import.meta.dirname, "./src/application"),
       ...Object.fromEntries(
-        ["school", "rooms", "timetable", "classbook"].map((name) => [
-          `@modules/${name}`,
-          path.resolve(import.meta.dirname, `../../modules/${name}/web`),
-        ]),
+        ["school", "rooms", "timetable", "classbook"].map((name) => {
+          const root = path.resolve(import.meta.dirname, `../../modules/${name}/web`);
+          const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+          return [`@modules/${name}`, path.dirname(path.resolve(root, pkg.exports["."]))];
+        }),
       ),
       "@bod/api-client": path.resolve(import.meta.dirname, "../../packages/api-client/src"),
       react: path.resolve(import.meta.dirname, "node_modules/react"),

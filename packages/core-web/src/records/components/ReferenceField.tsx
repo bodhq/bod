@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { PAGE_SIZE } from "../../api/pagination";
 import { useAuthUser } from "../../auth/store";
-import { useTranslation } from "../../i18n/runtime";
+import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Select } from "../../ui/forms/Select";
 import { listAllRows, listRows, userOptions, workspaceKey } from "../api";
@@ -57,8 +57,8 @@ export function ReferenceField({
         label={field.label}
         description={
           Object.keys(options).length
-            ? "Nabídka podle dostupného rozvrhu."
-            : "Pro tento výběr nemáte dostupné údaje. Požádejte správce školy o jejich zpřístupnění."
+            ? moduleI18n.t("core:copy.optionsFromTheAvailableTimetable")
+            : moduleI18n.t("core:copy.dataIsUnavailableForThisSelectionAsk")
         }
         value={value}
         onValueChange={(value) => onChange(value)}
@@ -66,8 +66,12 @@ export function ReferenceField({
         aria-invalid={field.required && !value ? true : undefined}
         disabled={disabled}
       >
-        <option value="">{field.required ? "Vyberte…" : "Nevybráno"}</option>
-        {value && !options[value] && <option value={value}>Aktuální hodnota</option>}
+        <option value="">
+          {field.required ? t("records.select") : moduleI18n.t("core:copy.notSelected")}
+        </option>
+        {value && !options[value] && (
+          <option value={value}>{moduleI18n.t("core:copy.currentValue")}</option>
+        )}
         {Object.entries(options).map(([id, label]) => (
           <option key={id} value={id}>
             {label}
@@ -89,7 +93,9 @@ export function ReferenceField({
         required={field.required}
         disabled={disabled || query.isLoading}
       >
-        <option value="">{query.isLoading ? "Načítám…" : "Vyberte…"}</option>
+        <option value="">
+          {query.isLoading ? moduleI18n.t("core:copy.loading") : t("records.select")}
+        </option>
         {value && !choices.some((row) => String(row.id ?? row.code ?? row.group_id) === value) && (
           <option value={value}>{t("records.currentReference")}</option>
         )}
@@ -106,20 +112,22 @@ export function ReferenceField({
         <p role="alert" className="text-sm text-(--color-destructive)">
           {query.error.message}{" "}
           <Button variant="secondary" size="sm" onClick={() => query.refetch()}>
-            Zkusit znovu
+            {moduleI18n.t("core:copy.tryAgain")}
           </Button>
         </p>
       )}
       {!query.isLoading && !query.isError && !rows.length && (
         <p className="text-sm text-(--color-muted-foreground)">
           {source
-            ? `Evidence „${source.title}“ je prázdná. Nejprve zde založte potřebný záznam.`
-            : "Na této stránce nejsou žádné účty."}
+            ? moduleI18n.t("core:copy.theResourceIsEmptyCreateTheRequired", {
+                value0: source.title,
+              })
+            : moduleI18n.t("core:copy.thereAreNoAccountsOnThisPage")}
         </p>
       )}
       {rows.length > 0 && choices.length === 0 && (
         <p className="text-sm text-(--color-muted-foreground)">
-          Na této stránce nejsou záznamy pro vybraný školní rok.
+          {moduleI18n.t("core:copy.thereAreNoRecordsForTheSelected")}
         </p>
       )}
       {!filter && (offset > 0 || rows.length === PAGE_SIZE) && (
@@ -130,7 +138,7 @@ export function ReferenceField({
             disabled={offset === 0 || query.isFetching}
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
           >
-            Předchozí
+            {moduleI18n.t("core:copy.previous")}
           </Button>
           <span>
             {offset + 1}–{offset + rows.length}
@@ -141,7 +149,7 @@ export function ReferenceField({
             disabled={rows.length < PAGE_SIZE || query.isFetching}
             onClick={() => setOffset(offset + PAGE_SIZE)}
           >
-            Další
+            {moduleI18n.t("core:copy.next")}
           </Button>
         </div>
       )}

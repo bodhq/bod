@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 import "react-easy-crop/react-easy-crop.css";
 
+import { useDiscardChanges } from "../../hooks/useDiscardChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
@@ -41,12 +42,14 @@ export function AvatarCropDialog({
     },
     onSuccess: onClose,
   });
+  const dirty = !loadError && !save.isSuccess;
+  const close = useDiscardChanges(dirty, save.isPending, onClose);
   return (
     <Dialog
       open
       title={t("profile.cropTitle")}
       description={t("profile.cropDescription")}
-      onClose={onClose}
+      onClose={close}
       busy={save.isPending}
       size="compact"
     >
@@ -83,7 +86,8 @@ export function AvatarCropDialog({
         />
         {(loadError || save.isError) && <ErrorState message={t("profile.cropError")} />}
         <FormActions
-          onCancel={onClose}
+          onCancel={close}
+          dirty={dirty}
           pending={save.isPending}
           disabled={!area || loadError}
           submitLabel={t("profile.cropSave")}

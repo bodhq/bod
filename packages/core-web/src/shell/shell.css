@@ -195,7 +195,7 @@
     padding-bottom: env(safe-area-inset-bottom);
     overflow: auto;
     overscroll-behavior: contain;
-    scroll-padding-block: 1rem 10rem;
+    scroll-padding-block: calc(var(--module-topbar-height, 0px) + var(--bod-space-4)) 10rem;
     outline: none;
     background-color: var(--theme-surface-0);
     transition: background-color var(--bod-motion-surface) ease;

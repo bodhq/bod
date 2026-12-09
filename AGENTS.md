@@ -53,13 +53,20 @@
   application pages.
 - Never use a decorative left stripe to mark selected, current, or status rows
   and cards. Use shared selected backgrounds, full outlines, or badges.
-- Render metadata attributes (time, date, class/group, room, teacher, role,
-  capacity, status) with shared `Badge` and `BadgeGroup`, not comma-separated
-  text or local chip styles. Keep headings and prose as text.
+- Use `Badge` and `BadgeGroup` only for supplementary metadata attached to
+  identifiable content. A badge must never be the main information itself.
+  Table cells, labeled detail values, metrics, and comparison values use text
+  (`ValueText`, `ValueGroup`, `DateText` when useful), including status columns.
+  The field's meaning, not its data type, determines whether a badge is appropriate.
+  Keep headings, names, descriptions, and primary values as text.
 - Avoid native dropdowns when a compact, clearer choice pattern exists. Use a
   dropdown only for a genuinely long or familiar option list.
 - Keep one clear visible cancel/close action in dialogs; Escape may close when
   safe, and clicking outside must not discard edits.
+
+- Every `Badge` starts with its centrally assigned semantic icon. Use `kind`
+  for known metadata types and `kind="status"` for statuses; do not supply
+  per-screen icons. Display usernames as plain identity text, never badges.
 
 ## Responsive behavior
 

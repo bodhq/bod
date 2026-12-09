@@ -4,6 +4,7 @@ export type { FrontendModule, ModuleDefinition } from "./modules/contracts";
 export type { RecordScope } from "./records/scope";
 export type { FieldDefinition, ResourceDefinition, Row, WorkflowDefinition } from "./records/types";
 export type { BreadcrumbItem } from "./shell/navigation";
+export type { BadgeKind } from "./ui/feedback/Badge";
 
 export { createAccount } from "./access/api";
 export { IssuedCredentials } from "./access/components/IssuedCredentials";
@@ -20,6 +21,7 @@ export { AuthProvider } from "./auth/components/AuthProvider";
 export { refreshAuthUser } from "./auth/session";
 export { useAuthStore, useAuthUser } from "./auth/store";
 export { default as LoginView } from "./auth/views/LoginView";
+export { useDiscardChanges } from "./hooks/useDiscardChanges";
 export { useQueryValue } from "./hooks/useQueryValue";
 export { useUnsavedChanges } from "./hooks/useUnsavedChanges";
 export { ExtensionProvider, useExtension } from "./modules/extensions";
@@ -57,6 +59,7 @@ export { searchText } from "./search";
 export { AppShell } from "./shell/AppShell";
 export { HOME_NAVIGATION, navigationTitle } from "./shell/navigation";
 export { DateBadge } from "./time/DateBadge";
+export { DateText } from "./time/DateText";
 export { DayNavigator } from "./time/DayNavigator";
 export {
   addDays,
@@ -70,6 +73,7 @@ export {
 export { useSchoolClock, useSchoolDay } from "./time/useSchoolClock";
 export { Button, ButtonLink } from "./ui/actions/Button";
 export { bindButtonInteractions } from "./ui/actions/button-interactions";
+export { CancelButton } from "./ui/actions/CancelButton";
 export { type RowAction, RowActions } from "./ui/actions/RowActions";
 export { Avatar } from "./ui/feedback/Avatar";
 export { Badge, BadgeGroup } from "./ui/feedback/Badge";
@@ -90,11 +94,13 @@ export { Slider } from "./ui/forms/Slider";
 export { Textarea } from "./ui/forms/Textarea";
 export { ModuleLayout, Page, PageHeader } from "./ui/layout/Page";
 export { Panel, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
+export { ValueGroup, ValueText } from "./ui/layout/ValueText";
 export { StepProgress } from "./ui/navigation/StepProgress";
 export { ViewSwitcher } from "./ui/navigation/ViewSwitcher";
 export { useConfirm } from "./ui/overlays/ConfirmProvider";
 export { Dialog } from "./ui/overlays/Dialog";
 export { DialogActions } from "./ui/overlays/DialogActions";
+export { Popover } from "./ui/overlays/Popover";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
 
 export interface TranslationCatalogs {
@@ -104,7 +110,8 @@ export type { MessageShape } from "./i18n/messages";
 export type { Locale, MessageReference } from "./i18n/runtime";
 
 export { queryContent } from "./api/query-content";
-export { registerTranslations, useTranslation } from "./i18n/runtime";
+export { downloadCsv, downloadText } from "./files/export";
+export { i18n, registerTranslations, useTranslation } from "./i18n/runtime";
 export { ResourceLoading } from "./records/components/ResourceLoading";
 export {
   AsyncContent,
@@ -121,4 +128,5 @@ export { DataRow, RecordRow } from "./ui/layout/RecordRow";
 export { WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
 export { NavigationButton } from "./ui/navigation/NavigationButton";
 export { type NavItem, NavList } from "./ui/navigation/NavList";
+export { Pagination } from "./ui/navigation/Pagination";
 export { SubNavigation } from "./ui/navigation/SubNavigation";

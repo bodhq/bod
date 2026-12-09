@@ -10,7 +10,7 @@ import { ExtensionProvider } from "@core/modules/extensions";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { ResourceManager } from "@core/records/components/ResourceManager";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
-import { OwnExcuses } from "@modules/classbook/components/OwnExcuses";
+import { OwnExcuses } from "@modules/classbook/excuses/components/OwnExcuses";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -163,14 +163,13 @@ it("renders actual audit differences and paginates without account-directory per
   expect(screen.getAllByText("Původní téma")[0]).toBeVisible();
   expect(screen.getAllByText("Nové téma")[0]).toBeVisible();
   expect(screen.queryByText(/hidden-before|hidden-after/)).toBeNull();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zavřít" }));
   const nav = screen.getByRole("navigation", { name: "Stránkování historie" });
   fireEvent.click(within(nav).getByRole("button", { name: "Další" }));
   await waitFor(() =>
-    expect(
-      screen.getAllByText("Zobrazit změnu", { selector: ".ui-disclosure-label" }),
-    ).toHaveLength(1),
+    expect(screen.getAllByRole("button", { name: "Zobrazit změnu" })).toHaveLength(1),
   );
-  fireEvent.click(screen.getByText("Zobrazit změnu", { selector: ".ui-disclosure-label" }));
+  fireEvent.click(screen.getByRole("button", { name: "Zobrazit změnu" }));
   expect(
     within(screen.getByRole("table", { name: "Zobrazit změnu" })).getByText("Starší téma"),
   ).toBeVisible();
@@ -325,7 +324,7 @@ it("edits account fields through the original PATCH and exposes authorized photo
 });
 
 it("deletes only the teacher's empty draft through the existing delete endpoint", async () => {
-  const { LessonPage } = await import("@modules/classbook/components/LessonPage");
+  const { LessonPage } = await import("@modules/classbook/journal/LessonPage");
   const deleted: string[] = [];
   useAuthStore.setState({
     user: {

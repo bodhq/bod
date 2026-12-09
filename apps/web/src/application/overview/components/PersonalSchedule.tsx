@@ -3,17 +3,19 @@ import type { usePersonalDay } from "../hooks/usePersonalDay";
 
 import {
   AsyncList,
-  Badge,
   BadgeGroup,
   ButtonLink,
   DataRow,
   DateBadge,
   EmptyState,
+  i18n as moduleI18n,
   Panel,
   PanelHeader,
   queryContent,
   Skeleton,
   timeLabel,
+  useTranslation as useModuleTranslation,
+  ValueText,
 } from "@bod/core";
 
 import { useOverviewApis } from "../api";
@@ -37,6 +39,7 @@ export function SchedulePanel({
 }
 
 export function PersonalSchedule({ model }: { model: ReturnType<typeof usePersonalDay> }) {
+  useModuleTranslation("application");
   const {
     timetable: { teacherSurname },
   } = useOverviewApis();
@@ -48,13 +51,13 @@ export function PersonalSchedule({ model }: { model: ReturnType<typeof usePerson
       title={scheduleTitle}
       actions={
         <ButtonLink href={`/app/timetable?den=${scheduleDay}&${studentQuery}`}>
-          Celý rozvrh
+          {moduleI18n.t("application:copy.fullTimetable")}
         </ButtonLink>
       }
     >
       {schedule.data && visibleLessons.length > 0 && scheduleDay !== day && (
         <BadgeGroup>
-          <DateBadge value={scheduleDay} label="Datum výuky" />
+          <DateBadge value={scheduleDay} label={moduleI18n.t("application:copy.teachingDate")} />
         </BadgeGroup>
       )}
       <AsyncList
@@ -65,8 +68,8 @@ export function PersonalSchedule({ model }: { model: ReturnType<typeof usePerson
         getKey={(lesson) => `${lesson.timetable_entry_id}:${lesson.starts_at}`}
         empty={
           <EmptyState
-            title="Žádná další výuka"
-            description="Do konce dneška ani v následujících sedmi dnech nemáte naplánovanou další výuku."
+            title={moduleI18n.t("application:copy.noUpcomingLessons")}
+            description={moduleI18n.t("application:copy.youHaveNoFurtherLessonsScheduledToday")}
           />
         }
       >
@@ -78,36 +81,42 @@ export function PersonalSchedule({ model }: { model: ReturnType<typeof usePerson
               {
                 key: "time",
                 render: (lesson) => (
-                  <Badge kind="time">
+                  <ValueText>
                     {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
-                  </Badge>
+                  </ValueText>
                 ),
               },
               {
                 key: "room",
                 render: (lesson) => (
-                  <Badge kind="room">
-                    {lesson.room_code ?? lesson.room_name ?? "Učebna neuvedena"}
-                  </Badge>
+                  <ValueText>
+                    {lesson.room_code ??
+                      lesson.room_name ??
+                      moduleI18n.t("application:copy.roomNotSpecified")}
+                  </ValueText>
                 ),
               },
               {
                 key: "teacher",
-                render: (lesson) => (
-                  <Badge kind="person">{teacherSurname(lesson.teacher_name)}</Badge>
-                ),
+                render: (lesson) => <ValueText>{teacherSurname(lesson.teacher_name)}</ValueText>,
               },
               {
                 key: "status",
                 skeleton: false,
                 render: (lesson) => (
                   <>
-                    {lesson.change_type === "modified" && <Badge tone="info">Změna výuky</Badge>}
+                    {lesson.change_type === "modified" && (
+                      <ValueText tone="info">
+                        {moduleI18n.t("application:copy.lessonChanged")}
+                      </ValueText>
+                    )}
                     {lessonPhase(lesson.starts_at, lesson.ends_at, now) === "current" && (
-                      <Badge tone="info">Právě probíhá</Badge>
+                      <ValueText tone="info">
+                        {moduleI18n.t("application:copy.inProgress")}
+                      </ValueText>
                     )}
                     {lessonPhase(lesson.starts_at, lesson.ends_at, now) === "ended" && (
-                      <Badge>Proběhlo</Badge>
+                      <ValueText>{moduleI18n.t("application:copy.finished")}</ValueText>
                     )}
                   </>
                 ),

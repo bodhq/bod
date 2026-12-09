@@ -11,8 +11,8 @@ import { schoolInstant, today } from "@core/time/school";
 import { ModuleLayout } from "@core/ui/layout/Page";
 import * as classbook from "@modules/classbook/public";
 import * as school from "@modules/school/public";
-import { TimetableEditor } from "@modules/timetable/components/TimetableEditor";
-import { useTeachingPlanData } from "@modules/timetable/hooks/useTeachingPlanData";
+import { TimetableEditor } from "@modules/timetable/planning/editor/views/TimetableEditor";
+import { useTeachingPlanData } from "@modules/timetable/preparation/teaching-loads/useTeachingPlanData";
 import * as timetable from "@modules/timetable/public";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
@@ -182,18 +182,24 @@ it("loads one variant with named teachers and authoritative workload counts usin
       const path = new URL(request.url).pathname;
       paths.push(path);
       if (path.endsWith("/overview")) return Response.json(overview());
-      if (path.endsWith("/publication-check"))
-        return Response.json({ can_publish: false, issues: [] });
       if (path.endsWith("/planning-priorities")) return Response.json([]);
       throw new Error(`Unexpected global collection request: ${path}`);
     }),
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
-  expect(await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" })).toBeVisible();
-  await chooseOption(screen.getByRole("combobox", { name: "Zobrazit učitele" }), "Jan Novák");
-  expect(screen.getByText("3 / 2")).toBeVisible();
-  expect(screen.getByText("1 hodin navíc")).toBeVisible();
-  await waitFor(() => expect(paths).toHaveLength(3));
+  expect(await screen.findByRole("table", { name: "Sestavení rozvrhu" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Filtry zobrazení", exact: true }));
+  await chooseOption(screen.getByRole("combobox", { name: "Zobrazit vyučujícího" }), "Jan Novák");
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Filtry zobrazení" })).getByRole("button", {
+      name: "Zavřít",
+      exact: true,
+    }),
+  );
+  fireEvent.click(screen.getByRole("checkbox", { name: "Jen neumístěné" }));
+  expect(screen.getByText("Umístěno 3 z 2")).toBeVisible();
+  expect(screen.getAllByText("Hodiny navíc: 1")).toHaveLength(2);
+  await waitFor(() => expect(paths).toHaveLength(2));
   expect(paths).toContain(`/api/v1/timetable/timetable-versions/${version.id}/overview`);
 });
 
@@ -205,8 +211,6 @@ it("keeps read-model room labels out of the expected state when editing an exist
     vi.fn(async (request: Request) => {
       const path = new URL(request.url).pathname;
       if (path.endsWith("/overview")) return Response.json(data);
-      if (path.endsWith("/publication-check"))
-        return Response.json({ can_publish: false, issues: [] });
       if (request.method === "PATCH" && path.endsWith(`/timetable-entries/${entry.id}`)) {
         body = await request.json();
         const state = body?.expected_state as Record<string, unknown>;
@@ -225,7 +229,7 @@ it("keeps read-model room labels out of the expected state when editing an exist
     }),
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
-  const table = await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" });
+  const table = await screen.findByRole("table", { name: "Sestavení rozvrhu" });
   const lesson = within(table).getByRole("button", { name: /Matematika/ });
   expect(lesson).toHaveTextContent("101");
   fireEvent.click(lesson);
@@ -234,7 +238,7 @@ it("keeps read-model room labels out of the expected state when editing an exist
   fireEvent.click(
     within(dialog).getByRole("checkbox", { name: "Zamknout umístění pro další plánování" }),
   );
-  fireEvent.click(within(dialog).getByRole("button", { name: "Uložit", exact: true }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Uložit změny", exact: true }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(body?.expected_state).toEqual(entry);
   expect(body?.is_locked).toBe(true);
@@ -246,8 +250,8 @@ it("honors the server's read-only state even when the parent still holds a draft
     vi.fn(async () => Response.json(overview(false))),
   );
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
-  await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" });
-  expect(screen.queryByRole("button", { name: /Přidat hodinu:/ })).not.toBeInTheDocument();
+  await screen.findByRole("table", { name: "Sestavení rozvrhu" });
+  expect(screen.queryByRole("button", { name: /Umístit:/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Nastavení návrhu" })).not.toBeInTheDocument();
   expect(screen.getByText("Pouze ke čtení")).toBeVisible();
 });
@@ -269,7 +273,7 @@ it("shows a failed overview and retries it without falling back to global collec
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
   expect(await screen.findByRole("alert")).toHaveTextContent("Přehled je nedostupný");
   fireEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }));
-  expect(await screen.findByRole("table", { name: "Příprava týdenního rozvrhu" })).toBeVisible();
+  expect(await screen.findByRole("table", { name: "Sestavení rozvrhu" })).toBeVisible();
   expect(attempts).toBe(2);
 });
 

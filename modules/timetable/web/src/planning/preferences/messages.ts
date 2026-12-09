@@ -1,0 +1,196 @@
+import type { MessageShape } from "@bod/core";
+export const preferenceCs = {
+  "priority.restoreDefaults": "Obnovit výchozí hodnoty",
+  "priority.defaultsDescription":
+    "Nové návrhy dostávají základní pravidla automaticky. Všechny váhy i parametry můžete změnit; nula pravidlo vypíná. Pravidla pro konkrétního učitele či místnost vyžadují výběr cíle.",
+  "priority.installDefaults": "Doplnit výchozí pravidla",
+  "priority.missingDefaults":
+    "Chybí základní pravidla: {{count}}. Doplnění ponechá vaše vlastní hodnoty i vypnutá pravidla.",
+  "priority.defaultsInstalled":
+    "Doplněná pravidla: {{count}}. Existující nastavení zůstalo zachované.",
+  "priority.targetRequired": "Výchozí hodnoty připravené, vyberte cíl",
+  "priority.notConfigured": "Zatím není nastaveno",
+  "priority.disableRule": "Vypnout pravidlo",
+  "priority.disableRuleHint":
+    "Pravidlo zůstane uložené s nulovou vahou. Doplnění výchozího profilu je znovu nezapne.",
+  "priority.profileUnavailable": "Výchozí profil není úplný. Načtěte jeho aktuální verzi.",
+
+  "priority.teaching_time": "Časové okno výuky",
+  "priority.prefer_room": "Preferovaná učebna",
+  "priority.hint.teaching_time":
+    "Preferované dny a časy pro úvazek, předmět nebo skupinu. Nejde o tvrdý zákaz jiných termínů.",
+  "priority.hint.prefer_room":
+    "Preferujte konkrétní učebnu pro úvazek, předmět nebo skupinu, pokud splňuje tvrdá pravidla.",
+  "priority.field.teaching_assignment_id": "Úvazek",
+  "priority.field.subject_id": "Předmět",
+  "priority.field.group_id": "Skupina",
+  "priority.field.room_id": "Preferovaná učebna",
+  "priority.lunchTimingHint":
+    "Celá délka oběda se musí vejít mezi zadané časy. Počítá se i volno během přestávek, ale čas před otevřením jídelny se nezapočítává. Nejde o počet volných vyučovacích hodin.",
+  "priority.lunchEarliest": "Nejdřívější možný oběd",
+  "priority.lunchInterval": "{{start}} až {{end}}",
+  "priority.lunchExampleHint":
+    "Ukázka podle dostupnosti oběda. Konkrétní interval závisí na rozmístění výuky a může končit během přestávky.",
+  "priority.lunchInvalidWindow": "Časové okno musí být alespoň stejně dlouhé jako obědová pauza.",
+  "priority.saveRule": "Uložit pravidlo",
+  "priority.lunch_break": "Obědová pauza",
+  "priority.hint.lunch_break":
+    "Závazná souvislá pauza v časovém okně pro celou třídu včetně podskupin. Nastavení konkrétní třídy nahrazuje společné pravidlo.",
+  "priority.lunchEnabled": "Vyžadovat obědovou pauzu",
+  "priority.lunchScope": "Platí pro",
+  "priority.allClasses": "Všechny třídy",
+  "priority.lunchRequired": "Závazné pravidlo",
+  "priority.field.duration_minutes": "Souvislý čas na oběd (min)",
+  "priority.field.window_start": "Oběd je dostupný od",
+  "priority.field.window_end": "Oběd musí skončit do",
+  "priority.discardTitle": "Zahodit změny preference?",
+  "priority.discardDescription": "Změny této preference ještě nejsou uložené.",
+  "priority.changed":
+    "Preference se mezitím změnila. Zavřete nastavení a zkontrolujte aktuální hodnoty před dalším uložením.",
+  "priority.sessionChanged": "Přihlášený účet se změnil. Otevřete nastavení znovu.",
+  "priority.title": "Pravidla a preference rozvrhu",
+  "priority.description":
+    "Preference se ukládají do vybraného návrhu a používají se v diagnostice. Samy hodiny nepřesouvají. Tvrdé kolize mají přednost před vahami preferencí.",
+  "priority.loading": "Načítám preference…",
+  "priority.configure": "Nastavit",
+  "priority.enabled": "Váha: {{weight}}",
+  "priority.disabled": "Vypnutá preference",
+  "priority.choose": "Vyberte položku",
+  "priority.unavailable": "Dříve uložená položka",
+  "priority.weight": "Důležitost",
+  "priority.weightHint": "Nula pravidlo vypne. Vyšší váha zvyšuje důležitost při hodnocení.",
+  "priority.singleTeacher": "Tento typ preference lze uložit pro jednoho učitele v návrhu.",
+  "priority.days": "Preferované dny",
+  "priority.invalidWindow": "Začátek musí být dříve než konec časového okna.",
+  "priority.save": "Uložit preferenci",
+  "priority.referencesFailed": "Podklady pro výběr se nepodařilo načíst.",
+  "priority.roomsPermission": "Výběr kabinetu vyžaduje přístup k evidenci učeben.",
+  "priority.minimize_gaps": "Méně oken",
+  "priority.avoid_late_ends": "Omezit pozdní konce",
+  "priority.spread_subjects": "Rozložení předmětů",
+  "priority.teacher_time": "Časové preference učitele",
+  "priority.prefer_near_office": "Blízkost kabinetu",
+  "priority.minimize_transfers": "Méně přesunů",
+  "priority.prefer_home_room": "Kmenové učebny",
+  "priority.hint.minimize_gaps": "Nastavte, kolik oken je ještě přijatelné a pro koho.",
+  "priority.hint.avoid_late_ends": "Preferujte konec výuky před vybraným časem.",
+  "priority.hint.spread_subjects":
+    "Běžné hodiny rozložte do různých dnů s odstupem. Výchozí limit je jedna hodina předmětu denně; výslovně zadané vícehodinové bloky zůstávají zachované.",
+  "priority.hint.teacher_time":
+    "Preferované dny a časové okno konkrétního učitele. Nejde o zákaz výuky mimo toto okno.",
+  "priority.hint.prefer_near_office":
+    "Preferujte učebny blízko vybraného kabinetu. Vzdálenost používá souřadnice plánu budov.",
+  "priority.hint.minimize_transfers":
+    "Zohledněte přesuny mezi učebnami pro žáky, učitele nebo obě skupiny.",
+  "priority.hint.prefer_home_room":
+    "Preferujte kmenovou učebnu, pokud výuka nevyžaduje odbornou místnost.",
+  "priority.field.max_gaps": "Cílový počet volných hodin za den",
+  "priority.field.latest_end": "Nejpozdější preferovaný konec",
+  "priority.field.earliest_start": "Nejdřívější preferovaný začátek",
+  "priority.field.min_day_distance": "Preferovaný odstup ve dnech",
+  "priority.field.max_periods_per_day": "Nejvýše hodin předmětu za den",
+  "priority.field.teacher_id": "Vyučující",
+  "priority.field.office_room_id": "Kabinet",
+  "priority.field.max_distance": "Preferovaná nejvyšší vzdálenost",
+  "priority.field.scope": "Pro koho",
+  "priority.scope.both": "Žáci i učitelé",
+  "priority.scope.teacher": "Učitelé",
+  "priority.scope.student": "Žáci",
+} as const;
+export const preferenceEn = {
+  "priority.restoreDefaults": "Restore default values",
+  "priority.defaultsDescription":
+    "New drafts receive base rules automatically. All weights and parameters are editable; zero disables a rule. Rules for a specific teacher or room require a target.",
+  "priority.installDefaults": "Add missing default rules",
+  "priority.missingDefaults":
+    "Missing base rules: {{count}}. Adding defaults preserves your custom values and disabled rules.",
+  "priority.defaultsInstalled": "Rules added: {{count}}. Existing settings have been preserved.",
+  "priority.targetRequired": "Defaults ready, select a target",
+  "priority.notConfigured": "Not configured yet",
+  "priority.disableRule": "Disable rule",
+  "priority.disableRuleHint":
+    "The rule stays saved with zero weight. Adding missing defaults will not enable it again.",
+  "priority.profileUnavailable": "The default profile is incomplete. Reload the current profile.",
+
+  "priority.teaching_time": "Teaching time window",
+  "priority.prefer_room": "Preferred room",
+  "priority.hint.teaching_time":
+    "Preferred days and times for an assignment, subject or group. Other times are not prohibited.",
+  "priority.hint.prefer_room":
+    "Prefer a specific room for an assignment, subject or group when hard constraints are satisfied.",
+  "priority.field.teaching_assignment_id": "Teaching assignment",
+  "priority.field.subject_id": "Subject",
+  "priority.field.group_id": "Group",
+  "priority.field.room_id": "Preferred room",
+  "priority.lunchTimingHint":
+    "The entire lunch duration must fit within these times. Free time during breaks counts, but time before the canteen opens does not. This is not a count of free lesson periods.",
+  "priority.lunchEarliest": "Earliest possible lunch",
+  "priority.lunchInterval": "{{start}} to {{end}}",
+  "priority.lunchExampleHint":
+    "Example based on lunch availability. The actual interval depends on lesson placements and may end during a break.",
+  "priority.lunchInvalidWindow": "The time window must be at least as long as the lunch break.",
+  "priority.saveRule": "Save rule",
+  "priority.lunch_break": "Lunch break",
+  "priority.hint.lunch_break":
+    "A required continuous break within a time window for the whole class, including subgroups. A class-specific rule overrides the shared rule.",
+  "priority.lunchEnabled": "Require a lunch break",
+  "priority.lunchScope": "Applies to",
+  "priority.allClasses": "All classes",
+  "priority.lunchRequired": "Required constraint",
+  "priority.field.duration_minutes": "Continuous lunch time (min)",
+  "priority.field.window_start": "Lunch is available from",
+  "priority.field.window_end": "Lunch must finish by",
+  "priority.discardTitle": "Discard preference changes?",
+  "priority.discardDescription": "The changes to this preference have not been saved.",
+  "priority.changed":
+    "The preference changed. Close these settings and review the current values before saving again.",
+  "priority.sessionChanged": "The signed-in account changed. Open the settings again.",
+  "priority.title": "Timetable rules and preferences",
+  "priority.description":
+    "Preferences are saved for the selected draft and used in diagnostics. They do not move lessons. Hard constraints take priority over preference weights.",
+  "priority.loading": "Loading preferences…",
+  "priority.configure": "Configure",
+  "priority.enabled": "Weight: {{weight}}",
+  "priority.disabled": "Disabled preference",
+  "priority.choose": "Choose an option",
+  "priority.unavailable": "Previously saved item",
+  "priority.weight": "Weight",
+  "priority.weightHint":
+    "Zero disables the rule. A higher weight increases its importance in evaluation.",
+  "priority.singleTeacher": "This preference type supports one teacher per draft.",
+  "priority.days": "Preferred days",
+  "priority.invalidWindow": "The start must precede the end of the time window.",
+  "priority.save": "Save preference",
+  "priority.referencesFailed": "Could not load selection data.",
+  "priority.roomsPermission": "Selecting an office requires access to room records.",
+  "priority.minimize_gaps": "Fewer gaps",
+  "priority.avoid_late_ends": "Avoid late finishes",
+  "priority.spread_subjects": "Spread subjects",
+  "priority.teacher_time": "Teacher time preferences",
+  "priority.prefer_near_office": "Near the teacher’s office",
+  "priority.minimize_transfers": "Fewer room transfers",
+  "priority.prefer_home_room": "Home rooms",
+  "priority.hint.minimize_gaps": "Set how many gaps are acceptable and for whom.",
+  "priority.hint.avoid_late_ends": "Prefer lessons finishing before the selected time.",
+  "priority.hint.spread_subjects":
+    "Spread regular lessons across different days. The default limit is one period per subject per day; explicitly required multi-period blocks are preserved.",
+  "priority.hint.teacher_time":
+    "Preferred days and time window for one teacher. Teaching outside the window is not prohibited.",
+  "priority.hint.prefer_near_office":
+    "Prefer rooms near the selected office. Distance uses building-plan coordinates.",
+  "priority.hint.minimize_transfers": "Consider room transfers for students, teachers, or both.",
+  "priority.hint.prefer_home_room":
+    "Prefer the home room when teaching does not require a specialist room.",
+  "priority.field.max_gaps": "Target free periods per day",
+  "priority.field.latest_end": "Latest preferred finish",
+  "priority.field.earliest_start": "Earliest preferred start",
+  "priority.field.min_day_distance": "Preferred spacing in days",
+  "priority.field.max_periods_per_day": "Maximum subject periods per day",
+  "priority.field.teacher_id": "Teacher",
+  "priority.field.office_room_id": "Office room",
+  "priority.field.max_distance": "Preferred maximum distance",
+  "priority.field.scope": "Applies to",
+  "priority.scope.both": "Students and teachers",
+  "priority.scope.teacher": "Teachers",
+  "priority.scope.student": "Students",
+} satisfies MessageShape<typeof preferenceCs>;

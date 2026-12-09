@@ -2,17 +2,20 @@
   "format": 1,
   "id": "timetable",
   "title": "Rozvrh",
-  "requires": ["school", "rooms"],
+  "requires": [
+    "school",
+    "rooms"
+  ],
   "routers": [
     "management",
     "planning_router",
     "planning_context",
     "actions",
     "router",
-    "analysis_router",
+    "analysis.router",
     "operations_router",
     "comparison_router",
-    "generation_router",
+    "generation.router",
     "substitution_router"
   ],
   "tables": [
@@ -49,15 +52,21 @@
   "roles": {
     "student": {
       "title": "Žák",
-      "permissions": ["timetable.read"]
+      "permissions": [
+        "timetable.read"
+      ]
     },
     "parent": {
       "title": "Rodič",
-      "permissions": ["timetable.read"]
+      "permissions": [
+        "timetable.read"
+      ]
     },
     "teacher": {
       "title": "Učitel",
-      "permissions": ["timetable.read"]
+      "permissions": [
+        "timetable.read"
+      ]
     }
   },
   "api": {
@@ -65,8 +74,8 @@
       "school.roster_changed": "invariants.roster_changed",
       "rooms.changed": "invariants.rooms_changed",
       "school.before_write": "invariants.school_before_write",
-      "system.startup": "generation.start_worker",
-      "system.shutdown": "generation.stop_worker",
+      "system.startup": "generation.service.start_worker",
+      "system.shutdown": "generation.service.stop_worker",
       "audit.recorded": "notifications.audit_recorded",
       "notification.authorize": "notifications.notification_authorize",
       "school.teaches_group": "invariants.teaches_group",

@@ -8,7 +8,7 @@ from bod_core.domain.services import authorize, instant, require
 from bod_core.users.models import utcnow
 from pydantic import Field
 
-from .analysis import analyze
+from .analysis.service import analyze
 from .checks import TimetableIssue
 from .comparison import MetricDifference, compare_metrics
 from .models import TimetableOperations

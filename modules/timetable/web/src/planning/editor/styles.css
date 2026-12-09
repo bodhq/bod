@@ -1,0 +1,158 @@
+/* neutralni ovladani a prehledna pracovni plocha rozvrhu */
+.planner-assignment-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: center;
+  gap: var(--bod-space-2);
+  width: 100%;
+  text-align: start;
+}
+
+.planner-slot {
+  min-height: var(--bod-layout-touch);
+  padding: 0;
+  border-radius: 0.5rem;
+  transition: background-color 150ms;
+}
+.planner-slot-advice {
+  background: color-mix(in srgb, var(--color-warning) 8%, transparent);
+}
+.planner-slot-conflict {
+  background: color-mix(in srgb, var(--color-destructive) 7%, transparent);
+}
+.planner-place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: var(--control-height);
+  width: 100%;
+  padding: 0.375rem;
+  border-radius: 0.375rem;
+  font-size: var(--bod-type-caption);
+  color: var(--color-muted-foreground);
+}
+.planner-place:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-foreground);
+}
+.planner-slot-conflict .planner-place {
+  color: var(--color-destructive);
+}
+.planner-slot-advice .planner-place {
+  color: var(--color-warning);
+}
+
+.planner-workspace {
+  flex: 1;
+  min-block-size: 0;
+}
+.planner-context-row {
+  display: grid;
+  gap: var(--bod-space-3);
+  align-items: center;
+}
+.planner-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bod-space-3);
+  min-inline-size: 0;
+}
+.planner-editor[data-workspace="manual"] {
+  flex: 1;
+  min-block-size: 0;
+}
+.planner-editor > .ui-panel,
+.planner-workspace > .ui-panel {
+  flex-shrink: 0;
+}
+.planner-assembly {
+  container-type: inline-size;
+  flex: 1;
+  min-block-size: 0;
+}
+.planner-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bod-space-3);
+  align-items: start;
+}
+@media (min-width: 64rem) {
+  .planner-context-row {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+}
+@media (min-width: 64rem) and (min-height: 48rem) {
+  .timetable-planning-page {
+    flex: none;
+    max-inline-size: none;
+    block-size: calc(100dvh - var(--module-topbar-height, 0px));
+    min-block-size: 0;
+    overflow: auto;
+  }
+}
+@container (min-width: 60rem) {
+  .planner-workbench {
+    grid-template-columns: minmax(18rem, 0.3fr) minmax(0, 1fr);
+    block-size: 100%;
+    align-items: stretch;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .planner-workbench > .ui-panel {
+    min-block-size: 0;
+    overflow: auto;
+  }
+  .planner-canvas-pane,
+  .planner-canvas-pane > .timetable-container {
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .planner-canvas-pane {
+    overflow: hidden;
+  }
+  .planner-workbench .timetable-board {
+    min-block-size: 0;
+  }
+  .planner-workbench .timetable-desktop {
+    min-block-size: 0;
+    overflow: auto;
+  }
+  .planner-workbench .timetable-grid {
+    block-size: 100%;
+  }
+  .planner-workbench .timetable-cell-content .planner-slot {
+    min-block-size: var(--bod-layout-touch);
+  }
+}
+
+.planner-placement-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bod-space-3);
+  align-items: end;
+  min-inline-size: 0;
+}
+@container (min-width: 60rem) {
+  .planner-placement-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
+  }
+}
+
+/* volby rezimu drzi popis u nazvu a na telefonu se skladaji pod sebe */
+.ui-choice-group.planner-generation-modes[data-layout="grid"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.planner-generation-mode {
+  display: grid;
+  gap: var(--bod-space-2);
+  text-align: start;
+}
+.planner-generation-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--bod-space-4);
+  align-items: start;
+}

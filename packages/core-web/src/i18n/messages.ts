@@ -1,7 +1,26 @@
 import { accessCs, accessEn } from "../access/messages";
 import { accountCs, accountEn } from "../account/messages";
+import { localizedCs, localizedEn } from "./platform-messages";
 
 export const cs = {
+  ...localizedCs,
+  "records.metadata.id": "Identifikátor",
+  "records.metadata.createdAt": "Vytvořeno",
+  "records.metadata.updatedAt": "Upraveno",
+  "records.metadata.createdBy": "Vytvořil",
+  "records.metadata.updatedBy": "Upravil",
+
+  "records.navigation": "Sekce modulu",
+  "records.noAccess": "K této agendě nemáte oprávnění",
+  "records.noAccessHint": "Správce školy vám může přiřadit odpovídající provozní roli.",
+
+  "steps.label": "Postup nastavení",
+  "steps.position": "Krok {{current}} z {{total}}",
+  "steps.finished": "Dokončeno",
+  "steps.overview": "Přehled kroků",
+  "steps.complete": "Dokončený krok",
+  "steps.current": "Aktuální krok",
+  "steps.incomplete": "Nedokončený krok",
   "date.range": "Období",
   "date.apply": "Použít datum",
   "date.applyRange": "Použít období",
@@ -48,6 +67,8 @@ export const cs = {
   "records.discardDescription": "Formulář ještě není uložený.",
   "records.discardAction": "Zahodit změny",
   "records.saveError": "Změnu se nepodařilo uložit",
+  "records.additionalOptions": "Doplňující možnosti",
+  "records.additionalConfigured": "Doplňující možnosti: vlastní nastavení",
   "records.saving": "Ukládám…",
   "records.form": "Formulář",
   "records.validation": "Zkontrolujte zadané hodnoty: {{fields}}.",
@@ -69,6 +90,7 @@ export const cs = {
   "unsaved.leave": "Zahodit změny a odejít",
   "common.retry": "Zkusit znovu",
   "common.error": "Nastala chyba",
+  "common.errorDescription": "Tuto část se nepodařilo zobrazit. Zkuste ji načíst znovu.",
   "common.unknownError": "Neznámá chyba",
   "common.save": "Uložit",
   "common.saveChanges": "Uložit změny",
@@ -174,6 +196,24 @@ export const cs = {
 export type MessageShape<T> = { [K in keyof T]: string };
 
 export const en = {
+  ...localizedEn,
+  "records.metadata.id": "Identifier",
+  "records.metadata.createdAt": "Created at",
+  "records.metadata.updatedAt": "Updated at",
+  "records.metadata.createdBy": "Created by",
+  "records.metadata.updatedBy": "Updated by",
+
+  "records.navigation": "Module sections",
+  "records.noAccess": "You do not have access to this agenda",
+  "records.noAccessHint": "Your school administrator can assign the required role.",
+
+  "steps.label": "Setup progress",
+  "steps.position": "Step {{current}} of {{total}}",
+  "steps.finished": "Completed",
+  "steps.overview": "Steps overview",
+  "steps.complete": "Completed step",
+  "steps.current": "Current step",
+  "steps.incomplete": "Incomplete step",
   "date.range": "Period",
   "date.apply": "Apply date",
   "date.applyRange": "Apply period",
@@ -220,6 +260,8 @@ export const en = {
   "records.discardDescription": "This form has not been saved.",
   "records.discardAction": "Discard changes",
   "records.saveError": "The change could not be saved",
+  "records.additionalOptions": "Additional options",
+  "records.additionalConfigured": "Additional options: customized",
   "records.saving": "Saving…",
   "records.form": "Form",
   "records.validation": "Check these values: {{fields}}.",
@@ -241,6 +283,7 @@ export const en = {
   "unsaved.leave": "Discard changes and leave",
   "common.retry": "Try again",
   "common.error": "Something went wrong",
+  "common.errorDescription": "This section could not be displayed. Try loading it again.",
   "common.unknownError": "Unknown error",
   "common.save": "Save",
   "common.saveChanges": "Save changes",

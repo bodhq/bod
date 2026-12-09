@@ -64,7 +64,7 @@ export function DatePickerField({
           tabIndex={0}
           className="ui-control ui-select-control ui-date-range-control"
           disabled={disabled}
-          aria-label={`${title}: ${summary}`}
+          aria-label={t("copy.labelValue", { label: title, value: summary })}
           aria-invalid={Boolean(error)}
           aria-describedby={fieldDescription(id, description, error)}
         >

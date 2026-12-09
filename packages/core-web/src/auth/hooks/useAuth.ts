@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { isUnauthenticated } from "../../api/api-errors";
 import { useTranslation } from "../../i18n/runtime";
-import { useRouter } from "../../routing/index";
+import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { login as apiLogin, logout as apiLogout } from "../api";
 import { replaceAuthUser } from "../session";

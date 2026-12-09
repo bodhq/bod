@@ -238,6 +238,8 @@ def placement_issues(
     version_id: UUID,
     replacements: list[AssignmentWeekPlacement],
     affected_ids: set[UUID],
+    *,
+    version_findings: list[TimetableIssue] | None = None,
 ) -> list[TimetableIssue]:
     version = snapshot.one("timetable_versions", id=version_id)
     assignment_ids = {p.teaching_assignment_id for p in replacements}
@@ -247,13 +249,22 @@ def placement_issues(
     divisions = {
         groups[assignments[i]["group_id"]]["division_id"] for i in assignment_ids
     } - {None}
-    issues = version_issues(validation_service(current, snapshot), version)
+    issues = (
+        version_issues(validation_service(current, snapshot), version)
+        if version_findings is None
+        else list(version_findings)
+    )
+    plans = {p["id"]: p for p in snapshot.rows("teaching_plans")}
+    year_id = plans[version["teaching_plan_id"]]["school_year_id"]
+    # varianty stejneho roku nejsou soubezna vyuka; jejich prekryv hlida publikace
     others = [
         v
         for v in snapshot.rows("timetable_versions")
-        if v["status"] != "draft" and v["id"] != version_id
+        if v["status"] != "draft"
+        and v["id"] != version_id
+        and plans[v["teaching_plan_id"]]["school_year_id"] != year_id
     ]
-    if not any(i.code == "entry_integrity" for i in issues):
+    if others and not any(i.code == "entry_integrity" for i in issues):
         own_ids = {
             e["id"]
             for e in snapshot.rows("timetable_entries", timetable_version_id=version_id)

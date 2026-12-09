@@ -13,7 +13,7 @@ import {
 import { useAuthStore } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { messageError, useTranslation } from "../../i18n/runtime";
-import { useRouter } from "../../routing/index";
+import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 

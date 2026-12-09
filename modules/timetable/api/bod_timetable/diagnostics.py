@@ -24,6 +24,7 @@ def version_issues(
     version: dict[str, Any],
     *,
     include_preferences: bool = True,
+    include_warnings: bool = True,
 ) -> list[TimetableIssue]:
     repo = current.repo
     version_id = version["id"]
@@ -150,7 +151,7 @@ def version_issues(
         else []
     )
     lessons = [r for r in all_lessons if r["change_type"] != "cancelled"]
-    issues.extend(lesson_issues(repo, lessons, include_warnings=True))
+    issues.extend(lesson_issues(repo, lessons, include_warnings=include_warnings))
     issues.extend(block_occurrence_issues(repo, all_lessons))
     if valid_entries:
         issues.extend(consecutive_occurrence_issues(repo, lessons))

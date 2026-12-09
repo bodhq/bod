@@ -1,4 +1,4 @@
-import { buildBellDay, clockMinutes } from "@modules/timetable/bell-schedule";
+import { buildBellDay, clockMinutes } from "@modules/timetable/grid/bell-schedule";
 import { expect, it } from "vitest";
 
 it("previews the whole school day with the long break after the selected lesson", () => {

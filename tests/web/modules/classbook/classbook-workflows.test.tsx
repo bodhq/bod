@@ -6,20 +6,20 @@ import { apiClient } from "@core/api/client";
 import { useAuthStore } from "@core/auth/store";
 import { patchRow } from "@core/records/api";
 import { RecordCatalogProvider } from "@core/records/catalog";
-import {
-  getMyAttendance,
-  getMyExcuses,
-  getMyLessons,
-  recordScheduledLesson,
-  updateLesson,
-} from "@modules/classbook/api";
-import { ExcuseInbox } from "@modules/classbook/components/ExcuseInbox";
-import { LessonPage } from "@modules/classbook/components/LessonPage";
-import { OwnAttendance } from "@modules/classbook/components/OwnAttendance";
+import { OwnAttendance } from "@modules/classbook/attendance/components/OwnAttendance";
+import { ExcuseInbox } from "@modules/classbook/excuses/components/ExcuseInbox";
+import { LessonPage } from "@modules/classbook/journal/LessonPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { getMyAttendance } from "../../../../modules/classbook/web/src/attendance/api";
+import { getMyExcuses } from "../../../../modules/classbook/web/src/excuses/api";
+import {
+  getMyLessons,
+  recordScheduledLesson,
+  updateLesson,
+} from "../../../../modules/classbook/web/src/journal/api";
 import { getResource, resources, workflows } from "../../fixtures/catalog";
 import { chooseOption, render } from "../../render";
 

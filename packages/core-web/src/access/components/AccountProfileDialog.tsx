@@ -5,11 +5,14 @@ import type { useAccessManagement } from "../hooks/useAccessManagement";
 import {
   deleteAvatarApiV1UsersUserIdAvatarDelete,
   uploadAvatarApiV1UsersUserIdAvatarPut,
+  userApiV1AdminUsersUserIdGet,
 } from "@bod/api-client/sdk.gen";
 import { zUserPatch } from "@bod/api-client/zod.gen";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 
+import { AvatarCropDialog } from "../../account/components/AvatarCropDialog";
 import { apiClient } from "../../api/client";
 import { apiData, apiVoid } from "../../api/result";
 import { refreshAuthUser } from "../../auth/session";
@@ -17,6 +20,7 @@ import { useAuthStore, useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { RecordDialog } from "../../records/components/RecordDialog";
 import { Button } from "../../ui/actions/Button";
+import { Avatar } from "../../ui/feedback/Avatar";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { Input } from "../../ui/forms/Input";
 import { DetailSection } from "../../ui/layout/Detail";
@@ -71,7 +75,9 @@ export function AccountProfileDialog({
   const client = useQueryClient();
   const user = useAuthUser();
   const canPhoto = account.id !== user?.id || !!user?.permissions?.includes("profile.self.update");
-  const [avatar, setAvatar] = useState(account.avatar_url);
+  const [cropping, setCropping] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  const [avatar, setAvatar] = useState<Pick<UserRead, "avatar_url" | "avatar_kind">>(account);
   const photo = useMutation({
     onMutate: () => useAuthStore.getState().sessionVersion,
     mutationFn: async (file: File | null) => {
@@ -82,7 +88,12 @@ export function AccountProfileDialog({
             path: { user_id: account.id },
           }),
         );
-        return null;
+        return apiData(
+          await userApiV1AdminUsersUserIdGet({
+            client: apiClient,
+            path: { user_id: account.id },
+          }),
+        );
       }
       if (file.size > 5 * 1024 * 1024) throw new Error(t("profile.photoSizeError"));
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
@@ -94,11 +105,11 @@ export function AccountProfileDialog({
           body: file,
           headers: { "Content-Type": file.type },
         }),
-      ).avatar_url;
+      );
     },
-    onSuccess: async (url, _file, version) => {
+    onSuccess: async (data, _file, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
-      setAvatar(url);
+      setAvatar(data);
       await client.invalidateQueries({ queryKey: ["access", "users"] });
       if (useAuthStore.getState().user?.id === account.id) await refreshAuthUser(client);
     },
@@ -121,15 +132,11 @@ export function AccountProfileDialog({
     >
       {canPhoto && (
         <DetailSection title={t("profile.photo")}>
-          {avatar && (
-            <img
-              src={avatar}
-              alt={t("access.accountPhoto", { name: account.display_name || account.username })}
-              width={64}
-              height={64}
-              className="rounded-(--radius) object-cover"
-            />
-          )}
+          <Avatar
+            src={avatar.avatar_url}
+            name={account.display_name || account.username}
+            className="size-16"
+          />
           <Input
             type="file"
             label={t("access.uploadPhoto")}
@@ -139,10 +146,15 @@ export function AccountProfileDialog({
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) photo.mutate(file);
+              if (!file) return;
+              setPhotoError("");
+              if (file.size > 5 * 1024 * 1024) setPhotoError(t("profile.photoSizeError"));
+              else if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
+                setPhotoError(t("profile.photoTypeError"));
+              else setCropping(file);
             }}
           />
-          {avatar && (
+          {avatar.avatar_kind === "uploaded" && (
             <Button
               variant="secondary"
               disabled={photo.isPending || model.updateAccount.isPending}
@@ -153,7 +165,17 @@ export function AccountProfileDialog({
           )}
           {photo.isPending && <p role="status">{t("access.savingPhoto")}</p>}
           {photo.isSuccess && <p role="status">{t("access.photoSaved")}</p>}
+          {photoError && <ErrorState message={photoError} />}
           {photo.isError && <ErrorState error={photo.error} />}
+          {cropping &&
+            createPortal(
+              <AvatarCropDialog
+                file={cropping}
+                onSave={(file) => photo.mutateAsync(file)}
+                onClose={() => setCropping(null)}
+              />,
+              document.body,
+            )}
         </DetailSection>
       )}
     </RecordDialog>

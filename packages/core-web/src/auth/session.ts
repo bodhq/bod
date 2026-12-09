@@ -3,6 +3,7 @@ import type { ApiRequestOptions } from "../api/client";
 import type { User } from "./api";
 
 import { isUnauthenticated } from "../api/api-errors";
+import { i18n as moduleI18n } from "../i18n/runtime";
 import { getMe, getSessions, revokeSession } from "./api";
 import { hasSameAuthContext, useAuthStore } from "./store";
 
@@ -55,7 +56,7 @@ export async function revokeSessionsInOrder(
   if (!ids.length) return { currentRevoked: false };
   const assertCurrent = () => {
     if (useAuthStore.getState().sessionVersion !== expectedVersion) {
-      throw new DOMException("Přihlášení se změnilo.", "AbortError");
+      throw new DOMException(moduleI18n.t("core:copy.theSignedInSessionChanged"), "AbortError");
     }
   };
   assertCurrent();
@@ -63,7 +64,7 @@ export async function revokeSessionsInOrder(
   const sessions = await getSessions();
   assertCurrent();
   const current = sessions.find((session) => session.is_current);
-  if (!current) throw new Error("Aktuální zařízení nelze rozpoznat. Obnovte seznam zařízení.");
+  if (!current) throw new Error(moduleI18n.t("core:copy.couldNotIdentifyTheCurrentDeviceRefresh"));
   const results = await Promise.allSettled(
     ids.filter((id) => id !== current.id).map((id) => revokeSession(id)),
   );

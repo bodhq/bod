@@ -9,7 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import Date, DateTime, Time, Uuid
 from sqlalchemy.types import TypeDecorator, TypeEngine
 
-from .analysis import analyze
+from .analysis.service import analyze
 from .models import TimetableSnapshots
 from .planning import command
 from .planning_schemas import PlanningCommand

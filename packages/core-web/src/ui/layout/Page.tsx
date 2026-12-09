@@ -6,7 +6,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -48,6 +50,24 @@ export function ModuleLayout({
   showTitle?: boolean;
 }) {
   useDocumentTitle(title);
+  const topbar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const header = topbar.current;
+    const main = header?.closest<HTMLElement>(".app-main");
+    if (!header || !main) return;
+    const measure = () =>
+      main.style.setProperty(
+        "--module-topbar-height",
+        `${header.getBoundingClientRect().height}px`,
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      main.style.removeProperty("--module-topbar-height");
+    };
+  }, []);
   const [registeredNavigation, setRegisteredNavigation] = useState<Record<string, ReactNode>>({});
   const registerNavigation = useCallback((id: string, value: ReactNode | null) => {
     setRegisteredNavigation((current) => {
@@ -73,6 +93,7 @@ export function ModuleLayout({
   return (
     <div className="module-layout">
       <header
+        ref={topbar}
         className="module-topbar"
         data-has-navigation={navigations.length > 0}
         data-has-actions={false}

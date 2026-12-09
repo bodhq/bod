@@ -1,3 +1,0 @@
-@import "tailwindcss/utilities" layer(utilities) source(none);
-@reference "../../../packages/core-web/src/styles.css";
-@source "./";

@@ -1,4 +1,4 @@
-import type { TranslationCatalogs } from "../index";
+import type { TranslationCatalogs } from "..";
 import type { MessageShape } from "./messages";
 
 import { createInstance } from "i18next";

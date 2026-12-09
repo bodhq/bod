@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { federation } from "@module-federation/vite";
 import tailwind from "@tailwindcss/postcss";
@@ -21,6 +21,7 @@ export default defineConfig((): import("vite").UserConfig => {
   if (id && !/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("Invalid module identifier");
   const root = id ? resolve(workspace, "modules", id, "web") : import.meta.dirname;
   const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+  const source = id ? dirname(resolve(root, pkg.exports["."])) : resolve(root, "src");
   const moduleNames = readdirSync(resolve(workspace, "modules"), { withFileTypes: true })
     .filter((item) => item.isDirectory())
     .map((item) => item.name);
@@ -49,7 +50,7 @@ export default defineConfig((): import("vite").UserConfig => {
   )) {
     shared[`@bod/${name}`] = {
       singleton: true,
-      import: name === id ? resolve(root, "public.ts") : false,
+      import: name === id ? resolve(source, "public.ts") : false,
       requiredVersion: false,
       ...(name === id ? { version: pkg.version } : {}),
     };
@@ -121,9 +122,9 @@ export default defineConfig((): import("vite").UserConfig => {
         dts: false,
         exposes: id
           ? {
-              "./plugin": resolve(root, "entry.tsx"),
-              "./definition": resolve(root, "module.ts"),
-              "./public": resolve(root, "public.ts"),
+              "./plugin": resolve(source, "entry.tsx"),
+              "./definition": resolve(source, "module.ts"),
+              "./public": resolve(source, "public.ts"),
             }
           : {},
         shared,
@@ -135,7 +136,7 @@ export default defineConfig((): import("vite").UserConfig => {
       target: "es2022",
       outDir: resolve(root, "dist"),
       emptyOutDir: true,
-      ...(id ? { rollupOptions: { input: resolve(root, "entry.tsx") } } : {}),
+      ...(id ? { rollupOptions: { input: resolve(source, "entry.tsx") } } : {}),
     },
     server: {
       proxy: {
