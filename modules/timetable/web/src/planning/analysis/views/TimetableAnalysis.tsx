@@ -25,7 +25,7 @@ import {
   ViewSwitcher,
 } from "@bod/core";
 import { ChartNoAxesCombined, ClipboardCheck } from "lucide-react";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 
 import { weekdays } from "../../../grid/names";
 import { PlanningIssues } from "../components/PlanningIssues";
@@ -40,12 +40,14 @@ type AnalysisLabel = {
 
 export function TimetableAnalysis({
   versionId,
+  context,
   onClose,
   onLocate,
   onPrepare,
   embedded = false,
 }: {
   versionId: string;
+  context?: ComponentProps<typeof PlanningIssues>["context"];
   onClose: () => void;
   embedded?: boolean;
   onLocate: (id: string, week: string) => void;
@@ -157,7 +159,11 @@ export function TimetableAnalysis({
                     <DisclosureSummary>
                       {t("commands.findingCount", { count: m.analysis.data.total_issues })}
                     </DisclosureSummary>
-                    <PlanningIssues issues={m.analysis.data.issues} onLocate={onLocate} />
+                    <PlanningIssues
+                      issues={m.analysis.data.issues}
+                      context={context}
+                      onLocate={onLocate}
+                    />
                     <Pagination
                       offset={m.issueOffset}
                       count={m.analysis.data.issues.length}

@@ -5,26 +5,32 @@ import {
   monday,
   ResourceLoading,
   today,
-  usePermissions,
   useQueryValue,
-  useSearchParams,
   useTranslation,
+  ViewSwitcher,
 } from "@bod/core";
 
 import { TimetableGrid } from "../../grid/TimetableGrid";
 import { TimetableLesson } from "../../grid/TimetableLesson";
-import { timetableMode } from "../navigation";
 import { resources } from "../resources";
+import { useTimetableNavigation } from "../useTimetableNavigation";
 
 export function TimetableLoadingView() {
   const { t, i18n } = useTranslation("timetable");
   const [selected] = useQueryValue("den");
-  const [view] = useQueryValue("view");
   const [step] = useQueryValue("step");
-  const can = usePermissions();
+  const navigation = useTimetableNavigation();
+  const { selected: mode, manage } = navigation;
+  const tabs = manage ? (
+    <ViewSwitcher
+      label={t("navigation.title")}
+      items={navigation.items}
+      value={mode}
+      onChange={navigation.select}
+    />
+  ) : undefined;
   const day = isSchoolDate(selected) ? selected : today();
   const start = monday(day);
-  const mode = timetableMode(view, can, useSearchParams());
   if (mode !== "schedule") {
     const resource = resources.find(
       (item) =>
@@ -36,13 +42,17 @@ export function TimetableLoadingView() {
             : "teaching_plans"),
     );
     return (
-      <ModuleLayout title={t("navigation.title")}>
+      <ModuleLayout
+        title={t("navigation.title")}
+        navigation={tabs}
+        className={mode === "manage" ? "timetable-planning-page" : undefined}
+      >
         {resource && <ResourceLoading resource={resource} />}
       </ModuleLayout>
     );
   }
   return (
-    <ModuleLayout title={t("navigation.title")}>
+    <ModuleLayout title={t("navigation.title")} navigation={tabs}>
       <TimetableGrid
         label={t("schedule.label")}
         pending

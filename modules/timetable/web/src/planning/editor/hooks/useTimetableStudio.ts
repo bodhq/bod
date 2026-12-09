@@ -86,6 +86,10 @@ export function useTimetableStudio({
   } | null>(null);
   const [recommendations, setRecommendations] = useState(false);
   const [moving, setMoving] = useState<Row | null>(null);
+  const clearSelection = () => {
+    setMoving(null);
+    setAssignmentId("");
+  };
   const [workflowId, setWorkflowId] = useState("");
   const [showChecks, setShowChecks] = useState(false);
   const writable = !!data.overview?.editable && can("timetable.edit");
@@ -190,6 +194,12 @@ export function useTimetableStudio({
   const remaining = progress.reduce((sum, row) => sum + Math.max(0, row.remaining ?? 0), 0);
   const excess = progress.reduce((sum, row) => sum + Math.max(0, -(row.remaining ?? 0)), 0);
   const unset = progress.filter((row) => row.required === null).length;
+  const backlogComplete =
+    remainingOnly &&
+    !search.trim() &&
+    visibleAssignments.length > 0 &&
+    remaining === 0 &&
+    unset === 0;
   const priorityRank = new Map(
     (priorities.data ?? []).map((item) => [item.teaching_assignment_id, item.rank]),
   );
@@ -332,6 +342,7 @@ export function useTimetableStudio({
     teacherId,
     setTeacherId,
     setAssignmentId,
+    clearSelection,
     search,
     setSearch,
     remainingOnly,
@@ -381,6 +392,7 @@ export function useTimetableStudio({
     canDiagnose,
     priorities,
     backlog,
+    backlogComplete,
     candidate,
     place,
     publish,

@@ -148,7 +148,6 @@ export function ResourceWorkspace({
     return <EmptyState title={t("records.noAccess")} description={t("records.noAccessHint")} />;
   return (
     <div className="ui-stack min-w-0">
-      {typeof beforeResource === "function" ? beforeResource(resource) : beforeResource}
       {navigationPlacement === "content" ? (
         <SubNavigation
           label={t("records.navigation")}
@@ -175,6 +174,7 @@ export function ResourceWorkspace({
           />
         )
       )}
+      {typeof beforeResource === "function" ? beforeResource(resource) : beforeResource}
       <div key={resource.id}>
         {renderResource?.(resource) ?? <ResourceManager resource={resource} />}
       </div>

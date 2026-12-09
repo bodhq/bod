@@ -7,7 +7,7 @@ from pydantic import Field
 
 from ..checks import TimetableIssue
 
-CALCULATION_VERSION = "timetable-analysis-3"
+CALCULATION_VERSION = "timetable-analysis-4"
 
 
 class MetricSource(DomainRead):

@@ -5,6 +5,7 @@ import {
   AsyncList,
   BadgeGroup,
   ButtonLink,
+  ContentColumns,
   DataRow,
   DateText,
   Panel,
@@ -44,7 +45,7 @@ function SchoolTaskPanels({
 }) {
   const { t } = useTranslation("overview");
   return (
-    <div className="dashboard-columns">
+    <ContentColumns>
       {lessonsEnabled && (
         <Panel className="ui-stack">
           <PanelHeader title={t("tasks.lessons")} description={t("tasks.lessonsDescription")} />
@@ -139,7 +140,7 @@ function SchoolTaskPanels({
           <ButtonLink href="/app/timetable?view=manage">{t("tasks.manage")}</ButtonLink>
         </Panel>
       )}
-    </div>
+    </ContentColumns>
   );
 }
 

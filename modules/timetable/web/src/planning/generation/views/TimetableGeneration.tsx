@@ -1,13 +1,10 @@
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
-  Badge,
   Button,
-  ChoiceGroup,
   DateBadge,
   DetailHeader,
   DetailList,
-  DetailSection,
   Dialog,
   DisclosureSummary,
   ErrorState,
@@ -15,17 +12,15 @@ import {
   Pagination,
   Panel,
   PanelHeader,
-  RecordRow,
   Select,
   useTranslation,
   ValueText,
 } from "@bod/core";
 import { useEffect, useState } from "react";
 
-import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { PlanningRules } from "../../analysis/components/PlanningRules";
-import { analysisCs } from "../../analysis/messages";
-import { PlacementTerms } from "../../editor/components/PlacementTerms";
+import { GenerationPreview } from "../components/GenerationPreview";
+import { GenerationSetup } from "../components/GenerationSetup";
 import { generationFailureMessage } from "../status";
 import { useGeneration } from "../useGeneration";
 
@@ -33,6 +28,7 @@ export function TimetableGeneration({
   model,
   onClose,
   onPrepare,
+  onReview,
   onCopy,
   embedded = false,
 }: {
@@ -41,17 +37,16 @@ export function TimetableGeneration({
   embedded?: boolean;
   onPrepare?: (step: string, assignmentId?: string) => void;
   onCopy?: () => void;
+  onReview?: () => void;
 }) {
   const { t, i18n } = useTranslation("timetable"),
     m = useGeneration(model);
   const [editing, setEditing] = useState(!m.runId);
   const run = m.result.data?.run,
     result = m.result.data?.result;
-  const lockedInputs = model.data.overview?.plan_editable === false;
   const active = !!run && ["queued", "running"].includes(run.status);
   const pending = m.start.isPending || m.control.isPending;
   const applied = !!run?.accepted_at;
-  const limits = m.capabilities.data;
   useEffect(() => {
     if (m.start.isSuccess) setEditing(false);
   }, [m.start.isSuccess]);
@@ -64,225 +59,15 @@ export function TimetableGeneration({
     <div className="ui-stack">
       {!editing && !embedded && <ValueText>{String(model.version.name ?? "")}</ValueText>}
       {editing ? (
-        <fieldset disabled={pending || !model.writable} className="ui-stack">
-          {m.capabilities.isPending && (
-            <LoadingState layout="inline">{t("generator.loadingLimits")}</LoadingState>
-          )}
-          {m.capabilities.isError && (
-            <ErrorState error={m.capabilities.error} onRetry={m.capabilities.refetch} />
-          )}
-          {m.activeRun && (
-            <DetailSection
-              title={t("generator.activeTitle")}
-              actions={
-                <Button
-                  onClick={() => {
-                    if (!m.activeRun) return;
-                    m.setRunId(m.activeRun.id);
-                    setEditing(false);
-                  }}
-                >
-                  {t("generator.openActive")}
-                </Button>
-              }
-            >
-              <p>{t("generator.alreadyActive")}</p>
-            </DetailSection>
-          )}
-          {m.latestRuns.isError && (
-            <ErrorState error={m.latestRuns.error} onRetry={m.latestRuns.refetch} />
-          )}
-          {m.readiness.isPending && (
-            <LoadingState layout="inline">{t("generator.checkingInputs")}</LoadingState>
-          )}
-          {m.readiness.isError && (
-            <ErrorState error={m.readiness.error} onRetry={m.readiness.refetch} />
-          )}
-          {!!m.shortages.length && (
-            <div className="ui-stack">
-              <p>{t("generator.readinessBlocked")}</p>
-              <ul className="ui-plain-list">
-                {m.shortages.map((finding) => (
-                  <RecordRow
-                    key={JSON.stringify(finding)}
-                    title={
-                      `analysis.${finding.code}` in analysisCs
-                        ? t(`analysis.${finding.code}` as "analysis.otherFinding")
-                        : t("analysis.otherFinding")
-                    }
-                  >
-                    <ul className="ui-stack">
-                      {model.assignments
-                        .filter(
-                          (assignment) =>
-                            finding.teaching_assignment_ids?.includes(String(assignment.id)) ||
-                            (finding.resource_type === "assignment" &&
-                              finding.resource_id === assignment.id),
-                        )
-                        .map((assignment) => (
-                          <li key={String(assignment.id)}>{model.label(assignment)}</li>
-                        ))}
-                    </ul>
-                  </RecordRow>
-                ))}
-              </ul>
-              {onPrepare && (
-                <Button variant="secondary" onClick={() => onPrepare("prepare")}>
-                  {t("generator.checkInputs")}
-                </Button>
-              )}
-            </div>
-          )}
-          <DetailSection title={t("generator.mode")}>
-            <ChoiceGroup
-              layout="grid"
-              className="planner-generation-modes"
-              label={t("generator.mode")}
-              value={m.mode}
-              onChange={(value) => m.setMode(value as typeof m.mode)}
-              options={(limits?.modes ?? []).map((value) => ({
-                value,
-                label: t(`generator.${value}`),
-                content: (
-                  <span className="planner-generation-mode">
-                    <strong>{t(`generator.${value}`)}</strong>
-                    <span>{t(`generator.${value}Hint`)}</span>
-                  </span>
-                ),
-              }))}
-            />
-          </DetailSection>
-          <div className="planner-generation-settings">
-            <DetailSection title={t("generator.scope")}>
-              <DetailList
-                items={[
-                  { key: "selection", label: t("generator.assignments"), value: m.selectedCount },
-                ]}
-              />
-              <ChoiceGroup
-                label={t("generator.scope")}
-                value={m.scope}
-                onChange={m.setScope}
-                options={[
-                  { value: "all", label: t("generator.all") },
-                  ...(m.inputs.filtered
-                    ? [
-                        {
-                          value: "view",
-                          label:
-                            m.inputs.group && !m.inputs.teacher
-                              ? t("workspace.groupGeneration", {
-                                  name: model.name(
-                                    m.inputs.group,
-                                    "teaching_groups",
-                                    t("studio.group"),
-                                  ),
-                                })
-                              : t("workspace.viewGeneration"),
-                        },
-                      ]
-                    : []),
-                  ...(m.inputs.assignment
-                    ? [{ value: "selected", label: t("generator.selected") }]
-                    : []),
-                ]}
-              />
-              {m.scope !== "all" && <p>{t("generator.filteredHint")}</p>}
-            </DetailSection>
-            <DetailSection
-              title={t("generator.rulesTitle")}
-              actions={
-                onPrepare && (
-                  <Button
-                    variant="secondary"
-                    disabled={active}
-                    onClick={() => onPrepare("preferences")}
-                  >
-                    {t("generator.editRules")}
-                  </Button>
-                )
-              }
-            >
-              <p>{t("generator.rulesHint")}</p>
-              <p>{t("generator.searchHint")}</p>
-            </DetailSection>
-          </div>
-          {limits?.max_selected_assignments != null &&
-            m.selectedCount > limits.max_selected_assignments && (
-              <p role="status">
-                {t("generator.selectionLimit", {
-                  count: m.selectedCount,
-                  max: limits.max_selected_assignments,
-                })}
-              </p>
-            )}
-          {!!m.inputProblems.length && (
-            <div className="ui-stack">
-              <p>{t("generator.inputsTitle")}</p>
-              <p>{t("generator.inputsHint")}</p>
-              {lockedInputs &&
-                m.inputProblems.some((problem) => ["cycle", "teaching"].includes(problem.step)) && (
-                  <p>{t("generator.lockedInputs")}</p>
-                )}
-              <ul className="ui-plain-list">
-                {m.inputProblems.map((problem) => (
-                  <RecordRow
-                    key={`${problem.kind}:${problem.assignmentId ?? ""}`}
-                    title={
-                      problem.assignmentId
-                        ? model.label(
-                            model.assignments.find((row) => row.id === problem.assignmentId) ?? {},
-                          )
-                        : t(`generator.input.${problem.kind}`)
-                    }
-                    metadata={
-                      <>
-                        <Badge kind="status" tone="warning">
-                          {t(`generator.input.${problem.kind}`)}
-                        </Badge>
-                        {problem.weekIds?.map((id) => (
-                          <Badge key={id} kind="week">
-                            {model.weeks.find((row) => row.id === id)?.code}
-                          </Badge>
-                        ))}
-                      </>
-                    }
-                    actions={
-                      onPrepare && (
-                        <Button
-                          variant="secondary"
-                          onClick={() =>
-                            lockedInputs && ["cycle", "teaching"].includes(problem.step) && onCopy
-                              ? onCopy()
-                              : onPrepare(problem.step, problem.assignmentId)
-                          }
-                        >
-                          {t(
-                            lockedInputs && ["cycle", "teaching"].includes(problem.step) && onCopy
-                              ? "copy.createAnEditableCopy"
-                              : problem.kind === "excess"
-                                ? "studio.manual"
-                                : "generator.fixInputs",
-                          )}
-                        </Button>
-                      )
-                    }
-                  />
-                ))}
-              </ul>
-              {!onPrepare && <p>{t("generator.inputsUnavailable")}</p>}
-            </div>
-          )}
-          <div className="page-actions">
-            <Button
-              disabled={!m.valid || active || !!m.inputProblems.length}
-              isLoading={m.start.isPending}
-              onClick={() => m.start.mutate()}
-            >
-              {t("generator.start")}
-            </Button>
-          </div>
-        </fieldset>
+        <GenerationSetup
+          model={model}
+          m={m}
+          pending={pending}
+          active={active}
+          onPrepare={onPrepare}
+          onCopy={onCopy}
+          onOpenRun={() => setEditing(false)}
+        />
       ) : m.result.isPending ? (
         <LoadingState>{t("review.loading")}</LoadingState>
       ) : m.result.isError ? (
@@ -315,6 +100,7 @@ export function TimetableGeneration({
                       {t("generator.full")}
                     </Button>
                   )}
+                  {onReview && <Button onClick={onReview}>{t("generator.continueReview")}</Button>}
                   <Button variant="secondary" onClick={onClose}>
                     {t("generator.finished")}
                   </Button>
@@ -395,36 +181,70 @@ export function TimetableGeneration({
                 )}
                 {result && (
                   <>
-                    {result.placed_periods != null && result.required_periods != null && (
-                      <p role="status">
-                        {t("generator.placementProgress", {
-                          placed: result.placed_periods,
-                          required: result.required_periods,
-                        })}
-                      </p>
-                    )}
+                    <DetailList
+                      items={[
+                        ...(result.placed_periods != null && result.required_periods != null
+                          ? [
+                              {
+                                key: "placed",
+                                label: t("generator.placedLabel"),
+                                value: t("generator.placedValue", {
+                                  placed: result.placed_periods,
+                                  required: result.required_periods,
+                                }),
+                              },
+                            ]
+                          : []),
+                        {
+                          key: "score",
+                          label: t("generator.preferenceScore"),
+                          value: new Intl.NumberFormat(i18n.resolvedLanguage).format(
+                            result.soft_penalty,
+                          ),
+                        },
+                        {
+                          key: "checked",
+                          label: t("generator.verificationLabel"),
+                          value: t(
+                            result.verification_complete
+                              ? "generator.verifiedResult"
+                              : "generator.limitedVerification",
+                          ),
+                        },
+                      ]}
+                    />
                     {!active && (
                       <p>
                         {t(result.complete ? "generator.readyHint" : "generator.partialResult")}
                       </p>
                     )}
-                    {!result.verification_complete && (
-                      <>
-                        <Badge kind="status" tone="warning">
-                          {t("generator.limitedVerification")}
-                        </Badge>
-                        <p>{t("generator.reviewWarnings")}</p>
-                      </>
+                    {!result.verification_complete && <p>{t("generator.reviewWarnings")}</p>}
+
+                    {result.can_accept && model.writable && (
+                      <div className="page-actions">
+                        <Button
+                          disabled={
+                            pending ||
+                            m.result.isFetching ||
+                            !result.can_accept ||
+                            !m.reviewedResult ||
+                            m.reviewedResult !== m.result.data?.result_revision
+                          }
+                          onClick={() => m.act("accept")}
+                        >
+                          {t("generator.accept")}
+                        </Button>
+                      </div>
                     )}
-                    {result.confirmation_required && <p>{t("generator.confirmWarnings")}</p>}
-                    <PlanningIssues
-                      issues={m.issues}
-                      context={{
-                        assignments: model.assignments,
-                        subject: model.subject,
-                        group: model.group,
-                        name: model.name,
-                      }}
+                    {m.reviewedResult && m.reviewedResult !== m.result.data?.result_revision && (
+                      <p role="status">{t("generator.resultChanged")}</p>
+                    )}
+                    <GenerationPreview
+                      key={`${m.runId}:${run.attempt}`}
+                      model={model}
+                      runId={m.runId}
+                      attempt={run.attempt}
+                      onLoaded={m.setReviewedResult}
                     />
                     {!!result.blocking_reasons?.some(
                       (reason) => !["result_incomplete", "run_not_succeeded"].includes(reason),
@@ -452,50 +272,17 @@ export function TimetableGeneration({
                           ))}
                       </ul>
                     )}
-                    <details>
-                      <DisclosureSummary>{t("generator.previewLessons")}</DisclosureSummary>
-                      <ul className="ui-plain-list">
-                        {result.replacements.map((scope) => (
-                          <RecordRow
-                            key={`${scope.teaching_assignment_id}:${scope.cycle_week_id}`}
-                            title={model.label(
-                              model.assignments.find(
-                                (a) => a.id === scope.teaching_assignment_id,
-                              ) ?? {},
-                            )}
-                            metadata={
-                              <Badge kind="week">
-                                {model.weeks.find((row) => row.id === scope.cycle_week_id)?.code}
-                              </Badge>
-                            }
-                          >
-                            <PlacementTerms model={model} rows={scope.terms} />
-                          </RecordRow>
-                        ))}
-                      </ul>
-                      <Pagination
-                        offset={m.offset}
-                        pageSize={20}
-                        count={result.replacements.length}
-                        total={m.result.data?.total_replacements}
-                        onChange={m.setOffset}
-                        pending={m.result.isFetching}
-                      />
-                    </details>
-                    {result.can_accept && model.writable && (
-                      <div className="page-actions">
-                        <Button
-                          disabled={pending || m.result.isFetching || !result.can_accept}
-                          onClick={() => m.act("accept")}
-                        >
-                          {t("generator.accept")}
-                        </Button>
-                      </div>
-                    )}
                   </>
                 )}
               </>
             )}
+            {!applied &&
+              model.writable &&
+              ["failed", "interrupted", "cancelled", "timed_out"].includes(run.status) && (
+                <Button variant="secondary" disabled={pending} onClick={() => m.act("restart")}>
+                  {t("generator.restart")}
+                </Button>
+              )}
             <details>
               <DisclosureSummary>{t("generator.diagnostics")}</DisclosureSummary>
               <div className="ui-stack">
@@ -535,12 +322,6 @@ export function TimetableGeneration({
                     />
                   </>
                 )}
-                {model.writable &&
-                  ["failed", "interrupted", "cancelled", "timed_out"].includes(run.status) && (
-                    <Button variant="secondary" disabled={pending} onClick={() => m.act("restart")}>
-                      {t("generator.restart")}
-                    </Button>
-                  )}
               </div>
             </details>
           </>
@@ -556,7 +337,16 @@ export function TimetableGeneration({
           }
         />
       )}
-      {m.control.isError && <ErrorState error={m.control.error} />}
+      {m.control.isError && (
+        <ErrorState
+          error={m.control.error}
+          message={
+            "reason" in m.control.error && m.control.error.reason === "generation_result_changed"
+              ? t("generator.resultChanged")
+              : undefined
+          }
+        />
+      )}
       {!editing && !active && model.writable && !applied && (
         <div className="page-actions">
           <Button variant="secondary" disabled={pending} onClick={fresh}>
@@ -565,7 +355,8 @@ export function TimetableGeneration({
         </div>
       )}
       {m.runs.isSuccess && !!m.runs.data.length && (
-        <DetailSection title={t("generator.historyTitle")}>
+        <details>
+          <DisclosureSummary>{t("generator.historyTitle")}</DisclosureSummary>
           <Select
             searchable
             label={t("generator.runs")}
@@ -598,7 +389,7 @@ export function TimetableGeneration({
             onChange={m.setRunOffset}
             pending={m.runs.isFetching}
           />
-        </DetailSection>
+        </details>
       )}
       {m.runs.isError && <ErrorState error={m.runs.error} onRetry={m.runs.refetch} />}
     </div>

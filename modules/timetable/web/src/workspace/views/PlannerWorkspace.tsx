@@ -102,9 +102,37 @@ export function PlannerWorkspace({
       );
   };
   const phase = phases[plannerPhase(step)] ?? phases[0];
+  const isDraftArea = ["versions", "preferences", "review"].includes(step);
+  const versionControls = version ? (
+    availableVersions.length > 1 ? (
+      <Select
+        searchable
+        label={t("planner.draft")}
+        fieldWidth="standard"
+        value={String(version?.id ?? "")}
+        onValueChange={setVersionId}
+      >
+        {availableVersions.map((row) => (
+          <option key={String(row.id)} value={String(row.id)}>
+            {t("planner.namedState", {
+              name: rowLabel(row),
+              state: t(
+                row.status === "draft"
+                  ? "planner.draftStatus"
+                  : row.status === "published"
+                    ? "planner.publishedStatus"
+                    : "planner.closedStatus",
+              ),
+            })}
+          </option>
+        ))}
+      </Select>
+    ) : undefined
+  ) : undefined;
   const contextSelectors = (
     <>
       {yearSelector}
+      {isDraftArea && versionControls}
       {availablePlans.length > 1 ? (
         <Select
           searchable
@@ -141,46 +169,6 @@ export function PlannerWorkspace({
     query.set("workspace", id);
     return `${path}?${query}`;
   };
-  const isDraftArea = ["versions", "preferences", "review"].includes(step);
-  const versionControls = version ? (
-    availableVersions.length > 1 ? (
-      <Select
-        searchable
-        label={t("planner.draft")}
-        fieldWidth="standard"
-        value={String(version?.id ?? "")}
-        onValueChange={setVersionId}
-      >
-        {availableVersions.map((row) => (
-          <option key={String(row.id)} value={String(row.id)}>
-            {t("planner.namedState", {
-              name: rowLabel(row),
-              state: t(
-                row.status === "draft"
-                  ? "planner.draftStatus"
-                  : row.status === "published"
-                    ? "planner.publishedStatus"
-                    : "planner.closedStatus",
-              ),
-            })}
-          </option>
-        ))}
-      </Select>
-    ) : (
-      <BadgeGroup>
-        <ValueText>{rowLabel(version)}</ValueText>
-        <Badge kind="status">
-          {t(
-            version.status === "draft"
-              ? "planner.draftStatus"
-              : version.status === "published"
-                ? "planner.publishedStatus"
-                : "planner.closedStatus",
-          )}
-        </Badge>
-      </BadgeGroup>
-    )
-  ) : undefined;
   if (!hasSchoolYear && !plans.isPending && !plans.isError && !availablePlans.length)
     return (
       <EmptyState
@@ -333,7 +321,6 @@ export function PlannerWorkspace({
               })}
             />
           )}
-          {step === "preferences" && versionControls && <Panel>{versionControls}</Panel>}
           {isDraftArea &&
             plan &&
             !versions.isPending &&
@@ -375,7 +362,6 @@ export function PlannerWorkspace({
                     key={String(version.id)}
                     planId={activePlanId}
                     version={version}
-                    versionControls={versionControls}
                     onCreateVersion={() => setCreatingVersion(true)}
                     mode={step === "review" ? "review" : "edit"}
                     onReview={() => go("review")}
@@ -384,7 +370,9 @@ export function PlannerWorkspace({
                     onSelectVersion={(created) =>
                       setPlanId(String(created.teaching_plan_id), {
                         version: String(created.id),
-                        step: step === "review" ? "prepare" : "versions",
+                        step: "versions",
+                        workspace: "manual",
+                        generationRun: "",
                         loadAssignment: "",
                       })
                     }

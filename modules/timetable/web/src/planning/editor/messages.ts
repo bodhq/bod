@@ -1,5 +1,13 @@
 import type { MessageShape } from "@bod/core";
 export const editorCs = {
+  "studio.unlockBeforeEditing": "Hodina je zamčená. Pro úpravu nebo přesun ji nejprve odemkněte.",
+  "studio.movingTitle": "Přesun hodiny",
+  "studio.movingHint":
+    "Vyberte nové místo v rozvrhu. Původní hodina zůstane na svém místě až do potvrzení náhledu.",
+  "studio.inspectorHint":
+    "Úprava nebo přesun se nejdřív zkontroluje. Změnu uložíte až potvrzením náhledu.",
+  "studio.completeBacklog":
+    "V tomto výběru už nechybí žádná hodina. Pro přesun vyberte hodinu přímo v rozvrhu.",
   "assembly.morning": "Ráno",
   "assembly.afternoon": "Později",
   "assembly.navigation": "Práce s návrhem rozvrhu",
@@ -119,6 +127,14 @@ export const editorCs = {
     "Chybí složení skupin. Kontrola učitele, stejné skupiny a obsazených učeben zůstává dostupná. Úplný návrh ověří server před publikací.",
 } as const;
 export const editorEn = {
+  "studio.unlockBeforeEditing": "This lesson is locked. Unlock it before editing or moving it.",
+  "studio.movingTitle": "Move a lesson",
+  "studio.movingHint":
+    "Choose a new position in the timetable. The original lesson stays in place until you confirm the preview.",
+  "studio.inspectorHint":
+    "Edits and moves are checked first. Confirm the preview to save a change.",
+  "studio.completeBacklog":
+    "No lessons are missing in this selection. To move a lesson, select it directly in the timetable.",
   "assembly.morning": "Morning",
   "assembly.afternoon": "Later",
   "assembly.navigation": "Timetable draft workspace",

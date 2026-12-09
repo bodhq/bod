@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { useOverview } from "../hooks/useOverview";
 
-import { ModuleLayout, Panel, PanelHeader, useTranslation } from "@bod/core";
+import { ContentColumns, ModuleLayout, Panel, PanelHeader, useTranslation } from "@bod/core";
 
 export function OverviewLayout({
   overview,
@@ -28,10 +28,10 @@ export function OverviewLayout({
           <>
             {!overview.teacher && records}
             {overview.teacher ? (
-              <div className="dashboard-columns">
+              <ContentColumns>
                 {overview.canDecide && excuses}
                 {teacher}
-              </div>
+              </ContentColumns>
             ) : overview.canDecide ? (
               excuses
             ) : null}

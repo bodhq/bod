@@ -1,31 +1,16 @@
-import {
-  EmptyState,
-  ModuleLayout,
-  useAuthUser,
-  useConfirm,
-  usePermissions,
-  useQueryValue,
-  useSearchParams,
-  useTranslation,
-  ViewSwitcher,
-} from "@bod/core";
-import { SchoolYearScope, schoolRole } from "@bod/school";
+import { EmptyState, ModuleLayout, useConfirm, useTranslation, ViewSwitcher } from "@bod/core";
+import { SchoolYearScope } from "@bod/school";
 import { useState } from "react";
 
 import { ScheduleWorkspace } from "../../schedule/views/ScheduleWorkspace";
 import { SubstitutionWorkspace } from "../../substitution/views/SubstitutionWorkspace";
 import { workspaceApi } from "../api";
-import { availableTimetableItem, timetableMode, timetableViews } from "../navigation";
+import { useTimetableNavigation } from "../useTimetableNavigation";
 import "../visuals.css";
 import { PlannerWorkspace } from "./PlannerWorkspace";
 
 export function TimetableView() {
   const { t } = useTranslation("timetable");
-  const can = usePermissions();
-  const user = useAuthUser();
-  const ownRequests = schoolRole(user) === "teacher" && can("timetable.read");
-  const params = useSearchParams();
-  const [view, setView] = useQueryValue("view");
   const [dirty, setDirty] = useState(false);
   const confirm = useConfirm();
   const navigate = (action: () => void) => {
@@ -41,58 +26,21 @@ export function TimetableView() {
       onConfirm: action,
     });
   };
-  const read = can("timetable.read");
-  const manage = can("timetable.edit") || can("timetable.substitute") || ownRequests;
-
-  const selected = timetableMode(view, can, params, ownRequests);
-  const navigation = manage ? (
-    <ViewSwitcher
-      label={t("navigation.title")}
-      items={timetableViews
-        .filter((item) => availableTimetableItem(item, can, ownRequests))
-        .map((item) => ({
-          id: item.id,
-          title: t(
-            item.id === "changes" &&
-              ownRequests &&
-              !can("timetable.substitute") &&
-              !can("timetable.edit")
-              ? "requests.title"
-              : item.titleKey,
-          ),
-          icon: item.icon,
-        }))}
-      value={selected}
-      onChange={(value) =>
-        navigate(() =>
-          setView(
-            value,
-            Object.fromEntries(
-              [
-                "step",
-                "tab",
-                "evidence",
-                "record",
-                "plan",
-                "version",
-                "cycleWeek",
-                "group",
-                "teacher",
-                "room",
-                "placement",
-                "loadAssignment",
-                "lessonSearch",
-              ].map((key) => [key, ""]),
-            ),
-          ),
-        )
-      }
-    />
-  ) : undefined;
+  const navigation = useTimetableNavigation(navigate);
+  const { can, read, manage, selected } = navigation;
   return (
     <ModuleLayout
       title={t("navigation.title")}
-      navigation={navigation}
+      navigation={
+        manage ? (
+          <ViewSwitcher
+            label={t("navigation.title")}
+            items={navigation.items}
+            value={selected}
+            onChange={navigation.select}
+          />
+        ) : undefined
+      }
       className={selected === "manage" ? "timetable-planning-page" : undefined}
     >
       {!read && !manage ? (

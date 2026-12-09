@@ -27,7 +27,7 @@ export const teachingLoadsCs = {
   "loads.type": "Typ",
   "loads.rules": "Pravidla umístění výuky",
   "loads.block": "Navazující hodiny: {{count}}",
-  "loads.start": "Nejdřívější hodina: {{position}}",
+  "loads.start": "Preferovaně od hodiny {{position}}",
   "loads.week": "Týden {{code}}",
   "loads.hours": "Počet hodin",
   "loads.hoursLabel": "Počet hodin: {{assignment}}, týden {{week}}",
@@ -46,7 +46,7 @@ export const teachingLoadsCs = {
   "loads.editorHint":
     "Typ učebny platí pro všechny hodiny úvazku. Bez zvoleného typu můžete použít libovolnou učebnu.",
   "loads.consecutive": "Počet navazujících hodin",
-  "loads.preferredStart": "Nejdřívější začátek",
+  "loads.preferredStart": "Preferovaný nejdřívější začátek",
 } as const;
 export const teachingLoadsEn = {
   "loads.focused": "Selected assignment to fix",
@@ -76,7 +76,7 @@ export const teachingLoadsEn = {
   "loads.type": "Type",
   "loads.rules": "Placement rules",
   "loads.block": "Consecutive lessons: {{count}}",
-  "loads.start": "Earliest period: {{position}}",
+  "loads.start": "Prefer starting from period {{position}}",
   "loads.week": "Week {{code}}",
   "loads.hours": "Lesson count",
   "loads.hoursLabel": "Lesson count: {{assignment}}, week {{week}}",
@@ -95,5 +95,5 @@ export const teachingLoadsEn = {
   "loads.editorHint":
     "The room type applies to every lesson of this assignment. Leave it empty to allow any room type.",
   "loads.consecutive": "Consecutive lesson count",
-  "loads.preferredStart": "Earliest start",
+  "loads.preferredStart": "Preferred earliest start",
 } satisfies MessageShape<typeof teachingLoadsCs>;

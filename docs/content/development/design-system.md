@@ -200,6 +200,17 @@ jako ostatní karty. Liší se pouze rozložením hlavičky vůči obsahu, nikol
 velikostí, váhou či odsazením typografie. `PageHeader` používá tutéž hlavičku
 s úrovní h1; hierarchie nadpisů nemění jejich vizuální styl.
 
+`ContentColumns` skládá samostatné obsahové karty různé výšky do nejvýše dvou
+nezávislých svislých sloupců. Další karta navazuje bez mezery odvozené od výšky
+sousední karty. Při nedostatku šířky přejde na jeden sloupec; minimální šířku
+určuje `--bod-layout-column-min`. Pořadí čtení a fokusu postupuje shora dolů
+v prvním sloupci a pak ve druhém. Jeden obsahový celek se mezi sloupce nedělí.
+Stejné rozložení pro seznamy nabízí `AsyncList layout="columns"`, včetně
+načítacích zástupců. Nepiš další lokální kopii CSS sloupců nebo karetního gridu.
+Používá se pro dashboard, pravidla, úvazky a seznam oprávnění. Formulářová pole,
+tabulky, vzájemně porovnávané volby a doménová plátna zachovávají smysluplné
+řádkové zarovnání; nepřevádějí se plošně na nezávislé sloupce.
+
 `Panel` je obecný povrch bez předurčené dvousloupcové hlavičky. Použij jej pro
 pracovní plochu, vizualizaci, seznam, záznam, skupinu voleb nebo vnořený obsah.
 `PanelHeader` patří dovnitř panelu. Pro vnořený řádek v kartě nepoužívej další
@@ -239,6 +250,39 @@ Karta není automaticky správné zobrazení každého datového problému. Pro 
 kalendář, prostorovou mapu nebo třídní seznam zachovej tvar, který pomáhá dané
 práci; společné mají být rámování, typografie, mezery, ovládání a stavy.
 
+### Ovládání s popisem a načítání seznamu
+
+`ChoiceGroup layout="cards"` používá pro delší porovnávané možnosti vlastní
+sdílené rozložení. Popis zadávej přes `description`; jádro propojuje nápovědu
+s ovladačem pro čtečky a zachovává nativní ovládání rádii. Nevytvářej lokální
+kopii karet voleb pomocí module CSS. Příkaz, který rovnou otevře další postup,
+používá `Button description`, nikoli rádio. Oba prvky sdílejí `ControlCopy`
+pro typografii popisku a popisu. Běžné varianty a stavy tlačítka se nemění.
+Při skládání tlačítek v `ContentColumns` určuje mezery obsahové rozložení;
+3D hrana tlačítka nesmí mezery mezi volbami přepsat.
+
+Výchozí řádkový `LoadingState` používá `RecordRow pending`. Konkrétní seznam
+má přednostně `AsyncList` a `DataRow`, aby načítání, chyba i prázdný výsledek
+zůstaly ve stejné kartě. Zvonění je takový seznam: jeden panel dne, jednotlivé
+hodiny jsou řádky s časem, délkou a přestávkou, nikoli další vnořené karty.
+Nadpis samostatné sekce dialogu používá `PanelHeader` nebo `DetailSection`,
+ne lokální fonty a mezery.
+
+### Stabilita rozložení při přepínání
+
+`ResourceWorkspace` vykresluje podkategorie před `beforeResource` a vlastním
+obsahem. Podmíněný filtr nebo výběr období nesmí posouvat navigaci. Poskytovatel
+školního roku obaluje pouze závislý obsah, nikoli navigační rám. Jeho placeholder
+a chyba zůstávají pod záložkami; před získáním kontextu roku se skutečný obsah
+nemountuje. Globální číselníky kvůli školnímu roku nečekají.
+
+Načítací i hotová obrazovka modulu používají stejný zdroj navigačních položek,
+oprávnění a vybraného cíle. Rozvrh je sdílí přes `useTimetableNavigation`.
+Výška a pozice navigace nesmějí záviset na dokončení načítání. Hlavní scrollovací
+oblast a obsah dialogů používají `scrollbar-gutter: stable`, aby objevení svislého
+scrollbaru neposouvalo ovládání do stran. Nevytvářej prázdné náhradní řádky
+nebo odhadované výšky filtrů, které na konkrétní obrazovku nepatří.
+
 ### Správa přístupů
 
 Účty, role a záznamy změn používají jednu navigaci. Osobní nastavení je
@@ -261,7 +305,7 @@ podrobnosti v jednotném dialogu, jeho řádek nerozbaluje celou tabulku změn.
 | Potřeba | Vlastník | Odpovědnost |
 | --- | --- | --- |
 | Stránka a obsah modulu | `Page`, `ModuleLayout`, `PageHeader` | Šířka obsahu, horní navigace a hierarchie stránky |
-| Seskupení souvisejícího obsahu | `Section`, `Panel`, `PanelHeader`, `ui-stack` | Povrch, nadpis a rozložení karet |
+| Seskupení souvisejícího obsahu | `Section`, `Panel`, `PanelHeader`, `ContentColumns`, `ui-stack` | Povrch, nadpis a rozložení karet |
 | Akce | `Button`, `ButtonLink`, `FormActions` | Typ, velikost, fokus, zakázaný a čekající stav |
 | Formulář | `Field`, `Input`, `Textarea`, `Select`, `Checkbox`, `SwitchField` | Popisek, nápověda, chyba, fokus a ovládání |
 | Konečná sada voleb | `ChoiceGroup` | Nativní rádia, výběr klávesnicí a stejný vizuální stav |
@@ -824,6 +868,29 @@ Výsledek generování ukazuje počet rozmístěných a požadovaných hodin za 
 zvolený rozsah, nikoli jen aktuální stránku výsledků. Tyto počty nepřebírej
 z uloženého rozvrhu: neuložený návrh generátoru je samostatný výsledek.
 Při jeho zobrazení neopakuj počítadlo zbývajících hodin uložené varianty.
+Konfigurace odděluje povinné podmínky od preferencí. Pravidla seskupuj do
+karet podle jejich typu, s viditelným rozsahem, aktuální hodnotou a přímou
+úpravou. Oběd a časové cíle zobrazují okno vůči zvonění; pás neznázorňuje
+skutečně naplánovanou pauzu. Denní cíle rozložení předmětů jsou preference,
+nikoli náhled umístěných hodin. Na desktopu jsou karty ve dvou nezávislých svislých sloupcích, na telefonu
+v jednom. Obsahové karty různé výšky se nezarovnávají do společných řádků;
+následující karta navazuje s běžnou mezerou bez ohledu na sousední sloupec. Uložené a výchozí hodnoty
+neopakuj vedle sebe v hlavním přehledu; výchozí hodnoty jsou dostupné v editoru.
+Váha preference není tvrdý zákaz. Před spuštěním
+zobraz přehled skutečně uložených pravidel, ne jen odkaz do nastavení. Režimy
+mají viditelné popisy, hlavní akce výsledku předchází dlouhému seznamu nálezů.
+Historie a technické podrobnosti mají samostatné místo.
+Výběr varianty patří do společného kontextu roku a plánu, neopakuj samotný
+název a stav v samostatné kartě. Návrh generátoru používá stejnou mřížku jako
+editor, s jasným přepínáním původního stavu a návrhu. Změny páruj podle identity
+hodiny, nikoli odhadem. Společné pravidlo otevírej přímo ze souhrnu nálezů.
+Závěrečná kontrola odděluje nutné opravy, neověřené údaje a preference.
+Překryv s publikovanou variantou vysvětli před souhrnem nálezů; nález neopakuj
+v seznamu. Ostatní kolize ani jejich skutečné počty se tím nesmějí skrýt.
+U již zveřejněné varianty neprezentuj požadavek na pracovní stav jako chybu.
+ Oběd učitele vyžaduje
+výslovné pravidlo; samotný překryv s obědovým oknem není ověřená pauza.
+
 Podskupinu lze výslovně vybrat samostatně, všechny skupiny jsou výslovná volba.
 Souběžné hodiny zobraz přímo v buňce. V kompaktním plátně stačí kód předmětu
 a krátké označení podskupiny; plné názvy zůstávají dostupné asistivním
@@ -1346,6 +1413,21 @@ pracovního návrhu.
 
 ### Umístění a přesun hodiny
 
+Detail umístěné hodiny používá `DetailList` pro skupinu, učitele, týden,
+konkrétní hodinu s časovým rozpětím a učebnu. Jde o hlavní hodnoty, nikoli
+štítky. Zamčení je doplňující stav. Přesun a úprava zůstávají dostupné přes
+`DialogActions` v patičce; méně časté zamčení a odstranění používají `RowActions`.
+Po dobu zápisu zamčení nelze otevřít úpravu ani zahájit přesun. U zamčené
+hodiny je odemčení přímá viditelná akce, nikoli jediná možnost skrytá v nabídce.
+
+Při přesunu levý pracovní panel ukazuje identitu a původní termín vybrané
+hodiny místo seznamu jiné výuky. Původní místo používá sdílený vybraný stav.
+Rozvrh se mění až potvrzením náhledu; zrušení přesunu odstraní výběr a vrátí
+běžný seznam. Časy v detailu a v náhledu formátuje jeden modulový `PlacementTerms`.
+Výsledek náhledu má běžný `DetailHeader`, počet změn je text. Chyba náhledu
+nabízí jednu společnou akci opakování přes `ErrorState`.
+
+
 Dialog umístění drží den, konkrétní hodinu s časem, výuku a učebnu společně.
 Kolizi lze opravit změnou času přímo v dialogu; nevyžaduje návrat na plátno.
 Uložení nové hodiny, úprava údajů a přesun mají popisek odpovídající výsledku.
@@ -1441,7 +1523,8 @@ navigaci a společnou `SubNavigation`, nikoli pořadí vyjadřující dokončen�
 Složení kategorií, pořadí, popisky a původní aliasy vlastní jeden modulový
 zdroj `school-navigation.ts`; neudržuj druhé seznamy v kompozici obrazovky.
 
-Kontext školního roku patří před podkategorie tříd a skupin. U rodičovských
+Podkategorie mají stálé místo před kontextem školního roku a dalšími filtry.
+Kontext tříd a skupin se načítá až uvnitř obsahu pod navigací. U rodičovských
 kontaktů a společných číselníků jej nezobrazuj jako zdánlivý filtr. Správa
 samotných školních roků nepotřebuje další výběr roku nad seznamem. Společný
 `ResourceWorkspace` předá případnému poskytovateli kontextu skutečně vybranou

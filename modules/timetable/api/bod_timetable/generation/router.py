@@ -6,10 +6,11 @@ from fastapi import APIRouter, Query
 from ..planning_router import router as base_router
 from ..planning_router import service
 from ..planning_schemas import PlacementResult, PlanningCommand
-from ..repository import PlanningSnapshot
+from ..repository import PlanningSnapshot, content_hash
 from .schemas import (
     GenerationAccept,
     GenerationCapabilities,
+    GenerationPreview,
     GenerationRequest,
     GenerationResult,
     GenerationResultPage,
@@ -69,6 +70,7 @@ def run_status(
             result.replacements = result.replacements[offset : offset + limit]
             result.differences = result.differences[offset : offset + limit]
         return GenerationResultPage(
+            result_revision=content_hash(run["result"]) if run["result"] else None,
             run=GenerationRunRead.model_validate(
                 run | {"has_result": result is not None}
             ),
@@ -136,3 +138,15 @@ def restart(
     session: SessionDep,
 ) -> object:
     return control_run(service(session), actor, run_id, payload, True)
+
+
+@router.get("/generation-runs/{run_id}/preview", response_model=GenerationPreview)
+def run_preview(run_id: UUID, actor: CurrentContextDep, session: SessionDep) -> object:
+    from .preview import preview
+
+    current = service(session, readonly=True)
+    return current.transaction(
+        actor,
+        "timetable.edit",
+        lambda _fresh: preview(current, current.repo.one("timetable_runs", id=run_id)),
+    )

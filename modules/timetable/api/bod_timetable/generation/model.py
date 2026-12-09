@@ -109,11 +109,6 @@ class TimetableModel:
                 if week is not None:
                     self.dates[(week, day.isoweekday())].append(day)
             day += timedelta(days=1)
-        default_spread = optimize and not snapshot.rows(
-            "timetable_preferences",
-            timetable_version_id=version["id"],
-            code="spread_subjects",
-        )
         for own, week_id, length, required in tasks:
             self.checkpoint()
             days = [d for d in range(1, 8) if self.dates[(week_id, d)]]
@@ -151,15 +146,6 @@ class TimetableModel:
                 if previous is not None:
                     self.model.add(previous < coordinate)
                 previous = coordinate
-                if default_spread:
-                    target = (
-                        3
-                        if required == length
-                        else 1 + round(number * 4 / (required // length - 1))
-                    )
-                    distance = self.model.new_int_var(0, 6, label + "_day_distance")
-                    self.model.add_abs_equality(distance, day_var - target)
-                    self.costs.append(distance)
                 self.decisions.extend([day_var, offset])
                 weekdays = {d: self.equal(day_var, d) for d in days}
                 positions = [
@@ -683,6 +669,12 @@ class TimetableModel:
         if not rules:
             return
         unique: dict[tuple[Any, ...], cp_model.IntVar] = {}
+        teachers = {
+            a["teacher_id"]
+            for a in self.snapshot.rows(
+                "teaching_assignments", teaching_plan_id=self.plan["id"]
+            )
+        }
         enrollments = self.snapshot.rows("class_enrollments")
         group_ids = {group["id"] for group in groups}
         for day, events in self.events.items():
@@ -699,52 +691,86 @@ class TimetableModel:
                 for group_id in targets:
                     events_by_group[group_id].append(event)
             for group in groups:
-                specific = [(r, p) for r, p in rules if p.group_id == group["id"]]
-                selected = specific or [(r, p) for r, p in rules if p.group_id is None]
+                specific = [
+                    (r, p)
+                    for r, p in rules
+                    if p.scope == "class" and p.group_id == group["id"]
+                ]
+                selected = specific or [
+                    (r, p)
+                    for r, p in rules
+                    if p.scope == "class" and p.group_id is None
+                ]
                 students = students_by_group.get(group["id"], set())
                 relevant = events_by_group.get(group["id"], [])
                 for rule, params in selected:
                     if rule["weight"] <= 0 or not relevant:
                         continue
-                    key = (
-                        rule["id"],
-                        tuple(sorted({self.interval(e).index for e in relevant})),
-                    )
-                    if key in unique:
-                        for student in students:
-                            self.lunch_intervals[(student, day)].append(
-                                (unique[key], params.duration_minutes * 60)
-                            )
-                        continue
-                    lower = seconds(params.window_start)
-                    upper = seconds(params.window_end) - params.duration_minutes * 60
-                    boundaries = {lower} | {
-                        seconds(slot["end_time"]) for slot in self.slots
-                    }
-                    # platny obed lze posunout k zacatku okna nebo konci hodiny
-                    boundaries.update(
-                        event.end for event in relevant if isinstance(event.end, int)
-                    )
-                    start = self.model.new_int_var_from_domain(
-                        cp_model.Domain.from_values(
-                            sorted(
-                                value for value in boundaries if lower <= value <= upper
-                            )
-                        ),
-                        f"lunch_{len(unique)}",
-                    )
-                    interval = self.model.new_fixed_size_interval_var(
-                        start,
-                        params.duration_minutes * 60,
-                        f"lunch_{len(unique)}_interval",
-                    )
-                    unique[key] = start
-                    for student in students:
-                        self.lunch_intervals[(student, day)].append(
-                            (start, params.duration_minutes * 60)
+                    self.require_lunch(rule, params, relevant, students, day, unique)
+            by_teacher: dict[UUID, list[Event]] = defaultdict(list)
+            for event in events:
+                by_teacher[event.teacher_id].append(event)
+            for teacher_id, relevant in by_teacher.items():
+                if teacher_id not in teachers:
+                    continue
+                specific = [
+                    (r, p)
+                    for r, p in rules
+                    if p.scope == "teacher" and p.teacher_id == teacher_id
+                ]
+                selected = specific or [
+                    (r, p)
+                    for r, p in rules
+                    if p.scope == "teacher" and p.teacher_id is None
+                ]
+                for rule, params in selected:
+                    if rule["weight"] > 0:
+                        self.require_lunch(
+                            rule, params, relevant, {teacher_id}, day, unique
                         )
-                    for event in relevant:
-                        self.model.add_no_overlap([interval, self.interval(event)])
+
+    def require_lunch(
+        self,
+        rule: dict[str, Any],
+        params: LunchParameters,
+        relevant: list[Event],
+        identities: set[UUID],
+        day: date,
+        unique: dict[tuple[Any, ...], cp_model.IntVar],
+    ) -> None:
+        key = (
+            rule["id"],
+            tuple(sorted({self.interval(e).index for e in relevant})),
+        )
+        if key in unique:
+            for identity in identities:
+                self.lunch_intervals[(identity, day)].append(
+                    (unique[key], params.duration_minutes * 60)
+                )
+            return
+        lower = seconds(params.window_start)
+        upper = seconds(params.window_end) - params.duration_minutes * 60
+        boundaries = {lower} | {seconds(slot["end_time"]) for slot in self.slots}
+        # platny obed lze posunout k zacatku okna nebo konci hodiny
+        boundaries.update(event.end for event in relevant if isinstance(event.end, int))
+        start = self.model.new_int_var_from_domain(
+            cp_model.Domain.from_values(
+                sorted(value for value in boundaries if lower <= value <= upper)
+            ),
+            f"lunch_{len(unique)}",
+        )
+        interval = self.model.new_fixed_size_interval_var(
+            start,
+            params.duration_minutes * 60,
+            f"lunch_{len(unique)}_interval",
+        )
+        unique[key] = start
+        for identity in identities:
+            self.lunch_intervals[(identity, day)].append(
+                (start, params.duration_minutes * 60)
+            )
+        for event in relevant:
+            self.model.add_no_overlap([interval, self.interval(event)])
 
     def compile_preferences(self) -> None:
         from .objective import compile_preferences

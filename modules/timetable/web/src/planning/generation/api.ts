@@ -5,11 +5,20 @@ import {
   createRunApiV1TimetableTimetableVersionsVersionIdGenerationRunsPost,
   listRunsApiV1TimetableTimetableVersionsVersionIdGenerationRunsGet,
   restartApiV1TimetableGenerationRunsRunIdRestartPost,
+  runPreviewApiV1TimetableGenerationRunsRunIdPreviewGet,
   runStatusApiV1TimetableGenerationRunsRunIdGet,
 } from "@bod/api-client/sdk.gen";
 import { apiClient, apiData } from "@bod/core";
 
 export const generationApi = {
+  preview: async (runId: string, signal?: AbortSignal) =>
+    apiData(
+      await runPreviewApiV1TimetableGenerationRunsRunIdPreviewGet({
+        client: apiClient,
+        path: { run_id: runId },
+        signal,
+      }),
+    ),
   capabilities: async (signal?: AbortSignal) =>
     apiData(
       await capabilitiesApiV1TimetableGenerationCapabilitiesGet({ client: apiClient, signal }),

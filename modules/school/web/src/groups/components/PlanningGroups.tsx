@@ -1,5 +1,6 @@
 import {
   Button,
+  ContentColumns,
   Dialog,
   EmptyState,
   ErrorState,
@@ -123,60 +124,44 @@ export function PlanningGroups() {
         title={moduleI18n.t("school:copy.howWouldYouLikeToCreateGroups")}
         showCancel
         description={t("groups.creationDescription")}
-        className="max-w-3xl"
+        size="wide"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Button
-            variant="secondary"
-            disabled={!Object.keys(classOptions).length}
-            onClick={() => setCreationMethod("class")}
-            className="h-auto min-h-36 justify-start p-5 text-left"
-            contentClassName="flex-col items-start gap-3"
-          >
-            <span className="text-lg font-semibold">{t("groups.wholeClass")}</span>
-            <span className="text-sm font-normal text-(--color-muted-foreground)">
-              {t("groups.wholeClassDescription")}
-            </span>
-          </Button>
-          <Button
-            variant="secondary"
-            className="h-auto min-h-36 justify-start p-5 text-left"
-            contentClassName="flex-col items-start gap-3"
-            onClick={() => setCreationMethod("filtered")}
-          >
-            <span className="text-lg font-semibold">{t("filtered.title")}</span>
-            <span className="text-sm font-normal text-(--color-muted-foreground)">
-              {t("filtered.methodHint")}
-            </span>
-          </Button>
-          <Button
-            variant="secondary"
-            className="h-auto min-h-36 justify-start p-5 text-left"
-            contentClassName="flex-col items-start gap-3"
-            onClick={() => setCreationMethod("automatic")}
-          >
-            <span className="text-lg font-semibold">
-              {moduleI18n.t("school:copy.splitAutomatically")}
-            </span>
-            <span className="text-sm font-normal text-(--color-muted-foreground)">
-              {moduleI18n.t("school:copy.splitAlphabeticallyIntoSimilarSizedGroupsOr")}
-            </span>
-          </Button>
-          <Button
-            variant="secondary"
-            className="h-auto min-h-36 justify-start p-5 text-left"
-            contentClassName="flex-col items-start gap-3"
-            disabled={!can("users.manage") || !accounts.isSuccess}
-            onClick={() => setCreationMethod("manual")}
-          >
-            <span className="text-lg font-semibold">
-              {moduleI18n.t("school:copy.selectStudentsManually")}
-            </span>
-            <span className="text-sm font-normal text-(--color-muted-foreground)">
-              {moduleI18n.t("school:copy.filterStudentsAcrossTheSchoolAndCombine")}
-            </span>
-          </Button>
-        </div>
+        <ContentColumns>
+          {[
+            {
+              value: "class" as const,
+              label: t("groups.wholeClass"),
+              description: t("groups.wholeClassDescription"),
+              disabled: !Object.keys(classOptions).length,
+            },
+            {
+              value: "filtered" as const,
+              label: t("filtered.title"),
+              description: t("filtered.methodHint"),
+            },
+            {
+              value: "automatic" as const,
+              label: moduleI18n.t("school:copy.splitAutomatically"),
+              description: moduleI18n.t("school:copy.splitAlphabeticallyIntoSimilarSizedGroupsOr"),
+            },
+            {
+              value: "manual" as const,
+              label: moduleI18n.t("school:copy.selectStudentsManually"),
+              description: moduleI18n.t("school:copy.filterStudentsAcrossTheSchoolAndCombine"),
+              disabled: !can("users.manage") || !accounts.isSuccess,
+            },
+          ].map((option) => (
+            <Button
+              key={option.value}
+              variant="secondary"
+              description={option.description}
+              disabled={option.disabled}
+              onClick={() => setCreationMethod(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </ContentColumns>
       </Dialog>
       {adding && creationMethod === "class" && (
         <RecordDialog

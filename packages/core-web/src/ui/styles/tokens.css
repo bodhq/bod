@@ -107,6 +107,8 @@
     --bod-layout-sidebar-collapsed: 76px;
     --bod-layout-content: 1440px;
     --bod-layout-focused: 1120px;
+    --bod-layout-column-min: 25rem;
+    --bod-layout-choice-min: 16rem;
     --bod-layout-touch: 44px;
     --bod-shape-subtle: 0px;
     --bod-shape-soft: 16px;

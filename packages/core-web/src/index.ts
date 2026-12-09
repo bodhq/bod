@@ -92,6 +92,7 @@ export { Select } from "./ui/forms/Select";
 export { SelectionButton } from "./ui/forms/SelectionButton";
 export { Slider } from "./ui/forms/Slider";
 export { Textarea } from "./ui/forms/Textarea";
+export { ContentColumns } from "./ui/layout/ContentColumns";
 export { ModuleLayout, Page, PageHeader } from "./ui/layout/Page";
 export { Panel, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
 export { ValueGroup, ValueText } from "./ui/layout/ValueText";

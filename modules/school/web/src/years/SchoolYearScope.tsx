@@ -9,6 +9,7 @@ import {
   listRows,
   monday,
   PAGE_SIZE,
+  Panel,
   PanelToolbar,
   type RecordScope,
   RecordScopeProvider,
@@ -26,12 +27,14 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 export function SchoolYearScope({
   children,
+  fallback,
   compact = false,
   beforeChange,
   source,
 }: {
   children: ReactNode | ((selector: ReactNode) => ReactNode);
   compact?: boolean;
+  fallback?: ReactNode;
   beforeChange?: (action: () => void) => void;
   source?: { key: string; load: (signal: AbortSignal) => Promise<Row[]> };
 }) {
@@ -141,7 +144,13 @@ export function SchoolYearScope({
   return (
     <RecordScopeProvider value={scope}>
       {(source || can("school.manage")) && years.isLoading ? (
-        <LoadingState>{t("scope.loading")}</LoadingState>
+        (fallback ?? (
+          <Panel>
+            <LoadingState>{t("scope.loading")}</LoadingState>
+          </Panel>
+        ))
+      ) : years.isError && !year ? (
+        <ErrorState title={t("scope.failed")} error={years.error} onRetry={() => years.refetch()} />
       ) : (
         content
       )}

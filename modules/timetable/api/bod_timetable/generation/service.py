@@ -26,7 +26,7 @@ from ..planning_schemas import (
     PlacementResult,
     PlanningCommand,
 )
-from ..repository import PlanningSnapshot
+from ..repository import PlanningSnapshot, content_hash
 from ..services import TimetableService
 from .schemas import (
     GenerationAccept,
@@ -178,6 +178,11 @@ def accept_run(
                 expected_revision=run.revision,
                 current_revision=snapshot.revision(),
             )
+        if (
+            payload.result_revision is not None
+            and payload.result_revision != content_hash(run.result)
+        ):
+            fail("generation_result_changed", "generation_result_changed")
         result = GenerationResult.model_validate(run.result)
         assess_acceptance(current, snapshot, run.model_dump(), result)
         if not result.can_accept:
@@ -202,7 +207,7 @@ def accept_run(
             snapshot,
             run.timetable_version_id,
             ApplyPlacements(
-                **payload.model_dump(exclude={"confirm_warnings"}),
+                **payload.model_dump(exclude={"confirm_warnings", "result_revision"}),
                 replacements=result_replacements(snapshot, result),
             ),
         )

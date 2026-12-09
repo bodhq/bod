@@ -1,7 +1,7 @@
 """Shared, read-only resource checks for publication and editor diagnostics."""
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime, time
 from typing import Any, Literal
 from uuid import UUID
 
@@ -102,6 +102,23 @@ def has_lesson_collisions(
     return False
 
 
+PREFERENCE_OBSERVATION_FIELDS = (
+    "gap_intervals",
+    "gap_count",
+    "gap_limit",
+    "preferred_end",
+    "actual_end",
+    "timezone",
+)
+
+
+class TimetableGapInterval(DomainRead):
+    starts_at: datetime
+    ends_at: datetime
+    free_periods: int
+    overlaps_lunch_window: bool = False
+
+
 class TimetableIssue(DomainRead):
     code: IssueCode
     severity: Literal["error", "warning"] = "error"
@@ -126,6 +143,12 @@ class TimetableIssue(DomainRead):
     to_room_id: UUID | None = None
     required_transfer_seconds: int | None = None
     available_transfer_seconds: int | None = None
+    gap_intervals: list[TimetableGapInterval] = Field(default_factory=list)
+    gap_count: int | None = None
+    gap_limit: int | None = None
+    preferred_end: time | None = None
+    actual_end: datetime | None = None
+    timezone: str | None = None
 
 
 def lesson_issues(
@@ -305,6 +328,8 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
                 existing.first_date is None or issue.first_date < existing.first_date
             ):
                 existing.first_date = issue.first_date
+                for field in PREFERENCE_OBSERVATION_FIELDS:
+                    setattr(existing, field, getattr(issue, field))
     return list(result.values())
 
 

@@ -132,3 +132,42 @@ Nové třídy musejí mít jedinečné názvy a nesmějí již existovat v cílo
 Přesun do již existujících tříd, slučování či rozdělení jedné třídy na více
 nových tříd tento průvodce nenabízí. Pokud vynechané skupiny používají loňské
 úvazky, jejich kopii vypněte a podklady připravte v novém roce samostatně.
+
+
+## Pravidla automatického sestavení
+
+V přípravě rozvrhu vyberte pracovní variantu a otevřete **Pravidla výuky**.
+Povinné podmínky zahrnují kolize, dotace a dostupnost podle zadaných podkladů.
+V části **Preference** nastavíte cíle pro okna, konec výuky, rozložení předmětů
+a další možnosti. Vyšší váha zvyšuje důležitost cíle; nedělá z něj povinnou
+podmínku. U pravidel vidíte uložené i výchozí hodnoty.
+
+Oběd je zapnutelná povinná pauza. Nastavuje se zvlášť pro třídy a pro učitele;
+pravidlo pro třídu automaticky nezajišťuje oběd vyučujícím. Tlačítko
+**Nastavit oběd učitelů** otevře nastavení pro všechny učitele nebo jednoho
+vybraného učitele. Vlastní nastavení má přednost před společným pravidlem
+stejného rozsahu, včetně vypnutí pauzy. Celá délka musí ležet v obědovém okně.
+Ověřená pauza se nezapočítává do oken mezi výukou.
+
+V **Sestavit automaticky** zvolte doplnění, vylepšení nebo nové rozmístění.
+Před spuštěním zkontrolujte rozsah a přehled uložených pravidel. Nalezení všech
+hodin a vylepšování preferencí jsou odlišné fáze. Uložený návrh si prohlédněte
+a projděte nálezy; převzetí do pracovní varianty a zveřejnění jsou samostatné kroky.
+
+
+U nalezeného návrhu přepínejte mezi **Rozvrhem**, **Změnami** a **Kontrolou návrhu**.
+Mřížka nabízí původní a nové rozmístění, filtr třídy nebo učitele a týden cyklu.
+Kliknutí na hodinu otevře její detail. Z nálezu můžete ukázat příslušnou hodinu
+nebo otevřít konkrétní pravidlo. U zveřejněné varianty zůstává nastavení pouze ke čtení.
+
+Pokud generátor po načtení náhledu uložil jiný výsledek, obnovte náhled před převzetím.
+Po převzetí pokračujte ke kontrole a zveřejnění. Nutné opravy blokují zveřejnění;
+nálezy k posouzení vyžadují pozornost a preference popisují kvalitu rozmístění.
+Samotná existence odchylky od preference není tvrdou kolizí.
+
+Chybějící údaje o přesunu, odbornost vyučujícího a nepřiřazená běžná učebna
+patří mezi nálezy k posouzení, nikoli preference. Známý nedostatek času na
+přesun nebo chybějící povinný typ učebny blokuje převzetí. Preferovaný
+nejdřívější začátek u úvazku je měkký cíl; pevný zákaz termínu zadávejte
+jako nedostupnost. Vypnutá preference se neboduje a chybějící pravidlo
+nenahrazuje skryté výchozí skóre. Výchozí profil lze výslovně doplnit.

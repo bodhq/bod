@@ -1,5 +1,23 @@
 import type { MessageShape } from "@bod/core";
 export const analysisCs = {
+  "analysis.openRule": "Otevřít pravidlo",
+  "analysis.preferenceFinding": "Preference",
+  "analysis.preferenceHint":
+    "Odchylka od cíle pro kvalitu rozvrhu, nikoli blokující chyba. Všem preferencím nemusí jít vyhovět současně.",
+  "analysis.gapCount": "Volné vyučovací hodiny",
+  "analysis.gapTarget": "Cílový počet volných hodin",
+  "analysis.actualEnd": "Skutečný konec",
+  "analysis.preferredEnd": "Preferovaný konec",
+  "analysis.freeInterval": "Volno mezi výukou",
+  "analysis.firstOccurrenceTimes":
+    "Časy se vztahují k prvnímu uvedenému výskytu. Počet opakování pokrývá kontrolované období.",
+  "analysis.possibleTeacherLunch":
+    "Volno zasahuje do obědového okna. Samotný překryv nepotvrzuje splnění nastavené délky oběda.",
+  "analysis.gapAdvice":
+    "Počítají se celé volné vyučovací hodiny. Běžné přestávky ani oběd ověřený podle zapnutého pravidla se nezapočítávají. Přesun hodiny je možný jen při dodržení ostatních podmínek.",
+  "analysis.lateEndAdvice":
+    "Pozdější výuka může být nutná kvůli dotaci, dostupnosti učitele nebo učebny. Preferovaný čas, rozsah i váhu lze upravit v pravidlech sestavení.",
+
   "analysis.reservation_collision": "Učebna je v danou dobu rezervovaná",
   "analysis.student_collision": "Žák má současně výuku v různých skupinách",
   "analysis.teacher_unavailable": "Učitel není v danou dobu dostupný",
@@ -108,7 +126,7 @@ export const analysisCs = {
   "analysis.room_missing": "Chybí učebna",
   "analysis.room_geometry_missing": "Chybí poloha učeben",
   "analysis.incomplete_metrics": "Některé metriky nejsou úplné",
-  "analysis.late_end": "Pozdní konec výuky",
+  "analysis.late_end": "Později než preferovaný konec",
   "analysis.room_transfer": "Náročnost přesunů",
   "analysis.subject_spread": "Rozložení předmětů",
   "analysis.subject_daily_limit": "Denní limit předmětu",
@@ -162,6 +180,24 @@ export const analysisCs = {
   "analysis.unsupportedRules": "Nevyhodnocená pravidla",
 } as const;
 export const analysisEn = {
+  "analysis.openRule": "Open rule",
+  "analysis.preferenceFinding": "Preference",
+  "analysis.preferenceHint":
+    "A timetable quality target is not met. This is not a blocking error; meeting every preference at once may be impossible.",
+  "analysis.gapCount": "Free teaching periods",
+  "analysis.gapTarget": "Target free periods",
+  "analysis.actualEnd": "Actual finish",
+  "analysis.preferredEnd": "Preferred finish",
+  "analysis.freeInterval": "Time between lessons",
+  "analysis.firstOccurrenceTimes":
+    "Times refer to the first occurrence shown. The repeat count covers the checked period.",
+  "analysis.possibleTeacherLunch":
+    "This interval overlaps a lunch window. Overlap alone does not confirm that the required lunch duration is available.",
+  "analysis.gapAdvice":
+    "Only complete free teaching periods count. Ordinary breaks and lunch verified against an enabled rule do not count. Moving a lesson must still satisfy all other constraints.",
+  "analysis.lateEndAdvice":
+    "Later teaching may be necessary due to workloads or teacher and room availability. Adjust the preferred time, scope and weight in generation rules.",
+
   "analysis.reservation_collision": "The room is reserved at this time",
   "analysis.student_collision": "A student has overlapping group lessons",
   "analysis.teacher_unavailable": "The teacher is unavailable at this time",
@@ -271,7 +307,7 @@ export const analysisEn = {
   "analysis.room_missing": "Room missing",
   "analysis.room_geometry_missing": "Room location missing",
   "analysis.incomplete_metrics": "Some metrics are incomplete",
-  "analysis.late_end": "Late finish",
+  "analysis.late_end": "Later than the preferred finish",
   "analysis.room_transfer": "Transfer cost",
   "analysis.subject_spread": "Subject distribution",
   "analysis.subject_daily_limit": "Daily subject limit",

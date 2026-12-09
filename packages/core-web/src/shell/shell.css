@@ -194,6 +194,7 @@
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom);
     overflow: auto;
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     scroll-padding-block: calc(var(--module-topbar-height, 0px) + var(--bod-space-4)) 10rem;
     outline: none;

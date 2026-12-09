@@ -8,9 +8,11 @@ import { weekdays } from "../../../grid/names";
 export function PlacementTerms({
   model,
   rows,
+  includeRoom = true,
 }: {
   model: ReturnType<typeof useTimetableStudio>;
   rows: Row[];
+  includeRoom?: boolean;
 }) {
   const { t } = useTranslation("timetable");
   if (!rows.length) return <span>{t("compare.absent")}</span>;
@@ -34,7 +36,9 @@ export function PlacementTerms({
                 })}
               </ValueText>
             )}
-            <ValueText>{model.name(row.room_id, "rooms", t("studio.noRoom"))}</ValueText>
+            {includeRoom && (
+              <ValueText>{model.name(row.room_id, "rooms", t("studio.noRoom"))}</ValueText>
+            )}
           </ValueGroup>
         );
       })}

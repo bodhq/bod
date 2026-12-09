@@ -32,7 +32,12 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     viewAssignments: model.visibleAssignments.map((row) => String(row.id)),
     filtered: !!model.groupId || !!model.teacherId,
   });
-  const [mode, setMode] = useState<NonNullable<GenerationRequest["mode"]>>("fill"),
+  const [mode, setMode] = useState<NonNullable<GenerationRequest["mode"]>>(() =>
+      model.data.workloads.length > 0 &&
+      model.data.workloads.every((row) => row.remaining_periods === 0)
+        ? "improve"
+        : "fill",
+    ),
     [scope, setScope] = useState("all");
   const capabilities = useQuery({
     queryKey: [...workspaceKey, "generation-capabilities"],
@@ -156,6 +161,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         ? 2000
         : false,
   });
+  const [reviewedResult, setReviewedResult] = useState<string | null>(null);
   const [intent, setIntent] = useState(() => crypto.randomUUID());
   const acceptanceWarnings = result.data?.result?.acceptance_warnings ?? [];
   const revalidatedCodes = new Set(acceptanceWarnings.map((issue) => issue.code));
@@ -204,7 +210,9 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       command(
         `generation:${action}:${id}:${result.data?.run.attempt}`,
         revision,
-        action === "accept" ? { confirm_warnings: confirmWarnings } : {},
+        action === "accept"
+          ? { confirm_warnings: confirmWarnings, result_revision: reviewedResult }
+          : {},
         async (body) => {
           const response = await (action === "accept"
             ? generationApi.acceptRun({ path: { run_id: id }, body })
@@ -226,7 +234,14 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     const run = result.data?.run;
     if (!run) return;
     const acceptance = result.data?.result;
-    if (action === "accept" && (!acceptance?.can_accept || run.accepted_at)) return;
+    if (
+      action === "accept" &&
+      (!acceptance?.can_accept ||
+        run.accepted_at ||
+        !reviewedResult ||
+        reviewedResult !== result.data?.result_revision)
+    )
+      return;
     const send = () =>
       control.mutateAsync({
         action,
@@ -255,6 +270,8 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       scope === "all" ? undefined : [...expandedIds],
     ),
     capabilities,
+    reviewedResult,
+    setReviewedResult,
     readiness,
     shortages,
     selectedCount,
@@ -264,6 +281,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     activeRun,
     newDraft: () => {
       setRunId("");
+      setReviewedResult(null);
       setRunOffset(0);
       setInputs((previous) => ({ ...previous, revision: model.data.overview?.revision ?? "" }));
       setIntent(crypto.randomUUID());
@@ -275,6 +293,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     runId,
     setRunId: (id: string) => {
       setRunId(id);
+      setReviewedResult(null);
       setOffset(0);
     },
     offset,

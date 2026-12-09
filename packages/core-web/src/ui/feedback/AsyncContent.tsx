@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
+import { ContentColumns } from "../layout/ContentColumns";
 import { ErrorState } from "./ErrorState";
 
 export type ContentValue<T> = { status: "loading" } | { status: "ready"; data: T };
@@ -60,6 +61,7 @@ export function AsyncList<T>({
   getKey,
   className,
   loadingCount = 3,
+  layout = "list",
   limit,
 }: {
   state: ContentState<readonly T[]>;
@@ -70,15 +72,21 @@ export function AsyncList<T>({
   getKey: (item: T) => string;
   className?: string;
   loadingCount?: number;
+  layout?: "list" | "columns";
   limit?: number;
 }) {
+  const List = layout === "columns" ? ContentColumns : "ul";
   return (
     <AsyncContent state={state} onRetry={onRetry}>
       {(value) =>
         value.status === "ready" && value.data.length === 0 ? (
           empty
         ) : (
-          <ul className={className} aria-label={label}>
+          <List
+            {...(layout === "columns" ? { as: "ul" as const } : {})}
+            className={className}
+            aria-label={label}
+          >
             {value.status === "loading"
               ? Array.from({ length: loadingCount }, (_, index) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: placeholdery maji pevne poradi a zadny vlastni stav
@@ -91,7 +99,7 @@ export function AsyncList<T>({
                       {children({ status: "ready", data: item })}
                     </Fragment>
                   ))}
-          </ul>
+          </List>
         )
       }
     </AsyncContent>

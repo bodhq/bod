@@ -2,6 +2,7 @@ import {
   EmptyState,
   ModuleLayout,
   i18n as moduleI18n,
+  ResourceLoading,
   ResourceWorkspace,
   useAuthUser,
   useConfirm,
@@ -112,23 +113,25 @@ export function ClassbookView() {
           {current === "excuses" && <OwnExcuses />}
           {current === "decide" && <ExcuseInbox />}
           {current === "manage" && (
-            <SchoolYearScope>
-              {(yearSelector) => (
-                <ResourceWorkspace
-                  beforeResource={yearSelector}
-                  module="classbook"
-                  navigationPlacement="content"
-                  resourceIds={["attendance_records", "absence_excuse_requests"]}
-                  renderResource={(resource) =>
-                    resource.id === "absence_excuse_requests" ? (
-                      <ExcuseRecords resource={resource} />
-                    ) : resource.id === "attendance_records" ? (
-                      <AttendanceRecords resource={resource} />
-                    ) : undefined
-                  }
-                />
+            <ResourceWorkspace
+              module="classbook"
+              navigationPlacement="content"
+              resourceIds={["attendance_records", "absence_excuse_requests"]}
+              renderResource={(resource) => (
+                <SchoolYearScope fallback={<ResourceLoading resource={resource} />}>
+                  {(yearSelector) => (
+                    <div className="ui-stack">
+                      {yearSelector}
+                      {resource.id === "absence_excuse_requests" ? (
+                        <ExcuseRecords resource={resource} />
+                      ) : (
+                        <AttendanceRecords resource={resource} />
+                      )}
+                    </div>
+                  )}
+                </SchoolYearScope>
               )}
-            </SchoolYearScope>
+            />
           )}
         </div>
       )}

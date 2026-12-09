@@ -6,6 +6,7 @@ from bod_core.domain.schemas import DomainRead
 from pydantic import Field, StrictBool, StrictInt
 
 from ..checks import TimetableIssue
+from ..management import VersionOverview
 from ..planning_schemas import (
     MAX_PLACEMENT_SCOPES,
     AssignmentWeekPlacement,
@@ -46,6 +47,7 @@ class GenerationRequest(PlanningCommand):
 
 class GenerationAccept(PlanningCommand):
     confirm_warnings: StrictBool = False
+    result_revision: str | None = None
 
 
 class GenerationResult(DomainRead):
@@ -99,9 +101,36 @@ class GenerationRunRead(DomainRead):
 
 
 class GenerationResultPage(DomainRead):
+    result_revision: str | None = None
     run: GenerationRunRead
     result: GenerationResult | None
     total_replacements: int
     total_differences: int
     offset: int
     limit: int
+
+
+class GenerationQuality(DomainRead):
+    soft_penalty: float
+    gap_penalty: float
+    late_end_penalty: float
+
+
+class GenerationPreviewGroup(DomainRead):
+    id: UUID
+    name: str
+    source_class_id: UUID | None
+    scope_ids: list[UUID]
+
+
+class GenerationPreview(DomainRead):
+    run_id: UUID
+    result_revision: str
+    input_revision: str
+    current_revision: str
+    groups: list[GenerationPreviewGroup]
+    before: VersionOverview
+    after: VersionOverview
+    before_quality: GenerationQuality
+    after_quality: GenerationQuality
+    issues: list[TimetableIssue]

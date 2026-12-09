@@ -67,9 +67,7 @@ def _solve_job(
         with Session(engine) as session:
             run = session.get(TimetableRuns, run_id)
             if run is None:
-                send(
-                    ("finished", "interrupted", None, 0, "worker_lease_expired", None)
-                )
+                send(("finished", "interrupted", None, 0, "worker_lease_expired", None))
                 return
             current = service(session, readonly=True)
             version_id = run.timetable_version_id

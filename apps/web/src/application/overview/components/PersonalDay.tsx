@@ -1,4 +1,5 @@
 import {
+  ContentColumns,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -54,10 +55,10 @@ export function PersonalDay() {
           <ChildPicker value={student} query={children} onChange={setSelected} />
         </Panel>
       )}
-      <div className="dashboard-columns">
+      <ContentColumns>
         <PersonalSchedule model={model} />
         <PersonalAttendance model={model} />
-      </div>
+      </ContentColumns>
       {!can("timetable.read") && !can("classbook.read") && (
         <Panel>
           <EmptyState

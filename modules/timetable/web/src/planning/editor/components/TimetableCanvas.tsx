@@ -10,39 +10,44 @@ import { TimetableLesson } from "../../../grid/TimetableLesson";
 import { usePlacementMessages } from "../hooks/usePlacementMessages";
 import { placementAdvice, placementIssues } from "../validation";
 
-type Model = Pick<
-  ReturnType<typeof useTimetableStudio>,
-  | "days"
-  | "visibleEntries"
-  | "slots"
-  | "candidate"
-  | "selected"
-  | "entries"
-  | "assignments"
-  | "context"
-  | "preferredTime"
-  | "inspectedId"
-  | "setInspectedId"
-  | "subject"
-  | "group"
-  | "groupId"
-  | "name"
-  | "writable"
-  | "moving"
-  | "place"
->;
+type Model = Omit<
+  Pick<
+    ReturnType<typeof useTimetableStudio>,
+    | "days"
+    | "visibleEntries"
+    | "slots"
+    | "candidate"
+    | "selected"
+    | "entries"
+    | "assignments"
+    | "context"
+    | "preferredTime"
+    | "inspectedId"
+    | "setInspectedId"
+    | "subject"
+    | "group"
+    | "groupId"
+    | "name"
+    | "writable"
+    | "moving"
+    | "place"
+  >,
+  "assignments"
+> & { assignments: Row[] };
 export function TimetableCanvas({
   model,
   toolbar,
   footer,
   actions,
   description,
+  validateLocally = true,
 }: {
   model: Model;
   toolbar?: ReactNode;
   footer?: ReactNode;
   actions?: ReactNode;
   description?: string;
+  validateLocally?: boolean;
 }) {
   const {
     days,
@@ -70,7 +75,9 @@ export function TimetableCanvas({
   );
   const renderEntry = (entry: Row) => {
     const assignment = assignments.find((row) => row.id === entry.teaching_assignment_id);
-    const warnings = placementIssues(entry, entries, assignments, context).map(issueMessage);
+    const warnings = validateLocally
+      ? placementIssues(entry, entries, assignments, context).map(issueMessage)
+      : [];
     const fullGroup = assignment ? group(assignment) : t("studio.group");
     return (
       <TimetableLesson
@@ -91,7 +98,7 @@ export function TimetableCanvas({
         }
         room={entry.room_id ? name(entry.room_id, "rooms", t("studio.room")) : t("studio.noRoom")}
         teacher={assignment ? name(assignment.teacher_id, "users", t("studio.teacher")) : undefined}
-        selected={inspectedId === entry.id}
+        selected={inspectedId === entry.id || moving?.id === entry.id}
         locked={!!entry.is_locked}
         warning={warnings[0]}
         onSelect={() => {

@@ -1,5 +1,13 @@
 import type { MessageShape } from "@bod/core";
 export const versionCs = {
+  "review.noBlockingFindings":
+    "Kontrola nenašla blokující problémy. Doporučení a neověřené údaje mají vlastní přehled.",
+  "review.requiredFixCount": "Nutné opravit ({{count}})",
+  "review.requiredFixes": "Nutné opravit",
+  "review.needsReview": "Vyžaduje posouzení",
+  "review.needsReviewCount": "K posouzení ({{count}})",
+  "review.preferenceCount": "Preference ({{count}})",
+
   "publication.relatedTeaching": "Další dotčená výuka: {{subject}}",
   "publication.reason.version_not_draft": "Varianta již není pracovní návrh",
   "publication.reason.validity_start": "Chybí správný začátek platnosti",
@@ -61,6 +69,14 @@ export const versionCs = {
   "compare.type": "Změna",
 } as const;
 export const versionEn = {
+  "review.noBlockingFindings":
+    "No blocking findings. Recommendations and unverified inputs have separate views.",
+  "review.requiredFixCount": "Required fixes ({{count}})",
+  "review.requiredFixes": "Required fixes",
+  "review.needsReview": "Requires review",
+  "review.needsReviewCount": "Requires review ({{count}})",
+  "review.preferenceCount": "Preferences ({{count}})",
+
   "publication.relatedTeaching": "Other affected teaching: {{subject}}",
   "publication.reason.version_not_draft": "This version is no longer a draft",
   "publication.reason.validity_start": "The validity start needs correction",

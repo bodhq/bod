@@ -7,7 +7,6 @@ import { usePathname, useSearchParams } from "../../routing";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ModuleLayout } from "../../ui/layout/Page";
 import { NavList } from "../../ui/navigation/NavList";
-import "../access.css";
 import { AccountsPanel } from "../components/AccountsPanel";
 import { AuditPanel } from "../components/AuditPanel";
 import { RolesPanel } from "../components/RolesPanel";

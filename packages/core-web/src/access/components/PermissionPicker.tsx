@@ -94,7 +94,8 @@ export function PermissionPicker({
         state={state.status === "ready" ? { ...state, data: filtered } : state}
         onRetry={onRetry}
         label={t("access.permissions")}
-        className="ui-plain-list access-permission-options"
+        className="ui-plain-list"
+        layout="columns"
         getKey={(permission) => permission.code}
         loadingCount={6}
         empty={<EmptyState title={t("access.noMatchingPermissions")} />}

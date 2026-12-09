@@ -230,19 +230,42 @@ export function PriorityEditor({
         )}
         {code === "lunch_break" && (
           <>
+            <ChoiceGroup
+              label={t("priority.lunchAudience")}
+              value={String(parameters.scope ?? "class")}
+              onChange={(value) => {
+                change("scope", value);
+                change("group_id", null);
+                change("teacher_id", null);
+              }}
+              disabled={save.isPending || version.status !== "draft"}
+              options={[
+                { value: "class", label: t("priority.scope.student") },
+                { value: "teacher", label: t("priority.scope.teacher") },
+              ]}
+            />
             <Select
               searchable
               label={t("priority.lunchScope")}
-              value={String(parameters.group_id ?? "")}
-              onValueChange={(value) => change("group_id", value || null)}
+              value={String(
+                (parameters.scope === "teacher" ? parameters.teacher_id : parameters.group_id) ??
+                  "",
+              )}
+              onValueChange={(value) =>
+                change(parameters.scope === "teacher" ? "teacher_id" : "group_id", value || null)
+              }
               disabled={save.isPending || version.status !== "draft"}
             >
-              <option value="">{t("priority.allClasses")}</option>
-              {Object.entries(classes).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
+              <option value="">
+                {t(parameters.scope === "teacher" ? "priority.allTeachers" : "priority.allClasses")}
+              </option>
+              {Object.entries(parameters.scope === "teacher" ? teachers : classes).map(
+                ([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ),
+              )}
             </Select>
             <div className="ui-form-grid">
               {time("window_start", true)}
@@ -269,7 +292,7 @@ export function PriorityEditor({
             )}
           </>
         )}
-        {"scope" in parameters && (
+        {code !== "lunch_break" && "scope" in parameters && (
           <ChoiceGroup
             label={t("priority.field.scope")}
             value={String(parameters.scope)}

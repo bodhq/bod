@@ -55,6 +55,16 @@ export function usePriorityEditor({
       const rows = latestRows.filter(
         (row) => row.code === code && row.timetable_version_id === version.id,
       );
+      if (!original && code === "lunch_break") {
+        const target = (values: Row) =>
+          JSON.stringify([
+            values.scope ?? "class",
+            values.group_id ?? null,
+            values.teacher_id ?? null,
+          ]);
+        if (rows.some((row) => target((row.parameters ?? {}) as Row) === target(parameters)))
+          throw new Error(t("priority.lunchExists"));
+      }
       const latest = original
         ? rows.find((row) => row.id === original.id)
         : scopedPreferences.has(code)
@@ -118,7 +128,11 @@ export function usePriorityEditor({
           .filter((key) => parameters[key] != null && parameters[key] !== "")
           .map((key) => [key, parameters[key]]),
       );
-      setParameters({ ...definition.parameters, ...references });
+      setParameters({
+        ...definition.parameters,
+        ...references,
+        ...(code === "lunch_break" ? { scope: parameters.scope ?? "class" } : {}),
+      });
       setWeight(String(definition.weight));
     },
     dirty,

@@ -4,6 +4,7 @@ import {
   Button,
   ButtonLink,
   Checkbox,
+  ContentColumns,
   Distribution,
   EmptyState,
   ErrorState,
@@ -163,7 +164,7 @@ export function TeachingLoads({
           }
         />
       )}
-      <section className="visual-records" aria-label={t("loads.title")}>
+      <ContentColumns as="section" aria-label={t("loads.title")}>
         {rows.map((row) => (
           <Panel as="article" key={String(row.id)} className="ui-stack">
             <PanelHeader
@@ -223,7 +224,7 @@ export function TeachingLoads({
             </div>
           </Panel>
         ))}
-      </section>
+      </ContentColumns>
       {!rows.length && (
         <EmptyState
           title={t(assignments.length ? "loads.noMatches" : "loads.empty")}

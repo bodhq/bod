@@ -1,22 +1,27 @@
 import type { Row } from "@bod/core";
 
 import {
+  AsyncList,
   Button,
+  DataRow,
+  DetailSection,
   Dialog,
   EmptyState,
   ErrorState,
   FormActions,
   Input,
-  LoadingState,
   i18n as moduleI18n,
   Panel,
   PanelHeader,
+  queryContent,
   RecordDialog,
+  RowActions,
   removeRow,
   request,
   resourcePath,
   StepProgress,
   useTranslation as useModuleTranslation,
+  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -56,9 +61,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
     create,
     add,
   } = useBellSchedule({ grid, readOnly });
-  if (query.isPending)
-    return <LoadingState>{moduleI18n.t("timetable:copy.loadingTheBellSchedule")}</LoadingState>;
-  if (query.isError) return <ErrorState error={query.error} />;
+  const state = queryContent(query);
   return (
     <section className="ui-stack">
       <Panel as="div" className="ui-stack">
@@ -68,7 +71,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
         />
         {!readOnly && (
           <div className="flex flex-wrap gap-2">
-            {(!slots.length || started) && (
+            {query.isSuccess && (!slots.length || started) && (
               <Button
                 onClick={() => {
                   setReview(started);
@@ -81,88 +84,94 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                   : moduleI18n.t("timetable:copy.prepareTheWholeDay")}
               </Button>
             )}
-            <Button variant="secondary" disabled={started} onClick={add}>
+            <Button variant="secondary" disabled={started || !query.isSuccess} onClick={add}>
               {moduleI18n.t("timetable:copy.addOnePeriod")}
             </Button>
           </div>
         )}
+        <AsyncList
+          state={state.status === "ready" ? { ...state, data: slots } : state}
+          onRetry={query.refetch}
+          label={moduleI18n.t("timetable:copy.theSchoolDay")}
+          className="ui-plain-list"
+          loadingCount={6}
+          getKey={(slot) => String(slot.id)}
+          empty={
+            <EmptyState title={moduleI18n.t("timetable:copy.theBellScheduleIsNotSetUp")}>
+              {moduleI18n.t("timetable:copy.chooseTheStartTimeNumberOfPeriods")}
+            </EmptyState>
+          }
+        >
+          {(value) => (
+            <DataRow
+              value={value}
+              title={(slot) =>
+                `${slot.position}. ${String(slot.start_time).slice(0, 5)}–${String(slot.end_time).slice(0, 5)}`
+              }
+              fields={[
+                {
+                  key: "duration",
+                  render: (slot) => (
+                    <ValueText>
+                      {clockMinutes(String(slot.end_time)) - clockMinutes(String(slot.start_time))}{" "}
+                      {moduleI18n.t("timetable:copy.minutesOfTeaching")}
+                    </ValueText>
+                  ),
+                },
+                {
+                  key: "break",
+                  render: (slot) => {
+                    const index = slots.findIndex((row) => row.id === slot.id);
+                    const previous = slots[index - 1];
+                    const gap = previous
+                      ? clockMinutes(String(slot.start_time)) -
+                        clockMinutes(String(previous.end_time))
+                      : 0;
+                    return gap > 0 ? (
+                      <ValueText>
+                        {moduleI18n.t("timetable:copy.break")} {gap}{" "}
+                        {moduleI18n.t("timetable:copy.min")}
+                      </ValueText>
+                    ) : null;
+                  },
+                },
+              ]}
+              actions={
+                readOnly
+                  ? undefined
+                  : (slot) => (
+                      <RowActions
+                        label={String(slot.position)}
+                        primary={{
+                          label: moduleI18n.t("timetable:copy.editTime"),
+                          onClick: () => setEditor({ row: slot, initial: slot }),
+                        }}
+                        actions={[
+                          {
+                            label: moduleI18n.t("timetable:copy.remove2"),
+                            tone: "danger",
+                            onClick: () =>
+                              confirm({
+                                title: moduleI18n.t("timetable:copy.removeThisPeriod"),
+                                description: moduleI18n.t(
+                                  "timetable:copy.thePeriodWillBeRemovedFromThe",
+                                ),
+                                confirmLabel: moduleI18n.t("timetable:copy.remove"),
+                                destructive: true,
+                                onConfirm: async () => {
+                                  await removeRow(resource, slot);
+                                  await refresh();
+                                },
+                              }),
+                          },
+                        ]}
+                      />
+                    )
+              }
+            />
+          )}
+        </AsyncList>
       </Panel>
-      {!slots.length ? (
-        <EmptyState title={moduleI18n.t("timetable:copy.theBellScheduleIsNotSetUp")}>
-          {moduleI18n.t("timetable:copy.chooseTheStartTimeNumberOfPeriods")}
-        </EmptyState>
-      ) : (
-        <ol className="space-y-2">
-          {slots.map((slot, index) => {
-            const gap =
-              index > 0
-                ? clockMinutes(String(slot.start_time)) -
-                  clockMinutes(String(slots[index - 1]?.end_time))
-                : 0;
-            return (
-              <li key={String(slot.id)}>
-                <Panel as="div" className="ui-stack">
-                  {gap > 0 && (
-                    <p className="text-sm text-(--color-muted-foreground)">
-                      {moduleI18n.t("timetable:copy.break")}
-                      {gap} {moduleI18n.t("timetable:copy.min")}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-5">
-                      <span className="flex size-11 items-center justify-center rounded-full bg-(--color-surface-200) font-semibold">
-                        {String(slot.position)}
-                        {"."}
-                      </span>
-                      <div>
-                        <p className="font-semibold tabular-nums">
-                          {String(slot.start_time).slice(0, 5)} {" –"}{" "}
-                          {String(slot.end_time).slice(0, 5)}
-                        </p>
-                        <p className="mt-1 text-sm text-(--color-muted-foreground)">
-                          {clockMinutes(String(slot.end_time)) -
-                            clockMinutes(String(slot.start_time))}{" "}
-                          {moduleI18n.t("timetable:copy.minutesOfTeaching")}
-                        </p>
-                      </div>
-                    </div>
-                    {!readOnly && (
-                      <div className="flex gap-2">
-                        <Button
-                          variant="secondary"
-                          onClick={() => setEditor({ row: slot, initial: slot })}
-                        >
-                          {moduleI18n.t("timetable:copy.editTime")}
-                        </Button>
-                        <Button
-                          tone="danger"
-                          variant="secondary"
-                          onClick={() =>
-                            confirm({
-                              title: moduleI18n.t("timetable:copy.removeThisPeriod"),
-                              description: moduleI18n.t(
-                                "timetable:copy.thePeriodWillBeRemovedFromThe",
-                              ),
-                              confirmLabel: moduleI18n.t("timetable:copy.remove"),
-                              destructive: true,
-                              onConfirm: async () => {
-                                await removeRow(resource, slot);
-                                await refresh();
-                              },
-                            })
-                          }
-                        >
-                          {moduleI18n.t("timetable:copy.remove2")}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </Panel>
-              </li>
-            );
-          })}
-        </ol>
-      )}
       <Dialog
         open={building}
         title={moduleI18n.t("timetable:copy.prepareAWholeSchoolDay")}
@@ -179,10 +188,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
             current={review || started ? 1 : 0}
           />
           {!review && !started && (
-            <fieldset
-              disabled={create.isPending || started}
-              className="grid gap-(--section-gap) sm:grid-cols-2"
-            >
+            <fieldset disabled={create.isPending || started} className="ui-form-grid">
               <Input
                 label={moduleI18n.t("timetable:copy.teachingStarts")}
                 type="time"
@@ -232,8 +238,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
               />
             </fieldset>
           )}
-          <Panel as="div">
-            <h4 className="font-semibold">{moduleI18n.t("timetable:copy.dayPreview")}</h4>
+          <DetailSection title={moduleI18n.t("timetable:copy.dayPreview")}>
             <ol className="mt-3 grid gap-2 sm:grid-cols-2">
               {preview.map((row) => (
                 <li key={row.position} className="text-sm tabular-nums">
@@ -250,7 +255,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
                 {previewError}
               </p>
             )}
-          </Panel>
+          </DetailSection>
           {create.isError && (
             <ErrorState
               title={moduleI18n.t("timetable:copy.theDayCouldNotBeCompletedSaved")}

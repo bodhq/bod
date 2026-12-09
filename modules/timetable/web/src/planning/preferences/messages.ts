@@ -1,8 +1,87 @@
 import type { MessageShape } from "@bod/core";
 export const preferenceCs = {
+  "priority.visual.overview": "Přehled",
+  "priority.visual.description":
+    "Povinné podmínky určují přípustný výsledek. Preference zlepšují rozmístění hodin.",
+  "priority.visual.search": "Najít pravidlo, učitele nebo výuku",
+  "priority.visual.activeCount": "Zapnutá pravidla: {{count}}",
+  "priority.visual.minutes": "min",
+  "priority.visual.lunchLength": "Souvislá obědová pauza",
+  "priority.visual.dailySubjects": "Cílový počet hodin předmětu denně",
+  "priority.visual.spacing": "Odstup ve dnech: {{value}}",
+  "priority.visual.window": "Časové okno {{start}}–{{end}}",
+  "priority.visual.limit": "{{value}}",
+  "priority.visual.disabledHint": "Pravidlo se při sestavování nepoužívá.",
+  "priority.visual.enabled": "Zapnuto",
+  "priority.visual.open": "Zobrazit",
+  "priority.visual.noResults": "Žádné pravidlo neodpovídá hledání.",
+  "priority.visual.requiredHint":
+    "Zapnuté povinné podmínky musí návrh splnit. Není možné je vyvážit lepšími preferencemi.",
+  "priority.visual.preferenceHint":
+    "Preference jsou cíle, nikoli zákazy. Vyšší váha znamená větší důležitost; všech cílů nemusí jít dosáhnout současně.",
+  "priority.visual.fixedHint":
+    "Platí vždy. Jejich podklady upravíte u výuky, dostupnosti a učeben.",
+  "priority.visual.reviewHint":
+    "Chybějící údaje o přesunech a neověřené údaje musí posoudit odpovědná osoba.",
+  "priority.visual.fixed.collisions": "Bez kolizí",
+  "priority.visual.fixed.coverage": "Úplná výuka",
+  "priority.visual.fixed.availability": "Dostupnost a učebny",
+  "priority.visual.fixed.transfers": "Reálné přesuny",
+  "priority.visual.fixedValue.collisions": "Žádný souběh pro stejného učitele, žáka ani učebnu.",
+  "priority.visual.fixedValue.coverage": "Dotace, zamčené hodiny, společné bloky a návaznosti.",
+  "priority.visual.fixedValue.availability":
+    "Školní kalendář, nedostupnost, kapacity a povinné typy učeben.",
+  "priority.visual.fixedValue.transfers": "Známá doba přesunu se musí vejít mezi hodiny.",
+  "priority.visual.empty.lunch_break": "Zajistěte souvislý čas na oběd v době otevření jídelny.",
+  "priority.visual.empty.minimize_gaps": "Určete přijatelný počet volných hodin mezi výukou.",
+  "priority.visual.empty.avoid_late_ends": "Nastavte, do kdy by měla výuka pokud možno končit.",
+  "priority.visual.empty.spread_subjects": "Rozložte opakovanou výuku předmětu do více dnů.",
+  "priority.visual.empty.teacher_time": "Vyberte učitele a jeho preferované dny a časy výuky.",
+  "priority.visual.empty.prefer_near_office": "Vyberte učitele a učebny v blízkosti jeho kabinetu.",
+  "priority.visual.empty.minimize_transfers": "Omezte zbytečné přesuny mezi budovami.",
+  "priority.visual.empty.prefer_home_room": "Upřednostněte výuku v kmenové učebně třídy.",
+  "priority.visual.empty.teaching_time":
+    "Vyberte předmět, skupinu nebo úvazek a preferovaný termín.",
+  "priority.visual.empty.prefer_room": "Pro konkrétní výuku upřednostněte zvolenou učebnu.",
+  "priority.required.transfers": "Známá doba přesunu musí stačit mezi navazujícími hodinami.",
+  "priority.needsReview": "Kontroly vyžadující posouzení",
+  "priority.needsReviewHint":
+    "Chybějící údaje o přesunu, odbornost učitele nebo nepřiřazená běžná učebna nejsou preference. Vyžadují kontrolu odpovědnou osobou; známý nedostatek času na přesun nebo chybějící povinný typ učebny blokuje převzetí.",
+  "priority.assignmentPreferences":
+    "Preferovaný nejdřívější začátek konkrétní výuky se nastavuje u úvazku. Také jde o preferenci, ne zákaz dřívějšího termínu. Časové preference nenahrazují evidovanou nedostupnost učitele.",
+
+  "priority.addTeacherLunch": "Nastavit oběd učitelů",
+  "priority.summary.window": "od {{start}} do {{end}}",
+  "priority.summary.distance": "cílová vzdálenost: {{value}}",
+  "priority.unbounded": "bez omezení",
+  "priority.selectedRoom": "Vybraná učebna",
+
+  "priority.lunchExists": "Oběd pro tento rozsah už existuje. Upravte jeho uložené pravidlo.",
+  "priority.category": "Typ pravidel",
+  "priority.required": "Povinné podmínky",
+  "priority.preferences": "Preference",
+  "priority.alwaysRequired": "Základní podmínky sestavení",
+  "priority.requiredHint":
+    "Tyto podmínky mají přednost před preferencemi. Vycházejí z úvazků, kalendáře, zvonění a dostupných podkladů; jejich hodnoty upravíte v příslušných podkladech.",
+  "priority.required.collisions": "Učitel, žák ani učebna nesmějí mít souběžnou výuku.",
+  "priority.required.coverage":
+    "Dodržet dotace, zamčené hodiny, společné bloky a zadanou délku navazující výuky.",
+  "priority.required.availability":
+    "Respektovat kalendář, nedostupnost, kapacity a typy učeben. Chybějící údaje musí kontrola označit jako neověřené.",
+  "priority.preferencesHint":
+    "Cíle pro kvalitu rozvrhu. Vyšší váha zvyšuje jejich důležitost, ale nedělá z nich povinnou podmínku. Nula je vypíná. Všem cílům nemusí jít vyhovět současně.",
+  "priority.currentSettings": "Uložené nastavení",
+  "priority.defaultSettings": "Výchozí hodnoty",
+  "priority.summary.gaps": "cílový počet oken: {{count}}",
+  "priority.summary.finish": "preferovaný konec do {{time}}",
+  "priority.summary.lunch": "{{duration}} min souvisle mezi {{start}} a {{end}}",
+  "priority.summary.spread": "cílový počet hodin denně: {{count}}, odstup ve dnech: {{days}}",
+  "priority.lunchAudience": "Komu zajistit oběd",
+  "priority.allTeachers": "Všichni učitelé",
+
   "priority.restoreDefaults": "Obnovit výchozí hodnoty",
   "priority.defaultsDescription":
-    "Nové návrhy dostávají základní pravidla automaticky. Všechny váhy i parametry můžete změnit; nula pravidlo vypíná. Pravidla pro konkrétního učitele či místnost vyžadují výběr cíle.",
+    "Pravidla platí pro tuto variantu. Závazné podmínky určují, co musí výsledek splnit; preference pomáhají vybrat lepší rozmístění.",
   "priority.installDefaults": "Doplnit výchozí pravidla",
   "priority.missingDefaults":
     "Chybí základní pravidla: {{count}}. Doplnění ponechá vaše vlastní hodnoty i vypnutá pravidla.",
@@ -35,7 +114,7 @@ export const preferenceCs = {
   "priority.saveRule": "Uložit pravidlo",
   "priority.lunch_break": "Obědová pauza",
   "priority.hint.lunch_break":
-    "Závazná souvislá pauza v časovém okně pro celou třídu včetně podskupin. Nastavení konkrétní třídy nahrazuje společné pravidlo.",
+    "Závazná pauza pro třídy včetně podskupin nebo pro učitele. Vlastní pravidlo konkrétní třídy či učitele nahrazuje společné nastavení stejné skupiny.",
   "priority.lunchEnabled": "Vyžadovat obědovou pauzu",
   "priority.lunchScope": "Platí pro",
   "priority.allClasses": "Všechny třídy",
@@ -54,7 +133,7 @@ export const preferenceCs = {
   "priority.loading": "Načítám preference…",
   "priority.configure": "Nastavit",
   "priority.enabled": "Váha: {{weight}}",
-  "priority.disabled": "Vypnutá preference",
+  "priority.disabled": "Vypnuto",
   "priority.choose": "Vyberte položku",
   "priority.unavailable": "Dříve uložená položka",
   "priority.weight": "Důležitost",
@@ -98,6 +177,89 @@ export const preferenceCs = {
   "priority.scope.student": "Žáci",
 } as const;
 export const preferenceEn = {
+  "priority.visual.overview": "Overview",
+  "priority.visual.description":
+    "Required conditions define a valid result. Preferences improve lesson placement.",
+  "priority.visual.search": "Find a rule, teacher or teaching assignment",
+  "priority.visual.activeCount": "Active rules: {{count}}",
+  "priority.visual.minutes": "min",
+  "priority.visual.lunchLength": "Uninterrupted lunch break",
+  "priority.visual.dailySubjects": "Target subject periods per day",
+  "priority.visual.spacing": "Day spacing: {{value}}",
+  "priority.visual.window": "Time window {{start}}–{{end}}",
+  "priority.visual.limit": "{{value}}",
+  "priority.visual.disabledHint": "This rule is not used when building the timetable.",
+  "priority.visual.enabled": "Enabled",
+  "priority.visual.open": "View",
+  "priority.visual.noResults": "No rules match your search.",
+  "priority.visual.requiredHint":
+    "The proposal must meet all enabled required conditions. Better preferences cannot compensate for them.",
+  "priority.visual.preferenceHint":
+    "Preferences are goals, not prohibitions. Higher weight means higher priority; meeting every goal may be impossible.",
+  "priority.visual.fixedHint":
+    "Always enforced. Edit their inputs in teaching assignments, availability and rooms.",
+  "priority.visual.reviewHint":
+    "Missing travel times and unverified data need review by a responsible person.",
+  "priority.visual.fixed.collisions": "No collisions",
+  "priority.visual.fixed.coverage": "Complete teaching",
+  "priority.visual.fixed.availability": "Availability and rooms",
+  "priority.visual.fixed.transfers": "Feasible travel",
+  "priority.visual.fixedValue.collisions":
+    "No overlapping lessons for the same teacher, student or room.",
+  "priority.visual.fixedValue.coverage":
+    "Required hours, locked lessons, shared blocks and consecutive periods.",
+  "priority.visual.fixedValue.availability":
+    "School calendar, unavailability, capacities and required room types.",
+  "priority.visual.fixedValue.transfers": "Known travel time must fit between lessons.",
+  "priority.visual.empty.lunch_break": "Allow uninterrupted lunch during canteen opening hours.",
+  "priority.visual.empty.minimize_gaps":
+    "Choose an acceptable number of free periods between lessons.",
+  "priority.visual.empty.avoid_late_ends": "Choose the preferred time to finish teaching.",
+  "priority.visual.empty.spread_subjects": "Spread recurring subject lessons across several days.",
+  "priority.visual.empty.teacher_time":
+    "Select a teacher and their preferred teaching days and times.",
+  "priority.visual.empty.prefer_near_office": "Select a teacher and rooms near their office.",
+  "priority.visual.empty.minimize_transfers": "Reduce unnecessary travel between buildings.",
+  "priority.visual.empty.prefer_home_room": "Prefer lessons in the class home room.",
+  "priority.visual.empty.teaching_time":
+    "Select a subject, group or assignment and preferred times.",
+  "priority.visual.empty.prefer_room": "Prefer a particular room for selected teaching.",
+  "priority.required.transfers": "Recorded transfer times must fit between consecutive lessons.",
+  "priority.needsReview": "Checks requiring review",
+  "priority.needsReviewHint":
+    "Missing transfer data, teacher qualifications or an unassigned ordinary room are not preferences. They require a responsible person to review them; known insufficient transfer time or a missing required room type blocks acceptance.",
+  "priority.assignmentPreferences":
+    "A preferred earliest start is configured on the teaching assignment. It is also a preference, not a ban on earlier times. Time preferences do not replace recorded teacher unavailability.",
+
+  "priority.addTeacherLunch": "Configure teacher lunch",
+  "priority.summary.window": "from {{start}} to {{end}}",
+  "priority.summary.distance": "target distance: {{value}}",
+  "priority.unbounded": "no limit",
+  "priority.selectedRoom": "Selected room",
+
+  "priority.lunchExists": "Lunch is already configured for this scope. Edit the existing rule.",
+  "priority.category": "Rule type",
+  "priority.required": "Required constraints",
+  "priority.preferences": "Preferences",
+  "priority.alwaysRequired": "Core generation constraints",
+  "priority.requiredHint":
+    "These constraints take precedence over preferences. They use workloads, the calendar, bells and available inputs; edit their values in the relevant preparation screens.",
+  "priority.required.collisions": "Teachers, students and rooms must not have overlapping lessons.",
+  "priority.required.coverage":
+    "Respect workloads, locked lessons, synchronized blocks and consecutive lesson lengths.",
+  "priority.required.availability":
+    "Respect the calendar, unavailability, capacities and room types. Missing data must be marked as unverified.",
+  "priority.preferencesHint":
+    "Timetable quality targets. A higher weight increases importance without making a target mandatory. Zero disables it. Meeting all targets at once may be impossible.",
+  "priority.currentSettings": "Saved settings",
+  "priority.defaultSettings": "Default values",
+  "priority.summary.gaps": "target free periods: {{count}}",
+  "priority.summary.finish": "preferred finish by {{time}}",
+  "priority.summary.lunch": "{{duration}} continuous minutes between {{start}} and {{end}}",
+  "priority.summary.spread": "target periods per day: {{count}}, at least {{days}} days apart",
+  "priority.lunchAudience": "Who needs a lunch break",
+  "priority.allTeachers": "All teachers",
+
   "priority.restoreDefaults": "Restore default values",
   "priority.defaultsDescription":
     "New drafts receive base rules automatically. All weights and parameters are editable; zero disables a rule. Rules for a specific teacher or room require a target.",
@@ -132,7 +294,7 @@ export const preferenceEn = {
   "priority.saveRule": "Save rule",
   "priority.lunch_break": "Lunch break",
   "priority.hint.lunch_break":
-    "A required continuous break within a time window for the whole class, including subgroups. A class-specific rule overrides the shared rule.",
+    "A required break for classes including subgroups, or for teachers. A class or teacher override replaces the shared setting for that audience.",
   "priority.lunchEnabled": "Require a lunch break",
   "priority.lunchScope": "Applies to",
   "priority.allClasses": "All classes",

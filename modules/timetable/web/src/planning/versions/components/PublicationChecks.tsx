@@ -8,19 +8,21 @@ import {
   Button,
   DateBadge,
   DetailHeader,
+  DetailList,
   ErrorState,
   LoadingState,
   NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
+  useQueryValue,
   useTranslation,
-  ValueText,
   ViewSwitcher,
 } from "@bod/core";
 import { useState } from "react";
 
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
+import { combineStudentFindings, isPreferenceFinding } from "../../analysis/findings";
 import { publicationTitle } from "../publication";
 import { PublicationFindings } from "./PublicationFindings";
 
@@ -46,7 +48,13 @@ export function PublicationChecks({
   const [view, setView] = useState("");
   const published = model.version.status === "published";
   const errors = model.additionalDiagnostics.filter((issue) => issue.severity === "error");
-  const warnings = model.additionalDiagnostics.filter((issue) => issue.severity !== "error");
+  const notes = combineStudentFindings(
+    model.additionalDiagnostics.filter((issue) => issue.severity !== "error"),
+  );
+  const warnings = notes.filter((issue) => !isPreferenceFinding(issue));
+  const preferences = notes.filter(isPreferenceFinding);
+  const [, setRule] = useQueryValue("rule");
+  const openRule = (id: string) => setRule(id, { step: "preferences", workspace: "" });
   const locate = (id: string, week: string) => {
     if (week) model.setWeekId(week);
     model.setInspectedId(id);
@@ -122,10 +130,19 @@ export function PublicationChecks({
     name: model.name,
     entries: model.entries,
   };
-  const findings = publication?.issues ?? [];
+  const findings = published ? [] : (publication?.issues ?? []);
+  const priorityFindings = findings.filter((issue) => issue.reason === "version_overlap");
+  const remainingFindings = findings.filter((issue) => issue.reason !== "version_overlap");
   const blockerCount = findings.length + errors.length;
   const currentView =
-    view || (blockerCount ? "blockers" : warnings.length ? "warnings" : "blockers");
+    view ||
+    (blockerCount
+      ? "blockers"
+      : warnings.length
+        ? "warnings"
+        : preferences.length
+          ? "preferences"
+          : "blockers");
   const complete =
     diagnostics.isSuccess &&
     !diagnostics.isFetching &&
@@ -259,24 +276,42 @@ export function PublicationChecks({
         }
       />
       {context}
+      {complete && !!priorityFindings.length && (
+        <ul className="ui-plain-list">{priorityFindings.map(renderFinding)}</ul>
+      )}
       <div role="status" className="ui-stack">
-        <DetailHeader
-          title={t(
-            !complete
-              ? "publication.checksIncomplete"
-              : published
-                ? "review.publishedTitle"
-                : model.publicationReady
-                  ? "review.ready"
-                  : "review.notReady",
-          )}
-        />
-        {complete && !warnings.length && (
-          <div className="page-actions">
-            <ValueText>{t("publication.blockerCount", { count: blockerCount })}</ValueText>
-            <ValueText>{t("publication.warningCount", { count: warnings.length })}</ValueText>
-          </div>
+        {!published && (
+          <DetailHeader
+            title={t(
+              !complete
+                ? "publication.checksIncomplete"
+                : published
+                  ? "review.publishedTitle"
+                  : model.publicationReady
+                    ? "review.ready"
+                    : "review.notReady",
+            )}
+          />
         )}
+        <DetailList
+          items={[
+            {
+              key: "blockers",
+              label: t("review.requiredFixes"),
+              value: complete ? blockerCount : "—",
+            },
+            {
+              key: "warnings",
+              label: t("review.needsReview"),
+              value: complete ? warnings.length : "—",
+            },
+            {
+              key: "preferences",
+              label: t("priority.preferences"),
+              value: complete ? preferences.length : "—",
+            },
+          ]}
+        />
       </div>
       {!model.writable && !published && <p>{t("review.readOnly")}</p>}
       {model.canDiagnose &&
@@ -285,30 +320,40 @@ export function PublicationChecks({
         ) : diagnostics.isError ? (
           <ErrorState error={diagnostics.error} onRetry={model.check} />
         ) : null)}
-      {!!warnings.length && (
+      {actions}
+      {(!!warnings.length || !!preferences.length) && (
         <ViewSwitcher
           label={t("review.findings")}
           value={currentView}
           onChange={setView}
           items={[
-            { id: "blockers", title: t("publication.blockerCount", { count: blockerCount }) },
-            { id: "warnings", title: t("publication.warningCount", { count: warnings.length }) },
+            { id: "blockers", title: t("review.requiredFixCount", { count: blockerCount }) },
+            { id: "warnings", title: t("review.needsReviewCount", { count: warnings.length }) },
+            {
+              id: "preferences",
+              title: t("review.preferenceCount", { count: preferences.length }),
+            },
           ]}
         />
       )}
       {currentView === "blockers" ? (
         <>
-          {!!findings.length && (
-            <PublicationFindings issues={findings} renderFinding={renderFinding} />
+          {!!remainingFindings.length && (
+            <PublicationFindings issues={remainingFindings} renderFinding={renderFinding} />
           )}
           {!!errors.length && (
-            <PlanningIssues issues={errors} context={issueContext} onLocate={locate} />
+            <PlanningIssues
+              issues={errors}
+              context={issueContext}
+              onLocate={locate}
+              onRule={openRule}
+            />
           )}
           {complete && !blockerCount && (
             <p>
               {t(
                 published
-                  ? "review.noFindings"
+                  ? "review.noBlockingFindings"
                   : model.publicationReady
                     ? "workspace.readyToPublish"
                     : "review.notReady",
@@ -317,20 +362,15 @@ export function PublicationChecks({
           )}
         </>
       ) : (
-        <PlanningIssues issues={warnings} context={issueContext} onLocate={locate} />
+        <PlanningIssues
+          issues={currentView === "preferences" ? preferences : warnings}
+          context={issueContext}
+          onLocate={locate}
+          onRule={openRule}
+        />
       )}
       {(!model.planning.membershipAvailable || model.planning.errors.length > 0) && (
         <p>{t("review.partial")}</p>
-      )}
-      {actions}
-      {onPrepare && (
-        <NavigationButton
-          size="default"
-          aria-label={t("planner.back")}
-          onClick={() => onPrepare("prepare")}
-        >
-          {t("planner.back")}
-        </NavigationButton>
       )}
     </Panel>
   );

@@ -11,6 +11,7 @@ import {
   FormActions,
   Input,
   Panel,
+  PanelHeader,
   rowLabel,
   Select,
   StepProgress,
@@ -197,11 +198,12 @@ export function ManualGroupDialog({ model }: { model: Model }) {
                 </p>
               ))}
             </div>
-            <Panel aria-label={t("manual.overlaps")}>
-              <h3 className="text-sm font-semibold">{t("manual.overlapsTitle")}</h3>
-              <p className="mt-1 text-xs text-(--color-muted-foreground)">
-                {t("manual.overlapsHint")}
-              </p>
+            <Panel aria-label={t("manual.overlaps")} className="ui-stack">
+              <PanelHeader
+                level="h3"
+                title={t("manual.overlapsTitle")}
+                description={t("manual.overlapsHint")}
+              />
               {reviewContext.membershipAvailable ? (
                 overlaps.length ? (
                   <ul className="mt-3 divide-y divide-(--color-border)">

@@ -84,28 +84,6 @@ def compile_preferences(builder: "TimetableModel") -> None:
     homes: dict[Any, set[int]] = defaultdict(set)
     for home in builder.snapshot.rows("group_home_rooms"):
         homes[home["group_id"]].add(builder.room_index[home["room_id"]])
-    spread_configured = any(r["code"] == "spread_subjects" for r in rules)
-    if not spread_configured:
-        counts: dict[tuple[Any, ...], list[cp_model_helper.Literal]] = defaultdict(list)
-        limits: dict[tuple[Any, ...], int] = {}
-        for period in builder.periods:
-            for weekday, present in period.weekdays.items():
-                default_key = (
-                    period.week_id,
-                    period.assignment["group_id"],
-                    period.assignment["subject_id"],
-                    weekday,
-                )
-                counts[default_key].append(present)
-                limits[default_key] = max(
-                    limits.get(default_key, 1), period.assignment["consecutive_periods"]
-                )
-        for default_key, presents in counts.items():
-            excess = model.new_int_var(
-                0, len(presents), f"default_spread_{len(builder.costs)}"
-            )
-            model.add_max_equality(excess, [0, sum(presents) - limits[default_key]])
-            builder.costs.append(excess * 10)
     own = {
         day: [
             e for e in events if e.assignment["teaching_plan_id"] == builder.plan["id"]
@@ -292,7 +270,7 @@ def compile_preferences(builder: "TimetableModel") -> None:
                 for (kind, _identity), rows in people.items():
                     lunches = (
                         builder.lunch_intervals.get((_identity, cohort_day), [])
-                        if kind == "student" and code == "minimize_gaps"
+                        if code == "minimize_gaps"
                         else []
                     )
                     cohort_key = (

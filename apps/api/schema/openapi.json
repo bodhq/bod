@@ -756,7 +756,7 @@
       "AnalysisScope": {
         "properties": {
           "calculation_version": {
-            "default": "timetable-analysis-3",
+            "default": "timetable-analysis-4",
             "title": "Calculation Version",
             "type": "string"
           },
@@ -5476,6 +5476,17 @@
             "pattern": "^[0-9a-f]{64}$",
             "title": "Expected Revision",
             "type": "string"
+          },
+          "result_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Revision"
           }
         },
         "required": [
@@ -5560,6 +5571,131 @@
           }
         },
         "title": "GenerationCapabilities",
+        "type": "object"
+      },
+      "GenerationPreview": {
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/VersionOverview"
+          },
+          "after_quality": {
+            "$ref": "#/components/schemas/GenerationQuality"
+          },
+          "before": {
+            "$ref": "#/components/schemas/VersionOverview"
+          },
+          "before_quality": {
+            "$ref": "#/components/schemas/GenerationQuality"
+          },
+          "current_revision": {
+            "title": "Current Revision",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GenerationPreviewGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "input_revision": {
+            "title": "Input Revision",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/TimetableIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "result_revision": {
+            "title": "Result Revision",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "result_revision",
+          "input_revision",
+          "current_revision",
+          "groups",
+          "before",
+          "after",
+          "before_quality",
+          "after_quality",
+          "issues"
+        ],
+        "title": "GenerationPreview",
+        "type": "object"
+      },
+      "GenerationPreviewGroup": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scope_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Scope Ids",
+            "type": "array"
+          },
+          "source_class_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Class Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source_class_id",
+          "scope_ids"
+        ],
+        "title": "GenerationPreviewGroup",
+        "type": "object"
+      },
+      "GenerationQuality": {
+        "properties": {
+          "gap_penalty": {
+            "title": "Gap Penalty",
+            "type": "number"
+          },
+          "late_end_penalty": {
+            "title": "Late End Penalty",
+            "type": "number"
+          },
+          "soft_penalty": {
+            "title": "Soft Penalty",
+            "type": "number"
+          }
+        },
+        "required": [
+          "soft_penalty",
+          "gap_penalty",
+          "late_end_penalty"
+        ],
+        "title": "GenerationQuality",
         "type": "object"
       },
       "GenerationRequest": {
@@ -5770,6 +5906,17 @@
                 "type": "null"
               }
             ]
+          },
+          "result_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Revision"
           },
           "run": {
             "$ref": "#/components/schemas/GenerationRunRead"
@@ -9606,6 +9753,14 @@
             "title": "Code",
             "type": "string"
           },
+          "enforcement": {
+            "enum": [
+              "required",
+              "preference"
+            ],
+            "title": "Enforcement",
+            "type": "string"
+          },
           "parameters": {
             "additionalProperties": true,
             "title": "Parameters",
@@ -9622,6 +9777,7 @@
         },
         "required": [
           "code",
+          "enforcement",
           "weight",
           "parameters",
           "requires_target"
@@ -12771,7 +12927,7 @@
             "type": "integer"
           },
           "calculation_version": {
-            "default": "timetable-analysis-3",
+            "default": "timetable-analysis-4",
             "title": "Calculation Version",
             "type": "string"
           },
@@ -16212,8 +16368,50 @@
         "title": "TimetableEntryState",
         "type": "object"
       },
+      "TimetableGapInterval": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "free_periods": {
+            "title": "Free Periods",
+            "type": "integer"
+          },
+          "overlaps_lunch_window": {
+            "default": false,
+            "title": "Overlaps Lunch Window",
+            "type": "boolean"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "free_periods"
+        ],
+        "title": "TimetableGapInterval",
+        "type": "object"
+      },
       "TimetableIssue": {
         "properties": {
+          "actual_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual End"
+          },
           "available_transfer_seconds": {
             "anyOf": [
               {
@@ -16341,6 +16539,35 @@
             ],
             "title": "From Room Id"
           },
+          "gap_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Count"
+          },
+          "gap_intervals": {
+            "items": {
+              "$ref": "#/components/schemas/TimetableGapInterval"
+            },
+            "title": "Gap Intervals",
+            "type": "array"
+          },
+          "gap_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gap Limit"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -16377,6 +16604,18 @@
               }
             ],
             "title": "Preference Weight"
+          },
+          "preferred_end": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred End"
           },
           "recommendation": {
             "anyOf": [
@@ -16453,6 +16692,17 @@
             },
             "title": "Teaching Assignment Ids",
             "type": "array"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
           },
           "to_room_id": {
             "anyOf": [
@@ -65391,6 +65641,177 @@
           }
         },
         "summary": "Cancel",
+        "tags": [
+          "timetable generation"
+        ]
+      }
+    },
+    "/api/v1/timetable/generation-runs/{run_id}/preview": {
+      "get": {
+        "operationId": "run_preview_api_v1_timetable_generation_runs__run_id__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Run Preview",
         "tags": [
           "timetable generation"
         ]

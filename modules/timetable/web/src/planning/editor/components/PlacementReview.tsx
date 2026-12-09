@@ -3,9 +3,9 @@ import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
   Badge,
-  BadgeGroup,
   Button,
   DateText,
+  DetailHeader,
   DetailList,
   DetailSection,
   Dialog,
@@ -17,6 +17,7 @@ import {
   Select,
   useTranslation,
   useWorkspaceRefresh,
+  ValueText,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -186,15 +187,13 @@ export function PlacementReview({
         {preview.isPending ? (
           <LoadingState>{t("review.checking")}</LoadingState>
         ) : preview.isError ? (
-          <ErrorState error={preview.error} />
+          <ErrorState error={preview.error} onRetry={() => preview.mutate()} />
         ) : preview.data ? (
           <>
-            <BadgeGroup>
-              <Badge kind="status" tone={preview.data.can_apply ? "info" : "danger"}>
-                {t(preview.data.can_apply ? "review.readyToApply" : "placement.conflicts")}
-              </Badge>
-              <Badge kind="count">{t("review.changeCount", { count: changes.length })}</Badge>
-            </BadgeGroup>
+            <DetailHeader
+              title={t(preview.data.can_apply ? "review.readyToApply" : "placement.conflicts")}
+              metadata={<ValueText>{t("review.changeCount", { count: changes.length })}</ValueText>}
+            />
             <DetailSection title={t("review.changes")}>
               {!changes.length && <p>{t("commands.emptyPreview")}</p>}
               <ul className="ui-plain-list">
@@ -348,11 +347,6 @@ export function PlacementReview({
           </>
         ) : (
           <Button onClick={() => preview.mutate()}>{t("commands.preview")}</Button>
-        )}
-        {preview.isError && (
-          <Button variant="secondary" onClick={() => preview.mutate()}>
-            {t("commands.preview")}
-          </Button>
         )}
         {apply.isError && <ErrorState error={apply.error} />}
         <FormActions

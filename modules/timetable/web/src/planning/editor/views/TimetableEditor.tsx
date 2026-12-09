@@ -273,12 +273,6 @@ export function TimetableEditor({
   );
   return (
     <section className="planner-editor" data-workspace={mode === "edit" ? workspace : "review"}>
-      {mode === "edit" && workspace !== "manual" && (
-        <Panel className="ui-stack">
-          {versionControls}
-          {!generating && progress}
-        </Panel>
-      )}
       {planning.errors.length > 0 && (
         <ErrorState
           title={moduleI18n.t("timetable:copy.somePlanningDataCouldNotBeLoaded")}
@@ -500,6 +494,7 @@ export function TimetableEditor({
       )}
       {analyzing && (
         <TimetableAnalysis
+          context={studio}
           embedded
           versionId={String(version.id)}
           onClose={() => setWorkspace("manual")}
@@ -543,6 +538,7 @@ export function TimetableEditor({
           }}
           model={studio}
           onClose={() => setWorkspace("manual")}
+          onReview={onReview}
           onPrepare={
             onPrepare
               ? (step, assignmentId) => {

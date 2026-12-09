@@ -9,6 +9,7 @@ from bod_core.domain.services import instant, overlaps, require
 from bod_school.repository import RosterSnapshot
 
 from ..diagnostics import version_issues
+from ..lunch import evaluate_lunch, minutes
 from ..mobility import qualification_interval_status
 from ..planning import validation_service
 from ..repository import PlanningSnapshot, content_hash, resolved_lessons
@@ -235,6 +236,7 @@ def analyze(
         snapshot.rows("time_slots", time_grid_id=version["time_grid_id"]),
         key=lambda s: s["start_time"],
     )
+    lunch_breaks = evaluate_lunch(snapshot, all_lessons)[1]
     daily: dict[tuple[str, UUID, date], list[dict[str, Any]]] = defaultdict(list)
     for row in lessons:
         day = row["starts_at"].date()
@@ -264,6 +266,10 @@ def analyze(
             for s in slots
             if first <= s["start_time"]
             and s["end_time"] <= last
+            and not any(
+                minutes(s["start_time"]) < end and start < minutes(s["end_time"])
+                for start, end in lunch_breaks.get((identity, day), [])
+            )
             and not any(
                 r["starts_at"].time() < s["end_time"]
                 and s["start_time"] < r["ends_at"].time()

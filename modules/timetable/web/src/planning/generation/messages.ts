@@ -1,5 +1,41 @@
 import type { MessageShape } from "@bod/core";
 export const generationCs = {
+  "generator.resultChanged":
+    "Generátor mezitím uložil jiný návrh. Obnovte náhled a před převzetím jej zkontrolujte.",
+  "generator.previewLoading": "Načítám úplný náhled návrhu…",
+  "generator.previewStale":
+    "Podklady se od tohoto sestavení změnily. Náhled porovnává původní vstupy s uloženým návrhem; převzetí znovu ověří server.",
+  "generator.refreshPreview": "Načíst aktuální návrh",
+  "generator.quality.soft_penalty": "Celková penalizace",
+  "generator.quality.gap_penalty": "Penalizace oken",
+  "generator.quality.late_end_penalty": "Penalizace pozdních konců",
+  "generator.beforeAfter": "{{before}} → {{after}}",
+  "generator.qualityHint":
+    "Původní stav a návrh podle stejných pravidel za celé období varianty. Nižší penalizace je lepší; nula sama nepotvrzuje splnění povinných podmínek.",
+  "generator.previewView": "Prohlížení návrhu",
+  "generator.previewTimetable": "Rozvrh",
+  "generator.previewChanges": "Změny ({{count}})",
+  "generator.previewSide": "Zobrazené rozmístění",
+  "generator.original": "Původní",
+  "generator.proposal": "Návrh",
+  "generator.allTeachers": "Všichni učitelé",
+  "generator.identityHint":
+    "Přesuny jsou spárované podle identity hodiny. Nové identity jsou uvedené jako přidané nebo odebrané hodiny.",
+  "generator.notPlaced": "Neumístěno",
+  "generator.changeTerm": "{{day}}, {{position}}. hodina, {{time}}, {{room}}",
+  "generator.change.added": "Přidaná hodina",
+  "generator.change.removed": "Odebraná hodina",
+  "generator.change.changed": "Změněná hodina",
+  "generator.continueReview": "Pokračovat ke kontrole a zveřejnění",
+  "generator.lessonTime": "Čas výuky",
+
+  "generator.reviewResult": "Kontrola návrhu",
+  "generator.placedLabel": "Rozmístěné hodiny",
+  "generator.placedValue": "{{placed}} z {{required}}",
+  "generator.preferenceScore": "Penalizace preferencí",
+  "generator.verificationLabel": "Rozsah ověření",
+  "generator.verifiedResult": "Bez neověřených údajů podle kontroly",
+
   "generator.activeTitle": "Probíhající sestavení",
   "generator.alreadyActive":
     "Tato varianta už má spuštěné sestavení. Otevřete jeho průběh; další běh teď není potřeba.",
@@ -16,7 +52,7 @@ export const generationCs = {
     "Sestavování nemá časový limit. Po nalezení celého návrhu pokračuje v jeho vylepšování; běh můžete zastavit a uložený návrh potom převzít.",
   "generator.optimizing": "Všechny hodiny rozmístěné, vylepšujeme návrh",
   "generator.improvingHint":
-    "Platný návrh je nalezený a průběžně uložený. Zlepšuji jeho kvalitu. Běh můžete zastavit a návrh převzít.",
+    "Všechny hodiny jsou rozmístěné a návrh je uložený. Generátor dále zlepšuje preference. Před převzetím projděte výsledek kontroly.",
   "generator.error.workload":
     "Některým úvazkům chybí počet hodin v týdnu. Doplňte jejich dotace v podkladech.",
   "generator.error.block":
@@ -140,6 +176,42 @@ export const generationCs = {
   "generator.reason": "Důvod ukončení: {{reason}}",
 } as const;
 export const generationEn = {
+  "generator.resultChanged":
+    "The generator saved a different proposal. Refresh the preview and review it before accepting.",
+  "generator.previewLoading": "Loading the complete proposal preview…",
+  "generator.previewStale":
+    "Inputs have changed since this run. The preview compares original inputs with the saved proposal; the server validates acceptance again.",
+  "generator.refreshPreview": "Load current proposal",
+  "generator.quality.soft_penalty": "Total penalty",
+  "generator.quality.gap_penalty": "Gap penalty",
+  "generator.quality.late_end_penalty": "Late finish penalty",
+  "generator.beforeAfter": "{{before}} → {{after}}",
+  "generator.qualityHint":
+    "Original and proposed timetables use the same rules over the full validity period. A lower penalty is better; zero alone does not confirm required constraints.",
+  "generator.previewView": "Proposal view",
+  "generator.previewTimetable": "Timetable",
+  "generator.previewChanges": "Changes ({{count}})",
+  "generator.previewSide": "Displayed arrangement",
+  "generator.original": "Original",
+  "generator.proposal": "Proposal",
+  "generator.allTeachers": "All teachers",
+  "generator.identityHint":
+    "Moves are matched by lesson identity. New identities appear as added or removed lessons.",
+  "generator.notPlaced": "Not placed",
+  "generator.changeTerm": "{{day}}, period {{position}}, {{time}}, {{room}}",
+  "generator.change.added": "Added lesson",
+  "generator.change.removed": "Removed lesson",
+  "generator.change.changed": "Changed lesson",
+  "generator.continueReview": "Continue to validation and publication",
+  "generator.lessonTime": "Lesson time",
+
+  "generator.reviewResult": "Review proposal",
+  "generator.placedLabel": "Placed periods",
+  "generator.placedValue": "{{placed}} of {{required}}",
+  "generator.preferenceScore": "Preference penalty",
+  "generator.verificationLabel": "Verification coverage",
+  "generator.verifiedResult": "No unverified inputs reported by validation",
+
   "generator.activeTitle": "Generation in progress",
   "generator.alreadyActive":
     "This version already has an active generation run. Open its progress instead of starting another run.",

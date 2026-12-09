@@ -1,4 +1,4 @@
-import { RecordRow } from "@bod/core";
+import { ContentColumns, RecordRow } from "@bod/core";
 
 import { ExcuseTasksPanel } from "../components/ExcuseTasks";
 import { AttendancePanel } from "../components/PersonalAttendance";
@@ -28,10 +28,10 @@ export function OverviewLoading() {
         <OverviewLayout
           overview={overview}
           personal={
-            <div className="dashboard-columns">
+            <ContentColumns>
               <PendingSchedule />
               <AttendancePanel />
-            </div>
+            </ContentColumns>
           }
           excuses={<ExcuseTasksPanel />}
           teacher={<PendingSchedule />}

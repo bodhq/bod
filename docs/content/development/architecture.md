@@ -22,6 +22,19 @@ API ukládá požadavky a neměnné vstupy do databázové fronty; výpočet nep
 v obsluze HTTP požadavku. Pracovník průběžně ukládá ověřený návrh a reaguje
 na zastavení. Převzetí návrhu je samostatný příkaz, který znovu kontroluje
 revizi podkladů a doménová pravidla. Výpočet nepoužívá další frontovací službu.
+Náhled výsledku generování čte celý uložený kandidát a jeho neměnné vstupy
+v jedné odpovědi. Vrací původní a navržené rozmístění, porovnatelné penalizace
+a úplné nálezy. Rozsah třídy a názvy skupin vycházejí ze stejného původního
+snímku včetně časových překryvů členství; náhled proto nepotřebuje identity žáků.
+Stránkování seznamu výsledků nesmí ořezat náhled mřížky.
+Převzetí může připnout `result_revision`; server odmítne mezitím změněný kandidát.
+Náhled nevytváří pracovní variantu ani nezveřejňuje výuku.
+Profil pravidel zveřejňuje `enforcement` pro rozlišení zapnutých povinných
+podmínek od preferencí. Chybějící nebo vypnutá preference se nepřidává jako
+skrytý optimalizační cíl. Preferovaný začátek úvazku a přednost doplnění učeben
+zůstávají výslovnou součástí nastavení výuky a strategie úplnosti návrhu.
+
+
 
 ## Vlastnictví
 

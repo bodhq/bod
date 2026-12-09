@@ -1,7 +1,0 @@
-@layer components {
-  .access-permission-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    gap: var(--bod-space-2) var(--bod-space-4);
-  }
-}

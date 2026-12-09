@@ -1,11 +1,13 @@
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
 import { cn } from "../../utils";
+import { ControlCopy } from "./ControlCopy";
 
 export interface Choice<T extends string> {
   value: T;
   label: string;
   content?: ReactNode;
+  description?: ReactNode;
   lang?: string;
   icon?: ReactNode;
   tone?: "danger" | "warning" | "info" | "success";
@@ -30,7 +32,7 @@ export function ChoiceGroup<T extends string>({
   disabled?: boolean;
   optionContext?: string;
   required?: boolean;
-  layout?: "wrap" | "scroll" | "list" | "grid";
+  layout?: "wrap" | "scroll" | "list" | "grid" | "cards";
   className?: string;
 }) {
   const name = useId();
@@ -89,12 +91,26 @@ export function ChoiceGroup<T extends string>({
             disabled={disabled}
             required={required}
             aria-label={optionContext ? `${option.label}: ${optionContext}` : option.label}
+            aria-describedby={
+              option.description != null && option.content == null
+                ? `${name}-${option.value}-description`
+                : undefined
+            }
             onChange={() => onChange(option.value)}
           />
           <span>
             {option.icon}
             <span className={option.content != null ? "ui-choice-content" : undefined}>
-              {option.content ?? option.label}
+              {option.content ??
+                (option.description != null ? (
+                  <ControlCopy
+                    label={option.label}
+                    description={option.description}
+                    descriptionId={`${name}-${option.value}-description`}
+                  />
+                ) : (
+                  option.label
+                ))}
             </span>
           </span>
         </label>

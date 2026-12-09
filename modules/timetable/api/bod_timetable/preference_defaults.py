@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID, uuid5
 
 from bod_core.access.services import AccessContext
@@ -29,6 +29,7 @@ TARGETED = {"teacher_time", "prefer_near_office", "teaching_time", "prefer_room"
 
 class PreferenceDefault(DomainRead):
     code: PreferenceCode
+    enforcement: Literal["required", "preference"]
     weight: int
     parameters: dict[str, Any]
     requires_target: bool
@@ -57,6 +58,7 @@ def preference_profile() -> PreferenceProfile:
         rules.append(
             PreferenceDefault(
                 code=code,
+                enforcement="required" if code == "lunch_break" else "preference",
                 weight=weight,
                 parameters=jsonable_encoder(parameters),
                 requires_target=code in TARGETED,
@@ -76,10 +78,16 @@ def install_defaults(
     version = current.repo.one("timetable_versions", id=version_id)
     if version["status"] != "draft":
         fail("version_not_draft", "version_not_draft")
+    existing = current.repo.rows(
+        "timetable_preferences", timetable_version_id=version_id
+    )
     configured = {
         row["code"]
-        for row in current.repo.rows(
-            "timetable_preferences", timetable_version_id=version_id
+        for row in existing
+        if row["code"] != "lunch_break"
+        or (
+            (row["parameters"] or {}).get("scope", "class") == "class"
+            and not (row["parameters"] or {}).get("group_id")
         )
     }
     resource = next(r for r in RESOURCES if r.name == "timetable_preferences")
@@ -90,8 +98,13 @@ def install_defaults(
         # vlastni nastaveni vcetne vahy nula ma prednost pred vychozim profilem
         if rule.requires_target or rule.code in configured:
             continue
+        identity = uuid5(version_id, "preference-default:" + rule.code)
+        suffix = 0
+        while any(row["id"] == identity for row in existing):
+            suffix += 1
+            identity = uuid5(version_id, f"preference-default:{rule.code}:{suffix}")
         data = {
-            "id": uuid5(version_id, "preference-default:" + rule.code),
+            "id": identity,
             "timetable_version_id": version_id,
             "code": rule.code,
             "weight": rule.weight,

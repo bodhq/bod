@@ -1,6 +1,6 @@
 from collections import defaultdict
 from datetime import date, time
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -13,6 +13,8 @@ from .checks import TimetableIssue
 
 
 class LunchParameters(DomainInput):
+    scope: Literal["class", "teacher"] = "class"
+    teacher_id: UUID | None = None
     group_id: UUID | None = None
     window_start: time = time(11)
     window_end: time = time(14)
@@ -20,6 +22,10 @@ class LunchParameters(DomainInput):
 
     @model_validator(mode="after")
     def valid_window(self) -> "LunchParameters":
+        if (self.scope == "class" and self.teacher_id is not None) or (
+            self.scope == "teacher" and self.group_id is not None
+        ):
+            raise ValueError("lunch_scope_invalid")
         if (
             minutes(self.window_end) - minutes(self.window_start)
             < self.duration_minutes
@@ -142,10 +148,12 @@ def evaluate_lunch(
             specific = [
                 (rule, params)
                 for rule, params in applicable
-                if params.group_id == group["id"]
+                if params.scope == "class" and params.group_id == group["id"]
             ]
             selected = specific or [
-                (rule, params) for rule, params in applicable if params.group_id is None
+                (rule, params)
+                for rule, params in applicable
+                if params.scope == "class" and params.group_id is None
             ]
             students = students_by_group.get(group["id"], set())
             rows = rows_by_group.get(group["id"], [])
@@ -178,6 +186,48 @@ def evaluate_lunch(
                             key=str,
                         ),
                         student_ids=sorted(students, key=str),
+                    )
+                )
+        rows_by_teacher: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
+        for row in daily:
+            rows_by_teacher[row["teacher_id"]].append(row)
+        for teacher_id, rows in rows_by_teacher.items():
+            specific = [
+                (r, p)
+                for r, p in applicable
+                if p.scope == "teacher" and p.teacher_id == teacher_id
+            ]
+            selected = specific or [
+                (r, p)
+                for r, p in applicable
+                if p.scope == "teacher" and p.teacher_id is None
+            ]
+            for rule, params in selected:
+                if rule["weight"] <= 0:
+                    continue
+                interval = free_lunch(rows, params, zone)
+                if interval is not None:
+                    breaks[(teacher_id, day)].append(interval)
+                    continue
+                issues.append(
+                    TimetableIssue(
+                        code="lunch_break_missing",
+                        message="lunch_break_missing",
+                        preference_id=rule["id"],
+                        first_date=day,
+                        teacher_id=teacher_id,
+                        entry_ids=sorted(
+                            {r["timetable_entry_id"] for r in rows}, key=str
+                        ),
+                        teaching_assignment_ids=sorted(
+                            {
+                                entries[r["timetable_entry_id"]][
+                                    "teaching_assignment_id"
+                                ]
+                                for r in rows
+                            },
+                            key=str,
+                        ),
                     )
                 )
     return issues, dict(breaks)

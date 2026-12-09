@@ -1,9 +1,10 @@
-import type { ButtonHTMLAttributes, ComponentProps } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 
 import { Loader2 } from "lucide-react";
 import { forwardRef } from "react";
 
 import { cn } from "../../utils";
+import { ControlCopy } from "../forms/ControlCopy";
 import { Link } from "../navigation/Link";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -13,6 +14,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   isLoading?: boolean;
   isPressed?: boolean;
   contentClassName?: string;
+  description?: ReactNode;
 }
 
 function buttonAppearance(
@@ -39,6 +41,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     disabled,
     className,
     contentClassName,
+    description,
     children,
     type = "button",
     tabIndex = 0,
@@ -54,12 +57,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       tabIndex={tabIndex}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
+      data-description={description != null || undefined}
       aria-pressed={props["aria-pressed"] ?? isPressed}
       {...buttonAppearance(variant, size, className, tone)}
     >
       <span className={cn("button-content", contentClassName)}>
         {isLoading && <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
-        {children}
+        {description != null ? (
+          <ControlCopy label={children} description={description} />
+        ) : (
+          children
+        )}
       </span>
     </button>
   );

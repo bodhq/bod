@@ -2,13 +2,15 @@ import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
   Badge,
-  BadgeGroup,
   Button,
   ChoiceGroup,
+  DetailList,
   Dialog,
+  DialogActions,
   ErrorState,
   NavigationButton,
   patchRow,
+  RowActions,
   rowLabel,
   Select,
   useTranslation,
@@ -17,12 +19,13 @@ import { useMutation } from "@tanstack/react-query";
 
 import { placementIssues } from "../validation";
 import { PlacementIssues } from "./PlacementIssues";
+import { PlacementTerms } from "./PlacementTerms";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 
 export function PlacementInspector({ model }: { model: Model }) {
-  const { t, i18n } = useTranslation("timetable");
-  const { inspected, inspectedAssignment, subject, group, name, slots, writable } = model;
+  const { t } = useTranslation("timetable");
+  const { inspected, inspectedAssignment, subject, group, name, writable } = model;
   const toggleLock = useMutation({
     mutationFn: async () => {
       if (!inspected) return;
@@ -32,89 +35,114 @@ export function PlacementInspector({ model }: { model: Model }) {
   });
   if (!inspected || !inspectedAssignment) return null;
   const close = () => model.setInspectedId("");
-  const day = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    weekday: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(2024, 0, Number(inspected.day_of_week))));
   return (
     <Dialog
       open
       title={subject(inspectedAssignment)}
+      description={
+        writable
+          ? t(inspected.is_locked ? "studio.unlockBeforeEditing" : "studio.inspectorHint")
+          : undefined
+      }
       onClose={close}
       showCancel
       busy={toggleLock.isPending}
     >
       <div className="ui-stack">
-        <BadgeGroup>
-          <Badge kind="group">{group(inspectedAssignment)}</Badge>
-          <Badge kind="person">
-            {name(inspectedAssignment.teacher_id, "users", t("studio.teacher"))}
-          </Badge>
-          <Badge kind="time">
-            {t("studio.lessonTime", {
-              day,
-              position: slots.find((row) => row.id === inspected.time_slot_id)?.position ?? "?",
-            })}
-          </Badge>
-          <Badge kind="room">
-            {inspected.room_id
-              ? name(inspected.room_id, "rooms", t("studio.room"))
-              : t("studio.noRoom")}
-          </Badge>
-          {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
-        </BadgeGroup>
+        {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
+        <DetailList
+          items={[
+            { key: "group", label: t("studio.group"), value: group(inspectedAssignment) },
+            {
+              key: "teacher",
+              label: t("studio.teacher"),
+              value: name(inspectedAssignment.teacher_id, "users", t("studio.teacher")),
+            },
+            {
+              key: "week",
+              label: t("studio.week"),
+              value: model.weeks.find((row) => row.id === inspected.cycle_week_id)?.code ?? "—",
+            },
+            {
+              key: "time",
+              label: t("placement.period"),
+              value: <PlacementTerms model={model} rows={[inspected]} includeRoom={false} />,
+            },
+            {
+              key: "room",
+              label: t("studio.room"),
+              value: inspected.room_id
+                ? name(inspected.room_id, "rooms", t("studio.room"))
+                : t("studio.noRoom"),
+            },
+          ]}
+        />
         <PlacementIssues
           issues={placementIssues(inspected, model.entries, model.assignments, model.context)}
         />
         {toggleLock.isError && <ErrorState error={toggleLock.error} />}
         {writable && (
-          <div className="form-actions">
-            <Button
-              disabled={!!inspected.is_locked || toggleLock.isPending}
-              onClick={() => {
-                close();
-                model.setEditor({ initial: inspected, existing: inspected });
-              }}
-            >
-              {t("studio.editLesson")}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={!!inspected.is_locked}
-              onClick={() => {
-                model.setMoving(inspected);
-                close();
-              }}
-            >
-              {t("studio.move")}
-            </Button>
-            <Button
-              variant="secondary"
-              isLoading={toggleLock.isPending}
-              onClick={() => toggleLock.mutate()}
-            >
-              {t(inspected.is_locked ? "commands.unlock" : "commands.lock")}
-            </Button>
-            <Button
-              tone="danger"
-              variant="secondary"
-              disabled={!!inspected.is_locked || toggleLock.isPending}
-              onClick={() =>
-                model.confirm({
-                  title: t("studio.removeTitle"),
-                  description: t("studio.removeHint"),
-                  confirmLabel: t("studio.remove"),
-                  destructive: true,
-                  onConfirm: async () => {
-                    model.reviewRows([], [String(inspected.id)]);
-                    close();
-                  },
-                })
-              }
-            >
-              {t("studio.remove")}
-            </Button>
-          </div>
+          <DialogActions>
+            <div className="form-actions">
+              <RowActions
+                label={subject(inspectedAssignment)}
+                primary={
+                  inspected.is_locked
+                    ? {
+                        label: t("commands.unlock"),
+                        disabled: toggleLock.isPending,
+                        isLoading: toggleLock.isPending,
+                        onClick: () => toggleLock.mutate(),
+                      }
+                    : {
+                        label: t("studio.editLesson"),
+                        disabled: toggleLock.isPending,
+                        onClick: () => {
+                          close();
+                          model.setEditor({ initial: inspected, existing: inspected });
+                        },
+                      }
+                }
+                actions={
+                  inspected.is_locked
+                    ? []
+                    : [
+                        {
+                          label: t(inspected.is_locked ? "commands.unlock" : "commands.lock"),
+                          disabled: toggleLock.isPending,
+                          isLoading: toggleLock.isPending,
+                          onClick: () => toggleLock.mutate(),
+                        },
+                        {
+                          label: t("studio.remove"),
+                          tone: "danger",
+                          disabled: !!inspected.is_locked || toggleLock.isPending,
+                          onClick: () =>
+                            model.confirm({
+                              title: t("studio.removeTitle"),
+                              description: t("studio.removeHint"),
+                              confirmLabel: t("studio.remove"),
+                              destructive: true,
+                              onConfirm: async () => {
+                                model.reviewRows([], [String(inspected.id)]);
+                                close();
+                              },
+                            }),
+                        },
+                      ]
+                }
+              />
+              <Button
+                disabled={!!inspected.is_locked || toggleLock.isPending}
+                onClick={() => {
+                  model.setMoving(inspected);
+                  close();
+                }}
+              >
+                {t("studio.move")}
+              </Button>
+            </div>
+          </DialogActions>
         )}
       </div>
     </Dialog>
@@ -175,10 +203,7 @@ export function PlacementTools({ model }: { model: Model }) {
         size="default"
         aria-label={t(moving ? "studio.cancelMove" : "studio.clearSelection")}
         disabled={!selected}
-        onClick={() => {
-          model.setMoving(null);
-          model.setAssignmentId("");
-        }}
+        onClick={model.clearSelection}
       >
         {t(moving ? "studio.cancelMove" : "studio.clearSelection")}
       </NavigationButton>

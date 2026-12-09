@@ -50,8 +50,13 @@
 }
 .planner-context-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
   gap: var(--bod-space-3);
   align-items: center;
+}
+.planner-context-row > * {
+  min-inline-size: 0;
 }
 .planner-editor {
   display: flex;
@@ -138,21 +143,4 @@
   .planner-placement-tools {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
   }
-}
-
-/* volby rezimu drzi popis u nazvu a na telefonu se skladaji pod sebe */
-.ui-choice-group.planner-generation-modes[data-layout="grid"] {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-}
-
-.planner-generation-mode {
-  display: grid;
-  gap: var(--bod-space-2);
-  text-align: start;
-}
-.planner-generation-settings {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--bod-space-4);
-  align-items: start;
 }

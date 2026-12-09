@@ -5,6 +5,7 @@ import {
   Button,
   Checkbox,
   DatePicker,
+  DetailList,
   Dialog,
   ErrorState,
   FormActions,
@@ -12,6 +13,7 @@ import {
   LoadingState,
   i18n as moduleI18n,
   Panel,
+  PanelHeader,
   rowLabel,
   Select,
   StepProgress,
@@ -281,30 +283,35 @@ export function AutomaticGroupBuilder({
                 )}
               </>
             )}
-            <Panel as="div">
-              <h3 className="font-semibold">
-                {review
-                  ? moduleI18n.t("school:copy.reviewBeforeCreating")
-                  : moduleI18n.t("school:copy.countPreview")}
-              </h3>
-              <p className="mt-1 text-sm text-(--color-muted-foreground)">
-                {classroom ? rowLabel(classroom) : moduleI18n.t("school:copy.chooseASourceClass")}
-                {","} {enrollments.length} {moduleI18n.t("school:copy.studentsEnrolledOn")}
-                {day || moduleI18n.t("school:copy.theSelectedDate")}
-              </p>
-              <div className="mt-3 divide-y divide-(--color-border)">
-                {counts.map((value, index) => (
-                  <div
-                    key={groupKey(index)}
-                    className="flex items-center justify-between gap-3 py-2 text-sm"
-                  >
-                    <span>{groupName(index)}</span>
-                    <strong>
+            <Panel as="div" className="ui-stack">
+              <PanelHeader
+                level="h3"
+                title={
+                  review
+                    ? moduleI18n.t("school:copy.reviewBeforeCreating")
+                    : moduleI18n.t("school:copy.countPreview")
+                }
+                description={
+                  <>
+                    {classroom
+                      ? rowLabel(classroom)
+                      : moduleI18n.t("school:copy.chooseASourceClass")}
+                    {","} {enrollments.length} {moduleI18n.t("school:copy.studentsEnrolledOn")}{" "}
+                    {day || moduleI18n.t("school:copy.theSelectedDate")}
+                  </>
+                }
+              />
+              <DetailList
+                items={counts.map((value, index) => ({
+                  key: groupKey(index),
+                  label: groupName(index),
+                  value: (
+                    <>
                       {value} {moduleI18n.t("school:copy.students")}
-                    </strong>
-                  </div>
-                ))}
-              </div>
+                    </>
+                  ),
+                }))}
+              />
               <p className="mt-3 text-xs text-(--color-muted-foreground)">
                 {selectedMethod === "alphabetical"
                   ? moduleI18n.t("school:copy.theServerDeterminesTheFinalOrderBy")

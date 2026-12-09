@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { RecordRow } from "../layout/RecordRow";
 import { Skeleton } from "./Skeleton";
 
 export function LoadingState({
@@ -31,17 +32,14 @@ export function LoadingState({
             ) : layout === "canvas" ? (
               <Skeleton variant="block" />
             ) : (
-              Array.from({ length: layout === "detail" ? 1 : 3 }, (_, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: placeholdery maji pevne poradi a zadny vlastni stav
-                <div className="ui-loading-row" key={index}>
-                  <Skeleton variant="title" />
-                  <div className="ui-loading-facts">
-                    <Skeleton variant="badge" />
-                    <Skeleton variant="badge" />
-                  </div>
-                  {layout === "detail" && <Skeleton />}
-                </div>
-              ))
+              <ul className="ui-plain-list">
+                {Array.from({ length: layout === "detail" ? 1 : 3 }, (_, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: placeholdery maji pevne poradi a zadny vlastni stav
+                  <RecordRow key={index} pending>
+                    {layout === "detail" && <Skeleton />}
+                  </RecordRow>
+                ))}
+              </ul>
             ))}
         </Element>
       </Element>

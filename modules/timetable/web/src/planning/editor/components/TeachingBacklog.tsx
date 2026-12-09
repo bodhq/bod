@@ -18,6 +18,7 @@ import { useState } from "react";
 
 import { teacherSurname } from "../../../grid/names";
 import { assignmentProgress } from "../model";
+import { PlacementTerms } from "./PlacementTerms";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 
@@ -117,7 +118,9 @@ function AssignmentChoices({ model }: { model: Model }) {
       )}
       {!model.backlog.length && (
         <div className="ui-stack gap-3" role="status">
-          <p className="text-sm text-(--color-muted-foreground)">{t("studio.emptyBacklog")}</p>
+          <p className="text-sm text-(--color-muted-foreground)">
+            {t(model.backlogComplete ? "studio.completeBacklog" : "studio.emptyBacklog")}
+          </p>
           {(model.search || model.remainingOnly) && (
             <NavigationButton
               size="default"
@@ -149,12 +152,31 @@ export function TeachingBacklog({
   if (!model.week) return null;
   return (
     <Panel className="ui-stack gap-3 planner-backlog">
-      <PanelHeader title={t("studio.backlogTitle")} description={t("assembly.manualHint")} />
-      {toolbar}
-      <AssignmentChoices
-        key={`${model.groupId}:${model.teacherId}:${model.week.id}`}
-        model={model}
+      <PanelHeader
+        title={t(model.moving ? "studio.movingTitle" : "studio.backlogTitle")}
+        description={
+          model.moving && model.selected ? model.label(model.selected) : t("assembly.manualHint")
+        }
       />
+      {toolbar}
+      {model.moving ? (
+        <div className="ui-stack">
+          <PlacementTerms model={model} rows={[model.moving]} />
+          <p role="status">{t("studio.movingHint")}</p>
+          <NavigationButton
+            size="default"
+            aria-label={t("studio.cancelMove")}
+            onClick={model.clearSelection}
+          >
+            {t("studio.cancelMove")}
+          </NavigationButton>
+        </div>
+      ) : (
+        <AssignmentChoices
+          key={`${model.groupId}:${model.teacherId}:${model.week.id}`}
+          model={model}
+        />
+      )}
       {footer}
     </Panel>
   );

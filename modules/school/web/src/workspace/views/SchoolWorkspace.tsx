@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import {
   ModuleLayout,
   type ResourceDefinition,
+  ResourceLoading,
+  ResourceManager,
   ResourceWorkspace,
   useTranslation,
 } from "@bod/core";
@@ -24,25 +26,34 @@ export function SchoolWorkspace({
   const { t } = useTranslation("school");
   return (
     <ModuleLayout title={t("navigation.title")}>
-      <SchoolYearScope>
-        {(selector) => (
-          <ResourceWorkspace
-            beforeResource={(resource) => (schoolYearResources.has(resource.id) ? selector : null)}
-            module="school"
-            navigationGroups={schoolSections.map((section) => ({
-              title: t(section.titleKey),
-              icon: section.icon,
-              resources: [...section.resources],
-            }))}
-            labels={Object.fromEntries(
-              Object.entries(schoolResourceLabels).map(([id, key]) => [id, t(key)]),
-            )}
-            aliases={schoolResourceAliases}
-            resourceIds={schoolResourceIds}
-            renderResource={renderResource}
-          />
+      <ResourceWorkspace
+        module="school"
+        navigationGroups={schoolSections.map((section) => ({
+          title: t(section.titleKey),
+          icon: section.icon,
+          resources: [...section.resources],
+        }))}
+        labels={Object.fromEntries(
+          Object.entries(schoolResourceLabels).map(([id, key]) => [id, t(key)]),
         )}
-      </SchoolYearScope>
+        aliases={schoolResourceAliases}
+        resourceIds={schoolResourceIds}
+        renderResource={(resource) => {
+          const content = renderResource(resource) ?? <ResourceManager resource={resource} />;
+          return schoolYearResources.has(resource.id) ? (
+            <SchoolYearScope fallback={<ResourceLoading resource={resource} />}>
+              {(selector) => (
+                <div className="ui-stack">
+                  {selector}
+                  {content}
+                </div>
+              )}
+            </SchoolYearScope>
+          ) : (
+            content
+          );
+        }}
+      />
     </ModuleLayout>
   );
 }
