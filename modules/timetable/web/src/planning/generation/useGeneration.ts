@@ -102,15 +102,6 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         !!finding.resource_id &&
         expandedIds.has(finding.resource_id)),
   );
-  const valid =
-    !!limits &&
-    !capabilities.isError &&
-    !!limits.modes?.includes(mode) &&
-    readiness.isSuccess &&
-    !shortages.length &&
-    selectedCount > 0 &&
-    selectedCount <= (limits.max_selected_assignments ?? 0) &&
-    model.data.weeks.length <= (limits.max_cycle_weeks ?? 0);
   const runs = useQuery({
     queryKey: [...workspaceKey, "generation-runs", model.version.id, runOffset],
     queryFn: ({ signal }) =>
@@ -122,6 +113,31 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     refetchInterval: (query) =>
       query.state.data?.some((row) => ["queued", "running"].includes(row.status)) ? 2000 : false,
   });
+  const firstPageRuns = useQuery({
+    queryKey: [...workspaceKey, "generation-runs", model.version.id, 0],
+    queryFn: ({ signal }) =>
+      generationApi.runs({
+        path: { version_id: String(model.version.id) },
+        query: { offset: 0, limit: 20 },
+        signal,
+      }),
+    enabled: runOffset !== 0,
+    refetchInterval: (query) =>
+      query.state.data?.some((row) => ["queued", "running"].includes(row.status)) ? 2000 : false,
+  });
+  const latestRuns = runOffset === 0 ? runs : firstPageRuns;
+  const activeRun = latestRuns.data?.find((row) => ["queued", "running"].includes(row.status));
+  const valid =
+    latestRuns.isSuccess &&
+    !activeRun &&
+    !!limits &&
+    !capabilities.isError &&
+    !!limits.modes?.includes(mode) &&
+    readiness.isSuccess &&
+    !shortages.length &&
+    selectedCount > 0 &&
+    selectedCount <= (limits.max_selected_assignments ?? 0) &&
+    model.data.weeks.length <= (limits.max_cycle_weeks ?? 0);
   const result = useQuery({
     queryKey: [...workspaceKey, "generation-run", runId, offset],
     queryFn: async ({ signal }) => {
@@ -150,8 +166,12 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     ...acceptanceWarnings,
   ];
   const start = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!valid) throw new Error(t("generator.invalidLimits"));
+      const currentRuns = await latestRuns.refetch();
+      if (currentRuns.isError) throw currentRuns.error;
+      if (currentRuns.data?.some((row) => ["queued", "running"].includes(row.status)))
+        throw new Error(t("generator.alreadyActive"));
       return command(
         `generate:${model.version.id}:${intent}`,
         inputs.revision,
@@ -240,8 +260,11 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     selectedCount,
     valid,
     runs,
+    latestRuns,
+    activeRun,
     newDraft: () => {
       setRunId("");
+      setRunOffset(0);
       setInputs((previous) => ({ ...previous, revision: model.data.overview?.revision ?? "" }));
       setIntent(crypto.randomUUID());
       start.reset();

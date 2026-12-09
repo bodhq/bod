@@ -62,7 +62,7 @@ export function TimetableGeneration({
   const failureKey = generationFailureMessage(run);
   const content = (
     <div className="ui-stack">
-      {!editing && <ValueText>{String(model.version.name ?? "")}</ValueText>}
+      {!editing && !embedded && <ValueText>{String(model.version.name ?? "")}</ValueText>}
       {editing ? (
         <fieldset disabled={pending || !model.writable} className="ui-stack">
           {m.capabilities.isPending && (
@@ -70,6 +70,27 @@ export function TimetableGeneration({
           )}
           {m.capabilities.isError && (
             <ErrorState error={m.capabilities.error} onRetry={m.capabilities.refetch} />
+          )}
+          {m.activeRun && (
+            <DetailSection
+              title={t("generator.activeTitle")}
+              actions={
+                <Button
+                  onClick={() => {
+                    if (!m.activeRun) return;
+                    m.setRunId(m.activeRun.id);
+                    setEditing(false);
+                  }}
+                >
+                  {t("generator.openActive")}
+                </Button>
+              }
+            >
+              <p>{t("generator.alreadyActive")}</p>
+            </DetailSection>
+          )}
+          {m.latestRuns.isError && (
+            <ErrorState error={m.latestRuns.error} onRetry={m.latestRuns.refetch} />
           )}
           {m.readiness.isPending && (
             <LoadingState layout="inline">{t("generator.checkingInputs")}</LoadingState>
@@ -307,18 +328,28 @@ export function TimetableGeneration({
                       {t(
                         run.cancel_requested
                           ? "generator.cancelRequested"
-                          : result?.complete
-                            ? "generator.improvingHint"
-                            : "generator.runningHint",
+                          : run.status === "queued"
+                            ? "generator.queuedHint"
+                            : result?.complete
+                              ? "generator.improvingHint"
+                              : "generator.runningHint",
                       )}
                     </p>
-                    <Button
-                      variant="secondary"
-                      disabled={pending || run.cancel_requested}
-                      onClick={() => m.act("cancel")}
-                    >
-                      {t("generator.cancel")}
-                    </Button>
+                    <div className="page-actions">
+                      <Button
+                        variant={
+                          result?.complete && run.status === "running" ? "primary" : "secondary"
+                        }
+                        disabled={pending || run.cancel_requested}
+                        onClick={() => m.act("cancel")}
+                      >
+                        {t(
+                          result?.complete && run.status === "running"
+                            ? "generator.finish"
+                            : "generator.cancel",
+                        )}
+                      </Button>
+                    </div>
                   </>
                 )}
                 {run.status === "failed" && (
@@ -486,7 +517,9 @@ export function TimetableGeneration({
                       : []),
                   ]}
                 />
-                <p>{t("generator.progress", { count: run.evaluated_nodes })}</p>
+                {run.evaluated_nodes > 0 && (
+                  <p>{t("generator.progress", { count: run.evaluated_nodes })}</p>
+                )}
                 {run.status === "succeeded" && run.termination_reason === "node_limit" && (
                   <p>{t("generator.nodeLimitHint")}</p>
                 )}
@@ -513,7 +546,16 @@ export function TimetableGeneration({
           </>
         )
       )}
-      {m.start.isError && <ErrorState error={m.start.error} />}
+      {m.start.isError && (
+        <ErrorState
+          error={m.start.error}
+          message={
+            "reason" in m.start.error && m.start.error.reason === "generation_already_active"
+              ? t("generator.alreadyActive")
+              : undefined
+          }
+        />
+      )}
       {m.control.isError && <ErrorState error={m.control.error} />}
       {!editing && !active && model.writable && !applied && (
         <div className="page-actions">

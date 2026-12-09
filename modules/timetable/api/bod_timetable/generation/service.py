@@ -12,7 +12,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import Engine, func, select
 from sqlmodel import Session, col
 
-from ..models import TimetableRuns
+from ..models import TimetableRuns, TimetableVersions
 from ..planning import (
     command,
     fail,
@@ -121,6 +121,21 @@ def start_run(
     def action(fresh: AccessContext, snapshot: PlanningSnapshot) -> GenerationRunRead:
         version = snapshot.one("timetable_versions", id=version_id)
         require(version["status"] == "draft", "Generátor pracuje pouze s návrhem.")
+        current.repo.db.get(TimetableVersions, version_id, with_for_update=True)
+        active_id = current.repo.db.scalar(
+            select(col(TimetableRuns.id))
+            .where(
+                col(TimetableRuns.timetable_version_id) == version_id,
+                col(TimetableRuns.status).in_(["queued", "running"]),
+            )
+            .limit(1)
+        )
+        if active_id is not None:
+            fail(
+                "generation_already_active",
+                "generation_already_active",
+                run_id=str(active_id),
+            )
         run = TimetableRuns(
             timetable_version_id=version_id,
             created_by=fresh.user.id,

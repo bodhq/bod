@@ -1,5 +1,11 @@
 import type { MessageShape } from "@bod/core";
 export const generationCs = {
+  "generator.activeTitle": "Probíhající sestavení",
+  "generator.alreadyActive":
+    "Tato varianta už má spuštěné sestavení. Otevřete jeho průběh; další běh teď není potřeba.",
+  "generator.openActive": "Otevřít probíhající sestavení",
+  "generator.queuedHint": "Běh čeká na dokončení jiného výpočtu. Hledání zatím nezačalo.",
+  "generator.finish": "Dokončit a zkontrolovat návrh",
   "generator.historyTitle": "Historie sestavování",
   "generator.assignments": "Úvazky včetně propojených hodin",
   "generator.rulesTitle": "Pravidla sestavení",
@@ -134,6 +140,12 @@ export const generationCs = {
   "generator.reason": "Důvod ukončení: {{reason}}",
 } as const;
 export const generationEn = {
+  "generator.activeTitle": "Generation in progress",
+  "generator.alreadyActive":
+    "This version already has an active generation run. Open its progress instead of starting another run.",
+  "generator.openActive": "Open active generation",
+  "generator.queuedHint": "Waiting for another calculation to finish. Search has not started yet.",
+  "generator.finish": "Finish and review proposal",
   "generator.historyTitle": "Generation history",
   "generator.assignments": "Assignments including linked lessons",
   "generator.rulesTitle": "Generation rules",

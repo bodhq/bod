@@ -5,7 +5,7 @@ import os
 from importlib import import_module
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
-from threading import Event
+from threading import Event, Lock
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -40,6 +40,12 @@ def _solve_job(
 
     parent = os.getppid()
     last_progress = 0.0
+    send_lock = Lock()
+
+    def send(message: tuple[Any, ...]) -> None:
+        # prubeh a kandidat prichazeji z ruznych vlaken; ramec musi zustat cely
+        with send_lock:
+            channel.send(message)
 
     def progress(nodes: int) -> bool:
         nonlocal last_progress
@@ -48,20 +54,20 @@ def _solve_job(
         if monotonic() - last_progress >= 0.5:
             last_progress = monotonic()
             try:
-                channel.send(("progress", nodes))
+                send(("progress", nodes))
             except (BrokenPipeError, EOFError, OSError):
                 return True
         return False
 
     def publish(result: GenerationResult, nodes: int) -> None:
-        channel.send(("candidate", nodes, result.model_dump(mode="json")))
+        send(("candidate", nodes, result.model_dump(mode="json")))
 
     engine = create_engine(database_url, pool_pre_ping=True)
     try:
         with Session(engine) as session:
             run = session.get(TimetableRuns, run_id)
             if run is None:
-                channel.send(
+                send(
                     ("finished", "interrupted", None, 0, "worker_lease_expired", None)
                 )
                 return
@@ -89,7 +95,7 @@ def _solve_job(
                 publish,
                 initial,
             )
-            channel.send(
+            send(
                 (
                     "finished",
                     status,
@@ -100,7 +106,7 @@ def _solve_job(
                 )
             )
     except AccessError as error:
-        channel.send(
+        send(
             (
                 "finished",
                 "failed",
@@ -114,7 +120,7 @@ def _solve_job(
         logger.info("generation_channel_closed")
     except Exception:
         logger.exception("generation_process_failed")
-        channel.send(("finished", "failed", None, 0, "solver_failure", None))
+        send(("finished", "failed", None, 0, "solver_failure", None))
     finally:
         channel.close()
         engine.dispose()
