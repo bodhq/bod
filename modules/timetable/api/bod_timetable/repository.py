@@ -5,6 +5,7 @@ import json
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
@@ -78,8 +79,11 @@ class PlanningSnapshot(DomainRepository):
             "building_floors",
             "role_school_scopes",
             "user_roles",
+            "timetable_occurrence_transfers",
+            "timetable_occurrence_retirements",
+            "timetable_extra_lessons",
         }
-        from bod_core.modules import table_available
+        from bod_core.modules import definitions, table_available
 
         names.update(
             {
@@ -89,6 +93,22 @@ class PlanningSnapshot(DomainRepository):
                 "classbook_entries",
             }
         )
+        if "classbook" in definitions:
+            names.add("attendance_records")
+        optional = {
+            "assignments": {
+                "assignment_lesson_links",
+                "school_assignments",
+                "activity_context_links",
+                "activity_versions",
+                "activity_live_sessions",
+            },
+            "forms": {"form_context_links", "form_versions"},
+            "calendar": {"school_events", "school_event_occurrences"},
+        }
+        for module, tables in optional.items():
+            if module in definitions:
+                names.update(tables)
         self.frozen = False
         self.data = {
             name: source.rows(name) for name in sorted(names) if table_available(name)
@@ -97,9 +117,79 @@ class PlanningSnapshot(DomainRepository):
             self.data["classbook_entries"] = [
                 {
                     key: row[key]
-                    for key in ("id", "lesson_occurrence_id", "updated_at", "status")
+                    for key in (
+                        "id",
+                        "lesson_occurrence_id",
+                        "updated_at",
+                        "status",
+                        "starts_at",
+                        "ends_at",
+                        "actual_teacher_id",
+                        "actual_room_id",
+                        "group_id",
+                        "subject_id",
+                    )
                 }
                 for row in self.data["classbook_entries"]
+            ]
+        minimal = {
+            "attendance_records": ("id", "classbook_entry_id", "updated_at"),
+            "assignment_lesson_links": ("id", "assignment_id", "lesson_occurrence_id"),
+            "school_assignments": ("id", "status", "updated_at"),
+            "activity_context_links": ("id", "version_id", "lesson_occurrence_id"),
+            "activity_versions": ("id", "status", "published_at"),
+            "activity_live_sessions": (
+                "id",
+                "version_id",
+                "lesson_occurrence_id",
+                "status",
+                "updated_at",
+            ),
+            "form_context_links": ("id", "version_id", "lesson_occurrence_id"),
+            "form_versions": ("id", "status", "published_at"),
+            "school_events": (
+                "id",
+                "starts_at",
+                "ends_at",
+                "timezone",
+                "target_group_ids",
+                "status",
+                "updated_at",
+            ),
+            "school_event_occurrences": (
+                "id",
+                "event_id",
+                "starts_at",
+                "ends_at",
+                "status",
+                "updated_at",
+            ),
+        }
+        for table, fields in minimal.items():
+            if table in self.data:
+                self.data[table] = [
+                    {key: row[key] for key in fields} for row in self.data[table]
+                ]
+        if "timetable_extra_lessons" in self.data:
+            self.data["timetable_extra_lessons"] = [
+                {
+                    key: row[key]
+                    for key in (
+                        "id",
+                        "school_year_id",
+                        "group_id",
+                        "subject_id",
+                        "teacher_id",
+                        "room_id",
+                        "required_room_type_code",
+                        "starts_at",
+                        "ends_at",
+                        "status",
+                        "created_at",
+                        "decided_at",
+                    )
+                }
+                for row in self.data["timetable_extra_lessons"]
             ]
         self.data["users"] = [
             {key: row[key] for key in ("id", "is_active")}
@@ -146,6 +236,7 @@ def resolved_lessons(
             v
             for v in repo.rows("timetable_versions")
             if v["status"] in {"published", "archived"}
+            and not v.get("is_fully_replaced", False)
         ]
     result: list[dict[str, Any]] = []
     roster = RosterSnapshot(repo)
@@ -153,25 +244,47 @@ def resolved_lessons(
         (o["timetable_entry_id"], o["scheduled_date"]): o
         for o in repo.rows("lesson_occurrences")
     }
+    occurrence_by_id = {row["id"]: row for row in occurrences.values()}
+    transfers = repo.rows("timetable_occurrence_transfers")
+    for transfer in transfers:
+        transferred_occurrence = occurrence_by_id.get(transfer["lesson_occurrence_id"])
+        if transferred_occurrence is not None:
+            occurrences[
+                (transfer["timetable_entry_id"], transfer["scheduled_date"])
+            ] = transferred_occurrence
     changes: dict[Any, dict[str, Any]] = {
         c["lesson_occurrence_id"]: c for c in repo.rows("lesson_changes")
     }
     change: dict[str, Any] | None
     occurrence: dict[str, Any] | None
     moved_dates: dict[Any, set[date]] = {}
-    for occurrence in occurrences.values():
+    for (entry_id, scheduled_date), occurrence in occurrences.items():
         change = changes.get(occurrence["id"])
         if change and change["replacement_date"]:
             day = change["replacement_date"]
             if (date_from is None or date_from <= day) and (
                 date_to is None or day < date_to
             ):
-                moved_dates.setdefault(occurrence["timetable_entry_id"], set()).add(
-                    occurrence["scheduled_date"]
-                )
+                moved_dates.setdefault(entry_id, set()).add(scheduled_date)
     slots = {s["id"]: s for s in repo.rows("time_slots")}
     assignments = {a["id"]: a for a in repo.rows("teaching_assignments")}
+    all_entries = {e["id"]: e for e in repo.rows("timetable_entries")}
+    historical_teachers: dict[UUID, set[UUID]] = {}
+    for identity, item in occurrence_by_id.items():
+        source = all_entries.get(item["timetable_entry_id"])
+        if source:
+            historical_teachers[identity] = {
+                assignments[source["teaching_assignment_id"]]["teacher_id"]
+            }
+    for transfer in transfers:
+        target = all_entries.get(transfer["timetable_entry_id"])
+        if target:
+            historical_teachers.setdefault(transfer["lesson_occurrence_id"], set()).add(
+                assignments[target["teaching_assignment_id"]]["teacher_id"]
+            )
     for version in versions:
+        if version.get("is_fully_replaced", False):
+            continue
         plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
         year = repo.one("school_years", id=plan["school_year_id"])
         school_zone = ZoneInfo(plan["timezone"])
@@ -231,6 +344,18 @@ def resolved_lessons(
                     change["replacement_time_slot_id"] if change else None
                 ) or entry["time_slot_id"]
                 slot = slots[slot_id]
+                if slot["time_grid_id"] != version["time_grid_id"]:
+                    from bod_core.domain.services import require
+
+                    equivalent = [
+                        candidate
+                        for candidate in slots.values()
+                        if candidate["time_grid_id"] == version["time_grid_id"]
+                        and candidate["start_time"] == slot["start_time"]
+                        and candidate["end_time"] == slot["end_time"]
+                    ]
+                    require(len(equivalent) == 1, "Náhradní zvonění nemá stejný čas.")
+                    slot = equivalent[0]
                 room_id = entry["room_id"]
                 if change and change["room_changed"]:
                     room_id = change["replacement_room_id"]
@@ -251,6 +376,11 @@ def resolved_lessons(
                         "room_id": room_id,
                         "change_type": change["change_type"] if change else None,
                         "original_teacher_id": assignment["teacher_id"],
+                        "historical_teacher_ids": sorted(
+                            historical_teachers.get(occurrence["id"], set()), key=str
+                        )
+                        if occurrence
+                        else [],
                         "original_room_id": entry["room_id"],
                         "original_starts_at": datetime.combine(
                             current,
@@ -306,6 +436,67 @@ def referenced_rows(
     table = repo.table(name)
     rows = repo.db.execute(select(table).where(table.c.id.in_(identities))).mappings()
     return {row["id"]: dict(row) for row in rows}
+
+
+def effective_occurrence_entry(
+    repo: DomainRepository, occurrence: dict[str, Any]
+) -> dict[str, Any]:
+    return effective_occurrence(repo, occurrence)[0]
+
+
+def effective_occurrence(
+    repo: DomainRepository, occurrence: dict[str, Any]
+) -> tuple[dict[str, Any], date]:
+    for transfer in repo.rows(
+        "timetable_occurrence_transfers", lesson_occurrence_id=occurrence["id"]
+    ):
+        day = transfer["scheduled_date"]
+        entry = repo.one("timetable_entries", id=transfer["timetable_entry_id"])
+        version = repo.one("timetable_versions", id=entry["timetable_version_id"])
+        if (
+            version["status"] in {"published", "archived"}
+            and not version.get("is_fully_replaced", False)
+            and version["valid_from"] <= day
+            and (version["valid_to"] is None or day < version["valid_to"])
+        ):
+            return entry, day
+    return (
+        repo.one("timetable_entries", id=occurrence["timetable_entry_id"]),
+        occurrence["scheduled_date"],
+    )
+
+
+def retired_occurrence_lesson(
+    repo: DomainRepository, retirement: dict[str, Any]
+) -> dict[str, Any] | None:
+    return retired_occurrence_lessons(repo, [retirement]).get(
+        retirement["lesson_occurrence_id"]
+    )
+
+
+def retired_occurrence_lessons(
+    repo: DomainRepository, retirements: list[dict[str, Any]]
+) -> dict[UUID, dict[str, Any]]:
+    entries = {row["id"]: row for row in repo.rows("timetable_entries")}
+    versions = {row["id"]: row for row in repo.rows("timetable_versions")}
+    groups: dict[tuple[UUID, date], set[tuple[UUID, UUID]]] = {}
+    for retirement in retirements:
+        entry = entries[retirement["source_entry_id"]]
+        key = (entry["timetable_version_id"], retirement["source_scheduled_date"])
+        groups.setdefault(key, set()).add(
+            (entry["id"], retirement["lesson_occurrence_id"])
+        )
+    result: dict[UUID, dict[str, Any]] = {}
+    for (version_id, day), identities in groups.items():
+        historical = versions[version_id] | {
+            "valid_from": day,
+            "valid_to": day + timedelta(days=1),
+            "is_fully_replaced": False,
+        }
+        for row in resolved_lessons(repo, [historical], include_cancelled=True):
+            if (row["timetable_entry_id"], row["lesson_occurrence_id"]) in identities:
+                result[row["lesson_occurrence_id"]] = row
+    return result
 
 
 def assignment_workloads(

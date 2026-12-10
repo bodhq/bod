@@ -69,6 +69,8 @@ def version_issues(
                             f"Úvazek vyžaduje {expected} hodin, "
                             f"rozvrženo je {scheduled}."
                         ),
+                        expected_periods=expected,
+                        scheduled_periods=scheduled,
                         teaching_assignment_ids=[assignment["id"]],
                         cycle_week_id=week["id"],
                         entry_ids=[
@@ -228,6 +230,8 @@ def version_issues(
                     TimetableIssue(
                         code="room_type",
                         message="Nesprávný typ místnosti.",
+                        required_room_type_code=required_type,
+                        actual_room_type_code=room["room_type_code"],
                         **context,
                     )
                 )

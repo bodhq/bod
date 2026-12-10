@@ -410,6 +410,48 @@ class TimetableModel:
                     row["teacher_id"],
                 )
             )
+        from bod_core.operations.configuration import school_zone
+
+        school_timezone = school_zone(self.snapshot)
+        for extra in self.snapshot.rows("timetable_extra_lessons", status="published"):
+            if extra["school_year_id"] != self.plan["school_year_id"]:
+                continue
+            local_start = extra["starts_at"].astimezone(self.zone)
+            local_end = extra["ends_at"].astimezone(self.zone)
+            roster_day = extra["starts_at"].astimezone(school_timezone).date()
+            students = frozenset(self.roster.students(extra["group_id"], roster_day))
+            assignment = {
+                "id": extra["id"],
+                "group_id": extra["group_id"],
+                "subject_id": extra["subject_id"],
+                "teacher_id": extra["teacher_id"],
+                "teaching_plan_id": None,
+                "consecutive_periods": 1,
+            }
+            day = local_start.date()
+            while day <= local_end.date():
+                if self.start <= day < self.end:
+                    start = (
+                        seconds(local_start.time()) if day == local_start.date() else 0
+                    )
+                    end = (
+                        seconds(local_end.time()) if day == local_end.date() else 86400
+                    )
+                    if start < end:
+                        self.events[day].append(
+                            Event(
+                                f"extra_{extra['id']}_{day}",
+                                assignment,
+                                start,
+                                end,
+                                end - start,
+                                self.room_index[extra["room_id"]],
+                                self.true,
+                                students,
+                                extra["teacher_id"],
+                            )
+                        )
+                day += timedelta(days=1)
 
     def compile_resources(self) -> None:
         # pravidelnou vyuku kompilujeme jednou za cyklus, vyjimky zustavaji po datech

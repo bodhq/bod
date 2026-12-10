@@ -85,6 +85,18 @@ class Release:
             pinned(record["artifact"])
 
     def selection(self, value: str) -> list[str]:
+        replacements = {
+            "registry": "school",
+            "incidents": "school",
+            "activities": "assignments",
+        }
+        if value not in {"all", "none"}:
+            value = ",".join(
+                replacements.get(part.strip(), part.strip())
+                if part.strip() not in self.modules
+                else part.strip()
+                for part in value.split(",")
+            )
         return select(value, self.modules)
 
     def removal(
@@ -119,7 +131,16 @@ class Release:
         self, previous: dict, names: list[str], *, allow_removal=False
     ) -> None:
         installed = previous["modules"]
-        if not allow_removal and not set(installed).issubset(names):
+        replacements = {
+            "registry": "school",
+            "incidents": "school",
+            "activities": "assignments",
+        }
+        retained = {
+            replacements.get(name, name) if name not in self.modules else name
+            for name in installed
+        }
+        if not allow_removal and not retained.issubset(names):
             raise ValueError("Instalované moduly nelze touto operací odebrat.")
         before = {"core": previous["core_version"]} | {
             name: record["version"] for name, record in installed.items()

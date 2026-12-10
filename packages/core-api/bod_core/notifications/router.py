@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from bod_core.access.services import AccessContext
@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 
 from .models import Notification, NotificationPreference
-from .service import EVENT_TYPES, allowed, visible
+from .service import allowed, event_types, visible
 
 router = APIRouter(
     prefix="/notifications",
@@ -211,7 +211,7 @@ def preferences(actor: CurrentContextDep, session: SessionDep) -> object:
         }
         return [
             {"event_type": code, "enabled": saved.get(code, True)}
-            for code in sorted(EVENT_TYPES)
+            for code in sorted(event_types())
         ]
 
     return current.transaction(actor, "profile.self.read", read)
@@ -224,7 +224,7 @@ def write_preference(
     current = service(session)
 
     def action(fresh: AccessContext) -> object:
-        require(payload.event_type in EVENT_TYPES, "Neznámý typ oznámení.")
+        require(payload.event_type in event_types(), "Neznámý typ oznámení.")
         rows = current.repo.rows(
             "notification_preferences",
             user_id=fresh.user.id,
@@ -244,5 +244,209 @@ def write_preference(
         current.repo.add(entity)
         current.repo.flush()
         return payload
+
+    return current.transaction(actor, "profile.self.update", action)
+
+
+class WorkItem(DomainRead):
+    source_type: str
+    source_id: UUID
+    title: str
+    due_at: datetime
+    state: str
+    action_available: bool
+
+
+class WorkProvider(DomainRead):
+    provider: str
+    truncated: bool
+    items: list[WorkItem]
+
+
+class WorkOverview(DomainRead):
+    providers: list[WorkProvider]
+
+
+@router.get("/work", response_model=WorkOverview)
+def work_overview(actor: CurrentContextDep, session: SessionDep) -> object:
+    from bod_core.modules import hook_results
+
+    current = service(session)
+
+    def read(fresh: AccessContext) -> WorkOverview:
+        return WorkOverview(
+            providers=[
+                WorkProvider.model_validate(result)
+                for result in hook_results("work.items", current.repo, fresh, 100)
+            ]
+        )
+
+    return current.transaction(actor, "profile.self.read", read)
+
+
+class PushDeviceCreate(IdempotentCommand):
+    endpoint: str = Field(min_length=1, max_length=2000)
+    p256dh: str = Field(min_length=1, max_length=512, pattern=r"^[A-Za-z0-9_-]+$")
+    auth: str = Field(min_length=1, max_length=512, pattern=r"^[A-Za-z0-9_-]+$")
+    label: str = Field(min_length=1, max_length=200)
+
+
+class PushDeviceRead(DomainRead):
+    id: UUID
+    label: str
+    created_at: datetime
+    revoked_at: datetime | None
+    delivery_available: Literal[False] = False
+
+
+@router.post("/push-devices", response_model=PushDeviceRead, status_code=201)
+def register_push_device(
+    payload: PushDeviceCreate, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    import hashlib
+    import json
+    from urllib.parse import urlsplit
+
+    from bod_core.auth.mfa import cipher
+
+    from .models import PushDevice
+
+    current = service(session)
+
+    def action(fresh: AccessContext) -> dict[str, Any]:
+        def apply() -> dict[str, Any]:
+            try:
+                url = urlsplit(payload.endpoint)
+                valid = (
+                    url.scheme == "https"
+                    and bool(url.hostname)
+                    and url.username is None
+                    and url.password is None
+                    and not url.fragment
+                    and url.port in {None, 443}
+                )
+            except ValueError:
+                valid = False
+            require(
+                valid,
+                "Adresa zařízení musí být HTTPS a nesmí obsahovat přihlašovací údaje.",
+                reason="push_device_endpoint_invalid",
+            )
+            endpoint_hash = hashlib.sha256(payload.endpoint.encode()).hexdigest()
+            rows = current.repo.rows(
+                "notification_push_devices", endpoint_hash=endpoint_hash
+            )
+            if rows:
+                authorize(
+                    rows[0]["user_id"] == fresh.user.id, "Zařízení není dostupné."
+                )
+                entity = current.repo.entity(PushDevice, {"id": rows[0]["id"]})
+                before = entity.model_dump(mode="json")
+            else:
+                entity = PushDevice(
+                    user_id=fresh.user.id,
+                    endpoint_hash=endpoint_hash,
+                    label=payload.label,
+                )
+                before = None
+            secret = json.dumps(
+                {
+                    "endpoint": payload.endpoint,
+                    "p256dh": payload.p256dh,
+                    "auth": payload.auth,
+                },
+                separators=(",", ":"),
+            )
+            entity.encrypted_payload = cipher().encrypt(secret.encode()).decode()
+            entity.label, entity.revoked_at = payload.label, None
+            current.repo.add(entity)
+            current.repo.flush()
+            current.access.repo.audit(
+                fresh,
+                "notifications.push_device_registered",
+                "notification_push_devices",
+                str(entity.id),
+                before={"revoked": bool(before and before["revoked_at"])},
+                after={"label": entity.label},
+                operation="updated" if before else "created",
+            )
+            return PushDeviceRead.model_validate(entity).model_dump(mode="json")
+
+        return execute(
+            current.repo,
+            fresh,
+            payload,
+            "notifications.push_device_register",
+            None,
+            apply,
+        )
+
+    return current.transaction(actor, "profile.self.update", action)
+
+
+@router.get("/push-devices", response_model=list[PushDeviceRead])
+def list_push_devices(
+    actor: CurrentContextDep,
+    session: SessionDep,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+) -> object:
+    from sqlalchemy import select
+
+    current = service(session)
+
+    def read(fresh: AccessContext) -> list[PushDeviceRead]:
+        table = current.repo.table("notification_push_devices")
+        rows = current.repo.db.execute(
+            select(table)
+            .where(table.c.user_id == fresh.user.id)
+            .order_by(table.c.created_at.desc(), table.c.id)
+            .offset(offset)
+            .limit(limit)
+        ).mappings()
+        return [PushDeviceRead.model_validate(dict(row)) for row in rows]
+
+    return current.transaction(actor, "profile.self.read", read)
+
+
+@router.post("/push-devices/{device_id}/revoke", response_model=PushDeviceRead)
+def revoke_push_device(
+    device_id: UUID,
+    payload: IdempotentCommand,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    from .models import PushDevice
+
+    current = service(session)
+
+    def action(fresh: AccessContext) -> dict[str, Any]:
+        row = current.repo.one("notification_push_devices", id=device_id)
+        authorize(row["user_id"] == fresh.user.id, "Zařízení není dostupné.")
+
+        def apply() -> dict[str, Any]:
+            entity = current.repo.entity(PushDevice, {"id": device_id})
+            authorize(entity.user_id == fresh.user.id, "Zařízení není dostupné.")
+            if entity.revoked_at is None:
+                entity.revoked_at, entity.encrypted_payload = utcnow(), None
+                current.repo.add(entity)
+                current.repo.flush()
+                current.access.repo.audit(
+                    fresh,
+                    "notifications.push_device_revoked",
+                    "notification_push_devices",
+                    str(entity.id),
+                    operation="updated",
+                )
+            return PushDeviceRead.model_validate(entity).model_dump(mode="json")
+
+        return execute(
+            current.repo,
+            fresh,
+            payload,
+            "notifications.push_device_revoke",
+            device_id,
+            apply,
+        )
 
     return current.transaction(actor, "profile.self.update", action)

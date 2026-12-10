@@ -1,7 +1,7 @@
 import hashlib
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID
 
 from bod_core.access.repository import AccessError
@@ -14,6 +14,8 @@ from .models import CommandRecord
 
 
 class IdempotentCommand(DomainInput):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset()
+    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = ()
     command_id: UUID
 
 
@@ -70,7 +72,21 @@ def execute(
     )
     if existing:
         row = existing[0]
-        if row["operation"] != operation or row["request_hash"] != fingerprint:
+        legacy_matches = any(
+            fields
+            and not fields.intersection(payload.model_fields_set)
+            and row["request_hash"]
+            == digest(
+                {"payload": payload.model_dump(exclude=set(fields)), "target": target}
+            )
+            for fields in (
+                payload.legacy_default_fields,
+                *payload.legacy_default_field_sets,
+            )
+        )
+        if row["operation"] != operation or (
+            row["request_hash"] != fingerprint and not legacy_matches
+        ):
             reject(
                 "idempotency_key_reused",
                 "Identifikátor příkazu již patří jinému požadavku.",

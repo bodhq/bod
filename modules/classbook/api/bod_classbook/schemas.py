@@ -10,6 +10,7 @@ from pydantic import Field, StrictBool, StrictInt
 
 class ClassbookEntriesCreate(DomainInput):
     lesson_occurrence_id: UUID | None = Field(default=None)
+    extra_lesson_id: UUID | None = Field(default=None)
     group_id: UUID = Field(default=...)
     subject_id: UUID = Field(default=...)
     actual_teacher_id: UUID = Field(default=...)
@@ -33,6 +34,7 @@ class ClassbookEntriesRead(DomainRead):
     timezone: str
     id: UUID
     lesson_occurrence_id: UUID | None
+    extra_lesson_id: UUID | None = None
     group_id: UUID
     subject_id: UUID
     actual_teacher_id: UUID
@@ -107,6 +109,19 @@ class AttendanceRecordsRead(DomainRead):
     updated_at: datetime
 
 
+class OwnAttendanceRead(AttendanceRecordsRead):
+    deadline_policy_id: UUID | None = None
+    deadline_at: datetime | None = None
+    deadline_passed: bool = False
+    decision_required: bool = False
+    submission_at: datetime | None = None
+    submission_time_source: Literal["item", "notice"] | None = None
+    submitted_after_deadline: bool | None = Field(
+        default=None,
+        description="Null znamená chybějící pravidlo, žádost nebo doložitelný čas.",
+    )
+
+
 class AbsenceExcuseRequestsCreate(DomainInput):
     student_id: UUID = Field(default=...)
     requested_by: UUID = Field(default=...)
@@ -124,7 +139,7 @@ class AbsenceExcuseRequestsRead(DomainRead):
     id: UUID
     student_id: UUID
     requested_by: UUID
-    reason: str
+    reason: str | None
     status: Literal["open", "closed", "withdrawn"]
     created_at: datetime
     updated_at: datetime
@@ -144,6 +159,7 @@ class AbsenceExcuseItemsPatch(DomainInput):
 class AbsenceExcuseItemsRead(DomainRead):
     request_id: UUID
     attendance_record_id: UUID
+    submitted_at: datetime | None = None
     decision: Literal["pending", "approved", "rejected"]
     decision_note: str | None
     decided_by: UUID | None
@@ -174,13 +190,15 @@ class ExcuseItemDetail(DomainRead):
 class ExcuseDetail(AbsenceExcuseRequestsRead):
     student_name: str
     items: list[ExcuseItemDetail]
+    can_view_reason: bool = True
 
 
 class ExcuseInboxRead(AbsenceExcuseRequestsRead):
     student_name: str
-    pending_count: int = Field(ge=1)
+    pending_count: int = Field(ge=0)
     starts_at: datetime
     ends_at: datetime
+    can_view_reason: bool = True
 
 
 class ChildRead(DomainRead):
@@ -197,6 +215,34 @@ class AttendanceReviewRead(AttendanceRecordsRead):
     ends_at: datetime
     excuse_state: Literal["unresolved", "pending", "rejected", "excused", "unexcused"]
     request_id: UUID | None
+    can_decide: bool = False
+    can_view_reason: bool = True
+    deadline_policy_id: UUID | None = None
+    deadline_at: datetime | None = None
+    reminder_at: datetime | None = None
+    escalation_at: datetime | None = None
+    deadline_passed: bool = Field(
+        default=False,
+        description="Nevyřešená absence bez čekající žádosti je po lhůtě.",
+    )
+    reminder_due: bool = Field(
+        default=False,
+        description="Podklad pro připomenutí; oznámení se samo neodesílá.",
+    )
+    escalation_due: bool = Field(
+        default=False,
+        description="Podklad pro eskalaci; absence se automaticky nemění.",
+    )
+    decision_required: bool = Field(
+        default=False,
+        description="Existuje otevřená žádost čekající na rozhodnutí.",
+    )
+    submission_at: datetime | None = None
+    submission_time_source: Literal["item", "notice"] | None = None
+    submitted_after_deadline: bool | None = Field(
+        default=None,
+        description="Null znamená chybějící pravidlo, žádost nebo doložitelný čas.",
+    )
 
 
 class AttendanceResolutionRecord(DomainInput):

@@ -6,6 +6,8 @@ from bod_core.access.services import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainRead
+from bod_rooms.equipment import EquipmentChoice, EquipmentTypeRead, equipment_by_room
+from bod_rooms.equipment import view as equipment_view
 from bod_school.schemas import SchoolYearsRead
 from fastapi import APIRouter
 from pydantic import Field
@@ -82,6 +84,7 @@ class RoomChoice(DomainRead):
     room_type_code: str
     capacity: int
     is_active: bool
+    equipment: list[EquipmentChoice]
 
 
 class RoomTypeChoice(DomainRead):
@@ -96,14 +99,20 @@ class PlanningResources(DomainRead):
     groups: list[GroupChoice]
     rooms: list[RoomChoice]
     room_types: list[RoomTypeChoice]
+    equipment_types: list[EquipmentTypeRead]
 
 
 @router.get("/planning-school-years", response_model=list[SchoolYearsRead])
 def school_years(actor: CurrentContextDep, session: SessionDep) -> object:
     current = service(session, readonly=True)
+    permission = (
+        "timetable.edit"
+        if "timetable.edit" in actor.permissions
+        else "timetable.substitute"
+    )
     return current.transaction(
         actor,
-        "timetable.edit",
+        permission,
         lambda _fresh: sorted(
             current.repo.rows("school_years"),
             key=lambda row: (row["starts_on"], str(row["id"])),
@@ -117,9 +126,16 @@ def planning_resources(
     school_year_id: UUID, actor: CurrentContextDep, session: SessionDep
 ) -> object:
     current = service(session, readonly=True)
+    permission = (
+        "timetable.edit"
+        if "timetable.edit" in actor.permissions
+        else "timetable.substitute"
+    )
 
     def read(_fresh: AccessContext) -> PlanningResources:
         year = current.repo.one("school_years", id=school_year_id)
+        rooms = sorted(current.repo.rows("rooms"), key=lambda row: row["code"])
+        equipment = equipment_by_room(current.repo, {row["id"] for row in rooms})
         return PlanningResources(
             school_year=SchoolYearsRead.model_validate(year),
             teachers=sorted(
@@ -141,8 +157,8 @@ def planning_resources(
             ],
             groups=planning_groups(current.repo, year),
             rooms=[
-                RoomChoice.model_validate(r)
-                for r in sorted(current.repo.rows("rooms"), key=lambda r: r["code"])
+                RoomChoice.model_validate(row | {"equipment": equipment[row["id"]]})
+                for row in rooms
             ],
             room_types=[
                 RoomTypeChoice.model_validate(r)
@@ -150,6 +166,13 @@ def planning_resources(
                     current.repo.rows("room_types"), key=lambda r: r["code"]
                 )
             ],
+            equipment_types=[
+                EquipmentTypeRead.model_validate(equipment_view(row))
+                for row in sorted(
+                    current.repo.rows("room_equipment_types"),
+                    key=lambda row: row["code"],
+                )
+            ],
         )
 
-    return current.transaction(actor, "timetable.edit", read)
+    return current.transaction(actor, permission, read)

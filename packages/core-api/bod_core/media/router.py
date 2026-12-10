@@ -1,8 +1,11 @@
 import hashlib
 from datetime import datetime, timedelta
+from io import BytesIO
 from typing import Annotated, Any
 from urllib.parse import quote, unquote
 from uuid import UUID
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 from bod_core.access.services import AccessContext
 from bod_core.auth.dependencies import (
@@ -25,7 +28,13 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import Field
 
 from .models import MediaFile, MediaLink
-from .storage import MAX_FILE_BYTES, MediaStorage, validate_file
+from .storage import (
+    ALLOWED_TYPES,
+    MAX_FILE_BYTES,
+    OFFICE_TYPES,
+    MediaStorage,
+    validate_file,
+)
 
 router = APIRouter(
     prefix="/media",
@@ -103,7 +112,7 @@ def permitted(
                         "x-maxSizeBytes": MAX_FILE_BYTES,
                     }
                 }
-                for kind in ("application/pdf", "image/png", "image/jpeg", "text/plain")
+                for kind in ALLOWED_TYPES
             },
         }
     },
@@ -251,6 +260,24 @@ def attach(
     return current.transaction(actor, "profile.self.update", action)
 
 
+def authorized_file(
+    current: DomainService, actor: AccessContext, file_id: UUID
+) -> dict[str, Any]:
+    file = current.repo.one("media_files", id=file_id)
+    links = current.repo.rows("media_links", file_id=file_id)
+    authorize(
+        any(
+            permitted(current, actor, link["source_type"], link["source_id"], False)
+            for link in links
+        )
+        if links
+        else file["uploaded_by"] == actor.user.id
+        and instant(file["expires_at"]) > utcnow(),
+        "K příloze nemáš přístup.",
+    )
+    return file
+
+
 @router.get(
     "/files/{file_id}",
     response_class=Response,
@@ -268,18 +295,7 @@ def download(file_id: UUID, actor: CurrentContextDep, session: SessionDep) -> Re
     current = service(session)
 
     def read(fresh: AccessContext) -> Response:
-        file = current.repo.one("media_files", id=file_id)
-        links = current.repo.rows("media_links", file_id=file_id)
-        authorize(
-            any(
-                permitted(current, fresh, link["source_type"], link["source_id"], False)
-                for link in links
-            )
-            if links
-            else file["uploaded_by"] == fresh.user.id
-            and instant(file["expires_at"]) > utcnow(),
-            "K příloze nemáš přístup.",
-        )
+        file = authorized_file(current, fresh, file_id)
         data = MediaStorage(settings.media_root).read(file["storage_key"])
         return Response(
             content=data,
@@ -288,6 +304,146 @@ def download(file_id: UUID, actor: CurrentContextDep, session: SessionDep) -> Re
                 "Content-Disposition": "attachment; filename*=UTF-8''"
                 + quote(file["filename"], safe=""),
                 "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+        )
+
+    return current.transaction(actor, "profile.self.read", read)
+
+
+class MediaPreview(DomainRead):
+    id: UUID
+    filename: str
+    content_type: str
+    kind: str
+    text: str | None = None
+    truncated: bool = False
+    inline_url: str | None = None
+
+
+def preview_office(data: bytes, content_type: str) -> str:
+    try:
+        with ZipFile(BytesIO(data)) as archive:
+            if content_type.endswith("wordprocessingml.document"):
+                names = ["word/document.xml"]
+            elif content_type.endswith("spreadsheetml.sheet"):
+                strings: list[str] = []
+                try:
+                    member = archive.getinfo("xl/sharedStrings.xml")
+                    if member.file_size <= 2 * 1024 * 1024:
+                        root = ElementTree.fromstring(archive.read(member))
+                        strings = [
+                            "".join(item.itertext())
+                            for item in root
+                            if item.tag.endswith("}si")
+                        ]
+                except KeyError:
+                    pass
+                try:
+                    sheet = archive.getinfo("xl/worksheets/sheet1.xml")
+                except KeyError:
+                    return ""
+                if sheet.file_size > 2 * 1024 * 1024:
+                    return ""
+                root = ElementTree.fromstring(archive.read(sheet))
+                rows = []
+                for row in root.iter():
+                    if not row.tag.endswith("}row"):
+                        continue
+                    cells = []
+                    for cell in row:
+                        if not cell.tag.endswith("}c"):
+                            continue
+                        value = "".join(cell.itertext()).strip()
+                        if cell.get("t") == "s" and value.isdigit():
+                            index = int(value)
+                            value = strings[index] if index < len(strings) else ""
+                        cells.append(value)
+                    rows.append("\t".join(cells))
+                    if len(rows) >= 100:
+                        break
+                return "\n".join(rows)
+            else:
+                names = ["ppt/slides/slide1.xml"]
+            parts: list[str] = []
+            for name in names:
+                try:
+                    member = archive.getinfo(name)
+                except KeyError:
+                    continue
+                if member.file_size > 2 * 1024 * 1024:
+                    continue
+                root = ElementTree.fromstring(archive.read(member))
+                parts.extend(
+                    value.strip() for value in root.itertext() if value.strip()
+                )
+            return " ".join(parts)
+    except (BadZipFile, ElementTree.ParseError, ValueError, RuntimeError) as error:
+        raise AppException(
+            422, ErrorCode.VALIDATION_ERROR, "Soubor nelze zobrazit."
+        ) from error
+
+
+@router.get("/files/{file_id}/preview", response_model=MediaPreview)
+def preview_file(
+    file_id: UUID, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    current = service(session)
+
+    def read(fresh: AccessContext) -> MediaPreview:
+        file = authorized_file(current, fresh, file_id)
+        kind = file["content_type"]
+        if kind in {"application/pdf", "image/png", "image/jpeg"}:
+            return MediaPreview(
+                id=file_id,
+                filename=file["filename"],
+                content_type=kind,
+                kind="inline",
+                inline_url=f"/api/v1/media/files/{file_id}/inline",
+            )
+        data = MediaStorage(settings.media_root).read(file["storage_key"])
+        if kind in {"text/plain", "text/csv"}:
+            contents = data.decode("utf-8")
+        elif kind in OFFICE_TYPES:
+            contents = preview_office(data, kind)
+        else:
+            return MediaPreview(
+                id=file_id,
+                filename=file["filename"],
+                content_type=kind,
+                kind="download",
+            )
+        return MediaPreview(
+            id=file_id,
+            filename=file["filename"],
+            content_type=kind,
+            kind="text",
+            text=contents[:8000],
+            truncated=len(contents) > 8000,
+        )
+
+    return current.transaction(actor, "profile.self.read", read)
+
+
+@router.get("/files/{file_id}/inline", response_class=Response)
+def inline_file(
+    file_id: UUID, actor: CurrentContextDep, session: SessionDep
+) -> Response:
+    current = service(session)
+
+    def read(fresh: AccessContext) -> Response:
+        file = authorized_file(current, fresh, file_id)
+        require(
+            file["content_type"] in {"application/pdf", "image/png", "image/jpeg"},
+            "Tento typ nelze zobrazit inline.",
+        )
+        return Response(
+            content=MediaStorage(settings.media_root).read(file["storage_key"]),
+            media_type=file["content_type"],
+            headers={
+                "Content-Disposition": "inline",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "sandbox",
                 "Cache-Control": "no-store",
             },
         )

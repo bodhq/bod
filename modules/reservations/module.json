@@ -3,7 +3,7 @@
   "id": "reservations",
   "title": "Rezervace",
   "requires": ["school", "rooms"],
-  "routers": ["router"],
+  "routers": ["series", "router"],
   "tables": ["reservable_resources", "resource_reservations"],
   "permissions": {
     "reservations.use": "Rezervovat školní zdroje",
@@ -13,7 +13,10 @@
   "api": {
     "hooks": {
       "media.authorize": "router.media_authorize",
+      "rooms.occupancy": "router.room_search_occupancy",
+      "rooms.change_impact": "router.room_change_impact",
       "timetable.additional_issues": "router.timetable_additional_issues"
+      ,"timetable.change_impacts": "router.timetable_change_impacts"
     }
   },
   "web": {

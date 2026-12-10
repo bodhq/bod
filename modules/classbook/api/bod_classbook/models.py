@@ -1,6 +1,6 @@
 """ORM tables for the checked-in schema/bod.dbml."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
@@ -9,6 +9,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKeyConstraint,
     Index,
@@ -20,13 +21,91 @@ from sqlalchemy import (
     Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
+
+
+class AbsenceDeadlinePolicy(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "classbook_absence_deadline_policies"
+    __table_args__ = (
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        UniqueConstraint(
+            "effective_from", "version", name="uq_absence_policy_date_version"
+        ),
+        CheckConstraint("version > 0", name="ck_absence_policy_version"),
+        CheckConstraint(
+            "submission_days BETWEEN 0 AND 365",
+            name="ck_absence_policy_submission_days",
+        ),
+        CheckConstraint(
+            "reminder_days_before BETWEEN 0 AND submission_days",
+            name="ck_absence_policy_reminder",
+        ),
+        CheckConstraint(
+            "escalation_days_after BETWEEN 0 AND 365",
+            name="ck_absence_policy_escalation",
+        ),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    effective_from: date = Field(sa_column=Column(Date, nullable=False))
+    version: int = Field(
+        default=1, sa_column=Column(Integer, nullable=False, server_default=text("1"))
+    )
+    enabled: bool = True
+    timezone: str = Field(max_length=100)
+    submission_days: int
+    reminder_days_before: int | None = None
+    escalation_days_after: int | None = None
+    created_by: UUID
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class ClassTeacherDelegation(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "classbook_teacher_delegations"
+    __table_args__ = (
+        ForeignKeyConstraint(["class_id"], ["classes.id"]),
+        ForeignKeyConstraint(["delegate_id"], ["users.id"]),
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        ForeignKeyConstraint(["revoked_by"], ["users.id"]),
+        CheckConstraint("starts_at < ends_at", name="ck_classbook_delegation_interval"),
+        CheckConstraint(
+            "can_view_reason OR can_decide", name="ck_classbook_delegation_scope"
+        ),
+        CheckConstraint(
+            "(revoked_at IS NULL AND revoked_by IS NULL) OR "
+            "(revoked_at IS NOT NULL AND revoked_by IS NOT NULL)",
+            name="ck_classbook_delegation_revocation",
+        ),
+        Index("ix_classbook_delegation_delegate_class", "delegate_id", "class_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    class_id: UUID
+    delegate_id: UUID
+    starts_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    ends_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    can_view_reason: bool
+    can_decide: bool
+    created_by: UUID
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    revoked_by: UUID | None = None
+    revoked_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
 
 
 class ClassbookEntries(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "classbook_entries"
     __table_args__ = (
         ForeignKeyConstraint(["lesson_occurrence_id"], ["lesson_occurrences.id"]),
+        ForeignKeyConstraint(["extra_lesson_id"], ["timetable_extra_lessons.id"]),
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
         ForeignKeyConstraint(["actual_teacher_id"], ["users.id"]),
@@ -41,6 +120,10 @@ class ClassbookEntries(SQLModel, table=True):
             "starts_at",
         ),
         Index("ix_classbook_entries_starts_at", "starts_at"),
+        CheckConstraint(
+            "lesson_occurrence_id IS NULL OR extra_lesson_id IS NULL",
+            name="ck_classbook_entry_single_lesson_source",
+        ),
         CheckConstraint("starts_at < ends_at", name="classbook_entries_interval_valid"),
         CheckConstraint(
             (
@@ -64,6 +147,9 @@ class ClassbookEntries(SQLModel, table=True):
         ),
     )
     lesson_occurrence_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=True, unique=True)
+    )
+    extra_lesson_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, nullable=True, unique=True)
     )
     group_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
@@ -318,6 +404,12 @@ class AbsenceExcuseItems(SQLModel, table=True):
     )
     request_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     attendance_record_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    submitted_at: datetime | None = Field(
+        default_factory=utcnow,
+        sa_column=Column(
+            DateTime(timezone=True), nullable=True, server_default=text("now()")
+        ),
+    )
     decision: str = Field(
         default="pending",
         sa_column=Column(String(32), nullable=False, server_default=text("'pending'")),
@@ -328,4 +420,23 @@ class AbsenceExcuseItems(SQLModel, table=True):
     decided_by: UUID | None = Field(default=None, sa_column=Column(Uuid, nullable=True))
     decided_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
+class ClassbookPeriodSnapshot(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "classbook_period_snapshots"
+    __table_args__ = (
+        ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        CheckConstraint("date_from < date_to", name="classbook_snapshot_interval"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    group_id: UUID
+    date_from: date
+    date_to: date
+    entries: list[dict[str, Any]] = Field(sa_column=Column(JSONB, nullable=False))
+    created_by: UUID
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )

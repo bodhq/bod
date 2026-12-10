@@ -285,6 +285,7 @@ class TimetableVersionsRead(DomainRead):
     distance_model_id: UUID | None
     name: str
     status: Literal["draft", "published", "archived"]
+    is_fully_replaced: bool = False
     based_on_version_id: UUID | None
     valid_from: date | None
     valid_to: date | None
@@ -354,7 +355,8 @@ class TimetablePreferencesCreate(DomainInput):
         default=None,
         description=(
             "Parametry podle code; neznámé klíče a neplatné vazby "
-            "server odmítá. Viz README API. Váha 0 vypne vyhodnocování."
+            "server odmítá. U lunch_break lze určit group_id nebo teacher_id; "
+            "bez nich platí pravidlo pro třídy. Váha 0 vypne vyhodnocování."
         ),
     )
 

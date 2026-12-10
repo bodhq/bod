@@ -106,6 +106,7 @@ def clone_version(
             version,
             name=name,
             status="draft",
+            is_fully_replaced=False,
             based_on_version_id=version_id,
         )
         for table in ("timetable_entries", "timetable_preferences"):

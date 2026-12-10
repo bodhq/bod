@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
@@ -50,6 +50,7 @@ class PublicationContext(DomainRead):
     field: str | None = None
     cycle_week_id: UUID | None = None
     entry_ids: list[UUID] = Field(default_factory=list)
+    extra_lesson_ids: list[UUID] = Field(default_factory=list)
     teaching_assignment_ids: list[UUID] = Field(default_factory=list)
     block_id: UUID | None = None
     division_id: UUID | None = None
@@ -62,6 +63,27 @@ class PublicationContext(DomainRead):
     to_room_id: UUID | None = None
     required_transfer_seconds: int | None = None
     available_transfer_seconds: int | None = None
+    expected_periods: int | None = None
+    scheduled_periods: int | None = None
+    room_capacity: int | None = None
+    student_count: int | None = None
+    required_room_type_code: str | None = None
+    actual_room_type_code: str | None = None
+    required_consecutive_periods: int | None = None
+    actual_consecutive_periods: int | None = None
+    required_lunch_minutes: int | None = None
+    recommendation_code: str | None = None
+    preferred_start_position: int | None = None
+    actual_start_position: int | None = None
+    actual_gaps: int | None = None
+    allowed_gaps: int | None = None
+    preferred_room_id: UUID | None = None
+    preferred_latest_end: time | None = None
+    actual_latest_end: time | None = None
+    actual_daily_periods: int | None = None
+    max_daily_periods: int | None = None
+    actual_day_distance: int | None = None
+    min_day_distance: int | None = None
 
 
 class PublicationIssue(DomainRead):
@@ -114,6 +136,7 @@ def from_timetable_issue(version_id: UUID, issue: TimetableIssue) -> Publication
                 include={
                     "cycle_week_id",
                     "entry_ids",
+                    "extra_lesson_ids",
                     "teaching_assignment_ids",
                     "block_id",
                     "division_id",
@@ -126,6 +149,27 @@ def from_timetable_issue(version_id: UUID, issue: TimetableIssue) -> Publication
                     "to_room_id",
                     "required_transfer_seconds",
                     "available_transfer_seconds",
+                    "expected_periods",
+                    "scheduled_periods",
+                    "room_capacity",
+                    "student_count",
+                    "required_room_type_code",
+                    "actual_room_type_code",
+                    "required_consecutive_periods",
+                    "actual_consecutive_periods",
+                    "required_lunch_minutes",
+                    "recommendation_code",
+                    "preferred_start_position",
+                    "actual_start_position",
+                    "actual_gaps",
+                    "allowed_gaps",
+                    "preferred_room_id",
+                    "preferred_latest_end",
+                    "actual_latest_end",
+                    "actual_daily_periods",
+                    "max_daily_periods",
+                    "actual_day_distance",
+                    "min_day_distance",
                 }
             ),
         ),
@@ -189,7 +233,12 @@ def publication_findings(
         field="valid_to",
     )
     for other in repo.rows("timetable_versions"):
-        if other["id"] == version["id"] or other["status"] == "draft" or start is None:
+        if (
+            other["id"] == version["id"]
+            or other["status"] == "draft"
+            or other.get("is_fully_replaced", False)
+            or start is None
+        ):
             continue
         other_plan = repo.one("teaching_plans", id=other["teaching_plan_id"])
         report(
@@ -297,7 +346,9 @@ def publication_findings(
         others = [
             v
             for v in repo.rows("timetable_versions")
-            if v["status"] != "draft" and v["id"] != version["id"]
+            if v["status"] != "draft"
+            and not v.get("is_fully_replaced", False)
+            and v["id"] != version["id"]
         ]
         collisions = list(
             lesson_issues(

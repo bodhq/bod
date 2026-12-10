@@ -317,6 +317,7 @@ def execute(args, installation):
                 if current_runtime
                 else []
             )
+            previous = release.selection(",".join(previous) or "none")
             if args.command == "modules" and args.module_action in {"list", "info"}:
                 records = {
                     name: {

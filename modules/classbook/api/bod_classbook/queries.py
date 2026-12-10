@@ -114,17 +114,26 @@ def excuse_detail(
         allowed = "attendance.excuse" in actor.permissions and repo.can_decide(
             actor, record["id"]
         )
+        reason_allowed = (
+            "attendance.excuse" in actor.permissions
+            and repo.can_view_reason(actor, record["id"])
+        )
         lesson = repo.one("classbook_entries", id=record["classbook_entry_id"])
         item_owner = owner and current.owns_student_lesson(
             actor, request["student_id"], lesson
         )
-        if not (item_owner or manager or allowed):
+        if not (item_owner or manager or allowed or reason_allowed):
             continue
         subject = repo.one("subjects", id=lesson["subject_id"])
+        can_view_item_reason = item_owner or manager or reason_allowed
         details.append(
             {
-                "item": item,
-                "attendance": public_record(record),
+                "item": item
+                if can_view_item_reason
+                else item | {"decision_note": None},
+                "attendance": public_record(record)
+                if can_view_item_reason
+                else public_record(record) | {"excuse_reason": None},
                 "lesson_id": lesson["id"],
                 "starts_at": lesson["starts_at"],
                 "ends_at": lesson["ends_at"],
@@ -160,11 +169,29 @@ def excuse_detail(
     else:
         owner = owner and bool(details)
     authorize(
-        owner or manager or bool(details) or repo.can_read_notice(actor, request_id),
+        owner
+        or manager
+        or bool(details)
+        or repo.can_read_notice(actor, request_id)
+        or repo.can_decide_notice(actor, request_id),
         "Nemáš přístup k této žádosti.",
     )
     user = repo.one("users", id=request["student_id"])
-    return request | {"student_name": person_name(user), "items": details}
+    reason_visible = owner or manager or repo.can_view_request_reason(actor, request_id)
+    notice_visible = (
+        owner
+        or manager
+        or repo.can_read_notice(actor, request_id)
+        or repo.can_decide_notice(actor, request_id)
+    )
+    return request | {
+        "reason": request["reason"] if reason_visible else None,
+        "can_view_reason": reason_visible,
+        "announced_from": request["announced_from"] if notice_visible else None,
+        "announced_to": request["announced_to"] if notice_visible else None,
+        "student_name": person_name(user),
+        "items": details,
+    }
 
 
 def lesson_summaries(
