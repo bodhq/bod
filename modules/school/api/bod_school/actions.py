@@ -12,12 +12,19 @@ from bod_core.auth.dependencies import (
 from bod_core.domain.router import ERROR_RESPONSES
 from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.services import authorize, conflict, require
+from bod_core.modules import hook_results
 from fastapi import APIRouter, Depends, Query
 from pydantic import StrictBool
+from sqlalchemy import and_, exists, func, or_, select
 
 from .domain_service import SchoolDomainService
 from .models import TeachingGroupMemberships
-from .repository import active_on, division_completeness, group_candidates
+from .repository import (
+    active_on,
+    division_completeness,
+    group_candidates,
+    group_students,
+)
 from .resources import RESOURCES
 from .schemas import (
     CreateGroupFromFilter,
@@ -34,6 +41,226 @@ router = APIRouter(
     dependencies=[Depends(mutation_guard), Depends(no_store)],
     responses=ERROR_RESPONSES,
 )
+
+
+class TeachingChoiceStudent(DomainRead):
+    id: UUID
+    name: str
+
+
+class RecipientChoice(DomainRead):
+    id: UUID
+    name: str
+    is_active: bool
+
+
+class UnassignedStudentRead(DomainRead):
+    id: UUID
+    name: str
+
+
+@router.get("/unassigned-students", response_model=list[UnassignedStudentRead])
+def unassigned_students(
+    school_year_id: UUID,
+    on_date: date,
+    actor: CurrentContextDep,
+    session: SessionDep,
+    q: str = Query("", max_length=100),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+) -> object:
+    current = SchoolDomainService(session, RESOURCES[0])
+
+    def read(_fresh: AccessContext) -> list[UnassignedStudentRead]:
+        year = current.repo.one("school_years", id=school_year_id)
+        require(
+            year["starts_on"] <= on_date < year["ends_on"],
+            "Datum musí patřit do zvoleného školního roku.",
+            reason="school_unassigned_date_invalid",
+        )
+        users = current.repo.table("users")
+        roles = current.repo.table("user_roles")
+        scopes = current.repo.table("role_school_scopes")
+        enrollments = current.repo.table("class_enrollments")
+        student_role = exists(
+            select(1)
+            .select_from(
+                roles.outerjoin(scopes, scopes.c.role_code == roles.c.role_code)
+            )
+            .where(
+                roles.c.user_id == users.c.id,
+                or_(
+                    roles.c.role_code == "student",
+                    scopes.c.school_role_code == "student",
+                ),
+            )
+        )
+        assigned = exists(
+            select(1).where(
+                enrollments.c.student_id == users.c.id,
+                enrollments.c.valid_from <= on_date,
+                or_(enrollments.c.valid_to.is_(None), on_date < enrollments.c.valid_to),
+            )
+        )
+        full_name = func.trim(
+            func.coalesce(users.c.first_name, "")
+            + " "
+            + func.coalesce(users.c.last_name, "")
+        )
+        name = func.coalesce(
+            func.nullif(users.c.display_name, ""),
+            func.nullif(full_name, ""),
+            users.c.username,
+        )
+        query = select(users.c.id, name.label("name")).where(
+            users.c.is_active.is_(True), student_role, ~assigned
+        )
+        if q.strip():
+            query = query.where(name.icontains(q.strip(), autoescape=True))
+        rows = current.repo.db.execute(
+            query.order_by(func.lower(name), users.c.id).offset(offset).limit(limit)
+        ).mappings()
+        return [UnassignedStudentRead.model_validate(row) for row in rows]
+
+    return current.transaction(actor, "school.manage", read)
+
+
+@router.get("/recipient-directory", response_model=list[RecipientChoice])
+def recipient_directory(
+    actor: CurrentContextDep,
+    session: SessionDep,
+    q: str = Query("", max_length=100),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+) -> object:
+    current = SchoolDomainService(session, RESOURCES[0])
+    permission = (
+        "communication.use"
+        if "communication.use" in actor.permissions
+        else "forms.write"
+    )
+
+    def read(fresh: AccessContext) -> list[RecipientChoice]:
+        users = current.repo.table("users")
+        full_name = func.trim(
+            func.coalesce(users.c.first_name, "")
+            + " "
+            + func.coalesce(users.c.last_name, "")
+        )
+        display_name = func.coalesce(
+            func.nullif(users.c.display_name, ""),
+            func.nullif(full_name, ""),
+            users.c.username,
+        )
+        query = select(users.c.id, display_name.label("name"), users.c.is_active).where(
+            users.c.is_active.is_(True)
+        )
+        if q.strip():
+            query = query.where(
+                or_(
+                    users.c.display_name.icontains(q.strip(), autoescape=True),
+                    full_name.icontains(q.strip(), autoescape=True),
+                    and_(
+                        or_(users.c.display_name.is_(None), users.c.display_name == ""),
+                        full_name == "",
+                        users.c.username.icontains(q.strip(), autoescape=True),
+                    ),
+                )
+            )
+        rows = current.repo.db.execute(
+            query.order_by(func.lower(display_name), users.c.id)
+            .offset(offset)
+            .limit(limit)
+        ).mappings()
+        return [RecipientChoice.model_validate(row) for row in rows]
+
+    return current.transaction(actor, permission, read)
+
+
+class TeachingChoice(DomainRead):
+    group_id: UUID
+    group_name: str
+    subject_id: UUID
+    subject_name: str
+    school_year_id: UUID
+    school_year_name: str
+    on_date: date
+    students: list[TeachingChoiceStudent]
+
+
+@router.get("/my-teaching-choices", response_model=list[TeachingChoice])
+def my_teaching_choices(
+    on_date: date,
+    actor: CurrentContextDep,
+    session: SessionDep,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+) -> object:
+    current = SchoolDomainService(session, RESOURCES[0])
+    permission = next(
+        (
+            code
+            for code in ("grading.write", "assignments.write", "calendar.write")
+            if code in actor.permissions
+        ),
+        "grading.write",
+    )
+
+    def read(fresh: AccessContext) -> list[TeachingChoice]:
+        authorize(fresh.context_type == "teacher", "Výběr je určen učiteli.")
+        groups = {r["id"]: r for r in current.repo.rows("teaching_groups")}
+        subjects = {r["id"]: r for r in current.repo.rows("subjects")}
+        years = {r["id"]: r for r in current.repo.rows("school_years")}
+        choices = {
+            (row["group_id"], row["subject_id"], row["school_year_id"])
+            for result in hook_results(
+                "school.teaching_choices", current.repo, fresh, on_date
+            )
+            for row in result
+            if row["group_id"] in groups
+            and row["subject_id"] in subjects
+            and row["school_year_id"] in years
+            and groups[row["group_id"]]["school_year_id"] == row["school_year_id"]
+        }
+        ordered = sorted(
+            choices,
+            key=lambda key: (
+                groups[key[0]]["name"],
+                subjects[key[1]]["name"],
+                str(key),
+            ),
+        )[offset : offset + limit]
+        users = {u["id"]: u for u in current.repo.rows("users")}
+        result = []
+        for group_id, subject_id, year_id in ordered:
+            students = []
+            for identity in group_students(current.repo, group_id, on_date):
+                user = users[identity]
+                name = (
+                    user["display_name"]
+                    or " ".join(
+                        part for part in (user["first_name"], user["last_name"]) if part
+                    )
+                    or user["username"]
+                )
+                students.append(TeachingChoiceStudent(id=identity, name=name))
+            result.append(
+                TeachingChoice(
+                    group_id=group_id,
+                    group_name=groups[group_id]["name"],
+                    subject_id=subject_id,
+                    subject_name=subjects[subject_id]["name"],
+                    school_year_id=year_id,
+                    school_year_name=years[year_id]["name"],
+                    on_date=on_date,
+                    students=sorted(
+                        students, key=lambda item: (item.name, str(item.id))
+                    ),
+                )
+            )
+        return result
+
+    return current.transaction(actor, permission, read)
 
 
 class GenerateDivision(DomainInput):

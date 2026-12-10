@@ -230,6 +230,8 @@ def version_issues(
                     TimetableIssue(
                         code="room_type",
                         message="Nesprávný typ místnosti.",
+                        required_room_type_code=required_type,
+                        actual_room_type_code=room["room_type_code"],
                         **context,
                     )
                 )

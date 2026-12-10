@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID
 
@@ -75,6 +75,15 @@ class PublicationContext(DomainRead):
     recommendation_code: str | None = None
     preferred_start_position: int | None = None
     actual_start_position: int | None = None
+    actual_gaps: int | None = None
+    allowed_gaps: int | None = None
+    preferred_room_id: UUID | None = None
+    preferred_latest_end: time | None = None
+    actual_latest_end: time | None = None
+    actual_daily_periods: int | None = None
+    max_daily_periods: int | None = None
+    actual_day_distance: int | None = None
+    min_day_distance: int | None = None
 
 
 class PublicationIssue(DomainRead):
@@ -152,6 +161,15 @@ def from_timetable_issue(version_id: UUID, issue: TimetableIssue) -> Publication
                     "recommendation_code",
                     "preferred_start_position",
                     "actual_start_position",
+                    "actual_gaps",
+                    "allowed_gaps",
+                    "preferred_room_id",
+                    "preferred_latest_end",
+                    "actual_latest_end",
+                    "actual_daily_periods",
+                    "max_daily_periods",
+                    "actual_day_distance",
+                    "min_day_distance",
                 }
             ),
         ),

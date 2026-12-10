@@ -240,6 +240,12 @@ def uniform_monogram_avatars(connection: Connection) -> None:
     monogram_avatars(connection, 5)
 
 
+def notification_push_devices(connection: Connection) -> None:
+    SQLModel.metadata.tables["notification_push_devices"].create(
+        connection, checkfirst=True
+    )
+
+
 CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     add_user_locale,
     operational_contracts,
@@ -249,6 +255,7 @@ CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     stored_generated_avatars,
     monogram_avatars,
     uniform_monogram_avatars,
+    notification_push_devices,
 )
 
 

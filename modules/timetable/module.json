@@ -19,7 +19,9 @@
     "substitution_router",
     "assignment_requests",
     "calendar_router",
-    "extra_lessons"
+    "calendar_event_impact",
+    "extra_lessons",
+    "read_grants"
   ],
   "tables": [
     "teaching_plans",
@@ -51,7 +53,9 @@
     "timetable_occurrence_transfers",
     "timetable_occurrence_retirements",
     "timetable_extra_lessons",
-    "timetable_extra_lesson_decisions"
+    "timetable_extra_lesson_decisions",
+    "timetable_read_grants",
+    "timetable_calendar_impacts"
   ],
   "permissions": {
     "timetable.read": "Zobrazovat rozvrh",
@@ -87,6 +91,11 @@
   },
   "api": {
     "hooks": {
+      "media.authorize": "assignment_link.media_authorize",
+      "calendar.before_event_change": "calendar_event_impact.before_event_change",
+      "school.resolve_lesson_reference": "assignment_link.resolve_lesson_reference",
+      "assignments.validate_lesson_link": "assignment_link.validate_lesson_link",
+      "activities.validate_lesson_link": "assignment_link.validate_activity_lesson",
       "school.roster_changed": "invariants.roster_changed",
       "rooms.changed": "invariants.rooms_changed",
       "school.before_write": "invariants.school_before_write",
@@ -95,7 +104,11 @@
       "audit.recorded": "notifications.audit_recorded",
       "notification.authorize": "notifications.notification_authorize",
       "school.teaches_group": "invariants.teaches_group",
+      "school.teaching_choices": "invariants.teaching_choices",
+      "rooms.occupancy": "invariants.room_search_occupancy",
+      "rooms.change_impact": "invariants.room_change_impact",
       "reservations.room_occupancy": "invariants.room_occupancy",
+      "reservations.rooms_occupancy": "invariants.room_search_occupancy",
       "school.rollover_inputs": "rollover.inputs",
       "school.rollover_summary": "rollover.summary",
       "school.rollover_apply": "rollover.apply",

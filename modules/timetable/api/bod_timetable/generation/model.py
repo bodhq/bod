@@ -742,7 +742,11 @@ class TimetableModel:
                     events_by_group[group_id].append(event)
             for group in groups:
                 specific = [(r, p) for r, p in rules if p.group_id == group["id"]]
-                selected = specific or [(r, p) for r, p in rules if p.group_id is None]
+                selected = specific or [
+                    (r, p)
+                    for r, p in rules
+                    if p.group_id is None and p.teacher_id is None
+                ]
                 students = students_by_group.get(group["id"], set())
                 relevant = events_by_group.get(group["id"], [])
                 for rule, params in selected:
@@ -787,6 +791,42 @@ class TimetableModel:
                         )
                     for event in relevant:
                         self.model.add_no_overlap([interval, self.interval(event)])
+            for rule, params in rules:
+                if params.teacher_id is None or rule["weight"] <= 0:
+                    continue
+                relevant = [
+                    event for event in events if event.teacher_id == params.teacher_id
+                ]
+                if not relevant:
+                    continue
+                key = (
+                    rule["id"],
+                    tuple(sorted({self.interval(event).index for event in relevant})),
+                )
+                if key in unique:
+                    continue
+                lower = seconds(params.window_start)
+                upper = seconds(params.window_end) - params.duration_minutes * 60
+                boundaries = {lower} | {
+                    seconds(slot["end_time"]) for slot in self.slots
+                }
+                boundaries.update(
+                    event.end for event in relevant if isinstance(event.end, int)
+                )
+                start = self.model.new_int_var_from_domain(
+                    cp_model.Domain.from_values(
+                        sorted(value for value in boundaries if lower <= value <= upper)
+                    ),
+                    f"teacher_lunch_{len(unique)}",
+                )
+                interval = self.model.new_fixed_size_interval_var(
+                    start,
+                    params.duration_minutes * 60,
+                    f"teacher_lunch_{len(unique)}_interval",
+                )
+                unique[key] = start
+                for event in relevant:
+                    self.model.add_no_overlap([interval, self.interval(event)])
 
     def compile_preferences(self) -> None:
         from .objective import compile_preferences

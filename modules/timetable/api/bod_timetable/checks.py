@@ -1,7 +1,7 @@
 """Shared, read-only resource checks for publication and editor diagnostics."""
 
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, time
 from typing import Any, Literal
 from uuid import UUID
 
@@ -135,6 +135,15 @@ class TimetableIssue(DomainRead):
     required_lunch_minutes: int | None = None
     preferred_start_position: int | None = None
     actual_start_position: int | None = None
+    actual_gaps: int | None = None
+    allowed_gaps: int | None = None
+    preferred_room_id: UUID | None = None
+    preferred_latest_end: time | None = None
+    actual_latest_end: time | None = None
+    actual_daily_periods: int | None = None
+    max_daily_periods: int | None = None
+    actual_day_distance: int | None = None
+    min_day_distance: int | None = None
     from_room_id: UUID | None = None
     to_room_id: UUID | None = None
     required_transfer_seconds: int | None = None
@@ -351,6 +360,15 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             issue.required_lunch_minutes,
             issue.preferred_start_position,
             issue.actual_start_position,
+            issue.actual_gaps,
+            issue.allowed_gaps,
+            issue.preferred_room_id,
+            issue.preferred_latest_end,
+            issue.actual_latest_end,
+            issue.actual_daily_periods,
+            issue.max_daily_periods,
+            issue.actual_day_distance,
+            issue.min_day_distance,
             issue.recommendation_code,
         )
         if key not in result:

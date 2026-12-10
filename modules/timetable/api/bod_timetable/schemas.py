@@ -355,7 +355,8 @@ class TimetablePreferencesCreate(DomainInput):
         default=None,
         description=(
             "Parametry podle code; neznámé klíče a neplatné vazby "
-            "server odmítá. Viz README API. Váha 0 vypne vyhodnocování."
+            "server odmítá. U lunch_break lze určit group_id nebo teacher_id; "
+            "bez nich platí pravidlo pro třídy. Váha 0 vypne vyhodnocování."
         ),
     )
 

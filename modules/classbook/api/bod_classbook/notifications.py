@@ -8,6 +8,7 @@ from bod_core.domain.repository import DomainRepository
 from bod_core.domain.services import instant
 from bod_core.notifications.service import emit
 from bod_core.operations.configuration import school_zone
+from sqlalchemy import or_, select
 from sqlmodel import Session
 
 from .repository import ClassbookRepository
@@ -25,6 +26,8 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
     )
     if not submitted and not decided:
         return
+    if decided and not data.get("attendance_record_id"):
+        return
     repo = DomainRepository(session)
     request_id = UUID(str(data["id"] if submitted else data["request_id"]))
     request = repo.one("absence_excuse_requests", id=request_id)
@@ -33,15 +36,58 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
         r["parent_id"]
         for r in repo.rows("parent_students", student_id=request["student_id"])
     )
-    records = {r["id"]: r for r in repo.rows("attendance_records")}
-    lessons = {r["id"]: r for r in repo.rows("classbook_entries")}
-    classes = {r["id"]: r for r in repo.rows("classes")}
     enrollments = repo.rows("class_enrollments", student_id=request["student_id"])
-    for item in repo.rows("absence_excuse_items", request_id=request_id):
+    classes_table = repo.table("classes")
+    classes = {
+        row["id"]: dict(row)
+        for row in repo.db.execute(
+            select(classes_table.c.id, classes_table.c.class_teacher_id).where(
+                classes_table.c.id.in_({item["class_id"] for item in enrollments})
+            )
+        ).mappings()
+    }
+    all_items = repo.rows("absence_excuse_items", request_id=request_id)
+    relevant_items = [
+        item
+        for item in all_items
+        if not decided
+        or str(item["attendance_record_id"]) == str(data["attendance_record_id"])
+    ]
+    records_table = repo.table("attendance_records")
+    records = {
+        row["id"]: dict(row)
+        for row in repo.db.execute(
+            select(records_table.c.id, records_table.c.classbook_entry_id).where(
+                records_table.c.id.in_(
+                    {item["attendance_record_id"] for item in relevant_items}
+                )
+            )
+        ).mappings()
+    }
+    lessons_table = repo.table("classbook_entries")
+    lessons = {
+        row["id"]: dict(row)
+        for row in repo.db.execute(
+            select(
+                lessons_table.c.id, lessons_table.c.starts_at, lessons_table.c.timezone
+            ).where(
+                lessons_table.c.id.in_(
+                    {record["classbook_entry_id"] for record in records.values()}
+                )
+            )
+        ).mappings()
+    }
+    relevant_classes: set[UUID] = set()
+    for item in relevant_items:
         lesson = lessons[records[item["attendance_record_id"]]["classbook_entry_id"]]
         day = (
             instant(lesson["starts_at"]).astimezone(ZoneInfo(lesson["timezone"])).date()
         )
+        relevant_classes.update(
+            e["class_id"]
+            for e in enrollments
+            if e["valid_from"] <= day and (e["valid_to"] is None or day < e["valid_to"])
+        )
         recipients.update(
             classes[e["class_id"]]["class_teacher_id"]
             for e in enrollments
@@ -49,10 +95,13 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
             and (e["valid_to"] is None or day < e["valid_to"])
             and classes[e["class_id"]]["class_teacher_id"] is not None
         )
-    if not repo.rows("absence_excuse_items", request_id=request_id) and request.get(
-        "announced_from"
-    ):
+    if not all_items and request.get("announced_from"):
         day = instant(request["announced_from"]).astimezone(school_zone(repo)).date()
+        relevant_classes.update(
+            e["class_id"]
+            for e in enrollments
+            if e["valid_from"] <= day and (e["valid_to"] is None or day < e["valid_to"])
+        )
         recipients.update(
             classes[e["class_id"]]["class_teacher_id"]
             for e in enrollments
@@ -60,6 +109,19 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
             and (e["valid_to"] is None or day < e["valid_to"])
             and classes[e["class_id"]]["class_teacher_id"] is not None
         )
+    event_time = instant(event.created_at)
+    grants = repo.table("classbook_teacher_delegations")
+    recipients.update(
+        repo.db.execute(
+            select(grants.c.delegate_id).where(
+                grants.c.class_id.in_(relevant_classes),
+                grants.c.revoked_at.is_(None),
+                grants.c.starts_at <= event_time,
+                grants.c.ends_at > event_time,
+                or_(grants.c.can_view_reason.is_(True), grants.c.can_decide.is_(True)),
+            )
+        ).scalars()
+    )
     emit(
         repo,
         key="audit:" + str(event.id),
@@ -69,7 +131,13 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
         else "classbook.excuse_decided",
         source_type="absence_excuse_requests",
         source_id=str(request_id),
-        parameters={"request_id": str(request_id), "decision": data.get("decision")},
+        parameters={
+            "request_id": str(request_id),
+            "decision": data.get("decision"),
+            "attendance_record_id": str(data["attendance_record_id"])
+            if decided
+            else None,
+        },
         recipients=recipients,
     )
 
@@ -96,9 +164,34 @@ def notification_authorize(
         return True
     if "attendance.excuse" in actor.permissions:
         source = ClassbookRepository(repo.db)
-        return source.can_read_notice(actor, request["id"]) or any(
-            source.can_decide(actor, r["attendance_record_id"])
-            for r in repo.rows("absence_excuse_items", request_id=request["id"])
+        if event.get("event_type") == "classbook.excuse_decided":
+            parameters = event.get("parameters") or {}
+            if not isinstance(parameters, dict):
+                return False
+            identity = parameters.get("attendance_record_id")
+            if identity is None:
+                return source.can_view_request_reason(actor, request["id"])
+            try:
+                record_id = UUID(str(identity))
+            except (TypeError, ValueError):
+                return False
+            if not repo.rows(
+                "absence_excuse_items",
+                request_id=request["id"],
+                attendance_record_id=record_id,
+            ):
+                return False
+            return source.can_decide(actor, record_id) or source.can_view_reason(
+                actor, record_id
+            )
+        return (
+            source.can_read_notice(actor, request["id"])
+            or source.can_decide_notice(actor, request["id"])
+            or any(
+                source.can_decide(actor, r["attendance_record_id"])
+                or source.can_view_reason(actor, r["attendance_record_id"])
+                for r in repo.rows("absence_excuse_items", request_id=request["id"])
+            )
         )
     return False
 
@@ -134,15 +227,19 @@ def media_authorize(
             actor, source_id
         )
     if write:
+        from .domain_service import ClassbookDomainService
+        from .resources import RESOURCES
+
+        current = ClassbookDomainService(repo.db, RESOURCES[0])
         return (
             row["requested_by"] == actor.user.id
-            and notification_authorize(
-                repo, actor, {"source_type": source_type, "source_id": str(source_id)}
-            )
-            is True
+            and actor.context_type in {"student", "parent"}
+            and current.owns_request(actor, row, purpose="request_excuse")
             and "attendance.request" in actor.permissions
             and row["status"] == "open"
         )
+    if actor.context_type == "teacher" and "attendance.excuse" in actor.permissions:
+        return source.can_view_request_reason(actor, source_id)
     return notification_authorize(
         repo, actor, {"source_type": source_type, "source_id": str(source_id)}
     )

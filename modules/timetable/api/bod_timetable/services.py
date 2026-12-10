@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 from bod_core.access.repository import AccessError
 from bod_core.access.services import AccessContext
@@ -16,7 +16,7 @@ from bod_core.users.models import utcnow
 
 from .checks import block_occurrence_issues, lesson_issues
 from .cycles import cycle_type, mondays
-from .models import TeachingPlanCalendarWeeks
+from .models import TeachingPlanCalendarWeeks, TimetableVersions
 from .repository import SCHOOL_ZONE, filtered_page, resolved_lessons
 from .room_selection import room_type_matches
 
@@ -430,7 +430,13 @@ class TimetableService(DomainService):
             if check_room_type:
                 require(room_type_matches(assignment, room), "Nesprávný typ místnosti.")
 
-    def validate_change(self, data: dict[str, Any], old: dict[str, Any] | None) -> None:
+    def validate_change(
+        self,
+        data: dict[str, Any],
+        old: dict[str, Any] | None,
+        *,
+        check_dependencies: bool = True,
+    ) -> None:
         occurrence = self.repo.one(
             "lesson_occurrences", id=data["lesson_occurrence_id"]
         )
@@ -449,7 +455,8 @@ class TimetableService(DomainService):
 
         entry = effective_occurrence_entry(self.repo, occurrence)
         version = self.repo.one("timetable_versions", id=entry["timetable_version_id"])
-        run_hooks("timetable.before_change", self.repo, occurrence["id"])
+        if check_dependencies:
+            run_hooks("timetable.before_change", self.repo, occurrence["id"])
         if data.get("replacement_teacher_id"):
             self.user_role(data["replacement_teacher_id"], "teacher")
         if data.get("replacement_time_slot_id"):
@@ -586,6 +593,8 @@ class TimetableService(DomainService):
                 if row["lesson_occurrence_id"] == occurrence["id"]
             ]
             validate_collisions(self.repo, affected)
+            if data is not None:
+                run_hooks("communication.lesson_changed", self.repo, actor, data)
 
     def regenerate_calendar(
         self, plan_id: Any, *, allow_incomplete: bool = False
@@ -637,6 +646,10 @@ class TimetableService(DomainService):
             entity = self.repo.entity(self.resource.model, key)
             old = entity.model_dump()
             self.validate_publication(old)
+            if old["valid_to"] is None:
+                plan = self.repo.one("teaching_plans", id=old["teaching_plan_id"])
+                year = self.repo.one("school_years", id=plan["school_year_id"])
+                cast(TimetableVersions, entity).valid_to = year["ends_on"]
             entity.status = "published"
             entity.published_at = utcnow()
             for table, identity in (

@@ -4,6 +4,7 @@ from uuid import UUID, uuid5
 from bod_core.access.services import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.services import require
+from bod_core.operations.service import digest
 
 from .resources import RESOURCES
 from .services import TimetableService
@@ -11,7 +12,7 @@ from .services import TimetableService
 
 def inputs(repo: DomainRepository) -> dict[str, Any]:
     return {
-        name: repo.rows(name)
+        name: sorted(repo.rows(name), key=digest)
         for name in (
             "teaching_plans",
             "teaching_assignments",
@@ -22,6 +23,7 @@ def inputs(repo: DomainRepository) -> dict[str, Any]:
             "teaching_block_members",
             "timetable_versions",
             "timetable_preferences",
+            "rooms",
         )
     }
 
@@ -35,6 +37,21 @@ def summary(repo: DomainRepository, school_year_id: UUID) -> dict[str, Any]:
         if a["teaching_plan_id"] in plan_ids
     ]
     assignment_ids = {a["id"] for a in assignments}
+    groups = {row["id"]: row for row in repo.rows("teaching_groups")}
+    subjects = {row["id"]: row for row in repo.rows("subjects")}
+    teachers = {row["id"]: row for row in repo.rows("users")}
+    weeks = {row["id"]: row for row in repo.rows("teaching_cycle_weeks")}
+
+    def teacher_name(identity: UUID) -> str:
+        person = teachers[identity]
+        return (
+            person["display_name"]
+            or " ".join(
+                part for part in (person["first_name"], person["last_name"]) if part
+            )
+            or person["username"]
+        )
+
     return {
         "teaching_plan_count": len(plans),
         "group_ids": sorted({str(a["group_id"]) for a in assignments}),
@@ -42,10 +59,18 @@ def summary(repo: DomainRepository, school_year_id: UUID) -> dict[str, Any]:
             {
                 "id": str(a["id"]),
                 "group_id": str(a["group_id"]),
+                "group_name": groups[a["group_id"]]["name"],
                 "teacher_id": str(a["teacher_id"]),
+                "teacher_name": teacher_name(a["teacher_id"]),
                 "subject_id": str(a["subject_id"]),
+                "subject_name": subjects[a["subject_id"]]["name"],
                 "periods": [
-                    {"cycle_week_id": str(w["cycle_week_id"]), "periods": w["periods"]}
+                    {
+                        "cycle_week_id": str(w["cycle_week_id"]),
+                        "cycle_week_name": weeks[w["cycle_week_id"]]["name"]
+                        or weeks[w["cycle_week_id"]]["code"],
+                        "periods": w["periods"],
+                    }
                     for w in repo.rows(
                         "teaching_assignment_weeks", teaching_assignment_id=a["id"]
                     )
@@ -62,7 +87,9 @@ def summary(repo: DomainRepository, school_year_id: UUID) -> dict[str, Any]:
             {
                 "id": str(p["id"]),
                 "timetable_version_id": str(p["timetable_version_id"]),
-                "parameters": p["parameters"] or {},
+                "code": p["code"],
+                "weight": p["weight"],
+                "parameters": p["parameters"] if p["parameters"] is not None else {},
             }
             for p in repo.rows("timetable_preferences")
             if any(

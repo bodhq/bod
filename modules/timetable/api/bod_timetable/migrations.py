@@ -646,6 +646,82 @@ def generation_outcomes(connection: Connection) -> None:
     )
 
 
+def bound_historical_version_ends(connection: Connection) -> None:
+    invalid = connection.execute(
+        text(
+            "SELECT version.id FROM timetable_versions version "
+            "JOIN teaching_plans plan ON plan.id = version.teaching_plan_id "
+            "JOIN school_years year ON year.id = plan.school_year_id "
+            "WHERE version.status IN ('published', 'archived') "
+            "AND NOT version.is_fully_replaced AND version.valid_to IS NULL "
+            "AND (version.valid_from IS NULL OR version.valid_from < year.starts_on "
+            "OR version.valid_from >= year.ends_on) "
+            "LIMIT 1"
+        )
+    ).first()
+    if invalid:
+        raise RuntimeError("Publikovaná varianta má neplatnou platnost školního roku.")
+    connection.execute(
+        text("ALTER TABLE timetable_versions DISABLE TRIGGER guard_er_history")
+    )
+    connection.execute(
+        text(
+            "WITH bounded AS (UPDATE timetable_versions version "
+            "SET valid_to = year.ends_on FROM teaching_plans plan "
+            "JOIN school_years year ON year.id = plan.school_year_id "
+            "WHERE version.teaching_plan_id = plan.id "
+            "AND version.status IN ('published', 'archived') "
+            "AND NOT version.is_fully_replaced AND version.valid_to IS NULL "
+            "RETURNING version.id, version.valid_to) "
+            "INSERT INTO audit_events "
+            "(id, actor_user_id, actor_role_code, operation, event_code, "
+            "entity_type, entity_id, before_data, after_data, created_at) "
+            "SELECT gen_random_uuid(), NULL, NULL, 'updated', "
+            "'timetable.version_end_normalized', 'timetable_versions', id::text, "
+            "jsonb_build_object('valid_to', NULL), "
+            "jsonb_build_object('valid_to', valid_to), now() FROM bounded"
+        )
+    )
+    connection.execute(
+        text("ALTER TABLE timetable_versions ENABLE TRIGGER guard_er_history")
+    )
+
+
+def timetable_read_grants(connection: Connection) -> None:
+    SQLModel.metadata.tables["timetable_read_grants"].create(
+        connection, checkfirst=True
+    )
+    connection.execute(
+        text(
+            "CREATE OR REPLACE FUNCTION bod_guard_timetable_read_grant() "
+            "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            "IF TG_OP = 'DELETE' OR OLD.revoked_at IS NOT NULL "
+            "OR NEW.revoked_at IS NULL OR NEW.revoked_by IS NULL "
+            "OR (to_jsonb(NEW) - 'revoked_at' - 'revoked_by') <> "
+            "(to_jsonb(OLD) - 'revoked_at' - 'revoked_by') THEN "
+            "RAISE EXCEPTION 'Timetable read grant is immutable except for revocation' "
+            "USING ERRCODE = '23514'; END IF; RETURN NEW; END $$"
+        )
+    )
+    connection.execute(
+        text(
+            "DROP TRIGGER IF EXISTS bod_guard_timetable_read_grant "
+            "ON timetable_read_grants"
+        )
+    )
+    connection.execute(
+        text(
+            "CREATE TRIGGER bod_guard_timetable_read_grant BEFORE UPDATE OR DELETE "
+            "ON timetable_read_grants FOR EACH ROW EXECUTE FUNCTION "
+            "bod_guard_timetable_read_grant()"
+        )
+    )
+
+
+def calendar_teaching_impacts(connection: Connection) -> None:
+    SQLModel.metadata.tables["timetable_calendar_impacts"].create(connection, checkfirst=True)
+
+
 UPGRADES = (
     initialize,
     planning_contracts,
@@ -658,4 +734,7 @@ UPGRADES = (
     full_replacement_contracts,
     occurrence_retirement_contracts,
     extra_lesson_contracts,
+    bound_historical_version_ends,
+    timetable_read_grants,
+    calendar_teaching_impacts,
 )

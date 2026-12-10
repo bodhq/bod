@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+from bod_core.access.services import AccessContext
 from bod_core.auth.dependencies import (
     CurrentContextDep,
     SessionDep,
@@ -13,6 +14,8 @@ from bod_core.auth.dependencies import (
 from bod_core.domain.router import ERROR_RESPONSES
 from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.services import authorize, instant, overlaps, require
+from bod_core.operations.service import digest, reject
+from bod_school.bulk_enrollment import EnrollmentTransferPreviewRequest
 from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 
@@ -49,6 +52,197 @@ class CloseVersion(DomainInput):
 class CloneVersion(DomainInput):
     name: str = Field(min_length=1, max_length=150)
     plan_name: str = Field(min_length=1, max_length=150)
+
+
+class EnrollmentTeachingImpactRequest(EnrollmentTransferPreviewRequest):
+    expected_preview_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    date_from: date
+    date_to: date
+
+
+class EnrollmentTeachingImpactItem(DomainRead):
+    timetable_entry_id: UUID
+    lesson_occurrence_id: UUID | None
+    scheduled_date: date
+    starts_at: datetime
+    ends_at: datetime
+    group_id: UUID
+    group_name: str
+    subject_id: UUID
+    subject_name: str
+    leaving_student_ids: list[UUID]
+    joining_student_ids: list[UUID]
+
+
+class EnrollmentTeachingImpactRead(DomainRead):
+    preview_revision: str
+    preview_confirmation_available: bool
+    teaching_revision: str = Field(
+        description=(
+            "Otisk rozvrhu pro tento náhled; potvrzení přesunu jej "
+            "samostatně neověřuje."
+        )
+    )
+    date_from: date
+    date_to: date
+    coverage_complete: bool = Field(
+        description="Zda publikované nebo archivované verze pokrývají celé období."
+    )
+    total: int
+    offset: int
+    limit: int
+    lessons: list[EnrollmentTeachingImpactItem]
+
+
+@router.post("/enrollment-teaching-impact", response_model=EnrollmentTeachingImpactRead)
+def enrollment_teaching_impact(
+    payload: EnrollmentTeachingImpactRequest,
+    actor: CurrentContextDep,
+    session: SessionDep,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+) -> object:
+    from bod_school.bulk_enrollment import calculate_preview
+    from bod_school.domain_service import SchoolDomainService
+    from bod_school.resources import RESOURCES as SCHOOL_RESOURCES
+
+    current = service(session, "timetable_versions")
+
+    def read(fresh: AccessContext) -> EnrollmentTeachingImpactRead:
+        authorize(
+            bool({"timetable.edit", "timetable.substitute"} & fresh.permissions),
+            "Dopad vyžaduje oprávnění k celoškolnímu rozvrhu.",
+        )
+        require(
+            payload.effective_on
+            <= payload.date_from
+            < payload.date_to
+            <= payload.date_from + timedelta(days=93),
+            "Období musí začít nejdříve dnem přesunu a trvat nejvýše 93 dní.",
+            reason="school_bulk_teaching_interval_invalid",
+        )
+        request = EnrollmentTransferPreviewRequest.model_validate(
+            payload.model_dump(
+                exclude={"expected_preview_revision", "date_from", "date_to"}
+            )
+        )
+        school = SchoolDomainService(session, SCHOOL_RESOURCES[0])
+        preview = calculate_preview(school, request)
+        if preview.preview_revision != payload.expected_preview_revision:
+            reject(
+                "stale_preview",
+                "Podklady se změnily; zkontroluj nový náhled přesunů.",
+                expected_revision=payload.expected_preview_revision,
+                current_revision=preview.preview_revision,
+            )
+        require(
+            payload.date_to <= preview.planned_until,
+            "Období musí skončit nejpozději s daným školním rokem.",
+            reason="school_bulk_teaching_interval_invalid",
+        )
+        leaving: dict[UUID, list[tuple[UUID, date, date]]] = defaultdict(list)
+        joining: dict[UUID, list[tuple[UUID, date, date]]] = defaultdict(list)
+        for transfer in preview.rows:
+            for group in transfer.leaving_groups:
+                leaving[group.group_id].append(
+                    (transfer.student_id, group.valid_from, group.valid_to)
+                )
+            for group in transfer.joining_groups:
+                joining[group.group_id].append(
+                    (transfer.student_id, group.valid_from, group.valid_to)
+                )
+        group_ids = set(leaving) | set(joining)
+        groups = {row["id"]: row for row in current.repo.rows("teaching_groups")}
+        subjects = {row["id"]: row for row in current.repo.rows("subjects")}
+        plans = {
+            row["id"]
+            for row in current.repo.rows(
+                "teaching_plans", school_year_id=request.school_year_id
+            )
+        }
+        versions = [
+            row
+            for row in current.repo.rows("timetable_versions")
+            if row["teaching_plan_id"] in plans
+            and row["status"] in {"published", "archived"}
+            and not row.get("is_fully_replaced", False)
+        ]
+        year = current.repo.one("school_years", id=request.school_year_id)
+        windows = sorted(
+            (
+                max(version["valid_from"] or year["starts_on"], year["starts_on"]),
+                min(version["valid_to"] or year["ends_on"], year["ends_on"]),
+            )
+            for version in versions
+            if version["valid_from"] is not None
+        )
+        covered_until = payload.date_from
+        for start, end in windows:
+            if end <= covered_until:
+                continue
+            if start > covered_until:
+                break
+            covered_until = end
+            if covered_until >= payload.date_to:
+                break
+        lessons = []
+        for row in resolved_lessons(
+            current.repo,
+            versions,
+            date_from=payload.date_from,
+            date_to=payload.date_to,
+        ):
+            if row["group_id"] not in group_ids:
+                continue
+            day = row["starts_at"].date()
+            leaving_ids = sorted(
+                {
+                    identity
+                    for identity, valid_from, valid_to in leaving[row["group_id"]]
+                    if valid_from <= day < valid_to
+                },
+                key=str,
+            )
+            joining_ids = sorted(
+                {
+                    identity
+                    for identity, valid_from, valid_to in joining[row["group_id"]]
+                    if valid_from <= day < valid_to
+                },
+                key=str,
+            )
+            if not leaving_ids and not joining_ids:
+                continue
+            lessons.append(
+                EnrollmentTeachingImpactItem(
+                    timetable_entry_id=row["timetable_entry_id"],
+                    lesson_occurrence_id=row["lesson_occurrence_id"],
+                    scheduled_date=row["scheduled_date"],
+                    starts_at=row["starts_at"],
+                    ends_at=row["ends_at"],
+                    group_id=row["group_id"],
+                    group_name=groups[row["group_id"]]["name"],
+                    subject_id=row["subject_id"],
+                    subject_name=subjects[row["subject_id"]]["name"],
+                    leaving_student_ids=leaving_ids,
+                    joining_student_ids=joining_ids,
+                )
+            )
+        lessons.sort(key=lambda item: (item.starts_at, str(item.timetable_entry_id)))
+        return EnrollmentTeachingImpactRead(
+            preview_revision=preview.preview_revision,
+            preview_confirmation_available=preview.confirmation_available,
+            teaching_revision=digest([row.model_dump(mode="json") for row in lessons]),
+            date_from=payload.date_from,
+            date_to=payload.date_to,
+            coverage_complete=covered_until >= payload.date_to,
+            total=len(lessons),
+            offset=offset,
+            limit=limit,
+            lessons=lessons[offset : offset + limit],
+        )
+
+    return current.transaction(actor, "school.manage", read)
 
 
 class ScheduleClass(DomainRead):
@@ -137,16 +331,20 @@ def published_templates(
     )
 
     def read(fresh: Any) -> list[PublishedTemplate]:
+        from .read_grants import active_grants, grant_allows
+
         require(
             date_from < date_to <= date_from + timedelta(days=370), "Neplatné období."
         )
         manager = bool(
             {"timetable.edit", "timetable.substitute"} & set(fresh.permissions)
         )
+        grants = active_grants(current.repo, fresh)
         if student_id is not None and not manager:
             authorize(
                 (fresh.context_type == "student" and fresh.user.id == student_id)
-                or fresh.context_type == "parent",
+                or fresh.context_type == "parent"
+                or bool(grants),
                 "Nemáš přístup k rozvrhu žáka.",
             )
         snapshot = PlanningSnapshot(current.repo)
@@ -183,6 +381,7 @@ def published_templates(
                     manager
                     or (fresh.context_type == "student" and student_id == fresh.user.id)
                     or student_id in children
+                    or grant_allows(grants, lesson["group_id"], day)
                 )
             else:
                 visible = (
@@ -196,6 +395,7 @@ def published_templates(
                         and fresh.user.id in lesson["students"]
                     )
                     or bool(children & lesson["students"])
+                    or grant_allows(grants, lesson["group_id"], day)
                 )
             if visible:
                 dates[lesson["timetable_entry_id"]].add(day)
@@ -299,10 +499,12 @@ def published_templates(
 
 class LunchInterval(DomainRead):
     timetable_version_id: UUID
-    group_id: UUID
-    group_name: str
-    class_id: UUID
-    class_name: str
+    group_id: UUID | None
+    group_name: str | None
+    class_id: UUID | None
+    class_name: str | None
+    teacher_id: UUID | None = None
+    teacher_name: str | None = None
     date: date
     timezone: str
     preference_id: UUID | None
@@ -545,13 +747,54 @@ def lunch_intervals(
         }
         groups = {g["id"]: g for g in snapshot.rows("teaching_groups")}
         classes = {c["id"]: c for c in snapshot.rows("classes")}
+        teachers = referenced_rows(
+            current.repo,
+            "users",
+            {row["teacher_id"] for row in rows if row.get("teacher_id")},
+        )
         parent = (
             ParentAccessSnapshot(current.repo, fresh.user.id)
             if fresh.context_type == "parent"
             else None
         )
         result = []
+
+        def local_time(value: float) -> time:
+            seconds = round(value * 60)
+            return time(seconds // 3600, seconds % 3600 // 60, seconds % 60)
+
         for row in rows:
+            teacher_id = row.get("teacher_id")
+            if teacher_id is not None:
+                if student_id is not None or not (
+                    manager
+                    or (fresh.context_type == "teacher" and fresh.user.id == teacher_id)
+                ):
+                    continue
+                teacher = teachers[teacher_id]
+                name = (
+                    teacher["display_name"]
+                    or " ".join(
+                        part
+                        for part in (teacher["first_name"], teacher["last_name"])
+                        if part
+                    )
+                    or teacher["username"]
+                )
+                interval = row["interval"]
+                result.append(
+                    LunchInterval.model_validate(
+                        row
+                        | {
+                            "group_name": None,
+                            "class_name": None,
+                            "teacher_name": name,
+                            "starts_at": local_time(interval[0]) if interval else None,
+                            "ends_at": local_time(interval[1]) if interval else None,
+                        }
+                    )
+                )
+                continue
             students = row["students"]
             if student_id is not None:
                 visible = student_id in students and (
@@ -604,10 +847,6 @@ def lunch_intervals(
                 continue
             interval = row["interval"]
 
-            def local_time(value: float) -> time:
-                seconds = round(value * 60)
-                return time(seconds // 3600, seconds % 3600 // 60, seconds % 60)
-
             result.append(
                 LunchInterval.model_validate(
                     row
@@ -620,7 +859,13 @@ def lunch_intervals(
                 )
             )
         return sorted(
-            result, key=lambda row: (row.date, row.class_name, row.group_name)
+            result,
+            key=lambda row: (
+                row.date,
+                row.class_name or "",
+                row.group_name or "",
+                row.teacher_name or "",
+            ),
         )
 
     return current.transaction(actor, permission, read)
@@ -790,6 +1035,8 @@ def schedule(
     student_id: UUID | None = None,
     include_cancelled: bool = False,
 ) -> object:
+    from .read_grants import active_grants, grant_allows
+
     current = service(session, "timetable_versions")
     current.access.require(
         actor,
@@ -802,6 +1049,7 @@ def schedule(
         "Rozsah musí mít 1 až 93 dní; konec je výlučný.",
     )
     manager = bool({"timetable.edit", "timetable.substitute"} & set(actor.permissions))
+    grants = active_grants(current.repo, actor)
     if student_id is not None and not manager:
         authorize(
             (actor.context_type == "student" and actor.user.id == student_id)
@@ -814,7 +1062,8 @@ def schedule(
                         student_id=student_id,
                     )
                 )
-            ),
+            )
+            or bool(grants),
             "Nemáš přístup k rozvrhu žáka.",
         )
     from bod_school.parent_access import ParentAccessSnapshot
@@ -850,7 +1099,10 @@ def schedule(
             (
                 student_id in lesson["students"]
                 and (
-                    manager or actor.context_type != "parent" or student_id in children
+                    manager
+                    or (actor.context_type == "student" and student_id == actor.user.id)
+                    or student_id in children
+                    or grant_allows(grants, lesson["group_id"], actual_day)
                 )
             )
             if student_id
@@ -865,6 +1117,7 @@ def schedule(
                     and actor.user.id in lesson["students"]
                 )
                 or bool(children & lesson["students"])
+                or grant_allows(grants, lesson["group_id"], actual_day)
             )
         )
         if visible:
@@ -953,6 +1206,185 @@ def schedule(
             unresolved_reasons=reasons,
         )
     return sorted(result, key=lambda row: row["starts_at"])
+
+
+class SubstitutionWorkItem(DomainRead):
+    lesson: ScheduleLesson
+    allowed_actions: list[Literal["materialize", "recommend", "change"]]
+
+
+class SubstitutionUnavailability(DomainRead):
+    id: UUID
+    kind: Literal["teacher", "room"]
+    resource_id: UUID
+    resource_name: str
+    starts_at: datetime
+    ends_at: datetime
+
+
+class SubstitutionExtraWorkItem(DomainRead):
+    id: UUID
+    starts_at: datetime
+    ends_at: datetime
+    group_id: UUID
+    group_name: str
+    subject_id: UUID
+    subject_name: str
+    teacher_id: UUID
+    teacher_name: str
+    room_id: UUID | None
+    room_name: str | None
+    unresolved_reasons: list[Literal["teacher_unavailable", "room_unavailable"]]
+    allowed_actions: list[Literal["review"]]
+
+
+class SubstitutionWorkSummary(DomainRead):
+    date_from: date
+    date_to: date
+    offset: int
+    limit: int
+    total_lessons: int
+    lessons: list[SubstitutionWorkItem]
+    total_extra_lessons: int
+    extra_lessons: list[SubstitutionExtraWorkItem]
+    total_unavailability: int
+    unavailability: list[SubstitutionUnavailability]
+
+
+@router.get("/substitution-work", response_model=SubstitutionWorkSummary)
+def substitution_work(
+    date_from: date,
+    date_to: date,
+    actor: CurrentContextDep,
+    session: SessionDep,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+) -> object:
+    from bod_core.operations.configuration import school_zone
+
+    current = service(session, "timetable_versions")
+
+    def read(fresh: AccessContext) -> SubstitutionWorkSummary:
+        require(
+            date_from < date_to <= date_from + timedelta(days=93),
+            "Neplatné období suplování.",
+        )
+        resolved = schedule(fresh, session, date_from, date_to)
+        assert isinstance(resolved, list)
+        affected = [row for row in resolved if row["unresolved_reasons"]]
+        zone = school_zone(current.repo)
+        start = datetime.combine(date_from, time.min, zone)
+        end = datetime.combine(date_to, time.min, zone)
+        users = {u["id"]: u for u in current.repo.rows("users")}
+        rooms = {r["id"]: r for r in current.repo.rows("rooms")}
+        groups = {r["id"]: r for r in current.repo.rows("teaching_groups")}
+        subjects = {r["id"]: r for r in current.repo.rows("subjects")}
+        absences: list[SubstitutionUnavailability] = []
+        for kind, table, field in (
+            ("teacher", "teacher_unavailability", "teacher_id"),
+            ("room", "room_unavailability", "room_id"),
+        ):
+            for row in current.repo.rows(table):
+                if not overlaps(
+                    start, end, instant(row["starts_at"]), instant(row["ends_at"])
+                ):
+                    continue
+                identity = row[field]
+                resource = users[identity] if kind == "teacher" else rooms[identity]
+                name = (
+                    (
+                        resource.get("display_name")
+                        or " ".join(
+                            part
+                            for part in (
+                                resource.get("first_name"),
+                                resource.get("last_name"),
+                            )
+                            if part
+                        )
+                        or resource["username"]
+                    )
+                    if kind == "teacher"
+                    else (resource.get("name") or resource["code"])
+                )
+                absences.append(
+                    SubstitutionUnavailability.model_validate(
+                        {
+                            "id": row["id"],
+                            "kind": kind,
+                            "resource_id": identity,
+                            "resource_name": name,
+                            "starts_at": row["starts_at"],
+                            "ends_at": row["ends_at"],
+                        }
+                    )
+                )
+        extras = []
+        for extra in current.repo.rows("timetable_extra_lessons", status="published"):
+            if not (start <= instant(extra["starts_at"]) < end):
+                continue
+            reasons = [
+                item.kind + "_unavailable"
+                for item in absences
+                if item.resource_id == extra[item.kind + "_id"]
+                and overlaps(
+                    instant(extra["starts_at"]),
+                    instant(extra["ends_at"]),
+                    instant(item.starts_at),
+                    instant(item.ends_at),
+                )
+            ]
+            if not reasons:
+                continue
+            teacher = users[extra["teacher_id"]]
+            room = rooms.get(extra["room_id"], {})
+            extras.append(
+                SubstitutionExtraWorkItem.model_validate(
+                    extra
+                    | {
+                        "group_name": groups[extra["group_id"]]["name"],
+                        "subject_name": subjects[extra["subject_id"]]["name"],
+                        "teacher_name": teacher["display_name"]
+                        or " ".join(
+                            p
+                            for p in (teacher["first_name"], teacher["last_name"])
+                            if p
+                        )
+                        or teacher["username"],
+                        "room_name": room.get("name") or room.get("code"),
+                        "unresolved_reasons": sorted(set(reasons)),
+                        "allowed_actions": ["review"]
+                        if "timetable.extra.review" in fresh.permissions
+                        else [],
+                    }
+                )
+            )
+        return SubstitutionWorkSummary(
+            date_from=date_from,
+            date_to=date_to,
+            offset=offset,
+            limit=limit,
+            total_lessons=len(affected),
+            lessons=[
+                SubstitutionWorkItem(
+                    lesson=ScheduleLesson.model_validate(row),
+                    allowed_actions=["recommend", "change"]
+                    if row["lesson_occurrence_id"]
+                    else ["materialize"],
+                )
+                for row in affected[offset : offset + limit]
+            ],
+            total_extra_lessons=len(extras),
+            extra_lessons=sorted(
+                extras, key=lambda row: (instant(row.starts_at), str(row.id))
+            )[offset : offset + limit],
+            total_unavailability=len(absences),
+            unavailability=sorted(
+                absences, key=lambda row: (instant(row.starts_at), str(row.id))
+            )[offset : offset + limit],
+        )
+
+    return current.transaction(actor, "timetable.substitute", read)
 
 
 @router.post("/materialize", response_model=LessonOccurrencesRead, status_code=201)

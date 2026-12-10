@@ -67,8 +67,9 @@ def remove_modules(installation, args):
             "Odebrání modulů vyžaduje jádro 0.1.2 nebo novější. "
             "Nejdřív spusť bod update."
         )
-    names = release.removal(list(previous["modules"]), args.names, cascade=args.cascade)
-    removed = [name for name in previous["modules"] if name not in names]
+    installed = release.selection(",".join(previous["modules"]) or "none")
+    names = release.removal(installed, args.names, cascade=args.cascade)
+    removed = [name for name in installed if name not in names]
     message = (
         "Odebrat moduly: "
         + ", ".join(removed)

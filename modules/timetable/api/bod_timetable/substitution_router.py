@@ -356,8 +356,8 @@ def preview(
     return current.transaction(
         actor,
         "timetable.substitute",
-        lambda _fresh: substitution_state(
-            current, PlanningSnapshot(current.repo), payload.changes
+        lambda fresh: substitution_state(
+            current, PlanningSnapshot(current.repo), payload.changes, fresh
         )[1],
     )
 

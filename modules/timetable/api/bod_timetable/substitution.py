@@ -5,6 +5,8 @@ from uuid import UUID, uuid4
 from bod_core.access.services import AccessContext
 from bod_core.domain.schemas import DomainRead
 from bod_core.domain.services import authorize, require
+from bod_core.media.router import permitted
+from bod_core.modules import hook_results, run_hooks
 from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field
@@ -29,6 +31,21 @@ class BatchLessonChanges(PlanningCommand):
     changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
 
 
+class AgendaImpact(DomainRead):
+    occurrence_id: UUID
+    source_type: str | None = None
+    source_id: UUID | None = None
+    disposition: Literal[
+        "requires_correction",
+        "update_draft",
+        "link_preserved",
+        "review",
+        "conflict",
+        "restricted",
+    ]
+    blocking: bool
+
+
 class SubstitutionPreview(DomainRead):
     revision: str
     expires_at: datetime
@@ -38,6 +55,7 @@ class SubstitutionPreview(DomainRead):
     issues: list[TimetableIssue]
     affected_teacher_ids: list[UUID]
     affected_student_ids: list[UUID]
+    agenda_impacts: list[AgendaImpact] = Field(default_factory=list)
     unsupported_rules: list[str] = Field(
         default_factory=lambda: [
             "unrecorded_teacher_qualifications",
@@ -56,6 +74,7 @@ def substitution_state(
     current: TimetableService,
     snapshot: PlanningSnapshot,
     changes: list[LessonChangesCreate],
+    actor: AccessContext | None = None,
 ) -> tuple[PlanningSnapshot, SubstitutionPreview]:
     require(
         len({c.lesson_occurrence_id for c in changes}) == len(changes),
@@ -76,7 +95,7 @@ def substitution_state(
     for change in changes:
         old = existing.get(change.lesson_occurrence_id)
         data = change.model_dump()
-        validator.validate_change(data, old)
+        validator.validate_change(data, old, check_dependencies=False)
         pending.append(
             (
                 old
@@ -119,10 +138,40 @@ def substitution_state(
             if entry_ids.intersection(i.entry_ids)
         ]
     )
+    impacts: list[AgendaImpact] = []
+    hidden: set[tuple[UUID, bool]] = set()
+    for batch in hook_results(
+        "timetable.change_impacts", snapshot, before, after, actor
+    ):
+        for item in batch:
+            if actor is not None and permitted(
+                current, actor, item["source_type"], item["source_id"], False
+            ):
+                impacts.append(AgendaImpact.model_validate(item))
+            else:
+                key = (item["occurrence_id"], item["blocking"])
+                if key not in hidden:
+                    hidden.add(key)
+                    impacts.append(
+                        AgendaImpact(
+                            occurrence_id=key[0],
+                            disposition="restricted",
+                            blocking=key[1],
+                        )
+                    )
+    impacts.sort(
+        key=lambda item: (
+            str(item.occurrence_id),
+            item.source_type or "",
+            str(item.source_id or ""),
+            item.disposition,
+        )
+    )
     return proposed, SubstitutionPreview(
         revision=snapshot.revision(),
         expires_at=utcnow() + timedelta(minutes=15),
-        can_apply=not any(i.severity == "error" for i in issues),
+        can_apply=not any(i.severity == "error" for i in issues)
+        and not any(item.blocking for item in impacts),
         before=jsonable_encoder(before),
         after=jsonable_encoder(after),
         issues=issues,
@@ -132,6 +181,7 @@ def substitution_state(
         affected_student_ids=sorted(
             set().union(*(r["students"] for r in [*before, *after])), key=str
         ),
+        agenda_impacts=impacts,
     )
 
 
@@ -141,15 +191,46 @@ def persist_changes(
     snapshot: PlanningSnapshot,
     payload: BatchLessonChanges,
 ) -> BatchLessonChangesResult:
-    _proposed, preview = substitution_state(current, snapshot, payload.changes)
+    proposed, preview = substitution_state(current, snapshot, payload.changes, fresh)
     if not preview.can_apply:
         fail(
             "substitution_invalid",
             "Změna výuky porušuje pravidla.",
             issues=[i.model_dump(mode="json") for i in preview.issues],
+            agenda_impacts=[
+                item.model_dump(mode="json") for item in preview.agenda_impacts
+            ],
         )
     resource = next(r for r in RESOURCES if r.name == "lesson_changes")
     changes_service = TimetableService(current.repo.db, resource)
+    mutable_classbook = {
+        item.occurrence_id
+        for item in preview.agenda_impacts
+        if item.source_type == "classbook_entries"
+        and item.disposition == "update_draft"
+    }
+    setattr(changes_service.repo, "_batch_classbook_updates", mutable_classbook)  # noqa: B010
+    try:
+        for change in payload.changes:
+            old_rows = current.repo.rows(
+                "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
+            )
+            changes_service.validate_change(
+                change.model_dump(), old_rows[0] if old_rows else None
+            )
+    finally:
+        delattr(changes_service.repo, "_batch_classbook_updates")
+    selected_ids = {change.lesson_occurrence_id for change in payload.changes}
+    before_lessons = [
+        row
+        for row in resolved_lessons(snapshot, include_cancelled=True)
+        if row["lesson_occurrence_id"] in selected_ids
+    ]
+    after_lessons = [
+        row
+        for row in resolved_lessons(proposed, include_cancelled=True)
+        if row["lesson_occurrence_id"] in selected_ids
+    ]
     result = []
     written = []
     for change in payload.changes:
@@ -177,6 +258,9 @@ def persist_changes(
         )
         written.append((entity.model_dump(), old[0] if old else None))
         result.append(LessonChangesRead.model_validate(entity))
+    run_hooks(
+        "timetable.apply_changes", current.repo, fresh, before_lessons, after_lessons
+    )
     for written_data, previous in written:
         changes_service.after_write(written_data, previous, fresh)
     return BatchLessonChangesResult(

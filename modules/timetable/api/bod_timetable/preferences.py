@@ -394,6 +394,7 @@ def preference_issues(
                             "Zvaž preferovanou učebnu, pokud splňuje tvrdá pravidla.",
                             "consider_preferred_room",
                             room_id=row["room_id"],
+                            preferred_room_id=params["room_id"],
                         )
                 elif (
                     row["starts_at"].isoweekday() not in params["preferred_days"]
@@ -440,6 +441,8 @@ def preference_issues(
                             1,
                             "Přesuň poslední hodinu do dřívějšího volného termínu.",
                             "move_last_lesson_earlier",
+                            preferred_latest_end=params["latest_end"],
+                            actual_latest_end=last["ends_at"].time(),
                             **context,
                         )
                 elif code == "minimize_gaps":
@@ -470,6 +473,8 @@ def preference_issues(
                             gaps - params["max_gaps"],
                             "Přesuň krajní hodinu do mezery a znovu ověř kolize.",
                             "reduce_schedule_gaps",
+                            actual_gaps=gaps,
+                            allowed_gaps=params["max_gaps"],
                             **context,
                         )
                 else:
@@ -531,6 +536,8 @@ def preference_issues(
                             len(day_rows) - limit,
                             "Rozlož část výuky předmětu do jiného dne.",
                             "spread_daily_subject_load",
+                            actual_daily_periods=len(day_rows),
+                            max_daily_periods=limit,
                         )
                 for left, right in zip(days, days[1:], strict=False):
                     distance = (right - left).days
@@ -542,6 +549,8 @@ def preference_issues(
                             params["min_day_distance"] - distance,
                             "Zvol mezi výukovými dny větší odstup.",
                             "increase_subject_day_spacing",
+                            actual_day_distance=distance,
+                            min_day_distance=params["min_day_distance"],
                         )
         elif code == "teacher_time":
             for row in lessons:

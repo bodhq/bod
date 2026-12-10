@@ -6,6 +6,7 @@ from uuid import UUID
 from bod_core.access.services import AccessContext
 from bod_core.domain.services import DomainService, conflict, overlaps, require
 from bod_core.modules import run_hooks
+from sqlalchemy import select
 
 from .models import TeachingGroupMemberships, TeachingGroups
 from .repository import group_candidates
@@ -105,6 +106,23 @@ class SchoolDomainService(DomainService):
                         "Nové přiřazení vyžaduje aktivní obor nebo zaměření.",
                     )
         if table in {"class_enrollments", "teaching_group_memberships"}:
+            if (
+                old
+                and old.get("registry_student_id")
+                and data.get("student_id") != old["student_id"]
+            ):
+                registry = self.repo.table("registry_students")
+                proposed_identity = self.repo.db.execute(
+                    select(registry.c.id).where(
+                        registry.c.linked_user_id == data.get("student_id")
+                    )
+                ).scalar_one_or_none()
+                require(
+                    proposed_identity == old["registry_student_id"],
+                    "Zařazení patří jiné matriční osobě; "
+                    "změna účtu vyžaduje samostatný převod.",
+                    reason="school_membership_identity_conflict",
+                )
             parent_table = (
                 "classes" if table == "class_enrollments" else "teaching_groups"
             )

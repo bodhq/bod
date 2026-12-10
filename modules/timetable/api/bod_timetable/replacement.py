@@ -17,9 +17,9 @@ from .models import (
     TimetableVersions,
 )
 from .planning import command, fail, validation_service
-from .planning_schemas import PlanningCommand
+from .planning_schemas import PlanningCommand, Revision
 from .publication import PublicationIssue, publication_findings, reject_publication
-from .repository import PlanningSnapshot, resolved_lessons
+from .repository import PlanningSnapshot, content_hash, resolved_lessons
 from .resources import RESOURCES
 from .schemas import TimetableVersionsRead
 from .services import TimetableService
@@ -71,6 +71,9 @@ class ReplacementPreviewRequest(DomainInput):
 
 class ReplacementPreview(DomainRead):
     revision: str
+    preview_revision: Revision = Field(
+        description="Otisk stavu a výběru převodů a ukončení hodin z tohoto náhledu."
+    )
     original: TimetableVersionsRead
     replacement: TimetableVersionsRead
     affected_from: date
@@ -97,6 +100,9 @@ class ReplacementPreview(DomainRead):
 
 class ReplacementCommand(PlanningCommand):
     original_version_id: UUID
+    expected_preview_revision: Revision = Field(
+        description="Hodnota preview_revision z náhledu se stejnými vstupy."
+    )
     mappings: list[OccurrenceMapping] = Field(default_factory=list, max_length=10000)
     retire_occurrence_ids: list[UUID] = Field(default_factory=list, max_length=10000)
 
@@ -109,6 +115,8 @@ def create_continuation(
 ) -> None:
     assert preview.continuation_version_id is not None
     continuation_id = preview.continuation_version_id
+    plan = current.repo.one("teaching_plans", id=original["teaching_plan_id"])
+    year = current.repo.one("school_years", id=plan["school_year_id"])
     version = TimetableVersions.model_validate(
         original
         | {
@@ -117,6 +125,7 @@ def create_continuation(
             "status": "draft",
             "based_on_version_id": original["id"],
             "valid_from": preview.affected_to,
+            "valid_to": original["valid_to"] or year["ends_on"],
             "created_by": actor.user.id,
             "created_at": utcnow(),
             "published_at": None,
@@ -212,6 +221,12 @@ def preview_replacement(
     original_end = original["valid_to"] or year["ends_on"]
     new_start = replacement["valid_from"]
     new_end = replacement["valid_to"] or year["ends_on"]
+    require(
+        original_start is not None
+        and year["starts_on"] <= original_start < original_end <= year["ends_on"],
+        "Původní varianta má neplatnou platnost školního roku.",
+        reason="replacement_original_validity_invalid",
+    )
     require(new_start is not None, "Náhrada musí mít začátek platnosti.")
     require(
         year["starts_on"] <= new_start < new_end <= year["ends_on"],
@@ -291,10 +306,20 @@ def preview_replacement(
                 and new_lesson.subject_id == old_lesson.subject_id
             ]
             selected = requested.get(old_lesson.lesson_occurrence_id)
-            if old_lesson.lesson_occurrence_id in retire_ids or (
-                not all_candidates and selected is None
-            ):
+            if old_lesson.lesson_occurrence_id in retire_ids:
                 retired.append(old_lesson)
+                continue
+            if not all_candidates and selected is None:
+                candidates_by_occurrence.append(
+                    OccurrenceMappingCandidates(
+                        lesson_occurrence_id=old_lesson.lesson_occurrence_id,
+                        scheduled_date=old_lesson.scheduled_date,
+                        timetable_entry_ids=[],
+                        other_dates_available=False,
+                    )
+                )
+                if "history_requires_mapping" not in confirmation_reasons:
+                    confirmation_reasons.append("history_requires_mapping")
                 continue
             if original_plan["timezone"] != replacement_plan["timezone"]:
                 if "history_timezone_mismatch" not in confirmation_reasons:
@@ -418,8 +443,28 @@ def preview_replacement(
         ],
     }
     issues = publication_findings(validation_service(current, simulated), replacement)
+    revision = snapshot.revision()
+    preview_revision = content_hash(
+        {
+            "revision": revision,
+            "original_version_id": original_id,
+            "replacement_version_id": replacement_id,
+            "origins": sorted(
+                current.repo.rows(
+                    "timetable_origins", timetable_version_id=original_id
+                ),
+                key=content_hash,
+            ),
+            "mappings": sorted(
+                (mapping.model_dump(mode="json") for mapping in mappings),
+                key=lambda row: row["lesson_occurrence_id"],
+            ),
+            "retire_occurrence_ids": sorted(map(str, retire_ids)),
+        }
+    )
     return ReplacementPreview(
-        revision=snapshot.revision(),
+        revision=revision,
+        preview_revision=preview_revision,
         original=TimetableVersionsRead.model_validate(original),
         replacement=TimetableVersionsRead.model_validate(replacement),
         affected_from=affected_from,
@@ -454,6 +499,13 @@ def confirm_replacement(
             payload.mappings,
             payload.retire_occurrence_ids,
         )
+        if payload.expected_preview_revision != preview.preview_revision:
+            fail(
+                "stale_replacement_preview",
+                "Náhled neodpovídá potvrzované náhradě. Zkontroluj jej znovu.",
+                expected_revision=payload.expected_preview_revision,
+                current_revision=preview.preview_revision,
+            )
         reject_publication(preview.publication_issues)
         if preview.confirmation_reasons:
             fail(

@@ -83,7 +83,7 @@ class PlanningSnapshot(DomainRepository):
             "timetable_occurrence_retirements",
             "timetable_extra_lessons",
         }
-        from bod_core.modules import table_available
+        from bod_core.modules import definitions, table_available
 
         names.update(
             {
@@ -93,6 +93,22 @@ class PlanningSnapshot(DomainRepository):
                 "classbook_entries",
             }
         )
+        if "classbook" in definitions:
+            names.add("attendance_records")
+        optional = {
+            "assignments": {
+                "assignment_lesson_links",
+                "school_assignments",
+                "activity_context_links",
+                "activity_versions",
+                "activity_live_sessions",
+            },
+            "forms": {"form_context_links", "form_versions"},
+            "calendar": {"school_events", "school_event_occurrences"},
+        }
+        for module, tables in optional.items():
+            if module in definitions:
+                names.update(tables)
         self.frozen = False
         self.data = {
             name: source.rows(name) for name in sorted(names) if table_available(name)
@@ -101,10 +117,59 @@ class PlanningSnapshot(DomainRepository):
             self.data["classbook_entries"] = [
                 {
                     key: row[key]
-                    for key in ("id", "lesson_occurrence_id", "updated_at", "status")
+                    for key in (
+                        "id",
+                        "lesson_occurrence_id",
+                        "updated_at",
+                        "status",
+                        "starts_at",
+                        "ends_at",
+                        "actual_teacher_id",
+                        "actual_room_id",
+                        "group_id",
+                        "subject_id",
+                    )
                 }
                 for row in self.data["classbook_entries"]
             ]
+        minimal = {
+            "attendance_records": ("id", "classbook_entry_id", "updated_at"),
+            "assignment_lesson_links": ("id", "assignment_id", "lesson_occurrence_id"),
+            "school_assignments": ("id", "status", "updated_at"),
+            "activity_context_links": ("id", "version_id", "lesson_occurrence_id"),
+            "activity_versions": ("id", "status", "published_at"),
+            "activity_live_sessions": (
+                "id",
+                "version_id",
+                "lesson_occurrence_id",
+                "status",
+                "updated_at",
+            ),
+            "form_context_links": ("id", "version_id", "lesson_occurrence_id"),
+            "form_versions": ("id", "status", "published_at"),
+            "school_events": (
+                "id",
+                "starts_at",
+                "ends_at",
+                "timezone",
+                "target_group_ids",
+                "status",
+                "updated_at",
+            ),
+            "school_event_occurrences": (
+                "id",
+                "event_id",
+                "starts_at",
+                "ends_at",
+                "status",
+                "updated_at",
+            ),
+        }
+        for table, fields in minimal.items():
+            if table in self.data:
+                self.data[table] = [
+                    {key: row[key] for key in fields} for row in self.data[table]
+                ]
         if "timetable_extra_lessons" in self.data:
             self.data["timetable_extra_lessons"] = [
                 {

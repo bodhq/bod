@@ -904,3 +904,59 @@ class ExtraLessonDecisions(SQLModel, table=True):
         default_factory=utcnow,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+
+
+class CalendarTeachingImpact(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_calendar_impacts"
+    __table_args__ = (
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        ForeignKeyConstraint(["reverted_by"], ["users.id"]),
+        CheckConstraint("status IN ('applied', 'reverted')", name="calendar_teaching_impact_status"),
+        Index("uq_calendar_teaching_impact_active", "event_id", unique=True, postgresql_where=text("status = 'applied'")),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    event_id: UUID
+    impact_revision: str = Field(max_length=64)
+    reason: str = Field(max_length=1000)
+    status: str = "applied"
+    changes: list[dict[str, Any]] = Field(sa_column=Column(JSONB, nullable=False))
+    created_by: UUID
+    created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True), nullable=False))
+    reverted_by: UUID | None = None
+    reverted_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True), nullable=True))
+
+
+class TimetableReadGrant(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_read_grants"
+    __table_args__ = (
+        ForeignKeyConstraint(["user_id"], ["users.id"]),
+        ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        ForeignKeyConstraint(["revoked_by"], ["users.id"]),
+        CheckConstraint("valid_from < valid_to", name="timetable_read_grant_dates"),
+        CheckConstraint("starts_at < ends_at", name="timetable_read_grant_interval"),
+        CheckConstraint(
+            "(revoked_at IS NULL AND revoked_by IS NULL) OR "
+            "(revoked_at IS NOT NULL AND revoked_by IS NOT NULL)",
+            name="timetable_read_grant_revocation",
+        ),
+        Index("ix_timetable_read_grant_user", "user_id", "group_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID
+    group_id: UUID
+    valid_from: date = Field(sa_column=Column(Date, nullable=False))
+    valid_to: date = Field(sa_column=Column(Date, nullable=False))
+    starts_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    ends_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    created_by: UUID
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    revoked_by: UUID | None = None
+    revoked_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
