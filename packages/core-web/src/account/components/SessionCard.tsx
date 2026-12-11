@@ -41,7 +41,7 @@ export function SessionCard({
             {session ? (
               <>
                 {session.id === currentId && (
-                  <Badge tone="info" className="session-current">
+                  <Badge kind="status" tone="info" className="session-current">
                     {t("security.currentDevice")}
                   </Badge>
                 )}

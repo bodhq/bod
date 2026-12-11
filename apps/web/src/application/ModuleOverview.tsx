@@ -2,6 +2,7 @@ import {
   ButtonLink,
   EmptyState,
   ModuleLayout,
+  i18n as moduleI18n,
   navigationTitle,
   Panel,
   PanelHeader,
@@ -28,16 +29,20 @@ export default function ModuleOverview() {
           <Panel key={module.id}>
             <PanelHeader
               title={navigationTitle(module.navigation, role === "student" || role === "parent")}
-              actions={<ButtonLink href={module.navigation.href}>Otevřít</ButtonLink>}
+              actions={
+                <ButtonLink href={module.navigation.href}>
+                  {moduleI18n.t("application:copy.open")}
+                </ButtonLink>
+              }
             />
           </Panel>
         ))}
         {!available.length && (
           <EmptyState
-            title="Váš účet je připraven"
+            title={moduleI18n.t("application:copy.yourAccountIsReady")}
             action={<ButtonLink href="/app/settings/profile">{t("nav.account")}</ButtonLink>}
           >
-            Dostupné školní agendy vám přidělí správce školy. Vlastní účet najdete v nastavení.
+            {moduleI18n.t("application:copy.aSchoolAdministratorAssignsYourSchoolAgendas")}
           </EmptyState>
         )}
       </div>

@@ -107,11 +107,13 @@
     --bod-layout-sidebar-collapsed: 76px;
     --bod-layout-content: 1440px;
     --bod-layout-focused: 1120px;
+    --bod-layout-column-min: 25rem;
+    --bod-layout-choice-min: 16rem;
     --bod-layout-touch: 44px;
-    --bod-shape-subtle: 5px;
-    --bod-shape-soft: 10px;
-    --bod-shape-round: 16px;
-    --bod-shape-inset: max(2px, calc(var(--radius) - 5px));
+    --bod-shape-subtle: 0px;
+    --bod-shape-soft: 16px;
+    --bod-shape-round: 24px;
+    --bod-shape-inset: max(0px, calc(var(--radius) - 5px));
     --bod-shape-panel: calc(var(--radius) + 2px);
     --bod-shape-overlay: calc(var(--radius) + 4px);
     --bod-type-family: "Plus Jakarta Sans";
@@ -187,8 +189,8 @@
   --color-border-strong: var(--theme-border-strong);
   --color-border-hover: var(--theme-border-hover);
   --font-sans: var(--app-font-family);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: max(0px, calc(var(--radius) - 4px));
+  --radius-md: max(0px, calc(var(--radius) - 2px));
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 2px);
   --radius-2xl: calc(var(--radius) + 4px);
@@ -334,9 +336,13 @@
   }
   :root[data-corners="subtle"] {
     --radius: var(--bod-shape-subtle);
+    --radius-control: var(--bod-shape-subtle);
+    --radius-panel: var(--bod-shape-subtle);
+    --radius-overlay: var(--bod-shape-subtle);
   }
   :root[data-corners="round"] {
     --radius: var(--bod-shape-round);
+    --radius-control: calc(max(44px, var(--control-height)) / 2);
   }
   :root[data-high-contrast="true"] {
     --color-text-secondary: var(--color-text-primary);

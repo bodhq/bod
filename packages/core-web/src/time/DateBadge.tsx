@@ -1,5 +1,6 @@
 import { useTranslation } from "../i18n/runtime";
 import { Badge } from "../ui/feedback/Badge";
+import { DateText } from "./DateText";
 import { dateLabel } from "./school";
 
 // kratke datum; kontext a presny cas zustavaji v tooltipu
@@ -17,9 +18,12 @@ export function DateBadge({
     <Badge
       kind="date"
       variant={variant}
-      title={`${label ?? t("date.label")}: ${dateLabel(value, value.length !== 10)}`}
+      title={t("copy.labelValue", {
+        label: label ?? t("date.label"),
+        value: dateLabel(value, value.length !== 10),
+      })}
     >
-      <time dateTime={value}>{dateLabel(value)}</time>
+      <DateText value={value} label={label} />
     </Badge>
   );
 }

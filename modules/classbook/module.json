@@ -3,9 +3,20 @@
   "id": "classbook",
   "title": "Třídnice",
   "requires": ["school", "rooms", "timetable"],
-  "routers": ["summary", "absence_notices", "actions", "router"],
+  "routers": [
+    "summary",
+    "period_snapshots",
+    "absence_notices",
+    "deadlines",
+    "delegations",
+    "actions",
+    "router"
+  ],
   "tables": [
     "classbook_entries",
+    "classbook_period_snapshots",
+    "classbook_absence_deadline_policies",
+    "classbook_teacher_delegations",
     "classbook_participants",
     "attendance_records",
     "absence_excuse_requests",
@@ -38,6 +49,8 @@
     "hooks": {
       "school.before_write": "invariants.school_before_write",
       "timetable.before_change": "invariants.timetable_before_change",
+      "timetable.change_impacts": "invariants.timetable_change_impacts",
+      "timetable.apply_changes": "invariants.timetable_apply_changes",
       "audit.recorded": "notifications.audit_recorded",
       "notification.authorize": "notifications.notification_authorize",
       "media.authorize": "notifications.media_authorize"

@@ -21,8 +21,8 @@ export function LanguageChoice({
       onChange={onChange}
       disabled={disabled}
       options={[
-        { value: "cs", label: "Čeština", lang: "cs" },
-        { value: "en", label: "English", lang: "en" },
+        { value: "cs", label: t("copy.czech"), lang: "cs" },
+        { value: "en", label: t("copy.english"), lang: "en" },
       ]}
     />
   );

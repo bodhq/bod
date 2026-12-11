@@ -1,11 +1,11 @@
 import type * as React from "react";
 
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { Button } from "../actions/Button";
-import { PanelBoundary } from "../layout/Panel";
+import { PanelBoundary, PanelHeader, usePanelContext } from "../layout/Panel";
 
 export interface ErrorStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   title?: React.ReactNode;
@@ -25,24 +25,36 @@ export function ErrorState({
   ...props
 }: ErrorStateProps) {
   const { t } = useTranslation();
+  const insidePanel = usePanelContext();
+  const description =
+    message ??
+    (error
+      ? error instanceof Error
+        ? error.message
+        : t("common.unknownError")
+      : onRetry
+        ? t("common.errorDescription")
+        : undefined);
   const recovery =
     action ??
     (onRetry && (
-      <Button variant="secondary" onClick={onRetry}>
+      <Button variant={insidePanel ? "secondary" : "primary"} onClick={onRetry}>
+        <RefreshCw size={18} aria-hidden="true" />
         {t("common.retry")}
       </Button>
     ));
   return (
     <PanelBoundary>
       <div role="alert" className={cn("ui-error", className)} {...props}>
-        <AlertCircle size={18} className="shrink-0" aria-hidden="true" />
-        <div>
-          <strong>{title ?? t("common.error")}</strong>
-          {Boolean(message || error) && (
-            <p>{message || (error instanceof Error ? error.message : t("common.unknownError"))}</p>
-          )}
-          {recovery && <div className="mt-2">{recovery}</div>}
+        <div className="ui-error-copy">
+          <PanelHeader
+            title={title ?? t("common.error")}
+            description={description}
+            icon={<AlertCircle size={20} className="ui-error-icon" />}
+            level={insidePanel ? "h3" : "h2"}
+          />
         </div>
+        {recovery && <div className="page-actions">{recovery}</div>}
       </div>
     </PanelBoundary>
   );

@@ -5,9 +5,96 @@ description: Jak spolupracují hostitelské aplikace, jádro a samostatně insta
 
 # Architektura
 
-bod je modulární monolit: jeden API proces, jedna databáze a samostatně
+bod je modulární monolit: jedna API služba, jedna databáze a samostatně
 instalované agendy. Modul není další Docker služba. Web je statická React
 aplikace obsluhovaná Caddy, agenda se načítá přes Module Federation.
+
+Generování rozvrhu používá OR-Tools CP-SAT v samostatném procesu pracovníka.
+První fáze hledá úplný návrh nad tvrdými podmínkami a přednostně doplňuje
+učebny. U prázdné pravidelné varianty předchází hledání konstruktivní
+rozmístění bloků: obsazenost vyučujících a jednotlivých žáků napříč skupinami,
+kapacity a nedostupnost učeben, rezervace a společné obědové okno třídy.
+Při řazení pozic zohledňuje zapnuté preference oken, konců a rozložení předmětů;
+vyrovnání denní zátěže slouží jako pomocné rozhodování mezi pozicemi.
+Použitelnost a skutečné skóre určuje vždy úplná doménová kontrola. Úplný
+ověřený kandidát lze uložit ještě před nativním hledáním. Neúplný nebo
+neověřený pokus se používá pouze jako opravitelná nápověda pro CP-SAT.
+Nápověda nepřidává tvrdá omezení ani neznamená neproveditelnost zadání,
+pokud konstrukce selže. Rozpracované varianty, uzamčené hodiny, pevné události
+a překrývající se zvonění zachovávají původní postup. Po ověření a uložení kandidáta se sestaví model celého preferenčního
+skóre a pokračuje ze stejného rozmístění. Před hledáním dopočítá pomocné
+proměnné s dočasně zafixovaným kandidátem; do plné optimalizace předá úplnou
+nápovědu bez těchto dočasných omezení. Skutečně uzamčené hodiny zůstávají
+uzamčené. Mezi koly stejného modelu lze převzít celý poslední stav solveru,
+pokud všechny rozhodovací proměnné odpovídají právě ověřenému nejlepšímu
+návrhu. Pomocné proměnné se pak nemusí znovu dopočítávat v samostatné fázi.
+Při jiném modelu, jiném rozmístění nebo chybějícím úplném stavu se použije
+původní postup s dopočtem. Převzaté hodnoty jsou pouze nápověda pro další
+hledání, nepřidávají nová pevná omezení. Chybějící učebny mají při výběru kandidáta přednost před nižší
+penalizací preferencí. Výchozí učebny jsou
+jen opravitelné návrhy pro hledání, nikoli nová tvrdá omezení.
+Před hledáním se ověří i stávající rozvrh. Pokud splňuje požadované dotace
+a tvrdé podmínky, zůstává nejlepším známým kandidátem také při plné
+přestavbě. Odemčené hodiny zůstávají volné pro hledání. Výchozí kandidát
+a nové návrhy sdílejí kontrolu i celý výpočet skóre, aby se kvalita
+neporovnávala mezi různými rozsahy.
+Po úplném návrhu se zlepšování dělí na kola s deterministickým objemem práce
+CP-SAT. S přidělenými učebnami začíná kolo lokálními úpravami LNS a pokračuje
+celkovým hledáním; zlepšení se posuzuje za obě fáze dohromady. Chybějící
+učebny se doplňují celkovým hledáním. Když další kolo nepřinese výrazné
+zlepšení, uložený návrh se nabídne k převzetí; prokazování optima není
+podmínkou praktického dokončení.
+Výslovné pokračování zachovává návrh a používá jiný seed a větší prostor.
+Při kompilaci preferencí sdílejí stejné sestavy výuky jednou seřazené
+intervaly. Opakování stejné hodiny ve stejném dni týdne se promítá do váhy
+podmínky, takže se její výraz nemusí znovu sestavovat pro každé datum.
+Jde o mezipaměť jedné kompilace, nikoli sdílený stav mezi běhy.
+Rychlé mezikandidáty slučuje ověřovací vrstva. Nové rozmístění vždy projde
+úplnou doménovou kontrolou. V rámci stejného modelu se poslední ověřené
+volby hodin a učeben nemusí znovu kontrolovat jen kvůli změně pomocných
+proměnných. Uchovává se jediný záznam, který se nepřenáší mezi běhy ani
+nově sestavenými modely. Plná kontrola sdílí jeden výpočet obědových pauz
+mezi kontrolami podmínek a preferencí. Lokální časy a výpočet oken pro
+shodný denní rozvrh se sdílejí jen uvnitř této kontroly; různé obědové pauzy
+mají oddělené výsledky. Nálezy, váhy a osoby zůstávají vyhodnocené jednotlivě.
+Tyto mezipaměti se nepřenášejí mezi kandidáty ani požadavky.
+Heartbeat čte pouze řídicí stav, nikoli velký JSON vstupů a výsledku.
+U pravidelné výuky v nepřekrývajících se hodinách model vyjadřuje obsazenost
+pozice přímo jako výběr jediné hodiny nebo prázdné pozice. Používá to jen
+pro pohyblivou výuku stejné osoby, jejíž překryv už zakazují tvrdé podmínky.
+Smíšené a pevné záznamy zachovávají obecný výpočet obsazenosti, aby se tím
+nepřidávala nová omezení mezi zděděné pevné kolize.
+API ukládá požadavky a neměnné vstupy do databázové fronty; výpočet neprobíhá
+v obsluze HTTP požadavku. Pracovník průběžně ukládá ověřený návrh a reaguje
+na zastavení. Převzetí návrhu je samostatný příkaz, který znovu kontroluje
+revizi podkladů a doménová pravidla. Výpočet nepoužívá další frontovací službu.
+Náhled výsledku generování čte celý uložený kandidát a jeho neměnné vstupy
+v jedné odpovědi. Vrací původní a navržené rozmístění, porovnatelné penalizace
+a úplné nálezy. Rozsah třídy a názvy skupin vycházejí ze stejného původního
+snímku včetně časových překryvů členství; náhled proto nepotřebuje identity žáků.
+Stránkování seznamu výsledků nesmí ořezat náhled mřížky.
+Převzetí může připnout `result_revision`; server odmítne mezitím změněný kandidát.
+Náhled nevytváří pracovní variantu ani nezveřejňuje výuku.
+Profil pravidel zveřejňuje `enforcement` pro rozlišení zapnutých povinných
+podmínek od preferencí. Chybějící nebo vypnutá preference se nepřidává jako
+skrytý optimalizační cíl. Preferovaný začátek úvazku a přednost doplnění učeben
+zůstávají výslovnou součástí nastavení výuky a strategie úplnosti návrhu.
+
+
+
+Analýza rozvrhu počítá interní datové hodnoty odděleně od veřejných modelů API.
+Validace veřejného tvaru probíhá při vracení požadované stránky; porovnání
+variant nevytváří veřejný model pro každý nezměněný ukazatel. Shodné zdroje
+metrik a denní rozvrhy žáků se sdílejí jen uvnitř výpočtu, s oddělenými
+obědovými intervaly a zachovanými identitami osob. Porovnání normalizuje
+identifikátory a zachovává původní pořadí výsledků; řadicí otisky počítá jen
+pro skutečné změny. Náhled umístění a jeho analýza sdílejí úplné nálezy
+stejného neměnného návrhu. Při jiném časovém rozsahu se kontrola přepočítá.
+Nepoužívá se cache mezi požadavky ani zkrácení povinných kontrol.
+Běžný editor žádá lehký náhled bez nevyužívaného detailního analytického
+porovnání. Úplná kontrola obou stavů a výpočet skóre zůstávají zachované;
+vynechané metriky jsou výslovně označené `null`. Výchozí API požadavek
+nadále vrací úplné analytické rozdíly.
 
 ## Vlastnictví
 
@@ -31,6 +118,12 @@ Jádro funguje bez školních modulů. Přihlášení, účet, oprávnění ani 
 ovládací prvky nejsou doinstalovatelné agendy. `application` skládá moduly;
 jádro ani moduly ji neimportují. Školní rok, skupiny a školní identity patří
 škole. Doménový model je entita vlastněná agendou, nikoli instalační jednotka.
+
+Při místním vývoji hostitel předkompiluje sdílený balíček `@bod/core`.
+Změna jeho TypeScript zdrojů proto obnoví vývojový server i předkompilaci;
+samotné HMR stylů nezaručuje načtení nových exportů nebo vlastností komponent.
+Související změny souborů se slučují do jednoho obnovení. Produkční sestavení
+ani běžící API tento vývojový mechanismus nepoužívají.
 
 ## Moduly
 
@@ -77,10 +170,72 @@ síťový protokol. Python packaging, Module Federation a OCI zajišťují pří
 standardní části. Jedna agenda má API a web ve stejném adresáři, protože se
 vydávají společně; jejich vnitřní struktury se nemusí zrcadlit.
 
-Současné závislosti jsou `school → rooms → timetable → classbook`, ve směru
-požadavků posledních agend na předchozí. Odvozují se z jejich skutečných API
-a cizích klíčů. Jádro je nezávislé. Instalátor dopočítá závislosti z manifestů,
-nevybírá předem sestavený profil systému.
+Základní výukové agendy tvoří řetězec `school → rooms → timetable → classbook`,
+ve směru požadavků posledních agend na předchozí. Komunikace, hodnocení,
+úkoly, kalendář a formuláře vyžadují pouze školu; rezervace navíc učebny.
+Závislosti vycházejí ze skutečných API a cizích klíčů. Jádro je nezávislé.
+Instalátor dopočítá závislosti z manifestů, nevybírá předem sestavený profil systému.
+
+## Organizace zdrojů agendy
+
+Frontend každé agendy má zdroje v `web/src`. Sestavení určuje zdrojovou složku
+z veřejného exportu `exports["."]` v `web/package.json`; stejné pravidlo
+používají vývojové aliasy. Cesty k jednotlivým agendám se neudržují zvlášť.
+
+Příklad členění rozvrhu:
+
+```text
+web/src/
+  entry.tsx, module.ts, public.ts
+  workspace/
+  schedule/
+  preparation/
+    calendar/, cycles/, bells/, blocks/, teaching-loads/
+  planning/
+    editor/, generation/, analysis/, preferences/, versions/
+  substitution/
+  exports/
+  grid/
+  i18n/
+```
+
+Oblast vlastní své obrazovky v `views`, datové hooks, API adaptér a překlady.
+Pomocné komponenty se oddělují do `components` při větším počtu; malá oblast
+nepotřebuje prázdné podsložky ani reexport v každé složce. `workspace` skládá
+navigaci a registraci agendy. `grid` vlastní doménové vykreslení rozvrhu;
+obecné ovládací prvky zůstávají v jádře. `i18n` registruje slovníky oblastí
+a drží společné texty. Ostatní agendy smějí importovat jen veřejný vstup.
+
+Škola odděluje `classes`, `families`, `years`, `groups`, `student-import`
+a `qualifications`. Třídnice odděluje `journal`, `attendance` a `excuses`.
+Prostory oddělují `inventory`, `floor-plans` a `transfers`. API adaptéry
+patří do příslušné oblasti; `workspace` pouze skládá agendu a její navigaci.
+Adresáře frontendových a backendových částí nemusí mít shodnou hierarchii.
+
+
+Analytická část API rozvrhu má vlastní balíčky:
+
+```text
+api/bod_timetable/
+  generation/
+    router.py, schemas.py, service.py
+    process.py, solver.py, model.py, objective.py, resource_slots.py
+  analysis/
+    router.py, schemas.py, service.py
+```
+
+`router.py` zajišťuje HTTP rozhraní, `schemas.py` vstupy a výstupy a
+`service.py` vlastní postup operace. Generování navíc odděluje dohled nad
+pracovním procesem, CP-SAT solver, model omezení a optimalizační cíle.
+Pravidelná výuka sdílí obsazenost slotů pro hodnocení oken a změn učeben.
+Identické kalendářní vzory se kompilují jednou s násobností skóre; výjimky
+zůstávají součástí konkrétních vstupů. Pro výuku mimo zvonění se používá
+obecný časový model. Agregace tedy nesmí měnit význam pravidel ani období.
+Manifest registruje routery jako `generation.router` a `analysis.router`;
+životní cyklus pracovníka přes `generation.service`. Pracovní proces se spouští
+metodou `spawn`, a proto musí být jeho vstup importovatelný z nainstalovaného
+balíčku. Sdílené doménové služby, evidence a ostatní části API zůstávají
+mimo tyto analytické balíčky. Přesun zdrojů nemění HTTP kontrakt.
 
 ## Distribuce a aktivace
 
@@ -124,6 +279,9 @@ nepřebírá `CORE_UPGRADES` ani revizi změn jádra.
 [Design system](design-system.md) a `packages/core-web/src/ui/styles/tokens.css`
 jsou jediným zdrojem společného vzhledu. Primitiva nemají kontrakty konkrétních
 agend. Modulové CSS skládá obsah a kreslí doménové vizualizace.
+`CommandForm` a `CommandDialog` patří do `core/records/components`: skládají
+UI primitiva s validací a ochranou neuložených změn při navigaci. Samotná
+vrstva `core/ui` zůstává nezávislá na routování a aplikačních hookách.
 
 PostgreSQL je zdroj dat, TanStack Query drží serverovou cache, Zustand
 přihlášení a preference. Formulářový stav zůstává u obrazovky. Změna účtu nebo
@@ -135,7 +293,30 @@ Autoritativní HTTP kontrakt je `apps/api/schema/openapi.json`. Generovaný
 ve vývoji požadavky předává Vite, v produkci Caddy. Podstránky a výběry, které
 mají přežít obnovení, patří do URL.
 
+Menší agendy oddělují typovaný adaptér v `api.ts` od obrazovek v `views`.
+Příkazové vstupy používají typy generovaného klienta. Sdílený `useDomainCommand`
+drží `command_id` při opakování stejného požadavku po nejisté odpovědi;
+změněný obsah dostane nový identifikátor. Po úspěchu zneplatní cache agendy.
+Upravující příkazy předávají serverovou revizi, aby nepřepsaly souběžnou změnu.
+`usePagedCollection` zachovává stránkování serveru a předává zrušení dotazu.
+
+`RecordPicker` nabízí pouze evidence dostupné podle jejich registrovaných
+oprávnění. Nemění oprávnění kvůli pohodlnějšímu výběru. Přílohy vlastní
+infrastruktura `core/media`; agenda předává typ, identitu zdrojového záznamu
+a povolení k úpravě. Seznam souborů se načítá až po otevření, nikoli zvlášť
+pro každou zprávu v konverzaci. Přístup k souborům vždy znovu ověřuje API.
+
 ### Lokalizace
+
+Lokalizační pravidla v `biome.json` pokrývají frontend jádra, kompozici aplikace
+a frontend všech školních agend. Běžný `pnpm lint` odmítá textové JSX literály,
+přímé texty v pojmenovaných UI a přístupnostních atributech i textové popisky
+v konfiguraci akcí. Vestavěné `noJsxLiterals` doplňuje pravidlo `scripts/lint/localized-ui.grit`; další linter není potřeba.
+Nové obrazovky v těchto adresářích podléhají stejnému pravidlu automaticky.
+Slovníky patří do jmenné oblasti vlastníka, nikoli do výjimek linteru.
+Kontrola nenahrazuje revizi nepřímých textů z funkcí,
+API nebo dosud nemigrovaných částí; neověřuje úplnost překladu celého produktu.
+Změna pravidla spouští webové CI bez sestavování nezměněných balíčků.
 
 `@bod/core` poskytuje jednu instanci i18next a React hook `useTranslation`.
 Core vlastní jmennou oblast `core`; agenda dodává své slovníky přes
@@ -147,7 +328,10 @@ vyhodnocují při vykreslení, nikoli při importu modulu.
 Metadata evidence mohou místo statického popisku předat do `field` typovaný
 `MessageReference`. Popisek se přeloží až při čtení `label`, takže změna
 jazyka nevyžaduje novou registraci evidence a audit používá stejný název jako
-detail záznamu. Stávající řetězcové popisky zůstávají podporované.
+detail záznamu. Názvy a popisy definic evidencí používají stejné pozdní
+vyhodnocení přes
+gettery; `defineResource` zachovává jejich deskriptory. Stávající řetězcové
+popisky zůstávají podporované.
 
 Čistý překladový runtime nezná účty, API ani úložiště preferencí. Mohou jej
 používat také UI primitiva. `LanguageProvider` samostatně synchronizuje jazyk
@@ -203,7 +387,7 @@ stávající transakci a jeho chyba vrátí celou změnu zpět. Nejde o asynchro
 události ani další službu.
 
 Modulové OCI artefakty mají standardní index pro `linux/amd64` a `linux/arm64`.
-CI připraví wheelhouse v odpovídajícím Python/Alpine prostředí, pouze z binárních
+CI připraví wheelhouse v odpovídajícím Python/Debian prostředí, pouze z binárních
 wheels a s ověřením hashů exportovaných z `uv.lock`. `requirements.txt` v balíčku
 zachycuje externí závislosti. ORAS vybírá platformu a sdílené blob objekty znovu
 používá. Offline export připne přímo vybraný platformní manifest, aby nemusel

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { useTranslation } from "../i18n/runtime";
-import { useRouter } from "../routing/index";
+import { useRouter } from "../routing";
 import { useConfirm } from "../ui/overlays/ConfirmProvider";
 
 export function useUnsavedChanges(dirty: boolean) {

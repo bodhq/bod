@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 
 import {
   createContext,
@@ -6,7 +6,9 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -22,8 +24,12 @@ export function useModuleNavigation() {
   return useContext(ModuleNavigationContext);
 }
 
-export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("app-page", className)}>{children}</div>;
+export function Page({ children, className, ...props }: ComponentPropsWithRef<"div">) {
+  return (
+    <div {...props} className={cn("app-page", className)}>
+      {children}
+    </div>
+  );
 }
 
 export function useDocumentTitle(title: string) {
@@ -39,6 +45,7 @@ export function ModuleLayout({
   children,
   className,
   showTitle = false,
+  contentKey,
 }: {
   title: string;
   actions?: ReactNode;
@@ -46,8 +53,33 @@ export function ModuleLayout({
   children?: ReactNode;
   className?: string;
   showTitle?: boolean;
+  contentKey?: string;
 }) {
   useDocumentTitle(title);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (contentKey === undefined) return;
+    content.current?.closest<HTMLElement>(".app-main")?.scrollTo(0, 0);
+    content.current?.focus({ preventScroll: true });
+  }, [contentKey]);
+  const topbar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const header = topbar.current;
+    const main = header?.closest<HTMLElement>(".app-main");
+    if (!header || !main) return;
+    const measure = () =>
+      main.style.setProperty(
+        "--module-topbar-height",
+        `${header.getBoundingClientRect().height}px`,
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      main.style.removeProperty("--module-topbar-height");
+    };
+  }, []);
   const [registeredNavigation, setRegisteredNavigation] = useState<Record<string, ReactNode>>({});
   const registerNavigation = useCallback((id: string, value: ReactNode | null) => {
     setRegisteredNavigation((current) => {
@@ -73,6 +105,7 @@ export function ModuleLayout({
   return (
     <div className="module-layout">
       <header
+        ref={topbar}
         className="module-topbar"
         data-has-navigation={navigations.length > 0}
         data-has-actions={false}
@@ -86,7 +119,11 @@ export function ModuleLayout({
           <PageHeaderActions />
         </div>
       </header>
-      <Page className={cn("module-layout-content", className)}>
+      <Page
+        ref={content}
+        tabIndex={contentKey === undefined ? undefined : -1}
+        className={cn("module-layout-content", className)}
+      >
         {showTitle ? (
           <PageHeader
             title={title}

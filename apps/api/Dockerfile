@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.20
 ARG SOURCE_DATE_EPOCH=0
-ARG PYTHON_IMAGE=python:3.12-alpine3.22@sha256:a190708a2dec1bd18b1decb539f8e8f5407abaa9bf39cacda583f7f8c11db322
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 FROM ${PYTHON_IMAGE} AS dependencies
 COPY --from=ghcr.io/astral-sh/uv:0.11.0@sha256:e49fde5daf002023f0a2e2643861ce9ca8a8da5b73d0e6db83ef82ff99969baf /uv /bin/uv
 ENV UV_LINK_MODE=copy UV_NO_CACHE=1 UV_COMPILE_BYTECODE=0 \
@@ -32,7 +32,7 @@ COPY --from=wheels /wheels /tmp/wheels
 COPY LICENSE /usr/share/licenses/bod/LICENSE
 RUN python -m pip install --no-deps --no-index --no-compile --no-cache-dir /tmp/wheels/*.whl \
     && rm -rf /tmp/wheels \
-    && addgroup -g 10001 appuser && adduser -D -u 10001 -G appuser appuser \
+    && groupadd --gid 10001 appuser && useradd --uid 10001 --gid appuser --no-create-home appuser \
     && mkdir -p /var/lib/bod/media && chown -R appuser:appuser /var/lib/bod
 USER appuser
 EXPOSE 8000

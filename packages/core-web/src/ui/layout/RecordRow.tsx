@@ -19,19 +19,21 @@ export function RecordRow({
   return (
     <li className="ui-record-row">
       <div className="ui-record-content">
-        <h3>{title ?? (pending ? <Skeleton /> : null)}</h3>
-        <BadgeGroup>
-          {metadata ??
-            (pending ? (
-              <>
-                <Skeleton variant="badge" />
-                <Skeleton variant="badge" />
-              </>
-            ) : null)}
-        </BadgeGroup>
+        {(title != null || pending) && <h3>{title ?? <Skeleton />}</h3>}
+        {(metadata != null || pending) && (
+          <BadgeGroup>
+            {metadata ??
+              (pending ? (
+                <>
+                  <Skeleton variant="badge" />
+                  <Skeleton variant="badge" />
+                </>
+              ) : null)}
+          </BadgeGroup>
+        )}
         {children}
       </div>
-      {actions}
+      {actions && <div className="page-actions">{actions}</div>}
     </li>
   );
 }

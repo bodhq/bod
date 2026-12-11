@@ -1,6 +1,6 @@
 import type { FieldDefinition } from "../types";
 
-import { useTranslation } from "../../i18n/runtime";
+import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { DatePicker } from "../../ui/forms/DatePicker";
@@ -77,9 +77,15 @@ export function RecordField({
         {options.map((option) => (
           <option key={option} value={option}>
             {field.name === "day_of_week"
-              ? ["Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota", "Neděle"][
-                  Number(option) - 1
-                ]
+              ? [
+                  moduleI18n.t("core:copy.monday"),
+                  moduleI18n.t("core:copy.tuesday"),
+                  moduleI18n.t("core:copy.wednesday"),
+                  moduleI18n.t("core:copy.thursday"),
+                  moduleI18n.t("core:copy.friday"),
+                  moduleI18n.t("core:copy.saturday"),
+                  moduleI18n.t("core:copy.sunday"),
+                ][Number(option) - 1]
               : (field.optionLabels?.[option] ?? valueLabels[option] ?? option)}
           </option>
         ))}

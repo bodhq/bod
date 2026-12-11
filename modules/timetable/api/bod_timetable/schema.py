@@ -1,10 +1,16 @@
 from pathlib import Path
 
 from bod_core.schema import exclusion, history
-from sqlalchemy import Connection
+from sqlalchemy import Connection, text
 
 
 def initialize(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE timetable_versions ADD COLUMN IF NOT EXISTS "
+            "is_fully_replaced boolean NOT NULL DEFAULT false"
+        )
+    )
     exclusion(
         connection,
         "time_slots",
@@ -18,7 +24,7 @@ def initialize(connection: Connection) -> None:
         "timetable_versions",
         "ex_published_versions",
         "daterange(valid_from, valid_to, '[)') WITH &&",
-        " WHERE (status IN ('published', 'archived'))",
+        " WHERE (status IN ('published', 'archived') AND NOT is_fully_replaced)",
     )
     history(
         connection,

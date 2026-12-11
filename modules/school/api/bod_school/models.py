@@ -21,6 +21,7 @@ from sqlalchemy import (
     Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 
@@ -117,6 +118,9 @@ class ClassEnrollments(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "class_enrollments"
     __table_args__ = (
         ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(
+            ["registry_student_id"], ["registry_students.id"], ondelete="RESTRICT"
+        ),
         ForeignKeyConstraint(["class_id"], ["classes.id"]),
         ForeignKeyConstraint(["study_field_id"], ["study_fields.id"]),
         ForeignKeyConstraint(["specialization_id"], ["specializations.id"]),
@@ -137,6 +141,9 @@ class ClassEnrollments(SQLModel, table=True):
         ),
     )
     student_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    registry_student_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=True)
+    )
     class_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     study_field_id: UUID | None = Field(
         default=None, sa_column=Column(Uuid, nullable=True)
@@ -146,6 +153,29 @@ class ClassEnrollments(SQLModel, table=True):
     )
     valid_from: date = Field(sa_column=Column(Date, nullable=False))
     valid_to: date | None = Field(default=None, sa_column=Column(Date, nullable=True))
+
+
+class RetiredClassEnrollment(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "retired_class_enrollments"
+    __table_args__ = (
+        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["class_id"], ["classes.id"]),
+        ForeignKeyConstraint(["retired_by"], ["users.id"]),
+        UniqueConstraint("enrollment_id"),
+        Index("ix_retired_class_enrollments_student", "student_id", "retired_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    enrollment_id: UUID
+    student_id: UUID
+    class_id: UUID
+    effective_on: date
+    command_id: UUID
+    retired_by: UUID
+    original_data: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    retired_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
 
 
 class ParentStudents(SQLModel, table=True):
@@ -271,6 +301,9 @@ class TeachingGroupMemberships(SQLModel, table=True):
     __table_args__ = (
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(
+            ["registry_student_id"], ["registry_students.id"], ondelete="RESTRICT"
+        ),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
         UniqueConstraint("group_id", "student_id", "valid_from"),
         Index(
@@ -298,6 +331,9 @@ class TeachingGroupMemberships(SQLModel, table=True):
     )
     group_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
     student_id: UUID = Field(sa_column=Column(Uuid, nullable=False))
+    registry_student_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=True)
+    )
     valid_from: date = Field(sa_column=Column(Date, nullable=False))
     valid_to: date | None = Field(default=None, sa_column=Column(Date, nullable=True))
     origin: str = Field(sa_column=Column(String(32), nullable=False))
@@ -307,6 +343,29 @@ class TeachingGroupMemberships(SQLModel, table=True):
         sa_column=Column(
             DateTime(timezone=True), nullable=False, server_default=text("now()")
         ),
+    )
+
+
+class RetiredGroupMembership(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "retired_group_memberships"
+    __table_args__ = (
+        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
+        ForeignKeyConstraint(["retired_by"], ["users.id"]),
+        UniqueConstraint("membership_id"),
+        Index("ix_retired_group_memberships_student", "student_id", "retired_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    membership_id: UUID
+    student_id: UUID
+    group_id: UUID
+    effective_on: date
+    command_id: UUID
+    retired_by: UUID
+    original_data: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    retired_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )
 
 
@@ -452,3 +511,7 @@ class ParentAccessGrants(SQLModel, table=True):
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
     revocation_reason: str | None = Field(default=None, max_length=1000)
+
+
+from .incidents import models as _incidents_models  # noqa: E402, F401
+from .registry import models as _registry_models  # noqa: E402, F401

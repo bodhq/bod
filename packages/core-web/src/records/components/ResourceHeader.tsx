@@ -1,12 +1,13 @@
 import type { ResourceDefinition } from "../types";
 
+import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Input } from "../../ui/forms/Input";
 import { PanelHeader } from "../../ui/layout/Panel";
 
 export function ResourceHeader({
   resource,
-  createLabel = resource.createLabel ?? "Přidat",
+  createLabel = resource.createLabel ?? moduleI18n.t("core:copy.add"),
   description = resource.description,
   canCreate = true,
   onCreate,
@@ -21,6 +22,7 @@ export function ResourceHeader({
   search?: string;
   onSearch?: (value: string) => void;
 }) {
+  useModuleTranslation("core");
   return (
     <div className="record-header ui-stack">
       <PanelHeader
@@ -36,8 +38,8 @@ export function ResourceHeader({
       />
       <Input
         fieldWidth="standard"
-        aria-label={`Hledat: ${resource.title}`}
-        placeholder="Hledat ve všech záznamech této evidence…"
+        aria-label={moduleI18n.t("core:copy.searchResource", { title: resource.title })}
+        placeholder={moduleI18n.t("core:copy.searchAllRecordsInThisResource")}
         value={search}
         disabled={!onSearch}
         onChange={(event) => onSearch?.(event.target.value)}

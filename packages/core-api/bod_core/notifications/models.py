@@ -65,3 +65,23 @@ class NotificationPreference(SQLModel, table=True):
     user_id: UUID = Field(primary_key=True)
     event_type: str = Field(primary_key=True, max_length=100)
     enabled: bool = True
+
+
+class PushDevice(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "notification_push_devices"
+    __table_args__ = (
+        ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
+        UniqueConstraint("endpoint_hash"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID
+    endpoint_hash: str = Field(max_length=64)
+    encrypted_payload: str | None = None
+    label: str = Field(max_length=200)
+    created_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+        default_factory=utcnow,
+    )
+    revoked_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )

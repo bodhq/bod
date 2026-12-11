@@ -1,0 +1,202 @@
+import type { DeadlinePoliciesRead } from "@bod/api-client";
+
+import {
+  addDays,
+  Button,
+  CommandForm,
+  DatePicker,
+  DateText,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  RecordRow,
+  SwitchField,
+  today,
+  usePermissions,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
+import { useId, useState } from "react";
+
+import { useCreateDeadlinePolicy, useDeadlinePolicies } from "./api";
+
+export function DeadlinePoliciesButton() {
+  const { t } = useTranslation("classbook");
+  const can = usePermissions();
+  const [open, setOpen] = useState(false);
+  if (!can("classbook.manage") && !can("attendance.excuse")) return null;
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {t("policy.title")}
+      </Button>
+      {open && <DeadlinePolicies onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+function DeadlinePolicies({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation("classbook");
+  const can = usePermissions();
+  const query = useDeadlinePolicies();
+  const [editing, setEditing] = useState(false);
+  if (editing && query.data)
+    return <PolicyForm data={query.data} onClose={() => setEditing(false)} />;
+  return (
+    <Dialog
+      open
+      size="wide"
+      title={t("policy.title")}
+      description={t("policy.hint")}
+      onClose={onClose}
+      showCancel
+    >
+      <div className="ui-stack">
+        {query.isPending ? (
+          <LoadingState />
+        ) : query.isError ? (
+          <ErrorState error={query.error} onRetry={query.refetch} />
+        ) : (
+          <>
+            {can("classbook.manage") && (
+              <div className="page-actions">
+                <Button onClick={() => setEditing(true)}>{t("policy.create")}</Button>
+              </div>
+            )}
+            {!query.data.policies.length ? (
+              <EmptyState title={t("policy.empty")} />
+            ) : (
+              <ul className="ui-plain-list">
+                {[...query.data.policies].reverse().map((row) => (
+                  <RecordRow
+                    key={row.id}
+                    title={
+                      <>
+                        {t("policy.from")} <DateText value={row.effective_from} />
+                      </>
+                    }
+                  >
+                    <ValueText>
+                      {t(row.enabled ? "policy.enabledValue" : "policy.disabledValue")}
+                    </ValueText>
+                    {row.effective_from > today() && <p>{t("policy.future")}</p>}
+                    {row.enabled && (
+                      <>
+                        <p>{t("policy.daysValue", { count: row.submission_days })}</p>
+                        {row.reminder_days_before != null && (
+                          <p>{t("policy.reminderValue", { count: row.reminder_days_before })}</p>
+                        )}
+                        {row.escalation_days_after != null && (
+                          <p>{t("policy.escalationValue", { count: row.escalation_days_after })}</p>
+                        )}
+                      </>
+                    )}
+                    <p>{t("policy.timezone", { zone: row.timezone })}</p>
+                    <p>{t("policy.version", { version: row.version })}</p>
+                  </RecordRow>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+function PolicyForm({ data, onClose }: { data: DeadlinePoliciesRead; onClose: () => void }) {
+  const { t } = useTranslation("classbook");
+  const enabledId = useId();
+  const create = useCreateDeadlinePolicy();
+  const current = [...data.policies].reverse().find((row) => row.effective_from <= today());
+  const [values, set] = useState({
+    from: data.policies.some((row) => row.effective_from === today())
+      ? addDays(today(), 1)
+      : today(),
+    enabled: current?.enabled ?? true,
+    days: current ? String(current.submission_days) : "",
+    reminder: current?.reminder_days_before != null ? String(current.reminder_days_before) : "",
+    escalation: current?.escalation_days_after != null ? String(current.escalation_days_after) : "",
+  });
+  const number = (raw: string) => /^\d+$/.test(raw) && Number(raw) <= 365;
+  const dateValid =
+    values.from >= today() &&
+    (values.from !== today() || !data.policies.some((row) => row.effective_from === today()));
+  const valid =
+    dateValid &&
+    (!values.enabled ||
+      (number(values.days) &&
+        (!values.reminder ||
+          (number(values.reminder) && Number(values.reminder) <= Number(values.days))) &&
+        (!values.escalation || number(values.escalation))));
+  return (
+    <CommandForm
+      presentation="dialog"
+      title={t("policy.create")}
+      values={values}
+      onClose={onClose}
+      disabled={!valid}
+      onSubmit={() =>
+        create({
+          expected_revision: data.revision,
+          effective_from: values.from,
+          enabled: values.enabled,
+          submission_days: values.enabled ? Number(values.days) : 0,
+          reminder_days_before: values.enabled && values.reminder ? Number(values.reminder) : null,
+          escalation_days_after:
+            values.enabled && values.escalation ? Number(values.escalation) : null,
+        })
+      }
+    >
+      <p>{t("policy.versionHint")}</p>
+      <DatePicker
+        label={t("policy.from")}
+        required
+        value={values.from}
+        onChange={(from) => set({ ...values, from })}
+      />
+      <SwitchField
+        id={enabledId}
+        label={t("policy.enabled")}
+        checked={values.enabled}
+        onChange={(enabled) => set({ ...values, enabled })}
+      />
+      {values.enabled && (
+        <>
+          <Input
+            type="number"
+            min={0}
+            max={365}
+            step={1}
+            required
+            label={t("policy.days")}
+            value={values.days}
+            onChange={(event) => set({ ...values, days: event.target.value })}
+          />
+          <div className="ui-form-grid">
+            <Input
+              type="number"
+              min={0}
+              max={Number(values.days) || 0}
+              step={1}
+              label={t("policy.reminder")}
+              value={values.reminder}
+              onChange={(event) => set({ ...values, reminder: event.target.value })}
+            />
+            <Input
+              type="number"
+              min={0}
+              max={365}
+              step={1}
+              label={t("policy.escalation")}
+              value={values.escalation}
+              onChange={(event) => set({ ...values, escalation: event.target.value })}
+            />
+          </div>
+          <p>{t("policy.optional")}</p>
+        </>
+      )}
+      <p>{t("policy.timezone", { zone: data.current_timezone })}</p>
+    </CommandForm>
+  );
+}

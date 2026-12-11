@@ -1,23 +1,23 @@
 import type { User } from "@core/auth/api";
-import type { AttendanceView } from "@modules/classbook/attendance";
+import type { AttendanceView } from "@modules/classbook/attendance/attendance";
 import type { ReactNode } from "react";
 
 import { apiClient } from "@core/api/client";
 import { useAuthStore } from "@core/auth/store";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
-import { getMyAttendance } from "@modules/classbook/api";
 import {
   attendancePeriodError,
   attendanceSummary,
   initialAttendancePeriod,
-} from "@modules/classbook/attendance";
-import { OwnAttendance } from "@modules/classbook/components/OwnAttendance";
-import { OwnAttendanceOverview } from "@modules/classbook/components/OwnAttendanceOverview";
+} from "@modules/classbook/attendance/attendance";
+import { OwnAttendance } from "@modules/classbook/attendance/components/OwnAttendance";
+import { OwnAttendanceOverview } from "@modules/classbook/attendance/components/OwnAttendanceOverview";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { getMyAttendance } from "../../../../modules/classbook/web/src/attendance/api";
 import { resources, workflows } from "../../fixtures/catalog";
 import { chooseOption, chooseRange, render } from "../../render";
 
@@ -152,6 +152,35 @@ beforeEach(() => {
               item: { decision: "pending" },
             })),
         });
+      if (url.pathname.endsWith("/attendance-summary")) {
+        const filtered = rows.filter(
+          (row) => row.student_id === url.searchParams.get("student_id"),
+        );
+        return Response.json({
+          student_id: url.searchParams.get("student_id"),
+          date_from: url.searchParams.get("date_from"),
+          date_to: url.searchParams.get("date_to"),
+          checked_lessons: filtered.length,
+          recorded_attendance_count: filtered.length,
+          missing_attendance_count: 0,
+          recorded_scope_complete: true,
+          groups: filtered.map((row) => ({
+            subject_id: `subject-${row.id}`,
+            subject_name: row.subject_name ?? null,
+            lesson_count: 1,
+            scheduled_minutes: 45,
+            recorded_minutes: 45,
+            absent_minutes: row.absence_minutes ?? 0,
+            excused_minutes: 0,
+            unexcused_minutes: 0,
+            unresolved_minutes: row.absence_minutes ?? 0,
+            missing_attendance_count: 0,
+          })),
+          total_groups: filtered.length,
+          offset: 0,
+          limit: 20,
+        });
+      }
       if (url.pathname.endsWith("/my-attendance")) {
         attendanceCalls.push(url);
         const student = url.searchParams.get("student_id");
@@ -395,6 +424,7 @@ it("does not offer an already submitted absence in a new excuse draft", async ()
 });
 
 it("does not require timetable permissions or invent unavailable subject names", async () => {
+  rows = [record("absence", { subject_name: undefined })];
   useAuthStore.setState({
     user: {
       id: "guardian",

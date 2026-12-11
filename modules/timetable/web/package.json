@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./public.ts"
+    ".": "./src/public.ts"
   },
   "dependencies": {
     "@bod/core": "workspace:*",

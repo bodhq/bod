@@ -1,5 +1,6 @@
 import type { FieldDefinition, Row, WorkflowDefinition } from "../types";
 
+import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { toast } from "../../ui/feedback/toast";
 import { request } from "../api";
 import { useWorkspaceRefresh } from "../hooks";
@@ -16,6 +17,7 @@ export function WorkflowDialog({
   onClose: () => void;
   onComplete?: (result: unknown) => void;
 }) {
+  useModuleTranslation("core");
   const refresh = useWorkspaceRefresh();
   const identity: Row = {
     ...row,
@@ -33,10 +35,10 @@ export function WorkflowDialog({
       name: key,
       label:
         key === "record_id"
-          ? "Identifikátor docházky"
+          ? moduleI18n.t("core:copy.attendanceIdentifier")
           : key === "entry_id"
-            ? "Identifikátor zápisu"
-            : "Identifikátor žádosti",
+            ? moduleI18n.t("core:copy.recordIdentifier")
+            : moduleI18n.t("core:copy.requestIdentifier"),
       type: "uuid",
       required: true,
       nullable: false,
@@ -67,7 +69,7 @@ export function WorkflowDialog({
         );
         await refresh();
         onComplete?.(result);
-        toast.success("Změna byla uložena.");
+        toast.success(moduleI18n.t("core:copy.changeSaved"));
         onClose();
       }}
     />

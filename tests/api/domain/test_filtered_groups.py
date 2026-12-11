@@ -43,6 +43,24 @@ def snapshot(engine):
 
 @pytest.fixture
 def school(api, engine, student):
+    policy = next(
+        item
+        for item in api.get("/api/v1/admin/data-policies").json()
+        if item["dataset"] == "users.gender"
+    )
+    response = api.put(
+        "/api/v1/admin/data-policies/users.gender",
+        json={
+            "command_id": str(uuid4()),
+            "expected_revision": policy["revision"],
+            "purpose": "Testovani vyberu syntetickych zaku",
+            "lawful_basis": "Izolovana testovaci data",
+            "source": "Testovaci fixture",
+            "recipients": ["test runner"],
+            "retention_rule": "Odstraneni po testu",
+        },
+    )
+    assert response.status_code == 200, response.text
     year = post(
         api,
         "school/school-years",

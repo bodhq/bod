@@ -15,6 +15,7 @@ from .schemas import (
 )
 
 Revision = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+MAX_PLACEMENT_SCOPES = 40_000
 
 
 class PlanningErrorContext(DomainRead):
@@ -64,7 +65,9 @@ class AssignmentWeekPlacement(PlacementTarget):
 
 
 class ApplyPlacements(PlanningCommand):
-    replacements: list[AssignmentWeekPlacement] = Field(min_length=1, max_length=1600)
+    replacements: list[AssignmentWeekPlacement] = Field(
+        min_length=1, max_length=MAX_PLACEMENT_SCOPES
+    )
 
 
 class PlacementResult(DomainRead):

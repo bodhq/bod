@@ -2,17 +2,19 @@ import type { ComponentType, ReactNode } from "react";
 
 import {
   AsyncList,
-  Badge,
-  BadgeGroup,
   ButtonLink,
   EmptyState,
+  i18n as moduleI18n,
   Panel,
   PanelHeader,
   queryContent,
   RecordRow,
   Skeleton,
   useExtension,
+  useTranslation as useModuleTranslation,
   useTranslation,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
 
 import { useOverviewApis } from "../api";
@@ -25,11 +27,13 @@ export function ExcuseTasksPanel({ children }: { children?: ReactNode }) {
   return (
     <Panel className="ui-stack">
       <PanelHeader
-        title="Omluvenky k vyřízení"
+        title={moduleI18n.t("application:copy.excuseRequestsToProcess")}
         actions={
           <div className="page-actions">
             <ButtonLink href="/app/classbook?view=students">{t("review.title")}</ButtonLink>
-            <ButtonLink href="/app/classbook?view=decide">Všechny omluvenky</ButtonLink>
+            <ButtonLink href="/app/classbook?view=decide">
+              {moduleI18n.t("application:copy.allExcuseRequests")}
+            </ButtonLink>
           </div>
         }
       />
@@ -45,6 +49,7 @@ export function ExcuseTasksPanel({ children }: { children?: ReactNode }) {
 }
 
 export function ExcuseTasks() {
+  useModuleTranslation("application");
   const {
     classbook: { ExcuseRequestRow, ExcuseRequestLoading },
   } = useOverviewApis();
@@ -52,22 +57,23 @@ export function ExcuseTasks() {
   if (!enabled) return null;
   return (
     <ExcuseTasksPanel>
-      <BadgeGroup>
+      <ValueGroup>
         {query.data !== undefined ? (
-          <Badge tone={requests.length ? "warning" : "neutral"}>
-            Čeká na vyřízení: {requests.length}
-          </Badge>
+          <ValueText tone={requests.length ? "warning" : "neutral"}>
+            {moduleI18n.t("application:copy.waitingToBeProcessed")}
+            {requests.length}
+          </ValueText>
         ) : (
           <Skeleton variant="badge" />
         )}
-      </BadgeGroup>
+      </ValueGroup>
       <AsyncList
         state={queryContent(query, () => requests)}
         onRetry={() => query.refetch()}
-        label="Omluvenky k vyřízení"
+        label={moduleI18n.t("application:copy.excuseRequestsToProcess")}
         className="ui-plain-list"
         limit={3}
-        empty={<EmptyState title="Žádné omluvenky k vyřízení" />}
+        empty={<EmptyState title={moduleI18n.t("application:copy.noExcuseRequestsToProcess")} />}
         getKey={(request) => request.id}
       >
         {(item) =>
@@ -87,14 +93,20 @@ export function ExcuseTasks() {
                 <ButtonLink
                   href={`/app/classbook?view=decide&request=${encodeURIComponent(item.data.id)}`}
                 >
-                  Vyřídit žádost
+                  {moduleI18n.t("application:copy.processRequest")}
                 </ButtonLink>
               }
             />
           )
         }
       </AsyncList>
-      {requests.length > 3 && <p>Zobrazeny 3 nejstarší žádosti z {requests.length}.</p>}
+      {requests.length > 3 && (
+        <p>
+          {moduleI18n.t("application:copy.showingThe3OldestRequestsOutOf")}
+          {requests.length}
+          {"."}
+        </p>
+      )}
     </ExcuseTasksPanel>
   );
 }

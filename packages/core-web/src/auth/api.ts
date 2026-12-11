@@ -1,4 +1,8 @@
-import type { AuthSessionPublic, UserPublic } from "@bod/api-client/types.gen";
+import type {
+  AuthSessionPublic,
+  LoginRequestWritable,
+  UserPublic,
+} from "@bod/api-client/types.gen";
 import type { ApiRequestOptions } from "../api/client";
 
 import {
@@ -15,9 +19,13 @@ import { apiData, apiVoid } from "../api/result";
 
 export type User = UserPublic;
 
-export async function login(username: string, password: string): Promise<UserPublic> {
+export async function login(
+  username: string,
+  password: string,
+  factor: Pick<LoginRequestWritable, "otp" | "recovery_code"> = {},
+): Promise<UserPublic> {
   return apiData(
-    await loginApiV1AuthLoginPost({ client: apiClient, body: { username, password } }),
+    await loginApiV1AuthLoginPost({ client: apiClient, body: { username, password, ...factor } }),
   );
 }
 

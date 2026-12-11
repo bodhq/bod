@@ -1,5 +1,6 @@
 import type { FrontendModule, ModuleDefinition } from "@bod/core";
 
+import { i18n as moduleI18n } from "@bod/core";
 import { loadRemote, preloadRemote, registerRemotes } from "@module-federation/enhanced/runtime";
 
 import { version } from "../../package.json";
@@ -11,7 +12,7 @@ export async function loadModules(
     credentials: "same-origin",
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("Nelze načíst instalované agendy.");
+  if (!response.ok) throw new Error(moduleI18n.t("application:copy.couldNotLoadInstalledModules"));
   const catalog: {
     core_version: string;
     modules: {
@@ -25,11 +26,11 @@ export async function loadModules(
   if (catalog.core_version !== version) {
     const mismatch = `${version}:${catalog.core_version}`;
     if (sessionStorage.getItem(mismatchKey) === mismatch) {
-      throw new Error("Verze webu a API se neshodují. Zkus to po dokončení aktualizace.");
+      throw new Error(moduleI18n.t("application:copy.theWebAndApiVersionsDoNot"));
     }
     sessionStorage.setItem(mismatchKey, mismatch);
     window.location.reload();
-    throw new Error("Načítá se nová verze aplikace.");
+    throw new Error(moduleI18n.t("application:copy.loadingANewApplicationVersion"));
   }
   sessionStorage.removeItem(mismatchKey);
   registerRemotes(catalog.modules.map((item) => ({ name: item.id, entry: item.entry })));
@@ -49,7 +50,9 @@ export async function loadModules(
         const api = await loadRemote(`${item.id}/public`);
         const entry = await loadRemote<{ definition: ModuleDefinition }>(`${item.id}/definition`);
         if (!api || !entry || entry.definition.id !== item.id)
-          throw new Error(`Neplatný frontend modulu ${item.id}.`);
+          throw new Error(
+            moduleI18n.t("application:copy.invalidFrontendForModule", { value0: item.id }),
+          );
         definitions.push(entry.definition);
         onDefinitions?.([...definitions]);
       }
@@ -60,7 +63,9 @@ export async function loadModules(
   for (const item of catalog.modules) {
     const entry = await loadRemote<{ default: FrontendModule }>(`${item.id}/plugin`);
     if (!entry || entry.default.id !== item.id)
-      throw new Error(`Neplatný frontend modulu ${item.id}.`);
+      throw new Error(
+        moduleI18n.t("application:copy.invalidFrontendForModule", { value0: item.id }),
+      );
     modules.push({
       ...entry.default,
       extensions: {

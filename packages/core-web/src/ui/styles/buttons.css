@@ -74,11 +74,19 @@
       transform var(--button-duration) cubic-bezier(0.2, 0.9, 0.3, 1.15),
       background-color var(--bod-motion-fast);
   }
+  .ui-button[data-description] {
+    --button-content-justify: flex-start;
+    justify-content: flex-start;
+    padding: var(--bod-space-4);
+  }
+  :where(.ui-button[data-description]) > .button-content {
+    width: 100%;
+  }
   .button-content {
     position: relative;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    justify-content: var(--button-content-justify, center);
     gap: 0.5em;
     min-width: 0;
     max-width: 100%;
@@ -182,12 +190,10 @@
   }
   .ui-button[data-size="sm"] {
     padding: 0.286em 0.857em;
-    font-size: var(--bod-type-small);
   }
   .ui-button[data-size="lg"] {
     min-height: max(44px, calc(var(--control-height) + 0.5em), 3em);
     padding-inline: 1.333em;
-    font-size: calc(var(--bod-type-control) * 1.125);
   }
   .ui-button[data-size="icon"] {
     width: max(44px, var(--control-height), 2.75em);

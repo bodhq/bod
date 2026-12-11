@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 from bod_core.access.repository import AccessError
 from bod_core.access.services import AccessContext
@@ -7,6 +7,7 @@ from bod_core.domain.repository import DomainRepository
 from bod_core.domain.services import (
     DomainService,
     conflict,
+    instant,
     overlaps,
     require,
 )
@@ -15,7 +16,7 @@ from bod_core.users.models import utcnow
 
 from .checks import block_occurrence_issues, lesson_issues
 from .cycles import cycle_type, mondays
-from .models import TeachingPlanCalendarWeeks
+from .models import TeachingPlanCalendarWeeks, TimetableVersions
 from .repository import SCHOOL_ZONE, filtered_page, resolved_lessons
 from .room_selection import room_type_matches
 
@@ -47,11 +48,8 @@ def validate_published(
 ) -> None:
     if date_from is None:
         date_from = utcnow().astimezone(SCHOOL_ZONE).date()
-    published_plans = {
-        v["teaching_plan_id"]
-        for v in repo.rows("timetable_versions")
-        if v["status"] != "draft"
-    }
+    versions = [v for v in repo.rows("timetable_versions") if v["status"] != "draft"]
+    published_plans = {v["teaching_plan_id"] for v in versions}
     plans = {p["id"]: p for p in repo.rows("teaching_plans")}
     groups = {g["id"]: g for g in repo.rows("teaching_groups")}
     for assignment in repo.rows("teaching_assignments"):
@@ -61,12 +59,47 @@ def validate_published(
                 == plans[assignment["teaching_plan_id"]]["school_year_id"],
                 "Skupina publikovaného plánu má jiný školní rok.",
             )
+    years = {y["id"]: y for y in repo.rows("school_years")}
+    # presunuta vyuka take musi zustat uvnitr skolniho roku sveho planu
+    versions = [
+        version
+        for version in versions
+        if years[plans[version["teaching_plan_id"]]["school_year_id"]]["ends_on"]
+        > date_from
+        and (
+            date_to is None
+            or years[plans[version["teaching_plan_id"]]["school_year_id"]]["starts_on"]
+            < date_to
+        )
+    ]
+    if not versions:
+        return
     validate_collisions(
         repo,
-        resolved_lessons(repo, date_from=date_from, date_to=date_to),
+        resolved_lessons(repo, versions, date_from=date_from, date_to=date_to),
         check_unavailability=False,
         check_resources=check_resources,
     )
+    from bod_core.operations.configuration import school_zone
+
+    from .extra_lessons import extra_findings
+
+    for extra in repo.rows("timetable_extra_lessons", status="published"):
+        day = instant(extra["starts_at"]).astimezone(school_zone(repo)).date()
+        if day < date_from or (date_to is not None and day >= date_to):
+            continue
+        for issue in extra_findings(repo, extra):
+            if issue.code in {"teacher_unavailable", "room_unavailable"}:
+                continue
+            if not check_resources and issue.code in {
+                "room_missing",
+                "room_inactive",
+                "room_capacity",
+                "room_type",
+                "reservation_collision",
+            }:
+                continue
+            conflict(True, issue.message)
 
 
 class TimetableService(DomainService):
@@ -409,26 +442,48 @@ class TimetableService(DomainService):
             if check_room_type:
                 require(room_type_matches(assignment, room), "Nesprávný typ místnosti.")
 
-    def validate_change(self, data: dict[str, Any], old: dict[str, Any] | None) -> None:
+    def validate_change(
+        self,
+        data: dict[str, Any],
+        old: dict[str, Any] | None,
+        *,
+        check_dependencies: bool = True,
+    ) -> None:
         occurrence = self.repo.one(
             "lesson_occurrences", id=data["lesson_occurrence_id"]
         )
+        if self.repo.rows(
+            "timetable_occurrence_retirements", lesson_occurrence_id=occurrence["id"]
+        ):
+            from .planning import fail
+
+            fail("occurrence_retired", "Nahrazenou hodinu nelze měnit suplováním.")
         if old:
             require(
                 old["lesson_occurrence_id"] == occurrence["id"],
                 "Nelze změnit identitu hodiny.",
             )
-        entry = self.repo.one("timetable_entries", id=occurrence["timetable_entry_id"])
+        from .repository import effective_occurrence_entry
+
+        entry = effective_occurrence_entry(self.repo, occurrence)
         version = self.repo.one("timetable_versions", id=entry["timetable_version_id"])
-        run_hooks("timetable.before_change", self.repo, occurrence["id"])
+        if check_dependencies:
+            run_hooks("timetable.before_change", self.repo, occurrence["id"])
         if data.get("replacement_teacher_id"):
             self.user_role(data["replacement_teacher_id"], "teacher")
         if data.get("replacement_time_slot_id"):
             slot = self.repo.one("time_slots", id=data["replacement_time_slot_id"])
-            require(
-                slot["time_grid_id"] == version["time_grid_id"],
-                "Náhradní slot má jiné zvonění.",
-            )
+            if slot["time_grid_id"] != version["time_grid_id"]:
+                equivalent = [
+                    candidate
+                    for candidate in self.repo.rows(
+                        "time_slots", time_grid_id=version["time_grid_id"]
+                    )
+                    if candidate["start_time"] == slot["start_time"]
+                    and candidate["end_time"] == slot["end_time"]
+                ]
+                require(len(equivalent) == 1, "Náhradní slot má jiné zvonění.")
+                data["replacement_time_slot_id"] = equivalent[0]["id"]
         if data.get("replacement_date"):
             plan = self.repo.one("teaching_plans", id=version["teaching_plan_id"])
             year = self.repo.one("school_years", id=plan["school_year_id"])
@@ -473,6 +528,10 @@ class TimetableService(DomainService):
 
     def validate_delete(self, old: dict[str, Any], actor: AccessContext) -> None:
         self.frozen(old)
+        if self.resource.name == "timetable_versions":
+            self.repo.remove_rows(
+                "timetable_preferences", timetable_version_id=old["id"]
+            )
         if self.resource.name == "lesson_changes":
             self.access.require(actor, "timetable.substitute")
             self.validate_change(old, old)
@@ -486,6 +545,10 @@ class TimetableService(DomainService):
         actor: AccessContext,
     ) -> None:
         name = self.resource.name
+        if name == "timetable_versions" and data and old is None:
+            from .preference_defaults import install_defaults
+
+            install_defaults(self, actor, data["id"])
         if name in {"teaching_cycle_steps", "teaching_plans"}:
             rows = [row for row in (data, old) if row]
             plan_ids = {
@@ -503,9 +566,9 @@ class TimetableService(DomainService):
             occurrence = self.repo.one(
                 "lesson_occurrences", id=change["lesson_occurrence_id"]
             )
-            entry = self.repo.one(
-                "timetable_entries", id=occurrence["timetable_entry_id"]
-            )
+            from .repository import effective_occurrence
+
+            entry, scheduled_date = effective_occurrence(self.repo, occurrence)
             version = self.repo.one(
                 "timetable_versions", id=entry["timetable_version_id"]
             )
@@ -516,7 +579,7 @@ class TimetableService(DomainService):
             ):
                 conflict(
                     entry["id"] in issue.entry_ids
-                    and issue.first_date == occurrence["scheduled_date"],
+                    and issue.first_date == scheduled_date,
                     issue.message + " Přesuň nebo zruš všechny členy dávkovou změnou.",
                 )
             from .preferences import consecutive_occurrence_issues
@@ -528,7 +591,7 @@ class TimetableService(DomainService):
                     entry["teaching_assignment_id"] in issue.teaching_assignment_ids,
                     issue.message,
                 )
-            dates = {occurrence["scheduled_date"]}
+            dates = {scheduled_date}
             dates.update(
                 row["replacement_date"]
                 for row in (data, old)
@@ -546,6 +609,8 @@ class TimetableService(DomainService):
                 if row["lesson_occurrence_id"] == occurrence["id"]
             ]
             validate_collisions(self.repo, affected)
+            if data is not None:
+                run_hooks("communication.lesson_changed", self.repo, actor, data)
 
     def regenerate_calendar(
         self, plan_id: Any, *, allow_incomplete: bool = False
@@ -597,6 +662,10 @@ class TimetableService(DomainService):
             entity = self.repo.entity(self.resource.model, key)
             old = entity.model_dump()
             self.validate_publication(old)
+            if old["valid_to"] is None:
+                plan = self.repo.one("teaching_plans", id=old["teaching_plan_id"])
+                year = self.repo.one("school_years", id=plan["school_year_id"])
+                cast(TimetableVersions, entity).valid_to = year["ends_on"]
             entity.status = "published"
             entity.published_at = utcnow()
             for table, identity in (

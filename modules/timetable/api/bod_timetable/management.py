@@ -151,8 +151,13 @@ def overview(version_id: UUID, actor: CurrentContextDep, session: SessionDep) ->
     )
 
 
-def build_overview(current: TimetableService, version_id: UUID) -> object:
-    repo = PlanningSnapshot(current.repo)
+def build_overview(
+    current: TimetableService,
+    version_id: UUID,
+    *,
+    snapshot: PlanningSnapshot | None = None,
+) -> object:
+    repo = snapshot if snapshot is not None else PlanningSnapshot(current.repo)
     version = repo.one("timetable_versions", id=version_id)
     plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
     weeks = sorted(

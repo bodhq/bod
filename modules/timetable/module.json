@@ -9,11 +9,16 @@
     "planning_context",
     "actions",
     "router",
-    "analysis_router",
+    "analysis.router",
     "operations_router",
     "comparison_router",
-    "generation_router",
-    "substitution_router"
+    "generation.router",
+    "substitution_router",
+    "assignment_requests",
+    "calendar_router",
+    "calendar_event_impact",
+    "extra_lessons",
+    "read_grants"
   ],
   "tables": [
     "teaching_plans",
@@ -38,13 +43,26 @@
     "timetable_origins",
     "timetable_snapshots",
     "timetable_runs",
-    "timetable_change_requests"
+    "timetable_change_requests",
+    "teaching_assignment_requests",
+    "timetable_calendar_subscriptions",
+    "timetable_calendar_revisions",
+    "timetable_occurrence_transfers",
+    "timetable_occurrence_retirements",
+    "timetable_extra_lessons",
+    "timetable_extra_lesson_decisions",
+    "timetable_read_grants",
+    "timetable_calendar_impacts"
   ],
   "permissions": {
     "timetable.read": "Zobrazovat rozvrh",
     "timetable.edit": "Upravovat návrhy rozvrhu",
     "timetable.publish": "Publikovat rozvrh",
-    "timetable.substitute": "Spravovat suplování"
+    "timetable.substitute": "Spravovat suplování",
+    "timetable.assignment.request": "Podávat požadavky na přidělení výuky",
+    "timetable.assignment.review": "Rozhodovat o požadavcích na přidělení výuky",
+    "timetable.extra.request": "Navrhovat mimořádnou výuku",
+    "timetable.extra.review": "Rozhodovat o mimořádné výuce"
   },
   "roles": {
     "student": {
@@ -57,20 +75,29 @@
     },
     "teacher": {
       "title": "Učitel",
-      "permissions": ["timetable.read"]
+      "permissions": ["timetable.read", "timetable.assignment.request", "timetable.extra.request"]
     }
   },
   "api": {
     "hooks": {
+      "media.authorize": "assignment_link.media_authorize",
+      "calendar.before_event_change": "calendar_event_impact.before_event_change",
+      "school.resolve_lesson_reference": "assignment_link.resolve_lesson_reference",
+      "assignments.validate_lesson_link": "assignment_link.validate_lesson_link",
+      "activities.validate_lesson_link": "assignment_link.validate_activity_lesson",
       "school.roster_changed": "invariants.roster_changed",
       "rooms.changed": "invariants.rooms_changed",
       "school.before_write": "invariants.school_before_write",
-      "system.startup": "generation.start_worker",
-      "system.shutdown": "generation.stop_worker",
+      "system.startup": "generation.service.start_worker",
+      "system.shutdown": "generation.service.stop_worker",
       "audit.recorded": "notifications.audit_recorded",
       "notification.authorize": "notifications.notification_authorize",
       "school.teaches_group": "invariants.teaches_group",
+      "school.teaching_choices": "invariants.teaching_choices",
+      "rooms.occupancy": "invariants.room_search_occupancy",
+      "rooms.change_impact": "invariants.room_change_impact",
       "reservations.room_occupancy": "invariants.room_occupancy",
+      "reservations.rooms_occupancy": "invariants.room_search_occupancy",
       "school.rollover_inputs": "rollover.inputs",
       "school.rollover_summary": "rollover.summary",
       "school.rollover_apply": "rollover.apply",

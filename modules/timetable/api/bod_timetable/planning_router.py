@@ -26,6 +26,13 @@ from .planning_schemas import (
     ReplaceCycle,
 )
 from .recommendations import recommend
+from .replacement import (
+    ReplacementCommand,
+    ReplacementPreview,
+    ReplacementPreviewRequest,
+    confirm_replacement,
+    preview_replacement,
+)
 from .repository import PlanningSnapshot
 from .resources import RESOURCES
 from .schemas import TimetableVersionsRead
@@ -42,6 +49,61 @@ router = APIRouter(
 def service(session: SessionDep, *, readonly: bool = False) -> TimetableService:
     resource = next(r for r in RESOURCES if r.name == "timetable_versions")
     return TimetableService(session, replace(resource, shared_lock=readonly))
+
+
+@router.get(
+    "/timetable-versions/{version_id}/replacement-preview",
+    response_model=ReplacementPreview,
+)
+def replacement_preview(
+    version_id: UUID,
+    original_version_id: UUID,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = service(session, readonly=True)
+    return current.transaction(
+        actor,
+        "timetable.publish",
+        lambda _fresh: preview_replacement(current, original_version_id, version_id),
+    )
+
+
+@router.post(
+    "/timetable-versions/{version_id}/replacement-preview",
+    response_model=ReplacementPreview,
+)
+def replacement_preview_with_mappings(
+    version_id: UUID,
+    payload: ReplacementPreviewRequest,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = service(session, readonly=True)
+    return current.transaction(
+        actor,
+        "timetable.publish",
+        lambda _fresh: preview_replacement(
+            current,
+            payload.original_version_id,
+            version_id,
+            payload.mappings,
+            payload.retire_occurrence_ids,
+        ),
+    )
+
+
+@router.post(
+    "/timetable-versions/{version_id}/replace-published-command",
+    response_model=TimetableVersionsRead,
+)
+def replacement_confirm(
+    version_id: UUID,
+    payload: ReplacementCommand,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    return confirm_replacement(service(session), actor, version_id, payload)
 
 
 @router.put("/teaching-blocks/{block_id}/command", response_model=BlockResult)

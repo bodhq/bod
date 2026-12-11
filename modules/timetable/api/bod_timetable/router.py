@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from typing import Annotated
 from uuid import UUID
@@ -21,6 +22,15 @@ router = APIRouter(
     dependencies=[Depends(mutation_guard), Depends(no_store)],
     responses=ERROR_RESPONSES,
 )
+
+
+def teacher_unavailability_service(
+    session: SessionDep, context: CurrentContextDep
+) -> TimetableService:
+    resource = next(r for r in RESOURCES if r.name == "teacher_unavailability")
+    if "timetable.substitute" in context.permissions:
+        resource = replace(resource, permission="timetable.substitute")
+    return TimetableService(session, resource)
 
 
 @router.get("/teaching-plans", response_model=list[schemas.TeachingPlansRead])
@@ -689,9 +699,9 @@ def list_teacher_unavailability(
     session: SessionDep,
     page: Annotated[Pagination, Query()],
 ) -> object:
-    return TimetableService(
-        session, next(r for r in RESOURCES if r.name == "teacher_unavailability")
-    ).list(context, page.offset, page.limit)
+    return teacher_unavailability_service(session, context).list(
+        context, page.offset, page.limit
+    )
 
 
 @router.get(
@@ -700,9 +710,7 @@ def list_teacher_unavailability(
 def get_teacher_unavailability(
     id: UUID, context: CurrentContextDep, session: SessionDep
 ) -> object:
-    return TimetableService(
-        session, next(r for r in RESOURCES if r.name == "teacher_unavailability")
-    ).get(context, {"id": id})
+    return teacher_unavailability_service(session, context).get(context, {"id": id})
 
 
 @router.post(
@@ -715,9 +723,7 @@ def create_teacher_unavailability(
     context: CurrentContextDep,
     session: SessionDep,
 ) -> object:
-    return TimetableService(
-        session, next(r for r in RESOURCES if r.name == "teacher_unavailability")
-    ).create(context, payload)
+    return teacher_unavailability_service(session, context).create(context, payload)
 
 
 @router.patch(
@@ -729,18 +735,16 @@ def patch_teacher_unavailability(
     context: CurrentContextDep,
     session: SessionDep,
 ) -> object:
-    return TimetableService(
-        session, next(r for r in RESOURCES if r.name == "teacher_unavailability")
-    ).patch(context, {"id": id}, payload)
+    return teacher_unavailability_service(session, context).patch(
+        context, {"id": id}, payload
+    )
 
 
 @router.delete("/teacher-unavailability/{id}", status_code=204)
 def delete_teacher_unavailability(
     id: UUID, context: CurrentContextDep, session: SessionDep
 ) -> Response:
-    TimetableService(
-        session, next(r for r in RESOURCES if r.name == "teacher_unavailability")
-    ).delete(context, {"id": id})
+    teacher_unavailability_service(session, context).delete(context, {"id": id})
     return Response(status_code=204)
 
 

@@ -1,7 +1,7 @@
 import type { RecordValueFormatter, ResourceDefinition, Row } from "../types";
 
-import { Badge } from "../../ui/feedback/Badge";
 import { DetailHeader, DetailList } from "../../ui/layout/Detail";
+import { ValueText } from "../../ui/layout/ValueText";
 import { isTextField } from "../fields";
 import { recordLabel } from "../format";
 import { RecordValueContent } from "./RecordValueContent";
@@ -35,13 +35,14 @@ export function RecordSummary({
     <div className="ui-stack">
       <DetailHeader
         title={recordLabel(resource, row, format)}
-        metadata={row.code != null ? <Badge variant="plain">{String(row.code)}</Badge> : undefined}
+        metadata={row.code != null ? <ValueText>{String(row.code)}</ValueText> : undefined}
         status={
           status && row.status != null ? (
             <RecordValueContent
               label={format(status, row.status, row)}
               value={resource.getValue?.(status, row)}
               tone={status.optionTones?.[String(row.status)]}
+              supplemental
             />
           ) : undefined
         }
@@ -58,7 +59,6 @@ export function RecordSummary({
               value={resource.getValue?.(field, row)}
               tone={field.optionTones?.[String(row[field.name])]}
               reference={!!field.reference}
-              variant="plain"
             />
           ),
         }))}

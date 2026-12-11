@@ -89,6 +89,7 @@ def scope():
         "apps/web/", "apps/api/schema/", "packages/core-web/", "packages/api-client/"
     )
     web = web_shared or changed(
+        "scripts/lint/",
         "tests/web/",
         "tests/e2e/",
         *manifests,

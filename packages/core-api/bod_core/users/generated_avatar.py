@@ -90,7 +90,8 @@ def initial_mask(
         height = round(size * 0.54)
         width_factor = 0.90 + int.from_bytes(digest[9:11]) / 65535 * 0.20
         width = min(
-            round(size * 0.61), round(glyph.width / glyph.height * height * width_factor)
+            round(size * 0.61),
+            round(glyph.width / glyph.height * height * width_factor),
         )
         glyph = glyph.resize((max(1, width), height), Image.Resampling.LANCZOS)
     else:

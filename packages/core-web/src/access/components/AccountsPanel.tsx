@@ -13,13 +13,15 @@ import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { Pagination } from "../../ui/navigation/Pagination";
-import { AccountCard } from "./AccountCard";
 import { AccountCreation } from "./AccountCreation";
 import { AccountProfileDialog } from "./AccountProfileDialog";
+import { AccountRolesDialog } from "./AccountRolesDialog";
+import { AccountRow } from "./AccountRow";
 import { IssuedCredentials } from "./IssuedCredentials";
 
 export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessManagement> }) {
   const { t } = useTranslation();
+  const [assigning, setAssigning] = useState<UserRead | null>(null);
   const [editing, setEditing] = useState<UserRead | null>(null);
   const {
     accountsOffset,
@@ -53,15 +55,15 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
         {!!issuedAccounts.length && (
           <p className="text-sm text-(--color-muted-foreground)">{t("access.credentialsFirst")}</p>
         )}
-        <Input
-          type="search"
-          label={t("access.search")}
-          value={accountsSearch}
-          onChange={(event) => setAccountsSearch(event.target.value)}
-          placeholder={t("access.searchPlaceholder")}
-        />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="access-choice-filter">
+        <div className="ui-form-grid" data-layout="filters">
+          <Input
+            type="search"
+            label={t("access.search")}
+            value={accountsSearch}
+            onChange={(event) => setAccountsSearch(event.target.value)}
+            placeholder={t("access.searchPlaceholder")}
+          />
+          <div className="ui-field">
             <p className="text-sm font-medium">{t("access.status")}</p>
             <ChoiceGroup
               label={t("access.status")}
@@ -107,35 +109,34 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
             {t("access.clearFilters")}
           </Button>
         )}
-      </Panel>
-      {accountsQuery.isSuccess && (
-        <p role="status" className="text-sm text-(--color-muted-foreground)">
-          {filtering
-            ? t("access.foundAccounts", { count: accountsQuery.data?.total ?? accounts.length })
-            : t("access.pageAccounts", { count: accounts.length })}
-        </p>
-      )}
-      <AsyncList
-        state={queryContent(accountsQuery, () => accounts)}
-        onRetry={() => accountsQuery.refetch()}
-        label={t("access.accountsPagination")}
-        className="access-account-grid ui-plain-list"
-        empty={
-          <EmptyState title={filtering ? t("access.noMatchingAccounts") : t("access.noAccounts")} />
-        }
-        getKey={(account) => account.id}
-      >
-        {(item) => (
-          <li>
-            <AccountCard
+        {accountsQuery.isSuccess && (
+          <p role="status" className="text-sm text-(--color-muted-foreground)">
+            {filtering
+              ? t("access.foundAccounts", { count: accountsQuery.data?.total ?? accounts.length })
+              : t("access.pageAccounts", { count: accounts.length })}
+          </p>
+        )}
+        <AsyncList
+          state={queryContent(accountsQuery, () => accounts)}
+          onRetry={() => accountsQuery.refetch()}
+          label={t("access.accountsPagination")}
+          className="ui-plain-list"
+          empty={
+            <EmptyState
+              title={filtering ? t("access.noMatchingAccounts") : t("access.noAccounts")}
+            />
+          }
+          getKey={(account) => account.id}
+        >
+          {(item) => (
+            <AccountRow
               account={item.status === "ready" ? item.data : null}
               model={model}
               onEdit={setEditing}
+              onRoles={setAssigning}
             />
-          </li>
-        )}
-      </AsyncList>
-      {
+          )}
+        </AsyncList>
         <Pagination
           label={t("access.accountsPagination")}
           offset={accountsOffset}
@@ -144,7 +145,15 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
           pending={accountsQuery.isFetching}
           onChange={setAccountsOffset}
         />
-      }
+      </Panel>
+      {assigning && (
+        <AccountRolesDialog
+          key={assigning.id}
+          account={assigning}
+          model={model}
+          onClose={() => setAssigning(null)}
+        />
+      )}
       {editing && (
         <AccountProfileDialog
           key={editing.id}

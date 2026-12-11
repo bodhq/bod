@@ -3,7 +3,7 @@ import { useId } from "react";
 
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
+import { Button, ButtonLink } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
@@ -44,6 +44,13 @@ export default function SecurityView() {
   return (
     <AccountPage title={t("security.title")}>
       <section className="account-settings">
+        {!firstPassword && (
+          <Section title={t("identity.mfa")}>
+            <ButtonLink variant="secondary" href="/app/settings/security/mfa">
+              {t("identity.mfa")}
+            </ButtonLink>
+          </Section>
+        )}
         <Section
           title={t(firstPassword ? "security.firstPasswordTitle" : "security.changePassword")}
           description={t(

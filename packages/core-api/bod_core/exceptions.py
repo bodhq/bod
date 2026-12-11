@@ -5,7 +5,7 @@ from typing import Any, cast
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -32,13 +32,20 @@ class ErrorCode(StrEnum):
 
 class ValidationIssue(BaseModel):
     location: list[str | int]
-    message: str
+    message: str | None = None
     type: str
+    parameters: dict[str, int | float] = Field(default_factory=dict)
 
 
 class ErrorDetail(BaseModel):
     code: ErrorCode
-    message: str
+    message: str | None = Field(
+        default=None,
+        description=(
+            "Při hlavičce X-Error-Format: structured se vynechá, "
+            "pokud má chyba strukturovaný důvod nebo jde o validaci."
+        ),
+    )
     details: list[ValidationIssue] | None = None
     reason: str | None = None
     context: dict[str, Any] | None = None
@@ -129,11 +136,18 @@ def error_response(
     *,
     reason: str | None = None,
     context: dict[str, Any] | None = None,
+    structured_only: bool = False,
 ) -> JSONResponse:
+    if structured_only:
+        details = (
+            [item.model_copy(update={"message": None}) for item in details]
+            if details
+            else details
+        )
     body = ErrorResponse(
         error=ErrorDetail(
             code=code,
-            message=message,
+            message=None if structured_only else message,
             details=details,
             reason=reason,
             context=context,
@@ -143,7 +157,7 @@ def error_response(
     return JSONResponse(
         status_code=status_code,
         content=body.model_dump(mode="json", exclude_none=True),
-        headers={"Cache-Control": "no-store"},
+        headers={"Cache-Control": "no-store", "Vary": "X-Error-Format"},
     )
 
 
@@ -159,6 +173,10 @@ async def app_exception_handler(
         app_exception.message,
         reason=app_exception.reason,
         context=app_exception.context,
+        structured_only=(
+            request.headers.get("X-Error-Format", "").lower() == "structured"
+            and app_exception.reason is not None
+        ),
     )
 
 
@@ -167,12 +185,29 @@ async def validation_exception_handler(
     exc: Exception,
 ) -> JSONResponse:
     validation_error = cast(RequestValidationError, exc)
-    # Záměrně neposíláme input, ctx ani tělo požadavku: mohou obsahovat hesla.
+    # vstup ani libovolny kontext neposilame, mohou obsahovat citlive udaje
+    numeric_parameters = {
+        "min_length",
+        "max_length",
+        "ge",
+        "gt",
+        "le",
+        "lt",
+        "multiple_of",
+        "max_digits",
+        "decimal_places",
+        "whole_digits",
+    }
     details = [
         ValidationIssue(
             location=list(issue["loc"]),
             message=issue["msg"],
             type=issue["type"],
+            parameters={
+                key: value
+                for key, value in (issue.get("ctx") or {}).items()
+                if key in numeric_parameters and type(value) in (int, float)
+            },
         )
         for issue in validation_error.errors()
     ]
@@ -181,6 +216,8 @@ async def validation_exception_handler(
         ErrorCode.VALIDATION_ERROR,
         "Request validation failed",
         details=details,
+        structured_only=request.headers.get("X-Error-Format", "").lower()
+        == "structured",
     )
 
 

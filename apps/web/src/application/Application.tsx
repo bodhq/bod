@@ -4,10 +4,15 @@ import {
   EmptyState,
   ErrorState,
   LoginView,
+  MfaView,
   ModuleLayout,
+  i18n as moduleI18n,
+  NotificationsView,
+  PasswordResetView,
   ProfileView,
   SecurityView,
   useAuthUser,
+  useTranslation as useModuleTranslation,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -15,6 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router";
 
 import { useModules } from "./catalog";
+import "./i18n";
 import ModuleOverview from "./ModuleOverview";
 import { ModuleProvider } from "./ModuleProvider";
 import { loadOverviewApis, OverviewApiProvider } from "./overview/api";
@@ -56,6 +62,7 @@ function Protected() {
   );
 }
 function AgendaRoutes() {
+  useModuleTranslation("application");
   const modules = useModules();
   const can = usePermissions();
   const user = useAuthUser();
@@ -63,9 +70,11 @@ function AgendaRoutes() {
   return (
     <Routes>
       <Route path="/app" element={<Home />} />
+      <Route path="/app/notifications" element={<NotificationsView />} />
       <Route path="/app/settings" element={<Navigate to="/app/settings/profile" replace />} />
       <Route path="/app/settings/profile" element={<ProfileView />} />
       <Route path="/app/settings/appearance" element={<AppearanceView />} />
+      <Route path="/app/settings/security/mfa" element={<MfaView />} />
       <Route path="/app/settings/security" element={<SecurityView />} />
       <Route path="/app/settings/access" element={<AccessView />} />
       {modules.flatMap((module) =>
@@ -78,7 +87,9 @@ function AgendaRoutes() {
                 <View />
               ) : (
                 <ModuleLayout title={module.navigation.title}>
-                  <EmptyState title="K této agendě nemáte oprávnění" />
+                  <EmptyState
+                    title={moduleI18n.t("application:copy.youDoNotHavePermissionToAccess")}
+                  />
                 </ModuleLayout>
               )
             }
@@ -88,8 +99,8 @@ function AgendaRoutes() {
       <Route
         path="*"
         element={
-          <ModuleLayout title="Stránka není dostupná">
-            <EmptyState title="Tato stránka neexistuje nebo agenda není nainstalovaná." />
+          <ModuleLayout title={moduleI18n.t("application:copy.pageUnavailable")}>
+            <EmptyState title={moduleI18n.t("application:copy.thisPageDoesNotExistOrIts")} />
           </ModuleLayout>
         }
       />
@@ -99,6 +110,7 @@ function AgendaRoutes() {
 export function Application() {
   return (
     <Routes>
+      <Route path="/password-reset" element={<PasswordResetView />} />
       <Route path="/login" element={<LoginView />} />
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="*" element={<Protected />} />

@@ -3,8 +3,15 @@
   "id": "forms",
   "title": "Formuláře",
   "requires": ["school"],
-  "routers": ["router"],
-  "tables": ["school_forms", "form_versions", "form_responses"],
+  "routers": ["router", "context_links"],
+  "tables": [
+    "school_forms",
+    "form_versions",
+    "form_context_links",
+    "form_responses",
+    "form_response_drafts",
+    "form_response_revisions"
+  ],
   "permissions": {
     "forms.read": "Číst vlastní formuláře",
     "forms.respond": "Odpovídat na vlastní formuláře",
@@ -14,7 +21,11 @@
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize"
+      "media.authorize": "router.media_authorize",
+      "timetable.change_impacts": "context_links.timetable_change_impacts",
+      "work.items": "work.work_items",
+      "notification.types": "notifications.event_types",
+      "notification.authorize": "notifications.authorize"
     }
   },
   "web": {

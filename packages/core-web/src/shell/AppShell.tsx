@@ -6,7 +6,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAppearanceStore } from "../appearance/preferences";
 import { useAuthUser } from "../auth/store";
 import { useTranslation } from "../i18n/runtime";
-import { Link, usePathname } from "../routing/index";
+import { NotificationBell } from "../notifications/views/NotificationBell";
+import { Link, usePathname } from "../routing";
 import { Avatar } from "../ui/feedback/Avatar";
 import { Skeleton } from "../ui/feedback/Skeleton";
 import { NavigationButton } from "../ui/navigation/NavigationButton";
@@ -49,11 +50,14 @@ export function AppShell({
     (item) =>
       pathname === item.href || (item.href !== "/app" && pathname.startsWith(`${item.href}/`)),
   );
-  const currentTitle = pathname.startsWith("/app/settings")
-    ? t("nav.account")
-    : current
-      ? navigationTitle(current)
-      : t("nav.title");
+  const currentTitle =
+    pathname === "/app/settings/access"
+      ? t("nav.access")
+      : pathname.startsWith("/app/settings")
+        ? t("nav.account")
+        : current
+          ? navigationTitle(current)
+          : t("nav.title");
   const displayName = user?.display_name || user?.first_name || user?.username || t("nav.account");
   const trail = [...pageBreadcrumbs(pathname, false, navigation), ...breadcrumbs];
   // biome-ignore lint/correctness/useExhaustiveDependencies: New pages reset scroll; query edits keep the current position.
@@ -101,6 +105,7 @@ export function AppShell({
             <p className="mobile-shell-title">
               {navigationPending && !current ? <Skeleton variant="title" /> : currentTitle}
             </p>
+            <NotificationBell />
             <Link
               href="/app/settings/profile"
               className="nav-link mobile-shell-account"

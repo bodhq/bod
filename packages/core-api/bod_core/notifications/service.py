@@ -5,7 +5,7 @@ from uuid import UUID
 from bod_core.access.services import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.services import instant
-from bod_core.modules import hook_results
+from bod_core.modules import enabled, hook_results
 from bod_core.users.models import utcnow
 
 from .models import Notification, NotificationEvent
@@ -16,6 +16,13 @@ EVENT_TYPES = {
     "timetable.lesson_changed",
 }
 RETENTION_DAYS = 180
+
+
+def event_types() -> set[str]:
+    result = {code for code in EVENT_TYPES if enabled(code.split(".", 1)[0])}
+    for registered in hook_results("notification.types"):
+        result.update(registered)
+    return result
 
 
 def emit(
@@ -89,7 +96,10 @@ def visible(repo: DomainRepository, actor: AccessContext) -> list[dict[str, Any]
     query = (
         select(
             notifications,
-            *[column.label("event_" + column.name) for column in events.columns],
+            *[
+                column.label("notification_event__" + column.name)
+                for column in events.columns
+            ],
         )
         .join(events, events.c.id == notifications.c.event_id)
         .where(
@@ -98,14 +108,13 @@ def visible(repo: DomainRepository, actor: AccessContext) -> list[dict[str, Any]
         )
     )
     result = []
-    from bod_core.operations.service import digest
-
-    permissions: dict[tuple[str, str, str], bool] = {}
+    permissions: dict[UUID, bool] = {}
     for mapping in repo.db.execute(query).mappings():
         event = {
-            column.name: mapping["event_" + column.name] for column in events.columns
+            column.name: mapping["notification_event__" + column.name]
+            for column in events.columns
         }
-        key = event["source_type"], event["source_id"], digest(event["parameters"])
+        key = event["id"]
         if key not in permissions:
             permissions[key] = allowed(repo, actor, event)
         if permissions[key]:

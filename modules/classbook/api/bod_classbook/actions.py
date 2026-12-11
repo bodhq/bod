@@ -41,6 +41,7 @@ from .schemas import (
     ExcuseInboxRead,
     LessonDetail,
     LessonSummary,
+    OwnAttendanceRead,
 )
 
 router = APIRouter(
@@ -200,7 +201,7 @@ def withdraw(request_id: UUID, actor: CurrentContextDep, session: SessionDep) ->
     return service(session, "absence_excuse_requests").withdraw(actor, request_id)
 
 
-@router.get("/my-attendance", response_model=list[AttendanceRecordsRead])
+@router.get("/my-attendance", response_model=list[OwnAttendanceRead])
 def my_attendance(
     actor: CurrentContextDep,
     session: SessionDep,
@@ -210,19 +211,28 @@ def my_attendance(
     date_to: date | None = None,
 ) -> object:
     current = service(session, "attendance_records")
-    current.access.require(actor, "classbook.read")
-    student_id = student_id or actor.user.id
-    authorize(current.owns_student(actor, student_id), "Nemáš přístup k docházce žáka.")
-    require(
-        date_from is None or date_to is None or date_from < date_to,
-        "Začátek musí být před koncem.",
-    )
-    return [
-        public_record(row)
-        for row in ClassbookRepository(session).attendance(
-            student_id, page.offset, page.limit, date_from, date_to, actor
+
+    def read(fresh: Any) -> list[dict[str, Any]]:
+        from bod_core.users.models import utcnow
+
+        from .deadlines import deadline_projection, policy_rows
+
+        target = student_id or fresh.user.id
+        authorize(current.owns_student(fresh, target), "Nemáš přístup k docházce žáka.")
+        require(
+            date_from is None or date_to is None or date_from < date_to,
+            "Začátek musí být před koncem.",
         )
-    ]
+        rows = ClassbookRepository(session).attendance(
+            target, page.offset, page.limit, date_from, date_to, fresh
+        )
+        policies = policy_rows(current.repo)
+        now = utcnow()
+        return [
+            public_record(row) | deadline_projection(row, policies, now) for row in rows
+        ]
+
+    return current.transaction(actor, "classbook.read", read)
 
 
 @router.get("/my-excuse-requests", response_model=list[AbsenceExcuseRequestsRead])
@@ -290,23 +300,49 @@ def excuse_inbox(
     page: Annotated[Pagination, Depends()],
 ) -> object:
     current = service(session, "absence_excuse_requests")
-    current.access.require(actor, "attendance.excuse")
-    repo = ClassbookRepository(session)
-    requests = repo.requests(actor, page.offset, page.limit, inbox=True)
-    from bod_timetable.repository import referenced_rows
 
-    users = referenced_rows(repo, "users", {row["student_id"] for row in requests})
-    return [
-        row | {"student_name": person_name(users[row["student_id"]])}
-        for row in requests
-    ]
+    def read(fresh: Any) -> list[dict[str, Any]]:
+        from bod_timetable.repository import referenced_rows
+
+        repo = ClassbookRepository(session)
+        requests = repo.requests(fresh, page.offset, page.limit, inbox=True)
+        users = referenced_rows(repo, "users", {row["student_id"] for row in requests})
+        result = []
+        for row in requests:
+            reason_visible = repo.can_view_request_reason(fresh, row["id"])
+            notice_visible = repo.can_read_notice(
+                fresh, row["id"]
+            ) or repo.can_decide_notice(fresh, row["id"])
+            result.append(
+                row
+                | {
+                    "student_name": person_name(users[row["student_id"]]),
+                    "can_view_reason": reason_visible,
+                    "reason": row["reason"] if reason_visible else None,
+                    "announced_from": row["announced_from"] if notice_visible else None,
+                    "announced_to": row["announced_to"] if notice_visible else None,
+                }
+            )
+        return result
+
+    return current.transaction(actor, "attendance.excuse", read)
 
 
 @router.get("/excuse-requests/{request_id}", response_model=ExcuseDetail)
 def read_excuse(
     request_id: UUID, actor: CurrentContextDep, session: SessionDep
 ) -> object:
-    return excuse_detail(service(session, "absence_excuse_requests"), actor, request_id)
+    current = service(session, "absence_excuse_requests")
+    permission = (
+        "classbook.manage"
+        if "classbook.manage" in actor.permissions
+        else "attendance.request"
+        if actor.context_type in {"student", "parent"}
+        else "attendance.excuse"
+    )
+    return current.transaction(
+        actor, permission, lambda fresh: excuse_detail(current, fresh, request_id)
+    )
 
 
 @router.get("/my-children", response_model=list[ChildRead])
@@ -335,29 +371,97 @@ def attendance_review(
     page: Annotated[Pagination, Depends()],
     date_from: date,
     date_to: date,
+    review_filter: Literal[
+        "all",
+        "awaiting_submission",
+        "overdue",
+        "decision_required",
+        "late_submission",
+        "reminder_due",
+        "escalation_due",
+    ] = "all",
 ) -> object:
+    """Vrátí oprávněnou docházku; filtr se uplatní před stránkováním."""
     current = service(session, "attendance_records")
-    current.access.require(actor, "attendance.excuse")
-    require(date_from < date_to, "Začátek musí být před koncem.")
-    rows = ClassbookRepository(session).attendance_review(
-        actor, page.offset, page.limit, date_from, date_to
+
+    def read(fresh: Any) -> list[dict[str, Any]]:
+        from bod_core.users.models import utcnow
+
+        from .deadlines import deadline_projection, policy_rows
+
+        require(date_from < date_to, "Začátek musí být před koncem.")
+        repo = ClassbookRepository(session)
+        policies = policy_rows(current.repo)
+        now = utcnow()
+
+        def project(row: dict[str, Any]) -> dict[str, Any]:
+            public = public_record(row)
+            if not row["_can_view_reason"]:
+                public = public | {"excuse_reason": None}
+            return (
+                public
+                | deadline_projection(row, policies, now)
+                | {
+                    "student_name": person_name(row),
+                    "can_view_reason": bool(row["_can_view_reason"]),
+                    "can_decide": bool(row["_can_decide"])
+                    and "attendance.excuse" in fresh.permissions,
+                    "excuse_state": "excused"
+                    if row["is_excused"]
+                    else "pending"
+                    if row["request_id"]
+                    else "unexcused"
+                    if row["unexcused_at"]
+                    else "rejected"
+                    if row["latest_decision"] == "rejected"
+                    else "unresolved",
+                }
+            )
+
+        if review_filter == "all":
+            rows = repo.attendance_review(
+                fresh, page.offset, page.limit, date_from, date_to
+            )
+            return [project(row) for row in rows]
+        require(
+            (date_to - date_from).days <= 366,
+            "Filtrovaný přehled může pokrývat nejvýše jeden rok.",
+            reason="attendance_review_range_invalid",
+        )
+        result: list[dict[str, Any]] = []
+        cursor = matched = 0
+        while len(result) < page.limit:
+            batch = repo.attendance_review(fresh, cursor, 100, date_from, date_to)
+            if not batch:
+                break
+            for row in batch:
+                item = project(row)
+                matches = (
+                    item["excuse_state"] in {"unresolved", "rejected"}
+                    if review_filter == "awaiting_submission"
+                    else item["deadline_passed"]
+                    if review_filter == "overdue"
+                    else item["submitted_after_deadline"] is True
+                    if review_filter == "late_submission"
+                    else item[review_filter]
+                )
+                if matches:
+                    if matched >= page.offset:
+                        result.append(item)
+                        if len(result) >= page.limit:
+                            break
+                    matched += 1
+            cursor += len(batch)
+            if len(batch) < 100:
+                break
+        return result
+
+    permission = (
+        "attendance.excuse"
+        if "attendance.excuse" in actor.permissions
+        else "classbook.manage"
     )
-    return [
-        public_record(row)
-        | {
-            "student_name": person_name(row),
-            "excuse_state": "excused"
-            if row["is_excused"]
-            else "pending"
-            if row["request_id"]
-            else "unexcused"
-            if row["unexcused_at"]
-            else "rejected"
-            if row["latest_decision"] == "rejected"
-            else "unresolved",
-        }
-        for row in rows
-    ]
+    return current.transaction(actor, permission, read)
 
 
 @router.post("/attendance-resolution", response_model=list[AttendanceRecordsRead])

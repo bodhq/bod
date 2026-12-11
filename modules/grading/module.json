@@ -3,17 +3,45 @@
   "id": "grading",
   "title": "Hodnocení",
   "requires": ["school"],
-  "routers": ["router"],
-  "tables": ["student_grades", "grade_revisions"],
+  "routers": [
+    "router",
+    "assessments",
+    "assessment_batch",
+    "assessment_outcomes",
+    "retakes",
+    "adjustments",
+    "management_coverage",
+    "gradebook",
+    "policy_drafts",
+    "policy_checks",
+    "classification_review",
+    "classification_drafts"
+  ],
+  "tables": [
+    "student_grades",
+    "grade_revisions",
+    "grade_assignment_links",
+    "grading_assessments",
+    "grading_assessment_outcomes",
+    "grade_retake_plans",
+    "grading_adjustments",
+    "grading_policy_drafts",
+    "grading_policy_constraint_drafts",
+    "grading_classification_review_drafts",
+    "grading_classification_drafts"
+  ],
   "permissions": {
     "grading.read": "Číst vlastní hodnocení",
     "grading.write": "Zapisovat hodnocení vlastní výuky",
-    "grading.manage": "Spravovat hodnocení školy"
+    "grading.manage": "Spravovat hodnocení školy",
+    "grading.adjustments.manage": "Spravovat individuální pokyny k hodnocení"
   },
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize"
+      "media.authorize": "router.media_authorize",
+      "assignments.attempt_grade_links": "router.assignment_attempt_grades",
+      "activities.create_grade": "router.create_activity_grade"
     }
   },
   "web": {

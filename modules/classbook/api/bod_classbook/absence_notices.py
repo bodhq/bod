@@ -235,8 +235,9 @@ def link_actual_lesson(
                     current_updated_at=entity.updated_at.isoformat(),
                 )
             require(
-                entity.lesson_occurrence_id is None,
+                entity.lesson_occurrence_id is None and entity.extra_lesson_id is None,
                 "Zápis je již spárovaný s konkrétní hodinou.",
+                reason="classbook_lesson_already_linked",
             )
             occurrence = current.repo.one(
                 "lesson_occurrences", id=payload.lesson_occurrence_id
@@ -297,6 +298,112 @@ def link_actual_lesson(
     return current.transaction(actor, "classbook.write", action)
 
 
+class LinkExtraLesson(IdempotentCommand):
+    extra_lesson_id: UUID
+    expected_updated_at: datetime
+    correction_reason: str = Field(min_length=1, max_length=10000)
+
+
+@router.post(
+    "/lessons/{entry_id}/link-extra-lesson", response_model=ClassbookEntriesRead
+)
+def link_extra_lesson(
+    entry_id: UUID,
+    payload: LinkExtraLesson,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    from zoneinfo import ZoneInfo
+
+    from bod_school.repository import group_students
+
+    from .models import ClassbookEntries
+
+    current = ClassbookDomainService(
+        session, next(r for r in RESOURCES if r.name == "classbook_entries")
+    )
+
+    def action(fresh: AccessContext) -> dict[str, Any]:
+        current.owns_lesson(fresh, current.repo.one("classbook_entries", id=entry_id))
+
+        def apply() -> dict[str, Any]:
+            current.repo.lock_records("entry:" + str(entry_id))
+            entity = current.repo.entity(ClassbookEntries, {"id": entry_id})
+            before = entity.model_dump()
+            current.owns_lesson(fresh, before)
+            current.signed_guard(fresh, before)
+            if instant(entity.updated_at) != instant(payload.expected_updated_at):
+                reject(
+                    "stale_record",
+                    "Zápis se mezitím změnil.",
+                    current_updated_at=entity.updated_at.isoformat(),
+                )
+            require(
+                entity.lesson_occurrence_id is None and entity.extra_lesson_id is None,
+                "Zápis je již spárovaný s konkrétní hodinou.",
+                reason="classbook_lesson_already_linked",
+            )
+            extra = current.repo.one(
+                "timetable_extra_lessons", id=payload.extra_lesson_id
+            )
+            require(
+                extra["status"] == "published"
+                and instant(extra["starts_at"]) <= utcnow(),
+                "Mimořádná výuka není zveřejněná nebo ještě nezačala.",
+                reason="classbook_extra_lesson_unavailable",
+            )
+            require(
+                entity.group_id == extra["group_id"]
+                and entity.subject_id == extra["subject_id"]
+                and entity.actual_teacher_id == extra["teacher_id"]
+                and entity.actual_room_id == extra["room_id"]
+                and instant(entity.starts_at) == instant(extra["starts_at"])
+                and instant(entity.ends_at) == instant(extra["ends_at"]),
+                "Zápis neodpovídá zveřejněné mimořádné výuce.",
+                reason="classbook_extra_lesson_mismatch",
+            )
+            participants = {
+                row["student_id"]
+                for row in current.repo.rows(
+                    "classbook_participants", classbook_entry_id=entry_id
+                )
+            }
+            day = instant(entity.starts_at).astimezone(ZoneInfo(entity.timezone)).date()
+            require(
+                participants == group_students(current.repo, entity.group_id, day),
+                "Historický seznam účastníků se liší; "
+                "docházku nelze automaticky spojit.",
+                reason="classbook_participants_mismatch",
+            )
+            if current.repo.rows("classbook_entries", extra_lesson_id=extra["id"]):
+                reject(
+                    "classbook_extra_lesson_already_linked",
+                    "Mimořádná výuka už má zápis v třídnici.",
+                )
+            entity.extra_lesson_id = payload.extra_lesson_id
+            current.touch(entity, fresh)
+            current.repo.add(entity)
+            current.repo.flush()
+            current.audit(fresh, entity, "updated", before)
+            current.access.repo.audit(
+                fresh,
+                "classbook.extra_lesson_linked",
+                "classbook_entries",
+                str(entry_id),
+                after={
+                    "extra_lesson_id": str(payload.extra_lesson_id),
+                    "correction_reason": payload.correction_reason,
+                },
+            )
+            return ClassbookEntriesRead.model_validate(entity).model_dump(mode="json")
+
+        return execute(
+            current.repo, fresh, payload, "classbook.link_extra_lesson", entry_id, apply
+        )
+
+    return current.transaction(actor, "classbook.write", action)
+
+
 class CloseNotice(IdempotentCommand):
     expected_updated_at: datetime
 
@@ -322,13 +429,18 @@ def close_notice(
             "command:" + str(fresh.user.id) + ":" + str(payload.command_id),
             "student:" + str(request["student_id"]),
         )
+        authorize(
+            "classbook.manage" in fresh.permissions
+            or ClassbookRepository(session).can_decide_notice(fresh, request_id),
+            "Oznámení uzavírá pověřený třídní učitel.",
+        )
 
         def apply() -> dict[str, Any]:
             entity = current.repo.entity(AbsenceExcuseRequests, {"id": request_id})
             before = entity.model_dump()
             authorize(
                 "classbook.manage" in fresh.permissions
-                or ClassbookRepository(session).can_read_notice(fresh, request_id),
+                or ClassbookRepository(session).can_decide_notice(fresh, request_id),
                 "Oznámení uzavírá pověřený třídní učitel.",
             )
             require(
@@ -358,13 +470,21 @@ def close_notice(
             current.repo.add(entity)
             current.repo.flush()
             current.audit(fresh, entity, "updated", before)
-            return AbsenceExcuseRequestsRead.model_validate(entity).model_dump(
+            result = AbsenceExcuseRequestsRead.model_validate(entity).model_dump(
                 mode="json"
             )
+            if not ClassbookRepository(session).can_view_request_reason(
+                fresh, request_id
+            ):
+                result["reason"] = None
+            return result
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "classbook.close_notice", request_id, apply
         )
+        if not ClassbookRepository(session).can_view_request_reason(fresh, request_id):
+            result["reason"] = None
+        return result
 
     return current.transaction(
         actor,

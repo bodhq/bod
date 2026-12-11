@@ -22,6 +22,7 @@ vi.mock("@core/appearance/preferences", () => ({
 vi.mock("@core/appearance/ThemeToggle", () => ({
   ThemeToggle: () => <button type="button" aria-label="Přepnout motiv" />,
 }));
+vi.mock("@core/notifications/views/NotificationBell", () => ({ NotificationBell: () => null }));
 vi.mock("@core/shell/AppSidebar", () => ({ AppSidebar: () => null }));
 vi.mock("@core/ui/overlays/Dialog", () => ({ Dialog: () => null }));
 

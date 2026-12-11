@@ -4,7 +4,7 @@ import { Component, type ReactNode } from "react";
 function PageError() {
   const { t } = useTranslation();
   return (
-    <ModuleLayout title={t("common.error")} showTitle>
+    <ModuleLayout title={t("common.error")}>
       <ErrorState onRetry={() => window.location.reload()} />
     </ModuleLayout>
   );

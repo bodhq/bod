@@ -1,9 +1,11 @@
+import type { LoginRequestWritable } from "@bod/api-client";
+
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { isUnauthenticated } from "../../api/api-errors";
 import { useTranslation } from "../../i18n/runtime";
-import { useRouter } from "../../routing/index";
+import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { login as apiLogin, logout as apiLogout } from "../api";
 import { replaceAuthUser } from "../session";
@@ -17,9 +19,17 @@ export function useAuth() {
   const version = () => useAuthStore.getState().sessionVersion;
 
   const loginMutation = useMutation({
+    gcTime: 0,
     onMutate: version,
-    mutationFn: ({ username, password }: { username: string; password: string }) =>
-      apiLogin(username, password),
+    mutationFn: ({
+      username,
+      password,
+      factor,
+    }: {
+      username: string;
+      password: string;
+      factor: Pick<LoginRequestWritable, "otp" | "recovery_code">;
+    }) => apiLogin(username, password, factor),
     onSuccess: async (user, _variables, startedVersion) => {
       if (!(await replaceAuthUser(queryClient, user, startedVersion))) return;
       router.replace("/app");
@@ -51,9 +61,13 @@ export function useAuth() {
   return {
     isPending: loginMutation.isPending || logoutMutation.isPending,
     error: error?.message ?? null,
-    loginAsync: (username: string, password: string) => {
+    loginAsync: (
+      username: string,
+      password: string,
+      factor: Pick<LoginRequestWritable, "otp" | "recovery_code"> = {},
+    ) => {
       setError(null);
-      return loginMutation.mutateAsync({ username, password });
+      return loginMutation.mutateAsync({ username, password, factor });
     },
     logoutAsync: () => logoutMutation.mutateAsync(),
   };

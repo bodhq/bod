@@ -58,17 +58,17 @@ def recommend(
             "Neplatná platnost varianty.",
         )
         assignment_ids = {assignment["id"]}
-        for member in snapshot.rows(
-            "teaching_block_members",
-            teaching_assignment_id=assignment["id"],
-            cycle_week_id=week["id"],
-        ):
-            assignment_ids.update(
-                m["teaching_assignment_id"]
-                for m in snapshot.rows(
-                    "teaching_block_members", block_id=member["block_id"]
-                )
-            )
+        members = snapshot.rows("teaching_block_members", cycle_week_id=week["id"])
+        previous = 0
+        while previous != len(assignment_ids):
+            previous = len(assignment_ids)
+            for member in members:
+                if member["teaching_assignment_id"] in assignment_ids:
+                    assignment_ids.update(
+                        other["teaching_assignment_id"]
+                        for other in members
+                        if other["block_id"] == member["block_id"]
+                    )
         assignments = [
             snapshot.one("teaching_assignments", id=i)
             for i in sorted(assignment_ids, key=str)

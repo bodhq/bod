@@ -10,6 +10,7 @@ from bod_core.users.generated_avatar import (
     GENERATOR_VERSION,
     generated_url,
     materialize_avatar,
+    render_avatar,
 )
 from bod_core.users.models import utcnow
 
@@ -42,8 +43,18 @@ class AvatarService:
         key = self.storage.key_from_url(user_id, user.avatar_url)
         if filename is not None and filename != key:
             raise NotFoundException("Profilová fotka již není aktuální.")
+        try:
+            data = self.storage.read(key)
+        except NotFoundException:
+            version = user.avatar_style_version or GENERATOR_VERSION
+            if user.avatar_kind != "generated" or user.avatar_url != generated_url(
+                user_id, version, name=user.avatar_name
+            ):
+                raise
+            data = render_avatar(user_id, version, name=user.avatar_name)
+            self.storage.store_generated(key, data)
         return AvatarImage(
-            data=self.storage.read(key),
+            data=data,
             media_type="image/webp" if key.endswith(".webp") else "image/png",
         )
 

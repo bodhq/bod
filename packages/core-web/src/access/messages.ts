@@ -1,4 +1,27 @@
 export const accessCs = {
+  "access.auditDescription":
+    "Projděte změny účtů a školních záznamů. Detail ukáže původní a nové hodnoty.",
+  "access.changeDetail": "Detail změny",
+  "access.backToSettings": "Můj účet",
+  "access.assignRoles": "Přiřadit role",
+  "access.accountRolesHint": "Vyberte role účtu. Změny přístupu se použijí až po uložení.",
+  "access.selectedRoles": "Přiřazených rolí: {{count}}",
+  "access.saveAccountRoles": "Uložit role účtu",
+  "access.deactivateTitle": "Deaktivovat účet {{name}}?",
+  "access.activateTitle": "Aktivovat účet {{name}}?",
+  "access.deactivateHint":
+    "Uživatel se nebude moci přihlásit. Účet a jeho údaje zůstanou zachované.",
+  "access.activateHint": "Uživatel se znovu bude moci přihlásit s přidělenými rolemi.",
+  "access.areaProfile": "Vlastní účet",
+  "access.areaOther": "Další oprávnění",
+  "access.searchPermission": "Hledat oprávnění",
+  "access.permissionSearchHint": "Název nebo kód oprávnění",
+  "access.permissionArea": "Oblast systému",
+  "access.allAreas": "Všechny oblasti",
+  "access.onlyAssigned": "Pouze přiřazená oprávnění",
+  "access.noMatchingPermissions": "Výběru neodpovídá žádné oprávnění",
+  "access.searchRole": "Hledat roli",
+
   "access.rolesDescription":
     "Otevřete existující roli a upravte, co smí její uživatelé dělat. Novou roli zakládejte pro odlišnou sadu oprávnění.",
 
@@ -102,6 +125,7 @@ export const accessCs = {
   "access.deleteRoleTitle": "Odstranit roli?",
   "access.loadingRoles": "Načítám role a oprávnění…",
   "access.rolesError": "Role a oprávnění se nepodařilo načíst",
+  "access.noMatchingRoles": "Žádná role neodpovídá hledání.",
   "access.noRoles": "Zatím nejsou vytvořené žádné role",
   "access.noPermissions": "Nejsou dostupná žádná oprávnění",
   "access.codeDescription": "Malá písmena, číslice, pomlčka nebo podtržítko. Začněte písmenem.",
@@ -160,6 +184,30 @@ export const accessCs = {
 } as const;
 
 export const accessEn = {
+  "access.auditDescription":
+    "Review account and school record changes. Open a detail to compare previous and new values.",
+  "access.changeDetail": "Change details",
+  "access.backToSettings": "My account",
+  "access.assignRoles": "Assign roles",
+  "access.accountRolesHint":
+    "Select the account roles. Access changes are applied only after saving.",
+  "access.selectedRoles": "Assigned roles: {{count}}",
+  "access.saveAccountRoles": "Save account roles",
+  "access.deactivateTitle": "Deactivate {{name}}?",
+  "access.activateTitle": "Activate {{name}}?",
+  "access.deactivateHint":
+    "The user will not be able to sign in. The account and its data are preserved.",
+  "access.activateHint": "The user will be able to sign in again with their assigned roles.",
+  "access.areaProfile": "Personal account",
+  "access.areaOther": "Other permissions",
+  "access.searchPermission": "Find permission",
+  "access.permissionSearchHint": "Permission name or code",
+  "access.permissionArea": "System area",
+  "access.allAreas": "All areas",
+  "access.onlyAssigned": "Assigned permissions only",
+  "access.noMatchingPermissions": "No permissions match your filters",
+  "access.searchRole": "Find role",
+
   "access.rolesDescription":
     "Edit an existing role to change what its users can do. Create a new role for a different set of permissions.",
 
@@ -264,6 +312,7 @@ export const accessEn = {
   "access.deleteRoleTitle": "Delete role?",
   "access.loadingRoles": "Loading roles and permissions…",
   "access.rolesError": "Roles and permissions could not be loaded",
+  "access.noMatchingRoles": "No roles match your search.",
   "access.noRoles": "No roles have been created yet",
   "access.noPermissions": "No permissions are available",
   "access.codeDescription":

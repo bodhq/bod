@@ -6,6 +6,7 @@ from uuid import UUID
 
 from bod_core.access.services import AccessContext
 from bod_core.domain.repository import DomainRepository
+from bod_core.users.models import utcnow
 from bod_school.audiences import own_students
 from bod_school.parent_access import student_scope
 from sqlalchemy import Date, and_, cast, exists, false, func, or_, select
@@ -127,6 +128,32 @@ class ClassbookRepository(DomainRepository):
             query = query.where(day < date_to)
         return query
 
+    def pending_excuse_fields(self, records: Any) -> list[Any]:
+        items = self.table("absence_excuse_items")
+        requests = self.table("absence_excuse_requests")
+        columns = (
+            ("request_id", requests.c.id),
+            ("pending_item_submitted_at", items.c.submitted_at),
+            ("pending_request_created_at", requests.c.created_at),
+            ("pending_announced_from", requests.c.announced_from),
+            ("pending_announced_to", requests.c.announced_to),
+        )
+        return [
+            select(column)
+            .select_from(items.join(requests, requests.c.id == items.c.request_id))
+            .where(
+                items.c.attendance_record_id == records.c.id,
+                items.c.decision == "pending",
+                requests.c.status == "open",
+            )
+            .order_by(requests.c.created_at.desc(), requests.c.id.desc())
+            .limit(1)
+            .correlate(records)
+            .scalar_subquery()
+            .label(name)
+            for name, column in columns
+        ]
+
     def attendance(
         self,
         student_id: UUID,
@@ -141,7 +168,13 @@ class ClassbookRepository(DomainRepository):
             self.table("classbook_entries"),
         )
         query = (
-            select(records)
+            select(
+                records,
+                entries.c.starts_at,
+                entries.c.ends_at,
+                entries.c.timezone,
+                *self.pending_excuse_fields(records),
+            )
             .join(entries, entries.c.id == records.c.classbook_entry_id)
             .where(records.c.student_id == student_id, entries.c.status == "signed")
         )
@@ -159,11 +192,42 @@ class ClassbookRepository(DomainRepository):
             ).mappings()
         ]
 
-    def decision_scope(self, actor: AccessContext) -> ColumnElement[bool]:
+    def class_delegation_scope(
+        self, actor: AccessContext, classes: Any, *, permission: str
+    ) -> ColumnElement[bool]:
+        delegations = self.table("classbook_teacher_delegations")
+        now = utcnow()
+        flag = (
+            delegations.c.can_decide
+            if permission == "decide"
+            else delegations.c.can_view_reason
+        )
+        return or_(
+            classes.c.class_teacher_id == actor.user.id,
+            exists(
+                select(1)
+                .where(
+                    delegations.c.class_id == classes.c.id,
+                    delegations.c.delegate_id == actor.user.id,
+                    delegations.c.starts_at <= now,
+                    now < delegations.c.ends_at,
+                    delegations.c.revoked_at.is_(None),
+                    flag.is_(True),
+                )
+                .correlate(classes)
+            ),
+        )
+
+    def record_scope(
+        self, actor: AccessContext, *, permission: str
+    ) -> ColumnElement[bool]:
         records = self.table("attendance_records")
         if "classbook.manage" in actor.permissions:
             return records.c.id.is_not(None)
-        if actor.context_type != "teacher":
+        if (
+            actor.context_type != "teacher"
+            or "attendance.excuse" not in actor.permissions
+        ):
             return false()
         entries, groups = self.table("classbook_entries"), self.table("teaching_groups")
         classes, enrollments = self.table("classes"), self.table("class_enrollments")
@@ -177,13 +241,19 @@ class ClassbookRepository(DomainRepository):
             )
             .where(
                 entries.c.id == records.c.classbook_entry_id,
-                classes.c.class_teacher_id == actor.user.id,
+                self.class_delegation_scope(actor, classes, permission=permission),
                 classes.c.school_year_id == groups.c.school_year_id,
                 enrollments.c.valid_from <= day,
                 or_(enrollments.c.valid_to.is_(None), day < enrollments.c.valid_to),
             )
             .correlate(records)
         )
+
+    def decision_scope(self, actor: AccessContext) -> ColumnElement[bool]:
+        return self.record_scope(actor, permission="decide")
+
+    def reason_scope(self, actor: AccessContext) -> ColumnElement[bool]:
+        return self.record_scope(actor, permission="reason")
 
     def can_decide(self, actor: AccessContext, record_id: UUID) -> bool:
         records = self.table("attendance_records")
@@ -195,6 +265,80 @@ class ClassbookRepository(DomainRepository):
             ).first()
             is not None
         )
+
+    def can_view_reason(self, actor: AccessContext, record_id: UUID) -> bool:
+        records = self.table("attendance_records")
+        return (
+            self.db.execute(
+                select(records.c.id).where(
+                    records.c.id == record_id, self.reason_scope(actor)
+                )
+            ).first()
+            is not None
+        )
+
+    def can_view_request_reason(self, actor: AccessContext, request_id: UUID) -> bool:
+        from datetime import timedelta
+
+        from bod_core.domain.services import instant
+        from bod_core.operations.configuration import school_zone
+        from bod_school.repository import active_on
+
+        if "classbook.manage" in actor.permissions:
+            return True
+        if (
+            actor.context_type != "teacher"
+            or "attendance.excuse" not in actor.permissions
+        ):
+            return False
+        request = self.one("absence_excuse_requests", id=request_id)
+        items = self.rows("absence_excuse_items", request_id=request_id)
+        if any(
+            not self.can_view_reason(actor, row["attendance_record_id"])
+            for row in items
+        ):
+            return False
+        if request["announced_from"] is None:
+            return bool(items)
+        if request["announced_to"] is None:
+            return False
+        zone = school_zone(self)
+        first = instant(request["announced_from"]).astimezone(zone).date()
+        last = (
+            (instant(request["announced_to"]) - timedelta(microseconds=1))
+            .astimezone(zone)
+            .date()
+        )
+        if last < first or (last - first).days > 366:
+            return False
+        classes = {row["id"]: row for row in self.rows("classes")}
+        years = {row["id"]: row for row in self.rows("school_years")}
+        now = utcnow()
+        delegated = {
+            row["class_id"]
+            for row in self.rows(
+                "classbook_teacher_delegations", delegate_id=actor.user.id
+            )
+            if row["revoked_at"] is None
+            and row["can_view_reason"]
+            and instant(row["starts_at"]) <= now < instant(row["ends_at"])
+        }
+        enrollments = self.rows("class_enrollments", student_id=request["student_id"])
+        for offset in range((last - first).days + 1):
+            day = first + timedelta(days=offset)
+            if not any(
+                active_on(row, day)
+                and (
+                    classes[row["class_id"]]["class_teacher_id"] == actor.user.id
+                    or row["class_id"] in delegated
+                )
+                and years[classes[row["class_id"]]["school_year_id"]]["starts_on"]
+                <= day
+                < years[classes[row["class_id"]]["school_year_id"]]["ends_on"]
+                for row in enrollments
+            ):
+                return False
+        return True
 
     def attendance_review(
         self,
@@ -225,23 +369,12 @@ class ClassbookRepository(DomainRepository):
             .limit(1)
             .correlate(records)
         )
-        request_id = (
-            select(requests.c.id)
-            .join(items, items.c.request_id == requests.c.id)
-            .where(
-                items.c.attendance_record_id == records.c.id,
-                requests.c.status == "open",
-                items.c.decision == "pending",
-            )
-            .order_by(requests.c.created_at.desc(), requests.c.id.desc())
-            .limit(1)
-            .correlate(records)
-        )
         query = (
             select(
                 records,
                 entries.c.starts_at,
                 entries.c.ends_at,
+                entries.c.timezone,
                 entries.c.group_id,
                 subjects.c.name.label("subject_name"),
                 groups.c.name.label("group_name"),
@@ -250,7 +383,9 @@ class ClassbookRepository(DomainRepository):
                 users.c.last_name,
                 users.c.username,
                 latest.scalar_subquery().label("latest_decision"),
-                request_id.scalar_subquery().label("request_id"),
+                self.reason_scope(actor).label("_can_view_reason"),
+                self.decision_scope(actor).label("_can_decide"),
+                *self.pending_excuse_fields(records),
             )
             .select_from(records)
             .join(entries, entries.c.id == records.c.classbook_entry_id)
@@ -260,7 +395,7 @@ class ClassbookRepository(DomainRepository):
             .where(
                 records.c.status != "present",
                 entries.c.status == "signed",
-                self.decision_scope(actor),
+                or_(self.decision_scope(actor), self.reason_scope(actor)),
             )
         )
         query = self.filter_dates(query, entries, date_from, date_to)
@@ -292,7 +427,13 @@ class ClassbookRepository(DomainRepository):
             is not None
         )
 
-    def notice_scope(self, actor: AccessContext) -> ColumnElement[bool]:
+    def notice_scope(
+        self, actor: AccessContext, *, permission: str = "reason"
+    ) -> ColumnElement[bool]:
+        from datetime import timedelta
+
+        from bod_core.operations.configuration import configuration
+
         requests = self.table("absence_excuse_requests")
         if "classbook.manage" in actor.permissions:
             return requests.c.id.is_not(None)
@@ -306,6 +447,14 @@ class ClassbookRepository(DomainRepository):
             for name in ("class_enrollments", "classes", "school_years")
         )
         day = self.local_day(requests.c.announced_from)
+        end_instant = requests.c.announced_to - timedelta(microseconds=1)
+        last_day: Any
+        if self.db.get_bind().dialect.name == "postgresql":
+            last_day = cast(
+                func.timezone(configuration(self)["timezone"], end_instant), Date
+            )
+        else:
+            last_day = func.school_date(end_instant)
         return exists(
             select(1)
             .select_from(
@@ -315,12 +464,15 @@ class ClassbookRepository(DomainRepository):
             )
             .where(
                 requests.c.announced_from.is_not(None),
+                requests.c.announced_to.is_not(None),
                 enrollments.c.student_id == requests.c.student_id,
-                classes.c.class_teacher_id == actor.user.id,
+                self.class_delegation_scope(actor, classes, permission=permission),
                 enrollments.c.valid_from <= day,
-                or_(enrollments.c.valid_to.is_(None), day < enrollments.c.valid_to),
+                or_(
+                    enrollments.c.valid_to.is_(None), last_day < enrollments.c.valid_to
+                ),
                 years.c.starts_on <= day,
-                day < years.c.ends_on,
+                last_day < years.c.ends_on,
             )
             .correlate(requests)
         )
@@ -331,6 +483,18 @@ class ClassbookRepository(DomainRepository):
             self.db.execute(
                 select(requests.c.id).where(
                     requests.c.id == request_id, self.notice_scope(actor)
+                )
+            ).first()
+            is not None
+        )
+
+    def can_decide_notice(self, actor: AccessContext, request_id: UUID) -> bool:
+        requests = self.table("absence_excuse_requests")
+        return (
+            self.db.execute(
+                select(requests.c.id).where(
+                    requests.c.id == request_id,
+                    self.notice_scope(actor, permission="decide"),
                 )
             ).first()
             is not None
@@ -366,7 +530,10 @@ class ClassbookRepository(DomainRepository):
                         records, records.c.id == items.c.attendance_record_id
                     ).join(entries, entries.c.id == records.c.classbook_entry_id)
                 )
-                .where(items.c.decision == "pending", self.decision_scope(actor))
+                .where(
+                    items.c.decision == "pending",
+                    or_(self.decision_scope(actor), self.reason_scope(actor)),
+                )
                 .group_by(items.c.request_id)
                 .subquery()
             )
@@ -383,7 +550,11 @@ class ClassbookRepository(DomainRepository):
                 )
                 .where(
                     requests.c.status == "open",
-                    or_(summary.c.request_id.is_not(None), self.notice_scope(actor)),
+                    or_(
+                        summary.c.request_id.is_not(None),
+                        self.notice_scope(actor),
+                        self.notice_scope(actor, permission="decide"),
+                    ),
                 )
             )
         else:

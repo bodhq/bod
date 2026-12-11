@@ -1,12 +1,13 @@
 import type { RoomConnectionsRead, RoomsRead } from "@bod/api-client/types.gen";
 
-import { planConnectionEdits } from "@modules/rooms/connections";
+import "@modules/rooms/i18n";
+import { planConnectionEdits } from "@modules/rooms/transfers/connections";
 import {
   assignTransferCost,
   projectTransfers,
   transferCoverage,
   transferLevel,
-} from "@modules/rooms/transfer-draft";
+} from "@modules/rooms/transfers/transfer-draft";
 import { describe, expect, it } from "vitest";
 
 const edge = (from: string, to: string, cost: string, modelId = "school"): RoomConnectionsRead => ({

@@ -37,9 +37,12 @@ export function RowActions({
       {actions.length > 0 && (
         <Popover
           className="ui-row-action-popover"
-          label={`${t("common.actions")}: ${label}`}
+          label={t("copy.labelValue", { label: t("common.actions"), value: label })}
           trigger={(props) => (
-            <NavigationButton {...props} aria-label={`${t("common.actions")}: ${label}`}>
+            <NavigationButton
+              {...props}
+              aria-label={t("copy.labelValue", { label: t("common.actions"), value: label })}
+            >
               <Ellipsis aria-hidden="true" />
             </NavigationButton>
           )}

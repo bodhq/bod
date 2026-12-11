@@ -78,6 +78,42 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "modules/*/web/**/*.{ts,tsx}",
+        "apps/web/src/application/**/*.{ts,tsx}",
+        "packages/core-web/src/**/*.{ts,tsx}"
+      ],
+      "plugins": ["./scripts/lint/localized-ui.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noJsxLiterals": {
+              "level": "error",
+              "options": {
+                "allowedStrings": [
+                  "–",
+                  "—",
+                  ": ",
+                  ", ",
+                  ".",
+                  " / ",
+                  " ↔ ",
+                  "↔ ",
+                  "−",
+                  "+",
+                  " %",
+                  "#",
+                  "1",
+                  "2",
+                  "3"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "javascript": {

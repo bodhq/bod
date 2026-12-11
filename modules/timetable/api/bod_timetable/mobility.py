@@ -97,22 +97,37 @@ def transfer_issues(
     *,
     include_warnings: bool,
 ) -> Iterator[TimetableIssue]:
+    from bod_core.operations.configuration import school_zone
+
+    zone = school_zone(repo)
     times = {
         (r["from_room_id"], r["to_room_id"]): r["seconds"]
         for r in repo.rows("room_transfer_times")
     }
+    if not times and not include_warnings:
+        return
     entries = {e["id"]: e for e in repo.rows("timetable_entries")}
-    people: dict[tuple[str, UUID, date], list[dict[str, Any]]] = defaultdict(list)
-    for row in lessons:
-        day = row["starts_at"].date()
-        people[("teacher", row["teacher_id"], day)].append(row)
+    people: dict[tuple[str, UUID, date], list[int]] = defaultdict(list)
+    ordering = [
+        (instant(row["starts_at"]), str(row["timetable_entry_id"])) for row in lessons
+    ]
+    for index, row in enumerate(lessons):
+        day = instant(row["starts_at"]).astimezone(zone).date()
+        people[("teacher", row["teacher_id"], day)].append(index)
         for student_id in row["students"]:
-            people[("student", student_id, day)].append(row)
-    pairs: dict[tuple[Any, ...], dict[str, Any]] = {}
-    for (kind, person_id, _day), rows in people.items():
-        ordered = sorted(
-            rows, key=lambda r: (instant(r["starts_at"]), str(r["timetable_entry_id"]))
+            people[("student", student_id, day)].append(index)
+    # shodny denni sled hodin pocitame jednou, dotcene osoby ve vystupu zachovame
+    routes: dict[tuple[int, ...], dict[str, set[UUID]]] = {}
+    for (kind, person_id, _day), indices in people.items():
+        route = routes.setdefault(
+            tuple(indices), {"teacher_ids": set(), "student_ids": set()}
         )
+        route[kind + "_ids"].add(person_id)
+    pairs: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for route_indices, participants in routes.items():
+        ordered = [
+            lessons[index] for index in sorted(route_indices, key=ordering.__getitem__)
+        ]
         previous = ordered[0]
         for row in ordered[1:]:
             if instant(previous["ends_at"]) > instant(row["starts_at"]):
@@ -150,12 +165,22 @@ def transfer_issues(
                             "available": available,
                         },
                     )
-                    pair[kind + "_ids"].add(person_id)
+                    pair["teacher_ids"].update(participants["teacher_ids"])
+                    pair["student_ids"].update(participants["student_ids"])
             previous = row
     for pair in pairs.values():
         before, after = pair["before"], pair["after"]
         ids = sorted(
             {before["timetable_entry_id"], after["timetable_entry_id"]}, key=str
+        )
+        regular_ids = [identity for identity in ids if identity in entries]
+        extra_ids = sorted(
+            {
+                row["extra_lesson_id"]
+                for row in (before, after)
+                if row.get("extra_lesson_id") is not None
+            },
+            key=str,
         )
         yield TimetableIssue(
             code="transfer_time_unknown"
@@ -165,12 +190,19 @@ def transfer_issues(
             message="Pro přesun mezi místnostmi není uložena ověřená doba."
             if pair["seconds"] is None
             else "Mezi hodinami není dost času na přesun.",
-            entry_ids=ids,
+            entry_ids=regular_ids,
+            extra_lesson_ids=extra_ids,
             teaching_assignment_ids=sorted(
-                {entries[i]["teaching_assignment_id"] for i in ids}, key=str
+                {entries[i]["teaching_assignment_id"] for i in regular_ids}, key=str
             ),
-            cycle_week_id=entries[after["timetable_entry_id"]]["cycle_week_id"],
-            first_date=after["starts_at"].date(),
+            cycle_week_id=(
+                entries[after["timetable_entry_id"]]["cycle_week_id"]
+                if after["timetable_entry_id"] in entries
+                else entries[regular_ids[0]]["cycle_week_id"]
+                if regular_ids
+                else None
+            ),
+            first_date=instant(after["starts_at"]).astimezone(zone).date(),
             teacher_id=next(iter(pair["teacher_ids"]), None),
             student_ids=sorted(pair["student_ids"], key=str),
             shared_student_count=len(pair["student_ids"]),

@@ -1,0 +1,434 @@
+import type { Row } from "@bod/core";
+import type { PreferenceDefault } from "./api";
+import type { PreferenceCode } from "./options";
+
+import {
+  Button,
+  Checkbox,
+  ChoiceGroup,
+  DetailList,
+  Dialog,
+  DisclosureSummary,
+  ErrorState,
+  FormActions,
+  Input,
+  Select,
+  useConfirm,
+  useTranslation,
+  useUnsavedChanges,
+} from "@bod/core";
+import { useId, useState } from "react";
+
+import { DailyEndEditor } from "./components/DailyEndEditor";
+import { usePriorityEditor } from "./usePriorityEditor";
+
+export function PriorityEditor({
+  code,
+  current,
+  definition,
+  version,
+  teachers,
+  rooms,
+  targets,
+  classes,
+  onClose,
+}: {
+  code: PreferenceCode;
+  current?: Row;
+  definition: PreferenceDefault;
+  version: Row;
+  teachers: Record<string, string>;
+  rooms: Record<string, string>;
+  targets: Record<"teaching_assignment_id" | "subject_id" | "group_id", Record<string, string>>;
+  classes: Record<string, string>;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation("timetable");
+  const model = usePriorityEditor({ code, current, definition, version, onSaved: onClose });
+  const { parameters, change, save, dirty } = model;
+  const confirm = useConfirm();
+  const formId = useId();
+  const [target, setTarget] = useState<"teaching_assignment_id" | "subject_id" | "group_id">(() =>
+    current?.parameters &&
+    typeof current.parameters === "object" &&
+    "teaching_assignment_id" in current.parameters &&
+    current.parameters.teaching_assignment_id
+      ? "teaching_assignment_id"
+      : current?.parameters &&
+          typeof current.parameters === "object" &&
+          "group_id" in current.parameters &&
+          current.parameters.group_id
+        ? "group_id"
+        : "subject_id",
+  );
+  useUnsavedChanges(dirty && !save.isSuccess);
+  const close = () => {
+    if (save.isPending) return;
+    if (!dirty) return onClose();
+    confirm({
+      title: t("priority.discardTitle"),
+      description: t("priority.discardDescription"),
+      confirmLabel: t("view.discard"),
+      destructive: true,
+      onConfirm: onClose,
+    });
+  };
+  const number = (
+    key:
+      | "max_gaps"
+      | "student_weight"
+      | "min_day_distance"
+      | "max_periods_per_day"
+      | "max_distance"
+      | "duration_minutes",
+    min: number,
+    max: number,
+  ) => (
+    <Input
+      key={key}
+      type="number"
+      required
+      min={min}
+      max={max}
+      step={1}
+      label={t(`priority.field.${key}`)}
+      value={String(parameters[key] ?? "")}
+      onChange={(event) => change(key, event.target.value === "" ? "" : Number(event.target.value))}
+      disabled={save.isPending || version.status !== "draft"}
+    />
+  );
+  const time = (
+    key: "earliest_start" | "latest_end" | "window_start" | "window_end",
+    required = false,
+  ) => (
+    <Input
+      key={key}
+      type="time"
+      step={60}
+      required={required}
+      label={t(`priority.field.${key}`)}
+      value={String(parameters[key] ?? "").slice(0, 5)}
+      onChange={(event) => change(key, event.target.value || null)}
+      disabled={save.isPending || version.status !== "draft"}
+    />
+  );
+  const reference = (
+    key:
+      | "teacher_id"
+      | "office_room_id"
+      | "room_id"
+      | "teaching_assignment_id"
+      | "subject_id"
+      | "group_id",
+    options: Record<string, string>,
+  ) => (
+    <Select
+      key={key}
+      searchable
+      label={t(`priority.field.${key}`)}
+      value={String(parameters[key] ?? "")}
+      onValueChange={(value) => change(key, value)}
+      required
+      disabled={save.isPending || version.status !== "draft"}
+    >
+      <option value="">{t("priority.choose")}</option>
+      {parameters[key] && !options[String(parameters[key])] ? (
+        <option value={String(parameters[key])}>{t("priority.unavailable")}</option>
+      ) : null}
+      {Object.entries(options)
+        .sort((a, b) => a[1].localeCompare(b[1], i18n.resolvedLanguage))
+        .map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+    </Select>
+  );
+  const days = parameters.preferred_days as number[] | undefined;
+  const lunchMinutes = (value: unknown) => {
+    const [hour = Number.NaN, minute = Number.NaN] = String(value ?? "")
+      .split(":")
+      .map(Number);
+    return hour * 60 + minute;
+  };
+  const invalidWindow =
+    (code === "lunch_break" &&
+      !(
+        lunchMinutes(parameters.window_end) - lunchMinutes(parameters.window_start) >=
+        Number(parameters.duration_minutes)
+      )) ||
+    (["teacher_time", "teaching_time"].includes(code) &&
+      !!parameters.earliest_start &&
+      !!parameters.latest_end &&
+      String(parameters.earliest_start) >= String(parameters.latest_end));
+  const lunchDuration = Number(parameters.duration_minutes);
+  const lunchStart = lunchMinutes(parameters.window_start);
+  const lunchEnd = lunchStart + lunchDuration;
+  const showLunchExample =
+    code === "lunch_break" &&
+    !invalidWindow &&
+    Number.isInteger(lunchDuration) &&
+    lunchDuration > 0;
+  const lunchTime = (minutes: number) =>
+    new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(2000, 0, 1, 0, minutes)));
+  const missing =
+    (code === "teacher_time" && (!parameters.teacher_id || !days?.length)) ||
+    (code === "prefer_near_office" && (!parameters.teacher_id || !parameters.office_room_id)) ||
+    (["teaching_time", "prefer_room"].includes(code) && !parameters[target]) ||
+    (code === "teaching_time" && !days?.length) ||
+    (code === "prefer_room" && !parameters.room_id);
+  return (
+    <Dialog
+      open
+      title={t(`priority.${code}`)}
+      description={t(`priority.hint.${code}`)}
+      onClose={close}
+      busy={save.isPending}
+    >
+      <form
+        id={formId}
+        className="ui-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (
+            !invalidWindow &&
+            !missing &&
+            (dirty || !current) &&
+            version.status === "draft" &&
+            !save.isPending
+          )
+            save.mutate();
+        }}
+      >
+        {version.status === "draft" && (
+          <Button variant="secondary" disabled={save.isPending} onClick={model.resetDefaults}>
+            {t("priority.restoreDefaults")}
+          </Button>
+        )}
+        {code === "lunch_break" ? (
+          <Checkbox
+            label={t("priority.lunchEnabled")}
+            checked={Number(model.weight) > 0}
+            onChange={(event) => model.setWeight(event.target.checked ? "1" : "0")}
+            disabled={save.isPending || version.status !== "draft"}
+          />
+        ) : (
+          <Input
+            type="number"
+            label={t("priority.weight")}
+            required
+            min={0}
+            step={1}
+            max={1000000}
+            value={model.weight}
+            onChange={(event) => model.setWeight(event.target.value)}
+            disabled={save.isPending || version.status !== "draft"}
+            description={t("priority.weightHint")}
+          />
+        )}
+        {code === "lunch_break" && (
+          <>
+            <ChoiceGroup
+              label={t("priority.lunchAudience")}
+              value={String(parameters.scope ?? "class")}
+              onChange={(value) => {
+                change("scope", value);
+                change("group_id", null);
+                change("teacher_id", null);
+              }}
+              disabled={save.isPending || version.status !== "draft"}
+              options={[
+                { value: "class", label: t("priority.scope.student") },
+                { value: "teacher", label: t("priority.scope.teacher") },
+              ]}
+            />
+            <Select
+              searchable
+              label={t("priority.lunchScope")}
+              value={String(
+                (parameters.scope === "teacher" ? parameters.teacher_id : parameters.group_id) ??
+                  "",
+              )}
+              onValueChange={(value) =>
+                change(parameters.scope === "teacher" ? "teacher_id" : "group_id", value || null)
+              }
+              disabled={save.isPending || version.status !== "draft"}
+            >
+              <option value="">
+                {t(parameters.scope === "teacher" ? "priority.allTeachers" : "priority.allClasses")}
+              </option>
+              {Object.entries(parameters.scope === "teacher" ? teachers : classes).map(
+                ([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ),
+              )}
+            </Select>
+            <div className="ui-form-grid">
+              {time("window_start", true)}
+              {time("window_end", true)}
+              {number("duration_minutes", 1, 180)}
+            </div>
+            <p>{t("priority.lunchTimingHint")}</p>
+            {showLunchExample && (
+              <>
+                <DetailList
+                  items={[
+                    {
+                      key: "earliestLunch",
+                      label: t("priority.lunchEarliest"),
+                      value: t("priority.lunchInterval", {
+                        start: lunchTime(lunchStart),
+                        end: lunchTime(lunchEnd),
+                      }),
+                    },
+                  ]}
+                />
+                <p>{t("priority.lunchExampleHint")}</p>
+              </>
+            )}
+          </>
+        )}
+        {code !== "lunch_break" && "scope" in parameters && (
+          <ChoiceGroup
+            label={t("priority.field.scope")}
+            value={String(parameters.scope)}
+            onChange={(value) => change("scope", value)}
+            disabled={save.isPending || version.status !== "draft"}
+            options={(["both", "teacher", "student"] as const).map((value) => ({
+              value,
+              label: t(`priority.scope.${value}`),
+            }))}
+          />
+        )}
+        {code === "minimize_gaps" && (
+          <>
+            {number("max_gaps", 0, 30)}
+            {"student_weight" in definition.parameters && parameters.scope !== "teacher" && (
+              <details>
+                <DisclosureSummary>{t("priority.studentGapImportance")}</DisclosureSummary>
+                <div className="ui-stack">
+                  <p>{t("priority.studentGapHint")}</p>
+                  {number("student_weight", 1, 1000)}
+                </div>
+              </details>
+            )}
+          </>
+        )}
+        {code === "avoid_late_ends" && (
+          <>
+            {time("latest_end", true)}
+            {"penalty_mode" in definition.parameters && (
+              <ChoiceGroup
+                label={t("priority.lateScoring")}
+                value={String(parameters.penalty_mode ?? "days")}
+                options={(["days", "quarter_hours"] as const).map((value) => ({
+                  value,
+                  label: t(`priority.lateScoring.${value}`),
+                }))}
+                onChange={(value) => change("penalty_mode", value)}
+                disabled={save.isPending || version.status !== "draft"}
+              />
+            )}
+            {"latest_end_by_day" in definition.parameters && (
+              <DailyEndEditor
+                parameters={parameters}
+                onChange={(key, value) => change(key, value)}
+                priorities={"day_weights" in definition.parameters}
+                disabled={save.isPending || version.status !== "draft"}
+              />
+            )}
+          </>
+        )}
+        {code === "spread_subjects" && (
+          <div className="ui-form-grid">
+            {number("min_day_distance", 1, 6)}
+            {number("max_periods_per_day", 1, 16)}
+          </div>
+        )}
+        {["teaching_time", "prefer_room"].includes(code) && (
+          <>
+            <ChoiceGroup
+              label={t("commands.target")}
+              value={target}
+              disabled={save.isPending || version.status !== "draft"}
+              onChange={(value) => {
+                setTarget(value as typeof target);
+                for (const key of ["teaching_assignment_id", "subject_id", "group_id"])
+                  change(key, null);
+              }}
+              options={[
+                { value: "teaching_assignment_id", label: t("commands.assignment") },
+                { value: "subject_id", label: t("commands.subject") },
+                { value: "group_id", label: t("commands.group") },
+              ]}
+            />
+            {reference(target, targets[target])}
+          </>
+        )}
+        {code === "prefer_room" && reference("room_id", rooms)}
+        {["teacher_time", "prefer_near_office"].includes(code) && reference("teacher_id", teachers)}
+        {["teacher_time", "teaching_time"].includes(code) && (
+          <>
+            <div className="ui-form-grid">
+              {time("earliest_start")}
+              {time("latest_end")}
+            </div>
+            <fieldset className="ui-stack">
+              <legend>{t("priority.days")}</legend>
+              {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                <Checkbox
+                  key={day}
+                  label={new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+                    weekday: "long",
+                    timeZone: "UTC",
+                  }).format(new Date(Date.UTC(2026, 0, 4 + day)))}
+                  checked={days?.includes(day) ?? false}
+                  disabled={save.isPending || version.status !== "draft"}
+                  onChange={(event) =>
+                    change(
+                      "preferred_days",
+                      event.target.checked
+                        ? [...(days ?? []), day].sort((a, b) => a - b)
+                        : days?.filter((value) => value !== day),
+                    )
+                  }
+                />
+              ))}
+            </fieldset>
+          </>
+        )}
+        {code === "prefer_near_office" && (
+          <>
+            {reference("office_room_id", rooms)}
+            {number("max_distance", 0, 100000)}
+          </>
+        )}
+        {invalidWindow && (
+          <ErrorState
+            message={t(
+              code === "lunch_break" ? "priority.lunchInvalidWindow" : "priority.invalidWindow",
+            )}
+          />
+        )}
+        {save.isError && <ErrorState error={save.error} />}
+        <FormActions
+          form={formId}
+          onCancel={close}
+          pending={save.isPending}
+          dirty={dirty}
+          disabled={
+            (!dirty && !!current) || !!missing || invalidWindow || version.status !== "draft"
+          }
+          submitLabel={t(code === "lunch_break" ? "priority.saveRule" : "priority.save")}
+        />
+      </form>
+    </Dialog>
+  );
+}

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { federation } from "@module-federation/vite";
 import tailwind from "@tailwindcss/postcss";
@@ -9,7 +9,7 @@ import react from "@vitejs/plugin-react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import sbom from "rollup-plugin-sbom";
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath } from "vite";
 
 import { ShellPlaceholder } from "../../packages/core-web/src/shell/ShellFrame";
 import { prepareAppearance } from "./src/bootstrap";
@@ -21,6 +21,7 @@ export default defineConfig((): import("vite").UserConfig => {
   if (id && !/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("Invalid module identifier");
   const root = id ? resolve(workspace, "modules", id, "web") : import.meta.dirname;
   const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+  const source = id ? dirname(resolve(root, pkg.exports["."])) : resolve(root, "src");
   const moduleNames = readdirSync(resolve(workspace, "modules"), { withFileTypes: true })
     .filter((item) => item.isDirectory())
     .map((item) => item.name);
@@ -49,7 +50,7 @@ export default defineConfig((): import("vite").UserConfig => {
   )) {
     shared[`@bod/${name}`] = {
       singleton: true,
-      import: name === id ? resolve(root, "public.ts") : false,
+      import: name === id ? resolve(source, "public.ts") : false,
       requiredVersion: false,
       ...(name === id ? { version: pkg.version } : {}),
     };
@@ -70,6 +71,30 @@ export default defineConfig((): import("vite").UserConfig => {
     publicDir: id ? false : "public",
     plugins: [
       react(),
+      !id && {
+        name: "refresh-workspace-core",
+        apply: "serve",
+        configureServer(server) {
+          const coreSource = `${normalizePath(resolve(workspace, "packages/core-web/src"))}/`;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          // federovane jadro je predkompilovane; zmena zdroje vyzaduje i novou cache
+          const refreshCore = (file: string) => {
+            if (!normalizePath(file).startsWith(coreSource) || !/\.tsx?$/.test(file)) return;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              void server.restart(true).catch((error: Error) => {
+                server.config.logger.error(error.message);
+              });
+            }, 250);
+          };
+          server.watcher.add(coreSource);
+          server.watcher.on("change", refreshCore);
+          server.httpServer?.once("close", () => {
+            clearTimeout(timer);
+            server.watcher.off("change", refreshCore);
+          });
+        },
+      },
       !id && {
         name: "app-shell-prerender",
         transformIndexHtml(html) {
@@ -121,9 +146,9 @@ export default defineConfig((): import("vite").UserConfig => {
         dts: false,
         exposes: id
           ? {
-              "./plugin": resolve(root, "entry.tsx"),
-              "./definition": resolve(root, "module.ts"),
-              "./public": resolve(root, "public.ts"),
+              "./plugin": resolve(source, "entry.tsx"),
+              "./definition": resolve(source, "module.ts"),
+              "./public": resolve(source, "public.ts"),
             }
           : {},
         shared,
@@ -135,13 +160,13 @@ export default defineConfig((): import("vite").UserConfig => {
       target: "es2022",
       outDir: resolve(root, "dist"),
       emptyOutDir: true,
-      ...(id ? { rollupOptions: { input: resolve(root, "entry.tsx") } } : {}),
+      ...(id ? { rollupOptions: { input: resolve(source, "entry.tsx") } } : {}),
     },
     server: {
       proxy: {
-        "/api": "http://127.0.0.1:8000",
-        "/health": "http://127.0.0.1:8000",
-        "/modules": "http://127.0.0.1:8080",
+        "/api": process.env.BOD_API_URL || "http://127.0.0.1:8000",
+        "/health": process.env.BOD_API_URL || "http://127.0.0.1:8000",
+        "/modules": process.env.BOD_MODULE_ASSETS_URL || "http://127.0.0.1:8080",
       },
     },
   };

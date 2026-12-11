@@ -215,3 +215,27 @@ class RoomTransferTimes(SQLModel, table=True):
             DateTime(timezone=True), nullable=False, server_default=text("now()")
         ),
     )
+
+
+class RoomEquipmentType(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "room_equipment_types"
+    code: str = Field(primary_key=True, max_length=100)
+    name: str = Field(max_length=200)
+    is_active: bool = True
+
+
+class RoomFixedEquipment(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "room_fixed_equipment"
+    __table_args__ = (
+        ForeignKeyConstraint(["room_id"], ["rooms.id"]),
+        ForeignKeyConstraint(["equipment_code"], ["room_equipment_types.code"]),
+        CheckConstraint("quantity > 0", name="room_fixed_equipment_quantity"),
+    )
+    room_id: UUID = Field(primary_key=True)
+    equipment_code: str = Field(primary_key=True, max_length=100)
+    quantity: int
+    updated_by: UUID = Field(foreign_key="users.id")
+    updated_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )

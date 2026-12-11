@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { apiClient } from "../../api/client";
 import { apiData, apiVoid } from "../../api/result";
+import { getMe } from "../../auth/api";
 import { useSwitchRole } from "../../auth/hooks/useSwitchRole";
 import { hasSameAuthContext, useAuthStore, useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
@@ -95,10 +96,11 @@ export function useProfileSettings() {
     mutationFn: async () => {
       const result = await deleteMyAvatarApiV1UsersMeAvatarDelete({ client: apiClient });
       apiVoid(result);
+      return getMe();
     },
-    onSuccess: (_data, _variables, version) => {
+    onSuccess: (data, _variables, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
-      syncUser({ avatar_url: null });
+      syncUser(data);
       toast.success(t("profile.photoRemoved"));
     },
     onError: (error: Error) => toast.error(error.message),

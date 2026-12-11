@@ -17,6 +17,7 @@ import { Section } from "../../ui/layout/Page";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import "../account.css";
 import { AvatarCropDialog } from "../components/AvatarCropDialog";
+import { ContactVerification } from "../components/ContactVerification";
 import { useLanguageSettings } from "../hooks/useLanguageSettings";
 import { useProfileSettings } from "../hooks/useProfileSettings";
 import { AccountPage } from "../layout/AccountPage";
@@ -85,7 +86,7 @@ export default function ProfileView() {
                   setPhotoFile(file);
                 }}
               />
-              {user?.avatar_url && (
+              {user?.avatar_kind === "uploaded" && (
                 <Button
                   variant="secondary"
                   size="icon"
@@ -182,6 +183,7 @@ export default function ProfileView() {
             />
           </Section>
         )}
+        <ContactVerification />
       </section>
       {photoFile && (
         <AvatarCropDialog

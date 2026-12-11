@@ -3,11 +3,11 @@ import type { ContentState, Row } from "@bod/core";
 
 import {
   AsyncList,
-  Badge,
   BadgeGroup,
   ButtonLink,
+  ContentColumns,
   DataRow,
-  DateBadge,
+  DateText,
   Panel,
   PanelHeader,
   queryContent,
@@ -17,6 +17,7 @@ import {
   timeLabel,
   usePermissions,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 
 import { useOverviewApis } from "../api";
@@ -44,15 +45,15 @@ function SchoolTaskPanels({
 }) {
   const { t } = useTranslation("overview");
   return (
-    <div className="dashboard-columns">
+    <ContentColumns>
       {lessonsEnabled && (
         <Panel className="ui-stack">
           <PanelHeader title={t("tasks.lessons")} description={t("tasks.lessonsDescription")} />
           <BadgeGroup>
             {lessons.status === "ready" ? (
-              <Badge tone={lessons.data.length ? "warning" : "neutral"}>
+              <ValueText tone={lessons.data.length ? "warning" : "neutral"}>
                 {t("tasks.lessonCount", { count: lessons.data.length })}
-              </Badge>
+              </ValueText>
             ) : (
               <Skeleton variant="badge" />
             )}
@@ -74,12 +75,12 @@ function SchoolTaskPanels({
                   {
                     key: "date",
                     render: (entry) => (
-                      <DateBadge value={entry.starts_at} label={t("schedule.date")} />
+                      <DateText value={entry.starts_at} label={t("schedule.date")} />
                     ),
                   },
                   {
                     key: "time",
-                    render: (entry) => <Badge kind="time">{timeLabel(entry.starts_at)}</Badge>,
+                    render: (entry) => <ValueText>{timeLabel(entry.starts_at)}</ValueText>,
                   },
                 ]}
                 actions={(entry) =>
@@ -105,7 +106,7 @@ function SchoolTaskPanels({
           <PanelHeader title={t("tasks.drafts")} description={t("tasks.draftsDescription")} />
           <BadgeGroup>
             {drafts.status === "ready" ? (
-              <Badge>{t("tasks.draftCount", { count: drafts.data.length })}</Badge>
+              <ValueText>{t("tasks.draftCount", { count: drafts.data.length })}</ValueText>
             ) : (
               <Skeleton variant="badge" />
             )}
@@ -123,7 +124,9 @@ function SchoolTaskPanels({
               <DataRow
                 value={item}
                 title={rowLabel}
-                fields={[{ key: "status", render: () => <Badge>{t("tasks.draftStatus")}</Badge> }]}
+                fields={[
+                  { key: "status", render: () => <ValueText>{t("tasks.draftStatus")}</ValueText> },
+                ]}
                 actions={(version) => (
                   <ButtonLink
                     href={`/app/timetable?view=manage&step=versions&plan=${encodeURIComponent(String(version.teaching_plan_id))}&version=${encodeURIComponent(String(version.id))}`}
@@ -137,7 +140,7 @@ function SchoolTaskPanels({
           <ButtonLink href="/app/timetable?view=manage">{t("tasks.manage")}</ButtonLink>
         </Panel>
       )}
-    </div>
+    </ContentColumns>
   );
 }
 

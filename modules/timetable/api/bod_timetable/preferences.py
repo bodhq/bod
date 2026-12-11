@@ -1,17 +1,20 @@
 """Validated soft constraints and deterministic feedback for manual timetabling."""
 
 from collections import defaultdict
-from datetime import time, timedelta
-from math import hypot
+from contextlib import suppress
+from datetime import date, datetime, time, timedelta
+from math import ceil, hypot
 from typing import Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainInput
 from bod_core.domain.services import require
 from pydantic import Field, StrictInt, model_validator
 
-from .checks import TimetableIssue
+from .checks import PREFERENCE_OBSERVATION_FIELDS, TimetableGapInterval, TimetableIssue
+from .lunch import LunchParameters, evaluate_lunch, minutes
 
 
 class ScopeParameters(DomainInput):
@@ -20,15 +23,57 @@ class ScopeParameters(DomainInput):
 
 class GapParameters(ScopeParameters):
     max_gaps: StrictInt = Field(default=0, ge=0, le=30)
+    student_weight: StrictInt = Field(default=1, ge=1, le=1000)
 
 
 class LateParameters(ScopeParameters):
     latest_end: time = time(15)
+    latest_end_by_day: dict[int, time | None] = Field(default_factory=dict)
+    penalty_mode: Literal["days", "quarter_hours"] = "days"
+    day_weights: dict[int, StrictInt] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def valid_days(self) -> "LateParameters":
+        if any(day < 1 or day > 7 for day in self.latest_end_by_day):
+            raise ValueError("late_end_day_invalid")
+        if any(
+            day < 1 or day > 7 or weight < 1 or weight > 10
+            for day, weight in self.day_weights.items()
+        ):
+            raise ValueError("late_end_priority_invalid")
+        return self
+
+
+def preferred_end(parameters: dict[str, Any], weekday: int) -> time | None:
+    overrides = parameters.get("latest_end_by_day", {})
+    value = overrides.get(
+        weekday, overrides.get(str(weekday), parameters["latest_end"])
+    )
+    if value is None or isinstance(value, time):
+        return value
+    return time.fromisoformat(value)
+
+
+def late_end_priority(parameters: dict[str, Any], weekday: int) -> int:
+    weights = parameters.get("day_weights", {})
+    return int(weights.get(weekday, weights.get(str(weekday), 1)))
+
+
+def late_end_units(parameters: dict[str, Any], weekday: int, actual_end: time) -> int:
+    target = preferred_end(parameters, weekday)
+    if target is None or actual_end <= target:
+        return 0
+    units = (
+        ceil((minutes(actual_end) - minutes(target)) / 15)
+        if parameters.get("penalty_mode", "days") == "quarter_hours"
+        else 1
+    )
+    return units * late_end_priority(parameters, weekday)
 
 
 class SpreadParameters(DomainInput):
-    min_day_distance: StrictInt = Field(default=2, ge=1, le=6)
-    max_periods_per_day: StrictInt = Field(default=2, ge=1, le=16)
+    min_day_distance: StrictInt = Field(default=1, ge=1, le=6)
+    max_periods_per_day: StrictInt = Field(default=1, ge=1, le=16)
 
 
 class TeacherParameters(DomainInput):
@@ -105,6 +150,7 @@ class EmptyParameters(DomainInput):
 
 
 PARAMETERS: dict[str, type[DomainInput]] = {
+    "lunch_break": LunchParameters,
     "minimize_gaps": GapParameters,
     "avoid_late_ends": LateParameters,
     "spread_subjects": SpreadParameters,
@@ -147,6 +193,11 @@ def validate_preference(service: Any, data: dict[str, Any]) -> None:
                     target["teaching_plan_id"] == plan["id"], "Zadání má jiný plán."
                 )
             if key == "group_id":
+                if data["code"] == "lunch_break":
+                    from .planning import fail
+
+                    if target["source_class_id"] is None:
+                        fail("lunch_scope_invalid", "lunch_scope_invalid")
                 require(
                     target["school_year_id"] == plan["school_year_id"],
                     "Skupina má jiný školní rok.",
@@ -211,6 +262,9 @@ def assignment_structure_issues(
                             "navazujících hodin."
                         ),
                         recommendation="Spoj hodiny do požadované délky v jednom dni.",
+                        recommendation_code="join_consecutive_periods",
+                        required_consecutive_periods=assignment["consecutive_periods"],
+                        actual_consecutive_periods=len(run),
                         **context,
                     )
                 )
@@ -228,14 +282,56 @@ def assignment_structure_issues(
                         recommendation=(
                             f"Posuň začátek nejdříve na {preferred}. hodinu."
                         ),
+                        recommendation_code="move_to_preferred_start",
+                        preferred_start_position=preferred,
+                        actual_start_position=first["position"],
                         **context,
                     )
                 )
     return issues
 
 
+def gap_intervals(
+    rows: list[dict[str, Any]],
+    slots: list[dict[str, Any]],
+    windows: list[LunchParameters],
+    zone: ZoneInfo,
+) -> list[dict[str, Any]]:
+    intervals: list[dict[str, Any]] = []
+    previous_end: datetime | None = None
+    for row in rows:
+        start = row["starts_at"].astimezone(zone)
+        end = row["ends_at"].astimezone(zone)
+        if previous_end is not None and previous_end < start:
+            count = sum(
+                previous_end.time() <= slot["start_time"]
+                and slot["end_time"] <= start.time()
+                for slot in slots
+            )
+            if count:
+                intervals.append(
+                    {
+                        "starts_at": previous_end,
+                        "ends_at": start,
+                        "free_periods": count,
+                        "overlaps_lunch_window": any(
+                            previous_end.time() < window.window_end
+                            and window.window_start < start.time()
+                            for window in windows
+                        ),
+                    }
+                )
+        previous_end = max(previous_end or end, end)
+    return intervals
+
+
 def preference_issues(
-    repo: DomainRepository, version: dict[str, Any], lessons: list[dict[str, Any]]
+    repo: DomainRepository,
+    version: dict[str, Any],
+    lessons: list[dict[str, Any]],
+    *,
+    summarized: bool = False,
+    lunch_breaks: dict[tuple[UUID, date], list[tuple[float, float]]] | None = None,
 ) -> list[TimetableIssue]:
     from bod_core.access.repository import AccessError
     from pydantic import ValidationError
@@ -247,10 +343,38 @@ def preference_issues(
     slots = repo.rows("time_slots", time_grid_id=version["time_grid_id"])
     rooms = {r["id"]: r for r in repo.rows("rooms")}
     plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
+    zone = ZoneInfo(plan["timezone"])
+    lunch_windows = []
+    for rule in repo.rows(
+        "timetable_preferences", timetable_version_id=version["id"], code="lunch_break"
+    ):
+        if rule["weight"] > 0:
+            with suppress(ValidationError):
+                lunch_windows.append(
+                    LunchParameters.model_validate(rule["parameters"] or {})
+                )
     homes: dict[Any, set[Any]] = defaultdict(set)
     for home in repo.rows("group_home_rooms"):
         homes[home["group_id"]].add(home["room_id"])
     issues: list[TimetableIssue] = []
+    if lunch_breaks is None:
+        lunch_breaks = evaluate_lunch(repo, lessons)[1]
+    # lokalni casy a shodne denni rozvrhy pocitame jednou pro tuto kontrolu
+    local_times: dict[int, tuple[date, time, time]] = {}
+    for row in lessons:
+        start = row["starts_at"].astimezone(zone)
+        local_times[id(row)] = (
+            start.date(),
+            start.time(),
+            row["ends_at"].astimezone(zone).time(),
+        )
+    slot_times = [
+        (slot, minutes(slot["start_time"]), minutes(slot["end_time"])) for slot in slots
+    ]
+    gap_cache: dict[
+        tuple[tuple[int, ...], tuple[tuple[float, float], ...]],
+        tuple[list[dict[str, Any]], list[dict[str, Any]]],
+    ] = {}
     for preference in repo.rows(
         "timetable_preferences", timetable_version_id=version["id"]
     ):
@@ -295,37 +419,71 @@ def preference_issues(
             )
             continue
 
+        repeated: dict[tuple[Any, ...], TimetableIssue] = {}
+
         def emit(
             code: Any,
             message: str,
             rows: list[dict[str, Any]],
             units: float,
             recommendation: str,
+            recommendation_code: str,
             preference: dict[str, Any] = preference,
+            repeated: dict[tuple[Any, ...], TimetableIssue] = repeated,
             **extra: Any,
         ) -> None:
-            issues.append(
-                TimetableIssue(
-                    code=code,
-                    severity="warning",
-                    message=message,
-                    preference_id=preference["id"],
-                    penalty=units * preference["weight"],
-                    preference_weight=preference["weight"],
-                    violation_units=units,
-                    entry_ids=sorted({r["timetable_entry_id"] for r in rows}, key=str),
-                    teaching_assignment_ids=sorted(
-                        {
-                            entries[r["timetable_entry_id"]]["teaching_assignment_id"]
-                            for r in rows
-                        },
-                        key=str,
-                    ),
-                    first_date=min(r["starts_at"].date() for r in rows),
-                    recommendation=recommendation,
-                    **extra,
-                )
+            entry_ids = sorted({r["timetable_entry_id"] for r in rows}, key=str)
+            first_date = min(local_times[id(r)][0] for r in rows)
+            key = (
+                code,
+                tuple(entry_ids),
+                tuple(
+                    (name, tuple(value) if isinstance(value, list) else value)
+                    for name, value in sorted(extra.items())
+                    if name not in PREFERENCE_OBSERVATION_FIELDS
+                ),
             )
+            previous = repeated.get(key) if summarized else None
+            if previous is not None:
+                previous.occurrences += 1
+                previous.penalty += units * preference["weight"]
+                previous.violation_units += units
+                if previous.first_date is None or first_date < previous.first_date:
+                    previous.first_date = first_date
+                    for field in PREFERENCE_OBSERVATION_FIELDS:
+                        if field in extra:
+                            value = extra[field]
+                            if field == "gap_intervals":
+                                value = [
+                                    TimetableGapInterval.model_validate(item)
+                                    for item in value
+                                ]
+                            setattr(previous, field, value)
+                return
+            issue = TimetableIssue(
+                code=code,
+                severity="warning",
+                message=message,
+                preference_id=preference["id"],
+                penalty=units * preference["weight"],
+                preference_weight=preference["weight"],
+                violation_units=units,
+                entry_ids=entry_ids,
+                teaching_assignment_ids=sorted(
+                    {
+                        entries[identity]["teaching_assignment_id"]
+                        for identity in entry_ids
+                    },
+                    key=str,
+                ),
+                first_date=first_date,
+                recommendation=recommendation,
+                recommendation_code=recommendation_code,
+                **extra,
+            )
+            issues.append(issue)
+            if summarized:
+                repeated[key] = issue
 
         code = preference["code"]
         if code in {"teaching_time", "prefer_room"}:
@@ -350,17 +508,19 @@ def preference_issues(
                             [row],
                             1,
                             "Zvaž preferovanou učebnu, pokud splňuje tvrdá pravidla.",
+                            "consider_preferred_room",
                             room_id=row["room_id"],
+                            preferred_room_id=params["room_id"],
                         )
                 elif (
-                    row["starts_at"].isoweekday() not in params["preferred_days"]
+                    local_times[id(row)][0].isoweekday() not in params["preferred_days"]
                     or (
                         params["earliest_start"]
-                        and row["starts_at"].time() < params["earliest_start"]
+                        and local_times[id(row)][1] < params["earliest_start"]
                     )
                     or (
                         params["latest_end"]
-                        and row["ends_at"].time() > params["latest_end"]
+                        and local_times[id(row)][2] > params["latest_end"]
                     )
                 ):
                     emit(
@@ -369,11 +529,12 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž preferované dny a časové okno výuky.",
+                        "consider_teaching_time_preference",
                     )
         elif code in {"minimize_gaps", "avoid_late_ends", "minimize_transfers"}:
             daily: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
             for row in lessons:
-                day = row["starts_at"].date()
+                day = local_times[id(row)][0]
                 if params["scope"] in {"teacher", "both"}:
                     daily[("teacher", row["teacher_id"], day)].append(row)
                 if params["scope"] in {"student", "both"}:
@@ -388,37 +549,76 @@ def preference_issues(
                 )
                 if code == "avoid_late_ends":
                     last = max(rows, key=lambda r: r["ends_at"])
-                    if last["ends_at"].time() > params["latest_end"]:
+                    target_end = preferred_end(params, _day.isoweekday())
+                    if target_end is not None and local_times[id(last)][2] > target_end:
                         emit(
                             "late_end",
                             "Výuka končí později než preferovaný konec.",
                             [last],
-                            1,
+                            late_end_units(
+                                params, _day.isoweekday(), local_times[id(last)][2]
+                            ),
                             "Přesuň poslední hodinu do dřívějšího volného termínu.",
+                            "move_last_lesson_earlier",
+                            preferred_latest_end=target_end,
+                            actual_latest_end=last["ends_at"].astimezone(zone).time(),
+                            preferred_end=target_end,
+                            actual_end=last["ends_at"].astimezone(zone),
+                            timezone=plan["timezone"],
                             **context,
                         )
                 elif code == "minimize_gaps":
-                    # Count unused teaching slots; ordinary breaks are not gaps.
-                    first = min(r["starts_at"].time() for r in rows)
-                    last_end = max(r["ends_at"].time() for r in rows)
-                    gaps = sum(
-                        1
-                        for s in slots
-                        if first <= s["start_time"]
-                        and s["end_time"] <= last_end
-                        and not any(
-                            r["starts_at"].time() < s["end_time"]
-                            and s["start_time"] < r["ends_at"].time()
-                            for r in rows
+                    # bezne prestavky a platny obed zaka nejsou volne vyucovaci hodiny
+                    lunch_intervals = lunch_breaks.get((identity, _day), [])
+                    profile = (tuple(id(row) for row in rows), tuple(lunch_intervals))
+                    if profile not in gap_cache:
+                        first = min(local_times[id(r)][1] for r in rows)
+                        last_end = max(local_times[id(r)][2] for r in rows)
+                        free_slots = [
+                            slot
+                            for slot, slot_start, slot_end in slot_times
+                            if first <= slot["start_time"]
+                            and slot["end_time"] <= last_end
+                            and not any(
+                                slot_start < end and start < slot_end
+                                for start, end in lunch_intervals
+                            )
+                            and not any(
+                                local_times[id(r)][1] < slot["end_time"]
+                                and slot["start_time"] < local_times[id(r)][2]
+                                for r in rows
+                            )
+                        ]
+                        gap_cache[profile] = (
+                            free_slots,
+                            gap_intervals(
+                                rows,
+                                free_slots,
+                                [] if lunch_intervals else lunch_windows,
+                                zone,
+                            ),
                         )
-                    )
+                    free_slots, intervals = gap_cache[profile]
+                    gaps = len(free_slots)
                     if gaps > params["max_gaps"]:
                         emit(
                             "gaps",
                             f"Rozvrh obsahuje {gaps} volných hodin mezi výukou.",
                             rows,
-                            gaps - params["max_gaps"],
+                            (gaps - params["max_gaps"])
+                            * (
+                                params.get("student_weight", 1)
+                                if kind == "student"
+                                else 1
+                            ),
                             "Přesuň krajní hodinu do mezery a znovu ověř kolize.",
+                            "reduce_schedule_gaps",
+                            actual_gaps=gaps,
+                            allowed_gaps=params["max_gaps"],
+                            gap_intervals=intervals,
+                            gap_count=gaps,
+                            gap_limit=params["max_gaps"],
+                            timezone=plan["timezone"],
                             **context,
                         )
                 else:
@@ -434,12 +634,13 @@ def preference_issues(
                                 [previous, following],
                                 1,
                                 "Zvaž společnou vhodnou učebnu pro navazující výuku.",
+                                "consider_shared_room",
                                 **context,
                             )
         elif code == "spread_subjects":
             weekly: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
             for row in lessons:
-                day = row["starts_at"].date()
+                day = row["starts_at"].astimezone(zone).date()
                 weekly[
                     (
                         row["group_id"],
@@ -456,10 +657,10 @@ def preference_issues(
             for rows in weekly.values():
                 by_day: dict[Any, list[dict[str, Any]]] = defaultdict(list)
                 for row in rows:
-                    by_day[row["starts_at"].date()].append(row)
+                    by_day[local_times[id(row)][0]].append(row)
                 days = sorted(by_day)
                 for day_rows in by_day.values():
-                    # A required practical block is a deliberate concentration.
+                    # pozadovany blok cviceni zamerne soustreduje vyuku
                     limit = max(
                         params["max_periods_per_day"],
                         max(
@@ -478,6 +679,9 @@ def preference_issues(
                             day_rows,
                             len(day_rows) - limit,
                             "Rozlož část výuky předmětu do jiného dne.",
+                            "spread_daily_subject_load",
+                            actual_daily_periods=len(day_rows),
+                            max_daily_periods=limit,
                         )
                 for left, right in zip(days, days[1:], strict=False):
                     distance = (right - left).days
@@ -488,20 +692,23 @@ def preference_issues(
                             by_day[left] + by_day[right],
                             params["min_day_distance"] - distance,
                             "Zvol mezi výukovými dny větší odstup.",
+                            "increase_subject_day_spacing",
+                            actual_day_distance=distance,
+                            min_day_distance=params["min_day_distance"],
                         )
         elif code == "teacher_time":
             for row in lessons:
                 if row["teacher_id"] != params["teacher_id"]:
                     continue
                 if (
-                    row["starts_at"].isoweekday() not in params["preferred_days"]
+                    local_times[id(row)][0].isoweekday() not in params["preferred_days"]
                     or (
                         params["earliest_start"]
-                        and row["starts_at"].time() < params["earliest_start"]
+                        and local_times[id(row)][1] < params["earliest_start"]
                     )
                     or (
                         params["latest_end"]
-                        and row["ends_at"].time() > params["latest_end"]
+                        and local_times[id(row)][2] > params["latest_end"]
                     )
                 ):
                     emit(
@@ -510,6 +717,7 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž termín v preferovaných dnech a časovém okně učitele.",
+                        "consider_teacher_time_preference",
                         teacher_id=row["teacher_id"],
                     )
         elif code == "prefer_home_room":
@@ -524,6 +732,7 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž kmenovou učebnu, pokud splňuje typ a kapacitu.",
+                        "consider_home_room",
                         room_id=row["room_id"],
                     )
         elif code == "prefer_near_office":
@@ -546,6 +755,7 @@ def preference_issues(
                         [row],
                         0,
                         "Doplň patro a polohu kabinetu i učebny.",
+                        "provide_room_locations",
                         teacher_id=row["teacher_id"],
                         room_id=room["id"],
                     )
@@ -569,6 +779,7 @@ def preference_issues(
                         [row],
                         1,
                         "Zvaž vhodnou učebnu na stejném patře blíže ke kabinetu.",
+                        "consider_room_near_office",
                         teacher_id=row["teacher_id"],
                         room_id=room["id"],
                     )
@@ -623,6 +834,8 @@ def consecutive_occurrence_issues(
                 issues.append(
                     TimetableIssue(
                         code="consecutive_substitution",
+                        required_consecutive_periods=length,
+                        actual_consecutive_periods=len(run),
                         message=(
                             "Konkrétní výuka nedodržuje požadovanou délku "
                             "navazujícího bloku."

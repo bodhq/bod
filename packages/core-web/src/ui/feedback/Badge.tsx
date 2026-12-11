@@ -1,21 +1,65 @@
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithoutRef } from "react";
+
+import {
+  BookOpen,
+  CalendarDays,
+  CalendarRange,
+  CheckCircle2,
+  Circle,
+  CircleAlert,
+  Clock3,
+  DoorOpen,
+  Hash,
+  Info,
+  LockKeyhole,
+  ShieldCheck,
+  Tag,
+  TriangleAlert,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
 
 import { cn } from "../../utils";
+
+const kindIcons = {
+  date: CalendarDays,
+  time: Clock3,
+  week: CalendarRange,
+  group: UsersRound,
+  room: DoorOpen,
+  person: UserRound,
+  role: ShieldCheck,
+  count: Hash,
+  subject: BookOpen,
+  code: Hash,
+  locked: LockKeyhole,
+  label: Tag,
+};
+
+const statusIcons = {
+  neutral: Circle,
+  success: CheckCircle2,
+  warning: TriangleAlert,
+  danger: CircleAlert,
+  info: Info,
+};
+
+export type BadgeKind = keyof typeof kindIcons | "status";
 
 export function Badge({
   tone = "neutral",
   variant = "soft",
   kind,
   className,
-  icon,
   children,
   ...props
 }: ComponentPropsWithoutRef<"span"> & {
   tone?: "neutral" | "success" | "warning" | "danger" | "info";
   variant?: "soft" | "plain";
-  kind?: "date" | "time" | "group" | "room" | "person";
-  icon?: ReactNode;
+  kind?: BadgeKind;
 }) {
+  const resolvedKind = kind ?? (tone === "neutral" ? "label" : "status");
+  const Icon = resolvedKind === "status" ? statusIcons[tone] : kindIcons[resolvedKind];
   return (
     <span
       {...props}
@@ -23,13 +67,11 @@ export function Badge({
       className={cn("ui-badge", className)}
       data-tone={tone}
       data-variant={variant}
-      data-kind={kind}
+      data-kind={resolvedKind}
     >
-      {icon && (
-        <span className="ui-badge-icon" aria-hidden="true">
-          {icon}
-        </span>
-      )}
+      <span className="ui-badge-icon" aria-hidden="true">
+        <Icon />
+      </span>
       <span className="ui-badge-label">{children}</span>
     </span>
   );

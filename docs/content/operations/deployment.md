@@ -327,3 +327,18 @@ gh attestation verify ./bod-linux-amd64 --repo bodhq/bod \
 
 GitHub CLI není nutný pro běžnou instalaci. Podpisy vznikají při skutečném
 release běhu v GitHub Actions; lokální sestavení je nevytváří.
+
+
+## Ověření identity a doručování e-mailů
+
+Instalátor jednou vytvoří `CREDENTIAL_ENCRYPTION_KEY` v `config.env`. Při aktualizaci
+ho zachovává a doplní ho i starší instalaci. Klíč chrání nastavení ověřovacích aplikací
+a uložené doručovací tokeny. Je součástí konfigurační zálohy: uchovávej ho společně
+s databází a při běžné aktualizaci ho neměň.
+
+Pro obnovu hesla a ověření e-mailové adresy nastav v `config.env` `SMTP_HOST`,
+`SMTP_PORT` (výchozí 587), `SMTP_SENDER` a případně `SMTP_USERNAME` a `SMTP_PASSWORD`.
+Po změně spusť `bod restart`. Server používá SMTP se STARTTLS. Bez nastaveného
+odesílatele a serveru tyto operace vracejí chybu nedostupné služby; samotné zapnutí
+ověřovací aplikace SMTP nepotřebuje. `REQUIRE_PRIVILEGED_MFA=true` zapínej až po
+nastavení druhého faktoru u správců a ověření obnovy přístupu.

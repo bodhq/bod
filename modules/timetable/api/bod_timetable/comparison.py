@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, time
 from typing import Any, Literal, cast
 from uuid import UUID
@@ -9,7 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import Date, DateTime, Time, Uuid
 from sqlalchemy.types import TypeDecorator, TypeEngine
 
-from .analysis import analyze
+from .analysis.service import analyze
 from .models import TimetableSnapshots
 from .planning import command
 from .planning_schemas import PlanningCommand
@@ -141,10 +142,21 @@ def compare_metrics(
 ) -> list[MetricDifference]:
     origins = origins or {}
 
-    def metrics_by_key(analysis: Any) -> dict[str, Any]:
+    def metrics_by_key(analysis: Any) -> dict[tuple[str, str], Any]:
         result = {}
+        parameter_cache: dict[int, str] = {}
         for metric in analysis.metrics:
-            params = dict(metric.parameters)
+            ordinary = not (
+                metric.parameters.get("entry_ids")
+                or metric.parameters.get("preference_id")
+                or metric.code
+                in {
+                    "cycle_workload_coverage",
+                    "transfer_time_insufficient",
+                    "transfer_time_unknown",
+                }
+            )
+            params = metric.parameters if ordinary else dict(metric.parameters)
             if params.get("entry_ids"):
                 params["entry_ids"] = sorted(
                     str(
@@ -174,30 +186,49 @@ def compare_metrics(
                     )
                     for source in metric.sources
                 ]
-            identity_params = dict(params)
+            identity_params = params
             if metric.code in {"transfer_time_insufficient", "transfer_time_unknown"}:
+                identity_params = dict(params)
                 for name in ("required_seconds", "available_seconds", "occurrences"):
                     identity_params.pop(name, None)
-            result[
-                content_hash({"code": metric.code, "parameters": identity_params})
-            ] = (
-                metric,
-                params,
-            )
+            encoded = parameter_cache.get(id(metric.parameters)) if ordinary else None
+            if encoded is None:
+                encoded = json.dumps(
+                    identity_params, sort_keys=True, separators=(",", ":"), default=str
+                )
+                if ordinary:
+                    parameter_cache[id(metric.parameters)] = encoded
+            result[(metric.code, encoded)] = (metric, params)
         return result
 
     before_metrics, after_metrics = metrics_by_key(aa), metrics_by_key(bb)
     metric_differences = []
-    for key in sorted(before_metrics.keys() | after_metrics.keys()):
+
+    def values(metric: Any) -> tuple[Any, ...]:
+        return (
+            metric.value,
+            metric.penalty,
+            metric.denominator,
+            metric.status,
+            metric.weight,
+        )
+
+    changed = {
+        key
+        for key in before_metrics.keys() | after_metrics.keys()
+        if key not in before_metrics
+        or key not in after_metrics
+        or values(before_metrics[key][0]) != values(after_metrics[key][0])
+    }
+    # verejne poradi zustava stejne; hashujeme jen skutecne zmenene ukazatele
+    for key in sorted(
+        changed,
+        key=lambda key: content_hash(
+            {"code": key[0], "parameters": json.loads(key[1])}
+        ),
+    ):
         old, params = before_metrics.get(key, (None, None))
         new, new_params = after_metrics.get(key, (None, None))
-        if (
-            old is not None
-            and new is not None
-            and (old.value, old.penalty, old.denominator, old.status, old.weight)
-            == (new.value, new.penalty, new.denominator, new.status, new.weight)
-        ):
-            continue
         metric = new or old
         metric_differences.append(
             MetricDifference(

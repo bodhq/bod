@@ -28,11 +28,18 @@ BEGIN
             data := to_jsonb(NEW);
             IF previous->>'status' <> 'published'
                OR data->>'status' <> 'archived'
-               OR (data - 'valid_to' - 'status') <> (previous - 'valid_to' - 'status')
-               OR data->>'valid_to' IS NULL
-               OR (data->>'valid_to')::date <= (previous->>'valid_from')::date
-               OR (previous->>'valid_to' IS NOT NULL AND
-                   (data->>'valid_to')::date > (previous->>'valid_to')::date) THEN
+               OR NOT (
+                   (data->>'is_fully_replaced' = 'true'
+                    AND previous->>'is_fully_replaced' = 'false'
+                    AND (data - 'status' - 'is_fully_replaced') =
+                        (previous - 'status' - 'is_fully_replaced'))
+                   OR
+                   ((data - 'valid_to' - 'status') = (previous - 'valid_to' - 'status')
+                    AND data->>'valid_to' IS NOT NULL
+                    AND (data->>'valid_to')::date > (previous->>'valid_from')::date
+                    AND (previous->>'valid_to' IS NULL OR
+                         (data->>'valid_to')::date <= (previous->>'valid_to')::date))
+               ) THEN
                 RAISE EXCEPTION 'Invalid change to published history' USING ERRCODE='23514';
             END IF;
         END IF;

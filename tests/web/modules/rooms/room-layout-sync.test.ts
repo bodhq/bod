@@ -13,8 +13,12 @@ vi.mock("@core/records/api", () => ({
   workspaceKey: ["module-records"],
 }));
 
-import { getBuildingLayouts, saveSchoolLayout } from "@modules/rooms/api";
-import { emptySchoolPlan } from "@modules/rooms/school-plan";
+import { emptySchoolPlan } from "@modules/rooms/floor-plans/school-plan";
+
+import {
+  getBuildingLayouts,
+  saveSchoolLayout,
+} from "../../../../modules/rooms/web/src/floor-plans/api";
 
 const room: RoomsRead = {
   id: "room-1",

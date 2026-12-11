@@ -1,7 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 
-import { useTranslation } from "../../i18n/runtime";
-import { useConfirm } from "../../ui/overlays/ConfirmProvider";
+import { useDiscardChanges } from "../../hooks/useDiscardChanges";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { RecordForm } from "./RecordForm";
 
@@ -22,24 +21,9 @@ export function RecordDialog({
   busy = false,
   ...props
 }: Props) {
-  const { t } = useTranslation();
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(false);
-  const confirm = useConfirm();
-  const close = () => {
-    if (pending || busy) return;
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    confirm({
-      title: t("records.discardTitle"),
-      description: t("records.discardDescription"),
-      confirmLabel: t("records.discardAction"),
-      destructive: true,
-      onConfirm: onClose,
-    });
-  };
+  const close = useDiscardChanges(dirty, pending || busy, onClose);
   return (
     <Dialog
       open

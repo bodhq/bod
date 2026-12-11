@@ -4,6 +4,7 @@ import type { Row } from "../types";
 import { List } from "lucide-react";
 import { useState } from "react";
 
+import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
@@ -39,6 +40,7 @@ export function RelatedRecords({
   createLabel?: string;
   renderSection?: (section: RelatedSection, parent: Row, readOnly: boolean) => ReactNode;
 }) {
+  useModuleTranslation("core");
   const { getResource } = useRecordCatalog();
   const resource = getResource(resourceId);
   const can = usePermissions();
@@ -88,11 +90,12 @@ export function RelatedRecords({
           actions={
             <>
               <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>
-                ← Zpět na {resource.title.toLocaleLowerCase("cs")}
+                {moduleI18n.t("core:copy.backTo")}
+                {resource.title.toLocaleLowerCase("cs")}
               </Button>
               {!locked && resource.parsePatch && (
                 <Button variant="secondary" onClick={() => setEditing(true)}>
-                  Upravit údaje
+                  {moduleI18n.t("core:copy.editDetails")}
                 </Button>
               )}
             </>
@@ -100,13 +103,13 @@ export function RelatedRecords({
         />
         {locked && (
           <p className="text-sm text-(--color-muted-foreground)">
-            Tato verze je uzamčená. Údaje jsou pouze ke čtení.
+            {moduleI18n.t("core:copy.thisVersionIsLockedItsDataIs")}
           </p>
         )}
       </Panel>
       {available.length > 1 && (
         <ViewSwitcher
-          label={`Obsah: ${resource.title}`}
+          label={moduleI18n.t("core:copy.contentsOf", { title: resource.title })}
           value={section.id}
           onChange={setTab}
           items={available.map((item) => ({
@@ -138,7 +141,7 @@ export function RelatedRecords({
       )}
       {editing && (
         <RecordDialog
-          title={`Upravit: ${resource.title}`}
+          title={moduleI18n.t("core:copy.editResource", { title: resource.title })}
           editing
           initial={selected}
           fields={resource.fields.filter(

@@ -1,0 +1,85 @@
+import type { RoomTransferCoverage } from "../transfer-draft";
+
+import { Button, useTranslation } from "@bod/core";
+
+import { transferLevels } from "../transfer-draft";
+
+export function TransferLegend() {
+  const { t } = useTranslation("rooms");
+  return (
+    <ul className="transfer-key" aria-label={t("review.legend")}>
+      {transferLevels.map((level) => (
+        <li key={level.id} data-level={level.id}>
+          <i aria-hidden="true" />
+          {t(`level.${level.id}`)}
+          {level.range && `, ${level.range}`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TransferCoverage({
+  coverage,
+  onSelect,
+}: {
+  coverage: RoomTransferCoverage;
+  onSelect?: (id: string) => void;
+}) {
+  const { t } = useTranslation("rooms");
+  return (
+    <fieldset className="transfer-coverage" aria-label={t("review.coverage")}>
+      {coverage.map(({ room, counts }) => {
+        const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+        const description = transferLevels
+          .map((level) => `${t(`level.${level.id}`)}: ${counts[level.id]}`)
+          .join(", ");
+        const content = (
+          <>
+            <span className="transfer-coverage-label">
+              <strong>{room.code}</strong>
+              <span>
+                {counts.missing
+                  ? t("review.remaining", { count: counts.missing })
+                  : t("review.filled")}
+              </span>
+            </span>
+            <span className="transfer-coverage-track" aria-hidden="true">
+              {transferLevels.map(
+                (level) =>
+                  counts[level.id] > 0 && (
+                    <span
+                      key={level.id}
+                      data-level={level.id}
+                      style={{ width: `${(counts[level.id] / Math.max(1, total)) * 100}%` }}
+                    />
+                  ),
+              )}
+            </span>
+          </>
+        );
+        return onSelect ? (
+          <Button
+            key={room.id}
+            variant="secondary"
+            className="transfer-coverage-room"
+            contentClassName="transfer-coverage-content"
+            aria-label={t("review.roomCoverage", { code: room.code, description })}
+            onClick={() => onSelect(room.id)}
+          >
+            {content}
+          </Button>
+        ) : (
+          <div
+            key={room.id}
+            className="transfer-coverage-room"
+            role="img"
+            aria-label={t("review.roomCoverage", { code: room.code, description })}
+          >
+            {content}
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}

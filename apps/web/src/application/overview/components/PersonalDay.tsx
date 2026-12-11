@@ -1,4 +1,12 @@
-import { EmptyState, ErrorState, LoadingState, Panel } from "@bod/core";
+import {
+  ContentColumns,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  i18n as moduleI18n,
+  Panel,
+  useTranslation as useModuleTranslation,
+} from "@bod/core";
 
 import { useOverviewApis } from "../api";
 import { usePersonalDay } from "../hooks/usePersonalDay";
@@ -6,6 +14,7 @@ import { PersonalAttendance } from "./PersonalAttendance";
 import { PersonalSchedule } from "./PersonalSchedule";
 
 export function PersonalDay() {
+  useModuleTranslation("application");
   const {
     school: { ChildPicker },
   } = useOverviewApis();
@@ -15,16 +24,17 @@ export function PersonalDay() {
     return (
       <Panel>
         <EmptyState
-          title="Přehled dítěte není dostupný"
-          description="Požádejte správce školy o přístup k přehledu dítěte."
+          title={moduleI18n.t("application:copy.theChildSOverviewIsUnavailable")}
+          description={moduleI18n.t("application:copy.askASchoolAdministratorForAccessTo")}
         />
       </Panel>
     );
-  if (parent && children.isPending) return <LoadingState>Načítám děti…</LoadingState>;
+  if (parent && children.isPending)
+    return <LoadingState>{moduleI18n.t("application:copy.loadingChildren")}</LoadingState>;
   if (parent && children.isError)
     return (
       <ErrorState
-        title="Děti se nepodařilo načíst"
+        title={moduleI18n.t("application:copy.couldNotLoadChildren")}
         error={children.error}
         onRetry={() => children.refetch()}
       />
@@ -33,8 +43,8 @@ export function PersonalDay() {
     return (
       <Panel>
         <EmptyState
-          title="K účtu není připojené žádné dítě"
-          description="Propojení může nastavit správce školy."
+          title={moduleI18n.t("application:copy.noChildIsLinkedToThisAccount")}
+          description={moduleI18n.t("application:copy.aSchoolAdministratorCanSetUpThe")}
         />
       </Panel>
     );
@@ -45,15 +55,17 @@ export function PersonalDay() {
           <ChildPicker value={student} query={children} onChange={setSelected} />
         </Panel>
       )}
-      <div className="dashboard-columns">
+      <ContentColumns>
         <PersonalSchedule model={model} />
         <PersonalAttendance model={model} />
-      </div>
+      </ContentColumns>
       {!can("timetable.read") && !can("classbook.read") && (
         <Panel>
           <EmptyState
-            title="Pro váš účet zatím není dostupný školní přehled"
-            description="Přístup k rozvrhu a docházce přiděluje správce školy."
+            title={moduleI18n.t("application:copy.aSchoolOverviewIsNotAvailableFor")}
+            description={moduleI18n.t(
+              "application:copy.aSchoolAdministratorGrantsAccessToTimetables",
+            )}
           />
         </Panel>
       )}

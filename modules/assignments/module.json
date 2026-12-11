@@ -3,18 +3,52 @@
   "id": "assignments",
   "title": "Úkoly",
   "requires": ["school"],
-  "routers": ["router"],
-  "tables": ["school_assignments", "assignment_submissions", "submission_revisions"],
+  "routers": [
+    "router",
+    "lesson_links",
+    "work_groups",
+    "activities.router",
+    "activities.live",
+    "activities.grading",
+    "activities.context_links"
+  ],
+  "tables": [
+    "school_assignments",
+    "assignment_submissions",
+    "submission_revisions",
+    "assignment_versions",
+    "assignment_attempts",
+    "assignment_drafts",
+    "assignment_lesson_links",
+    "assignment_channel_links",
+    "assignment_work_groups",
+    "activity_versions",
+    "activity_context_links",
+    "activity_attempts",
+    "activity_live_sessions",
+    "activity_live_participants",
+    "activity_live_answers",
+    "activity_grade_proposals"
+  ],
   "permissions": {
     "assignments.read": "Číst vlastní úkoly",
     "assignments.write": "Zadávat úkoly vlastní výuce",
     "assignments.submit": "Odevzdávat vlastní úkoly",
-    "assignments.manage": "Spravovat úkoly školy"
+    "assignments.manage": "Spravovat úkoly školy",
+    "activities.read": "Číst vlastní aktivity",
+    "activities.respond": "Odpovídat na vlastní aktivity",
+    "activities.write": "Zadávat aktivity vlastní výuce",
+    "activities.manage": "Spravovat aktivity školy"
   },
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize"
+      "media.authorize": "router.media_authorize",
+      "timetable.change_impacts": "lesson_links.timetable_change_impacts",
+      "grading.validate_assignment_attempt": "router.validate_grade_attempt",
+      "work.items": "work.work_items",
+      "notification.types": "notifications.event_types",
+      "notification.authorize": "notifications.authorize"
     }
   },
   "web": {

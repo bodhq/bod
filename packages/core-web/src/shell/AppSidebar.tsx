@@ -8,10 +8,11 @@ import { LogoutButton } from "../auth/components/LogoutButton";
 import { useRoleLabel } from "../auth/roles";
 import { useAuthUser } from "../auth/store";
 import { useTranslation } from "../i18n/runtime";
-import { Link } from "../routing/index";
+import { NotificationBell } from "../notifications/views/NotificationBell";
+import { Link } from "../routing";
 import { Logo } from "../ui/brand/Logo";
 import { Avatar } from "../ui/feedback/Avatar";
-import { Badge } from "../ui/feedback/Badge";
+import { ValueText } from "../ui/layout/ValueText";
 import { NavigationButton } from "../ui/navigation/NavigationButton";
 import { NavList } from "../ui/navigation/NavList";
 import { Popover } from "../ui/overlays/Popover";
@@ -53,7 +54,7 @@ export function AppSidebar({
       <Avatar src={user?.avatar_url} name={displayName} className="sidebar-avatar" />
       <span className="sidebar-identity" aria-hidden={collapsed || undefined}>
         <strong className="sidebar-name">{displayName}</strong>
-        <Badge variant="plain">{activeRole}</Badge>
+        <ValueText>{activeRole}</ValueText>
       </span>
       {mobile ? (
         <ChevronRight size={16} aria-hidden="true" />
@@ -81,26 +82,29 @@ export function AppSidebar({
         >
           <Logo className="sidebar-mark" />
         </Link>
-        {mobile ? (
-          <NavigationButton onClick={onNavigate} aria-label={t("nav.close")}>
-            <X size={17} />
-          </NavigationButton>
-        ) : (
-          <NavigationButton
-            onClick={() => (compact ? onExpand?.() : setSidebarCollapsed(!collapsed))}
-            aria-label={t(
-              compact ? "nav.open" : collapsed ? "nav.expandSidebar" : "nav.collapseSidebar",
-            )}
-            title={t(
-              compact ? "nav.open" : collapsed ? "nav.expandSidebar" : "nav.collapseSidebar",
-            )}
-            aria-expanded={compact ? undefined : !collapsed}
-            aria-controls={compact ? undefined : sidebarId}
-            aria-haspopup={compact ? "dialog" : undefined}
-          >
-            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-          </NavigationButton>
-        )}
+        <div className="sidebar-brand-actions">
+          {mobile ? (
+            <NavigationButton onClick={onNavigate} aria-label={t("nav.close")}>
+              <X size={17} />
+            </NavigationButton>
+          ) : (
+            <NavigationButton
+              onClick={() => (compact ? onExpand?.() : setSidebarCollapsed(!collapsed))}
+              aria-label={t(
+                compact ? "nav.open" : collapsed ? "nav.expandSidebar" : "nav.collapseSidebar",
+              )}
+              title={t(
+                compact ? "nav.open" : collapsed ? "nav.expandSidebar" : "nav.collapseSidebar",
+              )}
+              aria-expanded={compact ? undefined : !collapsed}
+              aria-controls={compact ? undefined : sidebarId}
+              aria-haspopup={compact ? "dialog" : undefined}
+            >
+              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </NavigationButton>
+          )}
+          {!mobile && !accountPending && <NotificationBell />}
+        </div>
       </div>
       {navigationPending ? (
         <SidebarNavigationPlaceholder />

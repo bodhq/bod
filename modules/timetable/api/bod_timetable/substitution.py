@@ -1,32 +1,54 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from bod_core.access.services import AccessContext
 from bod_core.domain.schemas import DomainRead
 from bod_core.domain.services import authorize, require
+from bod_core.media.router import permitted
+from bod_core.modules import hook_results, run_hooks
 from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field
 
-from .checks import (
-    TimetableIssue,
-    block_occurrence_issues,
-    lesson_issues,
-    summarize_issues,
+from .analysis.substitution import (
+    SubstitutionIssueChanges,
+    SubstitutionScope,
+    compare_substitution_findings,
+    substitution_findings,
 )
+from .checks import TimetableIssue, summarize_issues
 from .models import LessonChanges, TimetableChangeRequests
 from .planning import command, fail
 from .planning_schemas import PlanningCommand
-from .preferences import consecutive_occurrence_issues
 from .repository import PlanningSnapshot, resolved_lessons
 from .resources import RESOURCES
 from .schemas import LessonChangesCreate, LessonChangesRead
 from .services import TimetableService
 
+UNVERIFIED_RULES = {
+    "teacher_qualification_unknown": "unrecorded_teacher_qualifications",
+    "transfer_time_unknown": "unrecorded_transfer_routes",
+}
+
 
 class BatchLessonChanges(PlanningCommand):
     changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
+
+
+class AgendaImpact(DomainRead):
+    occurrence_id: UUID
+    source_type: str | None = None
+    source_id: UUID | None = None
+    disposition: Literal[
+        "requires_correction",
+        "update_draft",
+        "link_preserved",
+        "review",
+        "conflict",
+        "restricted",
+    ]
+    blocking: bool
 
 
 class SubstitutionPreview(DomainRead):
@@ -36,8 +58,11 @@ class SubstitutionPreview(DomainRead):
     before: list[dict[str, Any]]
     after: list[dict[str, Any]]
     issues: list[TimetableIssue]
+    checked_dates: list[date] = Field(default_factory=list)
+    issue_changes: SubstitutionIssueChanges | None = None
     affected_teacher_ids: list[UUID]
     affected_student_ids: list[UUID]
+    agenda_impacts: list[AgendaImpact] = Field(default_factory=list)
     unsupported_rules: list[str] = Field(
         default_factory=lambda: [
             "unrecorded_teacher_qualifications",
@@ -56,6 +81,7 @@ def substitution_state(
     current: TimetableService,
     snapshot: PlanningSnapshot,
     changes: list[LessonChangesCreate],
+    actor: AccessContext | None = None,
 ) -> tuple[PlanningSnapshot, SubstitutionPreview]:
     require(
         len({c.lesson_occurrence_id for c in changes}) == len(changes),
@@ -76,7 +102,7 @@ def substitution_state(
     for change in changes:
         old = existing.get(change.lesson_occurrence_id)
         data = change.model_dump()
-        validator.validate_change(data, old)
+        validator.validate_change(data, old, check_dependencies=False)
         pending.append(
             (
                 old
@@ -101,37 +127,71 @@ def substitution_state(
     }
     all_after = resolved_lessons(proposed, include_cancelled=True)
     after = [r for r in all_after if r["lesson_occurrence_id"] in selected_ids]
-    entry_ids = {r["timetable_entry_id"] for r in before}
-    issues = summarize_issues(
-        [
-            i
-            for i in [
-                *lesson_issues(
-                    proposed,
-                    [r for r in all_after if r["change_type"] != "cancelled"],
-                    include_warnings=True,
-                ),
-                *block_occurrence_issues(proposed, all_after),
-                *consecutive_occurrence_issues(
-                    proposed, [r for r in all_after if r["change_type"] != "cancelled"]
-                ),
-            ]
-            if entry_ids.intersection(i.entry_ids)
-        ]
+    scope = SubstitutionScope.from_lessons([*before, *after])
+    findings = substitution_findings(proposed, all_after, scope)
+    issue_changes = compare_substitution_findings(
+        substitution_findings(snapshot, all_before, scope), findings
+    )
+    # stare chyby jinych hodin nesmi branit postupnemu reseni nepritomnosti
+    issue_changes.existing = [
+        issue
+        for issue in issue_changes.existing
+        if scope.entry_ids.intersection(issue.entry_ids)
+    ]
+    issues = summarize_issues([*issue_changes.introduced, *issue_changes.existing])
+    impacts: list[AgendaImpact] = []
+    hidden: set[tuple[UUID, bool]] = set()
+    for batch in hook_results(
+        "timetable.change_impacts", snapshot, before, after, actor
+    ):
+        for item in batch:
+            if actor is not None and permitted(
+                current, actor, item["source_type"], item["source_id"], False
+            ):
+                impacts.append(AgendaImpact.model_validate(item))
+            else:
+                key = (item["occurrence_id"], item["blocking"])
+                if key not in hidden:
+                    hidden.add(key)
+                    impacts.append(
+                        AgendaImpact(
+                            occurrence_id=key[0],
+                            disposition="restricted",
+                            blocking=key[1],
+                        )
+                    )
+    impacts.sort(
+        key=lambda item: (
+            str(item.occurrence_id),
+            item.source_type or "",
+            str(item.source_id or ""),
+            item.disposition,
+        )
     )
     return proposed, SubstitutionPreview(
         revision=snapshot.revision(),
         expires_at=utcnow() + timedelta(minutes=15),
-        can_apply=not any(i.severity == "error" for i in issues),
+        can_apply=not any(i.severity == "error" for i in issues)
+        and not any(item.blocking for item in impacts),
         before=jsonable_encoder(before),
         after=jsonable_encoder(after),
         issues=issues,
+        checked_dates=sorted(scope.dates),
+        issue_changes=issue_changes,
+        unsupported_rules=sorted(
+            {
+                UNVERIFIED_RULES[issue.code]
+                for issue in issues
+                if issue.code in UNVERIFIED_RULES
+            }
+        ),
         affected_teacher_ids=sorted(
             {r["teacher_id"] for r in [*before, *after]}, key=str
         ),
         affected_student_ids=sorted(
             set().union(*(r["students"] for r in [*before, *after])), key=str
         ),
+        agenda_impacts=impacts,
     )
 
 
@@ -141,15 +201,46 @@ def persist_changes(
     snapshot: PlanningSnapshot,
     payload: BatchLessonChanges,
 ) -> BatchLessonChangesResult:
-    _proposed, preview = substitution_state(current, snapshot, payload.changes)
+    proposed, preview = substitution_state(current, snapshot, payload.changes, fresh)
     if not preview.can_apply:
         fail(
             "substitution_invalid",
             "Změna výuky porušuje pravidla.",
             issues=[i.model_dump(mode="json") for i in preview.issues],
+            agenda_impacts=[
+                item.model_dump(mode="json") for item in preview.agenda_impacts
+            ],
         )
     resource = next(r for r in RESOURCES if r.name == "lesson_changes")
     changes_service = TimetableService(current.repo.db, resource)
+    mutable_classbook = {
+        item.occurrence_id
+        for item in preview.agenda_impacts
+        if item.source_type == "classbook_entries"
+        and item.disposition == "update_draft"
+    }
+    setattr(changes_service.repo, "_batch_classbook_updates", mutable_classbook)  # noqa: B010
+    try:
+        for change in payload.changes:
+            old_rows = current.repo.rows(
+                "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
+            )
+            changes_service.validate_change(
+                change.model_dump(), old_rows[0] if old_rows else None
+            )
+    finally:
+        delattr(changes_service.repo, "_batch_classbook_updates")
+    selected_ids = {change.lesson_occurrence_id for change in payload.changes}
+    before_lessons = [
+        row
+        for row in resolved_lessons(snapshot, include_cancelled=True)
+        if row["lesson_occurrence_id"] in selected_ids
+    ]
+    after_lessons = [
+        row
+        for row in resolved_lessons(proposed, include_cancelled=True)
+        if row["lesson_occurrence_id"] in selected_ids
+    ]
     result = []
     written = []
     for change in payload.changes:
@@ -177,6 +268,9 @@ def persist_changes(
         )
         written.append((entity.model_dump(), old[0] if old else None))
         result.append(LessonChangesRead.model_validate(entity))
+    run_hooks(
+        "timetable.apply_changes", current.repo, fresh, before_lessons, after_lessons
+    )
     for written_data, previous in written:
         changes_service.after_write(written_data, previous, fresh)
     return BatchLessonChangesResult(

@@ -3,8 +3,14 @@
   "id": "calendar",
   "title": "Školní kalendář",
   "requires": ["school"],
-  "routers": ["router"],
-  "tables": ["school_events"],
+  "routers": ["router", "registration", "occurrences", "series"],
+  "tables": [
+    "school_events",
+    "event_registration_settings",
+    "event_registrations",
+    "school_event_series",
+    "school_event_occurrences"
+  ],
   "permissions": {
     "calendar.read": "Číst školní kalendář",
     "calendar.write": "Pořádat školní události",
@@ -13,7 +19,10 @@
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize"
+      "media.authorize": "router.media_authorize",
+      "timetable.change_impacts": "router.timetable_change_impacts",
+      "notification.types": "notifications.event_types",
+      "notification.authorize": "notifications.authorize"
     }
   },
   "web": {

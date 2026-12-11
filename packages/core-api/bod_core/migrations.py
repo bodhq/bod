@@ -34,6 +34,12 @@ def record_modules(connection: Connection) -> None:
         )
 
 
+def sync_access_catalog(connection: Connection) -> None:
+    with Session(bind=connection) as session:
+        AccessService(AccessRepository(session)).seed_catalog()
+        session.commit()
+
+
 def migrate(
     engine: Engine, *, legacy_upgrade: Callable[[Connection], None] | None = None
 ) -> None:
@@ -61,6 +67,8 @@ def migrate(
         new = desired - previous
         if not new:
             upgrade_modules(connection)
+            # nova opravneni mohou pribyt i pri aktualizaci existujici agendy
+            sync_access_catalog(connection)
             return
         SQLModel.metadata.create_all(connection)
         if "core" in new:
@@ -95,9 +103,7 @@ def migrate(
                 path = f"{namespace(module)}.schema"
                 if find_spec(path) is not None:
                     import_module(path).initialize(connection)
-        with Session(bind=connection) as session:
-            AccessService(AccessRepository(session)).seed_catalog()
-            session.commit()
+        sync_access_catalog(connection)
         record_modules(connection)
         upgrade_modules(connection)
 
@@ -240,6 +246,12 @@ def uniform_monogram_avatars(connection: Connection) -> None:
     monogram_avatars(connection, 5)
 
 
+def notification_push_devices(connection: Connection) -> None:
+    SQLModel.metadata.tables["notification_push_devices"].create(
+        connection, checkfirst=True
+    )
+
+
 CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     add_user_locale,
     operational_contracts,
@@ -249,6 +261,7 @@ CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     stored_generated_avatars,
     monogram_avatars,
     uniform_monogram_avatars,
+    notification_push_devices,
 )
 
 

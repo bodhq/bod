@@ -9,6 +9,7 @@ from .checks import (
     lesson_issues,
     summarize_issues,
 )
+from .lunch import evaluate_lunch
 from .preferences import (
     assignment_structure_issues,
     consecutive_occurrence_issues,
@@ -24,6 +25,7 @@ def version_issues(
     version: dict[str, Any],
     *,
     include_preferences: bool = True,
+    include_warnings: bool = True,
 ) -> list[TimetableIssue]:
     repo = current.repo
     version_id = version["id"]
@@ -68,6 +70,8 @@ def version_issues(
                             f"Úvazek vyžaduje {expected} hodin, "
                             f"rozvrženo je {scheduled}."
                         ),
+                        expected_periods=expected,
+                        scheduled_periods=scheduled,
                         teaching_assignment_ids=[assignment["id"]],
                         cycle_week_id=week["id"],
                         entry_ids=[
@@ -150,13 +154,25 @@ def version_issues(
         else []
     )
     lessons = [r for r in all_lessons if r["change_type"] != "cancelled"]
-    issues.extend(lesson_issues(repo, lessons, include_warnings=True))
+    lunch_findings, lunch_breaks = evaluate_lunch(repo, lessons)
+    issues.extend(
+        lesson_issues(
+            repo,
+            lessons,
+            include_warnings=include_warnings,
+            lunch_findings=lunch_findings,
+        )
+    )
     issues.extend(block_occurrence_issues(repo, all_lessons))
     if valid_entries:
         issues.extend(consecutive_occurrence_issues(repo, lessons))
     issues.extend(assignment_structure_issues(repo, version))
     if valid_entries and include_preferences:
-        issues.extend(preference_issues(repo, version, lessons))
+        issues.extend(
+            preference_issues(
+                repo, version, lessons, summarized=True, lunch_breaks=lunch_breaks
+            )
+        )
     from bod_school.repository import division_completeness
 
     plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
@@ -227,6 +243,8 @@ def version_issues(
                     TimetableIssue(
                         code="room_type",
                         message="Nesprávný typ místnosti.",
+                        required_room_type_code=required_type,
+                        actual_room_type_code=room["room_type_code"],
                         **context,
                     )
                 )

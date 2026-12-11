@@ -1,23 +1,30 @@
+import type { AuditEventRead } from "@bod/api-client/types.gen";
 import type { useAccessManagement } from "../hooks/useAccessManagement";
+
+import { useState } from "react";
 
 import { queryContent } from "../../api/query-content";
 import { useRoleLabel } from "../../auth/roles";
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { DateBadge } from "../../time/DateBadge";
+import { Button } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { Badge } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
-import { DisclosureSummary } from "../../ui/layout/DisclosureSummary";
+import { DetailHeader } from "../../ui/layout/Detail";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
+import { Link } from "../../ui/navigation/Link";
 import { Pagination } from "../../ui/navigation/Pagination";
+import { Dialog } from "../../ui/overlays/Dialog";
 import { useAuditPresentation } from "../hooks/useAuditPresentation";
 import { AuditChanges } from "./AuditChanges";
 
 export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManagement> }) {
   const { t } = useTranslation();
+  const [selected, setSelected] = useState<AuditEventRead | null>(null);
   const operations: Record<string, string> = {
     created: t("access.created"),
     create: t("access.created"),
@@ -39,15 +46,19 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
   const { auditQuery, auditOffset, setAuditOffset, auditActors, auditScope } = model;
   const { present, format } = useAuditPresentation(auditActors.data, model.permissionsQuery.data);
   const user = useAuthUser();
+  const actorLabel = (event: AuditEventRead) =>
+    event.actor_user_id === user?.id && user
+      ? user.display_name || user.username
+      : event.actor_user_id
+        ? (auditActors.data?.[event.actor_user_id] ?? t("access.user"))
+        : t("access.system");
   return (
     <Panel className="ui-stack">
-      <PanelHeader title={t("access.audit")} />
+      <PanelHeader title={t("access.audit")} description={t("access.auditDescription")} />
       {(auditScope.entity || auditScope.record) && (
         <p>
           {t("access.auditScope")}{" "}
-          <a tabIndex={0} href="/app/settings/access?section=audit" className="underline">
-            {t("access.fullHistory")}
-          </a>
+          <Link href="/app/settings/access?section=audit">{t("access.fullHistory")}</Link>
         </p>
       )}
       <AsyncList
@@ -62,18 +73,13 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
           const event = value.status === "ready" ? value.data : null;
           const presentation = event ? present(event) : null;
           const resource = presentation?.resource;
-          const actor =
-            event?.actor_user_id === user?.id && user
-              ? user.display_name || user.username
-              : event?.actor_user_id
-                ? (auditActors.data?.[event.actor_user_id] ?? t("access.user"))
-                : t("access.system");
           return (
             <RecordRow
               title={
                 event ? (
                   <>
-                    {operations[event.operation.toLowerCase()] ?? t("access.change")},{" "}
+                    {operations[event.operation.toLowerCase()] ?? t("access.change")}
+                    {", "}
                     {resource?.title ?? entities[event.entity_type] ?? t("access.record")}
                   </>
                 ) : (
@@ -83,8 +89,10 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
               metadata={
                 event ? (
                   <>
-                    <Badge kind="person">{actor}</Badge>
-                    {event.actor_role_code && <Badge>{roleLabel(event.actor_role_code)}</Badge>}
+                    <Badge kind="person">{actorLabel(event)}</Badge>
+                    {event.actor_role_code && (
+                      <Badge kind="role">{roleLabel(event.actor_role_code)}</Badge>
+                    )}
                     <DateBadge value={event.created_at} />
                   </>
                 ) : (
@@ -95,16 +103,14 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
                   </>
                 )
               }
-            >
-              <details className="mt-1">
-                <DisclosureSummary tabIndex={0} className="min-h-11 cursor-pointer py-3">
-                  {t("access.showChange")}
-                </DisclosureSummary>
-                {event && presentation && (
-                  <AuditChanges event={event} presentation={presentation} format={format} />
-                )}
-              </details>
-            </RecordRow>
+              actions={
+                event && (
+                  <Button variant="secondary" size="sm" onClick={() => setSelected(event)}>
+                    {t("access.showChange")}
+                  </Button>
+                )
+              }
+            />
           );
         }}
       </AsyncList>
@@ -115,6 +121,31 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
         pending={auditQuery.isFetching}
         onChange={setAuditOffset}
       />
+      {selected && (
+        <Dialog
+          open
+          title={t("access.changeDetail")}
+          onClose={() => setSelected(null)}
+          showCancel
+          size="wide"
+        >
+          <div className="ui-stack">
+            <DetailHeader
+              title={operations[selected.operation.toLowerCase()] ?? t("access.change")}
+              metadata={
+                <>
+                  <Badge kind="person">{actorLabel(selected)}</Badge>
+                  {selected.actor_role_code && (
+                    <Badge kind="role">{roleLabel(selected.actor_role_code)}</Badge>
+                  )}
+                  <DateBadge value={selected.created_at} />
+                </>
+              }
+            />
+            <AuditChanges event={selected} presentation={present(selected)} format={format} />
+          </div>
+        </Dialog>
+      )}
     </Panel>
   );
 }

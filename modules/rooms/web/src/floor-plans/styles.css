@@ -1,0 +1,343 @@
+@layer components {
+  .school-plan-editor {
+    flex: 1;
+    min-height: 0;
+    gap: var(--bod-space-3);
+  }
+  .school-room-chip {
+    max-width: 100%;
+    cursor: grab;
+  }
+  .school-room-chip-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: left;
+    gap: 2px;
+  }
+  .school-room-chip-label strong {
+    font-weight: var(--bod-type-semibold);
+  }
+  .school-room-chip-label small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+    font-weight: 400;
+  }
+  .school-room-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .school-room-chip[data-muted="true"] {
+    opacity: 0.35;
+  }
+  .school-canvas-shell {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+  .school-canvas-controls {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 2;
+    padding: 4px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-100);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+    gap: 4px;
+    font-size: var(--bod-type-small);
+    color: var(--color-text-secondary);
+  }
+  .school-canvas-controls > span:first-child {
+    display: none;
+  }
+  .school-canvas-controls .ui-button {
+    min-height: var(--control-height);
+    padding: 5px 8px;
+  }
+  .school-canvas-shell > p {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    right: 12px;
+    margin: 0;
+    padding: 5px 8px;
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    background: var(--color-surface-100);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .school-canvas-viewport {
+    overflow: hidden;
+    position: relative;
+    cursor: grab;
+    touch-action: none;
+    height: 100%;
+    min-height: 0;
+    background-color: var(--color-surface-200);
+    overscroll-behavior: contain;
+  }
+  .school-canvas-viewport:focus-visible {
+    outline: 2px solid var(--color-brand-accessible);
+    outline-offset: 2px;
+  }
+  .school-canvas-viewport[data-panning="true"] {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .school-canvas-world {
+    position: relative;
+    transform-origin: top left;
+  }
+  .school-canvas-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .school-canvas-lines path {
+    fill: none;
+    stroke: var(--theme-border-strong);
+    stroke-width: 2;
+  }
+  .school-canvas-link.ui-button {
+    position: absolute;
+    z-index: 1;
+    transform: translate(-50%, -50%);
+    border: 0;
+    background: var(--color-surface-100);
+  }
+  .school-building {
+    position: absolute;
+    width: 280px;
+    padding: 14px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-100);
+  }
+  .school-building > header {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding-bottom: 8px;
+  }
+  .school-building > :where(header) > svg {
+    color: var(--color-brand-accessible);
+    flex-shrink: 0;
+  }
+  .school-building h4 {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.95rem;
+    font-weight: var(--bod-type-strong);
+  }
+  .school-building-handle {
+    touch-action: none;
+    cursor: move;
+  }
+  .school-floors {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .school-floor {
+    padding: 10px;
+    min-height: 110px;
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-200);
+  }
+  .school-floor:has(.school-room-chip) {
+    border-style: solid;
+    border-color: transparent;
+  }
+  .school-cost-value {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding-inline: 5px;
+    border-radius: 6px;
+    color: var(--color-brand-accessible);
+    background: color-mix(in srgb, var(--color-brand-base) 12%, var(--color-surface-100));
+    font-variant-numeric: tabular-nums;
+  }
+  .school-floor-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .school-floor-heading .ui-button {
+    padding: 2px 4px;
+    font-size: var(--bod-type-caption);
+  }
+  .school-floor-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding-inline: 4px;
+    border-radius: 4px;
+    background: var(--color-surface-100);
+    font-variant-numeric: tabular-nums;
+  }
+  .school-floor-heading > .ui-button:first-child {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .school-floor-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .school-floor-title small {
+    font-size: var(--bod-type-caption);
+    font-weight: 400;
+    color: var(--color-text-secondary);
+  }
+  .school-floor > p {
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+    padding-block: 8px;
+  }
+  .school-floor > .ui-button {
+    margin-top: 8px;
+    padding: 3px 6px;
+    font-size: var(--bod-type-caption);
+  }
+  .school-add-floor {
+    width: 100%;
+    margin-top: 10px;
+  }
+  .school-canvas-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    max-width: 460px;
+    margin: auto;
+    padding: 32px;
+    text-align: center;
+  }
+  .school-canvas-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    border-radius: 24px;
+    color: var(--color-brand-accessible);
+    border: 0;
+    background: var(--color-surface-100);
+    transform: rotate(-5deg);
+    margin-bottom: 4px;
+  }
+  .school-canvas-empty h4 {
+    font-size: 1.35rem;
+    font-weight: var(--bod-type-strong);
+    letter-spacing: -0.03em;
+  }
+  .school-canvas-empty p {
+    font-size: var(--bod-type-small);
+    color: var(--color-text-secondary);
+    max-width: 32ch;
+  }
+  .school-area-dialog .ui-eyebrow {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .school-rule-example {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 16px;
+    background: var(--color-surface-200);
+    border-radius: 12px;
+  }
+  .school-rule-example > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--bod-type-caption);
+    color: var(--color-text-secondary);
+  }
+  .school-rule-example > svg {
+    color: var(--color-brand-accessible);
+  }
+  .school-area-dialog .ui-slider-row > output {
+    min-width: 52px;
+    font-size: 1.6rem;
+    background: transparent;
+  }
+  .school-local-note {
+    font-size: var(--bod-type-caption);
+    color: var(--color-text-secondary);
+  }
+  @media (max-width: 767px) {
+    .school-plan-editor {
+      flex: none;
+    }
+    .school-room-chip-label small {
+      display: none;
+    }
+    .school-canvas-shell {
+      height: 300px;
+      flex-shrink: 0;
+    }
+    .school-canvas-controls {
+      top: 8px;
+      right: 8px;
+      gap: 2px;
+    }
+    .school-canvas-controls .ui-button {
+      padding-inline: 6px;
+    }
+    .school-canvas-shell > p {
+      display: none;
+    }
+  }
+}
+
+@layer components {
+  .school-room-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--bod-space-2) var(--bod-space-4);
+    min-width: 0;
+  }
+  .school-plan-map {
+    height: clamp(20rem, 55dvh, 36rem);
+    min-width: 0;
+  }
+  .school-plan-map > .school-canvas-shell {
+    height: 100%;
+  }
+}
+
+@layer components {
+  fieldset.school-room-list {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+}

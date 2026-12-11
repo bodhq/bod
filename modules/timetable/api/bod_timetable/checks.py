@@ -1,7 +1,8 @@
 """Shared, read-only resource checks for publication and editor diagnostics."""
 
+import json
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime, time
 from typing import Any, Literal
 from uuid import UUID
 
@@ -13,6 +14,8 @@ from pydantic import Field
 from .room_selection import room_type_matches
 
 IssueCode = Literal[
+    "lunch_break_missing",
+    "lunch_rule_invalid",
     "transfer_time_insufficient",
     "transfer_time_unknown",
     "teacher_qualification_unknown",
@@ -56,11 +59,72 @@ IssueCode = Literal[
 ]
 
 
+COLLISION_MESSAGES: dict[IssueCode, str] = {
+    "teacher_collision": "Učitel má současně více hodin.",
+    "room_collision": "Místnost je současně obsazena více hodinami.",
+    "group_collision": "Skupina má současně více hodin.",
+    "student_collision": "Souběžné skupiny obsahují stejné žáky.",
+}
+
+
+def collision_codes(
+    first: dict[str, Any], second: dict[str, Any], shared_students: int
+) -> tuple[IssueCode, ...]:
+    checks: tuple[tuple[IssueCode, bool], ...] = (
+        ("teacher_collision", first["teacher_id"] == second["teacher_id"]),
+        (
+            "room_collision",
+            first["room_id"] is not None and first["room_id"] == second["room_id"],
+        ),
+        ("group_collision", first["group_id"] == second["group_id"]),
+        (
+            "student_collision",
+            first["group_id"] != second["group_id"] and shared_students > 0,
+        ),
+    )
+    return tuple(code for code, invalid in checks if invalid)
+
+
+def has_lesson_collisions(
+    lessons: list[dict[str, Any]], affected_ids: set[UUID]
+) -> bool:
+    active: list[dict[str, Any]] = []
+    for row in sorted(lessons, key=lambda lesson: instant(lesson["starts_at"])):
+        start = instant(row["starts_at"])
+        active = [other for other in active if instant(other["ends_at"]) > start]
+        for other in active:
+            if not affected_ids.intersection(
+                (row["timetable_entry_id"], other["timetable_entry_id"])
+            ):
+                continue
+            if collision_codes(row, other, len(row["students"] & other["students"])):
+                return True
+        active.append(row)
+    return False
+
+
+PREFERENCE_OBSERVATION_FIELDS = (
+    "gap_intervals",
+    "gap_count",
+    "gap_limit",
+    "actual_end",
+    "timezone",
+)
+
+
+class TimetableGapInterval(DomainRead):
+    starts_at: datetime
+    ends_at: datetime
+    free_periods: int
+    overlaps_lunch_window: bool = False
+
+
 class TimetableIssue(DomainRead):
     code: IssueCode
     severity: Literal["error", "warning"] = "error"
     message: str
     entry_ids: list[UUID] = Field(default_factory=list)
+    extra_lesson_ids: list[UUID] = Field(default_factory=list)
     teaching_assignment_ids: list[UUID] = Field(default_factory=list)
     cycle_week_id: UUID | None = None
     block_id: UUID | None = None
@@ -76,10 +140,37 @@ class TimetableIssue(DomainRead):
     preference_weight: int | None = None
     violation_units: float = 0
     recommendation: str | None = None
+    recommendation_code: str | None = None
+    expected_periods: int | None = None
+    scheduled_periods: int | None = None
+    room_capacity: int | None = None
+    student_count: int | None = None
+    required_room_type_code: str | None = None
+    actual_room_type_code: str | None = None
+    required_consecutive_periods: int | None = None
+    actual_consecutive_periods: int | None = None
+    required_lunch_minutes: int | None = None
+    preferred_start_position: int | None = None
+    actual_start_position: int | None = None
+    actual_gaps: int | None = None
+    allowed_gaps: int | None = None
+    preferred_room_id: UUID | None = None
+    preferred_latest_end: time | None = None
+    actual_latest_end: time | None = None
+    actual_daily_periods: int | None = None
+    max_daily_periods: int | None = None
+    actual_day_distance: int | None = None
+    min_day_distance: int | None = None
     from_room_id: UUID | None = None
     to_room_id: UUID | None = None
     required_transfer_seconds: int | None = None
     available_transfer_seconds: int | None = None
+    gap_intervals: list[TimetableGapInterval] = Field(default_factory=list)
+    gap_count: int | None = None
+    gap_limit: int | None = None
+    preferred_end: time | None = None
+    actual_end: datetime | None = None
+    timezone: str | None = None
 
 
 def lesson_issues(
@@ -89,16 +180,43 @@ def lesson_issues(
     check_unavailability: bool = True,
     check_resources: bool = True,
     include_warnings: bool = False,
+    lunch_findings: list[TimetableIssue] | None = None,
 ) -> Iterator[TimetableIssue]:
     from bod_core.modules import hook_results
+
+    from .extra_lessons import extra_row, regular_extra_collisions
+    from .lunch import evaluate_lunch
+
+    yield from (
+        evaluate_lunch(repo, lessons)[0] if lunch_findings is None else lunch_findings
+    )
+    yield from regular_extra_collisions(repo, lessons)
 
     if check_resources:
         for findings in hook_results("timetable.additional_issues", repo, lessons):
             for finding in findings:
                 yield TimetableIssue.model_validate(finding)
+    from bod_core.operations.configuration import school_zone
+    from bod_school.repository import RosterSnapshot
+
     from .mobility import qualification_issues, transfer_issues
 
-    yield from transfer_issues(repo, lessons, include_warnings=include_warnings)
+    zone = school_zone(repo)
+    days = {instant(row["starts_at"]).astimezone(zone).date() for row in lessons}
+    relevant_extras = [
+        row
+        for row in repo.rows("timetable_extra_lessons", status="published")
+        if instant(row["starts_at"]).astimezone(zone).date() in days
+    ]
+    extra_mobility = []
+    if relevant_extras:
+        roster = RosterSnapshot(repo)
+        extra_mobility = [
+            extra_row(repo, row, roster=roster, zone=zone) for row in relevant_extras
+        ]
+    yield from transfer_issues(
+        repo, [*lessons, *extra_mobility], include_warnings=include_warnings
+    )
     if include_warnings:
         yield from qualification_issues(repo, lessons)
     rooms = {r["id"]: r for r in repo.rows("rooms")}
@@ -146,7 +264,23 @@ def lesson_issues(
             ]
             for invalid, code, message in resource_checks:
                 if invalid:
-                    yield TimetableIssue(code=code, message=message, **context)
+                    yield TimetableIssue(
+                        code=code,
+                        message=message,
+                        room_capacity=room["capacity"]
+                        if code == "room_capacity"
+                        else None,
+                        student_count=len(row["students"])
+                        if code == "room_capacity"
+                        else None,
+                        required_room_type_code=required_type
+                        if code == "room_type"
+                        else None,
+                        actual_room_type_code=room["room_type_code"]
+                        if code == "room_type"
+                        else None,
+                        **context,
+                    )
         if include_warnings and not row["students"]:
             yield TimetableIssue(
                 code="empty_group",
@@ -200,28 +334,6 @@ def lesson_issues(
                 else None,
                 room_id=row["room_id"] if row["room_id"] == other["room_id"] else None,
             )
-            collision_checks: list[tuple[bool, IssueCode, str]] = [
-                (
-                    row["teacher_id"] == other["teacher_id"],
-                    "teacher_collision",
-                    "Učitel má současně více hodin.",
-                ),
-                (
-                    row["room_id"] is not None and row["room_id"] == other["room_id"],
-                    "room_collision",
-                    "Místnost je současně obsazena více hodinami.",
-                ),
-                (
-                    row["group_id"] == other["group_id"],
-                    "group_collision",
-                    "Skupina má současně více hodin.",
-                ),
-                (
-                    row["group_id"] != other["group_id"] and shared_students > 0,
-                    "student_collision",
-                    "Souběžné skupiny obsahují stejné žáky.",
-                ),
-            ]
             if (
                 include_warnings
                 and row["group_id"] != other["group_id"]
@@ -236,9 +348,45 @@ def lesson_issues(
                     ),
                     **pair_context,
                 )
-            for invalid, code, message in collision_checks:
-                if invalid:
-                    yield TimetableIssue(code=code, message=message, **pair_context)
+            for code in collision_codes(row, other, shared_students):
+                yield TimetableIssue(
+                    code=code, message=COLLISION_MESSAGES[code], **pair_context
+                )
+
+
+def compact_student_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
+    combined: dict[str, TimetableIssue] = {}
+    result = []
+    for issue in issues:
+        if (
+            issue.severity != "warning"
+            or issue.preference_id is None
+            or issue.teacher_id is not None
+            or not issue.student_ids
+        ):
+            result.append(issue)
+            continue
+        identity = issue.model_dump(
+            mode="json", exclude={"student_ids", "penalty", "violation_units"}
+        )
+        identity["entry_ids"] = sorted(identity["entry_ids"])
+        identity["teaching_assignment_ids"] = sorted(
+            identity["teaching_assignment_ids"]
+        )
+        key = json.dumps(identity, sort_keys=True)
+        previous = combined.get(key)
+        if previous is None:
+            previous = issue.model_copy(deep=True)
+            combined[key] = previous
+            result.append(previous)
+        else:
+            # stejny problem cele skupiny zachovava pocet dnu a scita dopad na zaka
+            previous.student_ids = sorted(
+                set(previous.student_ids) | set(issue.student_ids), key=str
+            )
+            previous.penalty += issue.penalty
+            previous.violation_units += issue.violation_units
+    return result
 
 
 def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
@@ -249,6 +397,7 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             issue.code,
             issue.severity,
             tuple(issue.entry_ids),
+            tuple(issue.extra_lesson_ids),
             tuple(issue.teaching_assignment_ids),
             issue.cycle_week_id,
             issue.block_id,
@@ -257,10 +406,32 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             issue.division_id,
             tuple(issue.student_ids),
             issue.preference_id,
+            issue.preferred_end,
             issue.from_room_id,
             issue.to_room_id,
             issue.required_transfer_seconds,
             issue.available_transfer_seconds,
+            issue.expected_periods,
+            issue.scheduled_periods,
+            issue.room_capacity,
+            issue.student_count,
+            issue.required_room_type_code,
+            issue.actual_room_type_code,
+            issue.required_consecutive_periods,
+            issue.actual_consecutive_periods,
+            issue.required_lunch_minutes,
+            issue.preferred_start_position,
+            issue.actual_start_position,
+            issue.actual_gaps,
+            issue.allowed_gaps,
+            issue.preferred_room_id,
+            issue.preferred_latest_end,
+            issue.actual_latest_end,
+            issue.actual_daily_periods,
+            issue.max_daily_periods,
+            issue.actual_day_distance,
+            issue.min_day_distance,
+            issue.recommendation_code,
         )
         if key not in result:
             result[key] = issue.model_copy()
@@ -276,6 +447,8 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
                 existing.first_date is None or issue.first_date < existing.first_date
             ):
                 existing.first_date = issue.first_date
+                for field in PREFERENCE_OBSERVATION_FIELDS:
+                    setattr(existing, field, getattr(issue, field))
     return list(result.values())
 
 

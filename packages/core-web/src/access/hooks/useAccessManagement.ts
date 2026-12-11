@@ -22,7 +22,7 @@ import {
   userDirectoryApiV1AdminUserDirectoryGet,
 } from "@bod/api-client/sdk.gen";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { apiClient } from "../../api/client";
 import { collectPages, PAGE_SIZE } from "../../api/pagination";
@@ -33,6 +33,7 @@ import { useAuthStore, useAuthUser } from "../../auth/store";
 import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
 import { workspaceKey } from "../../records/api";
+import { useSearchParams } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { parseAccountBatch } from "../account-batch";
 
@@ -51,17 +52,19 @@ export function useAccessManagement() {
   const { t } = useTranslation();
   const user = useAuthUser();
   const queryClient = useQueryClient();
-  const [auditScope] = useState(() =>
-    typeof window === "undefined"
-      ? { entity: "", record: "" }
-      : {
-          entity: new URLSearchParams(window.location.search).get("entity") ?? "",
-          record: new URLSearchParams(window.location.search).get("record") ?? "",
-        },
-  );
+  const params = useSearchParams();
+  const auditScope = { entity: params.get("entity") ?? "", record: params.get("record") ?? "" };
   const [section, setSection] = useQueryValue("section", "accounts");
   const [accountsOffset, setAccountsOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
+  const auditScopeKey = JSON.stringify(auditScope);
+  const previousAuditScope = useRef(auditScopeKey);
+  useEffect(() => {
+    if (previousAuditScope.current !== auditScopeKey) {
+      previousAuditScope.current = auditScopeKey;
+      setAuditOffset(0);
+    }
+  }, [auditScopeKey]);
   const [accountsSearch, setAccountsSearch] = useState("");
   const [accountsFilter, setAccountsFilter] = useState({ status: "all", role: "" });
   const [username, setUsername] = useState("");
@@ -258,8 +261,16 @@ export function useAccessManagement() {
       });
       apiVoid(result);
     },
-    onSuccess: (_data, _variables, version) =>
-      isCurrentSession(version) ? refresh(["access", "users"]) : undefined,
+    onSuccess: async (_data, { account, patch }, version) => {
+      if (!isCurrentSession(version)) return;
+      await refresh(["access", "users"]);
+      if (
+        isCurrentSession(version) &&
+        account.id === user?.id &&
+        (patch.role_codes !== undefined || patch.is_active !== undefined)
+      )
+        await refreshAuthUser(queryClient);
+    },
   });
   const deleteAccount = useMutation({
     ...sessionMutation,
@@ -287,7 +298,10 @@ export function useAccessManagement() {
     },
     onSuccess: ({ temporary_password }, account, version) => {
       if (isCurrentSession(version)) {
-        setIssuedAccounts([{ user: account, temporary_password }]);
+        setIssuedAccounts((previous) => [
+          ...previous.filter((issued) => issued.user.id !== account.id),
+          { user: account, temporary_password },
+        ]);
       }
     },
   });
@@ -351,6 +365,7 @@ export function useAccessManagement() {
     },
   });
   const beginEditRole = (role: RoleRead) => {
+    saveRole.reset();
     setEditingRole(role.code);
     setRoleCode(role.code);
     setRoleName(role.name);

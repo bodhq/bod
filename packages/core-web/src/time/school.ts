@@ -1,4 +1,4 @@
-import { i18n } from "../i18n/runtime";
+import { i18n, i18n as moduleI18n } from "../i18n/runtime";
 
 export function today(): string {
   return schoolDay(new Date().toISOString());
@@ -43,14 +43,14 @@ export function localInstant(value: string): string {
 }
 export function schoolInstant(value: string): string {
   const target = Date.parse(`${value}:00Z`);
-  if (!Number.isFinite(target)) throw new Error("Zadejte platné datum a čas.");
+  if (!Number.isFinite(target)) throw new Error(moduleI18n.t("core:copy.enterAValidDateAndTime"));
   let instant = target;
   for (let i = 0; i < 3; i++) {
     const rendered = Date.parse(`${localInstant(new Date(instant).toISOString())}:00Z`);
     instant += target - rendered;
   }
   if (localInstant(new Date(instant).toISOString()) !== value)
-    throw new Error("Tento místní čas při změně letního času neexistuje.");
+    throw new Error(moduleI18n.t("core:copy.thisLocalTimeDoesNotExistBecause"));
   return new Date(instant).toISOString();
 }
 

@@ -31,7 +31,8 @@ def test_every_domain_endpoint_requires_authentication(path, method):
         response = client.request(method, path, json={})
     finally:
         client.close()
-    assert response.status_code == 401, (method, path, response.text)
+    expected = 404 if path == "/api/v1/timetable/calendar-feed.ics" else 401
+    assert response.status_code == expected, (method, path, response.text)
 
 
 def test_class_enrollments_are_exclusive_and_bounded(api, teacher, student):
@@ -135,6 +136,15 @@ def test_teacher_collision_rejects_publication_atomically(api, teacher, student)
             "teaching_assignment_id": assignment["id"],
             "cycle_week_id": data["weeks"][0]["id"],
             "periods": 1,
+        },
+    )
+    post(
+        api,
+        "timetable/teaching-assignment-weeks",
+        {
+            "teaching_assignment_id": assignment["id"],
+            "cycle_week_id": data["weeks"][1]["id"],
+            "periods": 0,
         },
     )
     post(

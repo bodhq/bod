@@ -1,5 +1,6 @@
 import type { FieldDefinition, Row } from "./types";
 
+import { i18n as moduleI18n } from "../i18n/runtime";
 import { addDays, localInstant, schoolInstant } from "../time/school";
 
 export function formDefaults(fields: FieldDefinition[], initial: Row): Row {
@@ -22,7 +23,7 @@ export function formDefaults(fields: FieldDefinition[], initial: Row): Row {
 export function normalizeTime(value: string, label: string): string {
   const match = /^(\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?$/.exec(value);
   if (!match || Number(match[1]) > 23 || Number(match[2]) > 59 || Number(match[3] ?? 0) > 59)
-    throw new Error(`Pole „${label}“ musí obsahovat platný čas.`);
+    throw new Error(moduleI18n.t("core:copy.theFieldMustContainAValidTime", { value0: label }));
   return `${match[1]}:${match[2]}:${match[3] ?? "00"}${match[4] ?? ""}`;
 }
 
@@ -32,7 +33,8 @@ export function formPayload(fields: FieldDefinition[], values: Row, editing = fa
     const value = values[field.name];
     if (value === "" || value === undefined) {
       if (editing && field.nullable) result[field.name] = null;
-      else if (field.required) throw new Error(`Vyplňte pole „${field.label}“.`);
+      else if (field.required)
+        throw new Error(moduleI18n.t("core:copy.completeTheField", { value0: field.label }));
       continue;
     }
     result[field.name] =
@@ -46,16 +48,18 @@ export function formPayload(fields: FieldDefinition[], values: Row, editing = fa
               ? addDays(String(value), 1)
               : value;
     if (field.type === "integer" && !Number.isInteger(result[field.name]))
-      throw new Error(`Pole „${field.label}“ vyžaduje celé číslo.`);
+      throw new Error(
+        moduleI18n.t("core:copy.theFieldRequiresAWholeNumber", { value0: field.label }),
+      );
     if (field.name === "position" && Number(result[field.name]) < 1)
-      throw new Error(`Pole „${field.label}“ musí být alespoň 1.`);
+      throw new Error(moduleI18n.t("core:copy.theFieldMustBeAtLeast1", { value0: field.label }));
   }
   if (
     typeof result.start_time === "string" &&
     typeof result.end_time === "string" &&
     result.end_time <= result.start_time
   )
-    throw new Error("Konec hodiny musí být později než její začátek.");
+    throw new Error(moduleI18n.t("core:copy.thePeriodMustEndAfterItStarts"));
   for (const [start, end] of [
     ["starts_on", "ends_on"],
     ["valid_from", "valid_to"],
@@ -65,7 +69,7 @@ export function formPayload(fields: FieldDefinition[], values: Row, editing = fa
       typeof result[end] === "string" &&
       String(result[end]) <= String(result[start])
     )
-      throw new Error("Poslední den nesmí předcházet prvnímu dni platnosti.");
+      throw new Error(moduleI18n.t("core:copy.theLastDayCannotPrecedeTheFirst"));
   }
   return result;
 }

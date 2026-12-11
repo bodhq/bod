@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
+import { CancelButton } from "../actions/CancelButton";
 import { DialogActions } from "../overlays/DialogActions";
 
 // spolecne akce formulare; validace a navigace zustavaji volajicimu
@@ -45,14 +46,9 @@ export function FormActions({
       <div className={`form-actions${className ? ` ${className}` : ""}`}>
         {status && <div className="form-action-status">{status}</div>}
         {onCancel && (
-          <Button
-            variant="secondary"
-            tone={dirty ? "danger" : undefined}
-            disabled={pending}
-            onClick={onCancel}
-          >
-            {cancelLabel ?? t(dirty ? "records.discardAction" : "common.cancel")}
-          </Button>
+          <CancelButton dirty={dirty} disabled={pending} onClick={onCancel}>
+            {cancelLabel}
+          </CancelButton>
         )}
         {onBack && (
           <Button variant="secondary" disabled={pending || backDisabled} onClick={onBack}>

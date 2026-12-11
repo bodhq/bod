@@ -1,11 +1,4 @@
 @layer components {
-  .dashboard-columns {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-    gap: var(--section-gap);
-    align-items: start;
-    min-width: 0;
-  }
   .dashboard-list {
     list-style: none;
     padding: 0;
