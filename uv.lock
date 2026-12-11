@@ -191,7 +191,7 @@ requires-dist = [{ name = "bod-api", editable = "apps/api" }]
 
 [[package]]
 name = "bod-api"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "bod-core" },
@@ -230,7 +230,7 @@ dev = [
 
 [[package]]
 name = "bod-assignments"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/assignments/api" }
 dependencies = [
     { name = "bod-core" },
@@ -245,7 +245,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-calendar"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/calendar/api" }
 dependencies = [
     { name = "bod-core" },
@@ -260,7 +260,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-classbook"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/classbook/api" }
 dependencies = [
     { name = "bod-core" },
@@ -279,7 +279,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-communication"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/communication/api" }
 dependencies = [
     { name = "bod-core" },
@@ -294,7 +294,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-core"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "packages/core-api" }
 dependencies = [
     { name = "bod-module-kit" },
@@ -333,7 +333,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-forms"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/forms/api" }
 dependencies = [
     { name = "bod-core" },
@@ -348,7 +348,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-grading"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/grading/api" }
 dependencies = [
     { name = "bod-core" },
@@ -368,7 +368,7 @@ source = { editable = "packages/module-kit" }
 
 [[package]]
 name = "bod-reservations"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/reservations/api" }
 dependencies = [
     { name = "bod-core" },
@@ -385,7 +385,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-rooms"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/rooms/api" }
 dependencies = [
     { name = "bod-core" },
@@ -400,7 +400,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-school"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/school/api" }
 dependencies = [
     { name = "bod-core" },
@@ -415,7 +415,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-timetable"
-version = "0.1.2"
+version = "0.2.0"
 source = { editable = "modules/timetable/api" }
 dependencies = [
     { name = "bod-core" },
