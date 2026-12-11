@@ -33,7 +33,7 @@
     "test:deployment": "scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.3",
+    "@biomejs/biome": "^2.6.10",
     "@hey-api/openapi-ts": "^0.99.0",
     "concurrently": "^10.1.0"
   },
