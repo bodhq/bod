@@ -342,7 +342,7 @@
   }
   :root[data-corners="round"] {
     --radius: var(--bod-shape-round);
-    --radius-control: var(--radius-full);
+    --radius-control: calc(max(44px, var(--control-height)) / 2);
   }
   :root[data-high-contrast="true"] {
     --color-text-secondary: var(--color-text-primary);

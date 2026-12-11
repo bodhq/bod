@@ -10,6 +10,10 @@ export function usePanelContext() {
   return useContext(PanelContext);
 }
 
+export function PanelContent({ children }: { children: ReactNode }) {
+  return <PanelContext.Provider value={true}>{children}</PanelContext.Provider>;
+}
+
 export function PanelBoundary({ children }: { children: ReactNode }) {
   const insidePanel = usePanelContext();
   return insidePanel ? children : <Panel as="div">{children}</Panel>;
@@ -45,11 +49,11 @@ export function Panel({
   padded?: boolean;
 }) {
   return (
-    <PanelContext.Provider value={true}>
+    <PanelContent>
       <Element {...props} data-padded={padded} className={cn("ui-panel", className)}>
         {children}
       </Element>
-    </PanelContext.Provider>
+    </PanelContent>
   );
 }
 
@@ -61,6 +65,7 @@ export function PanelHeader({
   level: Heading = "h2",
   icon,
   context,
+  actionLayout = "wrap",
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -69,10 +74,11 @@ export function PanelHeader({
   level?: "h1" | "h2" | "h3";
   icon?: ReactNode;
   context?: ReactNode;
+  actionLayout?: "wrap" | "inline";
 }) {
   const insidePanel = useContext(PanelContext);
   const header = (
-    <header className="panel-header">
+    <header className="panel-header" data-action-layout={actionLayout}>
       <div className="panel-header-copy">
         {eyebrow && <p className="ui-eyebrow">{eyebrow}</p>}
         {context && <div className="panel-header-context">{context}</div>}

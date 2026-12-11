@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "../../utils";
+import { PanelContent } from "../layout/Panel";
 
 interface TriggerProps {
   ref: RefObject<HTMLButtonElement | null>;
@@ -69,7 +70,7 @@ export function Popover({
           }
         }}
       >
-        {children(() => panel.current?.hidePopover())}
+        <PanelContent>{children(() => panel.current?.hidePopover())}</PanelContent>
       </section>
     </>
   );

@@ -9,7 +9,7 @@ import react from "@vitejs/plugin-react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import sbom from "rollup-plugin-sbom";
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath } from "vite";
 
 import { ShellPlaceholder } from "../../packages/core-web/src/shell/ShellFrame";
 import { prepareAppearance } from "./src/bootstrap";
@@ -71,6 +71,30 @@ export default defineConfig((): import("vite").UserConfig => {
     publicDir: id ? false : "public",
     plugins: [
       react(),
+      !id && {
+        name: "refresh-workspace-core",
+        apply: "serve",
+        configureServer(server) {
+          const coreSource = `${normalizePath(resolve(workspace, "packages/core-web/src"))}/`;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          // federovane jadro je predkompilovane; zmena zdroje vyzaduje i novou cache
+          const refreshCore = (file: string) => {
+            if (!normalizePath(file).startsWith(coreSource) || !/\.tsx?$/.test(file)) return;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              void server.restart(true).catch((error: Error) => {
+                server.config.logger.error(error.message);
+              });
+            }, 250);
+          };
+          server.watcher.add(coreSource);
+          server.watcher.on("change", refreshCore);
+          server.httpServer?.once("close", () => {
+            clearTimeout(timer);
+            server.watcher.off("change", refreshCore);
+          });
+        },
+      },
       !id && {
         name: "app-shell-prerender",
         transformIndexHtml(html) {
@@ -140,9 +164,9 @@ export default defineConfig((): import("vite").UserConfig => {
     },
     server: {
       proxy: {
-        "/api": "http://127.0.0.1:8000",
-        "/health": "http://127.0.0.1:8000",
-        "/modules": "http://127.0.0.1:8080",
+        "/api": process.env.BOD_API_URL || "http://127.0.0.1:8000",
+        "/health": process.env.BOD_API_URL || "http://127.0.0.1:8000",
+        "/modules": process.env.BOD_MODULE_ASSETS_URL || "http://127.0.0.1:8080",
       },
     },
   };

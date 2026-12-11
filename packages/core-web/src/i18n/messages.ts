@@ -1,8 +1,27 @@
 import { accessCs, accessEn } from "../access/messages";
 import { accountCs, accountEn } from "../account/messages";
+import { identityCs, identityEn } from "../auth/identity-messages";
+import { notificationsCs, notificationsEn } from "../notifications/messages";
 import { localizedCs, localizedEn } from "./platform-messages";
 
 export const cs = {
+  ...identityCs,
+  "records.pickerUnknown": "Nedostupná položka",
+  ...notificationsCs,
+  "media.attachments": "Přílohy",
+  "media.file": "Soubor",
+  "media.accepted": "PDF, PNG, JPEG, TXT, CSV, DOCX, XLSX nebo PPTX. Nejvýše 25 MiB.",
+  "media.invalid": "Vyberte podporovaný neprázdný soubor do 15 MiB.",
+  "media.attach": "Připojit soubor",
+  "media.empty": "Žádné přílohy",
+  "media.download": "Stáhnout",
+  "media.remove": "Odebrat přílohu",
+  "media.size": "{{size}} KiB",
+  "date.clockTime": "Čas (Praha)",
+  "common.remove": "Odebrat",
+  "records.pickerUnavailable":
+    "{{label}}: výběr pro vaši roli zatím není dostupný. Kontaktujte správce školy.",
+  "records.pickerChoose": "Vyberte položku",
   ...localizedCs,
   "records.metadata.id": "Identifikátor",
   "records.metadata.createdAt": "Vytvořeno",
@@ -196,6 +215,23 @@ export const cs = {
 export type MessageShape<T> = { [K in keyof T]: string };
 
 export const en = {
+  ...identityEn,
+  "records.pickerUnknown": "Unavailable item",
+  ...notificationsEn,
+  "media.attachments": "Attachments",
+  "media.file": "File",
+  "media.accepted": "PDF, PNG, JPEG, TXT, CSV, DOCX, XLSX or PPTX. Up to 25 MiB.",
+  "media.invalid": "Choose a supported non-empty file up to 15 MiB.",
+  "media.attach": "Attach file",
+  "media.empty": "No attachments",
+  "media.download": "Download",
+  "media.remove": "Remove attachment",
+  "media.size": "{{size}} KiB",
+  "date.clockTime": "Time (Prague)",
+  "common.remove": "Remove",
+  "records.pickerUnavailable":
+    "{{label}}: selection is not yet available for your role. Contact your school administrator.",
+  "records.pickerChoose": "Choose an item",
   ...localizedEn,
   "records.metadata.id": "Identifier",
   "records.metadata.createdAt": "Created at",

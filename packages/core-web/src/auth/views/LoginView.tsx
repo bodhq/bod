@@ -1,52 +1,22 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Suspense, useId } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { ThemeToggle } from "../../appearance/ThemeToggle";
-import { LanguageChoice } from "../../i18n/LanguageChoice";
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
-import { Logo } from "../../ui/brand/Logo";
-import { LoadingState } from "../../ui/feedback/LoadingState";
+import { Button, ButtonLink } from "../../ui/actions/Button";
 import { Input } from "../../ui/forms/Input";
-import { PageHeader, useDocumentTitle } from "../../ui/layout/Page";
-import { Panel } from "../../ui/layout/Panel";
+import { AuthFrame } from "../components/AuthFrame";
 import { useAuth } from "../hooks/useAuth";
 import { useLoginError } from "../hooks/useLoginError";
-import "../login.css";
+import { secondFactor, validSecondFactor } from "../identity-api";
 import { type LoginFormData, loginSchema } from "../validations";
 
 export default function LoginView() {
   const { t } = useTranslation();
-  useDocumentTitle(t("auth.title"));
   return (
-    <div className="login-view">
-      <div className="login-pattern" aria-hidden="true">
-        <div className="login-pattern__tiles" />
-      </div>
-      <main className="login-main">
-        <Panel className="login-panel">
-          <PageHeader
-            title={t("auth.title")}
-            description={t("auth.description")}
-            showAppActions={false}
-            showBreadcrumbs={false}
-          />
-
-          <Suspense fallback={<LoadingState layout="detail" />}>
-            <LoginForm />
-            <div className="login-preferences">
-              <LanguageChoice />
-              <ThemeToggle />
-            </div>
-          </Suspense>
-        </Panel>
-        <footer className="login-footer">
-          <span>{t("auth.poweredBy")}</span>
-          <Logo className="login-logo" />
-        </footer>
-      </main>
-    </div>
+    <AuthFrame title={t("auth.title")} description={t("auth.description")}>
+      <LoginForm />
+    </AuthFrame>
   );
 }
 
@@ -55,6 +25,9 @@ function LoginForm() {
   useLoginError();
   const { loginAsync, error: authError } = useAuth();
   const formId = useId();
+  const [showFactor, setShowFactor] = useState(false);
+  const [factor, setFactor] = useState("");
+  const [factorError, setFactorError] = useState(false);
 
   const {
     register,
@@ -69,8 +42,12 @@ function LoginForm() {
   });
 
   const onSubmit = async (data: LoginFormData) => {
+    if (showFactor && !validSecondFactor(factor)) {
+      setFactorError(true);
+      return;
+    }
     try {
-      await loginAsync(data.username, data.password);
+      await loginAsync(data.username, data.password, showFactor ? secondFactor(factor) : {});
     } catch {
       // chybu zpracuje useAuth
     }
@@ -107,10 +84,39 @@ function LoginForm() {
           />
         </div>
 
+        {showFactor && (
+          <Input
+            label={t("identity.factor")}
+            value={factor}
+            autoComplete="one-time-code"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={100}
+            error={factorError ? t("identity.factorInvalid") : undefined}
+            onChange={(event) => {
+              setFactor(event.target.value.trim());
+              setFactorError(false);
+            }}
+          />
+        )}
+        <Button
+          variant="secondary"
+          aria-expanded={showFactor}
+          onClick={() => {
+            setShowFactor(!showFactor);
+            setFactor("");
+            setFactorError(false);
+          }}
+        >
+          {t("identity.factorToggle")}
+        </Button>
         <Button type="submit" variant="primary" className="w-full" isLoading={isSubmitting}>
           {t("auth.signIn")}
         </Button>
       </fieldset>
+      <ButtonLink variant="secondary" href="/password-reset">
+        {t("identity.forgot")}
+      </ButtonLink>
     </form>
   );
 }

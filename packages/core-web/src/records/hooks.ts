@@ -1,7 +1,10 @@
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import type { Row } from "./types";
 
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { getAccountDirectory } from "../access/api";
 import { useAuthUser } from "../auth/store";
-import { workspaceKey } from "./api";
+import { listAllRows, workspaceKey } from "./api";
 import { useRecordCatalog } from "./catalog";
 import { rowLabel } from "./format";
 import { recordQueries } from "./queries";
@@ -15,6 +18,25 @@ export function useWorkspaceRefresh() {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: workspaceKey });
 }
+export function useRecordOptions(id: string) {
+  const { resources } = useRecordCatalog();
+  const can = usePermissions();
+  const resource = resources.find((item) => item.id === id);
+  const allowed = can(id === "users" ? "users.manage" : (resource?.permission ?? ""));
+  const query = useQuery({
+    queryKey:
+      id === "users"
+        ? recordQueries.directory().queryKey
+        : resource
+          ? recordQueries.all(resource).queryKey
+          : ["unavailable-record-options", id],
+    queryFn: async ({ signal }): Promise<Row[]> =>
+      id === "users" ? getAccountDirectory(signal) : resource ? listAllRows(resource, signal) : [],
+    enabled: allowed,
+  });
+  return { ...query, allowed, rows: query.data ?? [] };
+}
+
 export function useReferenceNames(references: string[]) {
   const { resources, getResource } = useRecordCatalog();
   const can = usePermissions();

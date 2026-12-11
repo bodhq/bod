@@ -5,6 +5,72 @@ description: Společná vizuální pravidla, komponenty a přístupnost rozhran�
 
 # Design system
 
+Sdílené UI sjednocuje ovládání, nikoli pracovní postup všech agend.
+Hlavní úloha patří přímo na stránku. Zprávy používají konverzace, historii
+zpráv a trvalý editor odpovědi. Hodnocení používá předměty a klasifikační
+knihu; úkoly zadání a odevzdání, formuláře vyplnění otázek a rezervace
+výběr zdroje a termínu. Nepřeváděj tyto postupy na univerzální seznam
+záznamů s řetězcem detailových a editačních dialogů.
+Úkoly a formuláře začínají přehledem přes celou šířku s hledáním, kompaktními
+filtry a běžnými řádky záznamů. Otevření přejde na samostatný detail nebo
+formulář; nevytvářej druhý úzký sidebar a prázdnou kartu „vyberte záznam“.
+Výběr, filtr a hledání zůstávají v URL, aby se při návratu neztratily.
+`ModuleLayout contentKey` při změně dokumentu vrací obsah nahoru a přesouvá
+do něj fokus. Samotné filtrování klíč obsahu nemění.
+
+`CommandForm` sdílí validované odeslání, patičku, stav zápisu, chybu
+ a ochranu rozepsaných hodnot. `CommandDialog` je jeho volitelný obal
+pro krátkou vedlejší úlohu, nikoli výchozí podoba hlavní práce.
+`MasterDetail` drží na desktopu výběr vedle obsahu a na úzkém displeji
+zobrazuje jednu část s dostupným návratem. Výšku odvozuje od skutečného
+prostoru shellu a vizuálního viewportu včetně mobilní klávesnice; neodpočítává
+pevně zadanou výšku mobilní hlavičky. Konverzace si pamatují rozepsaný
+text při přepínání v téže relaci; aktualizace zpráv nesmí skákat při čtení
+historie. `PanelHeader actionLayout="inline"` zachovává drobné navigační
+ikony u nadpisu také na telefonu; při zvětšení textu dovolí jejich přesun
+na další řádek, aby nadpis neztratil čitelnost. Pokud na krátkém displeji
+nebo při zvětšení textu nestačí výška pracovního prostoru, stránka umožní
+svislé posouvání celé plochy místo oříznutí editoru a závěrečných akcí.
+
+Datum s časem zadávej přes `DateTimePicker`, který skládá stejný kalendář
+jako ostatní obrazovky a samostatný čas. Hodnoty se interpretují ve školním
+pásmu. Celodenní událost nabízí pouze data; výlučný konec vysvětli u výběru.
+Přílohy používej přes společné `AttachmentButton` a `Attachments` z jádra,
+aby přístup, načítání, formáty a průběh nahrávání měly jednu implementaci.
+Učitelská klasifikační kniha podporuje přímý zápis v buňce: žák, výuka a datum
+vycházejí z kontextu tabulky. Běžné přidání nesmí vyžadovat samostatnou stránku.
+Datové sloupce nejsou identitou společné práce; takovou vazbu musí dodat API.
+Při zápisu se kontext nemění a chyba zachová rozepsanou hodnotu.
+Hodnocení rodiny vždy patří konkrétnímu dítěti. Výběr dítěte má přednost před
+filtrem předmětu a data; známky sourozenců neslučuj do stejné karty předmětu.
+Každý výsledek zobraz jednou s datem a zpětnou vazbou. Detail obsahuje žáka,
+výuku, hodnocené období a stav jako pojmenované textové hodnoty.
+`CommandForm submitTone` předává sémantický tón společným `FormActions`;
+potvrzení stažení hodnocení používá destruktivní tón a konkrétní sloveso.
+Podrobnosti záznamu skládej z `DetailList` a `DetailSection`; stav, termín,
+verze a počet jsou pojmenované textové hodnoty. Delší zadání, řešení, komentáře
+a popisy používají `TextContent`, který zachovává odstavce a zalamuje dlouhé
+odkazy. Nevytvářej pro stejný text další modulovou podobu.
+Výběr záznamu v běžném seznamu zabírá celou šířku řádku; název a doplňující
+údaje v `SelectionButton` mají kompaktní společné rozestupy.
+Krátké filtry v nástrojové liště používají `ChoiceGroup stretch={false}`:
+šířku určuje popisek a volby se podle prostoru zalamují. Každá volba má
+minimální dotykovou plochu 44 × 44 px také u jednociferných hodnot. Neroztahuj několik
+krátkých filtrů přes celou širokou pracovní plochu.
+`RecordRow` nevytváří prázdný nadpis ani prázdné místo pro metadata. Jeho
+akce tvoří jednu skupinu `page-actions`; mezery a zalamování neřeš zvlášť
+u jednotlivých tlačítek. Prázdné skupiny metadat a akcí nezabírají místo.
+Vedlejší čtecí detail, například konkrétní odpověď na formulář, otevři ve
+společném `Dialog` místo přidání obsahu za dlouhý seznam. Zachovej kontext
+záznamu, jedno zavření a návrat fokusu na ovladač, který detail otevřel.
+Popisky a popisy voleb se zalamují také u dlouhých slov; ovládací prvek se
+smí zúžit v rámci dostupného sloupce. `NavigationButton` zachovává minimální
+dotykovou plochu i ve variantě `default`, bez ohledu na hustotu navigace.
+V historii zpráv lze použít `AttachmentButton iconOnly` s popisem zdrojové
+zprávy; kompaktní ovladač zachovává stejný dialog, oprávnění a ochranu při
+nahrávání jako textová varianta. Přílohy nerozbaluj do posuvné historie tak,
+aby při práci se souborem měnily polohu čtených zpráv.
+
 Tento dokument je normativní příručka pro uživatelské rozhraní bod. Určuje
 vizuální jazyk, skladbu obrazovek a chování společných komponent. Platí pro
 každou novou nebo upravovanou část webu.
@@ -137,6 +203,11 @@ ovládací prvky; velké obsahové plochy mají základ 24 px, aby zůstaly čit
 a jejich obsah se nevykresloval do oválného rámu. Identifikátory uložených
 preferencí zůstávají stejné. Avatary a sémantické kruhové indikátory si
 zachovávají vlastní geometrii.
+Plné zaoblení ovládání odvozuj od poloviny jeho jednořádkové výšky s ohledem
+na hustotu a minimální dotykový rozměr. Nepoužívej nekonečný poloměr pro
+víceřádkové volby, tlačítka s popisem ani textová pole: zvětšení jejich obsahu
+nesmí vytvořit ovál, jehož okraje zasahují do textu. Jednořádkové ovládání
+zůstává kapslí, vyšší plocha zachovává stejný čitelný poloměr.
 
 ## Tokeny
 
@@ -205,6 +276,9 @@ nezávislých svislých sloupců. Další karta navazuje bez mezery odvozené od
 sousední karty. Při nedostatku šířky přejde na jeden sloupec; minimální šířku
 určuje `--bod-layout-column-min`. Pořadí čtení a fokusu postupuje shora dolů
 v prvním sloupci a pak ve druhém. Jeden obsahový celek se mezi sloupce nedělí.
+Karty v tomto toku mají samostatný nedělitelný obal zarovnaný k horní hraně.
+Vnitřní flexové rozložení karty zůstává zachované; nezařizuj zarovnání změnou
+jejího `display`, záporným odsazením ani posouváním prvního prvku druhého sloupce.
 Stejné rozložení pro seznamy nabízí `AsyncList layout="columns"`, včetně
 načítacích zástupců. Nepiš další lokální kopii CSS sloupců nebo karetního gridu.
 Používá se pro dashboard, pravidla, úvazky a seznam oprávnění. Formulářová pole,
@@ -267,6 +341,9 @@ zůstaly ve stejné kartě. Zvonění je takový seznam: jeden panel dne, jednot
 hodiny jsou řádky s časem, délkou a přestávkou, nikoli další vnořené karty.
 Nadpis samostatné sekce dialogu používá `PanelHeader` nebo `DetailSection`,
 ne lokální fonty a mezery.
+`Dialog` a `Popover` poskytují sdílený kontext povrchu panelu. Nadpis, chyba
+a prázdný stav proto nevytvářejí další kartu uvnitř overlay. Výslovný `Panel`
+použij pouze pro samostatnou související úlohu, ne jako obal stavu načítání.
 
 ### Stabilita rozložení při přepínání
 
@@ -851,9 +928,10 @@ během výuky nebo přestávky, nikoli na cyklickém plánovacím plátně.
 
 Příprava má tři hlavní kroky v `StepProgress`: Podklady, Sestavení rozvrhu a
 Kontrolu a zveřejnění. Pod nimi je `SubNavigation` pro přímé přepínání
-příslušných podkladů či nastavení bez návratu na dlouhý seznam. Na úvodním
-přehledu a v kroku bez sourozeneckých obrazovek ji neopakuj. Úvodní přehled
-obsahuje kompaktní stav podkladů a nabídne další chybějící vstup. Rok a plán výuky
+příslušných podkladů či nastavení. Podklady se otevírají přímo na týdnech výuky;
+samostatný úvodní přehled ani mezikrok nepřidávej. V kroku bez sourozeneckých
+obrazovek podnavigaci neopakuj. Vyplnění podkladů neznamená ověřený rozvrh.
+Rok a plán výuky
 zůstávají na stejném místě ve všech částech. Variantu rozvrhu a týden vybírej
 přímo u rozvrhu. Pro jediný týden stačí text, pro dva nebo tři použij
 `ChoiceGroup`. Třídu či samostatnou skupinu vybírej přímo v nástrojích plátna;
@@ -891,6 +969,12 @@ U již zveřejněné varianty neprezentuj požadavek na pracovní stav jako chyb
  Oběd učitele vyžaduje
 výslovné pravidlo; samotný překryv s obědovým oknem není ověřená pauza.
 
+Preferované konce mají společný čas a explicitně zapínané výjimky pro
+jednotlivé dny. U každého dne ukaž zděděný nebo vlastní čas; vypnutí časové
+preference pro den odliš od návratu ke společnému času. Výjimky jsou měkké
+preference a nesmějí vypadat jako zákaz výuky. Souhrn pravidla musí uvést
+nastavené denní výjimky, nejen společný čas.
+
 Podskupinu lze výslovně vybrat samostatně, všechny skupiny jsou výslovná volba.
 Souběžné hodiny zobraz přímo v buňce. V kompaktním plátně stačí kód předmětu
 a krátké označení podskupiny; plné názvy zůstávají dostupné asistivním
@@ -911,6 +995,55 @@ dočasně skrýt navigaci přípravy, ale její návrat musí být přímo u pl�
 Filtry vyučujícího
 a víkendu jsou přímo v pracovní ploše. Počty zbývajících hodin odpovídají
 zobrazené výuce; kontrola před zveřejněním vždy posuzuje celou variantu.
+
+Pokud generátor vychází z existujícího úplného rozvrhu, vysvětli to ve stavu
+hledání. Rychlé zveřejnění výchozího kandidáta nevydávej za nové sestavení.
+
+`ContentColumns` používá pro dvojici souvisejících panelů nebo sekcí
+`layout="paired"`: obě části začínají nahoře, zachovávají vlastní výšku
+a na úzké ploše se skládají pod sebe. Výchozí tok `flow` je pro delší seznamy
+karet, které se skládají do sloupců bez prázdných mezer mezi řádky.
+
+Nastavení generátoru používá stejnou hierarchii jako správa přístupů:
+samostatnou kartu s `PanelHeader`, volbami postupu a rozsahu a jednou hlavní
+akcí v hlavičce. Uložená pravidla mají vedlejší samostatnou kartu; na úzké
+ploše následují pod nastavením. Karty nevnořuj do další společné karty.
+Historie sestavování je samostatný stránkovaný seznam s datem, stavem a přímým
+otevřením návrhu, nikoli výběr běhu skrytý v rozbalovacím seznamu.
+
+Hlavní výsledek generování odpovídá na použitelnost návrhu, konkrétní
+neověřené podmínky a dopad převzetí. Vážená penalizace, její graf, důkaz
+optimality a technické metriky patří do podrobností pro správce. Nezadané
+časy přesunů vysvětli jako nemožnost potvrdit stíhání přesunu, nikoli jen
+jako kód nálezu. Nesplněné preference odděl od neověřených podmínek;
+u oken a pozdních konců uváděj počet dotčených osob, ne součet penalizací
+a opakovaných nálezů. Pro úplné varianty ukaž původní a navržený počet osob
+vedle sebe. Při neúplných dotacích kterékoliv varianty porovnání vynech
+s vysvětlením; odstranění výuky nesmí vypadat jako zlepšení kvality. Počty
+se vztahují k celému období a každou osobu započítávají jen jednou.
+Připravenost vychází z úplných nálezů aktuálního
+návrhu, nikdy z první stránky výsledků. Zastaralý náhled nesmí působit jako
+souhlas s aktuálním výsledkem.
+Před převzetím uveď cílovou pracovní variantu, počet fyzicky upravených,
+doplněných a odebraných umístění a dotčené skupiny. Pouhá výměna identifikátoru
+není změna času nebo učebny. Potvrzení opakuje tento dopad a neověřené podmínky;
+zveřejnění je samostatný krok. Průběh ukazuje skutečnou serverovou fázi a čas.
+Historie kvality čerpá jen z ověřených bodů, zobrazuje aktuální pokus a spojuje
+pouze stejnou úroveň úplnosti a přidělení učeben. Starým běhům historii
+nedopočítávej.
+
+Dokončení kola optimalizace označuj jako připravený návrh, nikoli jako
+prokázané optimum. U nepřevzatého výsledku nabídni „Vylepšovat dál“ vedle
+existujícího postupu převzetí; uživatel neopakuje celé zadání. Počet větví
+není procento dokončení. Výrazné zlepšení a malé uložené doladění rozlišuj
+vysvětlením výsledku, nikoli falešným ukazatelem průběhu.
+
+Analýza začíná souhrnem; okna, délka dne a dotace mají cílené pohledy.
+Denní výsledky řaď podle závažnosti nad celým serverovým rozsahem před
+stránkováním. Hodnoty, osoby a data v tabulce jsou text, nikoli tagy.
+Vysvětlení výpočtu a zdrojové hodiny jsou dostupné z pojmenovaných akcí;
+neodsouvej hlavní výsledky dlouhou technickou nápovědou. Stav úplnosti celého
+výpočtu nezaměňuj se stavem konkrétní metriky.
 
 Ruční sestavení, generátor, historie, porovnání a analýza jsou viditelné
 podkategorie druhého kroku. Používají jednu `SubNavigation`, nikoli další
@@ -1058,7 +1191,44 @@ Hesla, tokeny a další přihlašovací tajemství zůstávají skrytá také ve
 vnořených technických hodnotách. Mobil přeskupí stejné porovnání pod sebe
 s viditelnými popisky sloupců.
 
+## Deník výuky
+
+Deník začíná dnem a kontextem výuky, nikoli výběrem všech hodin školy.
+Učitel má ve výchozím stavu vlastní hodiny. Správce bez vlastní výuky otevírá
+jednu dostupnou třídu; její podskupiny zahrnuje podle metadat rozvrhu, nikdy
+podle názvů. Výběr třídy a hodiny přežije obnovení stránky. Širší školní
+pohled je dostupný jen s odpovídajícím oprávněním; nezakládá právo zapisovat
+za jiného učitele.
+
+Na desktopu používá deník dva sloupce: seznam hodin ve vlastním panelu
+a zápis s docházkou vedle něj. Volba je společný `ChoiceGroup`, žádné velké
+mřížky opakovaných karet. Na užší ploše patří společný hledatelný `Select`
+pro hodinu přímo ke dni a třídě; detail následuje bez další výběrové karty.
+Nedoplňuj pevné výšky ani vnořené posouvání seznamu. Přehled podepsaných
+zápisů se vztahuje pouze ke skutečně zobrazené výuce.
+
+Detail pro správce ukazuje vyučujícího a uloženou docházku ke čtení.
+Neexistující zápis vysvětlí; nevytvářej jej jen kvůli otevření náhledu.
+Změna dne, třídy, rozsahu i hodiny zachovává ochranu rozepsané práce.
+Technickou evidenci označ jako správu záznamů, aby se nepletla s běžným
+zápisem výuky a vyřizováním absence.
+
 ## Omluvenky
+
+Schránka žádostí uvádí počet žádostí odděleně od počtu hodin. Hledání resetuje
+stránku, dlouhý seznam má společné stránkování. Na řádku žádosti jsou období
+absence a počet hodin hlavní textové hodnoty; datum podání a stav mohou být
+ve štítcích. Tento řádek sdílí školní schránka i vlastní odeslané žádosti.
+
+Detail žádosti ukazuje konkrétní hodiny bez úvodního rozbalování. Při částečném
+vyřízení odděluje hodiny k rozhodnutí od celé historie; výběr přes stránky
+zachovává a patička uvádí vybraný počet vůči dostupným hodinám. Rozhodnutí
+Omluvit nebo Zamítnout je viditelná společná volba nad hodinami. Zamítnutí
+vyžaduje důvod a vede na jeho pole, schválení má nepovinnou viditelnou poznámku.
+Oba rozepsané texty se zachovávají při přepínání. Jedinou explicitní zavírací
+akcí je společný CancelButton v patičce; rozepsaný stav má destruktivní tón.
+Do patičky načítacího nebo chybového stavu nepatří aktivní rozhodnutí.
+
 
 Třídní učitel má samostatný přehled Absence žáků, včetně hodin bez podané
 žádosti. Výchozí období pokrývá posledních 30 dní, aby začátek měsíce neschoval
@@ -1066,6 +1236,16 @@ nedořešené hodiny z předchozího měsíce. Přehled odděluje nevyřešenou 
 čekající omluvenku, zamítnutou žádost a výslovně neomluvenou absenci.
 Stáří záznamu ani zamítnutí žádosti samo nepřepíná absenci na neomluvenou.
 Školní lhůty se neodvozují z pevně zadaného počtu dní v klientovi.
+
+Filtr K vyřešení obsahuje nevyřešené a zamítnuté absence bez čekající
+žádosti. Hodiny v čekající omluvence mají samostatný pohled a cestu k žádosti.
+Počty žáků a hodin odpovídají právě filtrovaným záznamům; nejstarší datum
+vychází z času výuky, nikoli pořadí odpovědi. Detail zachovává období a rozsah
+třídy nebo skupiny a výslovně ukazuje všechny stavy daného žáka v tomto rozsahu.
+Při přímém vyřízení absence bez žádosti se nejdříve vybírají konkrétní
+hodiny, teprve poté rozhodnutí a důvod.
+Dlouhý seznam má stránkování; výběr přes stránky zůstává zachovaný.
+Zavření chrání také samotný výběr a poznámku v jiném režimu rozhodnutí.
 
 U hodin bez čekající žádosti může oprávněný učitel přímo označit omluvení,
 neomluvení nebo vrátit stav k vyřešení. Výběr je výslovný, nejvýše 100
@@ -1348,25 +1528,21 @@ publikací ověřuje server.
 ## Postup přípravy rozvrhu
 
 Hlavní navigace rozlišuje Podklady, Sestavení rozvrhu a Kontrolu a zveřejnění.
-Úvodní podklady ukazují konkrétní úkoly a doporučí další chybějící vstup podle
-načtených záznamů. Rok a plán se vybírají či vytvářejí v horním kontextu.
-Navazující úkoly i tlačítka pro pokračování používají stejné pořadí
-z `planner-navigation.ts`: týdny výuky, skupiny, úvazky a zvonění.
+Podklady vedou přímo na týdny výuky. Rok a plán se vybírají či vytvářejí
+v horním kontextu. Podkategorie drží stálé pořadí týdnů výuky, skupin, úvazků,
+zvonění, souběžné výuky a kalendáře. Původní odkaz na přehled otevře týdny
+výuky; chybějící vstup při založení návrhu vede přímo na příslušný podklad.
 Přítomnost záznamů není potvrzení úplnosti rozvrhu; tu ověřuje publikace.
-
-Úvodní úkoly mají pořadí, krátký popis a přímou akci Doplnit nebo Prohlédnout.
-Podkategorie zůstávají viditelné i na úvodním přehledu podkladů. Souběžná výuka
-a kalendář mají stálé místo ve stejné navigaci; nabídka se nemění podle otevřené
-obrazovky. Přehled připravenosti nenahrazuje navigaci. Stejný stručný návod je
-přístupný i v editoru. Rozlišuj zadání výuky od návrhu jeho rozmístění a
-založení prázdného návrhu od automatického generování celého rozvrhu.
+Rozlišuj zadání výuky od návrhu jeho rozmístění a založení prázdného návrhu
+od automatického generování celého rozvrhu. Stručný návod zůstává dostupný
+v editoru.
 
 Nový plán převezme vybraný školní rok. Běžné týdenní režimy nabídni přímo jako
 stejnou výuku každý týden nebo střídání A/B. Kódy a pořadí týdnů se připraví
 z této volby; uživatel následně ověří opakování a jeho začátek. Uložení má
 explicitní pokračování ke skupinám. Souběžnou výuku nastavuj až nad úvazky,
 nikoli uvnitř nastavení střídání týdnů. Pravidla a kalendářní výjimky jsou
-samostatné doplňující úkoly. Detail podkladů má vždy návrat na jejich přehled.
+samostatné podkategorie. Nevkládej mezi ně další přehledovou obrazovku.
 
 Ruční umisťování ponechává plátnu celou šířku. Výběr výuky se otevírá přímo
 nad plátnem ve společném širokém dialogu, na všech zařízeních stejně. Seznam
@@ -1511,9 +1687,17 @@ s pevnou výškou pod několika ovládacími lištami. Krátká okna musejí st�
 umožnit projít celý obsah i použít akce. `StepProgress compactOnNarrow` u
 čistě informačního průvodce na úzké ploše vizuálně ponechá aktuální krok
 a pořadí; celý seznam zůstává přístupný asistivním technologiím. Interaktivní
-kroky zachovávají číslo i název každého kroku. Na úzké ploše se skládají
-pod sebe; samotná čísla bez popisků nejsou dostatečná navigace.
+kroky zachovávají číslo i název každého kroku. Při `compactOnNarrow` se na
+úzké ploše skládají do sloupců s číslem nad zalomitelným názvem, aby navigace
+neodsouvala pracovní obsah. Pokud je prostor vzhledem k velikosti textu
+příliš úzký, vracejí se do čitelných řádků. Bez této volby se skládají pod
+sebe. Samotná čísla bez popisků nejsou dostatečná navigace.
 
+
+Horizontální navigace sama nekreslí spodní oddělovač. Oddělení od obsahu
+vlastní její kontejner: `PanelToolbar` má spodní linku jen tehdy, když za ním
+ve stejné kartě následuje obsah. Samostatnou navigační kartu uzavírá její
+vlastní obrys, další vnitřní linku nepřidávej.
 
 ## Kategorie evidence školy
 
@@ -1535,3 +1719,34 @@ Kontrola před zveřejněním odděluje blokující nálezy a doplňující upoz
 Stejný nález z publikace a diagnostiky nevykresluj dvakrát. U nálezu výuky
 zobraz předmět, skupinu, učitele a týden; oprava vede na konkrétní umístění,
 úvazek nebo nastavení varianty. Dlouhé seznamy stránkuj.
+
+
+### Kontrola návrhu generátoru
+
+Připravenost návrhu a dostupnost převzetí odvozuj ze stejného modulového
+vyhodnocení. Náhled musí odpovídat aktuálnímu výsledku i revizi podkladů;
+zastaralý návrh nesmí nabízet aktivní převzetí. Novější výsledek vyžaduje
+obnovu náhledu, změna vstupních podkladů nové sestavení. Potvrzovací dialog
+nenahrazuje tyto kontroly a server zůstává autoritativní.
+
+Akce pro blokující chyby otevírá pouze chyby; preference a neověřené
+podmínky mají vlastní přístup. Porovnání změn uvádí týden cyklu, den,
+číslo hodiny, celé časové rozpětí a učebnu ze správného snímku. Také odebranou
+hodinu lze otevřít v původním rozvrhu. Prázdné porovnání vysvětluje, že se
+časy ani učebny nezměnily. Souhrn běhu a pokrytí dotace tvoří jeden přehled.
+
+
+### Nálezy před zveřejněním
+
+Kontrola odděluje nutné opravy, podmínky k posouzení a preference.
+Nesčítej je do počtu chybných hodin ani do nesrozumitelného skóre.
+Kategorie neobsahují součty různých jednotek. Jednotlivé problémy mají
+společné skupiny pro publikační i diagnostické nálezy; počet uvnitř skupiny
+znamená počet dostupných záznamů k prohlédnutí, nikoli počet různých hodin.
+Stejnou situaci deduplikuj podle kódu a strukturovaného kontextu, nikoli
+podle textu serverové zprávy. Shodné žákovské preference spoj podle stejného
+kontextu, ukaž počet dotčených osob a zachovej jejich identity i součet penalizace.
+Konkrétní nález uvádí výuku, čas a opakování v období. První skupina s více
+nálezy je otevřená; další mají přímé rozbalení a vlastní stránkování.
+Zastaralý výsledek nezobrazuj jako dokončenou kontrolu. Akce zveřejnění patří
+na konec kontrolované karty a stále vyžaduje autoritativní kontrolu API.

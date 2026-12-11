@@ -23,6 +23,7 @@ export function ChoiceGroup<T extends string>({
   optionContext,
   required = false,
   layout = "wrap",
+  stretch = true,
   className,
 }: {
   label: string;
@@ -33,6 +34,7 @@ export function ChoiceGroup<T extends string>({
   optionContext?: string;
   required?: boolean;
   layout?: "wrap" | "scroll" | "list" | "grid" | "cards";
+  stretch?: boolean;
   className?: string;
 }) {
   const name = useId();
@@ -71,6 +73,7 @@ export function ChoiceGroup<T extends string>({
       ref={ref}
       className={cn("ui-choice-group", className)}
       data-layout={layout}
+      data-stretch={stretch}
       role="radiogroup"
       aria-label={label}
     >

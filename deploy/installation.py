@@ -1,5 +1,6 @@
 """One school installation: configuration, service lifecycle and recoverable backups."""
 
+import base64
 import contextlib
 import fcntl
 import hashlib
@@ -170,7 +171,8 @@ class Installation:
                     value
                     for key, value in values.items()
                     if any(
-                        token in key for token in ("PASSWORD", "SECRET", "TOKEN", "URL")
+                        token in key
+                        for token in ("PASSWORD", "SECRET", "TOKEN", "URL", "KEY")
                     )
                     and len(value) > 3
                 )
@@ -224,6 +226,16 @@ class Installation:
                 "Před změnou instalace uvolni alespoň 3 GiB na instalačním disku."
             )
 
+    def ensure_identity_key(self):
+        if not self.config.exists():
+            return
+        values = read_env(self.config)
+        if not values.get("CREDENTIAL_ENCRYPTION_KEY"):
+            values["CREDENTIAL_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(
+                secrets.token_bytes(32)
+            ).decode()
+            write_env(self.config, values)
+
     def install(self, domain, proxy, offline=False):
         self.require_space()
         if (self.root / "installation.json").exists():
@@ -249,6 +261,7 @@ class Installation:
                     ),
                 },
             )
+        self.ensure_identity_key()
         if not offline:
             self.compose("pull", "--policy", "missing")
         with console.step("services", "Spuštění služeb"):
@@ -565,6 +578,7 @@ class Installation:
             raise ValueError(
                 "Runtime není kompletně připravený. Instalace se nezměnila."
             )
+        self.ensure_identity_key()
         refs = {
             "API_IMAGE": release.api_image,
             "BOD_RUNTIME": str(runtime),

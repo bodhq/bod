@@ -49,6 +49,15 @@
       padding var(--sidebar-motion),
       gap var(--sidebar-motion);
   }
+  .sidebar-brand-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: var(--bod-space-1);
+  }
+  .app-sidebar[data-collapsed="true"] .sidebar-brand-actions {
+    flex-direction: column;
+  }
   .sidebar-brand > .ui-navigation-button {
     flex-shrink: 0;
   }

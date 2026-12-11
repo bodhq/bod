@@ -20,6 +20,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ModuleCatalog } from "./catalog";
 import { loadModules } from "./installed-modules";
 import { workspaceBreadcrumbs } from "./navigation";
+import { notificationPresentation } from "./notification-presentation";
 import { PageBoundary } from "./PageBoundary";
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
@@ -79,6 +80,9 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
       })),
   ];
   const extensions = Object.assign({}, ...installed.map((module) => module.extensions ?? {}));
+  extensions["notifications.presentation"] = notificationPresentation(
+    new Set(installed.filter((module) => module.canAccess(can, role)).map((module) => module.id)),
+  );
   extensions["access.permission-groups"] = Object.fromEntries(
     installed.flatMap((module) => {
       const title = navigationTitle(module.navigation);

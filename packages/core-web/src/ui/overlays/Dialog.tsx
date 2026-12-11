@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
+import { PanelContent } from "../layout/Panel";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActionsContext } from "./DialogActions";
 
@@ -270,7 +271,7 @@ export function Dialog({
                 </p>
               )}
               <DialogActionsContext.Provider value={footer}>
-                {children}
+                <PanelContent>{children}</PanelContent>
               </DialogActionsContext.Provider>
             </section>
           )}

@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAppearanceStore } from "../appearance/preferences";
 import { useAuthUser } from "../auth/store";
 import { useTranslation } from "../i18n/runtime";
+import { NotificationBell } from "../notifications/views/NotificationBell";
 import { Link, usePathname } from "../routing";
 import { Avatar } from "../ui/feedback/Avatar";
 import { Skeleton } from "../ui/feedback/Skeleton";
@@ -104,6 +105,7 @@ export function AppShell({
             <p className="mobile-shell-title">
               {navigationPending && !current ? <Skeleton variant="title" /> : currentTitle}
             </p>
+            <NotificationBell />
             <Link
               href="/app/settings/profile"
               className="nav-link mobile-shell-account"

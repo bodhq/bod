@@ -96,7 +96,10 @@ def visible(repo: DomainRepository, actor: AccessContext) -> list[dict[str, Any]
     query = (
         select(
             notifications,
-            *[column.label("event_" + column.name) for column in events.columns],
+            *[
+                column.label("notification_event__" + column.name)
+                for column in events.columns
+            ],
         )
         .join(events, events.c.id == notifications.c.event_id)
         .where(
@@ -108,7 +111,8 @@ def visible(repo: DomainRepository, actor: AccessContext) -> list[dict[str, Any]
     permissions: dict[UUID, bool] = {}
     for mapping in repo.db.execute(query).mappings():
         event = {
-            column.name: mapping["event_" + column.name] for column in events.columns
+            column.name: mapping["notification_event__" + column.name]
+            for column in events.columns
         }
         key = event["id"]
         if key not in permissions:

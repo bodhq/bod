@@ -4,8 +4,11 @@ import {
   EmptyState,
   ErrorState,
   LoginView,
+  MfaView,
   ModuleLayout,
   i18n as moduleI18n,
+  NotificationsView,
+  PasswordResetView,
   ProfileView,
   SecurityView,
   useAuthUser,
@@ -67,9 +70,11 @@ function AgendaRoutes() {
   return (
     <Routes>
       <Route path="/app" element={<Home />} />
+      <Route path="/app/notifications" element={<NotificationsView />} />
       <Route path="/app/settings" element={<Navigate to="/app/settings/profile" replace />} />
       <Route path="/app/settings/profile" element={<ProfileView />} />
       <Route path="/app/settings/appearance" element={<AppearanceView />} />
+      <Route path="/app/settings/security/mfa" element={<MfaView />} />
       <Route path="/app/settings/security" element={<SecurityView />} />
       <Route path="/app/settings/access" element={<AccessView />} />
       {modules.flatMap((module) =>
@@ -105,6 +110,7 @@ function AgendaRoutes() {
 export function Application() {
   return (
     <Routes>
+      <Route path="/password-reset" element={<PasswordResetView />} />
       <Route path="/login" element={<LoginView />} />
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="*" element={<Protected />} />
