@@ -92,3 +92,21 @@
   not fix the same inconsistency separately in each screen.
 - Report what was changed and what was actually verified. Do not claim a visual
   review unless a browser or screenshots were inspected.
+
+## Contributing & Commit Conventions (Mandatory)
+
+These requirements apply to every AI agent and development tool:
+
+1. Before starting any work, read and follow `CONTRIBUTING.md`.
+2. Never create a commit outside its Conventional Commits rules. Use English,
+   the permitted types, an optional lowercase scope, an imperative description,
+   and a header of at most 72 characters. No `wip`, `tmp`, generic messages,
+   or unrelated changes in one commit. PR titles follow the same rules.
+3. Before every commit, inspect `git diff --staged`, run lint and typecheck,
+   and run the relevant project tests. Choose checks appropriate to the staged
+   change as described in `CONTRIBUTING.md`; report what actually ran and any
+   failures. This does not authorize unrelated tests or changes.
+4. When fixing a GitHub issue, add `Fixes #<issue>` to the commit body or PR
+   description, using the actual issue number.
+5. Keep the existing working tree intact and stage only the intended change.
+   Do not bypass commit checks or rewrite published history to satisfy them.

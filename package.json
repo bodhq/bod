@@ -7,7 +7,8 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "dev:setup": "scripts/run uv sync --all-packages --all-groups --frozen && pnpm gen:api",
+    "hooks:install": "git config --local core.hooksPath .githooks",
+    "dev:setup": "pnpm hooks:install && scripts/run uv sync --all-packages --all-groups --frozen && pnpm gen:api",
     "dev": "pnpm modules:build && concurrently -k -n api,web,modules \"pnpm api:dev\" \"pnpm web:dev\" \"pnpm modules:dev\"",
     "build": "pnpm gen:api && pnpm --filter @bod/web build && pnpm modules:build",
     "build:api": "docker build -f apps/api/Dockerfile -t bod-api:local .",

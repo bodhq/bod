@@ -4,35 +4,145 @@ Změny začleňuj přes Pull Request do `develop` nebo `main`. Před sloučením
 vyžádej review podle `.github/CODEOWNERS`. Vynucení review a povinných kontrol
 se nastavuje v pravidlech větví na GitHubu; samotný CODEOWNERS je nezapíná.
 
-## Větve a commity
+## Commity
 
-Název větve má formát `prefix/kratky-popis`, malými písmeny, číslicemi
-a pomlčkami, celkem nejvýše 50 znaků. Kontrola `python3 scripts/ci.py metadata` připouští:
+Pro všechny nové commity i názvy PR je povinný Conventional Commits formát:
 
-| Prefix | Účel |
+```text
+<type>(<scope>): <imperative description>
+```
+
+Scope je volitelný: `docs: document installation prerequisites` je platné.
+Celá hlavička má nejvýše **72 znaků**, včetně typu a scope. Používej angličtinu,
+rozkazovací způsob (`add`, `fix`, `remove`, nikoli `added` nebo `fixes`), malé
+první písmeno popisu a žádnou tečku na konci. Zbytek zprávy piš také anglicky.
+Popis pojmenuje konkrétní změnu a její účel. `update`, `wip`, `tmp`, `changes`
+a `fix bug` nestačí. Delší vysvětlení důvodu patří do těla za prázdný řádek.
+
+| Povolený typ | Použití |
 | --- | --- |
-| `feat/` | Nová funkce |
-| `fix/` | Oprava chyby |
-| `docs/` | Dokumentace |
-| `chore/` | Údržba repozitáře |
-| `refactor/` | Změna struktury kódu |
-| `test/` | Testy |
-| `infra/` | Infrastruktura a CI |
+| `feat` | Nová funkce |
+| `fix` | Oprava chování |
+| `refactor` | Změna struktury bez změny chování |
+| `docs` | Dokumentace |
+| `test` | Testy a jejich scénáře |
+| `chore` | Údržba repozitáře a závislostí |
+| `ci` | Automatické kontroly a vydávání |
+| `perf` | Zrychlení nebo menší spotřeba prostředků |
+| `build` | Sestavení a balení |
 
-Commity rozděl podle ucelených změn a jejich závislostí. Opravy vzniklé při
-review sluč do příslušného commitu; odděluj API kontrakt, frontend, provoz
-a dokumentaci, pokud to pomůže kontrole. Větev `dependabot/…` spravuje automatizace.
+Scope píš malými písmeny, začíná písmenem a může obsahovat číslice a pomlčky.
+Odpovídá vlastníkovi změny, například `api`, `web`, `core-api`, `core-web`,
+`auth`, `db`, `school`, `rooms`, `timetable`, `classbook`, `grading`,
+`communication`, `assignments`, `calendar`, `forms`, `reservations`,
+`deploy`, `deps`, `repo`, `ci` nebo `docs`. Není to uzavřený seznam.
 
-## Pull Request
+```text
+feat(timetable): show conflicts before placing a lesson
+fix(auth): preserve the destination after signing in
+ci: validate commit messages before merging
+```
 
-Název používá Conventional Commits: `typ(scope): popis`, například
-`feat(timetable): přidat výběr týdne` nebo `refactor(core-api): oddělit migrace`.
-Scope je volitelný a pojmenovává vlastníka změny; seznam agend není natvrdo
-v CI. `!` označuje nekompatibilní změnu. Popis musí být neprázdný.
+Commity rozděl podle ucelených změn a jejich závislostí. Nemíchej nesouvisející
+úpravy. Opravy z review začleň do příslušného commitu před mergem. Při opravě
+GitHub issue přidej do patičky commitu nebo popisu PR `Fixes #123` nebo
+`Closes #123`, se skutečným číslem issue. Automatické uzavření nastává po
+začlenění do výchozí větve GitHubu, nikoli už pouhým pushem do `develop`.
 
-V popisu uveď řešený problém, výsledné chování a skutečně provedené ověření.
-Lokální kontroly popisuje [testování](docs/content/development/testing.md); pipelines a vydávání
-shrnuje [CI příručka](docs/content/development/releases.md).
+### Breaking changes
+
+Nekompatibilní změna musí mít **obě** označení: `!` za typem nebo scope a
+patičku `BREAKING CHANGE:`. Patička vysvětlí dopad a potřebný migrační postup.
+
+```text
+feat(api)!: require explicit school year selection
+
+BREAKING CHANGE: Send school_year_id when creating a teaching group.
+
+Fixes #123
+```
+
+### Lokální kontrola a CI
+
+Po klonování zapni verzované hooky. Totéž automaticky provede `pnpm dev:setup`.
+Potřebuješ Git a Python 3; validátor nemá externí závislosti.
+
+```sh
+pnpm hooks:install
+```
+
+`commit-msg` odmítne neplatnou zprávu před vytvořením commitu. `pre-push`
+zkontroluje nové commity před odesláním, včetně commitů vytvořených při vypnutých
+hoocích. U nové větve porovnává dosažitelnost s lokálními referencemi cílového
+pojmenovaného remote; nejprve je aktualizuj přes `git fetch origin`. Mazání
+větví se zprávami commitů nesouvisí. Existující historii nepřepisujeme.
+
+Stejný validátor používá rychlý job `metadata` ve workflow Pull request pro
+název PR a nové commity vůči cílové větvi. Nepotřebuje npm ani API prostředí.
+Kontrolu lze spustit přímo:
+
+```sh
+python3 scripts/commit_conventions.py range origin/develop HEAD
+python3 -m unittest discover -s tests/tooling -v
+```
+
+Automatická kontrola ověřuje formát, délku, běžné nesprávné tvary sloves,
+vágní zprávy a označení breaking changes. Smysl popisu, úplnou anglickou
+gramatiku a souvislost změn musí ověřit autor a reviewer.
+
+## Větve a Pull Requesty
+
+Používej `feat/short-description`, `fix/short-description`, `chore/...` nebo
+jiný výše uvedený typ. Název má 5–50 znaků, popis obsahuje jen malá písmena,
+číslice a pomlčky. Starší `infra/...` zůstává podporované; nové CI změny patří
+do `ci/...`. `main`, `develop` a automatické větve `dependabot/...` mají výjimku
+z názvu větve, nikoli z formátu nových commitů a PR.
+
+Název PR má stejná pravidla jako hlavička commitu. U breaking PR uveď také
+`BREAKING CHANGE:` v jeho popisu a zachovej jej v následném squash commitu.
+Popis stručně vysvětlí problém, výsledné chování, skutečně provedené kontroly
+a podstatná omezení. Review vyžádej podle `.github/CODEOWNERS`.
+
+Před **každým commitem** prohlédni `git diff --staged` a spusť lint, typecheck
+a relevantní testy. Standardní příkazy z kořene jsou:
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+Pro úzce vymezenou změnu použij odpovídající cílené kontroly podle
+[testování](docs/content/development/testing.md) a uveď jejich rozsah v PR.
+Změna samotných pravidel commitů potřebuje jejich jednotkové testy a lint
+Python skriptů, nikoli generování rozvrhu nebo build všech agend.
+
+### Vynucení na GitHubu
+
+Lokální hooky lze vypnout a CI běží až po přijetí pushe. Pro `main` a `develop`
+proto nastav GitHub ruleset: povinný PR, úspěšné joby `metadata` a `check`,
+review podle CODEOWNERS, zákaz force pushů a mazání, bez běžných bypassů.
+Používej squash merge s výchozí hlavičkou z názvu PR a tělem z popisu PR;
+před potvrzením ověř výslednou zprávu. Nastavení serveru není součástí hooků.
+
+Pokud chceš neplatné zprávy odmítat **při přijetí pushe i do pracovních větví**,
+použij serverové pravidlo **Restrict commit metadata / commit message pattern**
+pro všechny příslušné větve. Dostupnost ověř v nastavení GitHubu. Pravidlo
+kontroluje i příchozí commity při squash merge; nenahrazuje náš úplný validátor.
+Na vlastním Git serveru lze použít `pre-receive` hook. Samotný soubor v tomto
+repozitáři nemůže zaručit serverové odmítnutí ani zabránit `--no-verify`.
+Podrobnosti: [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+
+## Release poznámky
+
+Každý GitHub Release musí před publikováním obsahovat krátký, srozumitelný
+souhrn pro uživatele: nové možnosti, podstatné opravy a případné kroky při
+aktualizaci. Veřejný changelog čerpá z těchto poznámek. Automaticky generovaný
+seznam PR je podklad, nikoli hotový text. Nepublikuj interní poznámky,
+samotné hashe ani nevysvětlené technické názvy.
+
+Současné CI vytváří draft s generovanými poznámkami; před jeho zveřejněním je
+uprav. Postup shrnuje [CI a vydávání](docs/content/development/releases.md).
 
 ## Závislosti
 
