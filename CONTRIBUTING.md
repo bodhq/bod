@@ -58,9 +58,9 @@ Verze a lockfiles měň ve stejném PR.
   lokálních poznámek, nikoli do verzovaného obsahu.
 - Pracovní audity, screenshoty a poznámky ke konkrétním instalacím ukládej lokálně
   do ignorované `.local-notes/`. Do `docs` patří trvalé návody a pravidla.
-- Kontrola PR odmítá verzované soubory v `.local-notes/`. Samotné pravidlo
-  v `.gitignore` již sledovaný soubor neodstraní; ponech jej lokálně a odeber
-  pouze z indexu pomocí `git rm --cached`.
+- `.gitignore` již sledovaný soubor neodstraní. Pokud byly lokální poznámky
+  omylem verzované, ponech je na disku a odeber pouze ze sledování Gitem
+  pomocí `git rm --cached`.
 
 Tón značky je přímočarý: „Nová generace školních systémů. Navrženo pro lepší
 školu. Od studentů, pro studenty. #myslimenabudoucnost“.

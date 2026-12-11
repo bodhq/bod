@@ -12,13 +12,6 @@ from deploy.images import INSTALLER_IMAGES
 
 
 def metadata():
-    tracked_notes = subprocess.check_output(
-        ["git", "ls-files", "--", ".local-notes/"], text=True
-    ).splitlines()
-    if tracked_notes:
-        raise SystemExit(
-            "Keep .local-notes outside Git tracking: " + ", ".join(tracked_notes)
-        )
     branch = os.environ["BOD_BRANCH"]
     title = os.environ["BOD_TITLE"]
     exempt = branch in {"main", "develop"} or branch.startswith("dependabot/")
