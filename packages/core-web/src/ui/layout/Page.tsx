@@ -1,0 +1,205 @@
+import type { ComponentPropsWithRef, ReactNode } from "react";
+
+import {
+  createContext,
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { cn } from "../../utils";
+import { PageBreadcrumbs, PageHeaderActions } from "../navigation/PageBreadcrumbs";
+import { Panel, PanelHeader, PanelToolbar } from "./Panel";
+
+const ModuleNavigationContext = createContext<(id: string, navigation: ReactNode | null) => void>(
+  () => {},
+);
+
+export function useModuleNavigation() {
+  return useContext(ModuleNavigationContext);
+}
+
+export function Page({ children, className, ...props }: ComponentPropsWithRef<"div">) {
+  return (
+    <div {...props} className={cn("app-page", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function useDocumentTitle(title: string) {
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+}
+
+export function ModuleLayout({
+  title,
+  actions,
+  navigation,
+  children,
+  className,
+  showTitle = false,
+  contentKey,
+}: {
+  title: string;
+  actions?: ReactNode;
+  navigation?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+  showTitle?: boolean;
+  contentKey?: string;
+}) {
+  useDocumentTitle(title);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (contentKey === undefined) return;
+    content.current?.closest<HTMLElement>(".app-main")?.scrollTo(0, 0);
+    content.current?.focus({ preventScroll: true });
+  }, [contentKey]);
+  const topbar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const header = topbar.current;
+    const main = header?.closest<HTMLElement>(".app-main");
+    if (!header || !main) return;
+    const measure = () =>
+      main.style.setProperty(
+        "--module-topbar-height",
+        `${header.getBoundingClientRect().height}px`,
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      main.style.removeProperty("--module-topbar-height");
+    };
+  }, []);
+  const [registeredNavigation, setRegisteredNavigation] = useState<Record<string, ReactNode>>({});
+  const registerNavigation = useCallback((id: string, value: ReactNode | null) => {
+    setRegisteredNavigation((current) => {
+      if (value === null) {
+        if (!(id in current)) return current;
+        const next = { ...current };
+        delete next[id];
+        return next;
+      }
+      return current[id] === value ? current : { ...current, [id]: value };
+    });
+  }, []);
+  const navigations = useMemo(
+    () => [
+      ...(navigation ? [{ id: "provided", content: navigation }] : []),
+      ...Object.entries(registeredNavigation).map(([id, content]) => ({
+        id: `registered:${id}`,
+        content,
+      })),
+    ],
+    [navigation, registeredNavigation],
+  );
+  return (
+    <div className="module-layout">
+      <header
+        ref={topbar}
+        className="module-topbar"
+        data-has-navigation={navigations.length > 0}
+        data-has-actions={false}
+      >
+        <div className="module-topbar-navigation">
+          {navigations.map(({ id, content }) => (
+            <Fragment key={id}>{content}</Fragment>
+          ))}
+        </div>
+        <div className="module-topbar-actions">
+          <PageHeaderActions />
+        </div>
+      </header>
+      <Page
+        ref={content}
+        tabIndex={contentKey === undefined ? undefined : -1}
+        className={cn("module-layout-content", className)}
+      >
+        {showTitle ? (
+          <PageHeader
+            title={title}
+            showBreadcrumbs={false}
+            showAppActions={false}
+            actions={actions}
+          />
+        ) : (
+          <h1 className="sr-only">{title}</h1>
+        )}
+        <ModuleNavigationContext.Provider value={registerNavigation}>
+          {!showTitle && actions && <PanelToolbar>{actions}</PanelToolbar>}
+          {children}
+        </ModuleNavigationContext.Provider>
+      </Page>
+    </div>
+  );
+}
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+  showBreadcrumbs = true,
+  showAppActions = true,
+  level = "h1",
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  showBreadcrumbs?: boolean;
+  showAppActions?: boolean;
+  level?: "h1" | "h2";
+}) {
+  return (
+    <PanelHeader
+      title={title}
+      description={description}
+      level={level}
+      context={showBreadcrumbs && <PageBreadcrumbs currentTitle={title} />}
+      actions={
+        (actions || showAppActions) && (
+          <>
+            {actions}
+            {showAppActions && <PageHeaderActions />}
+          </>
+        )
+      }
+    />
+  );
+}
+
+export function Section({
+  title,
+  description,
+  icon,
+  actions,
+  children,
+  className,
+}: {
+  title: string;
+  description?: string;
+  icon?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Panel as="section" className={cn("ui-section", className)}>
+      <div className="section-header">
+        <PanelHeader title={title} description={description} icon={icon} />
+      </div>
+      <div className="section-content">
+        {actions && <div className="section-actions">{actions}</div>}
+        {children}
+      </div>
+    </Panel>
+  );
+}

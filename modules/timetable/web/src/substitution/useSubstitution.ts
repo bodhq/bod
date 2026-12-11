@@ -1,0 +1,167 @@
+import type { LessonChangesCreate, ScheduleLesson } from "@bod/api-client/types.gen";
+
+import {
+  addDays,
+  isSchoolDate,
+  today,
+  useAuthUser,
+  usePermissions,
+  useQueryValue,
+  useWorkspaceRefresh,
+  workspaceKey,
+} from "@bod/core";
+import { schoolRole } from "@bod/school";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { type SetStateAction, useState } from "react";
+
+import { materializeLesson } from "../schedule/api";
+import { scheduleQueries } from "../schedule/queries";
+import { dailySection } from "../workspace/navigation";
+import { usePlanningCommand } from "../workspace/usePlanningCommand";
+import { substitutionApi } from "./api";
+import { substitutionLessonKey } from "./lessons/model";
+import { requestApi } from "./requests/api";
+
+export function useSubstitution() {
+  const user = useAuthUser(),
+    can = usePermissions(),
+    command = usePlanningCommand(),
+    refresh = useWorkspaceRefresh();
+  const [requestedSection] = useQueryValue("changesTab");
+  const ownRequests = schoolRole(user) === "teacher" && can("timetable.read");
+  const [legacyResource] = useQueryValue("evidence");
+  const section = dailySection(
+    legacyResource === "teacher_unavailability" ? "absences" : requestedSection,
+    can,
+    ownRequests,
+  );
+  const [from, setFrom] = useQueryValue("changesFrom", today());
+  const [to] = useQueryValue("changesTo", from);
+  const period = { from, to };
+  const validPeriod =
+    isSchoolDate(from) && isSchoolDate(to) && from <= to && to <= addDays(from, 92);
+  const scopeKey = `${from}:${to}`;
+  const [selection, setSelection] = useState({ scope: scopeKey, ids: [] as string[] }),
+    [offset, setOffset] = useState(0);
+  const selected = selection.scope === scopeKey ? selection.ids : [];
+  const schedule = useQuery({
+    ...scheduleQueries.week(
+      period.from,
+      isSchoolDate(period.to) ? addDays(period.to, 1) : period.from,
+      "",
+      true,
+    ),
+    enabled:
+      section === "lessons" && can("timetable.substitute") && can("timetable.read") && validPeriod,
+  });
+  const proposals = useQuery({
+    queryKey: [...workspaceKey, "substitution-proposals", offset],
+    queryFn: ({ signal }) => requestApi.proposals({ query: { offset, limit: 20 }, signal }),
+    enabled: section === "requests" && can("timetable.substitute"),
+  });
+  const [draft, setDraft] = useState<LessonChangesCreate[] | null>(null);
+  const [draftNames, setDraftNames] = useState<Record<string, Record<string, string>>>({});
+  const [materialized, setMaterialized] = useState<Record<string, string>>({});
+  const hydrated = (schedule.data ?? []).map((lesson) => ({
+    ...lesson,
+    lesson_occurrence_id:
+      lesson.lesson_occurrence_id ?? materialized[substitutionLessonKey(lesson)] ?? null,
+  }));
+  const materialize = async (lessons: ScheduleLesson[]) => {
+    const ids = await Promise.all(
+      lessons.map(
+        async (lesson) =>
+          lesson.lesson_occurrence_id ??
+          (await materializeLesson(lesson.timetable_entry_id, lesson.scheduled_date)).id,
+      ),
+    );
+    setMaterialized((previous) => ({
+      ...previous,
+      ...Object.fromEntries(
+        lessons.map((lesson, i) => [substitutionLessonKey(lesson), ids[i] ?? ""]),
+      ),
+    }));
+    return ids;
+  };
+  const recommendations = useMutation({
+    mutationFn: async ({
+      replace,
+      lesson,
+    }: {
+      replace: "teacher" | "room";
+      lesson: ScheduleLesson;
+      scope: string;
+    }) => {
+      const [id] = await materialize([lesson]);
+      return substitutionApi.substitutes({
+        body: { lesson_occurrence_id: id ?? "", replace, limit: 10, max_evaluations: 100 },
+      });
+    },
+  });
+  const recommend = (lesson: ScheduleLesson, replace: "teacher" | "room") => {
+    if (lesson.change_type === "cancelled") return;
+    setSelection({ scope: scopeKey, ids: [substitutionLessonKey(lesson)] });
+    recommendations.mutate({ replace, lesson, scope: scopeKey });
+  };
+  const decide = useMutation({
+    mutationFn: async ({
+      id,
+      decision,
+      note,
+      revision,
+    }: {
+      id: string;
+      decision: "apply" | "reject" | "withdraw";
+      note: string;
+      revision: string;
+    }) => {
+      return command(
+        `proposal:${id}:${decision}`,
+        revision,
+        { decision, note: note || null },
+        (body) => requestApi.decide({ path: { request_id: id }, body }),
+      );
+    },
+    onSuccess: async () => {
+      await refresh();
+      await proposals.refetch();
+    },
+  });
+  return {
+    ownRequests,
+    scopeKey,
+    user,
+    can,
+    hydrated,
+    period,
+    section,
+    validPeriod,
+    setPeriod: (value: { from: string; to: string }) => {
+      setFrom(value.from, { changesTo: value.to });
+      setSelection({ scope: `${value.from}:${value.to}`, ids: [] });
+      recommendations.reset();
+    },
+    selected,
+    setSelected: (value: SetStateAction<string[]>) => {
+      setSelection({ scope: scopeKey, ids: typeof value === "function" ? value(selected) : value });
+      recommendations.reset();
+    },
+    offset,
+    setOffset,
+    schedule,
+    proposals,
+    draft,
+    draftNames,
+    setDraft: (
+      value: LessonChangesCreate[] | null,
+      names: Record<string, Record<string, string>> = {},
+    ) => {
+      setDraft(value);
+      setDraftNames(names);
+    },
+    materialize,
+    recommendations,
+    recommend,
+    decide,
+  };
+}

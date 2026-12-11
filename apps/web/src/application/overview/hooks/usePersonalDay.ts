@@ -1,20 +1,23 @@
-"use client";
+import {
+  addDays,
+  schoolDay,
+  useAuthUser,
+  usePermissions,
+  useQueryValue,
+  useSchoolDay,
+  workspaceKey,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { useAuthUser } from "@/core/auth/store";
-import { useQueryValue } from "@/core/hooks/useQueryValue";
-import { workspaceKey } from "@/core/records/api";
-import { usePermissions } from "@/core/records/hooks";
-import { addDays, schoolDay } from "@/core/time/school";
-import { useSchoolDay } from "@/core/time/useSchoolClock";
-import { getAttendanceView } from "@/modules/classbook/attendance-api";
-import { classbookQueries } from "@/modules/classbook/queries";
-import { useChildren } from "@/modules/school/hooks/useChildren";
-import { timetableQueries } from "@/modules/timetable/queries";
-
+import { useOverviewApis } from "../api";
 import { chronologicalSchedule, teachingDay, teachingDayTitle } from "../day";
 
 export function usePersonalDay() {
+  const {
+    classbook: { classbookQueries, getAttendanceView },
+    school: { useChildren },
+    timetable: { timetableQueries },
+  } = useOverviewApis();
   const user = useAuthUser();
   const can = usePermissions();
   const { parent, children } = useChildren();

@@ -84,6 +84,8 @@ Table users {
   is_active boolean [not null, default: true]
   must_change_password boolean [not null, default: true]
   avatar_url varchar(512)
+  avatar_kind varchar(16) [not null, default: 'generated']
+  avatar_style_version integer
 
   first_name varchar(100)
   last_name varchar(100)
@@ -99,6 +101,7 @@ Table users {
   }
 
   Note: 'Profil může být neúplný. Username se při zápisu normalizuje. Admin používá samostatný účet. Účty s historickými vazbami se deaktivují.'
+  email_verified_at timestamptz
 }
 
 Table roles {
@@ -528,6 +531,7 @@ Table teaching_plans {
   }
 
   Note: 'Verze zadání výuky sdílená variantami rozvrhu. cycle_anchor_monday je začátek prvního kroku vlastního cyklu; může předcházet školnímu roku. Po prvním publikování se zmrazí včetně kroků cyklu, typů týdnů, kalendáře, zadání a bloků. Další změny vyžadují nový plán, který může zachovat původní kotvu a fázi cyklu.'
+  timezone varchar(100) [not null]
 }
 
 Table teaching_assignments {
@@ -548,7 +552,7 @@ Table teaching_assignments {
     teacher_id
   }
 
-  Note: 'Skupina musí patřit do školního roku plánu. Rozsah výuky je v teaching_assignment_weeks zvlášť pro každý typ týdne. Chybějící řádek znamená bez výuky. Zmrazená zadání se nepřepisují.'
+  Note: 'Skupina musí patřit do školního roku plánu. Rozsah výuky je v teaching_assignment_weeks zvlášť pro každý typ týdne. Chybějící řádek znamená nezadáno, explicitní 0 znamená bez výuky. Zmrazená zadání se nepřepisují.'
 }
 
 Table teaching_cycle_weeks {
@@ -623,9 +627,9 @@ Table teaching_assignment_weeks {
     cycle_week_id
   }
   checks {
-    `periods > 0` [name: 'assignment_weeks_periods_positive']
+    `periods >= 0` [name: 'assignment_weeks_periods_nonnegative']
   }
-  Note: 'Počet vyučovacích slotů daného zadání v jednom týdnu tohoto typu. Zadání a typ týdne musí mít stejný plán. Při publikaci počet položek rozvrhu pro každou dvojici přesně odpovídá periods. Například fyzika pouze A, chemie pouze B; běžná matematika má řádek pro A i B.'
+  Note: 'Počet vyučovacích slotů daného zadání v jednom týdnu tohoto typu. Zadání a typ týdne musí mít stejný plán. Při publikaci musí mít každé zadání explicitní dotaci pro všechny typy týdnů a počet položek přesně odpovídá periods. Nula znamená bez výuky. Chybějící řádek znamená nezadáno.'
 }
 
 Table teaching_blocks {
@@ -770,14 +774,27 @@ Table timetable_preferences {
   parameters jsonb
 
   indexes {
-    (timetable_version_id, code) [unique]
+    (timetable_version_id, code) [name: 'ix_timetable_preferences_version_code']
   }
 
   checks {
     `weight >= 0` [name: 'timetable_preferences_weight_nonnegative']
   }
 
-  Note: 'Váhy podporovaných preferencí. Nula vypíná penalizaci. Například minimalizace oken, relativních přesunů nebo preference kmenové učebny. Nejde o povinná pravidla.'
+  Note: 'Váhy podporovaných preferencí. Více pravidel stejného typu se vyhodnocuje nezávisle, včetně pravidel pro různé učitele. Nula vypíná penalizaci. Nejde o povinná pravidla.'
+}
+
+Table timetable_commands {
+  actor_id uuid [not null]
+  command_id uuid [not null]
+  operation varchar(100) [not null]
+  request_hash varchar(64) [not null]
+  response jsonb [not null]
+  created_at timestamptz [not null]
+  indexes {
+    (actor_id, command_id) [pk]
+  }
+  Note: 'Výsledek úspěšného příkazu se ukládá ve stejné transakci jako změna rozvrhu a audit. Opakování stejného příkazu vrátí původní odpověď. Použití stejného ID pro jiný obsah se odmítne. API nepovoluje přímé změny záznamů příkazů.'
 }
 
 // ========================================
@@ -869,6 +886,7 @@ Table classbook_entries {
   }
 
   Note: 'Historický snímek skutečné výuky včetně suplování. NULL occurrence umožňuje mimořádnou výuku. Pozdější změny plánu údaje nepřepisují. Oprava podepsaného zápisu vyžaduje zvláštní oprávnění a audit.'
+  timezone varchar(100) [not null]
 }
 
 Table classbook_participants {
@@ -894,6 +912,8 @@ Table attendance_records {
   excuse_reason text
   excused_by uuid
   excused_at timestamptz
+  unexcused_by uuid [ref: > users.id]
+  unexcused_at timestamptz
 
   note text
 
@@ -947,6 +967,8 @@ Table absence_excuse_requests {
   }
 
   Note: 'Žádost pro již evidované absence. Žadatel musí mít přístup k danému žákovi. Částečné schválení se odvozuje z rozhodnutí položek.'
+  announced_from timestamptz
+  announced_to timestamptz
 }
 
 Table absence_excuse_items {
@@ -1070,6 +1092,7 @@ Ref: timetable_entries.time_slot_id > time_slots.id
 Ref: timetable_entries.room_id > rooms.id
 
 Ref: timetable_preferences.timetable_version_id > timetable_versions.id
+Ref: timetable_commands.actor_id > users.id
 
 Ref: lesson_occurrences.timetable_entry_id > timetable_entries.id
 
@@ -1170,6 +1193,7 @@ TableGroup module_timetable {
   timetable_versions
   timetable_entries
   timetable_preferences
+  timetable_commands
 
   lesson_occurrences
   lesson_changes
@@ -1189,3 +1213,502 @@ Ref: group_study_field_rules.study_field_id > study_fields.id
 Ref: group_study_field_rules.group_id > teaching_groups.id
 Ref: building_floors.building_id > buildings.id
 Ref: rooms.floor_id > building_floors.id
+
+Table identity_rate_buckets {
+  key varchar(64) [pk, not null]
+  attempts integer [not null]
+  expires_at timestamptz [not null]
+}
+
+Table timetable_origins {
+  id uuid [pk, not null]
+  timetable_version_id uuid [not null]
+  entity_type varchar(100) [not null]
+  copy_id uuid [not null]
+  source_id uuid [not null]
+  root_id uuid [not null]
+}
+
+Table conversations {
+  id uuid [pk, not null]
+  kind text [not null]
+  title text
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+}
+
+Table core_commands {
+  actor_id uuid [pk, not null]
+  command_id uuid [pk, not null]
+  operation varchar(100) [not null]
+  request_hash varchar(64) [not null]
+  response jsonb [not null]
+  created_at timestamptz [not null]
+}
+
+Table core_operation_plans {
+  id uuid [pk, not null]
+  kind varchar(100) [not null]
+  created_by uuid [not null]
+  revision varchar(64) [not null]
+  data jsonb [not null]
+  status text [not null]
+  created_at timestamptz [not null]
+  expires_at timestamptz [not null]
+  completed_at timestamptz
+}
+
+Table data_policies {
+  dataset varchar(100) [pk, not null]
+  purpose text [not null]
+  lawful_basis text [not null]
+  source text [not null]
+  recipients jsonb [not null]
+  retention_days integer
+  retention_rule text [not null]
+  reviewed_by uuid [not null]
+  reviewed_at timestamptz [not null]
+}
+
+Table identity_tokens {
+  id uuid [pk, not null]
+  user_id uuid [not null]
+  purpose varchar(32) [not null]
+  address varchar(254) [not null]
+  token_hash varchar(64) [not null]
+  expires_at timestamptz [not null]
+  consumed_at timestamptz
+  failed_attempts integer [not null]
+  created_at timestamptz [not null]
+}
+
+Table media_files {
+  id uuid [pk, not null]
+  uploaded_by uuid [not null]
+  storage_key varchar(64) [not null, unique]
+  filename varchar(255) [not null]
+  content_type varchar(100) [not null]
+  size_bytes integer [not null]
+  sha256 varchar(64) [not null]
+  created_at timestamptz [not null]
+  expires_at timestamptz [not null]
+}
+
+Table mfa_credentials {
+  user_id uuid [pk, not null]
+  encrypted_secret text [not null]
+  enabled boolean [not null]
+  last_counter integer [not null]
+  recovery_hashes jsonb [not null]
+  created_at timestamptz [not null]
+  enabled_at timestamptz
+}
+
+Table school_configuration {
+  id varchar(20) [pk, not null]
+  locale text [not null]
+  timezone text [not null]
+  updated_by uuid
+  updated_at timestamptz [not null]
+}
+
+Table school_events {
+  id uuid [pk, not null]
+  title text [not null]
+  description text
+  organizer_id uuid [not null]
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  all_day boolean [not null]
+  timezone text [not null]
+  location text
+  target_group_ids jsonb [not null]
+  recipient_ids jsonb [not null]
+  status text [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table school_forms {
+  id uuid [pk, not null]
+  title text [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+}
+
+Table school_import_identities {
+  source varchar(100) [pk, not null]
+  external_id varchar(200) [pk, not null]
+  user_id uuid [not null]
+}
+
+Table timetable_change_requests {
+  id uuid [pk, not null]
+  created_by uuid [not null]
+  reason text [not null]
+  changes jsonb [not null]
+  original_lessons jsonb [not null]
+  revision varchar(64) [not null]
+  status text [not null]
+  decision_by uuid
+  decision_note text
+  created_at timestamptz [not null]
+  decided_at timestamptz
+}
+
+Table timetable_snapshots {
+  id uuid [pk, not null]
+  timetable_version_id uuid [not null]
+  revision varchar(64) [not null]
+  data jsonb [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+}
+
+Table conversation_members {
+  conversation_id uuid [pk, not null]
+  user_id uuid [pk, not null]
+  joined_at timestamptz [not null]
+  removed_at timestamptz
+}
+
+Table form_versions {
+  id uuid [pk, not null]
+  form_id uuid [not null]
+  number integer [not null]
+  fields jsonb [not null]
+  recipient_ids jsonb [not null]
+  due_at timestamptz [not null]
+  status text [not null]
+  created_at timestamptz [not null]
+  published_at timestamptz
+}
+
+Table identity_deliveries {
+  id uuid [pk, not null]
+  token_id uuid [not null, unique]
+  encrypted_payload text [not null]
+  status text [not null]
+  attempts integer [not null]
+  available_at timestamptz [not null]
+  claimed_at timestamptz
+  finished_at timestamptz
+}
+
+Table media_links {
+  id uuid [pk, not null]
+  file_id uuid [not null]
+  source_type varchar(100) [not null]
+  source_id uuid [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+}
+
+Table messages {
+  id uuid [pk, not null]
+  sequence bigint [not null, unique]
+  conversation_id uuid [not null]
+  sent_by uuid [not null]
+  body text [not null]
+  created_at timestamptz [not null]
+}
+
+Table conversation_reads {
+  conversation_id uuid [pk, not null]
+  user_id uuid [pk, not null]
+  through_sequence integer [not null]
+}
+
+Table form_responses {
+  id uuid [pk, not null]
+  version_id uuid [not null]
+  responded_by uuid [not null]
+  answers jsonb [not null]
+  submitted_at timestamptz [not null]
+}
+
+Table reservable_resources {
+  id uuid [pk, not null]
+  name text [not null]
+  kind text [not null]
+  room_id uuid [unique]
+  capacity integer [not null]
+  is_active boolean [not null]
+}
+
+Table timetable_operations {
+  id uuid [pk, not null]
+  actor_id uuid [not null]
+  timetable_version_id uuid [not null]
+  revision varchar(64) [not null]
+  replacements jsonb [not null]
+  before jsonb [not null]
+  after jsonb [not null]
+  status text [not null]
+  created_at timestamptz [not null]
+  expires_at timestamptz [not null]
+  applied_at timestamptz
+  undone_by uuid
+}
+
+Table timetable_runs {
+  id uuid [pk, not null]
+  timetable_version_id uuid [not null]
+  created_by uuid [not null]
+  revision varchar(64) [not null]
+  request jsonb [not null]
+  inputs jsonb [not null]
+  result jsonb
+  status text [not null]
+  cancel_requested boolean [not null]
+  evaluated_nodes integer [not null]
+  attempt integer [not null]
+  worker_id uuid
+  created_at timestamptz [not null]
+  started_at timestamptz
+  heartbeat_at timestamptz
+  finished_at timestamptz
+  error_reason varchar(100)
+  error_context jsonb
+  termination_reason varchar(100)
+  accepted_at timestamptz
+  accepted_operation_id uuid [ref: > timetable_operations.id]
+}
+
+Table resource_reservations {
+  id uuid [pk, not null]
+  resource_id uuid [not null]
+  reserved_by uuid [not null]
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  quantity integer [not null]
+  purpose text [not null]
+  status text [not null]
+  availability_verified boolean [not null]
+  created_at timestamptz [not null]
+  cancelled_at timestamptz
+}
+
+Table school_assignments {
+  id uuid [pk, not null]
+  group_id uuid [not null]
+  subject_id uuid [not null]
+  title text [not null]
+  instructions text [not null]
+  due_at timestamptz [not null]
+  allow_late boolean [not null]
+  allow_resubmission boolean [not null]
+  status text [not null]
+  recipient_ids jsonb [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  published_at timestamptz
+}
+
+Table student_grades {
+  id uuid [pk, not null]
+  group_id uuid [not null]
+  student_id uuid [not null]
+  subject_id uuid [not null]
+  period_from date [not null]
+  period_to date [not null]
+  graded_on date [not null]
+  scale jsonb [not null]
+  value text [not null]
+  comment text
+  status text [not null]
+  created_by uuid [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  published_at timestamptz
+}
+
+Table assignment_submissions {
+  id uuid [pk, not null]
+  assignment_id uuid [not null]
+  student_id uuid [not null]
+  text text [not null]
+  attempt integer [not null]
+  submitted_at timestamptz [not null]
+  late boolean [not null]
+  feedback text
+  feedback_by uuid
+  feedback_at timestamptz
+}
+
+Table grade_revisions {
+  id uuid [pk, not null]
+  grade_id uuid [not null]
+  changed_by uuid [not null]
+  reason text [not null]
+  data jsonb [not null]
+  created_at timestamptz [not null]
+}
+
+Table submission_revisions {
+  id uuid [pk, not null]
+  submission_id uuid [not null]
+  data jsonb [not null]
+  created_at timestamptz [not null]
+}
+Ref: conversations.created_by > users.id
+Ref: core_commands.actor_id > users.id
+Ref: core_operation_plans.created_by > users.id
+Ref: data_policies.reviewed_by > users.id
+Ref: identity_tokens.user_id > users.id
+Ref: media_files.uploaded_by > users.id
+Ref: mfa_credentials.user_id > users.id
+Ref: school_configuration.updated_by > users.id
+Ref: school_events.organizer_id > users.id
+Ref: school_forms.created_by > users.id
+Ref: school_import_identities.user_id > users.id
+Ref: timetable_change_requests.created_by > users.id
+Ref: timetable_snapshots.created_by > users.id
+Ref: conversation_members.user_id > users.id
+Ref: conversation_members.conversation_id > conversations.id
+Ref: form_versions.form_id > school_forms.id
+Ref: identity_deliveries.token_id > identity_tokens.id
+Ref: media_links.file_id > media_files.id
+Ref: media_links.created_by > users.id
+Ref: messages.conversation_id > conversations.id
+Ref: messages.sent_by > users.id
+Ref: conversation_reads.(conversation_id, user_id) > conversation_members.(conversation_id, user_id)
+Ref: form_responses.responded_by > users.id
+Ref: form_responses.version_id > form_versions.id
+Ref: reservable_resources.room_id > rooms.id
+Ref: timetable_operations.actor_id > users.id
+Ref: timetable_operations.timetable_version_id > timetable_versions.id
+Ref: timetable_runs.timetable_version_id > timetable_versions.id
+Ref: timetable_runs.created_by > users.id
+Ref: resource_reservations.resource_id > reservable_resources.id
+Ref: resource_reservations.reserved_by > users.id
+Ref: school_assignments.subject_id > subjects.id
+Ref: school_assignments.created_by > users.id
+Ref: school_assignments.group_id > teaching_groups.id
+Ref: student_grades.created_by > users.id
+Ref: student_grades.group_id > teaching_groups.id
+Ref: student_grades.subject_id > subjects.id
+Ref: student_grades.student_id > users.id
+Ref: assignment_submissions.student_id > users.id
+Ref: assignment_submissions.assignment_id > school_assignments.id
+Ref: grade_revisions.grade_id > student_grades.id
+Ref: grade_revisions.changed_by > users.id
+Ref: submission_revisions.submission_id > assignment_submissions.id
+
+TableGroup assignments_api_extensions {
+  school_assignments
+  assignment_submissions
+  submission_revisions
+}
+
+TableGroup calendar_api_extensions {
+  school_events
+}
+
+TableGroup communication_api_extensions {
+  conversations
+  conversation_members
+  messages
+  conversation_reads
+}
+
+TableGroup core_api_extensions {
+  identity_rate_buckets
+  core_commands
+  core_operation_plans
+  data_policies
+  identity_tokens
+  media_files
+  mfa_credentials
+  school_configuration
+  identity_deliveries
+  media_links
+}
+
+TableGroup forms_api_extensions {
+  school_forms
+  form_versions
+  form_responses
+}
+
+TableGroup grading_api_extensions {
+  student_grades
+  grade_revisions
+}
+
+TableGroup reservations_api_extensions {
+  reservable_resources
+  resource_reservations
+}
+
+TableGroup school_api_extensions {
+  school_import_identities
+}
+
+TableGroup timetable_api_extensions {
+  timetable_origins
+  timetable_change_requests
+  timetable_snapshots
+  timetable_operations
+  timetable_runs
+}
+
+Table room_transfer_times {
+  from_room_id uuid [not null, ref: > rooms.id]
+  to_room_id uuid [not null, ref: > rooms.id]
+  seconds integer [not null]
+  source varchar(1000) [not null]
+  updated_by uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null]
+  indexes {
+    (from_room_id, to_room_id) [pk]
+  }
+}
+
+Table teacher_subject_qualifications {
+  teacher_id uuid [not null, ref: > users.id]
+  subject_id uuid [not null, ref: > subjects.id]
+  valid_from date [not null]
+  valid_to date
+  status varchar(20) [not null]
+  source varchar(1000) [not null]
+  updated_by uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null]
+  indexes {
+    (teacher_id, subject_id, valid_from) [pk]
+  }
+}
+
+Table student_access_contexts {
+  student_id uuid [pk, ref: > users.id]
+  adulthood_on date
+  source varchar(1000) [not null]
+  updated_by uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null]
+}
+
+Table parent_access_grants {
+  id uuid [pk]
+  parent_id uuid [not null, ref: > users.id]
+  student_id uuid [not null, ref: > users.id]
+  school_year_id uuid [ref: > school_years.id]
+  relationship varchar(24) [not null]
+  access_from date [not null]
+  access_until date
+  record_from date
+  record_to date
+  can_read boolean [not null]
+  can_request_excuse boolean [not null]
+  adult_consent boolean [not null]
+  source varchar(1000) [not null]
+  legacy boolean [not null]
+  created_by uuid [ref: > users.id]
+  created_at timestamptz [not null]
+  revoked_by uuid [ref: > users.id]
+  revoked_at timestamptz
+  revocation_reason varchar(1000)
+  indexes {
+    (parent_id, student_id)
+  }
+}

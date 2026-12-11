@@ -1,6 +1,7 @@
 """Run the same invariants with PostgreSQL row and advisory locks in CI."""
 
 import pytest
+
 from . import test_access
 
 pytestmark = pytest.mark.postgres

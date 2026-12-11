@@ -1,34 +1,48 @@
-"use client";
+import {
+  ButtonLink,
+  EmptyState,
+  ModuleLayout,
+  i18n as moduleI18n,
+  navigationTitle,
+  Panel,
+  PanelHeader,
+  useAuthUser,
+  usePermissions,
+  useTranslation,
+} from "@bod/core";
 
-import { schoolRole } from "@/core/auth/roles";
-import { useAuthUser } from "@/core/auth/store";
-import { usePermissions } from "@/core/records/hooks";
-import { navigationTitle } from "@/core/shell/navigation";
-import { ButtonLink } from "@/core/ui/actions/Button";
-import { EmptyState } from "@/core/ui/feedback/EmptyState";
-import { ModuleLayout } from "@/core/ui/layout/Page";
-import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-
-import { modules } from "./catalog";
+import { useModules } from "./catalog";
+import { SchoolSetup } from "./overview/components/SchoolSetup";
 
 export default function ModuleOverview() {
+  const { t } = useTranslation();
   const can = usePermissions();
-  const role = schoolRole(useAuthUser());
+  const modules = useModules();
+  const user = useAuthUser();
+  const role = modules.map((module) => module.audience?.(user)).find(Boolean);
   const available = modules.filter((module) => module.canAccess(can, role));
   return (
-    <ModuleLayout title="Přehled">
+    <ModuleLayout title={t("nav.overview")} showTitle>
       <div className="ui-stack">
+        <SchoolSetup />
         {available.map((module) => (
           <Panel key={module.id}>
             <PanelHeader
               title={navigationTitle(module.navigation, role === "student" || role === "parent")}
-              actions={<ButtonLink href={module.navigation.href}>Otevřít</ButtonLink>}
+              actions={
+                <ButtonLink href={module.navigation.href}>
+                  {moduleI18n.t("application:copy.open")}
+                </ButtonLink>
+              }
             />
           </Panel>
         ))}
         {!available.length && (
-          <EmptyState title="Váš účet je připraven">
-            Dostupné školní agendy vám přidělí správce školy. Vlastní účet najdete v nastavení.
+          <EmptyState
+            title={moduleI18n.t("application:copy.yourAccountIsReady")}
+            action={<ButtonLink href="/app/settings/profile">{t("nav.account")}</ButtonLink>}
+          >
+            {moduleI18n.t("application:copy.aSchoolAdministratorAssignsYourSchoolAgendas")}
           </EmptyState>
         )}
       </div>

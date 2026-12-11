@@ -34,7 +34,7 @@ scripts/docs
 Stejný build v připnutém kontejneru používá CI:
 
 ```sh
-scripts/ci docs
+scripts/docs
 ```
 
 Kontejner používá Linux/amd64; na Apple Silicon vyžaduje emulaci.

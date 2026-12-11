@@ -1,0 +1,210 @@
+.permanent-print-preview {
+  max-width: 100%;
+  overflow: auto;
+  max-height: 65dvh;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--theme-surface-200);
+  padding: var(--bod-space-4);
+}
+.permanent-print-pages {
+  display: grid;
+  gap: 8mm;
+  width: max-content;
+}
+:where(.permanent-print-preview) .permanent-print-pages {
+  width: 100%;
+  min-width: 48rem;
+}
+.permanent-sheet {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4mm;
+  width: 277mm;
+  min-height: 190mm;
+  padding: 6mm;
+  background: var(--bod-light-surface);
+  color: var(--bod-light-text);
+  font:
+    9pt / 1.35 var(--font-jakarta),
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  page: bod-timetable;
+  break-after: page;
+  break-inside: avoid;
+}
+:where(.permanent-print-preview) .permanent-sheet {
+  width: 100%;
+}
+.permanent-sheet:last-child {
+  break-after: auto;
+}
+.permanent-sheet :where(h1, p, dl, dt, dd) {
+  margin: 0;
+}
+.permanent-sheet-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8mm;
+}
+.permanent-sheet h1 {
+  font-size: 24pt;
+  line-height: 1.15;
+  font-weight: 750;
+  margin-block: 1mm 2mm;
+}
+.permanent-sheet-eyebrow {
+  font-size: 9pt;
+  font-weight: 600;
+}
+.permanent-sheet-heading p:last-child {
+  color: var(--bod-light-text-muted);
+}
+.permanent-sheet-context {
+  display: grid;
+  justify-items: end;
+  gap: 1mm;
+  text-align: right;
+}
+.permanent-sheet-context img {
+  width: 14mm;
+  height: auto;
+  margin-bottom: 1mm;
+}
+.permanent-sheet-context strong {
+  font-size: 12pt;
+}
+.permanent-sheet-context span {
+  font-size: 8pt;
+}
+.permanent-sheet-table {
+  min-width: 0;
+}
+.permanent-sheet table {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.permanent-sheet caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.permanent-sheet :where(th, td) {
+  border: 0.25mm solid var(--bod-light-border);
+  overflow-wrap: anywhere;
+}
+.permanent-sheet thead th {
+  height: 12mm;
+  padding: 1mm;
+  font-weight: 500;
+  background: var(--bod-light-muted);
+}
+.permanent-sheet thead strong {
+  display: block;
+  font-size: 12pt;
+  font-weight: 700;
+}
+.permanent-sheet thead span {
+  display: block;
+  font-size: 7pt;
+  white-space: nowrap;
+}
+.permanent-sheet-day-column {
+  width: 15mm;
+}
+.permanent-sheet tbody th {
+  font-size: 11pt;
+  font-weight: 700;
+  text-transform: capitalize;
+  background: var(--bod-light-muted);
+}
+.permanent-sheet td {
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+.permanent-sheet-lesson {
+  padding: 2mm;
+  display: grid;
+  gap: 1mm;
+}
+.permanent-sheet-cell[data-divided="true"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17mm, 1fr));
+}
+.permanent-sheet-cell[data-divided="true"] .permanent-sheet-lesson {
+  padding: 1mm;
+}
+.permanent-sheet-cell[data-divided="true"] .permanent-sheet-lesson > strong {
+  font-size: 12pt;
+}
+.permanent-sheet-cell[data-divided="true"] .permanent-sheet-lesson + .permanent-sheet-lesson {
+  border-inline-start: 0.25mm solid var(--bod-light-border);
+}
+.permanent-sheet-lesson > strong {
+  font-size: 15pt;
+  line-height: 1.15;
+  font-weight: 750;
+}
+.permanent-sheet-lesson-context {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5mm 2mm;
+  font-size: 8pt;
+}
+.permanent-sheet-footer {
+  display: grid;
+  gap: 2mm;
+  font-size: 7pt;
+}
+.permanent-sheet-legend {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 4mm;
+  row-gap: 1mm;
+}
+.permanent-sheet-legend > div {
+  display: flex;
+  gap: 1.5mm;
+}
+.permanent-sheet-legend dt {
+  font-weight: 700;
+}
+.permanent-sheet-validity {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2mm;
+  padding-top: 2mm;
+  border-top: 0.25mm solid var(--bod-light-border);
+}
+@page bod-timetable {
+  size: A4 landscape;
+  margin: 10mm;
+}
+@media print {
+  .permanent-print-pages {
+    display: block;
+    width: auto;
+  }
+  .permanent-sheet {
+    padding: 0;
+    width: 100%;
+    min-height: 190mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+.permanent-sheet-week {
+  font-size: 7pt;
+  font-weight: 700;
+  text-align: start;
+}

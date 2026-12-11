@@ -1,27 +1,23 @@
 {
-  "extends": "@bod/config-typescript/base.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
+    "incremental": false,
     "paths": {
       "@/*": ["./src/*"]
     }
   },
   "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    "**/*.mts"
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "../../packages/core-web/src/**/*.ts",
+    "../../packages/core-web/src/**/*.tsx",
+    "../../modules/*/web/**/*.ts",
+    "../../modules/*/web/**/*.tsx"
   ],
   "exclude": ["node_modules"]
 }

@@ -3,15 +3,15 @@ from typing import cast
 from uuid import uuid4
 
 import pytest
-from redis import Redis
-from redis.client import Pipeline
-from redis.exceptions import ConnectionError
-from server.core.auth.rate_limit import (
+from bod_core.auth.rate_limit import (
     LoginAttemptLimiter,
     LoginRateLimitExceeded,
     LoginRateLimitUnavailable,
 )
-from server.core.config import settings
+from bod_core.config import settings
+from redis import Redis
+from redis.client import Pipeline
+from redis.exceptions import ConnectionError
 
 from .conftest import FakeRedis
 

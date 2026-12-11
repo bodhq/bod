@@ -1,0 +1,208 @@
+import type { Row } from "@bod/core";
+
+import {
+  Badge,
+  Checkbox,
+  Dialog,
+  ErrorState,
+  FormActions,
+  Input,
+  i18n as moduleI18n,
+  rowLabel,
+  Select,
+  useConfirm,
+  useTranslation as useModuleTranslation,
+  useUnsavedChanges,
+} from "@bod/core";
+import { useMutation } from "@tanstack/react-query";
+import { Users } from "lucide-react";
+import { useId, useState } from "react";
+
+import { RoomImpactReview } from "../availability/RoomImpactReview";
+
+export function RoomEditor({
+  initial,
+  types,
+  onSave,
+  onClose,
+}: {
+  initial?: Row;
+  types: Row[];
+  onSave: (values: Row) => Promise<void>;
+  onClose: () => void;
+}) {
+  useModuleTranslation("rooms");
+  const formId = useId();
+  const [code, setCode] = useState(String(initial?.code ?? "")),
+    [name, setName] = useState(String(initial?.name ?? "")),
+    [capacity, setCapacity] = useState(String(initial?.capacity ?? 30)),
+    [type, setType] = useState(String(initial?.room_type_code ?? "")),
+    [active, setActive] = useState(initial?.is_active !== false);
+  const confirm = useConfirm();
+  const [review, setReview] = useState(false);
+  const selectedType = types.find((row) => row.code === type);
+  const changed =
+    code !== String(initial?.code ?? "") ||
+    name !== String(initial?.name ?? "") ||
+    capacity !== String(initial?.capacity ?? 30) ||
+    type !== String(initial?.room_type_code ?? "") ||
+    active !== (initial?.is_active !== false);
+  const save = useMutation({
+    mutationFn: () =>
+      onSave({
+        code: code.trim(),
+        name: name.trim() || null,
+        capacity: Number(capacity),
+        room_type_code: type,
+        is_active: active,
+      }),
+  });
+  useUnsavedChanges(changed && !save.isSuccess);
+  const close = () => {
+    if (save.isPending) return;
+    if (changed && !save.isSuccess)
+      confirm({
+        title: moduleI18n.t("rooms:copy.discardTheRoomDraft"),
+        description: moduleI18n.t("rooms:copy.changesHaveNotBeenSaved"),
+        confirmLabel: moduleI18n.t("rooms:copy.discardChanges"),
+        destructive: true,
+        onConfirm: onClose,
+      });
+    else onClose();
+  };
+  if (review && initial?.id)
+    return (
+      <Dialog
+        open
+        size="wide"
+        title={moduleI18n.t("rooms:finder.impactTitle")}
+        onClose={close}
+        busy={save.isPending}
+      >
+        <RoomImpactReview
+          roomId={String(initial.id)}
+          changes={{
+            code: code.trim(),
+            name: name.trim() || null,
+            capacity: Number(capacity),
+            room_type_code: type,
+            is_active: active,
+          }}
+          pending={save.isPending}
+          error={save.error}
+          onBack={() => setReview(false)}
+          onClose={close}
+          onConfirm={() => save.mutate()}
+        />
+      </Dialog>
+    );
+  return (
+    <Dialog
+      open
+      title={initial ? moduleI18n.t("rooms:copy.editRoom") : moduleI18n.t("rooms:copy.newRoom")}
+      onClose={close}
+      busy={save.isPending}
+    >
+      <form
+        id={formId}
+        className="ui-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (initial && changed) setReview(true);
+          else save.mutate();
+        }}
+      >
+        <section
+          className="room-editor-preview"
+          aria-label={moduleI18n.t("rooms:copy.roomPreview")}
+        >
+          <div>
+            <p className="font-semibold">
+              {name.trim() || code.trim() || moduleI18n.t("rooms:copy.newRoom")}
+            </p>
+            <p className="text-sm text-(--color-text-secondary)">
+              {selectedType ? rowLabel(selectedType) : moduleI18n.t("rooms:copy.chooseARoomType")}
+            </p>
+          </div>
+          <span className="flex items-center gap-2">
+            <Users size={20} aria-hidden="true" />
+            {Number.isInteger(Number(capacity)) && Number(capacity) > 0
+              ? moduleI18n.t("rooms:copy.seats", { value0: capacity })
+              : moduleI18n.t("rooms:copy.capacityNotProvided")}
+          </span>
+          <Badge kind="status" tone={active ? "success" : "neutral"}>
+            {active
+              ? moduleI18n.t("rooms:copy.inService")
+              : moduleI18n.t("rooms:copy.outOfService")}
+          </Badge>
+        </section>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label={moduleI18n.t("rooms:copy.code")}
+            placeholder={moduleI18n.t("rooms:copy.forExample201")}
+            required
+            maxLength={30}
+            value={code}
+            disabled={save.isPending}
+            onChange={(event) => setCode(event.target.value)}
+          />
+          <Input
+            label={moduleI18n.t("rooms:copy.name")}
+            placeholder={moduleI18n.t("rooms:copy.forExampleChemistryLaboratory")}
+            maxLength={100}
+            value={name}
+            disabled={save.isPending}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <Select
+          label={moduleI18n.t("rooms:copy.roomType")}
+          required
+          value={type}
+          disabled={save.isPending}
+          onValueChange={(value) => setType(value)}
+        >
+          <option value="">{moduleI18n.t("rooms:copy.chooseHowTheSpaceIsUsed")}</option>
+          {type && !types.some((row) => row.code === type) && <option value={type}>{type}</option>}
+          {types.map((row) => (
+            <option key={String(row.code)} value={String(row.code)}>
+              {rowLabel(row)}
+            </option>
+          ))}
+        </Select>
+        {!types.length && (
+          <p className="text-sm text-(--color-warning)">
+            {moduleI18n.t("rooms:copy.createARoomTypeInTheRoom")}
+          </p>
+        )}
+        <Input
+          label={moduleI18n.t("rooms:copy.capacity")}
+          type="number"
+          min={1}
+          step={1}
+          required
+          value={capacity}
+          disabled={save.isPending}
+          onChange={(event) => setCapacity(event.target.value)}
+        />
+        <Checkbox
+          label={moduleI18n.t("rooms:copy.theRoomIsInUse")}
+          checked={active}
+          disabled={save.isPending}
+          onChange={(event) => setActive(event.target.checked)}
+        />
+        {save.isError && <ErrorState error={save.error} />}
+        <FormActions
+          form={formId}
+          dirty={changed && !save.isSuccess}
+          onCancel={close}
+          pending={save.isPending}
+          disabled={
+            !code.trim() || !type || !Number.isInteger(Number(capacity)) || Number(capacity) < 1
+          }
+          submitLabel={moduleI18n.t("rooms:copy.saveRoom")}
+        />
+      </form>
+    </Dialog>
+  );
+}

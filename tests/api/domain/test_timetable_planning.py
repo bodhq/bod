@@ -3,12 +3,11 @@
 from uuid import UUID, uuid4
 
 import pytest
+from bod_core.audit.models import AuditEvent
+from server.compat.domain.planning_migration import migrate_planning
+from server.compat.migrations import migrate
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
-
-from server.core.audit.models import AuditEvent
-from server.core.domain.planning_migration import migrate_planning
-from server.core.legacy_migrations import migrate
 
 from .test_er_workflows import post, publish, setup_plan
 from .test_timetable_audit import parallel_plan
@@ -88,7 +87,7 @@ def test_soft_preferences_are_weighted_read_only_and_respect_zero_weight(
         f"timetable/teaching-assignment-weeks/{data['assignment']['id']}/{data['weeks'][0]['id']}",
         {"periods": 3},
     )
-    preference(api, data, "minimize_gaps", {"scope": "teacher"}, 3)
+    gap_preference = preference(api, data, "minimize_gaps", {"scope": "teacher"}, 3)
     preference(
         api, data, "avoid_late_ends", {"scope": "student", "latest_end": "14:00"}
     )
@@ -111,7 +110,11 @@ def test_soft_preferences_are_weighted_read_only_and_respect_zero_weight(
     assert result["publication"]["can_publish"]
     codes = {i["code"] for i in result["issues"]}
     assert {"gaps", "late_end", "subject_distribution", "teacher_preference"} <= codes
-    gap = next(i for i in result["issues"] if i["code"] == "gaps")
+    gap = next(
+        i
+        for i in result["issues"]
+        if i["code"] == "gaps" and i["preference_id"] == gap_preference["id"]
+    )
     assert gap["penalty"] == 2 * 3 * gap["occurrences"]
     assert gap["teacher_id"] == str(teacher.actor_id)
     assert all(i["preference_id"] != ignored["id"] for i in result["issues"])
@@ -172,6 +175,7 @@ def test_preference_parameters_are_validated_without_writes(
     api, teacher, student, code, parameters
 ):
     data = setup_plan(api, teacher, student)
+    before = api.get(BASE + "/timetable-preferences").json()
     response = api.post(
         BASE + "/timetable-preferences",
         json={
@@ -182,7 +186,7 @@ def test_preference_parameters_are_validated_without_writes(
         },
     )
     assert response.status_code == 422, response.text
-    assert api.get(BASE + "/timetable-preferences").json() == []
+    assert api.get(BASE + "/timetable-preferences").json() == before
 
 
 def test_office_home_room_and_transfers_use_physical_layout(api, teacher, student):
@@ -580,7 +584,8 @@ def test_planning_migration_preserves_data_and_is_repeatable(
         )
         connection.execute(
             text(
-                "DELETE FROM schema_migrations WHERE version = '20261203_11_timetable_planning'"
+                "DELETE FROM schema_migrations "
+                "WHERE version = '20261203_11_timetable_planning'"
             )
         )
     migrate(engine)
@@ -692,6 +697,7 @@ def test_preference_patch_revalidates_merged_state_and_clone_preserves_metadata(
         "timetable/teaching-assignments/" + data["assignment"]["id"],
         {"preferred_start_position": 3},
     )
+    original = api.get(BASE + "/timetable-preferences").json()
     response = api.post(
         f"{BASE}/timetable-versions/{data['version']['id']}/clone",
         json={"name": "Kopie", "plan_name": "Kopie plánu"},
@@ -703,7 +709,20 @@ def test_preference_patch_revalidates_merged_state_and_clone_preserves_metadata(
         for p in api.get(BASE + "/timetable-preferences").json()
         if p["timetable_version_id"] == version["id"]
     ]
-    assert len(copied) == 1 and copied[0]["parameters"]["latest_end"] == "13:00:00"
+
+    def content(rows):
+        return sorted(
+            [(row["code"], row["weight"], row["parameters"]) for row in rows],
+            key=lambda row: row[0],
+        )
+
+    assert content(copied) == content(original)
+    assert (
+        next(row for row in copied if row["code"] == "teacher_time")["parameters"][
+            "latest_end"
+        ]
+        == "13:00:00"
+    )
     assignments = api.get(
         BASE + "/teaching-assignments",
         params={"teaching_plan_id": version["teaching_plan_id"]},

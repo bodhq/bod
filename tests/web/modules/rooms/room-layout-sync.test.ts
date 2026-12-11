@@ -7,14 +7,18 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
 }));
 
-vi.mock("@/core/api/client", () => ({ apiClient: { delete: mocks.delete } }));
-vi.mock("@/core/records/api", () => ({
+vi.mock("@core/api/client", () => ({ apiClient: { delete: mocks.delete } }));
+vi.mock("@core/records/api", () => ({
   request: mocks.request,
   workspaceKey: ["module-records"],
 }));
 
-import { getBuildingLayouts, saveSchoolLayout } from "@/modules/rooms/api";
-import { emptySchoolPlan } from "@/modules/rooms/school-plan";
+import { emptySchoolPlan } from "@modules/rooms/floor-plans/school-plan";
+
+import {
+  getBuildingLayouts,
+  saveSchoolLayout,
+} from "../../../../modules/rooms/web/src/floor-plans/api";
 
 const room: RoomsRead = {
   id: "room-1",

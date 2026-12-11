@@ -1,87 +1,130 @@
-"use client";
+import type { ReactNode } from "react";
 import type { usePersonalDay } from "../hooks/usePersonalDay";
 
-import { DateBadge } from "@/core/time/DateBadge";
-import { timeLabel } from "@/core/time/school";
-import { ButtonLink } from "@/core/ui/actions/Button";
-import { Badge, BadgeGroup } from "@/core/ui/feedback/Badge";
-import { EmptyState } from "@/core/ui/feedback/EmptyState";
-import { ErrorState } from "@/core/ui/feedback/ErrorState";
-import { LoadingState } from "@/core/ui/feedback/LoadingState";
-import { Panel, PanelHeader } from "@/core/ui/layout/Panel";
-import { teacherSurname } from "@/modules/timetable/names";
+import {
+  AsyncList,
+  BadgeGroup,
+  ButtonLink,
+  DataRow,
+  DateBadge,
+  EmptyState,
+  i18n as moduleI18n,
+  Panel,
+  PanelHeader,
+  queryContent,
+  Skeleton,
+  timeLabel,
+  useTranslation as useModuleTranslation,
+  ValueText,
+} from "@bod/core";
 
+import { useOverviewApis } from "../api";
 import { lessonPhase } from "../day";
 
+export function SchedulePanel({
+  title,
+  children,
+  actions,
+}: {
+  title?: ReactNode;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <Panel className="ui-stack">
+      <PanelHeader title={title ?? <Skeleton />} actions={actions} />
+      {children}
+    </Panel>
+  );
+}
+
 export function PersonalSchedule({ model }: { model: ReturnType<typeof usePersonalDay> }) {
+  useModuleTranslation("application");
+  const {
+    timetable: { teacherSurname },
+  } = useOverviewApis();
   const { day, now, can, schedule, scheduleDay, scheduleTitle, visibleLessons, studentQuery } =
     model;
+  if (!can("timetable.read")) return null;
   return (
-    <>
-      {can("timetable.read") && (
-        <Panel className="ui-stack">
-          <PanelHeader
-            title={scheduleTitle}
-            actions={
-              <ButtonLink href={`/app/timetable?den=${scheduleDay}&${studentQuery}`}>
-                Celý rozvrh
-              </ButtonLink>
-            }
-          />
-          {schedule.isPending ? (
-            <LoadingState>Načítám rozvrh…</LoadingState>
-          ) : schedule.isError ? (
-            <ErrorState
-              title="Rozvrh se nepodařilo načíst"
-              error={schedule.error}
-              onRetry={() => schedule.refetch()}
-            />
-          ) : !visibleLessons.length ? (
-            <EmptyState
-              title="Žádná další výuka"
-              description="Do konce dneška ani v následujících sedmi dnech nemáte naplánovanou další výuku."
-            />
-          ) : (
-            <>
-              {scheduleDay !== day && (
-                <BadgeGroup>
-                  <DateBadge value={scheduleDay} label="Datum výuky" />
-                </BadgeGroup>
-              )}
-              <ul className="dashboard-list" aria-label={scheduleTitle}>
-                {visibleLessons.map((lesson) => (
-                  <li
-                    className="dashboard-row"
-                    key={`${lesson.timetable_entry_id}:${lesson.starts_at}`}
-                  >
-                    <div className="dashboard-record">
-                      <h3>{lesson.subject_name}</h3>
-                      <BadgeGroup>
-                        <Badge kind="time">
-                          {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
-                        </Badge>
-                        <Badge kind="room">
-                          {lesson.room_code ?? lesson.room_name ?? "Učebna neuvedena"}
-                        </Badge>
-                        <Badge kind="person">{teacherSurname(lesson.teacher_name)}</Badge>
-                        {lesson.change_type === "modified" && (
-                          <Badge tone="info">Změna výuky</Badge>
-                        )}
-                        {lessonPhase(lesson.starts_at, lesson.ends_at, now) === "current" && (
-                          <Badge tone="info">Právě probíhá</Badge>
-                        )}
-                        {lessonPhase(lesson.starts_at, lesson.ends_at, now) === "ended" && (
-                          <Badge>Proběhlo</Badge>
-                        )}
-                      </BadgeGroup>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </Panel>
+    <SchedulePanel
+      title={scheduleTitle}
+      actions={
+        <ButtonLink href={`/app/timetable?den=${scheduleDay}&${studentQuery}`}>
+          {moduleI18n.t("application:copy.fullTimetable")}
+        </ButtonLink>
+      }
+    >
+      {schedule.data && visibleLessons.length > 0 && scheduleDay !== day && (
+        <BadgeGroup>
+          <DateBadge value={scheduleDay} label={moduleI18n.t("application:copy.teachingDate")} />
+        </BadgeGroup>
       )}
-    </>
+      <AsyncList
+        state={queryContent(schedule, () => visibleLessons)}
+        onRetry={() => schedule.refetch()}
+        label={scheduleTitle}
+        className="dashboard-list"
+        getKey={(lesson) => `${lesson.timetable_entry_id}:${lesson.starts_at}`}
+        empty={
+          <EmptyState
+            title={moduleI18n.t("application:copy.noUpcomingLessons")}
+            description={moduleI18n.t("application:copy.youHaveNoFurtherLessonsScheduledToday")}
+          />
+        }
+      >
+        {(item) => (
+          <DataRow
+            value={item}
+            title={(lesson) => lesson.subject_name}
+            fields={[
+              {
+                key: "time",
+                render: (lesson) => (
+                  <ValueText>
+                    {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
+                  </ValueText>
+                ),
+              },
+              {
+                key: "room",
+                render: (lesson) => (
+                  <ValueText>
+                    {lesson.room_code ??
+                      lesson.room_name ??
+                      moduleI18n.t("application:copy.roomNotSpecified")}
+                  </ValueText>
+                ),
+              },
+              {
+                key: "teacher",
+                render: (lesson) => <ValueText>{teacherSurname(lesson.teacher_name)}</ValueText>,
+              },
+              {
+                key: "status",
+                skeleton: false,
+                render: (lesson) => (
+                  <>
+                    {lesson.change_type === "modified" && (
+                      <ValueText tone="info">
+                        {moduleI18n.t("application:copy.lessonChanged")}
+                      </ValueText>
+                    )}
+                    {lessonPhase(lesson.starts_at, lesson.ends_at, now) === "current" && (
+                      <ValueText tone="info">
+                        {moduleI18n.t("application:copy.inProgress")}
+                      </ValueText>
+                    )}
+                    {lessonPhase(lesson.starts_at, lesson.ends_at, now) === "ended" && (
+                      <ValueText>{moduleI18n.t("application:copy.finished")}</ValueText>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
+        )}
+      </AsyncList>
+    </SchedulePanel>
   );
 }

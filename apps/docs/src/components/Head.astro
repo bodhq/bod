@@ -1,0 +1,13 @@
+---
+const { head, entry } = Astro.locals.starlightRoute;
+---
+
+{head.map(({ tag: Tag, attrs, content }) => (
+  <Tag {...attrs} set:html={Tag === "title" ? entry.data.title : content} />
+))}
+
+<script>
+  import { bindButtonInteractions } from "../../../../packages/core-web/src/ui/actions/button-interactions";
+
+  bindButtonInteractions();
+</script>

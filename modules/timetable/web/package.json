@@ -1,0 +1,27 @@
+{
+  "name": "@bod/timetable",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/public.ts"
+  },
+  "dependencies": {
+    "@bod/core": "workspace:*",
+    "@bod/api-client": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "@tanstack/react-query": "^5.101.4",
+    "lucide-react": "^1.23.0",
+    "zod": "^4.6.7",
+    "@bod/school": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4"
+  },
+  "scripts": {
+    "build": "BOD_MODULE=timetable pnpm --filter @bod/web build"
+  }
+}

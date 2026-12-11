@@ -1,0 +1,113 @@
+@import "../../styles/layers.css";
+
+@layer components {
+  .ui-toaster {
+    position: fixed;
+    right: max(var(--bod-space-4), env(safe-area-inset-right));
+    bottom: max(var(--bod-space-4), env(safe-area-inset-bottom));
+    z-index: 100;
+    width: min(400px, calc(100vw - var(--bod-space-8)));
+    height: var(--toast-frontmost-height, 0px);
+    pointer-events: none;
+    outline: none;
+    container-type: inline-size;
+  }
+  .ui-toast {
+    --toast-tone: var(--color-text-secondary);
+    --toast-slide: 0px;
+    --toast-slide-x: 0px;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: calc(3 - var(--toast-index));
+    width: 100%;
+    border: 1px solid var(--theme-border-subtle);
+    border-radius: var(--radius-panel);
+    background: var(--theme-surface-100);
+    color: var(--color-text-primary);
+    box-shadow: var(--shadow-overlay);
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(calc(var(--toast-swipe-movement-x, 0px) + var(--toast-slide-x)))
+      translateY(
+        calc(
+          -1 *
+          var(--toast-offset-y, 0px) -
+          var(--toast-index) *
+          var(--bod-space-2) +
+          var(--toast-slide) +
+          var(--toast-swipe-movement-y, 0px)
+        )
+      );
+    transition:
+      transform var(--bod-motion-surface) ease,
+      opacity var(--bod-motion-fast) ease;
+  }
+  .ui-toast[data-starting-style],
+  .ui-toast[data-ending-style] {
+    --toast-slide: var(--bod-space-3);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .ui-toast[data-ending-style][data-swipe-direction="right"] {
+    --toast-slide-x: 110%;
+  }
+  .ui-toast[data-limited] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .ui-toast[data-swiping] {
+    transition: none;
+    user-select: none;
+  }
+  .toast-content {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-3);
+    padding: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2) var(--bod-space-4);
+  }
+  .ui-toast[data-type="error"] {
+    --toast-tone: var(--status-destructive);
+  }
+  .ui-toast[data-type="success"] {
+    --toast-tone: var(--status-success);
+  }
+  .ui-toast[data-type="warning"] {
+    --toast-tone: var(--status-warning);
+  }
+  .ui-toast[data-type="info"] {
+    --toast-tone: var(--status-info);
+  }
+  .toast-icon {
+    flex-shrink: 0;
+    color: var(--toast-tone);
+  }
+  .toast-message {
+    margin: 0;
+    font-weight: var(--bod-type-regular);
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--bod-type-small);
+    line-height: 1.5;
+  }
+  @container (max-width: 20rem) {
+    .toast-content {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+    }
+    .toast-content > .ui-navigation-button {
+      grid-column: 2;
+      justify-self: end;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-toast {
+      transition: none;
+    }
+  }
+  :root[data-reduce-motion="true"] .ui-toast {
+    transition: none;
+  }
+}

@@ -4,13 +4,12 @@ from datetime import date
 from uuid import UUID, uuid4
 
 import pytest
+from bod_core.access.models import UserRole
+from bod_core.audit.models import AuditEvent
+from bod_core.security import DUMMY_PASSWORD_HASH
+from bod_core.users.models import User
+from bod_school.models import ClassEnrollments
 from sqlmodel import Session, select
-
-from server.core.access.models import UserRole
-from server.core.audit.models import AuditEvent
-from server.core.security import DUMMY_PASSWORD_HASH
-from server.core.users.models import User
-from server.modules.school.models import ClassEnrollments
 
 from .test_er_workflows import post, publish, setup_plan
 
@@ -44,6 +43,24 @@ def snapshot(engine):
 
 @pytest.fixture
 def school(api, engine, student):
+    policy = next(
+        item
+        for item in api.get("/api/v1/admin/data-policies").json()
+        if item["dataset"] == "users.gender"
+    )
+    response = api.put(
+        "/api/v1/admin/data-policies/users.gender",
+        json={
+            "command_id": str(uuid4()),
+            "expected_revision": policy["revision"],
+            "purpose": "Testovani vyberu syntetickych zaku",
+            "lawful_basis": "Izolovana testovaci data",
+            "source": "Testovaci fixture",
+            "recipients": ["test runner"],
+            "retention_rule": "Odstraneni po testu",
+        },
+    )
+    assert response.status_code == 200, response.text
     year = post(
         api,
         "school/school-years",

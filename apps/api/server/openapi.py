@@ -1,8 +1,14 @@
 import json
+import os
 import sys
 from pathlib import Path
 
-from server.main import app
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["DEBUG"] = "false"
+os.environ["BOD_MODULES"] = "all"
+os.environ.pop("BOD_MODULES_FILE", None)
+
+from server.main import app  # noqa: E402
 
 
 def main() -> None:

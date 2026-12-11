@@ -4,7 +4,7 @@ import {
   cyclePhases,
   cyclePreview,
   cycleWeek,
-} from "../../../../apps/web/src/modules/timetable/cycle";
+} from "../../../../modules/timetable/web/src/preparation/cycles/cycle";
 
 const phases = [
   { key: "a", weekId: "A", duration: 2 },

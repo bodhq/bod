@@ -1,14 +1,14 @@
-import type { ResourceDefinition } from "@/core/records/types";
-import type { BreadcrumbItem } from "@/core/shell/navigation";
+import type { BreadcrumbItem, ModuleDefinition, ResourceDefinition } from "@bod/core";
 
-import { modules } from "./catalog";
+import { i18n as moduleI18n } from "@bod/core";
 
 export function workspaceBreadcrumbs(
   pathname: string,
   params: URLSearchParams,
   resources: ResourceDefinition[],
   can: (permission: string) => boolean,
-  role?: string | null,
+  role: string | null | undefined,
+  modules: ModuleDefinition[],
 ): BreadcrumbItem[] {
   const module = modules.find(
     (item) => pathname === item.navigation.href || pathname.startsWith(`${item.navigation.href}/`),
@@ -22,7 +22,10 @@ export function workspaceBreadcrumbs(
   return resource
     ? [
         {
-          title: resource.id === "parent_students" ? "Žáci a rodiče" : resource.title,
+          title:
+            resource.id === "parent_students"
+              ? moduleI18n.t("application:copy.studentsAndParents")
+              : resource.title,
           href: `${pathname}?evidence=${resource.id}`,
         },
       ]

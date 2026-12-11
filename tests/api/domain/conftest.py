@@ -9,33 +9,34 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.api.core.sqlite_support import adapt_json_defaults, fill_identity_columns
+
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["DEBUG"] = "false"
 
+from bod_core import database
+from bod_core.access.catalog import PERMISSIONS
+from bod_core.access.models import Role, RolePermission, UserRole
+from bod_core.access.repository import AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.auth.dependencies import get_login_attempt_limiter
+from bod_core.auth.models import AuthSession
+from bod_core.config import settings
+from bod_core.security import (
+    DUMMY_PASSWORD_HASH,
+    get_password_hash,
+    hash_session_token,
+)
+from bod_core.users.models import User
 from fastapi.testclient import TestClient
+from server import main
+from server.compat.migrations import migrate
 from sqlalchemy import event
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import attributes
 from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import Session, SQLModel, create_engine
-
-from server import main
-from server.core import database
-from server.core.access.catalog import PERMISSIONS
-from server.core.access.models import Role, RolePermission, UserRole
-from server.core.access.repository import AccessRepository
-from server.core.access.services import AccessService
-from server.core.auth.dependencies import get_login_attempt_limiter
-from server.core.auth.models import AuthSession
-from server.core.config import settings
-from server.core.legacy_migrations import migrate
-from server.core.security import (
-    DUMMY_PASSWORD_HASH,
-    get_password_hash,
-    hash_session_token,
-)
-from server.core.users.models import User
 
 
 @compiles(JSONB, "sqlite")
@@ -149,6 +150,8 @@ def engine(tmp_path, monkeypatch, request):
         release_listener = release
         event.listen(Session, "after_transaction_end", release_listener)
         event.listen(Session, "before_flush", normalize_utc)
+        event.listen(Session, "before_flush", fill_identity_columns)
+        adapt_json_defaults(monkeypatch)
         SQLModel.metadata.create_all(current)
     models = list(SQLModel._sa_registry.mappers)
     for mapper in models:
@@ -171,6 +174,7 @@ def engine(tmp_path, monkeypatch, request):
         if release_listener is not None:
             event.remove(Session, "after_transaction_end", release_listener)
             event.remove(Session, "before_flush", normalize_utc)
+            event.remove(Session, "before_flush", fill_identity_columns)
         if not control:
             current.dispose()
 

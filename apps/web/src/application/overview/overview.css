@@ -1,13 +1,4 @@
-@import "../../core/ui/styles/layers.css";
-
 @layer components {
-  .dashboard-columns {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-    gap: var(--section-gap);
-    align-items: start;
-    min-width: 0;
-  }
   .dashboard-list {
     list-style: none;
     padding: 0;
@@ -44,18 +35,6 @@
     font-size: var(--bod-type-small);
     color: var(--color-text-secondary);
   }
-  .dashboard-requests .excuse-request-row {
-    padding: var(--bod-space-3) 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "heading" "metadata" "reason" "actions";
-    gap: var(--bod-space-2);
-  }
-  .dashboard-requests .excuse-request-row[data-reason-title="true"] {
-    grid-template-areas: "heading" "metadata" "actions";
-  }
-  .dashboard-requests .excuse-request-actions {
-    justify-content: flex-start;
-  }
 }
 
 @layer components {
@@ -67,20 +46,5 @@
   }
   .dashboard-disclosure[open] > summary {
     margin-bottom: var(--bod-space-4);
-  }
-}
-
-@layer components {
-  .dashboard-requests {
-    container-type: inline-size;
-  }
-  @container (min-width: 40rem) {
-    .dashboard-requests .excuse-request-row {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "heading actions" "metadata actions" "reason actions";
-    }
-    .dashboard-requests .excuse-request-row[data-reason-title="true"] {
-      grid-template-areas: "heading actions" "metadata actions";
-    }
   }
 }

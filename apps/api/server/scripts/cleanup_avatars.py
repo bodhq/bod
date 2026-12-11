@@ -1,11 +1,11 @@
 """Úklid souborů bez vazby na účet (například po pádu při nahrávání)."""
 
+from bod_core.access.repository import AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.database import engine
+from bod_core.users.avatar_service import AvatarService
+from server.database import init_db
 from sqlmodel import Session
-
-from server.core.access.repository import AccessRepository
-from server.core.access.services import AccessService
-from server.core.database import engine, init_db
-from server.core.users.avatar_service import AvatarService
 
 
 def main() -> None:

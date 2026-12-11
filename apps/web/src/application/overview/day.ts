@@ -1,6 +1,6 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { addDays, schoolDay } from "@/core/time/school";
+import { addDays, i18n as moduleI18n, schoolDay } from "@bod/core";
 
 export function teachingDay(
   lessons: { starts_at: string; ends_at: string }[],
@@ -18,10 +18,10 @@ export function teachingDay(
 
 export function teachingDayTitle(day: string, today: string) {
   return day === today
-    ? "Dnešní výuka"
+    ? moduleI18n.t("application:copy.todaySLessons")
     : day === addDays(today, 1)
-      ? "Zítřejší výuka"
-      : "Nejbližší výuka";
+      ? moduleI18n.t("application:copy.tomorrowSLessons")
+      : moduleI18n.t("application:copy.upcomingLessons");
 }
 
 export function lessonPhase(starts: string, ends: string, now: number | null) {

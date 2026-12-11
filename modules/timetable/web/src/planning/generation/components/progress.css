@@ -1,0 +1,22 @@
+.generation-quality-history {
+  display: grid;
+  gap: var(--bod-space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+.generation-quality-history > svg {
+  inline-size: 100%;
+  block-size: 9rem;
+  overflow: visible;
+  color: var(--color-text-primary);
+}
+.generation-quality-axis {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bod-space-2);
+  font-variant-numeric: tabular-nums;
+}
+.generation-quality-history > figcaption {
+  color: var(--color-text-secondary);
+}

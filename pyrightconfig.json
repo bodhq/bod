@@ -1,12 +1,19 @@
 {
   "include": [
     "apps/api/server",
+    "packages/core-api",
+    "packages/module-kit",
+    "modules",
     "tests/api"
   ],
   "extraPaths": [
     "apps/api",
+    "packages/core-api",
+    "packages/module-kit",
+    "modules/rooms/api",
+    "modules/school/api",
+    "modules/classbook/api",
+    "modules/timetable/api",
     "tests/api"
-  ],
-  "venvPath": ".",
-  "venv": ".venv"
+  ]
 }

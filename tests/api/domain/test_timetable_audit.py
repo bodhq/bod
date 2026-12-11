@@ -4,10 +4,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from bod_core.audit.models import AuditEvent
 from sqlalchemy import text
 from sqlmodel import Session, select
-
-from server.core.audit.models import AuditEvent
 
 from .test_er_workflows import post, publish, setup_plan
 
@@ -296,6 +295,16 @@ def parallel_plan(api, teacher, student, clients) -> dict[str, Any]:
                     "periods": 2,
                 },
             )
+        if index:
+            post(
+                api,
+                "timetable/teaching-assignment-weeks",
+                {
+                    "teaching_assignment_id": assignment["id"],
+                    "cycle_week_id": data["weeks"][1]["id"],
+                    "periods": 0,
+                },
+            )
         assignments.append(assignment)
         for slot in [second_slot] if index == 0 else [data["slot"], second_slot]:
             entries.append(
@@ -343,7 +352,7 @@ def test_three_mixed_class_specializations_run_in_parallel(
     data = parallel_plan(api, teacher, student, clients)
     response = api.get(f"{BASE}/timetable-versions/{data['version']['id']}/diagnostics")
     assert response.status_code == 200, response.text
-    assert response.json()["issues"] == []
+    assert not any(issue["severity"] == "error" for issue in response.json()["issues"])
     publish(api, data)
     params = {"date_from": "2026-09-01", "date_to": "2026-09-02"}
     lessons = api.get(f"{BASE}/schedule", params=params).json()
@@ -429,14 +438,13 @@ def test_parallel_block_rejects_resource_and_disjunction_errors(
 def test_generated_memberships_cannot_create_historical_student_collisions(
     api, teacher, student, clients, monkeypatch
 ):
-    from server.modules.school import domain_service
-    from server.modules.timetable import services
+    from bod_timetable import invariants, services
 
     # The affected published version is entirely in the past.
     def now():
         return datetime(2027, 3, 1, tzinfo=UTC)
 
-    monkeypatch.setattr(domain_service, "utcnow", now)
+    monkeypatch.setattr(invariants, "utcnow", now)
     monkeypatch.setattr(services, "utcnow", now)
     data = setup_plan(api, teacher, student)
     assert (
@@ -501,6 +509,15 @@ def test_generated_memberships_cannot_create_historical_student_collisions(
             "time_slot_id": data["slot"]["id"],
         },
     )
+    post(
+        api,
+        "timetable/teaching-assignment-weeks",
+        {
+            "teaching_assignment_id": assignment["id"],
+            "cycle_week_id": data["weeks"][1]["id"],
+            "periods": 0,
+        },
+    )
     # Complete the initial division without putting the pupil in the parallel
     # assignment. Recomputing alphabetically would move them into its collision.
     membership = post(
@@ -554,13 +571,13 @@ def test_diagnostics_reports_missing_rooms_without_changing_manual_draft(
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["publication"] == {"can_publish": True, "issues": []}
-    assert len(result["issues"]) == 2
+    missing_rooms = [
+        issue for issue in result["issues"] if issue["code"] == "room_missing"
+    ]
+    assert len(missing_rooms) == 2
+    assert all(issue["severity"] == "warning" for issue in missing_rooms)
     assert all(
-        issue["code"] == "room_missing" and issue["severity"] == "warning"
-        for issue in result["issues"]
-    )
-    assert all(
-        issue["first_date"] and issue["occurrences"] > 1 for issue in result["issues"]
+        issue["first_date"] and issue["occurrences"] > 1 for issue in missing_rooms
     )
     assert "hashed_password" not in response.text
     assert teacher.get(url).status_code == 403

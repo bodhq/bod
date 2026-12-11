@@ -1,6 +1,16 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+from bod_core.config import settings
+from bod_core.database import engine
+from bod_core.exceptions import (
+    AppException,
+    app_exception_handler,
+    database_exception_handler,
+    unexpected_exception_handler,
+    validation_exception_handler,
+)
+from bod_core.redis import get_redis_client
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,22 +20,22 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from server.api.router import api_router
-from server.core.config import settings
-from server.core.database import engine, init_db
-from server.core.exceptions import (
-    AppException,
-    app_exception_handler,
-    database_exception_handler,
-    unexpected_exception_handler,
-    validation_exception_handler,
-)
-from server.core.redis import get_redis_client
+from server.database import init_db
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    from bod_core.auth.delivery import start, stop
+    from bod_core.modules import run_hooks
+
     init_db()
-    yield
+    start(engine)
+    run_hooks("system.startup", engine)
+    try:
+        yield
+    finally:
+        run_hooks("system.shutdown", engine)
+        stop()
 
 
 app = FastAPI(

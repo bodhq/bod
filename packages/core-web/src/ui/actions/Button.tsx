@@ -1,0 +1,90 @@
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
+
+import { Loader2 } from "lucide-react";
+import { forwardRef } from "react";
+
+import { cn } from "../../utils";
+import { ControlCopy } from "../forms/ControlCopy";
+import { Link } from "../navigation/Link";
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "primary" | "secondary";
+  tone?: "danger" | "warning" | "info" | "success";
+  size?: "default" | "sm" | "lg" | "icon";
+  isLoading?: boolean;
+  isPressed?: boolean;
+  contentClassName?: string;
+  description?: ReactNode;
+}
+
+function buttonAppearance(
+  variant: ButtonProps["variant"],
+  size: ButtonProps["size"],
+  className?: string,
+  tone?: ButtonProps["tone"],
+) {
+  return {
+    "data-variant": variant,
+    "data-size": size,
+    "data-tone": tone,
+    className: cn("ui-button", className),
+  };
+}
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = "primary",
+    tone,
+    size = "default",
+    isLoading = false,
+    isPressed,
+    disabled,
+    className,
+    contentClassName,
+    description,
+    children,
+    type = "button",
+    tabIndex = 0,
+    ...props
+  },
+  ref,
+) {
+  return (
+    <button
+      {...props}
+      ref={ref}
+      type={type}
+      tabIndex={tabIndex}
+      disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
+      data-description={description != null || undefined}
+      aria-pressed={props["aria-pressed"] ?? isPressed}
+      {...buttonAppearance(variant, size, className, tone)}
+    >
+      <span className={cn("button-content", contentClassName)}>
+        {isLoading && <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
+        {description != null ? (
+          <ControlCopy label={children} description={description} />
+        ) : (
+          children
+        )}
+      </span>
+    </button>
+  );
+});
+
+// navigace a akce sdileji vzhled pri zachovani semantiky odkazu
+export function ButtonLink({
+  variant = "secondary",
+  tone,
+  size = "default",
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof Link> & Pick<ButtonProps, "variant" | "size" | "tone">) {
+  return (
+    <Link {...props} {...buttonAppearance(variant, size, className, tone)}>
+      <span className="button-content">{children}</span>
+    </Link>
+  );
+}

@@ -1,88 +1,60 @@
-"""The offline archive contains every runtime image and no school secrets."""
+"""The offline export contains artifacts and images, never school config."""
 
-import hashlib
-import os
-import shutil
-import subprocess
-import sys
-import tarfile
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from deploy.release import Release
 
 
 class Bundle(unittest.TestCase):
-    def test_runtime_images_checksum_and_secret_exclusion(self):
-        source = Path(__file__).resolve().parents[2]
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "scripts").mkdir()
-            (root / "packages/modules").mkdir(parents=True)
-            shutil.copyfile(
-                source / "packages/modules/manifest.json",
-                root / "packages/modules/manifest.json",
+    def test_runtime_images_and_secret_exclusion(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            lock = root / "release.json"
+            lock.write_text(
+                json.dumps(
+                    {
+                        "format": 1,
+                        "core": {
+                            "version": "0.1.1",
+                            "api": "registry.example/api@sha256:" + "a" * 64,
+                            "web": "registry.example/web@sha256:" + "b" * 64,
+                        },
+                        "modules": {},
+                    }
+                )
             )
-            shutil.copyfile(
-                source / "packages/modules/module_registry.py",
-                root / "packages/modules/module_registry.py",
+            (root / "config.env").write_text("POSTGRES_PASSWORD=school-secret")
+            target = root / "export"
+            commands = []
+
+            def run(args, **kwargs):
+                commands.append(args)
+                if args[:3] == ["docker", "image", "inspect"]:
+                    return type("Result", (), {"stdout": "sha256:" + "c" * 64})()
+                if args[:3] == ["docker", "image", "save"]:
+                    Path(args[args.index("--output") + 1]).write_text("images")
+                return None
+
+            with (
+                patch("deploy.release.subprocess.run", side_effect=run),
+                patch("deploy.release.Artifacts.export") as export,
+            ):
+                Release(lock).export(target, [], root / "cache")
+            export.assert_called_once()
+            self.assertFalse((target / "config.env").exists())
+            self.assertEqual(len(json.loads((target / "images.json").read_text())), 4)
+            self.assertEqual(
+                json.loads((target / "release.json").read_text())["modules"], {}
             )
-            (root / "deploy").mkdir()
-            (root / "bin").mkdir()
-            shutil.copy2(source / "scripts/ci", root / "scripts/ci")
-            for name in ("bod.py", "compose.yml", "Caddyfile"):
-                shutil.copy2(source / "deploy" / name, root / "deploy" / name)
-            (root / "deploy/config.env").write_text("POSTGRES_PASSWORD=school-secret")
-            docker = root / "bin/docker"
-            docker.write_text(
-                f"#!{sys.executable}\n"
-                + """import os, pathlib, sys
-args = sys.argv[1:]
-if args[0] == "compose":
-    print(os.environ["API_IMAGE"])
-    print(os.environ["WEB_IMAGE"])
-    print("postgres:16-alpine\\nredis:7-alpine\\ncaddy:2-alpine\\nextra:1")
-elif args[:2] == ["image", "inspect"]:
-    if "{{.Id}}" in args:
-        print("sha256:" + ("a" if "api" in args[-1] else "b") * 64)
-    elif "{{.Architecture}}" in args:
-        print("amd64")
-elif args[:2] == ["image", "save"]:
-    position = args.index("--output")
-    pathlib.Path(args[position + 1]).write_text("\\n".join(args[position + 2:]))
-"""
+            self.assertTrue((target / "images.tar").is_file())
+            self.assertFalse(
+                any("school-secret" in str(command) for command in commands)
             )
-            docker.chmod(0o755)
-            uv = root / "bin/uv"
-            uv.write_text("#!/bin/sh\nexit 0\n")
-            uv.chmod(0o755)
-            result = subprocess.run(
-                ["bash", str(root / "scripts/ci"), "package"],
-                env=os.environ
-                | {
-                    "PATH": str(root / "bin") + os.pathsep + os.environ["PATH"],
-                    "BOD_VERSION": "v0.1.0",
-                    "API_IMAGE": "unrelated:ambient-override",
-                },
-                capture_output=True,
-                text=True,
-                timeout=15,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            archive = root / "dist/bod-v0.1.0-linux-amd64.tar.gz"
-            with tarfile.open(archive) as bundle:
-                self.assertNotIn("deploy/config.env", bundle.getnames())
-                images = bundle.extractfile("deploy/images.tar").read().decode()
-                self.assertEqual(len(images.splitlines()), 6)
-                for dependency in (
-                    "postgres:16-alpine",
-                    "redis:7-alpine",
-                    "caddy:2-alpine",
-                    "extra:1",
-                ):
-                    self.assertIn(dependency, images.splitlines())
-                self.assertNotIn("ambient-override", images)
-                references = bundle.extractfile("deploy/images.env").read().decode()
-                self.assertIn("bod-api:v0.1.0-" + "a" * 64, references)
-                self.assertIn("bod-web:v0.1.0-" + "b" * 64, references)
-            checksum = Path(str(archive) + ".sha256").read_text().split()[0]
-            self.assertEqual(checksum, hashlib.sha256(archive.read_bytes()).hexdigest())
+
+
+if __name__ == "__main__":
+    unittest.main()

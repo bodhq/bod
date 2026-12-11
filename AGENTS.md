@@ -1,8 +1,20 @@
 # Project working rules
 
+## Code language
+
+- Use English for identifiers, filenames, and other code names.
+- Write explanatory code comments in Czech, lowercase and without diacritics.
+- Preserve the spelling of referenced identifiers, API names, URLs, and tool
+  directives inside comments; do not break lint suppressions or other tooling.
+- User-facing strings belong to localization and retain normal spelling,
+  capitalization, and diacritics. Documentation is not a code comment.
+- Avoid decorative typographic separators such as middle dots and ornamental
+  symbols in product and CLI copy. Use plain headings, punctuation, and explicit
+  status labels.
+
 ## Frontend architecture
 
-- Read `docs/architecture.md` and `docs/design-system.md` before changing shared UI.
+- Read `docs/content/development/architecture.md` and `docs/content/development/design-system.md` before changing shared UI.
 - Keep routes thin. Put screen composition in the owning area's `views`
   directory, data and derived state in hooks/API adapters, and reusable UI
   in `core/ui`.
@@ -12,7 +24,7 @@
   `application`. Neither core nor modules may import application.
 - Keep school-specific group workflows and school-year scope in `modules/school`;
   do not introduce a catch-all shared module.
-- Treat `apps/web/src/core/ui` as the only source for shared controls, surfaces,
+- Treat `packages/core-web/src/ui` as the only source for shared controls, surfaces,
   navigation, overlays, feedback, and layout primitives. Reuse those components;
   do not recreate their appearance in module CSS or one-off JSX classes.
 - Keep backend/API contracts out of UI primitives. Keep module-specific visual
@@ -20,8 +32,8 @@
 
 ## Visual system
 
-- `docs/design-system.md` is the canonical design specification and
-  `core/ui/styles/tokens.css` is the source of visual tokens. Do not add a
+- `docs/content/development/design-system.md` is the canonical design specification and
+  `packages/core-web/src/ui/styles/tokens.css` is the source of visual tokens. Do not add a
   parallel palette, spacing scale, radius scale, or control style.
 - Use `Page`, `ModuleLayout`, `Section`, `Panel`, and `PanelHeader` for page
   hierarchy. Use `Button`, `Input`, `Select`, `Textarea`, `Checkbox`, `Switch`,
@@ -41,13 +53,20 @@
   application pages.
 - Never use a decorative left stripe to mark selected, current, or status rows
   and cards. Use shared selected backgrounds, full outlines, or badges.
-- Render metadata attributes (time, date, class/group, room, teacher, role,
-  capacity, status) with shared `Badge` and `BadgeGroup`, not comma-separated
-  text or local chip styles. Keep headings and prose as text.
+- Use `Badge` and `BadgeGroup` only for supplementary metadata attached to
+  identifiable content. A badge must never be the main information itself.
+  Table cells, labeled detail values, metrics, and comparison values use text
+  (`ValueText`, `ValueGroup`, `DateText` when useful), including status columns.
+  The field's meaning, not its data type, determines whether a badge is appropriate.
+  Keep headings, names, descriptions, and primary values as text.
 - Avoid native dropdowns when a compact, clearer choice pattern exists. Use a
   dropdown only for a genuinely long or familiar option list.
 - Keep one clear visible cancel/close action in dialogs; Escape may close when
   safe, and clicking outside must not discard edits.
+
+- Every `Badge` starts with its centrally assigned semantic icon. Use `kind`
+  for known metadata types and `kind="status"` for statuses; do not supply
+  per-screen icons. Display usernames as plain identity text, never badges.
 
 ## Responsive behavior
 

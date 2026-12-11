@@ -1,0 +1,12 @@
+---
+import blackLogo from "../../../web/public/brand/logo-black.svg?raw";
+import whiteLogo from "../../../web/public/brand/logo-white.svg?raw";
+---
+
+<a href="/" class="site-title" aria-label="bod dokumentace, úvodní stránka">
+  <span class="brand-symbol" aria-hidden="true">
+    <span class="brand-logo-light" set:html={blackLogo} />
+    <span class="brand-logo-dark" set:html={whiteLogo} />
+  </span>
+  <span class="brand-label">Dokumentace</span>
+</a>

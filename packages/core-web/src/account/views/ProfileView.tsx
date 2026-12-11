@@ -1,0 +1,197 @@
+import { Camera, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+
+import { useRoleLabel } from "../../auth/roles";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
+import { LanguageChoice } from "../../i18n/LanguageChoice";
+import { useTranslation } from "../../i18n/runtime";
+import { Button } from "../../ui/actions/Button";
+import { Avatar } from "../../ui/feedback/Avatar";
+import { ErrorState } from "../../ui/feedback/ErrorState";
+import { SaveStatus } from "../../ui/feedback/SaveStatus";
+import { toast } from "../../ui/feedback/toast";
+import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { FormActions } from "../../ui/forms/FormActions";
+import { Input } from "../../ui/forms/Input";
+import { Section } from "../../ui/layout/Page";
+import { useConfirm } from "../../ui/overlays/ConfirmProvider";
+import "../account.css";
+import { AvatarCropDialog } from "../components/AvatarCropDialog";
+import { ContactVerification } from "../components/ContactVerification";
+import { useLanguageSettings } from "../hooks/useLanguageSettings";
+import { useProfileSettings } from "../hooks/useProfileSettings";
+import { AccountPage } from "../layout/AccountPage";
+
+export default function ProfileView() {
+  const { t } = useTranslation();
+  const language = useLanguageSettings();
+  const roleLabel = useRoleLabel();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const confirm = useConfirm();
+  const model = useProfileSettings();
+  useUnsavedChanges(model.dirty);
+  const { user, values, saveProfile, uploadAvatar, deleteAvatar, switchRole, setField } = model;
+  return (
+    <AccountPage title={t("nav.profile")}>
+      <section className="account-settings">
+        <Section title={t("language.label")} description={t("language.description")}>
+          <LanguageChoice
+            disabled={language.isPending}
+            onChange={(locale) => language.mutate(locale)}
+          />
+          {language.isError && (
+            <ErrorState title={t("language.saveError")} error={language.error} />
+          )}
+          <p role="status" aria-atomic="true" className="ui-save-status">
+            {language.isPending
+              ? t("language.saving")
+              : language.isSuccess
+                ? t("language.saved")
+                : ""}
+          </p>
+        </Section>
+        <Section title={t("profile.photo")} description={t("profile.photoDescription")}>
+          <div className="profile-photo">
+            <Avatar
+              src={user?.avatar_url}
+              name={user?.display_name || user?.first_name || user?.username || ""}
+              label={t("profile.photo")}
+              className="profile-avatar"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                isLoading={uploadAvatar.isPending}
+                disabled={deleteAvatar.isPending || uploadAvatar.isPending}
+                onClick={() => fileInput.current?.click()}
+              >
+                <Camera className="size-4" aria-hidden="true" />
+                {t("profile.changePhoto")}
+              </Button>
+              <input
+                ref={fileInput}
+                hidden
+                aria-label={t("profile.photo")}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={uploadAvatar.isPending || deleteAvatar.isPending}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (!file) return;
+                  if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
+                  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
+                    return toast.error(t("profile.photoTypeError"));
+                  setPhotoFile(file);
+                }}
+              />
+              {user?.avatar_kind === "uploaded" && (
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label={t("profile.removePhoto")}
+                  tone="danger"
+                  onClick={() => deleteAvatar.mutate()}
+                  disabled={deleteAvatar.isPending || uploadAvatar.isPending}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              )}
+            </div>
+          </div>
+        </Section>
+
+        <Section title={t("profile.information")} description={t("profile.description")}>
+          <form
+            className="account-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveProfile.mutate();
+            }}
+          >
+            <fieldset disabled={saveProfile.isPending} className="account-form-grid">
+              <Input
+                label={t("profile.firstName")}
+                autoComplete="given-name"
+                value={values.first_name ?? ""}
+                onChange={(event) => setField("first_name", event.target.value)}
+              />
+              <Input
+                label={t("profile.lastName")}
+                autoComplete="family-name"
+                value={values.last_name ?? ""}
+                onChange={(event) => setField("last_name", event.target.value)}
+              />
+              <Input
+                label={t("profile.displayName")}
+                autoComplete="nickname"
+                value={values.display_name ?? ""}
+                onChange={(event) => setField("display_name", event.target.value)}
+              />
+              <Input
+                label={t("profile.email")}
+                type="email"
+                autoComplete="email"
+                value={values.email ?? ""}
+                onChange={(event) => setField("email", event.target.value)}
+              />
+              <Input
+                label={t("profile.phone")}
+                type="tel"
+                autoComplete="tel"
+                value={values.phone ?? ""}
+                onChange={(event) => setField("phone", event.target.value)}
+              />
+              <Input label={t("auth.username")} value={user?.username ?? ""} readOnly />
+            </fieldset>
+            {saveProfile.isError && (
+              <ErrorState title={t("profile.saveError")} error={saveProfile.error} />
+            )}
+            <FormActions
+              dirty={model.dirty}
+              pending={saveProfile.isPending}
+              submitLabel={t("common.saveChanges")}
+              status={
+                <SaveStatus
+                  dirty={model.dirty}
+                  pending={saveProfile.isPending}
+                  saved={saveProfile.isSuccess}
+                  error={saveProfile.isError}
+                />
+              }
+            />
+          </form>
+        </Section>
+
+        {user?.roles && user.roles.length > 1 && (
+          <Section title={t("profile.activeRole")} description={t("profile.roleDescription")}>
+            <ChoiceGroup
+              label={t("profile.activeRole")}
+              value={user.active_role ?? ""}
+              disabled={switchRole.isPending}
+              options={user.roles.map((role) => ({ value: role, label: roleLabel(role) }))}
+              onChange={(role) => {
+                if (role === user.active_role) return;
+                confirm({
+                  title: t("profile.changeRoleTitle"),
+                  description: t("profile.changeRoleDescription"),
+                  confirmLabel: t("profile.changeRole"),
+                  onConfirm: () => switchRole.mutateAsync(role),
+                });
+              }}
+            />
+          </Section>
+        )}
+        <ContactVerification />
+      </section>
+      {photoFile && (
+        <AvatarCropDialog
+          file={photoFile}
+          onSave={(file) => uploadAvatar.mutateAsync(file)}
+          onClose={() => setPhotoFile(null)}
+        />
+      )}
+    </AccountPage>
+  );
+}

@@ -3,27 +3,28 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
-from .conftest import HEADERS
-from fastapi.testclient import TestClient
-from PIL import Image
-from server.core.access.repository import AccessError, AccessRepository
-from server.core.access.services import AccessService
-from server.core.audit.models import AuditEvent
-from server.core.config import settings
-from server.core.exceptions import AppException
-from server.core.legacy_migrations import migrate
-from server.core.users.avatar_service import AvatarService
-from server.core.users.avatar_storage import (
+from bod_core.access.repository import AccessError, AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.audit.models import AuditEvent
+from bod_core.config import settings
+from bod_core.exceptions import AppException
+from bod_core.users.avatar_service import AvatarService
+from bod_core.users.avatar_storage import (
     MAX_AVATAR_BYTES,
     AvatarStorageUnavailable,
     AvatarTooLarge,
     LocalAvatarStorage,
     normalize_avatar,
 )
-from server.core.users.models import User
+from bod_core.users.models import User
+from fastapi.testclient import TestClient
+from PIL import Image
+from server.compat.migrations import migrate
 from server.main import app
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
+
+from .conftest import HEADERS
 from .test_access import complete_password, issue, sign_in
 
 
@@ -100,6 +101,7 @@ def test_avatar_rotation_and_metadata_removal():
 
 
 def test_replace_and_delete_remove_old_file(admin):
+    original = admin.get("/api/v1/auth/me").json()["avatar_url"]
     first = admin.put(
         "/api/v1/users/me/avatar",
         content=picture(),
@@ -120,7 +122,10 @@ def test_replace_and_delete_remove_old_file(admin):
     assert admin.delete("/api/v1/users/me/avatar").status_code == 204
     assert photo_files() == []
     assert admin.get(first.json()["avatar_url"]).status_code == 404
-    assert admin.get("/api/v1/auth/me").json()["avatar_url"] is None
+    restored = admin.get("/api/v1/auth/me").json()
+    assert restored["avatar_kind"] == "generated"
+    assert restored["avatar_url"] == original
+    assert admin.get(original).status_code == 200
     assert admin.delete("/api/v1/users/me/avatar").status_code == 204
 
 
@@ -403,7 +408,7 @@ def test_avatars_migrate_from_previous_rbac_version_without_resetting_accounts(
 
 
 def test_filename_collision_never_deletes_existing_file(tmp_path, monkeypatch):
-    import server.core.users.avatar_storage as module
+    import bod_core.users.avatar_storage as module
 
     identifier = uuid4()
     monkeypatch.setattr(module, "uuid4", lambda: identifier)
@@ -415,7 +420,7 @@ def test_filename_collision_never_deletes_existing_file(tmp_path, monkeypatch):
 
 
 def test_partial_write_failure_cleans_new_file(tmp_path, monkeypatch):
-    import server.core.users.avatar_storage as module
+    import bod_core.users.avatar_storage as module
 
     def fail_fsync(descriptor):
         raise OSError("Simulovaný výpadek disku")
@@ -451,13 +456,14 @@ def test_migration_replaces_key_with_working_url_without_moving_file(admin, db_e
     storage.directory.mkdir(parents=True, exist_ok=True)
     storage.path(key).write_bytes(picture())
     before = storage.read(key)
+    existing_files = set(storage.directory.iterdir())
     legacy_avatar_column(db_engine, me["id"], key)
     migrate(db_engine)
     migrate(db_engine)
     url = storage.url_for(UUID(me["id"]), key)
     assert admin.get("/api/v1/auth/me").json()["avatar_url"] == url
     assert admin.get(url).content == before
-    assert list(storage.directory.iterdir()) == [storage.path(key)]
+    assert set(storage.directory.iterdir()) == existing_files
     assert "avatar_key" not in {
         c["name"] for c in inspect(db_engine).get_columns("users")
     }
@@ -536,6 +542,8 @@ def test_existing_png_is_readable_and_replaced_by_webp(admin, db_engine):
         user = db.get(User, UUID(me["id"]))
         assert user is not None
         user.avatar_url = url
+        user.avatar_kind = "uploaded"
+        user.avatar_style_version = None
         db.commit()
     response = admin.get(url)
     assert response.status_code == 200
@@ -544,9 +552,13 @@ def test_existing_png_is_readable_and_replaced_by_webp(admin, db_engine):
         admin.get(f"/api/v1/users/{me['id']}/avatar").headers["content-type"]
         == "image/png"
     )
-    # Úklid nesmí smazat stále používanou starou fotku.
+    # uklid zachova pouzivanou fotku a odstrani pouze drive vygenerovany sirotek
+    orphans = set(storage.keys()) - {key}
     with Session(db_engine) as db:
-        assert AvatarService(AccessService(AccessRepository(db))).clean_orphans() == 0
+        assert AvatarService(
+            AccessService(AccessRepository(db))
+        ).clean_orphans() == len(orphans)
+    assert storage.path(key).exists()
     response = admin.put(
         "/api/v1/users/me/avatar",
         content=picture("JPEG"),
@@ -571,6 +583,8 @@ def test_legacy_conversion_updates_url_preserves_metadata_and_is_idempotent(
         user = db.get(User, UUID(me["id"]))
         assert user is not None
         user.avatar_url = old_url
+        user.avatar_kind = "uploaded"
+        user.avatar_style_version = None
         db.commit()
         service = AvatarService(AccessService(AccessRepository(db)))
         assert service.convert_legacy() == 1
@@ -595,10 +609,13 @@ def test_legacy_conversion_conflict_keeps_original_png_and_url(
     storage.directory.mkdir(parents=True, exist_ok=True)
     storage.path(key).write_bytes(picture())
     url = storage.url_for(UUID(me["id"]), key)
+    existing_keys = set(storage.keys())
     with Session(db_engine) as db:
         user = db.get(User, UUID(me["id"]))
         assert user is not None
         user.avatar_url = url
+        user.avatar_kind = "uploaded"
+        user.avatar_style_version = None
         db.commit()
 
         def conflict(repo):
@@ -610,7 +627,7 @@ def test_legacy_conversion_conflict_keeps_original_png_and_url(
             service = AvatarService(AccessService(AccessRepository(db)))
             with pytest.raises(AccessError):
                 service.convert_legacy()
-    assert storage.keys() == [key]
+    assert set(storage.keys()) == existing_keys
     assert admin.get("/api/v1/auth/me").json()["avatar_url"] == url
     assert admin.get(url).status_code == 200
 

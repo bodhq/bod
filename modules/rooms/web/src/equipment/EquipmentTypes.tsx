@@ -1,0 +1,132 @@
+import type { EquipmentTypeRead } from "@bod/api-client";
+
+import {
+  Button,
+  Checkbox,
+  CommandForm,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  RecordRow,
+  Textarea,
+  useTranslation,
+} from "@bod/core";
+import { useState } from "react";
+
+import { useEquipmentActions, useEquipmentTypes } from "./api";
+export function EquipmentTypes({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation("rooms");
+  const query = useEquipmentTypes();
+  const [editing, setEditing] = useState<EquipmentTypeRead | null | undefined>();
+  if (editing !== undefined)
+    return <EquipmentTypeForm type={editing} onClose={() => setEditing(undefined)} />;
+  return (
+    <Dialog open title={t("equipment.types")} onClose={onClose} showCancel>
+      <div className="ui-stack">
+        <div className="page-actions">
+          <Button onClick={() => setEditing(null)}>{t("equipment.newType")}</Button>
+        </div>
+        {query.isPending ? (
+          <LoadingState />
+        ) : query.isError ? (
+          <ErrorState error={query.error} onRetry={query.refetch} />
+        ) : !query.data.length ? (
+          <EmptyState title={t("equipment.noTypes")} />
+        ) : (
+          <ul className="ui-plain-list">
+            {query.data.map((row) => (
+              <RecordRow
+                key={row.code}
+                title={row.name}
+                actions={
+                  <Button variant="secondary" onClick={() => setEditing(row)}>
+                    {t("equipment.edit")}
+                  </Button>
+                }
+              >
+                <p>{row.code}</p>
+                {!row.is_active && <p>{t("equipment.inactive")}</p>}
+              </RecordRow>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+function EquipmentTypeForm({
+  type,
+  onClose,
+}: {
+  type: EquipmentTypeRead | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("rooms");
+  const actions = useEquipmentActions();
+  const [v, set] = useState({
+    code: type?.code ?? "",
+    name: type?.name ?? "",
+    active: type?.is_active ?? true,
+    reason: "",
+  });
+  return (
+    <CommandForm
+      title={t(type ? "equipment.editType" : "equipment.newType")}
+      presentation="dialog"
+      values={v}
+      onClose={onClose}
+      disabled={
+        !v.name.trim() ||
+        (!type && !/^[a-z][a-z0-9_]{0,99}$/.test(v.code)) ||
+        (!!type && (!v.reason.trim() || !type.revision))
+      }
+      onSubmit={() =>
+        type
+          ? actions.updateType(type.code, {
+              name: v.name,
+              is_active: v.active,
+              reason: v.reason,
+              expected_revision: type.revision ?? "",
+            })
+          : actions.createType({ code: v.code, name: v.name })
+      }
+    >
+      {!type && (
+        <Input
+          label={t("equipment.code")}
+          value={v.code}
+          required
+          maxLength={100}
+          pattern="[a-z][a-z0-9_]*"
+          description={t("equipment.codeHint")}
+          onChange={(event) => set({ ...v, code: event.target.value })}
+        />
+      )}
+      <Input
+        label={t("equipment.name")}
+        value={v.name}
+        required
+        maxLength={200}
+        onChange={(event) => set({ ...v, name: event.target.value })}
+      />
+      {type && (
+        <>
+          <Checkbox
+            label={t("equipment.active")}
+            checked={v.active}
+            onChange={(event) => set({ ...v, active: event.target.checked })}
+          />
+          <Textarea
+            label={t("equipment.reason")}
+            value={v.reason}
+            required
+            maxLength={1000}
+            onChange={(event) => set({ ...v, reason: event.target.value })}
+          />
+        </>
+      )}
+    </CommandForm>
+  );
+}

@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ConfirmProvider, useConfirm } from "@core/ui/overlays/ConfirmProvider";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ConfirmProvider, useConfirm } from "@/core/ui/overlays/ConfirmProvider";
+import { render } from "../render";
 
 beforeAll(() => {
   // jsdom does not implement the native dialog lifecycle; keyboard containment is
@@ -75,7 +76,8 @@ describe("contextual confirmations", () => {
     fireEvent.click(screen.getByRole("button", { name: "Odstranit alice" }));
     expect(screen.getByRole("button", { name: "Zrušit" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Zavřít", exact: true })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Provádím změnu…" }));
+    expect(screen.getByRole("button", { name: "Odstranit alice" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Odstranit alice" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(action).toHaveBeenCalledTimes(1);

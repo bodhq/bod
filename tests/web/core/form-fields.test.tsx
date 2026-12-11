@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { Input } from "@core/ui/forms/Input";
+import { Select } from "@core/ui/forms/Select";
+import { Textarea } from "@core/ui/forms/Textarea";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { Input } from "@/core/ui/forms/Input";
-import { Select } from "@/core/ui/forms/Select";
-import { Textarea } from "@/core/ui/forms/Textarea";
+import { render } from "../render";
 
 describe("accessible form fields", () => {
   it("associates a description and an actionable error with the invalid field", () => {

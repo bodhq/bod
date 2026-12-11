@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "school",
+  "title": "Evidence školy",
+  "requires": [],
+  "routers": [
+    "parent_access",
+    "teacher_qualifications",
+    "rollover",
+    "imports",
+    "group_preview",
+    "bulk_enrollment",
+    "class_context",
+    "class_planning",
+    "actions",
+    "router",
+    "registry.router",
+    "registry.reconciliation",
+    "registry.profiles",
+    "registry.obligations",
+    "registry.study_events",
+    "registry.code_lists",
+    "registry.collections",
+    "registry.documents",
+    "registry.test_preflight",
+    "incidents.router"
+  ],
+  "tables": [
+    "school_years",
+    "study_fields",
+    "specializations",
+    "classes",
+    "class_enrollments",
+    "retired_class_enrollments",
+    "parent_students",
+    "subjects",
+    "group_divisions",
+    "teaching_groups",
+    "teaching_group_memberships",
+    "retired_group_memberships",
+    "group_specialization_rules",
+    "group_study_field_rules",
+    "role_school_scopes",
+    "school_import_identities",
+    "teacher_subject_qualifications",
+    "student_access_contexts",
+    "parent_access_grants",
+    "registry_students",
+    "registry_organizations",
+    "registry_institutions",
+    "registry_obligations",
+    "registry_study_events",
+    "registry_code_list_versions",
+    "registry_collection_preparations",
+    "registry_document_versions",
+    "registry_document_approvals",
+    "registry_external_test_results",
+    "incident_records"
+  ],
+  "permissions": {
+    "school.manage": "Spravovat evidenci školy, tříd a skupin",
+    "registry.manage": "Spravovat matriční evidenci",
+    "incidents.manage": "Spravovat omezenou evidenci úrazů"
+  },
+  "roles": {
+    "student": {
+      "title": "Žák",
+      "permissions": ["profile.self.read", "profile.self.update"],
+      "context": "student"
+    },
+    "parent": {
+      "title": "Rodič",
+      "permissions": ["profile.self.read", "profile.self.update"],
+      "context": "parent"
+    },
+    "teacher": {
+      "title": "Učitel",
+      "permissions": ["profile.self.read", "profile.self.update"],
+      "context": "teacher"
+    }
+  },
+  "role_contexts": {
+    "student": "Žák",
+    "parent": "Rodič",
+    "teacher": "Učitel"
+  },
+  "api": {
+    "role_scope": "access"
+  }
+}

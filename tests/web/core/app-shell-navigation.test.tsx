@@ -1,25 +1,30 @@
-import { render, screen, within } from "@testing-library/react";
+import { workspaceBreadcrumbs } from "@application/navigation";
+import { AppShell } from "@core/shell/AppShell";
+import { pageBreadcrumbs } from "@core/shell/navigation";
+import { PageHeader } from "@core/ui/layout/Page";
+import { screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { modules, resources } from "@/application/catalog";
-import { workspaceBreadcrumbs } from "@/application/navigation";
-import { AppShell } from "@/core/shell/AppShell";
-import { pageBreadcrumbs } from "@/core/shell/navigation";
-import { PageHeader } from "@/core/ui/layout/Page";
+import { modules, resources } from "../fixtures/catalog";
+import { render } from "../render";
 
 const navigation = modules.map((module) => module.navigation);
 
 const route = vi.hoisted(() => ({ pathname: "/app/timetable" }));
-vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
-vi.mock("@/core/appearance/preferences", () => ({
+vi.mock("@core/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/routing")>()),
+  usePathname: () => route.pathname,
+}));
+vi.mock("@core/appearance/preferences", () => ({
   useAppearanceStore: (select: (state: { sidebarCollapsed: boolean }) => unknown) =>
     select({ sidebarCollapsed: false }),
 }));
-vi.mock("@/core/appearance/ThemeToggle", () => ({
+vi.mock("@core/appearance/ThemeToggle", () => ({
   ThemeToggle: () => <button type="button" aria-label="Přepnout motiv" />,
 }));
-vi.mock("@/core/shell/AppSidebar", () => ({ AppSidebar: () => null }));
-vi.mock("@/core/ui/overlays/Dialog", () => ({ Dialog: () => null }));
+vi.mock("@core/notifications/views/NotificationBell", () => ({ NotificationBell: () => null }));
+vi.mock("@core/shell/AppSidebar", () => ({ AppSidebar: () => null }));
+vi.mock("@core/ui/overlays/Dialog", () => ({ Dialog: () => null }));
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -52,6 +57,7 @@ it("replaces breadcrumbs across repeated workspace changes even when two levels 
         resources,
         () => true,
         "admin",
+        modules,
       );
       rerender(
         <AppShell navigation={navigation} breadcrumbs={breadcrumbs}>
@@ -70,8 +76,15 @@ it("replaces breadcrumbs across repeated workspace changes even when two levels 
       const header = nav.closest("header");
       expect(header).toContainElement(screen.getByRole("heading", { name: "Stránka" }));
       expect(header).toHaveTextContent("Popis stránky");
-      expect(header).toContainElement(screen.getByRole("button", { name: "Otevřít navigaci" }));
-      expect(header).toContainElement(screen.getByRole("button", { name: "Přepnout motiv" }));
+      const mobileHeader = screen
+        .getByRole("button", { name: "Otevřít navigaci" })
+        .closest("header");
+      expect(mobileHeader).toContainElement(
+        screen.getByRole("button", { name: "Otevřít navigaci" }),
+      );
+      expect(
+        within(mobileHeader as HTMLElement).getByRole("link", { name: "Můj účet", exact: true }),
+      ).toBeVisible();
       expect(document.querySelector(".app-topbar")).toBeNull();
       expect(within(nav).queryAllByRole("link")).toHaveLength(
         expected.slice(0, -1).filter((item) => item.href).length,

@@ -1,19 +1,23 @@
-"use client";
+import {
+  addDays,
+  queryContent,
+  schoolDay,
+  useAuthUser,
+  usePermissions,
+  useReferenceNames,
+  useSchoolDay,
+  workspaceKey,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { useAuthUser } from "@/core/auth/store";
-import { workspaceKey } from "@/core/records/api";
-import { usePermissions, useReferenceNames } from "@/core/records/hooks";
-import { addDays, schoolDay } from "@/core/time/school";
-import { useSchoolDay } from "@/core/time/useSchoolClock";
-import { getMyLessons } from "@/modules/classbook/api";
-import { buildJournalDay } from "@/modules/classbook/journal";
-import { scheduleNames } from "@/modules/timetable/names";
-import { timetableQueries } from "@/modules/timetable/queries";
-
+import { useOverviewApis } from "../api";
 import { chronologicalSchedule, lessonPhase, teachingDay, teachingDayTitle } from "../day";
 
 export function useTeacherDay() {
+  const {
+    classbook: { buildJournalDay, getMyLessons },
+    timetable: { scheduleNames, timetableQueries },
+  } = useOverviewApis();
   const user = useAuthUser();
   const can = usePermissions();
   const { day, now } = useSchoolDay();
@@ -49,7 +53,26 @@ export function useTeacherDay() {
   const olderDrafts = entries
     .filter((entry) => entry.status === "draft" && schoolDay(entry.starts_at) < scheduleDay)
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+  const ready =
+    (!can("timetable.read") || schedule.data !== undefined) &&
+    (!can("classbook.read") || lessons.data !== undefined);
+  const content = queryContent({
+    data: ready ? pages : undefined,
+    error: schedule.error ?? lessons.error,
+    isError:
+      (can("timetable.read") && schedule.isError) || (can("classbook.read") && lessons.isError),
+    isFetching:
+      (can("timetable.read") && schedule.isFetching) ||
+      (can("classbook.read") && lessons.isFetching),
+  });
+  const retryContent = () =>
+    Promise.all([
+      ...(can("timetable.read") ? [schedule.refetch()] : []),
+      ...(can("classbook.read") ? [lessons.refetch()] : []),
+    ]);
   return {
+    content,
+    retryContent,
     day,
     now,
     can,

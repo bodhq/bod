@@ -1,15 +1,19 @@
-"use client";
+import {
+  addDays,
+  recordQueries,
+  usePermissions,
+  useRecordCatalog,
+  useSchoolDay,
+  workspaceKey,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { workspaceKey } from "@/core/records/api";
-import { useRecordCatalog } from "@/core/records/catalog";
-import { usePermissions } from "@/core/records/hooks";
-import { recordQueries } from "@/core/records/queries";
-import { addDays } from "@/core/time/school";
-import { useSchoolDay } from "@/core/time/useSchoolClock";
-import { getMyLessons } from "@/modules/classbook/api";
+import { useOverviewApis } from "../api";
 
 export function useSchoolTasks() {
+  const {
+    classbook: { getMyLessons },
+  } = useOverviewApis();
   const can = usePermissions();
   const { getResource } = useRecordCatalog();
   const { day } = useSchoolDay();

@@ -1,8 +1,7 @@
+from bod_core.auth.repository import AuthSessionRepository
+from bod_core.auth.service import SessionCleanupService
+from bod_core.database import engine
 from sqlmodel import Session
-
-from server.core.auth.repository import AuthSessionRepository
-from server.core.auth.service import SessionCleanupService
-from server.core.database import engine
 
 
 def main() -> None:

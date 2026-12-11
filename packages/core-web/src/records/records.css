@@ -1,0 +1,130 @@
+@layer components {
+  .visual-record {
+    min-width: 0;
+  }
+  .visual-relations {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 0.5rem;
+  }
+  .visual-relation-node {
+    flex: 1 1 120px;
+    position: relative;
+    padding: 0.75rem;
+    border-radius: var(--radius);
+    background: var(--color-surface-200);
+  }
+  .visual-relation-node strong {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+  .visual-relation-node + .visual-relation-node::before {
+    content: "↔";
+    position: absolute;
+    left: -0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: var(--bod-type-caption);
+    color: var(--color-muted-foreground);
+  }
+}
+
+@layer components {
+  .record-workspace {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .record-header {
+    padding: var(--section-gap);
+  }
+  .record-workspace > .ui-pagination {
+    padding: var(--bod-space-4) var(--section-gap);
+    border-top: 1px solid var(--color-border);
+  }
+  .record-workspace .ui-error {
+    margin: var(--section-gap);
+  }
+  .record-list {
+    overflow: hidden;
+  }
+  .record-list-item {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: var(--bod-space-3) var(--section-gap);
+  }
+  .record-list-item + .record-list-item {
+    border-top: 1px solid var(--color-border);
+  }
+  .record-list-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .record-list-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .record-list-heading h3 {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    font-size: var(--bod-type-body);
+    overflow-wrap: anywhere;
+  }
+  .record-list-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin-top: 4px;
+    font-size: var(--bod-type-caption);
+  }
+  .record-list-facts > div {
+    min-width: 0;
+  }
+  .record-list-facts dt {
+    color: var(--color-muted-foreground);
+  }
+  .record-list-facts dd {
+    overflow-wrap: anywhere;
+  }
+  .record-list-actions {
+    max-width: 45%;
+  }
+  @media (max-width: 767px) {
+    .record-list-item {
+      flex-direction: column;
+      padding: var(--bod-space-3) var(--section-gap);
+    }
+    .record-list-actions {
+      max-width: 100%;
+    }
+    .record-list-facts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: 100%;
+    }
+    .record-list-content {
+      width: 100%;
+    }
+  }
+}
+
+@layer components {
+  .record-value {
+    display: grid;
+    justify-items: start;
+    gap: var(--bod-space-1);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .record-reference-value {
+    overflow-wrap: anywhere;
+  }
+}

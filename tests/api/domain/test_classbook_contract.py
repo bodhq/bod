@@ -4,11 +4,10 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
+from bod_core.audit.models import AuditEvent
+from bod_core.users.models import User
+from bod_school.models import RoleSchoolScope
 from sqlmodel import Session, select
-
-from server.core.access.models import RoleSchoolScope
-from server.core.audit.models import AuditEvent
-from server.core.users.models import User
 
 from .test_er_workflows import post, setup_plan
 from .test_workflow_fixes import mark
@@ -142,7 +141,7 @@ def test_invalid_batch_leaves_items_attendance_request_and_audit_unchanged(
     bad_id, expected = str(uuid4()), 404
     if failure == "wrong_request":
         # A real attendance record is insufficient: it must belong to this request.
-        from server.modules.classbook.models import (
+        from bod_classbook.models import (
             AbsenceExcuseItems,
             AbsenceExcuseRequests,
         )
@@ -356,7 +355,6 @@ def test_concurrent_batch_and_single_decisions_are_atomic(teacher, student, excu
     from threading import Barrier
 
     from fastapi.testclient import TestClient
-
     from server.main import app
 
     request, records, _, _ = excuses

@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "id": "communication",
+  "title": "Komunikace",
+  "requires": ["school"],
+  "routers": ["router", "changes", "teams", "references", "system_posts"],
+  "tables": [
+    "conversations",
+    "conversation_members",
+    "messages",
+    "conversation_reads",
+    "message_reactions",
+    "message_revisions",
+    "message_pins",
+    "message_bookmarks",
+    "communication_changes",
+    "communication_teams",
+    "communication_team_members",
+    "communication_channels",
+    "communication_channel_permissions",
+    "communication_references",
+    "communication_system_posts"
+  ],
+  "permissions": {
+    "communication.use": "Používat školní komunikaci",
+    "communication.manage": "Spravovat školní komunikaci",
+    "communication.mention_all": "Zmínit všechny členy konverzace"
+  },
+  "roles": {},
+  "api": {
+    "hooks": {
+      "media.authorize": "router.media_authorize",
+      "activities.validate_channel_link": "teams.validate_activity_channel",
+      "activities.can_view_channel": "teams.can_view_activity_channel",
+      "forms.validate_channel_link": "teams.validate_form_channel",
+      "communication.context_published": "system_posts.context_published",
+      "communication.lesson_changed": "system_posts.lesson_changed",
+      "audit.recorded": "changes.audit_recorded",
+      "notification.types": "notifications.event_types",
+      "notification.authorize": "notifications.authorize"
+    }
+  },
+  "web": {
+    "enabled": false
+  }
+}

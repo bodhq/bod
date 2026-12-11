@@ -1,13 +1,14 @@
+import type { User } from "@core/auth/api";
 import type { QueryClient } from "@tanstack/react-query";
-import type { User } from "@/core/auth/api";
 
+import { parseApiError } from "@core/api/api-errors";
+import { useAuthStore } from "@core/auth/store";
+import { QueryProvider } from "@core/query";
 import { useQueryClient } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { parseApiError } from "@/core/api/api-errors";
-import { useAuthStore } from "@/core/auth/store";
-import { QueryProvider } from "@/core/query";
+import { render } from "../render";
 
 const user = { id: "teacher", username: "teacher" } as User;
 let queryClient: QueryClient;

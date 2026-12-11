@@ -1,0 +1,1 @@
+../../../../packages/module-kit/build_hook.py

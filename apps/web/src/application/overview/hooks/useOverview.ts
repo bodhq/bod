@@ -1,13 +1,14 @@
-"use client";
+import { useAuthUser, usePermissions, useTranslation } from "@bod/core";
 
-import { schoolRole } from "@/core/auth/roles";
-import { useAuthUser } from "@/core/auth/store";
-import { usePermissions } from "@/core/records/hooks";
+import { useModules } from "../../catalog";
+import "../messages";
 
 export function useOverview() {
+  const { t } = useTranslation("overview");
+  const modules = useModules();
   const user = useAuthUser();
   const can = usePermissions();
-  const role = schoolRole(user);
+  const role = modules.map((module) => module.audience?.(user)).find(Boolean);
   const personal = role === "student" || role === "parent";
   const teacher =
     !personal && (role === "teacher" || (can("classbook.write") && !can("classbook.manage")));
@@ -16,14 +17,16 @@ export function useOverview() {
     teacher,
     title: personal
       ? role === "parent"
-        ? "Přehled dítěte"
-        : "Můj den"
+        ? t("title.child")
+        : t("title.day")
       : teacher
-        ? "Můj den"
-        : "Přehled školy",
+        ? t("title.day")
+        : t("title.school"),
     canDecide: !personal && can("attendance.excuse"),
     hasSchoolRecords:
-      !personal && !teacher && ["school.manage", "rooms.manage", "timetable.edit"].some(can),
+      !personal &&
+      !teacher &&
+      ["school.manage", "rooms.manage", "timetable.edit", "roles.manage"].some(can),
     hasSchoolTasks:
       !personal &&
       !teacher &&
