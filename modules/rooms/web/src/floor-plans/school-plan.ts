@@ -353,10 +353,13 @@ export const schoolPlanDocumentSchema = z.object({
     .array(
       z
         .object({ from_room_id: id, to_room_id: id, cost: cost.nullable() })
-        .refine(
-          (edit) => edit.from_room_id !== edit.to_room_id,
-          moduleI18n.t("rooms:copy.theDestinationMustBeADifferentRoom"),
-        ),
+        .superRefine((edit, context) => {
+          if (edit.from_room_id === edit.to_room_id)
+            context.addIssue({
+              code: "custom",
+              message: moduleI18n.t("rooms:copy.theDestinationMustBeADifferentRoom"),
+            });
+        }),
     )
     .max(250000),
   applyExisting: z.boolean(),

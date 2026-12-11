@@ -58,8 +58,8 @@ výkon na celé velké škole zatím doložený není.
 - Pohledy žáka, rodiče a učitele, tisk do PDF, CSV, vytvoření a zrušení
   kalendářového odběru.
 - Rozvrhové obrazovky na desktopu a při šířce 320 px včetně 200% zvětšení textu.
-- Rozvrh a navazující školní postupy: 470 API testů, 11 PostgreSQL testů
-  a 24 frontendových testů. Generátor má také samostatný regresní test
+- Celá funkční sada bez kontroly pokrytí: 635 API testů, 27 PostgreSQL/Redis
+  testů a 263 frontendových testů. Generátor má také samostatný regresní test
   výpočtu, převzetí a publikace.
 
 ### Co zbývá a proč
@@ -69,7 +69,6 @@ výkon na celé velké škole zatím doložený není.
   Práh se nesnižuje; chybějící regresní testy je potřeba doplnit.
 - Dokončit vynucení požadavků na vybavení v generátoru a zobrazování všech
   kapacitních konfliktů už v náhledu hromadného zařazení žáků.
-
 - Ověřit více reálných zadání včetně celé školy přibližně se 40 třídami,
   složitých dělení, odborných učeben a různých týdenních cyklů.
 - Nechat rozvrhářku projít celý postup bez vedení autora a zaznamenat místa,
