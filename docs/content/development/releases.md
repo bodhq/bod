@@ -26,8 +26,8 @@ cílových 80 %. Výjimka umožňuje pilotní vydávání při doplňování reg
 testů nově rozšířeného API; platí pro celou testovanou sadu v repozitáři,
 nejen pro studentské nasazení. Testy i měření pokrytí zůstávají povinné.
 Naměřených 58,16 % není dokladem úplného ověření ani produkční připravenosti.
-Návrat k 80 % sleduje [úkol #26](https://gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu/-/work_items/26);
-před vydáním mimo pilotní řadu je nutné výjimku znovu posoudit.
+Cílem zůstává 80 %; před vydáním mimo pilotní řadu je nutné výjimku
+znovu posoudit a doložit aktuální pokrytí.
 
 Při vydání se navíc prověří uzamčené Python runtime závislosti přes pip-audit
 a npm závislosti přes `pnpm audit --audit-level high`. Audit exportuje hashované

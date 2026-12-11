@@ -11,6 +11,20 @@ Python, Node ani sestavování aplikace. Podporované jsou glibc distribuce
 s glibc 2.28+ a Alpine/musl. Automatické HTTPS vyžaduje doménu směřující na
 server a přístupné porty 80/443.
 
+## Prostředky serveru
+
+Instalátor před změnou vyžaduje alespoň 3 GiB volného místa. Potřebná RAM
+závisí také na instalovaných agendách a velikosti zadání generátoru.
+Započítejte limity virtuálního serveru nebo kontejneru, nikoli jen paměť
+fyzického hostitele.
+
+Při aktualizaci se nový runtime připravuje a ověřuje vedle běžící aplikace.
+Server s 512 MiB může při tomto souběhu ukončit proces kvůli nedostatku paměti.
+`bod doctor` kontroluje nástroje a disk; jeho úspěch nepotvrzuje dostatečnou
+RAM pro generování. Před nasazením ověřte paměť pro API, databázi a samostatný
+výpočet. Při hlášení nedostatku paměti nejprve upravte prostředky serveru;
+neobcházejte ověření připravovaného runtime.
+
 ## Online instalace
 
 Z nového vydání stáhni instalátor a spusť průvodce:

@@ -40,7 +40,9 @@ scripts/run uv run --all-packages pytest tests/api/domain --no-cov
 ```
 
 Konfiguraci vlastní kořenový `pyproject.toml`. Jednotkové testy používají
-SQLite a lokální limiter. Minimální pokrytí API je 80 %.
+SQLite a lokální limiter. Práh pokrytí určuje `pyproject.toml`;
+aktuální pilotní výjimku a cílové pokrytí popisuje
+[CI a vydávání](releases.md).
 
 Scénáře označené `postgres` nebo `redis` používají skutečné služby. Nastav
 `TEST_POSTGRES_URL` a `TEST_REDIS_URL` na testovací prostředí a spusť:

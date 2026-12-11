@@ -110,6 +110,7 @@ export default defineConfig({
           items: [
             { label: "Lokální prostředí", slug: "development/setup" },
             { label: "Architektura", slug: "development/architecture" },
+            { label: "Analytické jádro rozvrhu", slug: "development/timetable-engine" },
             { label: "Mapa kódu", slug: "development/code-map" },
             { label: "První vlastní agenda", slug: "development/modules" },
             { label: "HTTP API", slug: "development/api" },

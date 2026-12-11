@@ -11,19 +11,23 @@ frontend a manifest. Nevytváří další API server ani vlastní databázi.
 Učebny potřebují evidenci školy, rozvrh potřebuje učebny a třídnice potřebuje
 rozvrh. Instalátor dopočítá skutečné závislosti.
 
-| Zadaný výběr | Výsledná sestava |
-| --- | --- |
-| `none` | Pouze jádro |
-| `school` | Jádro a evidence školy |
-| `rooms` | Jádro, evidence školy a prostory |
-| `timetable` | Jádro, evidence školy, prostory a rozvrh |
-| `classbook` | Jádro, škola, učebny, rozvrh a třídnice |
-| `communication` | Jádro, škola a zprávy |
-| `grading` | Jádro, škola a hodnocení |
-| `assignments` | Jádro, škola a úkoly |
-| `calendar` | Jádro, škola a školní kalendář |
-| `forms` | Jádro, škola a formuláře |
-| `reservations` | Jádro, škola, učebny a rezervace |
+| Zadaný výběr | Výsledná sestava | Rozhraní agendy ve vydání 0.2.1 |
+| --- | --- | --- |
+| `none` | Pouze jádro | Web a API jádra |
+| `school` | Jádro a evidence školy | Web a API |
+| `rooms` | Jádro, evidence školy a prostory | Web a API |
+| `timetable` | Jádro, evidence školy, prostory a rozvrh | Web a API |
+| `classbook` | Jádro, škola, učebny, rozvrh a třídnice | Web a API |
+| `communication` | Jádro, škola a komunikace | API |
+| `grading` | Jádro, škola a hodnocení | API |
+| `assignments` | Jádro, škola a úkoly | API |
+| `calendar` | Jádro, škola a školní kalendář | API |
+| `forms` | Jádro, škola a formuláře | API |
+| `reservations` | Jádro, škola, učebny a rezervace | API |
+
+Instalovaná agenda bez webového rozhraní poskytuje své endpointy, ale
+nepřidá vlastní obrazovku do navigace aplikace. Dostupnost balíčku proto
+neznamená dostupnost webového ovládání.
 
 Dostupnost konkrétní agendy ověřte v katalogu svého vydání. Nové agendy
 nepřidělují oprávnění stávajícím rolím automaticky. Správce je nastaví
