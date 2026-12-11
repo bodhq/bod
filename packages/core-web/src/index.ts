@@ -40,6 +40,8 @@ export {
   workspaceKey,
 } from "./records/api";
 export { RecordCatalogProvider, useRecordCatalog } from "./records/catalog";
+export { CommandDialog } from "./records/components/CommandDialog";
+export { CommandForm } from "./records/components/CommandForm";
 export { RecordDialog } from "./records/components/RecordDialog";
 export { RecordPicker } from "./records/components/RecordPicker";
 export { RelatedRecords } from "./records/components/RelatedRecords";
@@ -97,7 +99,6 @@ export { toast } from "./ui/feedback/toast";
 export { Toaster } from "./ui/feedback/toast/Toaster";
 export { Checkbox } from "./ui/forms/Checkbox";
 export { ChoiceGroup } from "./ui/forms/ChoiceGroup";
-export { CommandForm } from "./ui/forms/CommandForm";
 export { FormActions } from "./ui/forms/FormActions";
 export { Input } from "./ui/forms/Input";
 export { Select } from "./ui/forms/Select";
@@ -112,7 +113,6 @@ export { Panel, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
 export { ValueGroup, ValueText } from "./ui/layout/ValueText";
 export { StepProgress } from "./ui/navigation/StepProgress";
 export { ViewSwitcher } from "./ui/navigation/ViewSwitcher";
-export { CommandDialog } from "./ui/overlays/CommandDialog";
 export { useConfirm } from "./ui/overlays/ConfirmProvider";
 export { Dialog } from "./ui/overlays/Dialog";
 export { DialogActions } from "./ui/overlays/DialogActions";

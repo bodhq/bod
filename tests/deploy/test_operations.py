@@ -1,5 +1,6 @@
 """Regression tests for failures that could lose data or interrupt the school."""
 
+import base64
 import io
 import json
 import os
@@ -207,10 +208,16 @@ class Operations(unittest.TestCase):
 
     def test_repeated_install_keeps_credentials_and_does_not_bootstrap_again(self):
         (self.root / ".initialized").touch()
-        before = self.school.config.read_bytes()
+        before = bod.read_env(self.school.config)
         with patch.object(self.school, "compose") as call:
             self.school.install("other.example", True)
-        self.assertEqual(self.school.config.read_bytes(), before)
+            migrated = bod.read_env(self.school.config)
+            key = migrated.pop("CREDENTIAL_ENCRYPTION_KEY")
+            self.assertEqual(migrated, before)
+            self.assertEqual(len(base64.urlsafe_b64decode(key)), 32)
+            configured = self.school.config.read_bytes()
+            self.school.install("other.example", True)
+        self.assertEqual(self.school.config.read_bytes(), configured)
         self.assertFalse(
             any("bootstrap_admin" in str(args) for args in call.call_args_list)
         )

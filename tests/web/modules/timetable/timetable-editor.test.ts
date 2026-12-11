@@ -1,4 +1,5 @@
 import { groupMembers, sharedStudents } from "@modules/school/groups/membership";
+import "@modules/timetable/i18n";
 import { assignmentProgress, entryConflicts } from "@modules/timetable/planning/editor/model";
 import { expect, it } from "vitest";
 

@@ -38,7 +38,7 @@ def test_overview_workloads_and_publication_check(api, teacher, student, engine)
     assert [w["remaining_periods"] for w in view["workloads"]] == [1, 0]
     check = api.get(url + "/publication-check").json()
     assert not check["can_publish"]
-    assert "úvazkům" in check["issues"][0]["message"]
+    assert any(issue["reason"] == "workload_mismatch" for issue in check["issues"])
     payload = {
         k: entry[k]
         for k in (
@@ -182,3 +182,24 @@ def test_check_reports_unavailability_and_overview_reports_excess(
     workloads = api.get(url + "/overview").json()["workloads"]
     assert [w["remaining_periods"] for w in workloads] == [-1, 0]
     assert not api.get(url + "/publication-check").json()["can_publish"]
+
+
+def test_draft_deletion_removes_owned_defaults_only_after_dependencies_allow_it(
+    api, teacher, student
+):
+    data = setup_plan(api, teacher, student)
+    version_id = data["version"]["id"]
+    path = f"{BASE}/timetable-versions/{version_id}"
+    preferences = f"{BASE}/timetable-preferences"
+    response = api.get(preferences)
+    assert response.status_code == 200, response.text
+    before = response.json()
+    assert before
+    blocked = api.delete(path)
+    assert blocked.status_code == 409, blocked.text
+    assert api.get(preferences).json() == before
+    for entry in data["entries"]:
+        assert api.delete(f"{BASE}/timetable-entries/{entry['id']}").status_code == 204
+    deleted = api.delete(path)
+    assert deleted.status_code == 204, deleted.text
+    assert api.get(preferences).json() == []

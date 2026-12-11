@@ -105,7 +105,13 @@ export function PlacementDialog({
     Object.values(linkedRooms).some(Boolean);
   const close = useDiscardChanges(dirty, save.isPending, onClose);
   const canSave =
-    !!assignmentId && !!slot && !issues.length && !edit.error && !locked && !save.isPending;
+    !!assignmentId &&
+    !!slot &&
+    !issues.length &&
+    !edit.error &&
+    !locked &&
+    !save.isPending &&
+    (!existing || dirty);
   return (
     <Dialog
       open

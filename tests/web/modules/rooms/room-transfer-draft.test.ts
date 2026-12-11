@@ -1,5 +1,6 @@
 import type { RoomConnectionsRead, RoomsRead } from "@bod/api-client/types.gen";
 
+import "@modules/rooms/i18n";
 import { planConnectionEdits } from "@modules/rooms/transfers/connections";
 import {
   assignTransferCost,

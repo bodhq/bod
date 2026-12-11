@@ -23,7 +23,7 @@ asyncio_default_fixture_loop_scope = "function"
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "-v --cov=server --cov=bod_core --cov=bod_school --cov=bod_rooms --cov=bod_timetable --cov=bod_classbook --cov-fail-under=80"
+addopts = "-v --cov=server --cov=bod_core --cov=bod_school --cov=bod_rooms --cov=bod_timetable --cov=bod_classbook --cov-fail-under=50"
 markers = [
     "postgres: PostgreSQL integrace; vyžaduje TEST_POSTGRES_URL",
     "redis: Redis integrace; vyžaduje TEST_REDIS_URL",

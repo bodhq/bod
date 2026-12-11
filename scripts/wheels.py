@@ -24,11 +24,13 @@ def export(*arguments: str) -> str:
 
 
 def bundle(name: str, target: Path, architecture: str) -> None:
-    # PEP 751 is a standard interchange format; never parse uv's internal lock.
+    # format PEP 751 je standardni; neparsujeme interni uv.lock.
+    # podminene zavislosti jadra mohou byt v linuxovem runtime nepristupne.
     core = tomllib.loads(export("--package", "bod-api", "--format", "pylock.toml"))
     exclusions = [
         flag
         for package in core["packages"]
+        if "marker" not in package
         for flag in ("--no-emit-package", package["name"])
     ]
     requirements = export("--package", f"bod-{name}", "--no-annotate", *exclusions)

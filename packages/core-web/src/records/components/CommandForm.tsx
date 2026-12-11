@@ -1,13 +1,13 @@
-import type { ButtonProps } from "../actions/Button";
+import type { ButtonProps } from "../../ui/actions/Button";
 
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useDiscardChanges } from "../../hooks/useDiscardChanges";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
-import { ErrorState } from "../feedback/ErrorState";
-import { Panel, PanelHeader } from "../layout/Panel";
-import { Dialog } from "../overlays/Dialog";
-import { FormActions } from "./FormActions";
+import { ErrorState } from "../../ui/feedback/ErrorState";
+import { FormActions } from "../../ui/forms/FormActions";
+import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Dialog } from "../../ui/overlays/Dialog";
 
 export function CommandForm({
   title,

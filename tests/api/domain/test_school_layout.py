@@ -1,5 +1,7 @@
 """Optional school catalogs and persisted building layouts through the public API."""
 
+from uuid import uuid4
+
 import pytest
 from server.compat.domain.school_layout_migration import migrate_school_layout
 from server.compat.migrations import migrate
@@ -340,13 +342,20 @@ def test_timetable_can_be_published_without_legacy_distance_model(
     response = api.patch(draft_path, json={"valid_from": "2026-09-01"})
     assert response.status_code == 200, response.text
     assert response.json()["valid_to"] == "2027-07-01"
-    assert api.delete(draft_path).status_code == 204
+    deleted = api.delete(draft_path)
+    assert deleted.status_code == 204, deleted.text
     path = "/api/v1/timetable/timetable-versions/" + data["version"]["id"]
     response = api.patch(path, json={"distance_model_id": None})
     assert response.status_code == 200, response.text
     assert publish(api, data)["distance_model_id"] is None
     response = api.post(
-        path + "/clone", json={"name": "Kopie", "plan_name": "Kopie plánu"}
+        path + "/clone-command",
+        json={
+            "name": "Kopie",
+            "plan_name": "Kopie plánu",
+            "command_id": str(uuid4()),
+            "expected_revision": api.get(path + "/overview").json()["revision"],
+        },
     )
     assert response.status_code == 201, response.text
     assert response.json()["distance_model_id"] is None

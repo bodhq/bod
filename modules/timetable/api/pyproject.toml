@@ -1,11 +1,11 @@
 [project]
 name = "bod-timetable"
-version = "0.1.2"
+version = "0.2.1"
 requires-python = ">=3.12"
 dependencies = [
-    "bod-core>=0.1.1,<0.2",
-    "bod-school>=0.1.1,<0.2",
-    "bod-rooms>=0.1.1,<0.2",
+    "bod-core>=0.2.0,<0.3",
+    "bod-school>=0.2.0,<0.3",
+    "bod-rooms>=0.2.0,<0.3",
     "ortools>=9.15,<10",
 ]
 

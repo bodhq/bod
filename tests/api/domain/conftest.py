@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.api.core.sqlite_support import adapt_json_defaults, fill_identity_columns
+
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["DEBUG"] = "false"
 
@@ -148,6 +150,8 @@ def engine(tmp_path, monkeypatch, request):
         release_listener = release
         event.listen(Session, "after_transaction_end", release_listener)
         event.listen(Session, "before_flush", normalize_utc)
+        event.listen(Session, "before_flush", fill_identity_columns)
+        adapt_json_defaults(monkeypatch)
         SQLModel.metadata.create_all(current)
     models = list(SQLModel._sa_registry.mappers)
     for mapper in models:
@@ -170,6 +174,7 @@ def engine(tmp_path, monkeypatch, request):
         if release_listener is not None:
             event.remove(Session, "after_transaction_end", release_listener)
             event.remove(Session, "before_flush", normalize_utc)
+            event.remove(Session, "before_flush", fill_identity_columns)
         if not control:
             current.dispose()
 

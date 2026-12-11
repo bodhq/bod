@@ -1,8 +1,8 @@
 [project]
 name = "bod-calendar"
-version = "0.1.2"
+version = "0.2.2"
 requires-python = ">=3.12"
-dependencies = ["bod-core>=0.1.2,<0.2", "bod-school>=0.1.2,<0.2"]
+dependencies = ["bod-core>=0.2.0,<0.3", "bod-school>=0.2.0,<0.3"]
 
 [project.entry-points."bod.modules"]
 calendar = "bod_calendar:plugin"

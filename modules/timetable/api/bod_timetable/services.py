@@ -528,6 +528,10 @@ class TimetableService(DomainService):
 
     def validate_delete(self, old: dict[str, Any], actor: AccessContext) -> None:
         self.frozen(old)
+        if self.resource.name == "timetable_versions":
+            self.repo.remove_rows(
+                "timetable_preferences", timetable_version_id=old["id"]
+            )
         if self.resource.name == "lesson_changes":
             self.access.require(actor, "timetable.substitute")
             self.validate_change(old, old)

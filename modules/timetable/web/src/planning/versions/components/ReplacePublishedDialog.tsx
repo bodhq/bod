@@ -40,12 +40,12 @@ function ReplacePublishedDialog({
   overview: VersionOverview;
   onClose: () => void;
 }) {
-  const { t } = useTranslation("timetable");
+  const { t, i18n } = useTranslation("timetable");
   const m = useReplacement(overview, onClose);
   const p = m.preview.data;
   const close = useDiscardChanges(m.dirty, m.save.isPending, onClose);
   useUnsavedChanges(m.dirty && !m.save.isSuccess);
-  const timeFormatter = new Intl.DateTimeFormat(undefined, {
+  const timeFormatter = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     timeZone: overview.plan.timezone,
     hour: "2-digit",
     minute: "2-digit",

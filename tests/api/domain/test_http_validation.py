@@ -154,7 +154,8 @@ def test_login_validation_rejects_extra_fields_and_keeps_passwords_private(clien
         assert_invalid(response)
         assert secret not in response.text
         for issue in response.json()["error"]["details"]:
-            assert set(issue) == {"location", "message", "type"}
+            assert set(issue) == {"location", "message", "type", "parameters"}
+            assert isinstance(issue["parameters"], dict)
     # Normalizace uživatelského jména se sdílí mezi založením a přihlášením.
     assert UserCreate(username="  Test.User  ").username == "test.user"
 
