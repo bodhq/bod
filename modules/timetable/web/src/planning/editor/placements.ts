@@ -100,6 +100,31 @@ export function placementReplacements(
   }));
 }
 
+function linkedAssignments(members: Row[], moving: Row) {
+  const ids = new Set([String(moving.teaching_assignment_id)]);
+  let previous = 0;
+  while (previous !== ids.size) {
+    previous = ids.size;
+    for (const member of members.filter(
+      (row) =>
+        ids.has(String(row.teaching_assignment_id)) && row.cycle_week_id === moving.cycle_week_id,
+    ))
+      for (const other of members.filter((row) => row.block_id === member.block_id))
+        ids.add(String(other.teaching_assignment_id));
+  }
+  return ids;
+}
+
+function blockLength(assignments: Row[], ids: Set<string>) {
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  return assignments
+    .filter((row) => ids.has(String(row.id)))
+    .reduce((value, row) => {
+      const count = Math.max(1, Number(row.consecutive_periods) || 1);
+      return (value * count) / gcd(value, count);
+    }, 1);
+}
+
 // presun zasahuje jen navazujici blok obsahujici vybranou hodinu, ne cely den
 export function movingBlockEntries(
   entries: Row[],
@@ -108,21 +133,8 @@ export function movingBlockEntries(
   moving: Row,
   slots: Row[],
 ): string[] {
-  const ids = new Set([String(moving.teaching_assignment_id)]);
-  for (const member of members.filter(
-    (row) =>
-      row.teaching_assignment_id === moving.teaching_assignment_id &&
-      row.cycle_week_id === moving.cycle_week_id,
-  ))
-    for (const other of members.filter((row) => row.block_id === member.block_id))
-      ids.add(String(other.teaching_assignment_id));
-  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-  const length = assignments
-    .filter((row) => ids.has(String(row.id)))
-    .reduce((value, row) => {
-      const count = Math.max(1, Number(row.consecutive_periods) || 1);
-      return (value * count) / gcd(value, count);
-    }, 1);
+  const ids = linkedAssignments(members, moving);
+  const length = blockLength(assignments, ids);
   const position = (row: Row) => slots.findIndex((slot) => slot.id === row.time_slot_id);
   const own = entries
     .filter(
@@ -147,4 +159,64 @@ export function movingBlockEntries(
         selected.has(row.time_slot_id),
     )
     .map((row) => String(row.id));
+}
+
+export function placementEdit(
+  entries: Row[],
+  assignments: Row[],
+  members: Row[],
+  slots: Row[],
+  after: Row,
+  before?: Row,
+): { rows: Row[]; error?: "placement.blockOutsideDay" | "placement.blockLocked" } {
+  if (!before) {
+    const ids = linkedAssignments(members, after);
+    const length = blockLength(assignments, ids);
+    const start = slots.findIndex((slot) => slot.id === after.time_slot_id);
+    if (start < 0 || start + length > slots.length)
+      return { rows: [], error: "placement.blockOutsideDay" };
+    const rows = [...ids].flatMap((assignment) =>
+      slots.slice(start, start + length).map((slot, index) => {
+        const selected = assignment === after.teaching_assignment_id;
+        const existing =
+          !selected &&
+          entries.find(
+            (row) =>
+              row.teaching_assignment_id === assignment &&
+              row.cycle_week_id === after.cycle_week_id &&
+              row.day_of_week === after.day_of_week &&
+              row.time_slot_id === slot.id,
+          );
+        if (existing) return existing;
+        return {
+          ...after,
+          id: selected && index === 0 ? after.id : `new:${assignment}:${index}`,
+          teaching_assignment_id: assignment,
+          time_slot_id: slot.id,
+          room_id: selected ? after.room_id : null,
+        };
+      }),
+    );
+    return { rows };
+  }
+  if (before.day_of_week === after.day_of_week && before.time_slot_id === after.time_slot_id)
+    return { rows: [after] };
+  const ids = new Set(movingBlockEntries(entries, assignments, members, before, slots));
+  const linked = entries.filter((row) => ids.has(String(row.id)));
+  if (linked.some((row) => row.is_locked)) return { rows: [], error: "placement.blockLocked" };
+  const targetIndex = slots.findIndex((slot) => slot.id === after.time_slot_id);
+  const sourceIndex = slots.findIndex((slot) => slot.id === before.time_slot_id);
+  if (targetIndex < 0 || sourceIndex < 0) return { rows: [], error: "placement.blockOutsideDay" };
+  const offset = targetIndex - sourceIndex;
+  const rows: Row[] = [];
+  for (const row of linked) {
+    const target = slots[slots.findIndex((slot) => slot.id === row.time_slot_id) + offset];
+    if (!target) return { rows: [], error: "placement.blockOutsideDay" };
+    rows.push({
+      ...(row.id === before.id ? after : row),
+      day_of_week: after.day_of_week,
+      time_slot_id: target.id,
+    });
+  }
+  return { rows: rows.length ? rows : [after] };
 }

@@ -9,6 +9,7 @@ from .checks import (
     lesson_issues,
     summarize_issues,
 )
+from .lunch import evaluate_lunch
 from .preferences import (
     assignment_structure_issues,
     consecutive_occurrence_issues,
@@ -153,13 +154,25 @@ def version_issues(
         else []
     )
     lessons = [r for r in all_lessons if r["change_type"] != "cancelled"]
-    issues.extend(lesson_issues(repo, lessons, include_warnings=include_warnings))
+    lunch_findings, lunch_breaks = evaluate_lunch(repo, lessons)
+    issues.extend(
+        lesson_issues(
+            repo,
+            lessons,
+            include_warnings=include_warnings,
+            lunch_findings=lunch_findings,
+        )
+    )
     issues.extend(block_occurrence_issues(repo, all_lessons))
     if valid_entries:
         issues.extend(consecutive_occurrence_issues(repo, lessons))
     issues.extend(assignment_structure_issues(repo, version))
     if valid_entries and include_preferences:
-        issues.extend(preference_issues(repo, version, lessons, summarized=True))
+        issues.extend(
+            preference_issues(
+                repo, version, lessons, summarized=True, lunch_breaks=lunch_breaks
+            )
+        )
     from bod_school.repository import division_completeness
 
     plan = repo.one("teaching_plans", id=version["teaching_plan_id"])

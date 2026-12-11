@@ -3,6 +3,8 @@ import type { PreferenceCode } from "./options";
 
 import { useTranslation } from "@bod/core";
 
+import { dailyEndOverrides, dailyEndPriorities, dayName } from "./daily-ends";
+
 export function RuleSummary({
   code,
   parameters,
@@ -13,7 +15,7 @@ export function RuleSummary({
   roomName?: (id: string) => string;
 }) {
   const { t, i18n } = useTranslation("timetable");
-  const summary = preferenceSummary(code, parameters, {
+  const baseSummary = preferenceSummary(code, parameters, {
     scope: (scope) =>
       t(
         scope === "teacher"
@@ -44,9 +46,34 @@ export function RuleSummary({
     distance: (value) => t("priority.summary.distance", { value }),
     room: (id) => roomName?.(id) ?? t("priority.selectedRoom"),
   });
+  const summary =
+    code === "avoid_late_ends"
+      ? `${baseSummary}; ${t(parameters.penalty_mode === "quarter_hours" ? "priority.lateScoring.quarter_hours" : "priority.lateScoring.days")}`
+      : code === "minimize_gaps" && Number(parameters.student_weight ?? 1) > 1
+        ? `${baseSummary}; ${t("priority.studentGapImportance")}`
+        : baseSummary;
+  const overrides =
+    code === "avoid_late_ends"
+      ? Object.entries(dailyEndOverrides(parameters)).map(
+          ([day, value]) =>
+            `${dayName(Number(day), i18n.resolvedLanguage, "short")}: ${value === null ? t("priority.noEndPreference") : value.slice(0, 5)}`,
+        )
+      : [];
+  if (code === "avoid_late_ends")
+    for (const [day, weight] of Object.entries(dailyEndPriorities(parameters))) {
+      if (weight > 1)
+        overrides.push(
+          t("priority.dayImportanceSummary", {
+            day: dayName(Number(day), i18n.resolvedLanguage, "short"),
+            weight,
+          }),
+        );
+    }
   return code === "lunch_break"
     ? `${t(parameters.scope === "teacher" ? "priority.scope.teacher" : parameters.group_id ? "priority.scope.student" : "priority.allClasses")}: ${summary}`
-    : summary;
+    : overrides.length
+      ? `${summary}; ${overrides.join("; ")}`
+      : summary;
 }
 
 function preferenceSummary(

@@ -1,39 +1,38 @@
-import type { PublicationIssue } from "@bod/api-client/types.gen";
+import type { PublicationIssue, TimetableIssue } from "@bod/api-client/types.gen";
 import type { ReactNode } from "react";
 
 import { Button, DetailSection, Pagination, useTranslation } from "@bod/core";
 import { useId, useState } from "react";
 
-import { publicationGroups, publicationTitle } from "../publication";
+import { publicationGroups, publicationTitle, type ReviewFinding } from "../publication";
 
 export function PublicationFindings({
   issues,
-  renderFinding,
+  diagnostics = [],
+  renderFindings,
 }: {
   issues: PublicationIssue[];
-  renderFinding: (issue: PublicationIssue) => ReactNode;
+  diagnostics?: TimetableIssue[];
+  renderFindings: (findings: ReviewFinding[]) => ReactNode;
 }) {
   const { t } = useTranslation("timetable");
-  const [expanded, setExpanded] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const id = useId();
+  const groups = publicationGroups(issues, diagnostics);
+  const firstGroup = groups.find((group) => group.findings.length > 1)?.reason;
   return (
     <div className="ui-stack">
-      {publicationGroups(issues).map(({ reason, findings }, index) => {
+      {groups.map(({ reason, findings }, index) => {
         const first = findings[0];
         if (!first) return null;
         const grouped = findings.length > 1,
-          open = !grouped || expanded === reason;
+          open = !grouped || (expanded === null ? reason === firstGroup : expanded === reason);
         const offset = Math.min(page, Math.max(0, Math.floor((findings.length - 1) / 10) * 10));
         const contentId = `${id}-${index}`;
-        if (!grouped)
-          return (
-            <ul key={reason} className="ui-plain-list">
-              {renderFinding(first)}
-            </ul>
-          );
+        if (!grouped) return <div key={reason}>{renderFindings([first])}</div>;
         return (
-          <DetailSection key={reason} title={t(publicationTitle(first.reason))}>
+          <DetailSection key={reason} title={t(publicationTitle(reason))}>
             {grouped && (
               <div className="page-actions">
                 <p>{t("publication.findingCount", { count: findings.length })}</p>
@@ -53,9 +52,7 @@ export function PublicationFindings({
             <div id={contentId} hidden={!open}>
               {open && (
                 <>
-                  <ul className="ui-plain-list">
-                    {findings.slice(offset, offset + 10).map(renderFinding)}
-                  </ul>
+                  {renderFindings(findings.slice(offset, offset + 10))}
                   <Pagination
                     offset={offset}
                     count={findings.slice(offset, offset + 10).length}

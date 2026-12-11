@@ -4,6 +4,7 @@ import { Dialog, FormActions, Select, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 import { weekdays } from "../../../grid/names";
+import { placementEdit } from "../placements";
 
 export function PlacementSwap({
   model,
@@ -20,7 +21,29 @@ export function PlacementSwap({
   const [first, setFirst] = useState(""),
     [second, setSecond] = useState("");
   const options = baseline.entries.filter((row) => !row.is_locked);
-  const valid = first && second && first !== second;
+  const a = options.find((row) => row.id === first),
+    b = options.find((row) => row.id === second);
+  const shifted = (from: typeof a, to: typeof b) =>
+    from && to
+      ? placementEdit(
+          baseline.entries,
+          model.assignments,
+          model.planning.rows("teaching_block_members"),
+          model.slots,
+          { ...from, day_of_week: to.day_of_week, time_slot_id: to.time_slot_id },
+          from,
+        )
+      : undefined;
+  const left = shifted(a, b),
+    right = shifted(b, a);
+  const overlap = left?.rows.some((row) => right?.rows.some((other) => row.id === other.id));
+  const samePosition =
+    a && b && a.day_of_week === b.day_of_week && a.time_slot_id === b.time_slot_id;
+  const error =
+    left?.error ??
+    right?.error ??
+    (overlap ? "placement.sameBlock" : samePosition ? "placement.samePosition" : undefined);
+  const valid = first && second && first !== second && !error;
   return (
     <Dialog open title={t("commands.swap")} description={t("commands.swapHint")} onClose={onClose}>
       <div className="ui-stack">
@@ -59,19 +82,20 @@ export function PlacementSwap({
             ))}
           </Select>
         ))}
+        {error && <p role="alert">{t(error)}</p>}
+        {left && right && !error && left.rows.length + right.rows.length > 2 && (
+          <p role="status">
+            {t("placement.linkedSwap", { count: left.rows.length + right.rows.length })}
+          </p>
+        )}
         <FormActions
           onCancel={onClose}
           disabled={!valid}
           submitLabel={t("commands.preview")}
           onSubmit={() => {
-            const a = options.find((row) => row.id === first),
-              b = options.find((row) => row.id === second);
-            if (a && b) {
+            if (valid && left && right) {
               model.reviewRows(
-                [
-                  { ...a, day_of_week: b.day_of_week, time_slot_id: b.time_slot_id },
-                  { ...b, day_of_week: a.day_of_week, time_slot_id: a.time_slot_id },
-                ],
+                [...left.rows, ...right.rows],
                 [],
                 baseline.revision,
                 baseline.entries,

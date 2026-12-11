@@ -5,7 +5,6 @@ import {
   Button,
   DateBadge,
   DateRangePicker,
-  DateText,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -19,6 +18,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
+import { RequestChangeSummary } from "./RequestChangeSummary";
 import { TeacherRequestForm } from "./TeacherRequestForm";
 import { useTeacherRequests } from "./useTeacherRequests";
 
@@ -127,23 +127,7 @@ export function TeacherRequests({
                     )
                   }
                 >
-                  <ul>
-                    {request.changes.map((change) => (
-                      <li key={change.lesson_occurrence_id}>
-                        {t(
-                          change.change_type === "cancelled"
-                            ? "requests.cancelLesson"
-                            : "requests.move",
-                        )}
-                        {change.replacement_date && (
-                          <>
-                            {" "}
-                            <DateText value={change.replacement_date} />
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                  <RequestChangeSummary request={request} />
                   {request.decision_note && <p>{request.decision_note}</p>}
                 </RecordRow>
               ))}

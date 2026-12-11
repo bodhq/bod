@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -11,20 +11,25 @@ from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field
 
-from .checks import (
-    TimetableIssue,
-    block_occurrence_issues,
-    lesson_issues,
-    summarize_issues,
+from .analysis.substitution import (
+    SubstitutionIssueChanges,
+    SubstitutionScope,
+    compare_substitution_findings,
+    substitution_findings,
 )
+from .checks import TimetableIssue, summarize_issues
 from .models import LessonChanges, TimetableChangeRequests
 from .planning import command, fail
 from .planning_schemas import PlanningCommand
-from .preferences import consecutive_occurrence_issues
 from .repository import PlanningSnapshot, resolved_lessons
 from .resources import RESOURCES
 from .schemas import LessonChangesCreate, LessonChangesRead
 from .services import TimetableService
+
+UNVERIFIED_RULES = {
+    "teacher_qualification_unknown": "unrecorded_teacher_qualifications",
+    "transfer_time_unknown": "unrecorded_transfer_routes",
+}
 
 
 class BatchLessonChanges(PlanningCommand):
@@ -53,6 +58,8 @@ class SubstitutionPreview(DomainRead):
     before: list[dict[str, Any]]
     after: list[dict[str, Any]]
     issues: list[TimetableIssue]
+    checked_dates: list[date] = Field(default_factory=list)
+    issue_changes: SubstitutionIssueChanges | None = None
     affected_teacher_ids: list[UUID]
     affected_student_ids: list[UUID]
     agenda_impacts: list[AgendaImpact] = Field(default_factory=list)
@@ -120,24 +127,18 @@ def substitution_state(
     }
     all_after = resolved_lessons(proposed, include_cancelled=True)
     after = [r for r in all_after if r["lesson_occurrence_id"] in selected_ids]
-    entry_ids = {r["timetable_entry_id"] for r in before}
-    issues = summarize_issues(
-        [
-            i
-            for i in [
-                *lesson_issues(
-                    proposed,
-                    [r for r in all_after if r["change_type"] != "cancelled"],
-                    include_warnings=True,
-                ),
-                *block_occurrence_issues(proposed, all_after),
-                *consecutive_occurrence_issues(
-                    proposed, [r for r in all_after if r["change_type"] != "cancelled"]
-                ),
-            ]
-            if entry_ids.intersection(i.entry_ids)
-        ]
+    scope = SubstitutionScope.from_lessons([*before, *after])
+    findings = substitution_findings(proposed, all_after, scope)
+    issue_changes = compare_substitution_findings(
+        substitution_findings(snapshot, all_before, scope), findings
     )
+    # stare chyby jinych hodin nesmi branit postupnemu reseni nepritomnosti
+    issue_changes.existing = [
+        issue
+        for issue in issue_changes.existing
+        if scope.entry_ids.intersection(issue.entry_ids)
+    ]
+    issues = summarize_issues([*issue_changes.introduced, *issue_changes.existing])
     impacts: list[AgendaImpact] = []
     hidden: set[tuple[UUID, bool]] = set()
     for batch in hook_results(
@@ -175,6 +176,15 @@ def substitution_state(
         before=jsonable_encoder(before),
         after=jsonable_encoder(after),
         issues=issues,
+        checked_dates=sorted(scope.dates),
+        issue_changes=issue_changes,
+        unsupported_rules=sorted(
+            {
+                UNVERIFIED_RULES[issue.code]
+                for issue in issues
+                if issue.code in UNVERIFIED_RULES
+            }
+        ),
         affected_teacher_ids=sorted(
             {r["teacher_id"] for r in [*before, *after]}, key=str
         ),

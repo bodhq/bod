@@ -17,7 +17,7 @@ export function PermanentTimetableSheet({
   sheet: PermanentSheet;
   scope: PermanentScope;
   name: string;
-  plan: string;
+  plan?: string;
   version: string;
   status: string;
   validity: string;
@@ -37,8 +37,12 @@ export function PermanentTimetableSheet({
           <h1>{name}</h1>
           <p>
             {t(`permanent.${scope}`)}
-            <span aria-hidden="true"> / </span>
-            {plan}
+            {plan && (
+              <>
+                <span aria-hidden="true"> / </span>
+                {plan}
+              </>
+            )}
           </p>
         </div>
         <div className="permanent-sheet-context">
@@ -87,12 +91,14 @@ export function PermanentTimetableSheet({
                             </span>
                           )}
                           <strong title={lesson.subject}>{lesson.code || lesson.subject}</strong>
-                          {scope === "group" && lesson.group !== name && (
+                          {(scope === "group" || scope === "student") && lesson.group !== name && (
                             <span>{lesson.group}</span>
                           )}
                           <div className="permanent-sheet-lesson-context">
                             <span>
-                              {scope === "group" ? teacherSurname(lesson.teacher) : lesson.group}
+                              {scope === "group" || scope === "student"
+                                ? teacherSurname(lesson.teacher)
+                                : lesson.group}
                             </span>
                             {scope !== "room" && <span>{lesson.room ?? t("studio.noRoom")}</span>}
                           </div>

@@ -23,11 +23,22 @@ export const timetableViews = [
     id: "changes",
     titleKey: "navigation.changes",
     icon: CalendarClock,
-    permissions: ["timetable.substitute", "timetable.edit"],
+    permissions: [
+      "timetable.substitute",
+      "timetable.edit",
+      "timetable.extra.request",
+      "timetable.extra.review",
+    ],
   },
 ] as const;
 
 export const dailySections = [
+  {
+    id: "extra",
+    titleKey: "extra.title",
+    icon: CalendarDays,
+    permissions: ["timetable.extra.request", "timetable.extra.review"],
+  },
   {
     id: "lessons",
     titleKey: "daily.lessons",

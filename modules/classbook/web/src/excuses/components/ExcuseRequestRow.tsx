@@ -10,6 +10,8 @@ import {
   Skeleton,
   schoolDay,
   useTranslation as useModuleTranslation,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
 
 import { ExcuseRequestStatus } from "./ExcuseStatus";
@@ -31,7 +33,12 @@ export function ExcuseRequestRow({
   reasonAsTitle?: boolean;
   showStudent?: boolean;
 }) {
-  useModuleTranslation("classbook");
+  const { t } = useModuleTranslation("classbook");
+  const displayedPeriod =
+    period ??
+    (request.announced_from && request.announced_to
+      ? { from: request.announced_from, to: request.announced_to }
+      : undefined);
   return (
     <ExcuseRequestFrame
       heading={reasonAsTitle ? request.reason : studentName}
@@ -40,20 +47,26 @@ export function ExcuseRequestRow({
           <DateBadge value={request.created_at} label={moduleI18n.t("classbook:copy.submitted")} />
           <ExcuseRequestStatus status={request.status} />
           {showStudent && <Badge kind="person">{studentName}</Badge>}
-          {pendingHours != null && (
-            <Badge>
-              {moduleI18n.t("classbook:copy.awaitingADecision")}
-              {pendingHours} {moduleI18n.t("classbook:copy.periods")}
-            </Badge>
-          )}
-          {period && (
-            <Badge kind="date" title={moduleI18n.t("classbook:copy.absencePeriod")}>
-              {moduleI18n.t("classbook:copy.absence")}
-              {dateLabel(period.from)}
-              {schoolDay(period.to) !== schoolDay(period.from) && `–${dateLabel(period.to)}`}
-            </Badge>
-          )}
         </>
+      }
+      details={
+        (pendingHours != null || displayedPeriod) && (
+          <ValueGroup>
+            {displayedPeriod && (
+              <ValueText>
+                {schoolDay(displayedPeriod.to) === schoolDay(displayedPeriod.from)
+                  ? t("excuses.singleDay", { date: dateLabel(displayedPeriod.from) })
+                  : t("excuses.period", {
+                      from: dateLabel(displayedPeriod.from),
+                      to: dateLabel(displayedPeriod.to),
+                    })}
+              </ValueText>
+            )}
+            {pendingHours != null && (
+              <ValueText>{t("excuses.pendingLessons", { count: pendingHours })}</ValueText>
+            )}
+          </ValueGroup>
+        )
       }
       reason={!reasonAsTitle ? request.reason : undefined}
       actions={actions}
@@ -65,11 +78,13 @@ function ExcuseRequestFrame({
   heading,
   metadata,
   reason,
+  details,
   actions,
 }: {
   heading: ReactNode;
   metadata: ReactNode;
   reason?: ReactNode;
+  details?: ReactNode;
   actions: ReactNode;
 }) {
   return (
@@ -78,6 +93,7 @@ function ExcuseRequestFrame({
       metadata={metadata}
       actions={<div className="excuse-actions">{actions}</div>}
     >
+      {details}
       {reason && <p className="excuse-request-reason">{reason}</p>}
     </RecordRow>
   );

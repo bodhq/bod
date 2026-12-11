@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, time, timedelta
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -11,6 +11,7 @@ from ortools.sat.python import cp_model, cp_model_helper
 
 from ..lunch import LunchParameters, lunch_rosters
 from ..repository import PlanningSnapshot, resolved_lessons
+from .availability import resource_absences
 
 if TYPE_CHECKING:
     from .resource_slots import ResourceSlots
@@ -73,7 +74,16 @@ class TimetableModel:
         self.coverage_costs: list[Any] = []
         self.resource_sequences: dict[tuple[str, ...], ResourceSlots | None] = {}
         self.rooms = {r["id"]: r for r in snapshot.rows("rooms")}
-        self.room_ids: list[UUID | None] = [None, *sorted(self.rooms, key=str)]
+        self.room_ids: list[UUID | None] = [
+            None,
+            *sorted(
+                self.rooms,
+                key=lambda identity: (
+                    self.rooms[identity]["room_type_code"] or "",
+                    str(identity),
+                ),
+            ),
+        ]
         self.room_index = {identity: i for i, identity in enumerate(self.room_ids)}
         self.plan = snapshot.one("teaching_plans", id=version["teaching_plan_id"])
         self.year = snapshot.one("school_years", id=self.plan["school_year_id"])
@@ -88,6 +98,7 @@ class TimetableModel:
             tuple[UUID, date], list[tuple[cp_model.IntVar, int]]
         ] = defaultdict(list)
         self.equalities: dict[tuple[int, int], cp_model.IntVar] = {}
+        self.time_boundaries: dict[tuple[int, int], cp_model_helper.Literal] = {}
         self.conjunctions: dict[tuple[int, ...], cp_model.IntVar] = {}
         self.dates: dict[tuple[UUID, int], list[date]] = defaultdict(list)
         calendar = {
@@ -178,10 +189,9 @@ class TimetableModel:
                             rooms[segment] = room_var
                             self.room_domains[room_var.index] = values
                             self.decisions.append(room_var)
-                            if 0 in values:
-                                missing_room = self.equal(room_var, 0) * 100000
-                                self.costs.append(missing_room)
-                                self.coverage_costs.append(missing_room)
+                        if 0 in self.room_domains[rooms[segment].index]:
+                            # jednotkou pokryti je hodina, vcetne kazde casti bloku
+                            self.coverage_costs.append(self.equal(rooms[segment], 0))
                         slot = self.model.new_int_var(
                             0, len(slots) - 1, label + f"_{relative}_period"
                         )
@@ -202,20 +212,6 @@ class TimetableModel:
                         self.model.add_element(slot, starts, start_var)
                         self.model.add_element(slot, ends, end_var)
                         self.model.add(end_var == start_var + duration)
-                        preferred = assignment["preferred_start_position"]
-                        if (
-                            optimize
-                            and relative % assignment["consecutive_periods"] == 0
-                            and preferred is not None
-                        ):
-                            early_costs = [
-                                max(0, preferred - s["position"]) for s in slots
-                            ]
-                            early = self.model.new_int_var(
-                                0, max(early_costs), label + "_early"
-                            )
-                            self.model.add_element(slot, early_costs, early)
-                            self.costs.append(early)
                         self.periods.append(
                             Period(
                                 assignment,
@@ -255,12 +251,34 @@ class TimetableModel:
                 matching.append(match)
             self.model.add(sum(matching) == 1)
         self.compile_events()
+        self.absences = resource_absences(
+            snapshot,
+            self.start,
+            self.end,
+            self.zone,
+            {event.teacher_id for events in self.events.values() for event in events},
+            {
+                identity
+                for indices in self.room_domains.values()
+                for index in indices
+                if (identity := self.room_ids[index]) is not None
+            }
+            | {
+                identity
+                for events in self.events.values()
+                for event in events
+                if isinstance(event.room, int)
+                and (identity := self.room_ids[event.room]) is not None
+            },
+        )
         self.compile_resources()
         self.compile_lunch()
         if optimize:
+            self.compile_preferred_starts()
             self.compile_preferences()
-        if self.costs:
-            self.model.minimize(sum(self.costs))
+        objective = self.costs if optimize else self.coverage_costs
+        if objective:
+            self.model.minimize(sum(objective))
 
     def equal(self, variable: cp_model.IntVar, value: int) -> cp_model.IntVar:
         key = (variable.index, value)
@@ -455,19 +473,14 @@ class TimetableModel:
 
     def compile_resources(self) -> None:
         # pravidelnou vyuku kompilujeme jednou za cyklus, vyjimky zustavaji po datech
-        weekly_rooms = (
-            not self.snapshot.rows("lesson_changes")
-            and not self.snapshot.rows("room_unavailability")
-            and not self.snapshot.rows("resource_reservations")
-            and all(
-                a["end_time"] <= b["start_time"]
-                for a, b in zip(self.slots, self.slots[1:], strict=False)
-            )
-            and all(
-                event.period is not None
-                for events in self.events.values()
-                for event in events
-            )
+        weekly_rooms = all(
+            a["end_time"] <= b["start_time"]
+            for a, b in zip(self.slots, self.slots[1:], strict=False)
+        ) and all(
+            event.period is not None
+            and event.present.index == event.period.weekdays[day.isoweekday()].index
+            for day, events in self.events.items()
+            for event in events
         )
         if weekly_rooms:
             self.compile_weekly_resources()
@@ -476,6 +489,9 @@ class TimetableModel:
         capacity_checks: set[tuple[int, int, int]] = set()
         for day, events in self.events.items():
             self.checkpoint()
+            room_obstacles = any(
+                kind == "room_unavailability" for kind, *_ in self.absences.get(day, [])
+            )
             obstacles: set[int] = set()
             resources: dict[tuple[str, UUID], list[cp_model.IntervalVar]] = defaultdict(
                 list
@@ -517,7 +533,7 @@ class TimetableModel:
                             [event.room], allowed
                         ).only_enforce_if(event.present)
                         capacity_checks.add(capacity_key)
-                    if weekly_rooms:
+                    if weekly_rooms and not room_obstacles:
                         continue
                     present = self.both(event.present, self.equal(event.room, 0).Not())
                 room_event = Event(
@@ -587,9 +603,12 @@ class TimetableModel:
                 unique_rooms.add(key_rooms)
 
     def compile_weekly_resources(self) -> None:
-        weeks: dict[UUID, list[tuple[cp_model.IntervalVar, cp_model.IntervalVar]]] = (
-            defaultdict(list)
-        )
+        from .resource_slots import room_components
+
+        components = room_components(list(self.room_domains.values()))
+        weeks: dict[
+            tuple[UUID, int], list[tuple[cp_model.IntervalVar, cp_model.IntervalVar]]
+        ] = defaultdict(list)
         resources: dict[tuple[UUID, str, UUID], list[cp_model.IntVar]] = defaultdict(
             list
         )
@@ -606,6 +625,12 @@ class TimetableModel:
             ]:
                 # tydenni omezeni plati jen pro zaka pritomneho ve vsech moznych datech
                 resources[(period.week_id, "student", student)].append(period.position)
+            room_domain = self.room_domains[period.room.index]
+            component = next(
+                (components[room] for room in room_domain if room != 0), None
+            )
+            if component is None:
+                continue
             present = self.equal(period.room, 0).Not()
             interval = self.model.new_optional_fixed_size_interval_var(
                 period.position,
@@ -616,11 +641,23 @@ class TimetableModel:
             room = self.model.new_optional_fixed_size_interval_var(
                 period.room, 1, present, f"weekly_room_{index}"
             )
-            weeks[period.week_id].append((interval, room))
-        for intervals in weeks.values():
+            # nesdilene mnoziny uceben spolu nemohou kolidovat
+            weeks[(period.week_id, component)].append((interval, room))
+        capacities = {
+            component: sum(value == component for value in components.values())
+            for component in set(components.values())
+        }
+        for (_week, component), intervals in weeks.items():
             self.model.add_no_overlap_2d(
                 [x for x, _ in intervals], [y for _, y in intervals]
             )
+            # pocet skutecnych uceben, nikoli sirka mezer mezi jejich indexy
+            if len(intervals) > capacities[component]:
+                self.model.add_cumulative(
+                    [x for x, _ in intervals],
+                    [1] * len(intervals),
+                    capacities[component],
+                )
         unique: set[tuple[int, ...]] = set()
         for positions_for_resource in resources.values():
             key = tuple(sorted(position.index for position in positions_for_resource))
@@ -632,37 +669,11 @@ class TimetableModel:
         self, day: date, resources: dict[Any, Any], xs: list[Any], ys: list[Any]
     ) -> set[int]:
         obstacles: set[int] = set()
-        for table, field in (
-            ("teacher_unavailability", "teacher_id"),
-            ("room_unavailability", "room_id"),
-        ):
+        for table in ("teacher_unavailability", "room_unavailability"):
             by_identity: dict[UUID, list[tuple[int, int]]] = defaultdict(list)
-            rows = self.snapshot.rows(table)
-            if table == "room_unavailability":
-                rooms = {
-                    r["id"]: r["room_id"]
-                    for r in self.snapshot.rows("reservable_resources")
-                    if r["room_id"] is not None
-                }
-                rows += [
-                    r | {"room_id": rooms[r["resource_id"]]}
-                    for r in self.snapshot.rows("resource_reservations")
-                    if r["status"] == "active" and r["resource_id"] in rooms
-                ]
-            lower = datetime.combine(day, time.min, self.zone)
-            upper = lower + timedelta(days=1)
-            for row in rows:
-                start, end = (
-                    max(lower, row["starts_at"].astimezone(self.zone)),
-                    min(upper, row["ends_at"].astimezone(self.zone)),
-                )
-                if start < end:
-                    by_identity[row[field]].append(
-                        (
-                            int((start - lower).total_seconds()),
-                            int((end - lower).total_seconds()),
-                        )
-                    )
+            for kind, identity, start, end in self.absences.get(day, []):
+                if kind == table:
+                    by_identity[identity].append((start, end))
             for identity, spans in by_identity.items():
                 merged: list[tuple[int, int]] = []
                 for start, end in sorted(spans):
@@ -780,6 +791,8 @@ class TimetableModel:
         day: date,
         unique: dict[tuple[Any, ...], cp_model.IntVar],
     ) -> None:
+        from .lunch import compile_lunch_start
+
         key = (
             rule["id"],
             tuple(sorted({self.interval(e).index for e in relevant})),
@@ -790,17 +803,7 @@ class TimetableModel:
                     (unique[key], params.duration_minutes * 60)
                 )
             return
-        lower = seconds(params.window_start)
-        upper = seconds(params.window_end) - params.duration_minutes * 60
-        boundaries = {lower} | {seconds(slot["end_time"]) for slot in self.slots}
-        # platny obed lze posunout k zacatku okna nebo konci hodiny
-        boundaries.update(event.end for event in relevant if isinstance(event.end, int))
-        start = self.model.new_int_var_from_domain(
-            cp_model.Domain.from_values(
-                sorted(value for value in boundaries if lower <= value <= upper)
-            ),
-            f"lunch_{len(unique)}",
-        )
+        start = compile_lunch_start(self, params, relevant, f"lunch_{len(unique)}")
         interval = self.model.new_fixed_size_interval_var(
             start,
             params.duration_minutes * 60,
@@ -814,10 +817,55 @@ class TimetableModel:
         for event in relevant:
             self.model.add_no_overlap([interval, self.interval(event)])
 
+    def compile_preferred_starts(self) -> None:
+        cohorts: dict[tuple[UUID, UUID], list[Period]] = defaultdict(list)
+        for period in self.periods:
+            if period.assignment["preferred_start_position"] is not None:
+                cohorts[(period.assignment["id"], period.week_id)].append(period)
+        for periods in cohorts.values():
+            for index, period in enumerate(periods):
+                self.checkpoint()
+                preferred = period.assignment["preferred_start_position"]
+                costs = [max(0, preferred - slot["position"]) for slot in self.slots]
+                early = self.model.new_int_var(0, max(costs), "preferred_start")
+                self.model.add_element(period.slot, costs, early)
+                previous = []
+                for other in periods:
+                    if other is period:
+                        continue
+                    adjacent = self.model.new_bool_var("preferred_start_adjacent")
+                    self.model.add(other.slot + 1 == period.slot).only_enforce_if(
+                        adjacent
+                    )
+                    self.model.add(other.slot + 1 != period.slot).only_enforce_if(
+                        adjacent.Not()
+                    )
+                    same_day = self.model.new_bool_var("preferred_start_same_day")
+                    self.model.add(other.day == period.day).only_enforce_if(same_day)
+                    self.model.add(other.day != period.day).only_enforce_if(
+                        same_day.Not()
+                    )
+                    previous.append(self.both(adjacent, same_day))
+                first = self.both(*[value.Not() for value in previous])
+                cost = self.model.new_int_var(
+                    0, max(costs), f"preferred_start_cost_{index}"
+                )
+                self.model.add(cost == early).only_enforce_if(first)
+                self.model.add(cost == 0).only_enforce_if(first.Not())
+                self.costs.append(cost)
+
     def compile_preferences(self) -> None:
         from .objective import compile_preferences
 
         compile_preferences(self)
+
+    def hint_values(self, values: list[int]) -> bool:
+        if len(values) != len(self.model.proto.variables):
+            return False
+        self.model.proto.clear_solution_hint()
+        self.model.proto.solution_hint.vars.extend(range(len(values)))
+        self.model.proto.solution_hint.values.extend(values)
+        return True
 
     def hint(self, entries: list[dict[str, Any]]) -> None:
         positions = {slot["id"]: i for i, slot in enumerate(self.slots)}

@@ -123,7 +123,7 @@ export function RolloverReview({ model: m }: { model: YearRolloverModel }) {
             />
             <Pagination
               offset={m.offset}
-              pageSize={100}
+              pageSize={m.pageSize}
               count={state?.students.length ?? 0}
               total={state?.total_students ?? preview.total_students}
               pending={m.review.isFetching}

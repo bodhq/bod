@@ -22,5 +22,12 @@ export const definition: ModuleDefinition = {
   resources,
   workflows,
   breadcrumbs: timetableBreadcrumbs,
-  canAccess: (can) => ["timetable.read", "timetable.edit", "timetable.substitute"].some(can),
+  canAccess: (can) =>
+    [
+      "timetable.read",
+      "timetable.edit",
+      "timetable.substitute",
+      "timetable.extra.request",
+      "timetable.extra.review",
+    ].some(can),
 };

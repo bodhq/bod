@@ -24,7 +24,10 @@ export function classbookViews(can: (permission: string) => boolean, activeRole?
         ]
       : []),
     ...(can("classbook.manage")
-      ? [{ id: "manage", title: moduleI18n.t("classbook:copy.attendanceAndExcuses2") }]
+      ? [
+          { id: "check", title: moduleI18n.t("classbook:completeness.title") },
+          { id: "manage", title: moduleI18n.t("classbook:navigation.records") },
+        ]
       : []),
   ];
 }

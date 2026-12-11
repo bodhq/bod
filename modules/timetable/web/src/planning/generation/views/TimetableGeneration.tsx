@@ -9,17 +9,17 @@ import {
   DisclosureSummary,
   ErrorState,
   LoadingState,
-  Pagination,
   Panel,
   PanelHeader,
-  Select,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PlanningRules } from "../../analysis/components/PlanningRules";
+import { GenerationHistory } from "../components/GenerationHistory";
 import { GenerationPreview } from "../components/GenerationPreview";
+import { GenerationDiagnostics, GenerationProgress } from "../components/GenerationProgress";
 import { GenerationSetup } from "../components/GenerationSetup";
 import { generationFailureMessage } from "../status";
 import { useGeneration } from "../useGeneration";
@@ -39,9 +39,15 @@ export function TimetableGeneration({
   onCopy?: () => void;
   onReview?: () => void;
 }) {
-  const { t, i18n } = useTranslation("timetable"),
+  const { t } = useTranslation("timetable"),
     m = useGeneration(model);
   const [editing, setEditing] = useState(!m.runId);
+  const workspaceRef = useRef<HTMLElement>(null);
+  const revealWorkspace = () =>
+    requestAnimationFrame(() => {
+      workspaceRef.current?.focus({ preventScroll: true });
+      workspaceRef.current?.scrollIntoView({ block: "start" });
+    });
   const run = m.result.data?.run,
     result = m.result.data?.result;
   const active = !!run && ["queued", "running"].includes(run.status);
@@ -53,6 +59,7 @@ export function TimetableGeneration({
   const fresh = () => {
     m.newDraft();
     setEditing(true);
+    revealWorkspace();
   };
   const failureKey = generationFailureMessage(run);
   const content = (
@@ -91,6 +98,7 @@ export function TimetableGeneration({
                 <div className="page-actions">
                   {model.writable && (
                     <Button
+                      variant="secondary"
                       disabled={pending}
                       onClick={() => {
                         m.setMode("full");
@@ -98,6 +106,18 @@ export function TimetableGeneration({
                       }}
                     >
                       {t("generator.full")}
+                    </Button>
+                  )}
+                  {model.writable && (
+                    <Button
+                      variant="secondary"
+                      disabled={pending}
+                      onClick={() => {
+                        m.setMode("improve");
+                        fresh();
+                      }}
+                    >
+                      {t("generator.improve")}
                     </Button>
                   )}
                   {onReview && <Button onClick={onReview}>{t("generator.continueReview")}</Button>}
@@ -117,7 +137,9 @@ export function TimetableGeneration({
                           : run.status === "queued"
                             ? "generator.queuedHint"
                             : result?.complete
-                              ? "generator.improvingHint"
+                              ? m.result.data?.total_differences === 0
+                                ? "generator.existingBaseline"
+                                : "generator.improvingHint"
                               : "generator.runningHint",
                       )}
                     </p>
@@ -138,6 +160,7 @@ export function TimetableGeneration({
                     </div>
                   </>
                 )}
+                <GenerationProgress run={run} result={result} />
                 {run.status === "failed" && (
                   <ErrorState
                     title={t("generator.failedTitle")}
@@ -179,72 +202,52 @@ export function TimetableGeneration({
                     )}
                   </p>
                 )}
+                {run.status === "succeeded" && run.termination_reason === "improvement_budget" && (
+                  <p role="status">{t("generator.roundComplete")}</p>
+                )}
+                {!applied &&
+                  model.writable &&
+                  (["failed", "interrupted", "cancelled", "timed_out"].includes(run.status) ||
+                    (run.status === "succeeded" &&
+                      run.termination_reason === "improvement_budget")) && (
+                    <div className="page-actions">
+                      <Button
+                        variant="secondary"
+                        disabled={pending}
+                        onClick={() => m.act("restart")}
+                      >
+                        {t(
+                          run.termination_reason === "improvement_budget"
+                            ? "generator.keepImproving"
+                            : "generator.restart",
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 {result && (
                   <>
-                    <DetailList
-                      items={[
-                        ...(result.placed_periods != null && result.required_periods != null
-                          ? [
-                              {
-                                key: "placed",
-                                label: t("generator.placedLabel"),
-                                value: t("generator.placedValue", {
-                                  placed: result.placed_periods,
-                                  required: result.required_periods,
-                                }),
-                              },
-                            ]
-                          : []),
-                        {
-                          key: "score",
-                          label: t("generator.preferenceScore"),
-                          value: new Intl.NumberFormat(i18n.resolvedLanguage).format(
-                            result.soft_penalty,
-                          ),
-                        },
-                        {
-                          key: "checked",
-                          label: t("generator.verificationLabel"),
-                          value: t(
-                            result.verification_complete
-                              ? "generator.verifiedResult"
-                              : "generator.limitedVerification",
-                          ),
-                        },
-                      ]}
-                    />
-                    {!active && (
-                      <p>
-                        {t(result.complete ? "generator.readyHint" : "generator.partialResult")}
-                      </p>
-                    )}
-                    {!result.verification_complete && <p>{t("generator.reviewWarnings")}</p>}
-
-                    {result.can_accept && model.writable && (
-                      <div className="page-actions">
-                        <Button
-                          disabled={
-                            pending ||
-                            m.result.isFetching ||
-                            !result.can_accept ||
-                            !m.reviewedResult ||
-                            m.reviewedResult !== m.result.data?.result_revision
-                          }
-                          onClick={() => m.act("accept")}
-                        >
-                          {t("generator.accept")}
-                        </Button>
-                      </div>
-                    )}
-                    {m.reviewedResult && m.reviewedResult !== m.result.data?.result_revision && (
-                      <p role="status">{t("generator.resultChanged")}</p>
-                    )}
+                    {!result.complete && <p>{t("generator.partialResult")}</p>}
                     <GenerationPreview
                       key={`${m.runId}:${run.attempt}`}
                       model={model}
                       runId={m.runId}
                       attempt={run.attempt}
-                      onLoaded={m.setReviewedResult}
+                      onLoaded={m.setReviewedPreview}
+                      result={result}
+                      resultRevision={m.result.data?.result_revision ?? null}
+                      action={
+                        result.can_accept &&
+                        model.writable && (
+                          <div className="page-actions">
+                            <Button
+                              disabled={pending || m.result.isFetching || !m.canAccept}
+                              onClick={() => m.act("accept")}
+                            >
+                              {t("generator.accept")}
+                            </Button>
+                          </div>
+                        )
+                      }
                     />
                     {!!result.blocking_reasons?.some(
                       (reason) => !["result_incomplete", "run_not_succeeded"].includes(reason),
@@ -276,16 +279,19 @@ export function TimetableGeneration({
                 )}
               </>
             )}
-            {!applied &&
-              model.writable &&
-              ["failed", "interrupted", "cancelled", "timed_out"].includes(run.status) && (
-                <Button variant="secondary" disabled={pending} onClick={() => m.act("restart")}>
-                  {t("generator.restart")}
-                </Button>
-              )}
+            {applied && <GenerationProgress run={run} result={result} />}
             <details>
               <DisclosureSummary>{t("generator.diagnostics")}</DisclosureSummary>
               <div className="ui-stack">
+                {result && (
+                  <GenerationDiagnostics
+                    run={run}
+                    result={result}
+                    comparison={
+                      m.reviewedResult === m.result.data?.result_revision ? m.reviewedPreview : null
+                    }
+                  />
+                )}
                 <DetailList
                   items={[
                     {
@@ -354,54 +360,38 @@ export function TimetableGeneration({
           </Button>
         </div>
       )}
-      {m.runs.isSuccess && !!m.runs.data.length && (
-        <details>
-          <DisclosureSummary>{t("generator.historyTitle")}</DisclosureSummary>
-          <Select
-            searchable
-            label={t("generator.runs")}
-            value={m.runId}
-            onValueChange={(value) => {
-              if (!value) fresh();
-              else {
-                m.setRunId(value);
-                setEditing(false);
-              }
-            }}
-            disabled={pending || active}
-          >
-            <option value="">{t("generator.new")}</option>
-            {m.runs.data.map((row) => (
-              <option key={row.id} value={row.id}>
-                {new Date(row.created_at).toLocaleString(i18n.resolvedLanguage)}{" "}
-                {t(
-                  row.accepted_at
-                    ? "commands.applied"
-                    : `generator.${row.id === run?.id ? run.status : row.status}`,
-                )}
-              </option>
-            ))}
-          </Select>
-          <Pagination
-            offset={m.runOffset}
-            count={m.runs.data.length}
-            pageSize={20}
-            onChange={m.setRunOffset}
-            pending={m.runs.isFetching}
-          />
-        </details>
-      )}
-      {m.runs.isError && <ErrorState error={m.runs.error} onRetry={m.runs.refetch} />}
     </div>
   );
+  const history = (
+    <GenerationHistory
+      model={m}
+      editing={editing}
+      pending={pending}
+      active={active}
+      onOpen={(id) => {
+        m.setRunId(id);
+        setEditing(false);
+        revealWorkspace();
+      }}
+    />
+  );
   return embedded ? (
-    <Panel className="ui-stack">
-      <PanelHeader
-        title={t("generator.open")}
-        description={editing ? t("generator.simpleHint") : undefined}
-      />
-      {content}
-    </Panel>
+    <section
+      className="ui-stack outline-none"
+      ref={workspaceRef}
+      aria-label={t("generator.open")}
+      tabIndex={-1}
+    >
+      {editing ? (
+        content
+      ) : (
+        <Panel className="ui-stack">
+          <PanelHeader title={t("generator.open")} />
+          {content}
+        </Panel>
+      )}
+      {history}
+    </section>
   ) : (
     <Dialog
       open
@@ -413,6 +403,7 @@ export function TimetableGeneration({
       size="wide"
     >
       {content}
+      {history}
     </Dialog>
   );
 }

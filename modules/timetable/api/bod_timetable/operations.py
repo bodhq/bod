@@ -8,9 +8,11 @@ from bod_core.domain.services import authorize, instant, require
 from bod_core.users.models import utcnow
 from pydantic import Field
 
+from .analysis.schemas import UNSUPPORTED_RULES
 from .analysis.service import analyze
 from .checks import TimetableIssue
 from .comparison import MetricDifference, compare_metrics
+from .diagnostics import version_issues
 from .models import TimetableOperations
 from .planning import (
     command,
@@ -18,6 +20,7 @@ from .planning import (
     persist_placements,
     placement_issues,
     placement_state,
+    validation_service,
 )
 from .planning_schemas import (
     ApplyPlacements,
@@ -34,6 +37,7 @@ from .services import TimetableService
 class ChangePreviewRequest(DomainInput):
     expected_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     replacements: list[AssignmentWeekPlacement] = Field(min_length=1, max_length=100)
+    include_metrics: bool = True
 
 
 class ChangePreview(DomainRead):
@@ -49,7 +53,7 @@ class ChangePreview(DomainRead):
     affected_student_ids: list[UUID]
     soft_penalty_before: float
     soft_penalty_after: float
-    metric_differences: list[MetricDifference]
+    metric_differences: list[MetricDifference] | None
     unsupported_rules: list[str]
 
 
@@ -72,8 +76,17 @@ def preview(
         proposed, affected_ids = placement_state(
             current, snapshot, version_id, payload.replacements
         )
+        findings = version_issues(
+            validation_service(current, proposed),
+            proposed.one("timetable_versions", id=version_id),
+        )
         issues = placement_issues(
-            current, proposed, version_id, payload.replacements, affected_ids
+            current,
+            proposed,
+            version_id,
+            payload.replacements,
+            affected_ids,
+            version_findings=findings,
         )
         before = [
             e for e in snapshot.rows("timetable_entries") if e["id"] in affected_ids
@@ -81,8 +94,21 @@ def preview(
         after = [
             e for e in proposed.rows("timetable_entries") if e["id"] in affected_ids
         ]
-        original = analyze(current, snapshot, version_id, limit=1000000)
-        changed = analyze(current, proposed, version_id, limit=1000000)
+        differences: list[MetricDifference] | None = None
+        if payload.include_metrics:
+            original = analyze(current, snapshot, version_id, limit=1000000)
+            changed = analyze(
+                current, proposed, version_id, limit=1000000, version_findings=findings
+            )
+            before_penalty, after_penalty = original.soft_penalty, changed.soft_penalty
+            differences = compare_metrics(original, changed)
+        else:
+            original_findings = version_issues(
+                validation_service(current, snapshot),
+                snapshot.one("timetable_versions", id=version_id),
+            )
+            before_penalty = sum(issue.penalty for issue in original_findings)
+            after_penalty = sum(issue.penalty for issue in findings)
         people = [
             r
             for repo in (snapshot, proposed)
@@ -116,10 +142,10 @@ def preview(
             affected_student_ids=sorted(
                 set().union(*(r["students"] for r in people)), key=str
             ),
-            soft_penalty_before=original.soft_penalty,
-            soft_penalty_after=changed.soft_penalty,
-            metric_differences=compare_metrics(original, changed),
-            unsupported_rules=changed.scope.unsupported_rules,
+            soft_penalty_before=before_penalty,
+            soft_penalty_after=after_penalty,
+            metric_differences=differences,
+            unsupported_rules=list(UNSUPPORTED_RULES),
         )
 
     return current.transaction(actor, "timetable.edit", action)

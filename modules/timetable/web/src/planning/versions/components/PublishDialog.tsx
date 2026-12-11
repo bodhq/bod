@@ -129,7 +129,7 @@ export function PublishDialog({
           <p>{t("publication.substitutionHint")}</p>
         </DetailSection>
         {!!snapshot.warnings.length && (
-          <DetailSection title={t("workspace.warnings", { count: snapshot.warnings.length })}>
+          <DetailSection title={t("publication.reviewNotes")}>
             <PlanningIssues issues={snapshot.warnings} context={snapshot.context} />
             <Checkbox
               label={t("publication.acknowledge")}

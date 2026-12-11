@@ -40,6 +40,7 @@ export function TimetableGrid<Period extends TimetablePeriod>({
   days,
   periods,
   renderCell,
+  renderDaySummary,
   toolbar,
   footer,
   compact = false,
@@ -53,6 +54,7 @@ export function TimetableGrid<Period extends TimetablePeriod>({
   days: TimetableDay[];
   periods: Period[];
   renderCell: (day: TimetableDay, period: Period) => ReactNode;
+  renderDaySummary?: (day: TimetableDay) => ReactNode;
   toolbar?: ReactNode;
   footer?: ReactNode;
   compact?: boolean;
@@ -84,9 +86,10 @@ export function TimetableGrid<Period extends TimetablePeriod>({
   const [chosen, setChosen] = useState("");
   const active =
     days.find((day) => day.id === (selectedDay ?? chosen)) ?? days.find(isToday) ?? days[0];
+  const activeSummary = active ? renderDaySummary?.(active) : null;
   const cell = (day: TimetableDay, period: Period) =>
     renderCell(day, period) ?? (
-      <span className="timetable-empty">{moduleI18n.t("timetable:copy.dayOff")}</span>
+      <span className="timetable-empty">{moduleI18n.t("timetable:copy.noTeaching")}</span>
     );
   return (
     <div className="timetable-container" ref={containerRef} aria-busy={pending}>
@@ -185,11 +188,10 @@ export function TimetableGrid<Period extends TimetablePeriod>({
               {days.map((day) => (
                 <tr key={day.id}>
                   <th scope="row" aria-label={day.label}>
-                    <strong title={day.label}>
-                      {compact ? (day.shortLabel ?? day.label) : day.label}
-                    </strong>
+                    <strong title={day.label}>{day.shortLabel ?? day.label}</strong>
                     {day.detail && <span>{day.detail}</span>}
                     {isToday(day) && <ValueText>{moduleI18n.t("timetable:copy.today")}</ValueText>}
+                    {renderDaySummary?.(day)}
                   </th>
                   {periods.map((period) => (
                     <td
@@ -237,6 +239,7 @@ export function TimetableGrid<Period extends TimetablePeriod>({
               }))}
             />
           </nav>
+          {activeSummary && <PanelToolbar>{activeSummary}</PanelToolbar>}
           {active && (
             <ol
               className="timetable-agenda"

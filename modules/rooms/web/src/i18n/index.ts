@@ -1,8 +1,12 @@
 import { type MessageShape, registerTranslations } from "@bod/core";
 
+import { finderCs, finderEn } from "../availability/messages";
+import { equipmentCs, equipmentEn } from "../equipment/messages";
 import { localizedCs, localizedEn } from "./localized-messages";
 
 const cs = {
+  ...finderCs,
+  ...equipmentCs,
   ...localizedCs,
   "review.layout": "Rozmístění školy",
   "review.buildings": "Budov: {{count}}",
@@ -223,6 +227,8 @@ const cs = {
 };
 
 const en = {
+  ...finderEn,
+  ...equipmentEn,
   ...localizedEn,
   "review.layout": "School layout",
   "review.buildings": "Buildings: {{count}}",

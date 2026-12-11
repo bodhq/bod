@@ -14,7 +14,9 @@ import {
   useTranslation,
 } from "@bod/core";
 import { ChildPicker } from "@bod/school";
+import { useState } from "react";
 
+import { AbsenceNoticeForm } from "../../notices/AbsenceNoticeForm";
 import { useOwnExcuses } from "../hooks/useOwnExcuses";
 import { ExcuseDetails } from "./ExcuseDetails";
 import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
@@ -22,6 +24,7 @@ import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
 export function OwnExcuses() {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
+  const [notice, setNotice] = useState(false);
   const {
     confirm,
     query,
@@ -46,11 +49,16 @@ export function OwnExcuses() {
           title={t("excuses.title")}
           description={t("excuses.historyDescription")}
           actions={
-            can("classbook.read") ? (
-              <Button onClick={() => setView("attendance", { student, request: "" })}>
-                {t("excuses.newTitle")}
+            <div className="page-actions">
+              <Button variant="secondary" onClick={() => setNotice(true)}>
+                {t("notice.create")}
               </Button>
-            ) : undefined
+              {can("classbook.read") ? (
+                <Button onClick={() => setView("attendance", { student, request: "" })}>
+                  {t("excuses.newTitle")}
+                </Button>
+              ) : null}
+            </div>
           }
         />
         <div className="ui-form-grid" data-layout="filters">
@@ -119,7 +127,7 @@ export function OwnExcuses() {
                 showStudent={parent}
                 actions={
                   <RowActions
-                    label={item.reason}
+                    label={item.reason ?? moduleI18n.t("classbook:copy.requestDetails")}
                     primary={{
                       label: moduleI18n.t("classbook:copy.requestDetails"),
                       onClick: () => setDetail(item.id),
@@ -153,6 +161,7 @@ export function OwnExcuses() {
           </ul>
         )}
       </Panel>
+      {notice && <AbsenceNoticeForm studentId={student} onClose={() => setNotice(false)} />}
       <Dialog
         open={!!detail}
         onClose={() => setDetail("")}

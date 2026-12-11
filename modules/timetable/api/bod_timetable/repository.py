@@ -72,6 +72,8 @@ class PlanningSnapshot(DomainRepository):
             "rooms",
             "room_types",
             "room_transfer_times",
+            "room_distance_models",
+            "room_connections",
             "teacher_subject_qualifications",
             "group_home_rooms",
             "room_unavailability",

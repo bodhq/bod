@@ -7,15 +7,23 @@ import {
 } from "@bod/api-client/sdk.gen";
 import { apiClient, apiData } from "@bod/core";
 
+export const rolloverPageSize = 10;
+
 export const rolloverApi = {
   preview: async (body: RolloverRequest) =>
-    apiData(await previewApiV1SchoolYearRolloversPreviewsPost({ client: apiClient, body })),
+    apiData(
+      await previewApiV1SchoolYearRolloversPreviewsPost({
+        client: apiClient,
+        body,
+        query: { offset: 0, limit: rolloverPageSize },
+      }),
+    ),
   state: async (id: string, offset = 0, signal?: AbortSignal) =>
     apiData(
       await stateApiV1SchoolYearRolloversPlanIdGet({
         client: apiClient,
         path: { plan_id: id },
-        query: { offset, limit: 100 },
+        query: { offset, limit: rolloverPageSize },
         signal,
       }),
     ),

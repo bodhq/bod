@@ -1,25 +1,41 @@
 import {
   Button,
+  CancelButton,
+  ChoiceGroup,
+  DetailSection,
   Dialog,
   DialogActions,
-  DisclosureSummary,
   ErrorState,
   LoadingState,
+  Pagination,
   Textarea,
   useTranslation,
   ValueText,
+  ViewSwitcher,
 } from "@bod/core";
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 
+import { CloseNotice } from "../../notices/CloseNotice";
 import { useExcuseReview } from "../hooks/useExcuseReview";
 import { ExcuseHourList } from "./ExcuseHourList";
 import { ExcuseSummary } from "./ExcuseSummary";
 
 export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void }) {
   const formId = useId();
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const { t } = useTranslation("classbook");
   const model = useExcuseReview(id, onClose);
   const { query, selected, available, decide } = model;
+  const [view, setView] = useState("pending");
+  const [offset, setOffset] = useState(0);
+  const currentView = available.length ? view : "all";
+  const items = currentView === "pending" ? available : (query.data?.items ?? []);
+  const pageSize = 10;
+  const pageOffset = Math.min(
+    offset,
+    Math.max(0, Math.floor((items.length - 1) / pageSize) * pageSize),
+  );
+  const page = items.slice(pageOffset, pageOffset + pageSize);
   return (
     <Dialog
       open
@@ -27,7 +43,7 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
       onClose={model.close}
       busy={decide.isPending}
       initialFocus="title"
-      showCancel
+      size="wide"
     >
       {query.isPending ? (
         <LoadingState layout="detail" />
@@ -42,14 +58,43 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
             model.submit();
           }}
         >
-          <ExcuseSummary request={query.data}>
-            {available.length > 0 && (
-              <ValueText>{t("excuses.hourCount", { count: model.chosen.length })}</ValueText>
+          <ExcuseSummary request={query.data} />
+          {query.data.announced_to && (
+            <CloseNotice request={query.data} disabled={model.dirty} onClosed={onClose} />
+          )}
+          {!!available.length && (
+            <DetailSection title={t("review.resolution")}>
+              <ChoiceGroup
+                label={t("review.resolution")}
+                value={model.decision}
+                onChange={(value) => {
+                  model.setDecision(value);
+                  if (value === "rejected") requestAnimationFrame(() => noteRef.current?.focus());
+                }}
+                disabled={decide.isPending}
+                options={[
+                  { value: "approved", label: t("excuses.approveDecision") },
+                  { value: "rejected", label: t("excuses.rejectDecision") },
+                ]}
+              />
+            </DetailSection>
+          )}
+          <DetailSection title={t("excuses.hours")}>
+            {!!available.length && available.length < query.data.items.length && (
+              <ViewSwitcher
+                label={t("excuses.hourView")}
+                value={currentView}
+                onChange={(value) => {
+                  setView(value);
+                  setOffset(0);
+                }}
+                items={[
+                  { id: "pending", title: t("excuses.pendingView") },
+                  { id: "all", title: t("excuses.allHours") },
+                ]}
+              />
             )}
-          </ExcuseSummary>
-          <details className="classbook-help">
-            <DisclosureSummary tabIndex={0}>{t("excuses.adjustHours")}</DisclosureSummary>
-            {available.length > 0 && (
+            {!!available.length && (
               <div className="excuse-actions">
                 <Button
                   variant="secondary"
@@ -70,13 +115,22 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
               </div>
             )}
             <ExcuseHourList
-              items={query.data.items}
+              items={page}
               status={query.data.status}
               selected={selected}
               onSelectionChange={available.length ? model.setSelected : undefined}
               disabled={decide.isPending || query.isFetching}
             />
-          </details>
+            {items.length > pageSize && (
+              <Pagination
+                offset={pageOffset}
+                count={page.length}
+                total={items.length}
+                pageSize={pageSize}
+                onChange={setOffset}
+              />
+            )}
+          </DetailSection>
           {decide.isError && (
             <ErrorState
               title={t("excuses.saveError")}
@@ -94,82 +148,87 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
               message={t("excuses.alreadyExcusedDescription")}
             />
           )}
-          {model.invalid && !decide.isPending && (
+          {selected.length > 100 && (
+            <ErrorState
+              title={t("excuses.tooManyHours")}
+              message={t("excuses.tooManyHoursDescription")}
+            />
+          )}
+          {model.invalid && selected.length <= 100 && !decide.isPending && (
             <ErrorState
               title={t("excuses.selectionChanged")}
               message={t("excuses.reviewSelectionChanged")}
             />
           )}
-          {available.length > 0 ? (
-            <>
-              {model.decision === "rejected" ? (
-                <Textarea
-                  label={t("excuses.rejectionReason")}
-                  description={t("excuses.visibleNote")}
-                  value={model.note}
-                  onChange={(event) => model.setNote(event.target.value)}
-                  maxLength={10000}
-                  required
-                  disabled={decide.isPending}
-                />
-              ) : (
-                <details className="classbook-help" open={model.note.trim() ? true : undefined}>
-                  <DisclosureSummary tabIndex={0}>{t("excuses.addNote")}</DisclosureSummary>
-                  <Textarea
-                    label={t("excuses.optionalNote")}
-                    description={t("excuses.visibleNote")}
-                    value={model.note}
-                    onChange={(event) => model.setNote(event.target.value)}
-                    maxLength={10000}
-                    disabled={decide.isPending}
-                  />
-                </details>
-              )}
-              <DialogActions>
-                <div className="form-actions">
-                  <Button
-                    variant="secondary"
-                    tone={model.decision === "approved" ? "danger" : undefined}
-                    disabled={decide.isPending}
-                    onClick={() =>
-                      model.setDecision(model.decision === "approved" ? "rejected" : "approved")
-                    }
-                  >
-                    {t(
-                      model.decision === "approved"
-                        ? "excuses.startReject"
-                        : "excuses.backToApproval",
-                    )}
-                  </Button>
-                  <Button
-                    type="submit"
-                    form={formId}
-                    tone={model.decision === "approved" ? "success" : "danger"}
-                    isLoading={decide.isPending}
-                    disabled={
-                      !model.chosen.length ||
-                      model.invalid ||
-                      model.alreadyExcused ||
-                      query.isFetching ||
-                      (model.decision === "rejected" && !model.note.trim())
-                    }
-                  >
-                    {t(
-                      model.decision === "rejected"
-                        ? "excuses.reject"
-                        : model.chosen.length === available.length
-                          ? "excuses.approve"
-                          : "excuses.approveSelected",
-                    )}
-                  </Button>
-                </div>
-              </DialogActions>
-            </>
+          {available.length ? (
+            <DetailSection title={t("excuses.schoolNote")}>
+              <Textarea
+                ref={noteRef}
+                label={t(
+                  model.decision === "rejected"
+                    ? "excuses.rejectionReason"
+                    : "excuses.optionalNote",
+                )}
+                description={t("excuses.visibleNote")}
+                rows={3}
+                value={model.note}
+                onChange={(event) => model.setNote(event.target.value)}
+                maxLength={10000}
+                required={model.decision === "rejected"}
+                disabled={decide.isPending}
+              />
+            </DetailSection>
           ) : (
-            <p role="status">{t("excuses.noPendingHours")}</p>
+            <p role="status">
+              {t(
+                query.data.items.length
+                  ? "excuses.noPendingHours"
+                  : query.data.announced_to
+                    ? "notice.noRecordedHours"
+                    : "excuses.noAccessibleHours",
+              )}
+            </p>
           )}
         </form>
       )}
+      <DialogActions>
+        <div className="form-actions">
+          {query.isSuccess && !!available.length && (
+            <ValueText>
+              {t("excuses.selectedFromPending", {
+                count: model.chosen.length,
+                total: available.length,
+              })}
+            </ValueText>
+          )}
+          <CancelButton dirty={model.dirty} disabled={decide.isPending} onClick={model.close}>
+            {model.dirty ? undefined : t("copy.close")}
+          </CancelButton>
+          {query.isSuccess && !!available.length && (
+            <Button
+              type="submit"
+              form={formId}
+              tone={model.decision === "rejected" ? "danger" : undefined}
+              isLoading={decide.isPending}
+              disabled={
+                !model.chosen.length ||
+                model.invalid ||
+                model.alreadyExcused ||
+                query.isFetching ||
+                (model.decision === "rejected" && !model.note.trim())
+              }
+            >
+              {t(
+                model.decision === "rejected"
+                  ? "excuses.reject"
+                  : model.chosen.length === available.length
+                    ? "excuses.approve"
+                    : "excuses.approveSelected",
+              )}
+            </Button>
+          )}
+        </div>
+      </DialogActions>
     </Dialog>
   );
 }

@@ -182,7 +182,8 @@ def membership_registry_identity(connection: Connection) -> None:
         )
         connection.execute(
             text(
-                f"UPDATE {table} AS membership SET registry_student_id = registry.id "
+                # nazev tabulky pochazi pouze z pevneho seznamu migrace
+                f"UPDATE {table} AS membership SET registry_student_id = registry.id "  # nosec B608
                 "FROM registry_students AS registry "
                 "WHERE registry.linked_user_id = membership.student_id "
                 "AND membership.registry_student_id IS DISTINCT FROM registry.id"
@@ -190,7 +191,8 @@ def membership_registry_identity(connection: Connection) -> None:
         )
         connection.execute(
             text(
-                f"UPDATE {table} AS membership SET registry_student_id = NULL "
+                # nazev tabulky pochazi pouze z pevneho seznamu migrace
+                f"UPDATE {table} AS membership SET registry_student_id = NULL "  # nosec B608
                 "WHERE membership.registry_student_id IS NOT NULL AND NOT EXISTS "
                 "(SELECT 1 FROM registry_students AS registry "
                 "WHERE registry.id = membership.registry_student_id "
@@ -339,7 +341,8 @@ def restrict_referenced_registry_identity_deletion(connection: Connection) -> No
     for table in ("class_enrollments", "teaching_group_memberships"):
         connection.execute(
             text(
-                "DO $$ DECLARE item record; BEGIN FOR item IN "
+                # tabulky jsou pevne a nazvy constraintu cituje format s %I
+                "DO $$ DECLARE item record; BEGIN FOR item IN "  # nosec B608
                 "SELECT c.conname FROM pg_constraint c JOIN pg_attribute a "
                 "ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) "
                 f"WHERE c.conrelid = '{table}'::regclass "

@@ -12,6 +12,7 @@ import {
   useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
+import { groupScopeIds } from "@bod/school";
 import { useState } from "react";
 
 import { useVersionOverview } from "../../planning/versions/useVersionOverview";
@@ -19,7 +20,7 @@ import { usePlanningData } from "../../workspace/usePlanningData";
 import { useTeachingPlanData } from "./useTeachingPlanData";
 
 export function useTeachingLoads({ planId }: { planId: string }) {
-  const { t } = useTranslation("timetable");
+  const { t, i18n } = useTranslation("timetable");
   const data = useTeachingPlanData(planId);
   const scope = useRecordScope();
   const planning = usePlanningData();
@@ -31,6 +32,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
   const [focused, setFocused] = useQueryValue("loadAssignment");
   const [search, setSearch] = useState("");
   const [teacher, setTeacher] = useState("");
+  const [group, setGroup] = useState("");
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [editor, setEditor] = useState<{ row?: Row } | null>(null);
   const assignments = data.assignments.filter((row) => row.teaching_plan_id === planId);
@@ -53,15 +55,44 @@ export function useTeachingLoads({ planId }: { planId: string }) {
           (load) => load.teaching_assignment_id === row.id && load.cycle_week_id === week.id,
         ),
     );
+  const compare = (a: string, b: string) =>
+    a.localeCompare(b, i18n.resolvedLanguage, { numeric: true });
+  const groupContext = {
+    groups: planning.rows("teaching_groups"),
+    memberships: planning.rows("teaching_group_memberships"),
+    enrollments: planning.rows("class_enrollments"),
+    from: scope?.interval.start ?? "0000-01-01",
+    to: scope?.interval.end ?? "9999-12-31",
+    membershipAvailable: planning.membershipAvailable,
+  };
+  const scopeGroups = groupScopeIds(group, groupContext);
+  const assignedGroupIds = new Set(assignments.map((row) => String(row.group_id)));
+  const groupOptions = groupContext.groups
+    .filter((row) =>
+      [...groupScopeIds(String(row.id), groupContext)].some((id) => assignedGroupIds.has(id)),
+    )
+    .map((row) => ({ id: String(row.id), label: rowLabel(row) }))
+    .sort((a, b) => compare(a.label, b.label));
   const rows = assignments
     .filter((row) => !focused || row.id === focused)
     .filter((row) => !incompleteOnly || incomplete(row))
     .filter((row) => !teacher || row.teacher_id === teacher)
+    .filter((row) => !group || scopeGroups.has(String(row.group_id)))
     .filter((row) =>
       searchText(
         `${label(row.subject_id, "subjects", t("loads.subject"))} ${label(row.group_id, "teaching_groups", t("loads.group"))} ${teacherName(row.teacher_id)}`,
       ).includes(searchText(search)),
+    )
+    .sort(
+      (a, b) =>
+        compare(
+          label(a.group_id, "teaching_groups", ""),
+          label(b.group_id, "teaching_groups", ""),
+        ) ||
+        compare(label(a.subject_id, "subjects", ""), label(b.subject_id, "subjects", "")) ||
+        compare(teacherName(a.teacher_id), teacherName(b.teacher_id)),
     );
+
   const missing = assignments.filter(incomplete).length;
   const resource = getResource("teaching_assignments");
   const teachers = planning
@@ -183,6 +214,9 @@ export function useTeachingLoads({ planId }: { planId: string }) {
     setSearch,
     teacher,
     setTeacher,
+    group,
+    setGroup,
+    groupOptions,
     editor,
     setEditor,
     assignments,

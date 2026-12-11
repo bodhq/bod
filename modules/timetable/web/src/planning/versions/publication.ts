@@ -1,4 +1,4 @@
-import type { PublicationIssue } from "@bod/api-client/types.gen";
+import type { PublicationIssue, TimetableIssue } from "@bod/api-client/types.gen";
 
 import { analysisCs } from "../analysis/messages";
 
@@ -27,12 +27,18 @@ export function publicationTitle(reason: PublicationIssue["reason"]) {
   return key in analysisCs ? (key as AnalysisIssueKey) : "analysis.otherFinding";
 }
 
-export function publicationGroups(issues: PublicationIssue[]) {
-  const groups = new Map<string, PublicationIssue[]>();
-  for (const issue of issues) {
-    const group = groups.get(issue.reason) ?? [];
-    group.push(issue);
-    groups.set(issue.reason, group);
-  }
+export type ReviewFinding =
+  | { source: "publication"; issue: PublicationIssue }
+  | { source: "diagnostic"; issue: TimetableIssue };
+
+export function publicationGroups(issues: PublicationIssue[], diagnostics: TimetableIssue[] = []) {
+  const groups = new Map<PublicationIssue["reason"], ReviewFinding[]>();
+  const add = (reason: PublicationIssue["reason"], finding: ReviewFinding) => {
+    const group = groups.get(reason) ?? [];
+    group.push(finding);
+    groups.set(reason, group);
+  };
+  for (const issue of issues) add(issue.reason, { source: "publication", issue });
+  for (const issue of diagnostics) add(issue.code, { source: "diagnostic", issue });
   return [...groups].map(([reason, findings]) => ({ reason, findings }));
 }

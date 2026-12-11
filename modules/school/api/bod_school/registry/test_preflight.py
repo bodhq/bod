@@ -2,7 +2,6 @@ import hashlib
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
-from xml.etree import ElementTree
 
 from bod_core.access.services import AccessContext
 from bod_core.auth.dependencies import (
@@ -17,6 +16,8 @@ from bod_core.domain.services import require
 from bod_core.domain.workflows import audit, record_revision, service
 from bod_core.operations.service import IdempotentCommand, execute, reject
 from bod_core.users.models import utcnow
+from defusedxml import ElementTree
+from defusedxml.common import DefusedXmlException
 from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy import select
@@ -94,7 +95,9 @@ def preflight(
             issue = "xml_dtd_forbidden"
         else:
             try:
-                ElementTree.fromstring(content)
+                ElementTree.fromstring(content, forbid_dtd=True)
+            except DefusedXmlException:
+                issue = "xml_dtd_forbidden"
             except (ElementTree.ParseError, ValueError):
                 issue = "xml_malformed"
         return PreflightRead(

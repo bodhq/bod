@@ -1,5 +1,4 @@
 import {
-  Badge,
   BadgeGroup,
   Button,
   ChoiceGroup,
@@ -14,20 +13,25 @@ import {
   ReferenceOptionsProvider,
   Select,
   schoolDay,
-  shortId,
   useTranslation as useModuleTranslation,
   ValueText,
 } from "@bod/core";
 
 import { createLesson } from "./api";
-import { journalIdentity } from "./journal";
+import { JournalLessons } from "./JournalLessons";
 import { LessonPage } from "./LessonPage";
 import { useLessonJournal } from "./useLessonJournal";
 
 export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
-  useModuleTranslation("classbook");
+  const { t } = useModuleTranslation("classbook");
+  const model = useLessonJournal({ onDirtyChange });
   const {
     setSelected,
+    schoolScope,
+    hasOwnLessons,
+    setScope,
+    loading,
+    failed,
     reportDirty,
     navigate,
     user,
@@ -47,108 +51,70 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     pages,
     completed,
     chosen,
-    time,
-  } = useLessonJournal({ onDirtyChange });
+  } = model;
   return (
     <section className="lesson-journal">
       <Panel as="div" className="ui-stack journal-context">
         <PanelHeader
           title={moduleI18n.t("classbook:copy.dayAndLesson")}
           actions={
-            can("classbook.write") ? (
-              <Button variant="secondary" onClick={() => setExtra(true)}>
-                {moduleI18n.t("classbook:copy.teachingOutsideTheTimetable")}
-              </Button>
-            ) : undefined
+            (can("classbook.manage") || can("classbook.write")) && (
+              <div className="page-actions">
+                {can("classbook.manage") && (hasOwnLessons || !schoolScope) && (
+                  <ChoiceGroup
+                    label={t("journal.scope")}
+                    value={schoolScope ? "school" : "own"}
+                    onChange={(value) => navigate(() => setScope(value))}
+                    options={[
+                      { value: "own", label: t("journal.ownLessons") },
+                      { value: "school", label: t("journal.schoolLessons") },
+                    ]}
+                  />
+                )}
+                {can("classbook.write") && (
+                  <Button variant="secondary" onClick={() => setExtra(true)}>
+                    {t("copy.teachingOutsideTheTimetable")}
+                  </Button>
+                )}
+              </div>
+            )
           }
         />
         <div className="journal-toolbar">
           <DayNavigator week value={day} onChange={(value) => navigate(() => setDay(value))} />
-          {groups.length > 1 && (
+          {(schoolScope || groups.length > 1) && (
             <Select
               label={moduleI18n.t("classbook:copy.classGroup")}
+              searchable
+              fieldWidth="standard"
               value={group}
               onValueChange={(value) => {
                 navigate(() => setGroup(value));
               }}
             >
-              <option value="">{moduleI18n.t("classbook:copy.allGroups")}</option>
-              {groups.map((id) => (
-                <option key={id} value={id}>
-                  {names.teaching_groups?.[id] ??
-                    moduleI18n.t("classbook:copy.group2", { value0: shortId(id) })}
+              {!schoolScope && <option value="">{t("journal.allOwnGroups")}</option>}
+              {groups.map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.name}
                 </option>
               ))}
             </Select>
           )}
-          {entriesQuery.isSuccess && !schedule.isLoading && pages.length > 0 && (
+          {!loading && !failed && pages.length > 0 && (
             <BadgeGroup aria-label={moduleI18n.t("classbook:copy.dailyRecordStatus")}>
-              <ValueText
-                tone={pages.length > 0 && completed === pages.length ? "success" : "neutral"}
-              >
-                {moduleI18n.t("classbook:copy.signed")}
-                {completed} {moduleI18n.t("classbook:copy.of")}
-                {pages.length}
+              <ValueText tone={completed === pages.length ? "success" : "neutral"}>
+                {t("journal.progress", { completed, total: pages.length })}
               </ValueText>
               {pages.length > completed && (
-                <ValueText>
-                  {moduleI18n.t("classbook:copy.toComplete")}
-                  {pages.length - completed}
-                </ValueText>
+                <ValueText>{t("journal.remaining", { count: pages.length - completed })}</ValueText>
               )}
             </BadgeGroup>
           )}
         </div>
-        {chosen && (
-          <ChoiceGroup
-            label={moduleI18n.t("classbook:copy.lessonsOnTheSelectedDay")}
-            className="journal-lesson-list"
-            value={chosen.key}
-            onChange={(key) => {
-              const page = pages.find((item) => item.key === key);
-              if (page) navigate(() => setSelected(journalIdentity(page)));
-            }}
-            options={pages.map((page) => {
-              const groupId = page.entry?.group_id ?? page.lesson?.group_id ?? "";
-              const subjectId = page.entry?.subject_id ?? page.lesson?.subject_id ?? "";
-              const subject =
-                names.subjects?.[subjectId] ?? moduleI18n.t("classbook:copy.scheduledTeaching");
-              const state =
-                page.entry?.status === "signed"
-                  ? moduleI18n.t("classbook:copy.signed2")
-                  : page.entry
-                    ? moduleI18n.t("classbook:copy.draft")
-                    : moduleI18n.t("classbook:copy.toRecord");
-              return {
-                value: page.key,
-                label: moduleI18n.t("classbook:copy.label", {
-                  value0: time(page.starts),
-                  value1: subject,
-                  value2: names.teaching_groups?.[groupId] ?? "",
-                  value3: state,
-                }),
-                content: (
-                  <span className="journal-lesson-label">
-                    <BadgeGroup className="journal-lesson-metadata">
-                      <ValueText>{time(page.starts)}</ValueText>
-                      <Badge
-                        kind="status"
-                        tone={page.entry?.status === "signed" ? "success" : "neutral"}
-                      >
-                        {state}
-                      </Badge>
-                    </BadgeGroup>
-                    <span className="journal-lesson-title">{subject}</span>
-                    {names.teaching_groups?.[groupId] && (
-                      <ValueText className="journal-lesson-group">
-                        {names.teaching_groups[groupId]}
-                      </ValueText>
-                    )}
-                  </span>
-                ),
-              };
-            })}
-          />
+        {!loading && !failed && chosen && (
+          <div className="journal-lesson-mobile">
+            <JournalLessons model={model} compact />
+          </div>
         )}
       </Panel>
       {(entriesQuery.isLoading || schedule.isLoading) && (
@@ -173,15 +139,18 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             {moduleI18n.t("classbook:copy.chooseAnotherDayRegularLessonsComeFrom")}
           </EmptyState>
         )}
-      {chosen && (
-        <div className="journal-current-lesson">
-          <LessonPage
-            key={chosen.key}
-            entry={chosen.entry}
-            lesson={chosen.lesson}
-            onDirtyChange={reportDirty}
-            names={names}
-          />
+      {!loading && !failed && chosen && (
+        <div className="journal-workbench">
+          <JournalLessons model={model} />
+          <div className="journal-current-lesson">
+            <LessonPage
+              key={chosen.key}
+              entry={chosen.entry}
+              lesson={chosen.lesson}
+              onDirtyChange={reportDirty}
+              names={names}
+            />
+          </div>
         </div>
       )}
 

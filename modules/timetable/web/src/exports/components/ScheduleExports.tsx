@@ -1,21 +1,49 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { Button, Dialog, downloadCsv, downloadText, useTranslation } from "@bod/core";
+import {
+  addDays,
+  Button,
+  DetailSection,
+  Dialog,
+  downloadCsv,
+  downloadText,
+  ErrorState,
+  useAuthUser,
+  useTranslation,
+} from "@bod/core";
+import { schoolRole } from "@bod/school";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { exportApi } from "../api";
 import { scheduleCalendar } from "../schedule-export";
+import { CalendarSubscriptions } from "./CalendarSubscriptions";
 
 export function ScheduleExports({
   lessons,
   pending,
   title,
+  from,
+  studentId = "",
 }: {
   lessons: ScheduleLesson[];
   pending: boolean;
   title: string;
+  from: string;
+  studentId?: string;
 }) {
   const { t, i18n } = useTranslation("timetable");
   const [open, setOpen] = useState(false);
+  const personal = schoolRole(useAuthUser()) !== null;
+  const calendar = useMutation({
+    mutationFn: async () =>
+      downloadText(
+        "bod-timetable.ics",
+        await exportApi.calendar(from, addDays(from, 7), studentId),
+        "text/calendar;charset=utf-8",
+      ),
+    retry: false,
+  });
   const date = (value: string) =>
     new Intl.DateTimeFormat(i18n.resolvedLanguage, {
       timeZone: "Europe/Prague",
@@ -78,21 +106,30 @@ export function ScheduleExports({
               </Button>
               <Button
                 variant="secondary"
+                isLoading={calendar.isPending}
                 onClick={() =>
-                  downloadText(
-                    "bod-timetable.ics",
-                    scheduleCalendar(
-                      sorted,
-                      (lesson) =>
-                        `${t("export.group")}: ${lesson.group_name}\n${t("export.teacher")}: ${lesson.teacher_name}`,
-                    ),
-                    "text/calendar;charset=utf-8",
-                  )
+                  personal
+                    ? calendar.mutate()
+                    : downloadText(
+                        "bod-timetable.ics",
+                        scheduleCalendar(
+                          sorted,
+                          (lesson) =>
+                            `${t("export.group")}: ${lesson.group_name}\n${t("export.teacher")}: ${lesson.teacher_name}`,
+                        ),
+                        "text/calendar;charset=utf-8",
+                      )
                 }
               >
                 {t("export.calendar")}
               </Button>
             </div>
+            {calendar.isError && <ErrorState error={calendar.error} />}
+            {personal && (
+              <DetailSection title={t("export.subscription")}>
+                <CalendarSubscriptions studentId={studentId} key={studentId} />
+              </DetailSection>
+            )}
           </div>
         </Dialog>
       )}

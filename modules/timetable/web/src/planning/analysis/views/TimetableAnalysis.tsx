@@ -7,10 +7,10 @@ import {
   BadgeGroup,
   Button,
   ChoiceGroup,
-  DateBadge,
+  DataTable,
   DateRangePicker,
+  DateText,
   Dialog,
-  DisclosureSummary,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -55,6 +55,8 @@ export function TimetableAnalysis({
 }) {
   const { t, i18n } = useTranslation("timetable");
   const m = useTimetableAnalysis(versionId);
+  const [details, setDetails] = useState<"info" | "issues" | null>(null);
+  const [selectedMetric, setSelectedMetric] = useState<TimetableMetric | null>(null);
   const number = (value: number) =>
     new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 }).format(value);
   const title = (
@@ -68,8 +70,13 @@ export function TimetableAnalysis({
     if (metric.value == null) return t("analysis.unknown");
     if (["day_start", "day_end"].includes(metric.code))
       return `${String(Math.floor(metric.value / 60)).padStart(2, "0")}:${String(Math.round(metric.value % 60)).padStart(2, "0")}`;
+    if (metric.code === "day_span" || metric.code.endsWith("_max_day_span")) {
+      const total = Math.round(metric.value);
+      return t("analysis.duration", { hours: Math.floor(total / 60), minutes: total % 60 });
+    }
     return t(`analysis.${metric.unit === "penalty" ? "penaltyUnit" : metric.unit}`, {
       value: number(metric.unit === "ratio" ? metric.value * 100 : metric.value),
+      count: metric.value,
     });
   };
   const content = (
@@ -85,6 +92,34 @@ export function TimetableAnalysis({
       />
       {m.view === "metrics" ? (
         <>
+          <ChoiceGroup
+            label={t("analysis.metricView")}
+            value={m.metricView}
+            onChange={m.setMetricView}
+            options={[
+              { value: "summary", label: t("analysis.summary") },
+              ...(m.entity !== "room"
+                ? [
+                    { value: "gaps", label: t("analysis.gaps") },
+                    { value: "day_span", label: t("analysis.daySpanView") },
+                  ]
+                : []),
+              { value: "cycle_workload_coverage", label: t("analysis.coverageView") },
+              { value: "all", label: t("analysis.allMetrics") },
+            ]}
+          />
+          {m.dailyMetric && m.entity === "school" && (
+            <ChoiceGroup
+              label={t("analysis.audience")}
+              value={m.metricEntity}
+              onChange={m.setAudience}
+              options={[
+                { value: "teacher", label: t("analysis.teachers") },
+                { value: "student", label: t("analysis.students") },
+              ]}
+            />
+          )}
+          {m.dailyMetric && <p>{t("analysis.dailyHint")}</p>}
           <div className="ui-form-grid" data-layout="filters">
             <DateRangePicker
               label={t("analysis.period")}
@@ -149,62 +184,60 @@ export function TimetableAnalysis({
                     {t("analysis.penalty", { value: number(m.analysis.data.soft_penalty) })}
                   </ValueText>
                 </BadgeGroup>
-                <p>{t("analysis.scoreHint")}</p>
-                <PlanningRules
-                  checked={m.analysis.data.scope.rules}
-                  unsupported={m.analysis.data.scope.unsupported_rules}
-                />
-                {!!m.analysis.data.total_issues && (
-                  <details>
-                    <DisclosureSummary>
+                <div className="page-actions">
+                  <Button variant="secondary" onClick={() => setDetails("info")}>
+                    {t("analysis.explain")}
+                  </Button>
+                  {!!m.analysis.data.total_issues && (
+                    <Button variant="secondary" onClick={() => setDetails("issues")}>
                       {t("commands.findingCount", { count: m.analysis.data.total_issues })}
-                    </DisclosureSummary>
-                    <PlanningIssues
-                      issues={m.analysis.data.issues}
-                      context={context}
-                      onLocate={onLocate}
-                    />
-                    <Pagination
-                      offset={m.issueOffset}
-                      count={m.analysis.data.issues.length}
-                      total={m.analysis.data.total_issues}
-                      pageSize={20}
-                      onChange={m.setIssueOffset}
-                      pending={m.analysis.isFetching}
-                    />
-                  </details>
-                )}
-                {!!m.analysis.data.data_gaps.length && (
-                  <ul>
-                    {m.analysis.data.data_gaps.map((code) => (
-                      <li key={code}>{title(code, "analysis.otherFinding")}</li>
-                    ))}
-                  </ul>
-                )}
+                    </Button>
+                  )}
+                </div>
                 {!m.analysis.data.metrics.length ? (
-                  <EmptyState title={t("analysis.empty")} />
+                  <EmptyState
+                    title={t(m.metricView === "gaps" ? "analysis.noGaps" : "analysis.empty")}
+                  />
                 ) : (
-                  <ul className="ui-plain-list">
-                    {m.analysis.data.metrics.map((metric) => (
-                      <RecordRow
-                        key={`${m.analysis.data?.revision}:${JSON.stringify(metric)}`}
-                        title={title(metric.code)}
-                        metadata={
-                          <>
+                  <DataTable
+                    label={t("analysis.metrics")}
+                    rows={m.analysis.data.metrics.map((metric, index) => ({
+                      metric,
+                      id: `${m.offset + index}`,
+                    }))}
+                    getKey={(row) => row.id}
+                    columns={[
+                      {
+                        key: "metric",
+                        label: t("analysis.metric"),
+                        render: ({ metric }) => <strong>{title(metric.code)}</strong>,
+                      },
+                      ...(m.metricView === "summary"
+                        ? []
+                        : [
+                            {
+                              key: "context",
+                              label: t("analysis.context"),
+                              render: ({ metric }: { metric: TimetableMetric }) => (
+                                <MetricContext metric={metric} model={m} />
+                              ),
+                            },
+                          ]),
+                      {
+                        key: "value",
+                        label: t("analysis.result"),
+                        render: ({ metric }) => (
+                          <ValueGroup>
                             <ValueText>{value(metric)}</ValueText>
-                            <Badge
-                              kind="status"
-                              tone={metric.status === "verified" ? "neutral" : "warning"}
-                            >
-                              {t(
-                                metric.status === "verified"
-                                  ? "analysis.verified"
-                                  : metric.status === "not_evaluated"
+                            {metric.status !== "verified" && (
+                              <ValueText>
+                                {t(
+                                  metric.status === "not_evaluated"
                                     ? "analysis.not_evaluated"
                                     : "analysis.incompleteMetric",
-                              )}
-                            </Badge>
-                            <MetricContext metric={metric} model={m} />
+                                )}
+                              </ValueText>
+                            )}
                             {metric.denominator != null && (
                               <ValueText>
                                 {t("analysis.denominator", { value: number(metric.denominator) })}
@@ -220,13 +253,18 @@ export function TimetableAnalysis({
                                 {t("analysis.contribution", { value: number(metric.penalty) })}
                               </ValueText>
                             )}
-                          </>
-                        }
-                      >
-                        <MetricSources metric={metric} model={m} onLocate={onLocate} />
-                      </RecordRow>
-                    ))}
-                  </ul>
+                          </ValueGroup>
+                        ),
+                      },
+                    ]}
+                    actions={({ metric }) =>
+                      metric.sources?.some((source) => (source.entry_ids?.length ?? 0) > 0) ? (
+                        <Button variant="secondary" onClick={() => setSelectedMetric(metric)}>
+                          {t("analysis.openSources")}
+                        </Button>
+                      ) : null
+                    }
+                  />
                 )}
                 <Pagination
                   offset={m.offset}
@@ -375,6 +413,75 @@ export function TimetableAnalysis({
           )}
         </>
       )}
+      {details && m.analysis.data && (
+        <Dialog
+          open
+          title={t(details === "info" ? "analysis.explain" : "analysis.findings")}
+          onClose={() => setDetails(null)}
+          showCancel
+          size="wide"
+        >
+          <div className="ui-stack">
+            {details === "info" ? (
+              <>
+                <p>{t("analysis.scoreHint")}</p>
+                <PlanningRules
+                  checked={m.analysis.data.scope.rules}
+                  unsupported={m.analysis.data.scope.unsupported_rules}
+                />
+                {!!m.analysis.data.data_gaps.length && (
+                  <ul>
+                    {m.analysis.data.data_gaps.map((code) => (
+                      <li key={code}>{title(code, "analysis.otherFinding")}</li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <>
+                <PlanningIssues
+                  issues={m.analysis.data.issues}
+                  context={context}
+                  onLocate={(id, week) => {
+                    setDetails(null);
+                    onLocate(id, week);
+                  }}
+                />
+                <Pagination
+                  offset={m.issueOffset}
+                  count={m.analysis.data.issues.length}
+                  total={m.analysis.data.total_issues}
+                  pageSize={20}
+                  onChange={m.setIssueOffset}
+                  pending={m.analysis.isFetching}
+                />
+              </>
+            )}
+          </div>
+        </Dialog>
+      )}
+      {selectedMetric && (
+        <Dialog
+          open
+          title={title(selectedMetric.code)}
+          onClose={() => setSelectedMetric(null)}
+          showCancel
+          size="wide"
+        >
+          <div className="ui-stack">
+            <MetricContext metric={selectedMetric} model={m} />
+            <p>{value(selectedMetric)}</p>
+            <MetricSources
+              metric={selectedMetric}
+              model={m}
+              onLocate={(id, week) => {
+                setSelectedMetric(null);
+                onLocate(id, week);
+              }}
+            />
+          </div>
+        </Dialog>
+      )}
     </div>
   );
   return embedded ? (
@@ -415,50 +522,40 @@ function MetricContext({ metric, model }: { metric: TimetableMetric; model: Mode
       ? model.overview.assignments.find((row) => row.id === assignments[0])
       : undefined;
   return (
-    <>
-      {typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && <DateBadge value={date} />}
+    <ValueGroup>
+      {typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && <DateText value={date} />}
       {assignment && (
         <>
-          <Badge kind="subject">
-            {model.names.subjects?.[assignment.subject_id] ?? t("analysis.unknown")}
-          </Badge>
-          <Badge kind="group">
-            {model.names.teaching_groups?.[assignment.group_id] ?? t("analysis.group")}
-          </Badge>
+          <span>{model.names.subjects?.[assignment.subject_id] ?? t("analysis.unknown")}</span>
+          <span>{model.names.teaching_groups?.[assignment.group_id] ?? t("analysis.group")}</span>
           {!id && (
-            <Badge kind="person">
-              {model.names.users?.[assignment.teacher_id] ?? t("analysis.teacher")}
-            </Badge>
+            <span>{model.names.users?.[assignment.teacher_id] ?? t("analysis.teacher")}</span>
           )}
         </>
       )}
       {id && (
-        <Badge kind="person">
+        <span>
           {person ?? t(p.entity_type === "student" ? "analysis.student" : "analysis.teacher")}
-        </Badge>
+        </span>
       )}
       {typeof p.room_id === "string" && (
-        <Badge kind="room">{model.names.rooms?.[p.room_id] ?? t("analysis.room")}</Badge>
+        <span>{model.names.rooms?.[p.room_id] ?? t("analysis.room")}</span>
       )}
       {typeof p.group_id === "string" && (
-        <Badge kind="group">
-          {model.names.teaching_groups?.[p.group_id] ?? t("analysis.group")}
-        </Badge>
+        <span>{model.names.teaching_groups?.[p.group_id] ?? t("analysis.group")}</span>
       )}
       {typeof p.subject_id === "string" && (
-        <Badge kind="subject">
-          {model.names.subjects?.[p.subject_id] ?? t("analysis.unknown")}
-        </Badge>
+        <span>{model.names.subjects?.[p.subject_id] ?? t("analysis.unknown")}</span>
       )}
       {(metric.sources ?? []).map(
         (source) =>
           source.cycle_week_id && (
-            <Badge key={source.cycle_week_id} kind="week">
+            <span key={source.cycle_week_id}>
               {model.overview.weeks.find((row) => row.id === source.cycle_week_id)?.code}
-            </Badge>
+            </span>
           ),
       )}
-    </>
+    </ValueGroup>
   );
 }
 
@@ -476,8 +573,7 @@ function MetricSources({
   const ids = [...new Set((metric.sources ?? []).flatMap((source) => source.entry_ids))];
   const entries = model.overview.entries.filter((row) => ids.includes(row.id));
   return (
-    <details>
-      <DisclosureSummary>{t("analysis.sources")}</DisclosureSummary>
+    <>
       {!entries.length ? (
         <p>{t("analysis.noSources")}</p>
       ) : (
@@ -536,6 +632,6 @@ function MetricSources({
           />
         </>
       )}
-    </details>
+    </>
   );
 }

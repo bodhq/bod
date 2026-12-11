@@ -65,26 +65,17 @@
   "roles": {
     "student": {
       "title": "Žák",
-      "permissions": [
-        "profile.self.read",
-        "profile.self.update"
-      ],
+      "permissions": ["profile.self.read", "profile.self.update"],
       "context": "student"
     },
     "parent": {
       "title": "Rodič",
-      "permissions": [
-        "profile.self.read",
-        "profile.self.update"
-      ],
+      "permissions": ["profile.self.read", "profile.self.update"],
       "context": "parent"
     },
     "teacher": {
       "title": "Učitel",
-      "permissions": [
-        "profile.self.read",
-        "profile.self.update"
-      ],
+      "permissions": ["profile.self.read", "profile.self.update"],
       "context": "teacher"
     }
   },

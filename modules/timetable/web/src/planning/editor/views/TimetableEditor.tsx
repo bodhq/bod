@@ -38,6 +38,7 @@ import { PlacementInspector, PlacementTools } from "../components/PlacementInspe
 import { PlacementRecommendations } from "../components/PlacementRecommendations";
 import { type PlacementDraft, PlacementReview } from "../components/PlacementReview";
 import { PlacementSwap } from "../components/PlacementSwap";
+import { PlanningLunch } from "../components/PlanningLunch";
 import { TeachingBacklog } from "../components/TeachingBacklog";
 import { TimetableCanvas } from "../components/TimetableCanvas";
 import { useTimetableStudio } from "../hooks/useTimetableStudio";
@@ -115,7 +116,6 @@ export function TimetableEditor({
     weeks,
     week,
     assignments,
-    entries,
     slots,
     context,
     name,
@@ -293,14 +293,7 @@ export function TimetableEditor({
       )}
       {(mode === "review" || showChecks) && (
         <PublicationChecks
-          context={
-            mode === "review" ? (
-              <div className="ui-stack">
-                {versionControls}
-                <p>{t("workspace.reviewWhole")}</p>
-              </div>
-            ) : undefined
-          }
+          context={mode === "review" ? versionControls : undefined}
           actions={
             mode === "review" ? (
               <div className="form-actions">
@@ -386,6 +379,10 @@ export function TimetableEditor({
                 model={studio}
                 actions={
                   <div className="flex flex-wrap gap-2">
+                    <PlanningLunch
+                      model={studio}
+                      onRules={onPrepare ? () => onPrepare("preferences") : undefined}
+                    />
                     <NavigationButton
                       size="default"
                       aria-label={t(
@@ -440,14 +437,15 @@ export function TimetableEditor({
           initial={editor.initial}
           existing={editor.existing}
           assignments={assignments}
-          entries={entries}
+          entries={editor.entries}
+          blockMembers={planning.rows("teaching_block_members")}
           context={context}
           roomsAvailable={planning.available("rooms")}
           label={label}
           preferredTime={preferredTime}
           onClose={() => setEditor(null)}
-          onSave={async (values) => {
-            const draft = studio.reviewRows([values], [], editor.revision, editor.entries);
+          onSave={async (values, rows) => {
+            const draft = studio.reviewRows(rows, [], editor.revision, editor.entries);
             setPlacementOrigin({ draft, initial: values, existing: editor.existing });
             studio.setRoomId(String(values.room_id ?? ""));
             setAssignmentId(String(values.teaching_assignment_id));

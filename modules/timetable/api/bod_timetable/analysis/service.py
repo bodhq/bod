@@ -4,27 +4,30 @@ from math import lcm
 from threading import Lock
 from typing import Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from bod_core.domain.services import instant, overlaps, require
 from bod_school.repository import RosterSnapshot
 
+from ..checks import TimetableIssue
 from ..diagnostics import version_issues
-from ..lunch import evaluate_lunch, minutes
+from ..lunch import evaluate_lunch
 from ..mobility import qualification_interval_status
 from ..planning import validation_service
 from ..repository import PlanningSnapshot, content_hash, resolved_lessons
 from ..room_selection import assignment_rooms
 from ..services import TimetableService
+from .daily import daily_profiles
+from .result import AnalysisResult, MetricValue
 from .schemas import (
     CALCULATION_VERSION,
+    UNSUPPORTED_RULES,
     AnalysisScope,
     MetricSource,
     ReadinessFinding,
     ReadinessResource,
     ReadinessStatus,
     SchoolReadiness,
-    TimetableAnalysis,
-    TimetableMetric,
 )
 
 
@@ -58,10 +61,17 @@ def analyze(
     limit: int = 100,
     issue_offset: int = 0,
     issue_limit: int = 100,
-) -> TimetableAnalysis:
+    metric_code: str | None = None,
+    metric_group: Literal["summary", "all"] = "all",
+    metric_entity_type: Literal["teacher", "student"] | None = None,
+    minimum_value: float | None = None,
+    metric_sort: Literal["source", "value_desc", "value_asc"] = "source",
+    version_findings: list[TimetableIssue] | None = None,
+) -> AnalysisResult:
     version = snapshot.one("timetable_versions", id=version_id)
     plan = snapshot.one("teaching_plans", id=version["teaching_plan_id"])
     year = snapshot.one("school_years", id=plan["school_year_id"])
+    zone = ZoneInfo(plan["timezone"])
     start = date_from or version["valid_from"] or year["starts_on"]
     end = date_to or version["valid_to"] or year["ends_on"]
     require(
@@ -105,8 +115,11 @@ def analyze(
             enrolled = {
                 e["student_id"]
                 for e in snapshot.rows("class_enrollments", class_id=entity_id)
-                if e["valid_from"] <= row["starts_at"].date()
-                and (e["valid_to"] is None or row["starts_at"].date() < e["valid_to"])
+                if e["valid_from"] <= row["starts_at"].astimezone(zone).date()
+                and (
+                    e["valid_to"] is None
+                    or row["starts_at"].astimezone(zone).date() < e["valid_to"]
+                )
             }
             return bool(enrolled & row["students"])
         return entity_type == "school" or row[entity_type + "_id"] == entity_id
@@ -114,16 +127,27 @@ def analyze(
     lessons = [r for r in all_lessons if selected(r)]
     if entity_type == "class":
         lessons = [
-            r | {"students": r["students"] & class_students_on(r["starts_at"].date())}
+            r
+            | {
+                "students": r["students"]
+                & class_students_on(r["starts_at"].astimezone(zone).date())
+            }
             for r in lessons
         ]
     own_ids = {r["timetable_entry_id"] for r in lessons}
-    issues = [
-        i
-        for i in version_issues(
+    # sdilene nalezy plati jen pro cele obdobi stejneho nemenneho navrhu
+    checked = (
+        version_findings
+        if version_findings is not None and date_from is None and date_to is None
+        else version_issues(
             validation_service(current, snapshot),
             version | {"valid_from": start, "valid_to": end},
+            include_preferences=False,
         )
+    )
+    issues = [
+        i
+        for i in checked
         if (entity_type == "school" or own_ids.intersection(i.entry_ids))
         and (i.first_date is None or start <= i.first_date < end)
     ]
@@ -136,12 +160,17 @@ def analyze(
         if i.preference_id is None
         or i.code in {"lunch_break_missing", "lunch_rule_invalid"}
     ]
+    lunch_breaks = evaluate_lunch(snapshot, all_lessons)[1]
     issues.extend(
         i
-        for i in preference_issues(snapshot, version, all_lessons)
+        for i in preference_issues(
+            snapshot, version, all_lessons, lunch_breaks=lunch_breaks
+        )
         if entity_type == "school" or own_ids.intersection(i.entry_ids)
     )
-    metrics: list[TimetableMetric] = []
+    metrics: list[MetricValue] = []
+
+    source_cache: dict[int, tuple[list[dict[str, Any]], list[MetricSource]]] = {}
 
     def emit(
         code: str,
@@ -150,12 +179,11 @@ def analyze(
         rows: list[dict[str, Any]],
         **kwargs: Any,
     ) -> None:
-        metrics.append(
-            TimetableMetric(
-                code=code,
-                unit=unit,
-                value=value,
-                sources=[
+        sources: list[MetricSource] = []
+        if rows:
+            cached = source_cache.get(id(rows))
+            if cached is None:
+                sources = [
                     MetricSource(
                         entry_ids=sorted(
                             {r["timetable_entry_id"] for r in rows}, key=str
@@ -169,13 +197,17 @@ def analyze(
                             },
                             key=str,
                         ),
-                        dates=sorted({r["starts_at"].date() for r in rows}),
+                        dates=sorted(
+                            {r["starts_at"].astimezone(zone).date() for r in rows}
+                        ),
                     )
                 ]
-                if rows
-                else [],
-                **kwargs,
-            )
+                # drzeni radku zabranuje opetovnemu pouziti jejich id v tomto vypoctu
+                source_cache[id(rows)] = (rows, sources)
+            else:
+                sources = cached[1]
+        metrics.append(
+            MetricValue(code=code, unit=unit, value=value, sources=sources, **kwargs)
         )
 
     emit("actual_lessons", "periods", len(lessons), lessons)
@@ -208,7 +240,7 @@ def analyze(
             key = (assignment["id"], week["id"])
             expected = loads.get(key)
             metrics.append(
-                TimetableMetric(
+                MetricValue(
                     code="cycle_workload_coverage",
                     unit="periods",
                     value=counts[key],
@@ -236,66 +268,45 @@ def analyze(
         snapshot.rows("time_slots", time_grid_id=version["time_grid_id"]),
         key=lambda s: s["start_time"],
     )
-    lunch_breaks = evaluate_lunch(snapshot, all_lessons)[1]
-    daily: dict[tuple[str, UUID, date], list[dict[str, Any]]] = defaultdict(list)
-    for row in lessons:
-        day = row["starts_at"].date()
-        daily[("teacher", row["teacher_id"], day)].append(row)
-        for student in row["students"]:
-            daily[("student", student, day)].append(row)
-    for (kind, identity, day), rows in sorted(
-        daily.items(), key=lambda item: str(item[0])
-    ):
-        if entity_type == "teacher" and (kind != "teacher" or identity != entity_id):
-            continue
-        if entity_type in {"class", "group"} and kind != "student":
-            continue
-        unique = {(r["timetable_entry_id"], r["starts_at"]): r for r in rows}
-        rows = sorted(unique.values(), key=lambda r: r["starts_at"])
-        first, last = (
-            rows[0]["starts_at"].time(),
-            max(r["ends_at"].time() for r in rows),
-        )
-        params = {
-            "entity_type": kind,
-            "entity_id": str(identity),
-            "date": day.isoformat(),
-        }
-        gaps = sum(
-            1
-            for s in slots
-            if first <= s["start_time"]
-            and s["end_time"] <= last
-            and not any(
-                minutes(s["start_time"]) < end and start < minutes(s["end_time"])
-                for start, end in lunch_breaks.get((identity, day), [])
+    profiles = daily_profiles(
+        all_lessons, lessons, slots, lunch_breaks, zone, entity_type, entity_id
+    )
+    for parameters, rows, values in profiles:
+        for code, value in values.items():
+            unit = (
+                "periods"
+                if code in {"daily_load", "gaps"}
+                else "count"
+                if code == "room_transfers"
+                else "minutes"
             )
-            and not any(
-                r["starts_at"].time() < s["end_time"]
-                and s["start_time"] < r["ends_at"].time()
-                for r in rows
-            )
-        )
-        for code, unit, value in (
-            ("daily_load", "periods", len(rows)),
-            ("gaps", "periods", gaps),
-            ("day_start", "minutes", first.hour * 60 + first.minute),
-            ("day_end", "minutes", last.hour * 60 + last.minute),
-            (
-                "room_transfers",
-                "count",
-                sum(
-                    1
-                    for a, b in zip(rows, rows[1:], strict=False)
-                    if a["room_id"] and b["room_id"] and a["room_id"] != b["room_id"]
-                ),
-            ),
+            emit(code, unit, value, rows, parameters=parameters)
+    for kind in ("student", "teacher"):
+        own = [
+            (rows, values) for p, rows, values in profiles if p["entity_type"] == kind
+        ]
+        if not own:
+            continue
+        for suffix, value, unit in (
+            ("gap_periods", sum(v["gaps"] for _, v in own), "periods"),
+            ("days_with_gaps", sum(v["gaps"] > 0 for _, v in own), "count"),
+            ("max_day_span", max(v["day_span"] for _, v in own), "minutes"),
         ):
-            emit(code, unit, value, rows, parameters=params)
+            emit(
+                f"{kind}_{suffix}",
+                unit,
+                value,
+                [],
+                parameters={"basis": "person_days", "entity_type": kind},
+            )
     by_subject: dict[tuple[UUID, UUID, date], list[dict[str, Any]]] = defaultdict(list)
     for row in lessons:
         by_subject[
-            (row["group_id"], row["subject_id"], row["starts_at"].date())
+            (
+                row["group_id"],
+                row["subject_id"],
+                row["starts_at"].astimezone(zone).date(),
+            )
         ].append(row)
     for (group_id, subject_id, day), rows in sorted(
         by_subject.items(), key=lambda item: str(item[0])
@@ -324,8 +335,6 @@ def analyze(
             "teaching_plan_calendar_days", teaching_plan_id=plan["id"]
         )
     }
-    from zoneinfo import ZoneInfo
-
     school_zone = ZoneInfo(plan["timezone"])
 
     for room in snapshot.rows("rooms"):
@@ -373,7 +382,7 @@ def analyze(
     for issue in issues:
         if issue.code in {"teacher_not_qualified", "teacher_qualification_unknown"}:
             metrics.append(
-                TimetableMetric(
+                MetricValue(
                     code=issue.code,
                     unit="count",
                     value=issue.occurrences
@@ -397,7 +406,7 @@ def analyze(
             )
         if issue.code in {"transfer_time_insufficient", "transfer_time_unknown"}:
             metrics.append(
-                TimetableMetric(
+                MetricValue(
                     code=issue.code,
                     unit="minutes",
                     value=(
@@ -430,7 +439,7 @@ def analyze(
             )
         if issue.preference_id or issue.penalty:
             metrics.append(
-                TimetableMetric(
+                MetricValue(
                     code=issue.code,
                     unit="penalty",
                     value=issue.violation_units,
@@ -491,14 +500,64 @@ def analyze(
             data_gaps.append(issue.code)
         if issue.code == "office_distance" and issue.penalty == 0:
             data_gaps.append("room_geometry_missing")
+    # chybejici presuny nebo kvalifikace nezneplatnuji overene casy vyuky
+    missing = set(data_gaps)
+    for metric in metrics:
+        uncertain = (
+            bool(missing & {"calendar_weeks_missing", "teaching_assignments_missing"})
+            and metric.code != "cycle_workload_coverage"
+        )
+        if missing & {"empty_group", "group_composition_unknown"}:
+            uncertain |= (
+                metric.parameters.get("entity_type") == "student"
+                or metric.code.startswith("student_")
+                or metric.code == "affected_students"
+            )
+        if "time_slots_missing" in missing:
+            uncertain |= metric.code in {
+                "gaps",
+                "gap_minutes",
+                "room_utilization",
+                "student_gap_periods",
+                "teacher_gap_periods",
+                "student_days_with_gaps",
+                "teacher_days_with_gaps",
+            }
+        if "room_missing" in missing:
+            uncertain |= metric.code in {"room_transfers", "room_utilization"}
+        if uncertain and metric.status == "verified":
+            metric.status = "incomplete"
     if any(metric.status == "incomplete" for metric in metrics):
         data_gaps.append("incomplete_metrics")
     data_gaps = sorted(set(data_gaps))
-    if data_gaps:
-        for metric in metrics:
-            if metric.status == "verified":
-                metric.status = "incomplete"
-    return TimetableAnalysis(
+    summary_codes = {"actual_lessons", "affected_students"} | {
+        f"{kind}_{suffix}"
+        for kind in ("student", "teacher")
+        for suffix in ("gap_periods", "days_with_gaps", "max_day_span")
+    }
+    metrics = [
+        metric
+        for metric in metrics
+        if (metric_group != "summary" or metric.code in summary_codes)
+        and (metric_code is None or metric.code == metric_code)
+        and (
+            metric_entity_type is None
+            or metric.parameters.get("entity_type") == metric_entity_type
+        )
+        and (
+            minimum_value is None
+            or metric.value is not None
+            and metric.value >= minimum_value
+        )
+    ]
+    if metric_sort != "source":
+        metrics.sort(
+            key=lambda m: (
+                m.value is None,
+                (-(m.value or 0) if metric_sort == "value_desc" else m.value or 0),
+            )
+        )
+    return AnalysisResult(
         timetable_version_id=version_id,
         revision=snapshot.revision(),
         scope=AnalysisScope(
@@ -529,10 +588,7 @@ def analyze(
                 "recorded_directional_transfer_times",
                 "recorded_subject_qualifications",
             ],
-            unsupported_rules=[
-                "unrecorded_transfer_routes",
-                "unrecorded_teacher_qualifications",
-            ],
+            unsupported_rules=list(UNSUPPORTED_RULES),
         ),
         metrics=metrics[offset : offset + limit],
         total_metrics=len(metrics),
@@ -671,8 +727,6 @@ def _readiness_findings(
             "teaching_plan_calendar_days", teaching_plan_id=plan["id"]
         )
     }
-    from zoneinfo import ZoneInfo
-
     school_zone = ZoneInfo(plan["timezone"])
 
     def windows(

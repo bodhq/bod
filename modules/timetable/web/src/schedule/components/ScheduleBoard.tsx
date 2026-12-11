@@ -4,20 +4,26 @@ import type { ScheduleBellSchedule } from "../api";
 
 import {
   addDays,
+  ErrorState,
   timeLabel as lessonTime,
   schoolDay as localDay,
   i18n as moduleI18n,
   Select,
   today,
   useTranslation as useModuleTranslation,
+  workspaceKey,
 } from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { ReadPermanentExport } from "../../exports/components/ReadPermanentExport";
 import { ScheduleExports } from "../../exports/components/ScheduleExports";
 import { classGroupLabel } from "../../grid/names";
 import { schedulePeriods } from "../../grid/schedule-periods";
 import { TimetableGrid } from "../../grid/TimetableGrid";
 import { TimetableLesson } from "../../grid/TimetableLesson";
+import { getLunchIntervals } from "../api";
+import { ScheduleLunch, scheduleLunchIntervals } from "./ScheduleLunch";
 
 export function ScheduleBoard({
   start,
@@ -30,6 +36,8 @@ export function ScheduleBoard({
   bellSchedules,
   preferredTeacher,
   toolbar,
+  studentId = "",
+  personalName = "",
 }: {
   start: string;
   pending?: boolean;
@@ -41,6 +49,8 @@ export function ScheduleBoard({
   bellSchedules: ScheduleBellSchedule[];
   preferredTeacher?: string;
   toolbar?: ReactNode;
+  studentId?: string;
+  personalName?: string;
 }) {
   useModuleTranslation("timetable");
   const [scope, setScope] = useState("");
@@ -98,6 +108,16 @@ export function ScheduleBoard({
     ? scope
     : (options.find((option) => option.value === `teacher:${preferredTeacher}`)?.value ??
       options[0]?.value);
+  const lunch = useQuery({
+    queryKey: [...workspaceKey, "schedule-lunch", start, studentId],
+    queryFn: ({ signal }) => getLunchIntervals(start, addDays(start, 7), studentId, signal),
+    enabled: !pending,
+  });
+  const lunchScope = overview
+    ? selectedScope
+    : preferredTeacher
+      ? `teacher:${preferredTeacher}`
+      : "";
   const visible = overview
     ? lessons.filter(
         (lesson) =>
@@ -139,12 +159,32 @@ export function ScheduleBoard({
   return (
     <TimetableGrid
       pending={pending}
+      renderDaySummary={(day) => {
+        const intervals = scheduleLunchIntervals(lunch.data ?? [], day.id, lunchScope ?? "");
+        return intervals.length ? <ScheduleLunch intervals={intervals} /> : null;
+      }}
+      footer={
+        lunch.isError ? <ErrorState error={lunch.error} onRetry={lunch.refetch} /> : undefined
+      }
       selectedDay={day}
       onDayChange={onDayChange}
       toolbar={
         <>
           {toolbar}
+          <ReadPermanentExport
+            from={start}
+            studentId={studentId}
+            selection={selectedScope ?? ""}
+            name={
+              overview
+                ? (options.find((option) => option.value === selectedScope)?.label ?? "")
+                : personalName
+            }
+            groupIds={visible.map((lesson) => lesson.group_id)}
+          />
           <ScheduleExports
+            from={start}
+            studentId={studentId}
             lessons={visible}
             pending={pending}
             title={moduleI18n.t("timetable:copy.label3", {
@@ -176,6 +216,10 @@ export function ScheduleBoard({
         id: day,
         label: new Date(`${day}T12:00:00Z`).toLocaleDateString(moduleI18n.resolvedLanguage, {
           weekday: "long",
+          timeZone: "Europe/Prague",
+        }),
+        shortLabel: new Date(`${day}T12:00:00Z`).toLocaleDateString(moduleI18n.resolvedLanguage, {
+          weekday: "short",
           timeZone: "Europe/Prague",
         }),
         detail: dayTitle(day).replace(/^\S+\s*/, ""),

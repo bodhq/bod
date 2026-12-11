@@ -48,11 +48,8 @@ def validate_published(
 ) -> None:
     if date_from is None:
         date_from = utcnow().astimezone(SCHOOL_ZONE).date()
-    published_plans = {
-        v["teaching_plan_id"]
-        for v in repo.rows("timetable_versions")
-        if v["status"] != "draft"
-    }
+    versions = [v for v in repo.rows("timetable_versions") if v["status"] != "draft"]
+    published_plans = {v["teaching_plan_id"] for v in versions}
     plans = {p["id"]: p for p in repo.rows("teaching_plans")}
     groups = {g["id"]: g for g in repo.rows("teaching_groups")}
     for assignment in repo.rows("teaching_assignments"):
@@ -62,9 +59,24 @@ def validate_published(
                 == plans[assignment["teaching_plan_id"]]["school_year_id"],
                 "Skupina publikovaného plánu má jiný školní rok.",
             )
+    years = {y["id"]: y for y in repo.rows("school_years")}
+    # presunuta vyuka take musi zustat uvnitr skolniho roku sveho planu
+    versions = [
+        version
+        for version in versions
+        if years[plans[version["teaching_plan_id"]]["school_year_id"]]["ends_on"]
+        > date_from
+        and (
+            date_to is None
+            or years[plans[version["teaching_plan_id"]]["school_year_id"]]["starts_on"]
+            < date_to
+        )
+    ]
+    if not versions:
+        return
     validate_collisions(
         repo,
-        resolved_lessons(repo, date_from=date_from, date_to=date_to),
+        resolved_lessons(repo, versions, date_from=date_from, date_to=date_to),
         check_unavailability=False,
         check_resources=check_resources,
     )

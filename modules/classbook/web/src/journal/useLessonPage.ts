@@ -55,9 +55,9 @@ export function useLessonPage({
   const own = teacher === user?.id;
   const writable =
     can("classbook.write") && own && (current?.status !== "signed" || can("classbook.correct"));
-  const showAttendance = own && can("attendance.mark");
+  const showAttendance = (own && can("attendance.mark")) || can("classbook.manage");
   const attendanceWritable =
-    showAttendance && (current?.status !== "signed" || can("classbook.correct"));
+    own && can("attendance.mark") && (current?.status !== "signed" || can("classbook.correct"));
   const attendanceQuery = useQuery({
     queryKey: [...workspaceKey, "lesson-detail", current?.id],
     queryFn: ({ signal }) => getLessonDetail(current?.id ?? "", signal),
@@ -181,6 +181,7 @@ export function useLessonPage({
     ends,
     hour,
     subject,
+    teacher,
     group,
     room,
     status,

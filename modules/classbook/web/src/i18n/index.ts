@@ -1,9 +1,19 @@
 import { type MessageShape, registerTranslations } from "@bod/core";
 
+import { summaryCs, summaryEn } from "../attendance/summary-messages";
+import { completenessCs, completenessEn } from "../completeness/messages";
+import { journalCs, journalEn } from "../journal/messages";
+import { noticeCs, noticeEn } from "../notices/messages";
+import { policyCs, policyEn } from "../policies/messages";
 import { localizedCs, localizedEn } from "./localized-messages";
 
 const cs = {
+  ...completenessCs,
+  ...policyCs,
+  ...noticeCs,
+  ...summaryCs,
   ...localizedCs,
+  ...journalCs,
   "filters.childPeriod": "Dítě a období docházky",
   "filters.period": "Období docházky",
   "filters.requestStatus": "Stav žádosti",
@@ -16,6 +26,20 @@ const cs = {
   "audit.unexcusedBy": "O neomluvení rozhodl",
   "attendance.unexcused": "Neomluvené",
   "review.title": "Absence žáků",
+  "review.previousReason": "Důvod předchozího rozhodnutí: {{reason}}",
+  "review.viewRequest": "Zobrazit omluvenku",
+  "review.continueDecision": "Pokračovat k rozhodnutí",
+  "review.pendingRequests": "V čekající omluvence",
+  "review.pendingHint":
+    "Tyto hodiny jsou součástí čekající žádosti. Otevřete žáka a vyřiďte jeho omluvenku.",
+  "review.actionableHint":
+    "Hodiny bez vyřízeného omluvení a bez čekající žádosti. U vybraného žáka je můžete přímo omluvit nebo označit jako neomluvené.",
+  "review.scopeHint":
+    "Přehled odpovídá zvolenému období, třídě a hledání. Detail žáka obsahuje všechny jeho absence v tomto výběru.",
+  "review.resultCount": "Žáci: {{students}}, hodiny absence: {{lessons}}",
+  "review.firstVisibleAbsence": "Nejstarší absence ve výběru",
+  "review.selectionChanged":
+    "Některé vybrané hodiny se mezitím změnily nebo už nejsou dostupné. Zrušte výběr a zkontrolujte je znovu. Důvod rozhodnutí zůstal zachovaný.",
   "review.description":
     "Přehled absence vašich tříd, včetně hodin bez podané omluvenky. Nevyřešená absence se nestává automaticky neomluvenou.",
   "review.period": "Období absence",
@@ -36,7 +60,7 @@ const cs = {
   "review.saved": "Rozhodnutí o absenci bylo uloženo.",
   "review.discardTitle": "Zahodit rozepsané rozhodnutí?",
   "review.studentDescription":
-    "Všechny absence žáka ve zvoleném období. Hodiny v čekající omluvence vyřiďte prostřednictvím její žádosti.",
+    "Všechny absence žáka ve zvoleném období a třídě či skupině. Hodiny v čekající omluvence vyřiďte prostřednictvím její žádosti.",
   "review.hours": "Hodiny absence",
   "review.lesson": "Hodina",
   "review.reason": "Důvod rozhodnutí",
@@ -90,7 +114,15 @@ const cs = {
   "overview.help":
     "Procenta vycházejí ze všech hodin se zapsanou docházkou v období, včetně přítomnosti. Absence je podíl zameškaných minut z celkového času výuky. Zahrnuje omluvené hodiny, zpoždění i dřívější odchody.",
 
-  "excuses.attendanceLabel": "Docházka",
+  "excuses.pendingRequests": "Žádosti k vyřízení: {{count}}",
+  "excuses.searchResults": "Žádosti odpovídající hledání: {{count}}",
+  "excuses.pendingLessons": "Hodiny k vyřízení: {{count}}",
+  "excuses.hourView": "Zobrazené hodiny",
+  "excuses.pendingView": "K vyřízení",
+  "excuses.allHours": "Všechny hodiny",
+  "excuses.approveDecision": "Omluvit",
+  "excuses.rejectDecision": "Zamítnout",
+  "excuses.selectedFromPending": "Vybrané hodiny: {{count}} z {{total}} k vyřízení",
   "excuses.lateMinutes": "Zpoždění {{count}} min",
   "excuses.missedMinutes": "Absence {{count}} min",
   "excuses.attendanceExcused": "Absence je omluvená",
@@ -129,14 +161,11 @@ const cs = {
   "excuses.discardDescription": "Důvod omluvení ještě nebyl odeslán.",
   "excuses.discard": "Zahodit změny",
   "excuses.reviewTitle": "Omluvenka",
-  "excuses.closeDecision": "Zahodit rozepsanou poznámku?",
-  "excuses.discardNote": "Poznámka ještě není uložená.",
+  "excuses.closeDecision": "Zahodit rozepsané rozhodnutí?",
+  "excuses.discardNote": "Změny výběru hodin a poznámek se neuloží.",
   "excuses.rejectionReason": "Důvod zamítnutí",
   "excuses.optionalNote": "Poznámka (nepovinná)",
-  "excuses.addNote": "Přidat poznámku",
   "excuses.visibleNote": "Vyjádření uvidí žák i rodič.",
-  "excuses.startReject": "Zamítnout…",
-  "excuses.backToApproval": "Zpět k omluvení",
   "excuses.reject": "Zamítnout omluvenku",
   "excuses.approve": "Omluvit absenci",
   "excuses.approveSelected": "Omluvit vybrané hodiny",
@@ -161,11 +190,17 @@ const cs = {
     "Výběr hodin i poznámka zůstaly zachované. Před dalším odesláním zkontrolujte aktuální stav hodin.",
   "excuses.refresh": "Obnovit stav hodin",
   "navigation.title": "Třídnice",
+  "navigation.records": "Správa záznamů",
   "navigation.personal": "Docházka",
   "journal.context": "Den a hodina",
 } as const;
 const en = {
+  ...completenessEn,
+  ...policyEn,
+  ...noticeEn,
+  ...summaryEn,
   ...localizedEn,
+  ...journalEn,
   "filters.childPeriod": "Child and attendance period",
   "filters.period": "Attendance period",
   "filters.requestStatus": "Request status",
@@ -178,6 +213,20 @@ const en = {
   "audit.unexcusedBy": "Marked unexcused by",
   "attendance.unexcused": "Unexcused",
   "review.title": "Student absences",
+  "review.previousReason": "Previous decision reason: {{reason}}",
+  "review.viewRequest": "View excuse note",
+  "review.continueDecision": "Continue to decision",
+  "review.pendingRequests": "In a pending excuse note",
+  "review.pendingHint":
+    "These lessons belong to a pending request. Open the student and review their excuse note.",
+  "review.actionableHint":
+    "Unresolved lessons without a pending request. Open a student to excuse these lessons or mark them as unexcused.",
+  "review.scopeHint":
+    "The overview follows the selected period, group and search. Student details include all their absences in this scope.",
+  "review.resultCount": "Students: {{students}}, absence records: {{lessons}}",
+  "review.firstVisibleAbsence": "Oldest absence in this selection",
+  "review.selectionChanged":
+    "Some selected lessons have changed or are no longer available. Clear the selection and review them again. Your reason has been preserved.",
   "review.description":
     "Absences of your classes, including hours without an excuse request. Unresolved absences never become unexcused automatically.",
   "review.period": "Absence period",
@@ -198,7 +247,7 @@ const en = {
   "review.saved": "Attendance decision saved.",
   "review.discardTitle": "Discard the unfinished decision?",
   "review.studentDescription":
-    "All absences of this student in the selected period. Resolve pending excuse requests through their request.",
+    "All absences of this student in the selected period and class or group. Resolve pending excuse requests through their request.",
   "review.hours": "Absence records",
   "review.lesson": "Lesson",
   "review.reason": "Decision reason",
@@ -252,7 +301,15 @@ const en = {
   "overview.help":
     "Percentages include all lessons with recorded attendance in the period, including presence. Absence is missed minutes divided by total teaching time. It includes excused absences, late arrivals and early departures.",
 
-  "excuses.attendanceLabel": "Attendance",
+  "excuses.pendingRequests": "Requests awaiting a decision: {{count}}",
+  "excuses.searchResults": "Matching requests: {{count}}",
+  "excuses.pendingLessons": "Lessons awaiting a decision: {{count}}",
+  "excuses.hourView": "Visible lessons",
+  "excuses.pendingView": "To review",
+  "excuses.allHours": "All lessons",
+  "excuses.approveDecision": "Excuse",
+  "excuses.rejectDecision": "Reject",
+  "excuses.selectedFromPending": "Selected lessons: {{count}} of {{total}} awaiting a decision",
   "excuses.lateMinutes": "Late {{count}} min",
   "excuses.missedMinutes": "Absent {{count}} min",
   "excuses.attendanceExcused": "Absence is excused",
@@ -292,14 +349,11 @@ const en = {
   "excuses.discardDescription": "The absence reason has not been sent.",
   "excuses.discard": "Discard changes",
   "excuses.reviewTitle": "Excuse note",
-  "excuses.closeDecision": "Discard the draft comment?",
-  "excuses.discardNote": "The comment has not been saved.",
+  "excuses.closeDecision": "Discard the unfinished decision?",
+  "excuses.discardNote": "Your lesson selection and comments will be discarded.",
   "excuses.rejectionReason": "Reason for rejection",
   "excuses.optionalNote": "Comment (optional)",
-  "excuses.addNote": "Add a comment",
   "excuses.visibleNote": "The student and parent will see this response.",
-  "excuses.startReject": "Reject…",
-  "excuses.backToApproval": "Back to approval",
   "excuses.reject": "Reject excuse note",
   "excuses.approve": "Excuse absence",
   "excuses.approveSelected": "Excuse selected lessons",
@@ -324,6 +378,7 @@ const en = {
     "Your selection and note have been preserved. Check the current lesson status before submitting again.",
   "excuses.refresh": "Refresh lesson status",
   "navigation.title": "Class register",
+  "navigation.records": "Record management",
   "navigation.personal": "Attendance",
   "journal.context": "Day and lesson",
 } satisfies MessageShape<typeof cs>;

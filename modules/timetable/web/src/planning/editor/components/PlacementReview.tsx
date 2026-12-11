@@ -26,6 +26,7 @@ import { weekdays } from "../../../grid/names";
 import { usePlanningCommand } from "../../../workspace/usePlanningCommand";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { PlanningRules } from "../../analysis/components/PlanningRules";
+import { combineStudentFindings, isPreferenceFinding } from "../../analysis/findings";
 import { placementApi } from "../api";
 import { placementChanges } from "../placements";
 import { PlacementTerms } from "./PlacementTerms";
@@ -54,7 +55,7 @@ export function PlacementReview({
     mutationFn: () =>
       placementApi.preview({
         path: { version_id: String(model.version.id) },
-        body: { expected_revision: initial.revision, replacements: draft },
+        body: { expected_revision: initial.revision, replacements: draft, include_metrics: false },
       }),
   });
   useEffect(() => {
@@ -101,7 +102,14 @@ export function PlacementReview({
     new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 }).format(value);
   const changes = preview.data ? placementChanges(preview.data.before, preview.data.after) : [];
   const blocking = preview.data?.issues.filter((issue) => issue.severity === "error") ?? [];
-  const warnings = preview.data?.issues.filter((issue) => issue.severity !== "error") ?? [];
+  const warnings = combineStudentFindings(
+    preview.data?.issues.filter(
+      (issue) => issue.severity !== "error" && !isPreferenceFinding(issue),
+    ) ?? [],
+  );
+  const preferences = combineStudentFindings(
+    preview.data?.issues.filter(isPreferenceFinding) ?? [],
+  );
   const issueContext = {
     ...model,
     entries: [...model.entries, ...(preview.data?.before ?? []), ...(preview.data?.after ?? [])],
@@ -265,6 +273,15 @@ export function PlacementReview({
                   {t("review.warningCount", { count: warnings.length })}
                 </DisclosureSummary>
                 <PlanningIssues issues={warnings} context={issueContext} />
+              </details>
+            )}
+            {!!preferences.length && (
+              <details>
+                <DisclosureSummary>
+                  {t("review.preferenceCount", { count: preferences.length })}
+                </DisclosureSummary>
+                <p>{t("analysis.preferenceHint")}</p>
+                <PlanningIssues issues={preferences} context={issueContext} />
               </details>
             )}
             {!!preview.data.unsupported_rules.length && <p>{t("commands.limits")}</p>}

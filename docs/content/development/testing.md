@@ -126,3 +126,8 @@ pnpm audit
 React/React DOM a Vitest/coverage se aktualizují společně. Vybraná bezpečnostní
 minima jsou v `package.json:pnpm.overrides`. Python závislosti zamyká `uv.lock`.
 Audity npm a Python runtime závislostí jsou také součástí [release CI](releases.md).
+
+## Generátor rozvrhu
+
+Přípravu pevných vstupů, referenčního rozvrhu a měření výkonu popisuje
+[benchmark generátoru](benchmarking.md). Měření výkonu je oddělené od testovacích sad.

@@ -3,9 +3,9 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 import {
   Button,
   DetailList,
-  DetailSection,
   ErrorState,
   LoadingState,
+  PanelHeader,
   type Row,
   useRecordQuery,
   useTranslation,
@@ -24,16 +24,18 @@ export function GenerationRuleSummary({
   const query = useRecordQuery("timetable_preferences");
   const rows = (query.data ?? []).filter((row) => row.timetable_version_id === model.version.id);
   return (
-    <DetailSection
-      title={t("generator.rulesTitle")}
-      actions={
-        onEdit && (
-          <Button variant="secondary" onClick={onEdit}>
-            {t("generator.editRules")}
-          </Button>
-        )
-      }
-    >
+    <div className="ui-stack">
+      <PanelHeader
+        title={t("generator.rulesTitle")}
+        description={t("generator.rulesHint")}
+        actions={
+          onEdit && (
+            <Button variant="secondary" onClick={onEdit}>
+              {t("generator.editRules")}
+            </Button>
+          )
+        }
+      />
       <p>{t("priority.required.collisions")}</p>
       {query.isLoading ? (
         <LoadingState layout="inline">{t("priority.loading")}</LoadingState>
@@ -72,6 +74,6 @@ export function GenerationRuleSummary({
         />
       )}
       <p>{t("generator.searchHint")}</p>
-    </DetailSection>
+    </div>
   );
 }

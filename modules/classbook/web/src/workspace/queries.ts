@@ -22,12 +22,16 @@ export const classbookQueries = {
       queryFn: ({ signal }) => getExcuseInbox(signal),
       select: (requests) =>
         requests
-          .filter((request) => request.status === "open" && request.pending_count > 0)
+          .filter(
+            (request) =>
+              request.status === "open" &&
+              (request.pending_count > 0 || request.announced_from != null),
+          )
           .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)),
     }),
-  lessons: () =>
+  lessons: (period?: { from: string; to: string }) =>
     queryOptions({
-      queryKey: [...workspaceKey, "my-lessons"],
-      queryFn: ({ signal }) => getMyLessons(signal),
+      queryKey: [...workspaceKey, "my-lessons", ...(period ? [period.from, period.to] : [])],
+      queryFn: ({ signal }) => getMyLessons(signal, period),
     }),
 };

@@ -128,7 +128,13 @@ export function usePlanningPreferences(version: Row) {
   const editingDefault = profile.data?.rules.find((rule) => rule.code === editing?.code);
 
   const rows = (query.data ?? []).filter((row) => row.timetable_version_id === version.id);
-  const [search, setSearch] = useState("");
+  const [localSearch, setLocalSearch] = useState("");
+  const requestedCode = preferenceCodes.find((code) => code === requestedRule);
+  const search = requestedCode ? t(`priority.${requestedCode}`) : localSearch;
+  const setSearch = (value: string) => {
+    setLocalSearch(value);
+    if (requestedCode) setRequestedRule("");
+  };
   const term = search.trim().toLocaleLowerCase();
   const cards = preferenceCodes
     .flatMap((code) => {

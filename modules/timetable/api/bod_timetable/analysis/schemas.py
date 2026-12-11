@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -7,7 +7,10 @@ from pydantic import Field
 
 from ..checks import TimetableIssue
 
-CALCULATION_VERSION = "timetable-analysis-4"
+CALCULATION_VERSION = "timetable-analysis-8"
+UNSUPPORTED_RULES = ("unrecorded_transfer_routes", "unrecorded_teacher_qualifications")
+MetricUnit = Literal["periods", "minutes", "count", "ratio", "penalty"]
+MetricStatus = Literal["verified", "incomplete", "not_evaluated"]
 
 
 class MetricSource(DomainRead):
@@ -20,12 +23,12 @@ class MetricSource(DomainRead):
 
 class TimetableMetric(DomainRead):
     code: str
-    unit: Literal["periods", "minutes", "count", "ratio", "penalty"]
+    unit: MetricUnit
     value: float | None
     denominator: float | None = None
     weight: float | None = None
     penalty: float | None = None
-    status: Literal["verified", "incomplete", "not_evaluated"] = "verified"
+    status: MetricStatus = "verified"
     sources: list[MetricSource] = Field(default_factory=list)
     parameters: dict[str, Any] = Field(default_factory=dict)
 
@@ -56,6 +59,29 @@ class TimetableAnalysis(DomainRead):
     total_issues: int
     issue_offset: int = 0
     issue_limit: int = 100
+    issues: list[TimetableIssue]
+
+
+class PlanningLunchBreak(DomainRead):
+    day: date
+    preference_id: UUID
+    entity_type: Literal["class", "teacher"]
+    entity_id: UUID
+    group_id: UUID | None
+    participant_count: int
+    status: Literal["available", "missing", "unverified"]
+    starts_at: datetime | None
+    ends_at: datetime | None
+
+
+class PlanningLunchOverview(DomainRead):
+    timetable_version_id: UUID
+    revision: str
+    timezone: str
+    date_from: date
+    date_to: date
+    rule_count: int
+    breaks: list[PlanningLunchBreak]
     issues: list[TimetableIssue]
 
 

@@ -13,11 +13,11 @@ from uuid import UUID
 from bod_core.access.repository import AccessError
 from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
-from sqlalchemy import Engine, create_engine
-from sqlmodel import Session
+from sqlalchemy import Engine, create_engine, select, update
+from sqlmodel import Session, col
 
 if TYPE_CHECKING:
-    from .schemas import GenerationResult
+    from .schemas import GenerationPhase, GenerationResult
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +34,13 @@ def _solve_job(
     from ..models import TimetableRuns
     from ..planning import placement_state
     from ..planning_router import service
-    from .schemas import GenerationRequest, GenerationResult
+    from .progress import record_quality_progress
+    from .schemas import GenerationRequest, GenerationResult, GenerationSearchProgress
     from .service import result_replacements
     from .solver import solve
 
+    observed: GenerationResult | None = None
+    attempt = 1
     parent = os.getppid()
     last_progress = 0.0
     send_lock = Lock()
@@ -60,7 +63,20 @@ def _solve_job(
         return False
 
     def publish(result: GenerationResult, nodes: int) -> None:
+        nonlocal observed
+        record_quality_progress(result, observed, utcnow(), attempt=attempt)
+        observed = result
         send(("candidate", nodes, result.model_dump(mode="json")))
+
+    def phase_changed(phase: GenerationPhase, cycle: int) -> None:
+        send(
+            (
+                "phase",
+                GenerationSearchProgress(
+                    phase=phase, changed_at=utcnow(), cycle=cycle
+                ).model_dump(mode="json"),
+            )
+        )
 
     engine = create_engine(database_url, pool_pre_ping=True)
     try:
@@ -69,6 +85,7 @@ def _solve_job(
             if run is None:
                 send(("finished", "interrupted", None, 0, "worker_lease_expired", None))
                 return
+            attempt = max(1, run.attempt)
             current = service(session, readonly=True)
             version_id = run.timetable_version_id
             request = GenerationRequest.model_validate(run.request)
@@ -76,6 +93,7 @@ def _solve_job(
             initial = None
             if run.result:
                 saved = GenerationResult.model_validate(run.result)
+                observed = saved
                 if saved.complete:
                     initial, _ = placement_state(
                         current,
@@ -92,6 +110,8 @@ def _solve_job(
                 progress,
                 publish,
                 initial,
+                search_seed=run.attempt,
+                on_phase=phase_changed,
             )
             send(
                 (
@@ -155,6 +175,9 @@ def execute_process(
     sender.close()
     nodes = 0
     best: dict[str, Any] | None = None
+    candidate_changed = False
+    search_progress: dict[str, Any] | None = None
+    phase_changed = False
     outcome: tuple[Any, ...] | None = None
     last_save = 0.0
     cancelling_since: float | None = None
@@ -167,31 +190,53 @@ def execute_process(
                     break
                 if message[0] == "progress":
                     nodes = max(nodes, message[1])
+                elif message[0] == "phase":
+                    search_progress = message[1]
+                    phase_changed = True
                 elif message[0] == "candidate":
                     nodes = max(nodes, message[1])
                     best = message[2]
+                    candidate_changed = True
                     last_save = 0.0
                 elif message[0] == "finished":
                     outcome = message[1:]
                     break
             if monotonic() - last_save >= 0.5:
                 with Session(engine) as control:
-                    run = control.get(TimetableRuns, run_id, with_for_update=True)
+                    state = control.execute(
+                        select(
+                            col(TimetableRuns.worker_id),
+                            col(TimetableRuns.status),
+                            col(TimetableRuns.cancel_requested),
+                        )
+                        .where(col(TimetableRuns.id) == run_id)
+                        .with_for_update()
+                    ).first()
                     if (
-                        run is None
-                        or run.worker_id != worker_id
-                        or run.status != "running"
+                        state is None
+                        or state.worker_id != worker_id
+                        or state.status != "running"
                     ):
                         cancelled.set()
                     else:
-                        if run.cancel_requested or stop.is_set():
+                        if state.cancel_requested or stop.is_set():
                             cancelled.set()
-                        run.heartbeat_at = utcnow()
-                        run.evaluated_nodes = nodes
-                        if best is not None:
-                            run.result = best
-                        control.add(run)
+                        values: dict[str, Any] = {
+                            "heartbeat_at": utcnow(),
+                            "evaluated_nodes": nodes,
+                        }
+                        if candidate_changed and best is not None:
+                            values["result"] = best
+                        if phase_changed:
+                            values["search_progress"] = search_progress
+                        control.execute(
+                            update(TimetableRuns)
+                            .where(col(TimetableRuns.id) == run_id)
+                            .values(**values)
+                        )
                         control.commit()
+                        candidate_changed = False
+                        phase_changed = False
                 last_save = monotonic()
             if cancelled.is_set():
                 if cancelling_since is None:

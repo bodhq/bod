@@ -9,9 +9,11 @@ from ..comparison import frozen_snapshot
 from ..diagnostics import version_issues
 from ..management import VersionOverview, build_overview
 from ..planning import fail, placement_state, validation_service
-from ..repository import PlanningSnapshot, content_hash
+from ..repository import PlanningSnapshot
 from ..services import TimetableService
+from .progress import placement_result_revision
 from .schemas import (
+    GenerationAffectedPeople,
     GenerationPreview,
     GenerationPreviewGroup,
     GenerationQuality,
@@ -21,10 +23,19 @@ from .service import result_replacements
 
 
 def quality(issues: list[TimetableIssue]) -> GenerationQuality:
+    def affected(code: str) -> GenerationAffectedPeople:
+        findings = [issue for issue in issues if issue.code == code]
+        return GenerationAffectedPeople(
+            teachers=len({i.teacher_id for i in findings if i.teacher_id}),
+            students=len({student for i in findings for student in i.student_ids}),
+        )
+
     return GenerationQuality(
         soft_penalty=sum(i.penalty for i in issues),
         gap_penalty=sum(i.penalty for i in issues if i.code == "gaps"),
         late_end_penalty=sum(i.penalty for i in issues if i.code == "late_end"),
+        gaps=affected("gaps"),
+        late_ends=affected("late_end"),
     )
 
 
@@ -115,7 +126,7 @@ def preview(current: TimetableService, run: dict[str, Any]) -> GenerationPreview
     after_issues = version_issues(validation_service(current, proposed), version)
     return GenerationPreview(
         run_id=run["id"],
-        result_revision=content_hash(run["result"]),
+        result_revision=placement_result_revision(run["result"]),
         input_revision=run["revision"],
         current_revision=PlanningSnapshot(current.repo).revision(),
         groups=preview_groups(source, version),

@@ -682,6 +682,9 @@ class TimetableRuns(SQLModel, table=True):
     request: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
     inputs: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
     result: dict[str, Any] | None = Field(default=None, sa_column=Column(JSONB))
+    search_progress: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSONB)
+    )
     status: str = "queued"
     cancel_requested: bool = False
     evaluated_nodes: int = 0
@@ -911,8 +914,15 @@ class CalendarTeachingImpact(SQLModel, table=True):
     __table_args__ = (
         ForeignKeyConstraint(["created_by"], ["users.id"]),
         ForeignKeyConstraint(["reverted_by"], ["users.id"]),
-        CheckConstraint("status IN ('applied', 'reverted')", name="calendar_teaching_impact_status"),
-        Index("uq_calendar_teaching_impact_active", "event_id", unique=True, postgresql_where=text("status = 'applied'")),
+        CheckConstraint(
+            "status IN ('applied', 'reverted')", name="calendar_teaching_impact_status"
+        ),
+        Index(
+            "uq_calendar_teaching_impact_active",
+            "event_id",
+            unique=True,
+            postgresql_where=text("status = 'applied'"),
+        ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     event_id: UUID
@@ -921,9 +931,14 @@ class CalendarTeachingImpact(SQLModel, table=True):
     status: str = "applied"
     changes: list[dict[str, Any]] = Field(sa_column=Column(JSONB, nullable=False))
     created_by: UUID
-    created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True), nullable=False))
+    created_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
     reverted_by: UUID | None = None
-    reverted_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True), nullable=True))
+    reverted_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
 
 
 class TimetableReadGrant(SQLModel, table=True):

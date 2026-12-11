@@ -149,7 +149,8 @@ def audience_allowed(
         for role in roles:
             probe = AuthSession(
                 user_id=user.id,
-                token_hash="audience-check",
+                # pouze neulozeny kontext opravneni, nikoli prihlasovaci token
+                token_hash="audience-check",  # nosec B106
                 active_role_code=role,
                 expires_at=utcnow() + timedelta(minutes=1),
             )

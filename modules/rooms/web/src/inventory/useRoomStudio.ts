@@ -29,7 +29,9 @@ export function useRoomStudio() {
   const [capacity, setCapacity] = useState("0");
   const [selectedId, setSelectedId] = useQueryValue("record");
   const [requestedSection, setSection] = useQueryValue("section", "availability");
-  const section = requestedSection === "groups" ? "groups" : "availability";
+  const section = ["groups", "equipment"].includes(requestedSection)
+    ? requestedSection
+    : "availability";
   const [editor, setEditor] = useState<{ row?: Row } | null>(null);
   const [typeOpen, setTypeOpen] = useState<{ row?: Row } | null>(null);
   const selected = rooms.find((row) => row.id === selectedId);

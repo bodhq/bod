@@ -35,7 +35,7 @@ export function LessonPage({
   onDirtyChange: (key: string, dirty: boolean) => void;
   names: Record<string, Record<string, string>>;
 }) {
-  useModuleTranslation("classbook");
+  const { t } = useModuleTranslation("classbook");
   const {
     getResource,
     adminOpen,
@@ -67,6 +67,7 @@ export function LessonPage({
     ends,
     hour,
     subject,
+    teacher,
     group,
     room,
     status,
@@ -77,6 +78,7 @@ export function LessonPage({
     attendance,
   } = useLessonPage({ entry, lesson, onDirtyChange });
   const confirm = useConfirm();
+  const teacherName = names.users?.[teacher ?? ""];
   const canDiscard =
     own &&
     writable &&
@@ -118,6 +120,9 @@ export function LessonPage({
           <PanelHeader
             level="h3"
             title={names.subjects?.[subject] ?? moduleI18n.t("classbook:copy.scheduledTeaching")}
+            description={
+              !own && teacherName ? t("journal.taughtBy", { name: teacherName }) : undefined
+            }
           />
           <BadgeGroup className="mt-3">
             <Badge kind="time">
@@ -235,7 +240,10 @@ export function LessonPage({
           ) : (
             <div className="mt-4 space-y-3">
               <p className="whitespace-pre-wrap leading-7">
-                {current?.topic || moduleI18n.t("classbook:copy.noLessonTopicHasBeenRecordedYet")}
+                {current?.topic ||
+                  (!current && !own
+                    ? t("journal.awaitingTeacher")
+                    : t("copy.noLessonTopicHasBeenRecordedYet"))}
               </p>
               {current?.note && (
                 <p className="whitespace-pre-wrap text-sm text-(--color-muted-foreground)">

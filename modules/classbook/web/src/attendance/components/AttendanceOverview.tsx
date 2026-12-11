@@ -1,139 +1,77 @@
-import type { AttendanceGrouping, AttendanceOverviewGroup } from "../attendance-overview";
+import type { AbsenceSummary } from "@bod/api-client";
+import type { AttendanceGrouping } from "../attendance-overview";
 
-import {
-  type ContentValue,
-  DateText,
-  DisclosureSummary,
-  Skeleton,
-  useTranslation,
-  ValueGroup,
-} from "@bod/core";
-
+import { DataTable, DateText, EmptyState, useTranslation } from "@bod/core";
 export function AttendanceOverview({
-  value,
-  grouping = "subjects",
+  summary,
+  grouping,
 }: {
-  value: ContentValue<readonly AttendanceOverviewGroup[]>;
-  grouping?: AttendanceGrouping;
+  summary?: AbsenceSummary;
+  grouping: AttendanceGrouping;
 }) {
   const { t, i18n } = useTranslation("classbook");
   const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
-  const groups = value.status === "ready" ? value.data : [null, null, null];
   return (
-    <div className="attendance-overview">
-      <table className="ui-table attendance-overview-table">
-        <caption className="sr-only">
-          {t(grouping === "subjects" ? "overview.captionSubjects" : "overview.captionDays")}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">{t(grouping === "subjects" ? "overview.subject" : "overview.day")}</th>
-            <th scope="col">{t("overview.absence")}</th>
-            <th scope="col">{t("overview.absent")}</th>
-            <th scope="col">{t("overview.total")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map((group, index) => (
-            <tr key={group?.id ?? `loading:${index}`}>
-              <th scope="row" className="attendance-overview-subject">
-                <span className="attendance-overview-name">
-                  {group ? (
-                    grouping === "days" ? (
-                      group.date ? (
-                        new Date(`${group.date}T12:00:00Z`).toLocaleDateString(
-                          i18n.resolvedLanguage,
-                          { timeZone: "Europe/Prague", weekday: "long" },
-                        )
-                      ) : (
-                        t("overview.unknownDay")
-                      )
-                    ) : (
-                      group.label
-                    )
-                  ) : (
-                    <Skeleton />
-                  )}
-                </span>
-                {grouping === "days" && (!group || group.date) && (
-                  <ValueGroup>
-                    {group?.date ? (
-                      <DateText value={group.date} label={t("overview.lessonDay")} />
-                    ) : (
-                      <Skeleton variant="badge" />
-                    )}
-                  </ValueGroup>
-                )}
-                <details className="attendance-overview-details">
-                  <DisclosureSummary tabIndex={0}>{t("overview.details")}</DisclosureSummary>
-                  <dl className="attendance-overview-breakdown">
-                    <div>
-                      <dt>{t("overview.present")}</dt>
-                      <dd>{group ? group.summary.present : <Skeleton />}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("overview.late")}</dt>
-                      <dd>{group ? group.summary.late : <Skeleton />}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("overview.early")}</dt>
-                      <dd>{group ? group.summary.early : <Skeleton />}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("overview.excused")}</dt>
-                      <dd>{group ? group.summary.excused : <Skeleton />}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("attendance.unexcused")}</dt>
-                      <dd>{group ? group.summary.unexcused : <Skeleton />}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("overview.unresolved")}</dt>
-                      <dd>
-                        {group ? group.summary.unresolved + group.summary.pending : <Skeleton />}
-                      </dd>
-                    </div>
-                  </dl>
-                </details>
-                {group && group.summary.unknown > 0 && (
-                  <p className="attendance-hint">
-                    {t("overview.missingData", { count: group.summary.unknown })}
-                  </p>
-                )}
-              </th>
-              <td className="attendance-overview-value">
-                <span className="attendance-overview-mobile-label">{t("overview.absence")}</span>
-                <strong>
-                  {!group ? (
-                    <Skeleton />
-                  ) : group.summary.percent == null ? (
-                    "—"
-                  ) : (
-                    `${number.format(group.summary.percent)} %`
-                  )}
-                </strong>
-                <span className="attendance-hint">
-                  {!group ? (
-                    <Skeleton />
-                  ) : group.summary.unknown ? (
-                    t("overview.incomplete")
-                  ) : (
-                    t("overview.minutes", { value: number.format(group.summary.missedMinutes) })
-                  )}
-                </span>
-              </td>
-              <td className="attendance-overview-value">
-                <span className="attendance-overview-mobile-label">{t("overview.absent")}</span>
-                <strong>{group ? group.summary.absent : <Skeleton />}</strong>
-              </td>
-              <td className="attendance-overview-value">
-                <span className="attendance-overview-mobile-label">{t("overview.total")}</span>
-                <strong>{group ? group.summary.total : <Skeleton />}</strong>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="ui-stack">
+      <p>{t("summary.scope")}</p>
+      {summary && !summary.recorded_scope_complete && (
+        <p role="status">{t("summary.missing", { count: summary.missing_attendance_count })}</p>
+      )}
+      {summary && !summary.groups.length ? (
+        <EmptyState title={t("overview.empty")} />
+      ) : (
+        <DataTable
+          label={t("overview.title")}
+          pending={!summary}
+          rows={summary?.groups ?? []}
+          getKey={(row) => row.day ?? row.subject_id ?? "unknown"}
+          columns={[
+            {
+              key: "group",
+              label: t(grouping === "subjects" ? "overview.bySubjects" : "overview.byDays"),
+              render: (row) =>
+                row.day ? (
+                  <DateText value={row.day} />
+                ) : (
+                  <strong>{row.subject_name ?? t("copy.subjectNotSpecified")}</strong>
+                ),
+            },
+            { key: "lessons", label: t("summary.lessons"), render: (row) => row.lesson_count },
+            {
+              key: "percentage",
+              label: t("overview.absence"),
+              render: (row) =>
+                row.missing_attendance_count || !row.scheduled_minutes
+                  ? t("overview.incomplete")
+                  : t("summary.percent", {
+                      value: number.format(
+                        ((row.absent_minutes ?? 0) / row.scheduled_minutes) * 100,
+                      ),
+                    }),
+            },
+            {
+              key: "absence",
+              label: t("summary.absentTime"),
+              render: (row) => t("summary.minutes", { count: row.absent_minutes }),
+            },
+            {
+              key: "excused",
+              label: t("overview.excused"),
+              render: (row) => t("summary.minutes", { count: row.excused_minutes }),
+            },
+            {
+              key: "unexcused",
+              label: t("attendance.unexcused"),
+              render: (row) => t("summary.minutes", { count: row.unexcused_minutes }),
+            },
+            {
+              key: "unresolved",
+              label: t("overview.unresolved"),
+              render: (row) => t("summary.minutes", { count: row.unresolved_minutes }),
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { dailyEndOverrides } from "./daily-ends";
 import { scopedPreferences } from "./options";
 
 export function usePriorityEditor({
@@ -32,8 +33,14 @@ export function usePriorityEditor({
   const { t } = useTranslation("timetable");
   const client = useQueryClient();
   const [original] = useState(current);
-  const [initialParameters] = useState(() => ({
+  const [initialParameters] = useState<Row>(() => ({
     ...definition.parameters,
+    ...(original && code === "avoid_late_ends" && "penalty_mode" in definition.parameters
+      ? { penalty_mode: "days", day_weights: {}, latest_end_by_day: {} }
+      : {}),
+    ...(original && code === "minimize_gaps" && "student_weight" in definition.parameters
+      ? { student_weight: 1 }
+      : {}),
     ...((original?.parameters as Row) ?? {}),
   }));
   const initialWeight = String(original?.weight ?? definition.weight);
@@ -70,10 +77,20 @@ export function usePriorityEditor({
         : scopedPreferences.has(code)
           ? undefined
           : rows[0];
-      const fingerprint = (row: Row) =>
-        JSON.stringify([
+      const fingerprint = (row: Row) => {
+        const values = (row.parameters as Row) ?? {};
+        const overrides = Object.fromEntries(
+          Object.entries(dailyEndOverrides(values))
+            .sort(([a], [b]) => Number(a) - Number(b))
+            .map(([day, value]) => [day, value === null ? null : value.slice(0, 5)]),
+        );
+        const normalized: Row = {
+          ...values,
+          latest_end_by_day: Object.keys(overrides).length ? overrides : undefined,
+        };
+        return JSON.stringify([
           Number(row.weight),
-          Object.entries((row.parameters as Row) ?? {})
+          Object.entries(normalized)
             .filter(([, value]) => value != null && value !== "")
             .map(([key, value]) => [
               key,
@@ -84,6 +101,7 @@ export function usePriorityEditor({
             ])
             .sort(([a], [b]) => String(a).localeCompare(String(b))),
         ]);
+      };
       if (latest && fingerprint(latest) === fingerprint(body)) return;
       if (!original && rows.some((row) => fingerprint(row) === fingerprint(body))) return;
       if (!original && latest) {

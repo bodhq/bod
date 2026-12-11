@@ -7,14 +7,19 @@ import {
   Panel,
   PanelHeader,
   PanelToolbar,
+  rowLabel,
   shortId,
   useTranslation as useModuleTranslation,
 } from "@bod/core";
-import { ChildPicker } from "@bod/school";
+import { ChildPicker, schoolRole } from "@bod/school";
 
+import { ReadGrantsButton } from "../../access/ReadGrants";
 import { TimetableLesson } from "../../grid/TimetableLesson";
+import { AssignmentRequestsButton } from "../../preparation/assignment-requests/AssignmentRequests";
+import { PublishedExtraLessons } from "../../substitution/extra/PublishedExtraLessons";
 import { ScheduleBoard } from "../components/ScheduleBoard";
 import { ScheduleLessonDetail } from "../components/ScheduleLessonDetail";
+import { RetiredLessonsButton } from "../history/RetiredLessons";
 import { useScheduleWorkspace } from "../useScheduleWorkspace";
 
 export function ScheduleWorkspace() {
@@ -43,6 +48,11 @@ export function ScheduleWorkspace() {
     <>
       <DatePicker selection="week" required value={start} onChange={setStart} />
       {parent && <ChildPicker value={student} onChange={setStudent} query={children} />}
+      {(!parent || !!student) && (
+        <RetiredLessonsButton key={`${start}:${student}`} from={start} studentId={student} />
+      )}
+      <ReadGrantsButton />
+      <AssignmentRequestsButton />
     </>
   );
   const feedback =
@@ -80,10 +90,18 @@ export function ScheduleWorkspace() {
           toolbar={toolbar}
           pending={query.isLoading || query.isPlaceholderData || bellSchedule.isPlaceholderData}
           start={start}
+          studentId={student}
+          personalName={
+            parent
+              ? (children.data?.find((child) => child.student_id === student)?.name ?? "")
+              : user
+                ? rowLabel(user)
+                : ""
+          }
           day={day}
           onDayChange={setDay}
-          overview={can("timetable.edit")}
-          preferredTeacher={user?.active_role === "teacher" ? user.id : undefined}
+          overview={can("timetable.edit") || can("timetable.substitute")}
+          preferredTeacher={schoolRole(user) === "teacher" ? user?.id : undefined}
           lessons={query.data ?? []}
           bellSchedules={bellSchedule.data ?? []}
           renderLesson={(lesson, groupLabel) => {
@@ -93,7 +111,7 @@ export function ScheduleWorkspace() {
                 code={lesson.subject_code}
                 group={lesson.group_name}
                 groupLabel={groupLabel}
-                compact={can("timetable.edit")}
+                compact={can("timetable.edit") || can("timetable.substitute")}
                 room={
                   lesson.room_id
                     ? (lesson.room_code ??
@@ -122,6 +140,7 @@ export function ScheduleWorkspace() {
           }}
         />
       )}
+      {(!parent || !!student) && <PublishedExtraLessons from={start} studentId={student} />}
     </div>
   );
 }

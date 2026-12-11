@@ -664,6 +664,20 @@ def confirm(
                 if student.graduated:
                     continue
                 old = enrollments[student.student_id]
+                if old["valid_to"] is None:
+                    # starsi otevrene zarazeni uzavreme hranici jeho skolniho roku
+                    enrollment_service = SchoolDomainService(
+                        session,
+                        next(r for r in RESOURCES if r.name == "class_enrollments"),
+                    )
+                    closed = old | {"valid_to": source["ends_on"]}
+                    enrollment_service.validate(closed, old, fresh)
+                    previous = current.repo.entity(ClassEnrollments, {"id": old["id"]})
+                    previous.valid_to = source["ends_on"]
+                    current.repo.add(previous)
+                    current.repo.flush()
+                    enrollment_service.after_write(closed, old, fresh)
+                    enrollment_service.audit(fresh, previous, "updated", old)
                 create(
                     "class_enrollments",
                     ClassEnrollments,
@@ -716,13 +730,29 @@ def confirm(
                         and group["division_id"] not in division_map
                     ):
                         continue
+                    name = group["name"]
+                    source_class_id = group["source_class_id"] or source_divisions.get(
+                        group["division_id"], {}
+                    ).get("class_id")
+                    if source_class_id in class_map:
+                        source_name = current.repo.one("classes", id=source_class_id)[
+                            "name"
+                        ]
+                        target_name = current.repo.one(
+                            "classes", id=class_map[source_class_id]
+                        )["name"]
+                        # odvozene nazvy sleduji tridu, vlastni nazvy skupin zachovame
+                        if group["membership_mode"] == "class_enrollment":
+                            name = target_name
+                        elif name.startswith(source_name + " / "):
+                            name = target_name + name[len(source_name) :]
                     new_group = create(
                         "teaching_groups",
                         TeachingGroups,
                         {
                             "id": uuid5(plan_id, "group:" + str(group["id"])),
                             "school_year_id": target["id"],
-                            "name": group["name"],
+                            "name": name,
                             "membership_mode": group["membership_mode"],
                             "source_class_id": class_map.get(group["source_class_id"]),
                             "division_id": division_map.get(group["division_id"]),

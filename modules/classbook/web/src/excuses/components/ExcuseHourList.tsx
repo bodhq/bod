@@ -1,7 +1,6 @@
 import type { ExcuseDetail } from "@bod/api-client/types.gen";
 
 import {
-  BadgeGroup,
   Checkbox,
   DateText,
   DetailList,
@@ -61,7 +60,7 @@ export function ExcuseHourList({
                 <h4 className="font-semibold">{detail.subject_name}</h4>
                 <ExcuseDecisionStatus decision={detail.item.decision} status={status} />
               </div>
-              <BadgeGroup>
+              <ValueGroup>
                 <DateText
                   value={detail.starts_at}
                   label={moduleI18n.t("classbook:copy.teachingDate")}
@@ -71,33 +70,27 @@ export function ExcuseHourList({
                   {"–"}
                   {time(detail.ends_at)}
                 </ValueText>
-              </BadgeGroup>
+              </ValueGroup>
+              <ValueGroup>
+                <ValueText>{valueLabels[detail.attendance.status]}</ValueText>
+                {detail.attendance.late_minutes != null && (
+                  <ValueText>
+                    {t("excuses.lateMinutes", { count: detail.attendance.late_minutes })}
+                  </ValueText>
+                )}
+                {detail.attendance.missed_minutes != null && (
+                  <ValueText>
+                    {t("excuses.missedMinutes", {
+                      count: detail.attendance.missed_minutes,
+                    })}
+                  </ValueText>
+                )}
+                {detail.attendance.is_excused && detail.item.decision !== "approved" && (
+                  <ValueText tone="success">{t("excuses.attendanceExcused")}</ValueText>
+                )}
+              </ValueGroup>
               <DetailList
                 items={[
-                  {
-                    key: "attendance",
-                    label: t("excuses.attendanceLabel"),
-                    value: (
-                      <ValueGroup>
-                        <ValueText>{valueLabels[detail.attendance.status]}</ValueText>
-                        {detail.attendance.late_minutes != null && (
-                          <ValueText>
-                            {t("excuses.lateMinutes", { count: detail.attendance.late_minutes })}
-                          </ValueText>
-                        )}
-                        {detail.attendance.missed_minutes != null && (
-                          <ValueText>
-                            {t("excuses.missedMinutes", {
-                              count: detail.attendance.missed_minutes,
-                            })}
-                          </ValueText>
-                        )}
-                        {detail.attendance.is_excused && detail.item.decision !== "approved" && (
-                          <ValueText tone="success">{t("excuses.attendanceExcused")}</ValueText>
-                        )}
-                      </ValueGroup>
-                    ),
-                  },
                   ...(detail.item.decided_at
                     ? [
                         {

@@ -11,11 +11,11 @@ from .schemas import PreferenceCode
 if TYPE_CHECKING:
     from .services import TimetableService
 
-PROFILE_ID = "school-defaults-1"
+PROFILE_ID = "school-defaults-2"
 WEIGHTS: dict[PreferenceCode, int] = {
     "lunch_break": 1,
     "minimize_gaps": 5,
-    "avoid_late_ends": 1,
+    "avoid_late_ends": 5,
     "spread_subjects": 50,
     "teacher_time": 5,
     "prefer_near_office": 1,
@@ -55,6 +55,14 @@ def preference_profile() -> PreferenceProfile:
             for name, field in PARAMETERS[code].model_fields.items()
             if not field.is_required()
         }
+        if code == "minimize_gaps":
+            parameters.update(student_weight=200)
+        if code == "avoid_late_ends":
+            parameters.update(
+                penalty_mode="quarter_hours",
+                day_weights={"5": 3},
+                latest_end_by_day={"5": "14:00:00"},
+            )
         rules.append(
             PreferenceDefault(
                 code=code,

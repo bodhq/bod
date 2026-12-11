@@ -1,9 +1,6 @@
-import type { ClassbookEntriesRead } from "@bod/api-client/types.gen";
-
 import {
   addDays,
   isSchoolDate,
-  listAllRows,
   i18n as moduleI18n,
   monday,
   timeLabel as time,
@@ -16,7 +13,6 @@ import {
   useRecordCatalog,
   useReferenceNames,
   useWorkspaceRefresh,
-  workspaceKey,
 } from "@bod/core";
 import { scheduleNames, timetableQueries } from "@bod/timetable";
 import { useQuery } from "@tanstack/react-query";
@@ -29,6 +25,7 @@ import {
   journalIdentity,
   matchesJournalSelection,
 } from "./journal";
+import { journalScopes } from "./scopes";
 
 export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   useModuleTranslation("classbook");
@@ -66,35 +63,64 @@ export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boo
   const [requestedDay, selectDay] = useQueryValue("den");
   const day = isSchoolDate(requestedDay) ? requestedDay : today();
   const setDay = (value: string) => selectDay(value, { hodina: "" });
-  const [group, setGroup] = useState("");
+  const [requestedGroup, selectGroup] = useQueryValue("journalGroup");
+  const [requestedScope, selectScope] = useQueryValue("journalScope");
+  const setGroup = (value: string) => selectGroup(value, { hodina: "" });
+  const setScope = (value: string) => selectScope(value, { journalGroup: "", hodina: "" });
   const [extra, setExtra] = useState(false);
-  const managed = useQuery({
-    queryKey: [...workspaceKey, "journal-entries"],
-    queryFn: ({ signal }) =>
-      listAllRows(getResource("classbook_entries"), signal) as Promise<ClassbookEntriesRead[]>,
-    enabled: can("classbook.manage"),
-  });
-  const own = useQuery({
-    ...classbookQueries.lessons(),
-    enabled: !can("classbook.manage") && (can("classbook.read") || can("attendance.mark")),
-  });
   const week = monday(day);
+  const entriesQuery = useQuery({
+    ...classbookQueries.lessons({ from: week, to: addDays(week, 7) }),
+    enabled: can("classbook.manage") || can("classbook.read") || can("attendance.mark"),
+  });
   const schedule = useQuery({
     ...timetableQueries.week(week, addDays(week, 7)),
     enabled: can("timetable.read"),
   });
-  const entriesQuery = can("classbook.manage") ? managed : own;
   const entries = entriesQuery.data ?? [];
   const planned = schedule.data ?? [];
   const names = scheduleNames(planned, references);
-  const groups = [
-    ...new Set([
-      ...entries.map((entry) => entry.group_id),
-      ...planned.map((lesson) => lesson.group_id),
-    ]),
-  ];
-  const { pages, completed } = buildJournalDay(entries, planned, day, group);
+  const hasOwnLessons =
+    entries.some((row) => row.actual_teacher_id === user?.id) ||
+    planned.some((row) => row.teacher_id === user?.id);
+  const schoolScope =
+    can("classbook.manage") &&
+    (requestedScope === "school" || (requestedScope !== "own" && !hasOwnLessons));
+  const scopedEntries = schoolScope
+    ? entries
+    : entries.filter((row) => row.actual_teacher_id === user?.id);
+  const scopedPlanned = schoolScope
+    ? planned
+    : planned.filter((row) => row.teacher_id === user?.id);
+  const groups = journalScopes(scopedEntries, scopedPlanned, names.teaching_groups ?? {});
+  const fullDay = buildJournalDay(scopedEntries, scopedPlanned, day);
+  const explicit = fullDay.pages.find((page) => matchesJournalSelection(page, selected));
+  const selectedGroup = explicit?.entry?.group_id ?? explicit?.lesson?.group_id;
+  const scopeGroup =
+    groups.find((row) => row.id === requestedGroup) ??
+    (!requestedGroup && selectedGroup
+      ? groups.find((row) => row.groupIds.has(selectedGroup))
+      : undefined) ??
+    groups.find((row) =>
+      fullDay.pages.some((page) =>
+        row.groupIds.has(page.entry?.group_id ?? page.lesson?.group_id ?? ""),
+      ),
+    ) ??
+    groups[0];
+  const group = schoolScope
+    ? (scopeGroup?.id ?? "")
+    : groups.some((row) => row.id === requestedGroup)
+      ? requestedGroup
+      : "";
+  const groupIds = groups.find((row) => row.id === group)?.groupIds;
+  const { pages, completed } = buildJournalDay(
+    groupIds ? scopedEntries.filter((row) => groupIds.has(row.group_id)) : scopedEntries,
+    groupIds ? scopedPlanned.filter((row) => groupIds.has(row.group_id)) : scopedPlanned,
+    day,
+  );
   const chosen = chooseJournalPage(pages, selected);
+  const loading = entriesQuery.isLoading || schedule.isLoading;
+  const failed = entriesQuery.isError || schedule.isError;
   useEffect(() => {
     if (
       chosen &&
@@ -107,6 +133,11 @@ export function useLessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boo
   }, [selected, chosen, entriesQuery.isSuccess, schedule.isSuccess, can, setSelected]);
   return {
     setSelected,
+    schoolScope,
+    setScope,
+    hasOwnLessons,
+    loading,
+    failed,
     reportDirty,
     navigate,
     user,

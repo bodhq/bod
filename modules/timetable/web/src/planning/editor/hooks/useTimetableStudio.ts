@@ -22,6 +22,7 @@ import { useState } from "react";
 import { weekdays } from "../../../grid/names";
 import { usePlanningData } from "../../../workspace/usePlanningData";
 import { getVersionDiagnostics } from "../../analysis/api";
+import { additionalFindings } from "../../analysis/findings";
 import { getPlanningPriorities } from "../../preferences/api";
 import { versionQueries } from "../../versions/queries";
 import { useVersionOverview } from "../../versions/useVersionOverview";
@@ -126,8 +127,14 @@ export function useTimetableStudio({
   const name = (id: unknown, collection: string, fallback: string) => {
     const label = data.names[collection]?.[String(id)];
     if (label) return label;
-    const row = planning.rows(collection).find((item) => (item.id ?? item.code) === id);
-    return row ? rowLabel(row) : `${fallback} ${shortId(id)}`;
+    const row = (collection === "teaching_cycle_weeks" ? weeks : planning.rows(collection)).find(
+      (item) => (item.id ?? item.code) === id,
+    );
+    return row
+      ? collection === "rooms" && row.code
+        ? String(row.code)
+        : rowLabel(row)
+      : `${fallback} ${shortId(id)}`;
   };
   const subject = (row: Row) =>
     name(row.subject_id, "subjects", moduleI18n.t("timetable:copy.subject"));
@@ -264,25 +271,9 @@ export function useTimetableStudio({
       existing: moving ?? undefined,
     });
   };
-  const additionalDiagnostics = (diagnostics.data?.issues ?? []).filter(
-    (issue) =>
-      !(writable ? (publication?.issues ?? []) : []).some(
-        (finding) =>
-          finding.reason === issue.code &&
-          finding.message === issue.message &&
-          (finding.context.cycle_week_id ?? null) === (issue.cycle_week_id ?? null) &&
-          (finding.context.first_date ?? null) === (issue.first_date ?? null) &&
-          JSON.stringify([...(finding.context.student_ids ?? [])].sort()) ===
-            JSON.stringify([...(issue.student_ids ?? [])].sort()) &&
-          (finding.context.teacher_id ?? null) === (issue.teacher_id ?? null) &&
-          (finding.context.room_id ?? null) === (issue.room_id ?? null) &&
-          JSON.stringify([...(finding.context.teaching_assignment_ids ?? [])].sort()) ===
-            JSON.stringify([...(issue.teaching_assignment_ids ?? [])].sort()) &&
-          (finding.context.block_id ?? null) === (issue.block_id ?? null) &&
-          (finding.context.division_id ?? null) === (issue.division_id ?? null) &&
-          JSON.stringify([...(finding.context.entry_ids ?? [])].sort()) ===
-            JSON.stringify([...(issue.entry_ids ?? [])].sort()),
-      ),
+  const additionalDiagnostics = additionalFindings(
+    diagnostics.data?.issues ?? [],
+    version.status === "published" ? [] : (publication?.issues ?? []),
   );
   const publicationReady =
     writable &&

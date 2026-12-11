@@ -7,6 +7,7 @@ import {
   ButtonLink,
   EmptyState,
   ErrorState,
+  LoadingState,
   NavigationButton,
   Panel,
   PanelToolbar,
@@ -44,7 +45,7 @@ import { CommonTeachingBlocks } from "../../preparation/blocks/views/CommonTeach
 import { AcademicCalendar } from "../../preparation/calendar/views/AcademicCalendar";
 import { CycleDesigner } from "../../preparation/cycles/views/CycleDesigner";
 import { TeachingLoads } from "../../preparation/teaching-loads/views/TeachingLoads";
-import { PlannerPreparation, StartTimetable } from "../../preparation/views/PlannerPreparation";
+import { StartTimetable } from "../../preparation/views/StartTimetable";
 import { phases, plannerPhase, steps } from "../planner-navigation";
 import { usePlannerWorkspace } from "../usePlannerWorkspace";
 
@@ -190,46 +191,48 @@ export function PlannerWorkspace({
           <PanelToolbar compact>
             <div className="ui-stack gap-3 w-full">
               <div className="planner-context-row">
-                <div className="flex flex-wrap items-end gap-3">
+                <div className="planner-context-selectors">
                   {contextSelectors}
                   {availablePlans.length > 0 && (
-                    <Popover
-                      label={t("workspace.planActions")}
-                      trigger={(props) => (
-                        <NavigationButton
-                          {...props}
-                          size="default"
-                          aria-label={t("workspace.planActions")}
-                          title={t("workspace.planActions")}
-                        >
-                          <Settings2 size={18} aria-hidden="true" />
-                        </NavigationButton>
-                      )}
-                    >
-                      {(close) => (
-                        <div className="ui-row-action-menu">
-                          <Button
-                            variant="secondary"
-                            disabled={!hasSchoolYear}
-                            onClick={() => {
-                              close();
-                              setCreatingPlan(true);
-                            }}
+                    <div className="planner-plan-actions">
+                      <Popover
+                        label={t("workspace.planActions")}
+                        trigger={(props) => (
+                          <NavigationButton
+                            {...props}
+                            size="default"
+                            aria-label={t("workspace.planActions")}
+                            title={t("workspace.planActions")}
                           >
-                            {t("planner.createPlan")}
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            onClick={() => {
-                              close();
-                              go("plans");
-                            }}
-                          >
-                            {t("planner.managePlans")}
-                          </Button>
-                        </div>
-                      )}
-                    </Popover>
+                            <Settings2 size={18} aria-hidden="true" />
+                          </NavigationButton>
+                        )}
+                      >
+                        {(close) => (
+                          <div className="ui-row-action-menu">
+                            <Button
+                              variant="secondary"
+                              disabled={!hasSchoolYear}
+                              onClick={() => {
+                                close();
+                                setCreatingPlan(true);
+                              }}
+                            >
+                              {t("planner.createPlan")}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              onClick={() => {
+                                close();
+                                go("plans");
+                              }}
+                            >
+                              {t("planner.managePlans")}
+                            </Button>
+                          </div>
+                        )}
+                      </Popover>
+                    </div>
                   )}
                 </div>
                 <StepProgress
@@ -275,8 +278,7 @@ export function PlannerWorkspace({
                             title: t(item.categoryKey),
                             icon: item.icon,
                             href: stepHref(item.id),
-                            isActive: () =>
-                              item.id === step || (step === "plans" && item.id === "prepare"),
+                            isActive: () => item.id === step,
                           }))
                   }
                 />
@@ -290,15 +292,10 @@ export function PlannerWorkspace({
           </PanelToolbar>
         </Panel>
       )}
-      {step === "prepare" ? (
-        <PlannerPreparation
-          planId={activePlanId}
-          plansLoading={plans.isPending}
-          onOpen={go}
-          onCreatePlan={() => setCreatingPlan(true)}
-        />
-      ) : step === "groups" ? (
+      {step === "groups" ? (
         <PlanningGroups />
+      ) : needsPlan && plans.isPending ? (
+        <LoadingState>{t("planner.loading")}</LoadingState>
       ) : needsPlan && !plan ? (
         <EmptyState
           title={t("planner.needPlan")}
@@ -336,7 +333,7 @@ export function PlannerWorkspace({
               <StartTimetable
                 planId={activePlanId}
                 onCreate={() => setCreatingVersion(true)}
-                onPrepare={() => go("prepare")}
+                onPrepare={go}
               />
             ))}
           {step === "blocks" && plan && (

@@ -719,7 +719,17 @@ def timetable_read_grants(connection: Connection) -> None:
 
 
 def calendar_teaching_impacts(connection: Connection) -> None:
-    SQLModel.metadata.tables["timetable_calendar_impacts"].create(connection, checkfirst=True)
+    SQLModel.metadata.tables["timetable_calendar_impacts"].create(
+        connection, checkfirst=True
+    )
+
+
+def generation_search_progress(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE timetable_runs ADD COLUMN IF NOT EXISTS search_progress jsonb"
+        )
+    )
 
 
 UPGRADES = (
@@ -737,4 +747,5 @@ UPGRADES = (
     bound_historical_version_ends,
     timetable_read_grants,
     calendar_teaching_impacts,
+    generation_search_progress,
 )

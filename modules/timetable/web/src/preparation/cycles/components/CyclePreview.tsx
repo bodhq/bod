@@ -21,12 +21,7 @@ export function CyclePreview({ model }: { model: Model }) {
     <Panel className="ui-stack xl:sticky xl:top-4">
       <PanelHeader
         level="h3"
-        title={
-          <>
-            <span className="visual-step-number">{3}</span>
-            {moduleI18n.t("timetable:copy.repetitionPreview")}
-          </>
-        }
+        title={moduleI18n.t("timetable:copy.repetitionPreview")}
         description={moduleI18n.t("timetable:copy.theFirstMondayOfEachWeekSet", {
           value0: dirty
             ? moduleI18n.t("timetable:copy.unsavedSettingsPreview")

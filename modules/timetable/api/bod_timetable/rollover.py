@@ -210,7 +210,8 @@ def apply(
                 copy("teaching_blocks", block)
                 for member in members:
                     copy("teaching_block_members", member)
-        current.regenerate_calendar(new_plan.id)
+        if repo.rows("teaching_cycle_steps", teaching_plan_id=new_plan.id):
+            current.regenerate_calendar(new_plan.id)
         for version in repo.rows("timetable_versions", teaching_plan_id=plan["id"]):
             if version["id"] not in (source_version_ids or []):
                 continue

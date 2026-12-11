@@ -18,6 +18,7 @@ MAX_CYCLE_WEEKS = 8
 MAX_ASSIGNMENTS = MAX_PLACEMENT_SCOPES // MAX_CYCLE_WEEKS
 MAX_TIME_SECONDS = 604800
 MAX_NODES = 1000000
+MAX_QUALITY_POINTS = 256
 
 
 class GenerationCapabilities(DomainRead):
@@ -50,7 +51,49 @@ class GenerationAccept(PlanningCommand):
     result_revision: str | None = None
 
 
+GenerationPhase = Literal[
+    "preparing",
+    "modeling",
+    "feasibility",
+    "seeding",
+    "local_search",
+    "global_search",
+    "validating",
+]
+
+
+class GenerationSearchProgress(DomainRead):
+    phase: GenerationPhase
+    changed_at: datetime
+    cycle: int = Field(default=0, ge=0)
+
+
+class GenerationQualityPoint(DomainRead):
+    attempt: int = Field(default=1, ge=1)
+    recorded_at: datetime
+    complete: bool
+    placed_periods: int | None = None
+    required_periods: int | None = None
+    missing_rooms: int = Field(ge=0)
+    soft_penalty: float
+
+
+class GenerationSearchStatistics(DomainRead):
+    objective: float = Field(allow_inf_nan=False)
+    best_bound: float = Field(allow_inf_nan=False)
+    relative_gap: float = Field(ge=0, allow_inf_nan=False)
+    optimality_proven: bool = False
+
+
 class GenerationResult(DomainRead):
+    calculation_version: str | None = None
+    search_statistics: GenerationSearchStatistics | None = None
+    quality_history: list[GenerationQualityPoint] = Field(
+        default_factory=list, max_length=MAX_QUALITY_POINTS
+    )
+    progress_tracking_started_at: datetime | None = None
+    last_improvement_at: datetime | None = None
+    improvement_count: int = Field(default=0, ge=0)
     can_accept: bool = False
     blocking_reasons: list[str] = Field(default_factory=list)
     confirmation_required: bool = False
@@ -70,6 +113,7 @@ class GenerationResult(DomainRead):
 
 
 class GenerationRunRead(DomainRead):
+    search_progress: GenerationSearchProgress | None = None
     id: UUID
     timetable_version_id: UUID
     created_by: UUID
@@ -110,10 +154,17 @@ class GenerationResultPage(DomainRead):
     limit: int
 
 
+class GenerationAffectedPeople(DomainRead):
+    teachers: int = Field(ge=0)
+    students: int = Field(ge=0)
+
+
 class GenerationQuality(DomainRead):
     soft_penalty: float
     gap_penalty: float
     late_end_penalty: float
+    gaps: GenerationAffectedPeople | None = None
+    late_ends: GenerationAffectedPeople | None = None
 
 
 class GenerationPreviewGroup(DomainRead):

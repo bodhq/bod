@@ -19,6 +19,7 @@ import {
 } from "@bod/core";
 import { TeacherQualifications } from "@bod/school";
 
+import { AssignmentRequestsButton } from "../../assignment-requests/AssignmentRequests";
 import { TeachingLoadValue } from "../TeachingLoadValue";
 import { useTeachingLoads } from "../useTeachingLoads";
 
@@ -43,6 +44,9 @@ export function TeachingLoads({
     setSearch,
     teacher,
     setTeacher,
+    group,
+    setGroup,
+    groupOptions,
     incompleteOnly,
     setIncompleteOnly,
     editor,
@@ -75,6 +79,7 @@ export function TeachingLoads({
           description={t(readOnly ? "loads.lockedHint" : "loads.description")}
           actions={
             <div className="page-actions">
+              <AssignmentRequestsButton />
               <TeacherQualifications
                 teachers={qualificationTeachers}
                 subjects={qualificationSubjects}
@@ -126,6 +131,19 @@ export function TeachingLoads({
               />
               <Select
                 searchable
+                label={t("loads.groupScope")}
+                value={group}
+                onValueChange={setGroup}
+              >
+                <option value="">{t("loads.allGroups")}</option>
+                {groupOptions.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                searchable
                 label={t("loads.teacher")}
                 value={teacher}
                 onValueChange={setTeacher}
@@ -149,7 +167,9 @@ export function TeachingLoads({
           <p className="text-sm text-(--color-warning)">{t("loads.noWeeks")}</p>
         ) : (
           !readOnly && (
-            <p className="text-sm text-(--color-muted-foreground)">{t("loads.hoursHint")}</p>
+            <p className="text-sm text-(--color-muted-foreground)">
+              {t("loads.hoursHint")} {t("commands.loadHint")}
+            </p>
           )
         )}
       </Panel>

@@ -18,6 +18,7 @@ import { AttendanceRecords } from "../../attendance/components/AttendanceRecords
 import { OwnAttendance } from "../../attendance/components/OwnAttendance";
 import { OwnAttendanceOverview } from "../../attendance/components/OwnAttendanceOverview";
 import { AttendanceReviewView } from "../../attendance/views/AttendanceReviewView";
+import { CompletenessView } from "../../completeness/CompletenessView";
 import { ExcuseInbox } from "../../excuses/components/ExcuseInbox";
 import { ExcuseRecords } from "../../excuses/components/ExcuseRecords";
 import { OwnExcuses } from "../../excuses/components/OwnExcuses";
@@ -106,6 +107,7 @@ export function ClassbookView() {
         </EmptyState>
       ) : (
         <div className="ui-stack classbook-workspace">
+          {current === "check" && <CompletenessView />}
           {current === "students" && <AttendanceReviewView />}
           {current === "lessons" && <LessonJournal onDirtyChange={setDirty} />}
           {current === "overview" && <OwnAttendanceOverview />}

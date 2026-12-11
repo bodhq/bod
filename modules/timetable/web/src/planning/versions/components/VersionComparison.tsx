@@ -113,7 +113,7 @@ export function VersionComparison({
           ) : (
             <>
               <Select searchable label={side.label} value={side.selected} onValueChange={side.set}>
-                <option value="">{t("compare.choose")}</option>
+                <option value="">{t("snapshots.choose")}</option>
                 {side.query.data.map((row) => (
                   <option key={row.id} value={row.id}>
                     {new Date(row.created_at).toLocaleString(i18n.resolvedLanguage)}{" "}

@@ -1,3 +1,4 @@
+import type { TimetableAnalysis } from "@bod/api-client/types.gen";
 import type { ReadinessFilters } from "./api";
 
 import { addDays, isSchoolDate, monday, rowLabel, today, workspaceKey } from "@bod/core";
@@ -18,7 +19,16 @@ export function useTimetableAnalysis(versionId: string) {
     schoolYearId: overview.overview?.plan.school_year_id,
   });
   const [view, setView] = useState("metrics");
+  const [metricView, setMetricView] = useState("summary");
+  const [audience, setAudience] = useState<"teacher" | "student">("teacher");
+  const dailyMetric = metricView === "gaps" || metricView === "day_span";
   const [entity, setEntity] = useState<AnalysisEntity>("school");
+  const metricEntity =
+    entity === "teacher"
+      ? "teacher"
+      : entity === "class" || entity === "group"
+        ? "student"
+        : audience;
   const [entityId, setEntityId] = useState("");
   const [issueOffset, setIssueOffset] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -49,18 +59,24 @@ export function useTimetableAnalysis(versionId: string) {
     period.from < exclusiveEnd &&
     (!lower || period.from >= lower) &&
     (!upper || exclusiveEnd <= upper);
-  const analysis = useQuery({
-    queryKey: [
-      ...workspaceKey,
-      "timetable-analysis",
-      versionId,
-      period.from,
-      exclusiveEnd,
-      entity,
-      entityId,
-      offset,
-      issueOffset,
-    ],
+  const analysisScope = [
+    ...workspaceKey,
+    "timetable-analysis",
+    versionId,
+    period.from,
+    exclusiveEnd,
+    entity,
+    entityId,
+    offset,
+    metricView,
+    metricEntity,
+  ];
+  const analysis = useQuery<TimetableAnalysis>({
+    queryKey: [...analysisScope, issueOffset],
+    placeholderData: (previous, previousQuery) =>
+      JSON.stringify(previousQuery?.queryKey.slice(0, -1)) === JSON.stringify(analysisScope)
+        ? previous
+        : undefined,
     queryFn: ({ signal }) =>
       getTimetableAnalysis(
         versionId,
@@ -71,6 +87,15 @@ export function useTimetableAnalysis(versionId: string) {
           ...(entity !== "school" ? { entity_id: entityId } : {}),
           offset,
           issue_offset: issueOffset,
+          metric_group: metricView === "summary" ? "summary" : "all",
+          ...(!["summary", "all"].includes(metricView) ? { metric_code: metricView } : {}),
+          ...(dailyMetric
+            ? {
+                metric_entity_type: metricEntity,
+                metric_sort: "value_desc" as const,
+                ...(metricView === "gaps" ? { minimum_value: 1 } : {}),
+              }
+            : {}),
         },
         signal,
       ),
@@ -126,6 +151,17 @@ export function useTimetableAnalysis(versionId: string) {
     names,
     view,
     setView,
+    metricView,
+    dailyMetric,
+    metricEntity,
+    setMetricView: (value: string) => {
+      setMetricView(value);
+      setOffset(0);
+    },
+    setAudience: (value: "teacher" | "student") => {
+      setAudience(value);
+      setOffset(0);
+    },
     entity,
     entityId,
     options,
@@ -153,6 +189,7 @@ export function useTimetableAnalysis(versionId: string) {
     },
     setScope: (value: AnalysisEntity) => {
       setEntity(value);
+      if (value === "room" && dailyMetric) setMetricView("summary");
       setEntityId("");
       setOffset(0);
       setIssueOffset(0);

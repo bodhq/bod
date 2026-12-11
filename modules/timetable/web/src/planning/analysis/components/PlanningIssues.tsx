@@ -24,12 +24,14 @@ export function PlanningIssues({
   context,
   grouped = true,
   explain = true,
+  resolved = false,
 }: {
   issues: TimetableIssue[];
   onLocate?: (id: string, week: string) => void;
   onRule?: (id: string) => void;
   grouped?: boolean;
   explain?: boolean;
+  resolved?: boolean;
   context?: Omit<
     Pick<ReturnType<typeof useTimetableStudio>, "assignments" | "subject" | "group" | "name">,
     "assignments"
@@ -47,14 +49,24 @@ export function PlanningIssues({
   const status = (issue: TimetableIssue) => (
     <Badge
       kind="status"
-      tone={issue.severity === "error" ? "danger" : isPreferenceFinding(issue) ? "info" : "warning"}
+      tone={
+        resolved
+          ? "success"
+          : issue.severity === "error"
+            ? "danger"
+            : isPreferenceFinding(issue)
+              ? "info"
+              : "warning"
+      }
     >
       {t(
-        issue.severity === "error"
-          ? "review.error"
-          : isPreferenceFinding(issue)
-            ? "analysis.preferenceFinding"
-            : "review.warning",
+        resolved
+          ? "analysis.resolvedFinding"
+          : issue.severity === "error"
+            ? "review.error"
+            : isPreferenceFinding(issue)
+              ? "analysis.preferenceFinding"
+              : "review.warning",
       )}
     </Badge>
   );
@@ -123,6 +135,7 @@ export function PlanningIssues({
                       issues={page}
                       grouped={false}
                       explain={false}
+                      resolved={resolved}
                       context={context}
                       onLocate={onLocate}
                       onRule={onRule}

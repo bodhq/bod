@@ -3,7 +3,15 @@
   "id": "classbook",
   "title": "Třídnice",
   "requires": ["school", "rooms", "timetable"],
-  "routers": ["summary", "period_snapshots", "absence_notices", "deadlines", "delegations", "actions", "router"],
+  "routers": [
+    "summary",
+    "period_snapshots",
+    "absence_notices",
+    "deadlines",
+    "delegations",
+    "actions",
+    "router"
+  ],
   "tables": [
     "classbook_entries",
     "classbook_period_snapshots",

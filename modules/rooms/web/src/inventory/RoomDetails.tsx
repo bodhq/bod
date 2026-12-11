@@ -1,8 +1,6 @@
 import type { useRoomStudio } from "./useRoomStudio";
 
 import {
-  Badge,
-  BadgeGroup,
   Button,
   Panel,
   PanelHeader,
@@ -12,10 +10,14 @@ import {
   rowLabel,
   useTranslation,
   useWorkspaceRefresh,
+  ValueGroup,
+  ValueText,
   ViewSwitcher,
 } from "@bod/core";
-import { CalendarOff, Users } from "lucide-react";
+import { CalendarOff, Package, Users } from "lucide-react";
 import { useState } from "react";
+
+import { RoomEquipment } from "../equipment/RoomEquipment";
 
 type Model = Pick<
   ReturnType<typeof useRoomStudio>,
@@ -45,14 +47,14 @@ export function RoomDetails({ model }: { model: Model }) {
             </div>
           }
         />
-        <BadgeGroup>
-          <Badge kind="room">{String(selected.code)}</Badge>
-          <Badge kind="room">{typeName(selected.room_type_code)}</Badge>
-          <Badge kind="count">{t("room.capacity", { count: Number(selected.capacity) })}</Badge>
-          <Badge kind="status" tone={selected.is_active === false ? "neutral" : "success"}>
+        <ValueGroup>
+          <ValueText>{String(selected.code)}</ValueText>
+          <ValueText>{typeName(selected.room_type_code)}</ValueText>
+          <ValueText>{t("room.capacity", { count: Number(selected.capacity) })}</ValueText>
+          <ValueText tone={selected.is_active === false ? "neutral" : "success"}>
             {t(selected.is_active === false ? "room.inactive" : "room.active")}
-          </Badge>
-        </BadgeGroup>
+          </ValueText>
+        </ValueGroup>
       </Panel>
       {layoutOpen && (
         <RecordDialog
@@ -76,18 +78,23 @@ export function RoomDetails({ model }: { model: Model }) {
         items={[
           { id: "availability", title: t("detail.availability"), icon: CalendarOff },
           { id: "groups", title: t("detail.groups"), icon: Users },
+          { id: "equipment", title: t("equipment.title"), icon: Package },
         ]}
         value={section}
         onChange={setSection}
       />
-      <ResourceManager
-        key={`${selected.id}:${section}`}
-        resource={getResource(
-          section === "availability" ? "room_unavailability" : "group_home_rooms",
-        )}
-        bound={{ room_id: selected.id }}
-        createLabel={t(section === "availability" ? "detail.addUnavailable" : "detail.addGroup")}
-      />
+      {section === "equipment" ? (
+        <RoomEquipment roomId={String(selected.id)} />
+      ) : (
+        <ResourceManager
+          key={`${selected.id}:${section}`}
+          resource={getResource(
+            section === "availability" ? "room_unavailability" : "group_home_rooms",
+          )}
+          bound={{ room_id: selected.id }}
+          createLabel={t(section === "availability" ? "detail.addUnavailable" : "detail.addGroup")}
+        />
+      )}
     </section>
   );
 }

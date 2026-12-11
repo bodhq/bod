@@ -24,11 +24,15 @@
   .journal-toolbar > .ui-badge-group {
     margin-inline-start: auto;
   }
-  .journal-lesson-list {
+  .journal-workbench {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    gap: var(--bod-space-2);
+    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--section-gap);
     min-width: 0;
+  }
+  .journal-lesson-mobile {
+    display: none;
   }
   .journal-lesson-label {
     display: grid;
@@ -39,6 +43,10 @@
     text-align: left;
   }
   .journal-lesson-metadata {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--bod-space-2);
     justify-content: space-between;
     width: 100%;
   }
@@ -57,6 +65,17 @@
     flex: 1;
     gap: var(--section-gap);
     min-width: 0;
+  }
+  @media (max-width: 1023px) {
+    .journal-workbench {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .journal-lessons {
+      display: none;
+    }
+    .journal-lesson-mobile {
+      display: block;
+    }
   }
   @media (max-width: 639px) {
     .journal-toolbar > .ui-field {

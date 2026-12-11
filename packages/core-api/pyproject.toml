@@ -5,6 +5,7 @@ description = "Identity, access, audit and data infrastructure for bod agendas."
 requires-python = ">=3.12"
 dependencies = [
     "bod-module-kit",
+    "defusedxml>=0.7.1,<1",
     "fastapi>=0.138.0",
     "pillow>=12.0.0",
     "psycopg[binary]>=3.3.4",

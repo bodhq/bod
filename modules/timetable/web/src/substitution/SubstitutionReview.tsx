@@ -25,10 +25,10 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { PlanningIssues } from "../planning/analysis/components/PlanningIssues";
 import { usePlanningCommand } from "../workspace/usePlanningCommand";
 import { usePlanningData } from "../workspace/usePlanningData";
 import { substitutionApi } from "./api";
+import { SubstitutionFindings } from "./lessons/SubstitutionFindings";
 import { requestApi } from "./requests/api";
 
 export function SubstitutionReview({
@@ -38,6 +38,7 @@ export function SubstitutionReview({
   onSaved,
   request,
   onDecision,
+  names = {},
 }: {
   changes: LessonChangesCreate[];
   lessons: ScheduleLesson[];
@@ -45,6 +46,7 @@ export function SubstitutionReview({
   onSaved: () => void;
   request?: ChangeRequestRead;
   onDecision?: (decision: "apply" | "reject", note: string, revision: string) => Promise<unknown>;
+  names?: Record<string, Record<string, string>>;
 }) {
   const { t } = useTranslation("timetable"),
     command = usePlanningCommand(),
@@ -54,8 +56,16 @@ export function SubstitutionReview({
       collections: ["rooms", "subjects", "teaching_groups", "time_slots"],
     });
   const recordName = (collection: string, id: unknown) => {
+    const known = names[collection]?.[String(id)];
+    if (known) return known;
     const row = planning.rows(collection).find((item) => item.id === id);
-    return row ? String(row.display_name ?? row.code ?? row.name ?? row.last_name) : undefined;
+    if (!row) return undefined;
+    const label =
+      row.display_name ??
+      row.code ??
+      row.name ??
+      [row.first_name, row.last_name].filter(Boolean).join(" ");
+    return label ? String(label) : undefined;
   };
   const [note, setNote] = useState("");
   const actionable = !request || request.status === "proposed";
@@ -154,27 +164,26 @@ export function SubstitutionReview({
                     t("substitute.lesson"),
                 )}
                 metadata={
-                  <>
-                    {(lesson?.group_name || recordName("teaching_groups", lesson?.group_id)) && (
-                      <Badge kind="group">
-                        {String(
-                          lesson?.group_name ?? recordName("teaching_groups", lesson?.group_id),
-                        )}
-                      </Badge>
-                    )}
-                    {startsAt && <DateBadge value={startsAt} />}
-                    {startsAt && <Badge kind="time">{timeLabel(startsAt)}</Badge>}
-                    <Badge
-                      kind="status"
-                      tone={change.change_type === "cancelled" ? "warning" : "info"}
-                    >
-                      {t(
-                        change.change_type === "cancelled" ? "detail.cancelled" : "detail.modified",
-                      )}
-                    </Badge>
-                  </>
+                  <Badge
+                    kind="status"
+                    tone={change.change_type === "cancelled" ? "warning" : "info"}
+                  >
+                    {t(change.change_type === "cancelled" ? "detail.cancelled" : "detail.modified")}
+                  </Badge>
                 }
               >
+                {(lesson?.group_name || recordName("teaching_groups", lesson?.group_id)) && (
+                  <p>
+                    {String(lesson?.group_name ?? recordName("teaching_groups", lesson?.group_id))}
+                  </p>
+                )}
+                {startsAt && (
+                  <p>
+                    <DateText value={startsAt} />
+                    {", "}
+                    {timeLabel(startsAt)}
+                  </p>
+                )}
                 <ul>
                   {getResource("lesson_changes")
                     .fields.filter(
@@ -210,10 +219,15 @@ export function SubstitutionReview({
                               from: String(target.start_time).slice(0, 5),
                               to: String(target.end_time).slice(0, 5),
                             })
-                          ) : target ? (
-                            String(target.display_name ?? target.code ?? target.name)
                           ) : field.name.endsWith("_id") ? (
-                            t("daily.unavailableName")
+                            (recordName(
+                              field.name === "replacement_teacher_id"
+                                ? "users"
+                                : field.name === "replacement_time_slot_id"
+                                  ? "time_slots"
+                                  : "rooms",
+                              value,
+                            ) ?? t("daily.unavailableName"))
                           ) : typeof value === "boolean" ? (
                             t(value ? "review.ready" : "review.notReady")
                           ) : (
@@ -239,7 +253,7 @@ export function SubstitutionReview({
                 students: preview.data.affected_student_ids.length,
               })}
             </p>
-            <PlanningIssues issues={preview.data.issues} />
+            <SubstitutionFindings preview={preview.data} />
             {!!preview.data.unsupported_rules?.length && <p>{t("substitute.unverified")}</p>}
           </>
         )}

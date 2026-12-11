@@ -23,14 +23,19 @@ export function useExcuseReview(id: string, onClose: () => void) {
   const [selection, setSelection] = useState<string[] | null>(null);
   const refresh = useWorkspaceRefresh();
   const confirm = useConfirm();
-  useUnsavedChanges(!!note.trim());
   const query = useQuery(classbookQueries.excuseDetail(id));
   const available = query.data?.items.filter((item) => item.can_decide) ?? [];
   const selected = selection ?? available.map((item) => item.item.attendance_record_id);
   const chosen = available.filter((item) => selected.includes(item.item.attendance_record_id));
-  const invalid = chosen.length !== selected.length;
+  const invalid = chosen.length !== selected.length || selected.length > 100;
   const alreadyExcused =
     decision === "approved" && chosen.some((item) => item.attendance.is_excused);
+  const dirty =
+    Object.values(notes).some((value) => value.trim()) ||
+    (selection !== null &&
+      (selection.length !== available.length ||
+        available.some((item) => !selection.includes(item.item.attendance_record_id))));
+  useUnsavedChanges(dirty);
   const decide = useMutation({
     onMutate: (payload: { ids: string[]; decision: Decision; note: string }) => {
       setSelection(payload.ids);
@@ -58,7 +63,7 @@ export function useExcuseReview(id: string, onClose: () => void) {
     chosen,
     selected,
     setSelected: (ids: string[]) => {
-      if (!decide.isPending) setSelection(ids);
+      if (!decide.isPending) setSelection([...new Set(ids)]);
     },
     decision,
     setDecision: (value: Decision) => {
@@ -66,12 +71,15 @@ export function useExcuseReview(id: string, onClose: () => void) {
     },
     note,
     setNote,
+    dirty,
     invalid,
     alreadyExcused,
     decide,
     submit: () => {
       if (
+        !query.isSuccess ||
         !selected.length ||
+        selected.length > 100 ||
         invalid ||
         alreadyExcused ||
         query.isFetching ||
@@ -83,7 +91,7 @@ export function useExcuseReview(id: string, onClose: () => void) {
     },
     close: () => {
       if (decide.isPending) return;
-      if (!note.trim()) return onClose();
+      if (!dirty) return onClose();
       confirm({
         title: t("excuses.closeDecision"),
         description: t("excuses.discardNote"),

@@ -16,7 +16,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { rolloverApi } from "./api";
+import { rolloverApi, rolloverPageSize } from "./api";
 import { type ClassDraft, classDraft, validTransitions } from "./model";
 
 export function useYearRollover(onClose: () => void) {
@@ -187,6 +187,7 @@ export function useYearRollover(onClose: () => void) {
     result,
     review,
     offset,
+    pageSize: rolloverPageSize,
     setOffset,
     acknowledged,
     setAcknowledged,

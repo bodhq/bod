@@ -18,6 +18,8 @@ import { useMutation } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import { useId, useState } from "react";
 
+import { RoomImpactReview } from "../availability/RoomImpactReview";
+
 export function RoomEditor({
   initial,
   types,
@@ -37,6 +39,7 @@ export function RoomEditor({
     [type, setType] = useState(String(initial?.room_type_code ?? "")),
     [active, setActive] = useState(initial?.is_active !== false);
   const confirm = useConfirm();
+  const [review, setReview] = useState(false);
   const selectedType = types.find((row) => row.code === type);
   const changed =
     code !== String(initial?.code ?? "") ||
@@ -67,6 +70,32 @@ export function RoomEditor({
       });
     else onClose();
   };
+  if (review && initial?.id)
+    return (
+      <Dialog
+        open
+        size="wide"
+        title={moduleI18n.t("rooms:finder.impactTitle")}
+        onClose={close}
+        busy={save.isPending}
+      >
+        <RoomImpactReview
+          roomId={String(initial.id)}
+          changes={{
+            code: code.trim(),
+            name: name.trim() || null,
+            capacity: Number(capacity),
+            room_type_code: type,
+            is_active: active,
+          }}
+          pending={save.isPending}
+          error={save.error}
+          onBack={() => setReview(false)}
+          onClose={close}
+          onConfirm={() => save.mutate()}
+        />
+      </Dialog>
+    );
   return (
     <Dialog
       open
@@ -79,7 +108,8 @@ export function RoomEditor({
         className="ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate();
+          if (initial && changed) setReview(true);
+          else save.mutate();
         }}
       >
         <section

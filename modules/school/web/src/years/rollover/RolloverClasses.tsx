@@ -33,8 +33,8 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
     ),
   );
   const total = view === "classes" ? classes.length : students.length;
-  const start = Math.min(offset, Math.max(0, Math.floor((total - 1) / 10) * 10));
-  const count = Math.min(10, Math.max(0, total - start));
+  const start = Math.min(offset, Math.max(0, Math.floor((total - 1) / m.pageSize) * m.pageSize));
+  const count = Math.min(m.pageSize, Math.max(0, total - start));
   return (
     <div className="ui-stack">
       <ViewSwitcher
@@ -55,7 +55,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
         <ValueText>{t("rollover.selectedClasses", { count: m.included.length })}</ValueText>
         <ValueText>{t("rollover.selectedStudents", { count: m.students.length })}</ValueText>
       </ValueGroup>
-      {(view === "classes" ? m.drafts.length : m.students.length) > 10 && (
+      {(view === "classes" ? m.drafts.length : m.students.length) > m.pageSize && (
         <Input
           label={t("rollover.search")}
           value={search}
@@ -67,7 +67,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
       )}
 
       {view === "classes"
-        ? classes.slice(start, start + 10).map((row) => (
+        ? classes.slice(start, start + m.pageSize).map((row) => (
             <DetailSection key={row.source_class_id} title={labels.get(row.source_class_id)}>
               <div className="ui-stack">
                 <Checkbox
@@ -127,7 +127,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
               </div>
             </DetailSection>
           ))
-        : students.slice(start, start + 10).map((row) => {
+        : students.slice(start, start + m.pageSize).map((row) => {
             const id = String(row.student_id),
               value = Object.hasOwn(m.destinations, id)
                 ? m.destinations[id] === null
@@ -165,7 +165,13 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
             );
           })}
       {!total && <EmptyState title={t("rollover.noMatches")} />}
-      <Pagination offset={start} count={count} total={total} pageSize={10} onChange={setOffset} />
+      <Pagination
+        offset={start}
+        count={count}
+        total={total}
+        pageSize={m.pageSize}
+        onChange={setOffset}
+      />
       {view === "classes" && <p>{t("rollover.classHint")}</p>}
       {view === "classes" && !m.valid && <p role="status">{t("rollover.invalidClasses")}</p>}
     </div>

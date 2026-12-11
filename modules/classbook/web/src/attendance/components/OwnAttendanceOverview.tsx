@@ -1,8 +1,7 @@
 import {
   AsyncContent,
   ChoiceGroup,
-  DisclosureSummary,
-  EmptyState,
+  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -16,7 +15,7 @@ import { AttendancePeriodFields } from "./AttendancePeriodFields";
 export function OwnAttendanceOverview() {
   const { t } = useTranslation("classbook");
   const attendance = useAttendanceOverview();
-  const { student, rangeError, query, grouping, setGrouping, groups } = attendance;
+  const { student, rangeError, query, grouping, setGrouping } = attendance;
   return (
     <section className="ui-stack">
       <Panel as="div" className="personal-attendance-filters">
@@ -33,23 +32,24 @@ export function OwnAttendanceOverview() {
             ]}
           />
         </div>
-        <details className="classbook-help">
-          <DisclosureSummary tabIndex={0}>{t("overview.helpTitle")}</DisclosureSummary>
-          <p className="attendance-hint">{t("overview.help")}</p>
-        </details>
         {!rangeError && !!student && (
-          <AsyncContent state={queryContent(query, () => groups)} onRetry={() => query.refetch()}>
-            {(value) =>
-              value.status === "ready" && value.data.length === 0 ? (
-                <EmptyState
-                  title={t("overview.empty")}
-                  description={t("overview.emptyDescription")}
-                />
-              ) : (
-                <AttendanceOverview value={value} grouping={grouping} />
-              )
-            }
+          <AsyncContent state={queryContent(query)} onRetry={() => query.refetch()}>
+            {(value) => (
+              <AttendanceOverview
+                summary={value.status === "ready" ? value.data : undefined}
+                grouping={grouping}
+              />
+            )}
           </AsyncContent>
+        )}
+        {!rangeError && !!student && (
+          <Pagination
+            offset={attendance.offset}
+            pageSize={20}
+            count={query.data?.groups.length ?? 0}
+            pending={query.isFetching}
+            onChange={attendance.setOffset}
+          />
         )}
       </Panel>
     </section>

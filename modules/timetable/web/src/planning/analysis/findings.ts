@@ -1,4 +1,4 @@
-import type { TimetableIssue } from "@bod/api-client/types.gen";
+import type { PublicationContext, TimetableIssue } from "@bod/api-client/types.gen";
 
 const preferenceCodes = new Set([
   "gaps",
@@ -24,12 +24,7 @@ export function combineStudentFindings(issues: TimetableIssue[]): TimetableIssue
   const combined = new Map<string, TimetableIssue>();
   const result: TimetableIssue[] = [];
   for (const issue of issues) {
-    if (
-      !isPreferenceFinding(issue) ||
-      !["gaps", "late_end"].includes(issue.code) ||
-      issue.teacher_id ||
-      !issue.student_ids?.length
-    ) {
+    if (!isPreferenceFinding(issue) || issue.teacher_id || !issue.student_ids?.length) {
       result.push(issue);
       continue;
     }
@@ -51,4 +46,34 @@ export function combineStudentFindings(issues: TimetableIssue[]): TimetableIssue
     }
   }
   return result;
+}
+
+// identita nalezu zavisi na kontextu, nikoli na formulaci serverove zpravy
+export function findingIdentity(code: string, context: TimetableIssue | PublicationContext) {
+  return JSON.stringify([
+    code,
+    context.cycle_week_id ?? null,
+    context.first_date ?? null,
+    [...(context.student_ids ?? [])].sort(),
+    context.teacher_id ?? null,
+    context.room_id ?? null,
+    [...(context.teaching_assignment_ids ?? [])].sort(),
+    context.block_id ?? null,
+    context.division_id ?? null,
+    [...(context.entry_ids ?? [])].sort(),
+    context.from_room_id ?? null,
+    context.to_room_id ?? null,
+    context.required_transfer_seconds ?? null,
+    context.available_transfer_seconds ?? null,
+  ]);
+}
+
+export function additionalFindings(
+  issues: TimetableIssue[],
+  publication: { reason: string; context: PublicationContext }[],
+) {
+  const known = new Set(
+    publication.map((finding) => findingIdentity(finding.reason, finding.context)),
+  );
+  return issues.filter((issue) => !known.has(findingIdentity(issue.code, issue)));
 }

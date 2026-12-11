@@ -3,9 +3,30 @@ import type { ReadinessFinding } from "@bod/api-client/types.gen";
 import {
   analysisApiV1TimetableTimetableVersionsVersionIdAnalysisGet,
   diagnosticsApiV1TimetableTimetableVersionsVersionIdDiagnosticsGet,
+  lunchBreaksApiV1TimetableTimetableVersionsVersionIdLunchBreaksGet,
   schoolReadinessApiV1TimetableTimetableVersionsVersionIdReadinessGet,
 } from "@bod/api-client/sdk.gen";
 import { apiClient, apiData } from "@bod/core";
+
+export async function getPlanningLunch(
+  versionId: string,
+  query: {
+    date_from: string;
+    date_to: string;
+    group_id?: string;
+    teacher_id?: string;
+  },
+  signal?: AbortSignal,
+) {
+  return apiData(
+    await lunchBreaksApiV1TimetableTimetableVersionsVersionIdLunchBreaksGet({
+      client: apiClient,
+      path: { version_id: versionId },
+      query,
+      signal,
+    }),
+  );
+}
 
 export async function getVersionDiagnostics(versionId: string, signal?: AbortSignal) {
   return apiData(
@@ -26,6 +47,11 @@ export async function getTimetableAnalysis(
     entity_id?: string;
     offset: number;
     issue_offset?: number;
+    metric_code?: string;
+    metric_group?: "summary" | "all";
+    metric_entity_type?: "teacher" | "student";
+    minimum_value?: number;
+    metric_sort?: "source" | "value_desc" | "value_asc";
   },
   signal?: AbortSignal,
 ) {

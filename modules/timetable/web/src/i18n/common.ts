@@ -1,5 +1,8 @@
 import type { MessageShape } from "@bod/core";
 export const commonCs = {
+  "schedule.lunchInterval": "Oběd {{from}}–{{to}}",
+  "schedule.lunchMissing": "Oběd nemá volný interval",
+  "schedule.lunchUnverified": "Oběd nelze ověřit",
   "blocks.hint":
     "Vyberte výuky, které mají probíhat současně. Název a všechny členy uložíte jedním potvrzením.",
   "blocks.invalid": "Zadejte název a vyberte alespoň dvě výuky.",
@@ -56,6 +59,7 @@ export const commonCs = {
   "snapshots.hint":
     "Porovnání používá uložené snímky včetně vazeb mezi kopiemi plánů. Vytvoření snímku nemění hodiny rozvrhu.",
   "snapshots.capture": "Uložit aktuální snímek",
+  "snapshots.choose": "Vyberte uložený snímek",
   "snapshots.before": "Původní snímek",
   "snapshots.after": "Nový snímek",
   "snapshots.empty": "Nejdřív uložte snímek vybrané varianty.",
@@ -585,6 +589,9 @@ export const commonCs = {
   "detail.modified": "Změna výuky",
 } as const;
 export const commonEn = {
+  "schedule.lunchInterval": "Lunch {{from}}–{{to}}",
+  "schedule.lunchMissing": "No free lunch interval",
+  "schedule.lunchUnverified": "Lunch cannot be verified",
   "blocks.hint":
     "Select teaching that must take place at the same time. Save the name and all members in one action.",
   "blocks.invalid": "Enter a name and select at least two assignments.",
@@ -640,6 +647,7 @@ export const commonEn = {
   "snapshots.hint":
     "Comparison uses saved snapshots including links between cloned plans. Capturing a snapshot does not change lessons.",
   "snapshots.capture": "Capture current snapshot",
+  "snapshots.choose": "Choose a saved snapshot",
   "snapshots.before": "Before snapshot",
   "snapshots.after": "After snapshot",
   "snapshots.empty": "Capture a snapshot of the selected version first.",

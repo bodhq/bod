@@ -7,6 +7,23 @@ if TYPE_CHECKING:
     from .model import Event, TimetableModel
 
 
+def room_components(domains: list[list[int]]) -> dict[int, int]:
+    parents = {room: room for domain in domains for room in domain if room != 0}
+
+    def root(room: int) -> int:
+        while parents[room] != room:
+            parents[room] = parents[parents[room]]
+            room = parents[room]
+        return room
+
+    for domain in {tuple(values) for values in domains}:
+        rooms = [room for room in domain if room != 0]
+        if rooms:
+            for room in rooms[1:]:
+                parents[root(room)] = root(rooms[0])
+    return {room: root(room) for room in parents}
+
+
 @dataclass
 class ResourceSlots:
     occupied: list[cp_model_helper.Literal]
@@ -65,9 +82,15 @@ def resource_slots(
         active = builder.model.new_bool_var(
             f"resource_slot_{len(builder.resource_sequences)}_{index}"
         )
-        builder.model.add_max_equality(
-            active, [p for _, p in own] or [builder.true.Not()]
-        )
+        if all(event.period is not None for event, _ in own):
+            # pohybliva vyuka stejne osoby se uz nesmi prekryvat
+            # primo vyjadrime i neobsazenou pozici pro silnejsi propagaci
+            builder.model.add_exactly_one([p for _, p in own] + [active.Not()])
+        else:
+            # pevne zaznamy mohou obsahovat zdedenou vzajemnou kolizi
+            builder.model.add_max_equality(
+                active, [p for _, p in own] or [builder.true.Not()]
+            )
         presences.append(own)
         occupied.append(active)
     result = ResourceSlots(occupied, presences)

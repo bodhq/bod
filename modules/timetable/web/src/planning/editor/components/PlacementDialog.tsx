@@ -5,7 +5,6 @@ import {
   Dialog,
   ErrorState,
   FormActions,
-  Input,
   Select,
   useDiscardChanges,
   useTranslation,
@@ -14,15 +13,17 @@ import { useMutation } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { usePlacementMessages } from "../hooks/usePlacementMessages";
-import { usePlacementRooms } from "../hooks/usePlacementRooms";
+import { placementEdit } from "../placements";
 import { type PlanningContext, placementAdvice, placementIssues } from "../validation";
 import { PlacementIssues } from "./PlacementIssues";
+import { PlacementRoomSelect } from "./PlacementRoomSelect";
 
 export function PlacementDialog({
   initial,
   existing,
   assignments,
   entries,
+  blockMembers,
   context,
   roomsAvailable,
   label,
@@ -34,12 +35,13 @@ export function PlacementDialog({
   existing?: Row;
   assignments: Row[];
   entries: Row[];
+  blockMembers: Row[];
   context: PlanningContext;
   roomsAvailable: boolean;
   label: (row: Row) => string;
   preferredTime: string;
   onClose: () => void;
-  onSave: (values: Row) => Promise<void>;
+  onSave: (values: Row, rows: Row[]) => Promise<void>;
 }) {
   const { adviceMessage } = usePlacementMessages();
   const { t, i18n } = useTranslation("timetable");
@@ -48,6 +50,7 @@ export function PlacementDialog({
   const [roomId, setRoomId] = useState(String(initial.room_id ?? ""));
   const [day, setDay] = useState(String(initial.day_of_week));
   const [slotId, setSlotId] = useState(String(initial.time_slot_id));
+  const [linkedRooms, setLinkedRooms] = useState<Record<string, string>>({});
   const locked = Boolean(initial.is_locked);
   const values = {
     ...initial,
@@ -57,9 +60,31 @@ export function PlacementDialog({
     room_id: roomId || null,
     is_locked: locked,
   };
-  const roomOptions = usePlacementRooms(values, entries, assignments, context);
-  const issues = assignmentId ? placementIssues(values, entries, assignments, context) : [];
-  const advice = placementAdvice(values, entries, assignments, context, preferredTime).map(
+  const edit = placementEdit(entries, assignments, blockMembers, context.slots, values, existing);
+  const rows = edit.rows.map(
+    (row): Row =>
+      !existing &&
+      row.teaching_assignment_id !== assignmentId &&
+      String(row.teaching_assignment_id) in linkedRooms
+        ? { ...row, room_id: linkedRooms[String(row.teaching_assignment_id)] || null }
+        : row,
+  );
+  const linkedIds = new Set(rows.map((row) => row.id));
+  const otherEntries = entries.filter((row) => !linkedIds.has(row.id));
+  const neighbors = (row: Row) => otherEntries.concat(rows.filter((other) => other.id !== row.id));
+  const issues = assignmentId
+    ? rows.flatMap((row) => placementIssues(row, neighbors(row), assignments, context))
+    : [];
+  const peers = !existing
+    ? [
+        ...new Map(
+          rows
+            .filter((row) => row.teaching_assignment_id !== assignmentId)
+            .map((row) => [row.teaching_assignment_id, row]),
+        ).values(),
+      ]
+    : [];
+  const advice = placementAdvice(values, otherEntries, assignments, context, preferredTime).map(
     adviceMessage,
   );
   const slot = context.slots.find((row) => row.id === slotId);
@@ -70,15 +95,17 @@ export function PlacementDialog({
       timeZone: "UTC",
     }).format(new Date(Date.UTC(2024, 0, index + 1))),
   }));
-  const save = useMutation({ mutationFn: () => onSave(values) });
+  const save = useMutation({ mutationFn: () => onSave(values, rows) });
   const dirty =
     assignmentId !== String(initial.teaching_assignment_id ?? "") ||
     roomId !== String(initial.room_id ?? "") ||
     day !== String(initial.day_of_week) ||
     slotId !== String(initial.time_slot_id) ||
-    locked !== Boolean(initial.is_locked);
+    locked !== Boolean(initial.is_locked) ||
+    Object.values(linkedRooms).some(Boolean);
   const close = useDiscardChanges(dirty, save.isPending, onClose);
-  const canSave = !!assignmentId && !!slot && !issues.length && !locked && !save.isPending;
+  const canSave =
+    !!assignmentId && !!slot && !issues.length && !edit.error && !locked && !save.isPending;
   return (
     <Dialog
       open
@@ -95,6 +122,14 @@ export function PlacementDialog({
           if (canSave) save.mutate();
         }}
       >
+        {edit.rows.length > 1 && (
+          <p role="status">
+            {t(existing ? "placement.linkedMove" : "placement.linkedPlacement", {
+              count: edit.rows.length,
+            })}
+          </p>
+        )}
+        {edit.error && <p role="alert">{t(edit.error)}</p>}
         <div className="ui-form-grid" data-layout="filters">
           <Select
             label={t("placement.day")}
@@ -132,7 +167,10 @@ export function PlacementDialog({
           required
           value={assignmentId}
           disabled={save.isPending || !!existing}
-          onValueChange={(value) => setAssignmentId(value)}
+          onValueChange={(value) => {
+            setAssignmentId(value);
+            setLinkedRooms({});
+          }}
         >
           <option value="">{t("placement.chooseAssignment")}</option>
           {assignments.map((row) => (
@@ -141,31 +179,37 @@ export function PlacementDialog({
             </option>
           ))}
         </Select>
-        {roomsAvailable ? (
-          <Select
-            searchable
-            label={t("studio.room")}
-            description={t("placement.roomOrderHint")}
-            value={roomId}
-            disabled={save.isPending}
-            onValueChange={(value) => setRoomId(value)}
-          >
-            <option value="">{t("studio.noRoom")}</option>
-            {roomOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        ) : (
-          <Input
-            label={t("studio.room")}
-            description={t("placement.roomUnavailable")}
-            value={roomId}
-            disabled={save.isPending}
-            onChange={(event) => setRoomId(event.target.value)}
+        <PlacementRoomSelect
+          entry={values}
+          entries={neighbors(values)}
+          assignments={assignments}
+          context={context}
+          available={roomsAvailable}
+          disabled={save.isPending}
+          onChange={setRoomId}
+        />
+        {peers.map((peer) => (
+          <PlacementRoomSelect
+            key={String(peer.teaching_assignment_id)}
+            entry={peer}
+            entries={neighbors(peer)}
+            assignments={assignments}
+            context={context}
+            available={roomsAvailable}
+            disabled={save.isPending || !!peer.is_locked}
+            label={t("placement.linkedRoom", {
+              assignment: label(
+                assignments.find((row) => row.id === peer.teaching_assignment_id) ?? {},
+              ),
+            })}
+            onChange={(value) =>
+              setLinkedRooms((previous) => ({
+                ...previous,
+                [String(peer.teaching_assignment_id)]: value,
+              }))
+            }
           />
-        )}
+        ))}
         {!context.membershipAvailable && (
           <div className="ui-stack" role="status">
             <Badge kind="status" tone="warning">

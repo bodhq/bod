@@ -26,8 +26,9 @@ from ..planning_schemas import (
     PlacementResult,
     PlanningCommand,
 )
-from ..repository import PlanningSnapshot, content_hash
+from ..repository import PlanningSnapshot
 from ..services import TimetableService
+from .progress import placement_result_revision
 from .schemas import (
     GenerationAccept,
     GenerationRequest,
@@ -171,6 +172,7 @@ def accept_run(
             and run.result is not None,
             "Běh nemá platný dokončený výsledek.",
         )
+        assert run.result is not None
         if run.revision != snapshot.revision():
             fail(
                 "stale_revision",
@@ -180,7 +182,7 @@ def accept_run(
             )
         if (
             payload.result_revision is not None
-            and payload.result_revision != content_hash(run.result)
+            and payload.result_revision != placement_result_revision(run.result)
         ):
             fail("generation_result_changed", "generation_result_changed")
         result = GenerationResult.model_validate(run.result)
@@ -243,7 +245,14 @@ def control_run(
         run = current.repo.entity(TimetableRuns, {"id": run_id})
         if restart:
             require(
-                run.status in {"interrupted", "failed", "timed_out", "cancelled"},
+                run.accepted_at is None
+                and (
+                    run.status in {"interrupted", "failed", "timed_out", "cancelled"}
+                    or (
+                        run.status == "succeeded"
+                        and run.termination_reason == "improvement_budget"
+                    )
+                ),
                 "Běh nelze znovu zařadit.",
             )
             if run.revision != snapshot.revision():
@@ -254,6 +263,7 @@ def control_run(
                     current_revision=snapshot.revision(),
                 )
             run.status = "queued"
+            run.search_progress = None
             run.cancel_requested = False
             run.worker_id = None
             run.error_reason = None
@@ -331,6 +341,7 @@ def _claim(engine: Engine, worker_id: UUID) -> UUID | None:
             session.commit()
             return None
         run.status = "running"
+        run.search_progress = None
         run.worker_id = worker_id
         run.started_at = utcnow()
         run.heartbeat_at = utcnow()

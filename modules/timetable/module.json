@@ -2,10 +2,7 @@
   "format": 1,
   "id": "timetable",
   "title": "Rozvrh",
-  "requires": [
-    "school",
-    "rooms"
-  ],
+  "requires": ["school", "rooms"],
   "routers": [
     "management",
     "planning_router",
@@ -70,23 +67,15 @@
   "roles": {
     "student": {
       "title": "Žák",
-      "permissions": [
-        "timetable.read"
-      ]
+      "permissions": ["timetable.read"]
     },
     "parent": {
       "title": "Rodič",
-      "permissions": [
-        "timetable.read"
-      ]
+      "permissions": ["timetable.read"]
     },
     "teacher": {
       "title": "Učitel",
-      "permissions": [
-        "timetable.read",
-        "timetable.assignment.request",
-        "timetable.extra.request"
-      ]
+      "permissions": ["timetable.read", "timetable.assignment.request", "timetable.extra.request"]
     }
   },
   "api": {

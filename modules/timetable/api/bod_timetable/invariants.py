@@ -1,6 +1,5 @@
 """Timetable invariants contributed to mutations of prerequisite agendas."""
 
-from datetime import date
 from typing import Any, cast
 from uuid import UUID
 
@@ -14,9 +13,33 @@ from .services import validate_published
 
 
 def roster_changed(repo: DomainRepository, rows: list[dict[str, Any]]) -> None:
-    start = min(row["valid_from"] for row in rows)
-    end = max(row["valid_to"] or date.max for row in rows)
-    # Membership changes protect history; current room properties affect today onward.
+    years = {row["id"]: row for row in repo.rows("school_years")}
+    classes = {row["id"]: row for row in repo.rows("classes")}
+    groups = {row["id"]: row for row in repo.rows("teaching_groups")}
+    intervals = []
+    for row in rows:
+        parent = (
+            classes[row["class_id"]] if "class_id" in row else groups[row["group_id"]]
+        )
+        year = years[parent["school_year_id"]]
+        intervals.append(
+            (
+                row["student_id"],
+                row.get("class_id"),
+                row.get("group_id"),
+                max(row["valid_from"], year["starts_on"]),
+                min(row["valid_to"] or year["ends_on"], year["ends_on"]),
+            )
+        )
+    # uzavreni otevreneho intervalu hranici roku nemeni skutecne clenstvi
+    if len(intervals) == 2 and intervals[0] == intervals[1]:
+        return
+    relevant = [row for row in intervals if row[3] < row[4]]
+    if not relevant:
+        return
+    start = min(row[3] for row in relevant)
+    end = max(row[4] for row in relevant)
+    # zmeny clenstvi chrani historii, soucasne vlastnosti uceben plati od dneska
     validate_published(repo, date_from=start, date_to=end, check_resources=False)
     validate_published(
         repo, date_from=max(start, utcnow().astimezone(SCHOOL_ZONE).date()), date_to=end

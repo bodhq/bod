@@ -1,5 +1,28 @@
 import type { MessageShape } from "@bod/core";
 export const substitutionCs = {
+  "substitute.checkedDates": "Kontrolované dny: {{dates}}",
+  "substitute.newFindings": "Dopady navržené změny",
+  "substitute.noNewFindings": "Změna nepřidává nový nález v ověřeném rozsahu.",
+  "substitute.existingErrors": "Přetrvávající chyby dotčené výuky",
+  "substitute.existingErrorsHint":
+    "Tyto chyby existovaly už před návrhem a nadále brání jeho uložení.",
+  "substitute.existingFindings": "Dřívější upozornění ({{count}})",
+  "substitute.existingFindingsHint": "Tato upozornění existovala už před změnou a návrh je neřeší.",
+  "substitute.resolvedFindings": "Vyřešené nálezy ({{count}})",
+
+  "substitute.noCandidates": "V prověřeném rozsahu se nenašla vhodná náhrada.",
+  "substitute.changeSelected": "Upravit vybrané hodiny ({{count}})",
+  "substitute.filter": "Zobrazení hodin",
+  "substitute.filter.needs": "K vyřešení",
+  "substitute.filter.all": "Všechny hodiny",
+  "substitute.filter.changed": "Upravené hodiny",
+  "substitute.search": "Předmět, třída, učitel nebo učebna",
+  "substitute.clearSelection": "Zrušit výběr",
+  "substitute.noAttention": "Žádná hodina nevyžaduje náhradu.",
+  "substitute.noMatching": "Výběru neodpovídají žádné hodiny.",
+  "substitute.candidateHint": "Vyberte náhradu. Před uložením zkontrolujete dopad na výuku.",
+  "substitute.unnamedCandidate": "Náhrada bez dostupného jména",
+
   "substitute.period": "Období výuky",
   "substitute.candidate": "Navržená náhrada: {{name}}",
   "substitute.open": "Změny výuky",
@@ -28,6 +51,30 @@ export const substitutionCs = {
   "substitute.invalidReason": "Uveďte důvod změny.",
 } as const;
 export const substitutionEn = {
+  "substitute.checkedDates": "Days checked: {{dates}}",
+  "substitute.newFindings": "Impact of the proposed change",
+  "substitute.noNewFindings": "The change adds no new findings within the checked scope.",
+  "substitute.existingErrors": "Remaining errors in affected lessons",
+  "substitute.existingErrorsHint":
+    "These errors existed before the proposal and still prevent saving it.",
+  "substitute.existingFindings": "Earlier warnings ({{count}})",
+  "substitute.existingFindingsHint":
+    "These warnings existed before the change and remain unresolved.",
+  "substitute.resolvedFindings": "Resolved findings ({{count}})",
+
+  "substitute.noCandidates": "No suitable substitute was found among the checked candidates.",
+  "substitute.changeSelected": "Change selected lessons ({{count}})",
+  "substitute.filter": "Lesson view",
+  "substitute.filter.needs": "Needs attention",
+  "substitute.filter.all": "All lessons",
+  "substitute.filter.changed": "Changed lessons",
+  "substitute.search": "Subject, class, teacher or room",
+  "substitute.clearSelection": "Clear selection",
+  "substitute.noAttention": "No lessons require a substitute.",
+  "substitute.noMatching": "No lessons match your filters.",
+  "substitute.candidateHint": "Choose a substitute, then review the impact before saving.",
+  "substitute.unnamedCandidate": "Substitute name unavailable",
+
   "substitute.period": "Teaching period",
   "substitute.candidate": "Suggested substitute: {{name}}",
   "substitute.open": "Lesson changes",

@@ -22,6 +22,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
+import { RoomFinder } from "../availability/RoomFinder";
 import { RoomDetails } from "./RoomDetails";
 import { RoomEditor } from "./RoomEditor";
 import { RoomList } from "./RoomList";
@@ -32,6 +33,7 @@ export function RoomStudio() {
   const { t } = useTranslation("rooms");
   const studio = useRoomStudio();
   const [typesOpen, setTypesOpen] = useState(false);
+  const [finder, setFinder] = useState(false);
   const {
     getResource,
     refresh,
@@ -61,6 +63,17 @@ export function RoomStudio() {
         onRetry={() => Promise.all(queries.map((query) => query.refetch()))}
       />
     );
+  if (finder)
+    return (
+      <RoomFinder
+        types={types}
+        onClose={() => setFinder(false)}
+        onRoom={(id) => {
+          studio.setSelectedId(id);
+          setFinder(false);
+        }}
+      />
+    );
   return (
     <section className="ui-stack">
       {selected ? (
@@ -72,6 +85,9 @@ export function RoomStudio() {
               title={t("overview.title")}
               actions={
                 <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={() => setFinder(true)}>
+                    {t("finder.title")}
+                  </Button>
                   <Button variant="secondary" onClick={() => setTypesOpen(true)}>
                     {t("types.title")}
                   </Button>

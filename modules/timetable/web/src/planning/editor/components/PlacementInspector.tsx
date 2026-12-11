@@ -17,6 +17,7 @@ import {
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 
+import { movingBlockEntries } from "../placements";
 import { placementIssues } from "../validation";
 import { PlacementIssues } from "./PlacementIssues";
 import { PlacementTerms } from "./PlacementTerms";
@@ -34,6 +35,16 @@ export function PlacementInspector({ model }: { model: Model }) {
     },
   });
   if (!inspected || !inspectedAssignment) return null;
+  const linked = new Set(
+    movingBlockEntries(
+      model.entries,
+      model.assignments,
+      model.planning.rows("teaching_block_members"),
+      inspected,
+      model.slots,
+    ),
+  );
+  const linkedLocked = model.entries.some((row) => linked.has(String(row.id)) && row.is_locked);
   const close = () => model.setInspectedId("");
   return (
     <Dialog
@@ -50,6 +61,8 @@ export function PlacementInspector({ model }: { model: Model }) {
     >
       <div className="ui-stack">
         {inspected.is_locked && <Badge kind="locked">{t("studio.locked")}</Badge>}
+        {linked.size > 1 && <p>{t("placement.linkedCount", { count: linked.size })}</p>}
+        {linkedLocked && !inspected.is_locked && <p role="status">{t("placement.blockLocked")}</p>}
         <DetailList
           items={[
             { key: "group", label: t("studio.group"), value: group(inspectedAssignment) },
@@ -116,15 +129,18 @@ export function PlacementInspector({ model }: { model: Model }) {
                         {
                           label: t("studio.remove"),
                           tone: "danger",
-                          disabled: !!inspected.is_locked || toggleLock.isPending,
+                          disabled: linkedLocked || toggleLock.isPending,
                           onClick: () =>
                             model.confirm({
                               title: t("studio.removeTitle"),
-                              description: t("studio.removeHint"),
+                              description:
+                                linked.size > 1
+                                  ? t("placement.removeLinked", { count: linked.size })
+                                  : t("studio.removeHint"),
                               confirmLabel: t("studio.remove"),
                               destructive: true,
                               onConfirm: async () => {
-                                model.reviewRows([], [String(inspected.id)]);
+                                model.reviewRows([], [...linked]);
                                 close();
                               },
                             }),
@@ -133,7 +149,7 @@ export function PlacementInspector({ model }: { model: Model }) {
                 }
               />
               <Button
-                disabled={!!inspected.is_locked || toggleLock.isPending}
+                disabled={linkedLocked || toggleLock.isPending}
                 onClick={() => {
                   model.setMoving(inspected);
                   close();

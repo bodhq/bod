@@ -1,11 +1,13 @@
 import { type MessageShape, registerTranslations } from "@bod/core";
 
+import { enrollmentCs, enrollmentEn } from "../classes/enrollment-messages";
 import { qualificationCs, qualificationEn } from "../qualifications/messages";
 import { rolloverCs, rolloverEn } from "../years/rollover/messages";
 import { localizedCs, localizedEn } from "./localized-messages";
 import { workflowCs, workflowEn } from "./workflow-messages";
 
 const cs = {
+  ...enrollmentCs,
   ...localizedCs,
   ...workflowCs,
   ...qualificationCs,
@@ -320,6 +322,7 @@ const cs = {
   "navigation.years": "Školní roky",
 } as const;
 const en = {
+  ...enrollmentEn,
   ...localizedEn,
   ...workflowEn,
   ...qualificationEn,

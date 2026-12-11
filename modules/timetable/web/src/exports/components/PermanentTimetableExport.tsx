@@ -12,11 +12,11 @@ import {
   Select,
   useTranslation,
 } from "@bod/core";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import "../permanent-print.css";
-import { printPermanentTimetable } from "../print-permanent";
 import { usePermanentExport } from "../usePermanentExport";
+import { useTimetablePrint } from "../useTimetablePrint";
 import { PermanentTimetableSheet } from "./PermanentTimetableSheet";
 
 type Props = {
@@ -48,25 +48,10 @@ function ExportDialog({
 }: Props & { onClose: () => void }) {
   const { t } = useTranslation("timetable");
   const model = usePermanentExport(overview, initialGroup, initialTeacher, groupContext);
-  const content = useRef<HTMLDivElement>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const print = async () => {
-    if (!content.current || !model.ready || pending) return;
-    setPending(true);
-    setError(null);
-    try {
-      const printed = await printPermanentTimetable(
-        content.current,
-        `${t("permanent.title")} ${model.selected?.label ?? ""}`,
-      );
-      if (!printed) setError(new Error(t("export.popupBlocked")));
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setPending(false);
-    }
-  };
+  const { content, pending, error, print } = useTimetablePrint(
+    `${t("permanent.title")} ${model.selected?.label ?? ""}`,
+    model.ready,
+  );
   return (
     <Dialog
       open

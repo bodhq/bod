@@ -42,7 +42,6 @@ export function TeachingLoadValue({
           min={0}
           step={1}
           label={t("loads.hours")}
-          description={t("commands.loadHint")}
           aria-label={t("loads.hoursLabel", { assignment: label, week: String(week.code) })}
           value={value}
           disabled={save.isPending}

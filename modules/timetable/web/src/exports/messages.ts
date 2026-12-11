@@ -1,5 +1,21 @@
 import type { MessageShape } from "@bod/core";
 export const exportsCs = {
+  "permanent.student": "Žák",
+  "permanent.variant": "Platný rozvrh",
+  "export.subscription": "Odběr osobního rozvrhu",
+  "export.subscriptionHint":
+    "Kalendářová aplikace si změny vašeho osobního rozvrhu načítá průběžně. Odběr nezávisí na filtrech tohoto přehledu.",
+  "export.noSubscriptions": "Zatím nemáte aktivní odběr.",
+  "export.createSubscription": "Vytvořit odběr",
+  "export.revoke": "Zrušit odběr",
+  "export.revokeHint": "Kalendářové aplikace s touto adresou už nezískají další aktualizace.",
+  "export.secretHint":
+    "Adresu uvidíte pouze nyní. Uložte ji do své kalendářové aplikace a nesdílejte ji s ostatními.",
+  "export.subscriptionUrl": "Soukromá adresa kalendáře",
+  "export.copy": "Zkopírovat adresu",
+  "export.copied": "Adresa zkopírována",
+  "export.copyFailed": "Adresu se nepodařilo zkopírovat.",
+
   "permanent.unmarkedLessons": "Hodiny bez označení platí každý týden.",
   "permanent.groupLimited":
     "Vazby na dělené skupiny nejsou dostupné. Export obsahuje přímé hodiny vybrané skupiny.",
@@ -43,6 +59,22 @@ export const exportsCs = {
   "export.scheduled": "Plánováno",
 } as const;
 export const exportsEn = {
+  "permanent.student": "Student",
+  "permanent.variant": "Published timetable",
+  "export.subscription": "Personal timetable subscription",
+  "export.subscriptionHint":
+    "Your calendar app fetches updates to your personal timetable. This subscription is independent of the current view filters.",
+  "export.noSubscriptions": "No active subscriptions yet.",
+  "export.createSubscription": "Create subscription",
+  "export.revoke": "Revoke subscription",
+  "export.revokeHint": "Calendar apps using this address will no longer receive updates.",
+  "export.secretHint":
+    "This address is shown only once. Save it in your calendar app and keep it private.",
+  "export.subscriptionUrl": "Private calendar address",
+  "export.copy": "Copy address",
+  "export.copied": "Address copied",
+  "export.copyFailed": "The address could not be copied.",
+
   "permanent.unmarkedLessons": "Unmarked lessons take place every week.",
   "permanent.groupLimited":
     "Split-group relationships are unavailable. The export includes lessons assigned directly to the selected group.",

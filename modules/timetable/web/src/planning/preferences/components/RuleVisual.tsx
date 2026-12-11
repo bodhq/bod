@@ -2,8 +2,9 @@ import type { Row } from "@bod/core";
 import type { CSSProperties } from "react";
 import type { PreferenceCode } from "../options";
 
-import { useTranslation } from "@bod/core";
+import { DetailList, useTranslation } from "@bod/core";
 
+import { dailyEnd, dailyEndOverrides, dayName } from "../daily-ends";
 import { RuleSummary } from "../RuleSummary";
 
 export function RuleVisual({
@@ -18,6 +19,8 @@ export function RuleVisual({
   roomName: (id: string) => string;
 }) {
   const { t, i18n } = useTranslation("timetable");
+  const hasDailyEnds =
+    code === "avoid_late_ends" && Object.keys(dailyEndOverrides(parameters)).length > 0;
   const clock = (key: string) => String(parameters[key] ?? "").slice(0, 5);
   const numeric =
     code === "lunch_break"
@@ -95,7 +98,19 @@ export function RuleVisual({
       {code === "spread_subjects" && (
         <p>{t("priority.visual.spacing", { value: Number(parameters.min_day_distance) })}</p>
       )}
-      {valid && (
+      {hasDailyEnds && (
+        <DetailList
+          items={[1, 2, 3, 4, 5, 6, 7].map((day) => ({
+            key: String(day),
+            label: dayName(day, i18n.resolvedLanguage),
+            value:
+              dailyEnd(parameters, day) === null
+                ? t("priority.noEndPreference")
+                : dailyEnd(parameters, day)?.slice(0, 5),
+          }))}
+        />
+      )}
+      {valid && !hasDailyEnds && (
         <figure className="planner-rule-time">
           <figcaption>
             {t("priority.visual.window", { start: windowStart, end: windowEnd })}

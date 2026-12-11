@@ -15,6 +15,7 @@ from bod_core.domain.router import ERROR_RESPONSES
 from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.services import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, record_revision, service
+from bod_core.modules import run_hooks
 from bod_core.notifications.service import emit
 from bod_core.operations.service import (
     IdempotentCommand,
@@ -772,7 +773,13 @@ def change(
             old = entity.model_dump()
             authorize(editable(fresh, old), "Událost spravuje její pořadatel.")
             check_revision(payload, old)
-            run_hooks("calendar.before_event_change", current.repo, fresh, old, payload.model_dump())
+            run_hooks(
+                "calendar.before_event_change",
+                current.repo,
+                fresh,
+                old,
+                payload.model_dump(),
+            )
             status = entity.status if payload.status is None else payload.status
             require(
                 (entity.status == "draft" and status == "draft")

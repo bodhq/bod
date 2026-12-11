@@ -19,6 +19,7 @@ import { scheduleQueries } from "../schedule/queries";
 import { dailySection } from "../workspace/navigation";
 import { usePlanningCommand } from "../workspace/usePlanningCommand";
 import { substitutionApi } from "./api";
+import { substitutionLessonKey } from "./lessons/model";
 import { requestApi } from "./requests/api";
 
 export function useSubstitution() {
@@ -39,8 +40,10 @@ export function useSubstitution() {
   const period = { from, to };
   const validPeriod =
     isSchoolDate(from) && isSchoolDate(to) && from <= to && to <= addDays(from, 92);
-  const [selected, setSelected] = useState<string[]>([]),
+  const scopeKey = `${from}:${to}`;
+  const [selection, setSelection] = useState({ scope: scopeKey, ids: [] as string[] }),
     [offset, setOffset] = useState(0);
+  const selected = selection.scope === scopeKey ? selection.ids : [];
   const schedule = useQuery({
     ...scheduleQueries.week(
       period.from,
@@ -57,13 +60,12 @@ export function useSubstitution() {
     enabled: section === "requests" && can("timetable.substitute"),
   });
   const [draft, setDraft] = useState<LessonChangesCreate[] | null>(null);
+  const [draftNames, setDraftNames] = useState<Record<string, Record<string, string>>>({});
   const [materialized, setMaterialized] = useState<Record<string, string>>({});
   const hydrated = (schedule.data ?? []).map((lesson) => ({
     ...lesson,
     lesson_occurrence_id:
-      lesson.lesson_occurrence_id ??
-      materialized[lesson.timetable_entry_id + lesson.scheduled_date] ??
-      null,
+      lesson.lesson_occurrence_id ?? materialized[substitutionLessonKey(lesson)] ?? null,
   }));
   const materialize = async (lessons: ScheduleLesson[]) => {
     const ids = await Promise.all(
@@ -76,26 +78,31 @@ export function useSubstitution() {
     setMaterialized((previous) => ({
       ...previous,
       ...Object.fromEntries(
-        lessons.map((lesson, i) => [
-          lesson.timetable_entry_id + lesson.scheduled_date,
-          ids[i] ?? "",
-        ]),
+        lessons.map((lesson, i) => [substitutionLessonKey(lesson), ids[i] ?? ""]),
       ),
     }));
     return ids;
   };
   const recommendations = useMutation({
-    mutationFn: async (replace: "teacher" | "room") => {
-      const lesson = schedule.data?.find((row) =>
-        selected.includes(row.timetable_entry_id + row.scheduled_date),
-      );
-      if (!lesson) throw new Error();
+    mutationFn: async ({
+      replace,
+      lesson,
+    }: {
+      replace: "teacher" | "room";
+      lesson: ScheduleLesson;
+      scope: string;
+    }) => {
       const [id] = await materialize([lesson]);
       return substitutionApi.substitutes({
         body: { lesson_occurrence_id: id ?? "", replace, limit: 10, max_evaluations: 100 },
       });
     },
   });
+  const recommend = (lesson: ScheduleLesson, replace: "teacher" | "room") => {
+    if (lesson.change_type === "cancelled") return;
+    setSelection({ scope: scopeKey, ids: [substitutionLessonKey(lesson)] });
+    recommendations.mutate({ replace, lesson, scope: scopeKey });
+  };
   const decide = useMutation({
     mutationFn: async ({
       id,
@@ -122,6 +129,7 @@ export function useSubstitution() {
   });
   return {
     ownRequests,
+    scopeKey,
     user,
     can,
     hydrated,
@@ -130,12 +138,12 @@ export function useSubstitution() {
     validPeriod,
     setPeriod: (value: { from: string; to: string }) => {
       setFrom(value.from, { changesTo: value.to });
-      setSelected([]);
+      setSelection({ scope: `${value.from}:${value.to}`, ids: [] });
       recommendations.reset();
     },
     selected,
     setSelected: (value: SetStateAction<string[]>) => {
-      setSelected(value);
+      setSelection({ scope: scopeKey, ids: typeof value === "function" ? value(selected) : value });
       recommendations.reset();
     },
     offset,
@@ -143,9 +151,17 @@ export function useSubstitution() {
     schedule,
     proposals,
     draft,
-    setDraft,
+    draftNames,
+    setDraft: (
+      value: LessonChangesCreate[] | null,
+      names: Record<string, Record<string, string>> = {},
+    ) => {
+      setDraft(value);
+      setDraftNames(names);
+    },
     materialize,
     recommendations,
+    recommend,
     decide,
   };
 }

@@ -46,6 +46,21 @@ export function ExcuseSummary({
                 t("excuses.noAccessibleHours")
               ),
           },
+          ...(request.announced_from && request.announced_to
+            ? [
+                {
+                  key: "notice",
+                  label: t("notice.period"),
+                  value: (
+                    <>
+                      <DateText value={request.announced_from} includeTime />
+                      {" – "}
+                      <DateText value={request.announced_to} includeTime />
+                    </>
+                  ),
+                },
+              ]
+            : []),
           {
             key: "submitted",
             label: t("excuses.submitted"),

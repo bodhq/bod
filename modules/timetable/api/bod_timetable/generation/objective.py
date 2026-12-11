@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+from datetime import date, time
 from math import hypot
 from typing import TYPE_CHECKING, Any
 
@@ -6,7 +7,12 @@ from bod_core.access.repository import AccessError
 from ortools.sat.python import cp_model_helper
 from pydantic import ValidationError
 
-from ..preferences import parse_parameters
+from ..preferences import (
+    late_end_priority,
+    late_end_units,
+    parse_parameters,
+    preferred_end,
+)
 from .resource_slots import compile_slot_transfers, resource_slots
 
 if TYPE_CHECKING:
@@ -22,6 +28,7 @@ def compile_preferences(builder: "TimetableModel") -> None:
     weights: Counter[int] = Counter()
     predicates: dict[tuple[Any, ...], cp_model_helper.Literal] = {}
     disjunctions: dict[tuple[int, ...], cp_model_helper.Literal] = {}
+    interval_patterns: dict[tuple[str, ...], tuple[int, ...]] = {}
 
     def either(values: list[cp_model_helper.Literal]) -> cp_model_helper.Literal:
         key = tuple(sorted({v.index for v in values}))
@@ -90,6 +97,17 @@ def compile_preferences(builder: "TimetableModel") -> None:
         ]
         for day, events in builder.events.items()
     }
+    lesson_patterns: dict[tuple[int, str], tuple[date, Event, int]] = {}
+    for day, events in own.items():
+        for event in events:
+            key = (day.isoweekday(), event.key)
+            previous = lesson_patterns.get(key)
+            # opakovane tydny meni vahu, nikoli stejne podminky jedne hodiny
+            lesson_patterns[key] = (
+                previous[0] if previous else day,
+                previous[1] if previous else event,
+                previous[2] + 1 if previous else 1,
+            )
     for rule in rules:
         builder.checkpoint()
         if rule["weight"] <= 0 or rule["code"] == "lunch_break":
@@ -106,78 +124,72 @@ def compile_preferences(builder: "TimetableModel") -> None:
             "prefer_home_room",
             "prefer_near_office",
         }:
-            for day, events in own.items():
-                for event in events:
-                    if (
-                        code in {"teacher_time", "prefer_near_office"}
-                        and event.teacher_id != params["teacher_id"]
-                    ):
-                        continue
-                    if code in {"teaching_time", "prefer_room"} and any(
-                        params.get(k) is not None and params[k] != v
-                        for k, v in (
-                            ("teaching_assignment_id", event.assignment["id"]),
-                            ("subject_id", event.assignment["subject_id"]),
-                            ("group_id", event.assignment["group_id"]),
-                        )
-                    ):
-                        continue
-                    bad: cp_model_helper.Literal = false
-                    if code in {"teacher_time", "teaching_time"}:
-                        bad = either(
-                            [
-                                builder.true
-                                if day.isoweekday() not in params["preferred_days"]
-                                else false,
-                                compare(
-                                    event.start, "lt", seconds(params["earliest_start"])
-                                )
-                                if params["earliest_start"]
-                                else false,
-                                compare(event.end, "gt", seconds(params["latest_end"]))
-                                if params["latest_end"]
-                                else false,
-                            ]
-                        )
-                    elif code == "prefer_room":
-                        index = builder.room_index.get(params["room_id"])
-                        if index is not None:
-                            bad = compare(event.room, "ne", index)
-                    elif (
-                        code == "prefer_home_room"
-                        and homes[event.assignment["group_id"]]
-                    ):
-                        bad = room_in(
-                            event.room, homes[event.assignment["group_id"]]
-                        ).Not()
-                    elif code == "prefer_near_office":
-                        office = builder.rooms.get(params["office_room_id"])
-                        if office is None:
-                            continue
-                        unsuitable = set()
-                        for identity, room in builder.rooms.items():
-                            located = all(
-                                r[k] is not None
-                                for r in (office, room)
-                                for k in ("floor_id", "x", "y", "width", "height")
+            for day, event, multiplier in lesson_patterns.values():
+                if (
+                    code in {"teacher_time", "prefer_near_office"}
+                    and event.teacher_id != params["teacher_id"]
+                ):
+                    continue
+                if code in {"teaching_time", "prefer_room"} and any(
+                    params.get(k) is not None and params[k] != v
+                    for k, v in (
+                        ("teaching_assignment_id", event.assignment["id"]),
+                        ("subject_id", event.assignment["subject_id"]),
+                        ("group_id", event.assignment["group_id"]),
+                    )
+                ):
+                    continue
+                bad: cp_model_helper.Literal = false
+                if code in {"teacher_time", "teaching_time"}:
+                    bad = either(
+                        [
+                            builder.true
+                            if day.isoweekday() not in params["preferred_days"]
+                            else false,
+                            compare(
+                                event.start, "lt", seconds(params["earliest_start"])
                             )
-                            if located and (
-                                office["floor_id"] != room["floor_id"]
-                                or hypot(
-                                    office["x"]
-                                    + office["width"] / 2
-                                    - room["x"]
-                                    - room["width"] / 2,
-                                    office["y"]
-                                    + office["height"] / 2
-                                    - room["y"]
-                                    - room["height"] / 2,
-                                )
-                                > params["max_distance"]
-                            ):
-                                unsuitable.add(builder.room_index[identity])
-                        bad = room_in(event.room, unsuitable)
-                    cost(builder.both(event.present, bad), weight)
+                            if params["earliest_start"]
+                            else false,
+                            compare(event.end, "gt", seconds(params["latest_end"]))
+                            if params["latest_end"]
+                            else false,
+                        ]
+                    )
+                elif code == "prefer_room":
+                    index = builder.room_index.get(params["room_id"])
+                    if index is not None:
+                        bad = compare(event.room, "ne", index)
+                elif code == "prefer_home_room" and homes[event.assignment["group_id"]]:
+                    bad = room_in(event.room, homes[event.assignment["group_id"]]).Not()
+                elif code == "prefer_near_office":
+                    office = builder.rooms.get(params["office_room_id"])
+                    if office is None:
+                        continue
+                    unsuitable = set()
+                    for identity, room in builder.rooms.items():
+                        located = all(
+                            r[k] is not None
+                            for r in (office, room)
+                            for k in ("floor_id", "x", "y", "width", "height")
+                        )
+                        if located and (
+                            office["floor_id"] != room["floor_id"]
+                            or hypot(
+                                office["x"]
+                                + office["width"] / 2
+                                - room["x"]
+                                - room["width"] / 2,
+                                office["y"]
+                                + office["height"] / 2
+                                - room["y"]
+                                - room["height"] / 2,
+                            )
+                            > params["max_distance"]
+                        ):
+                            unsuitable.add(builder.room_index[identity])
+                    bad = room_in(event.room, unsuitable)
+                cost(builder.both(event.present, bad), weight * multiplier)
         elif code == "spread_subjects":
             weekly: dict[tuple[Any, ...], dict[Any, list[Event]]] = defaultdict(
                 lambda: defaultdict(list)
@@ -258,8 +270,17 @@ def compile_preferences(builder: "TimetableModel") -> None:
                                 * multiplier,
                             )
         elif code in {"avoid_late_ends", "minimize_gaps", "minimize_transfers"}:
-            cohorts: dict[tuple[int, ...], tuple[list[Event], int, list[Any]]] = {}
+            cohorts: dict[
+                tuple[Any, ...], tuple[list[Event], int, list[Any], time | None, int]
+            ] = {}
             for cohort_day, events in own.items():
+                target_end = (
+                    preferred_end(params, cohort_day.isoweekday())
+                    if code == "avoid_late_ends"
+                    else None
+                )
+                if code == "avoid_late_ends" and target_end is None:
+                    continue
                 people: dict[tuple[str, Any], list[Event]] = defaultdict(list)
                 for event in events:
                     if params["scope"] in {"teacher", "both"}:
@@ -273,31 +294,68 @@ def compile_preferences(builder: "TimetableModel") -> None:
                         if code == "minimize_gaps"
                         else []
                     )
+                    event_pattern = tuple(event.key for event in rows)
+                    if event_pattern not in interval_patterns:
+                        # shodnou vyuku cele skupiny netridime znovu pro kazdeho zaka
+                        interval_patterns[event_pattern] = tuple(
+                            sorted(builder.interval(event).index for event in rows)
+                        )
                     cohort_key = (
                         0 if kind == "teacher" else 1,
-                        *sorted(start.index for start, _ in lunches),
-                        *sorted(builder.interval(e).index for e in rows),
+                        seconds(target_end) if target_end is not None else -1,
+                        late_end_priority(params, cohort_day.isoweekday())
+                        if code == "avoid_late_ends"
+                        else 1,
+                        tuple(
+                            sorted(
+                                (start.index, duration) for start, duration in lunches
+                            )
+                        ),
+                        interval_patterns[event_pattern],
                     )
                     existing = cohorts.get(cohort_key)
                     cohorts[cohort_key] = (
                         rows,
-                        (existing[1] if existing else 0) + 1,
-                        lunches,
-                    )
-            for rows, multiplier, lunches in cohorts.values():
-                if code == "avoid_late_ends":
-                    cost(
-                        either(
-                            [
-                                builder.both(
-                                    e.present,
-                                    compare(e.end, "gt", seconds(params["latest_end"])),
-                                )
-                                for e in rows
-                            ]
+                        (existing[1] if existing else 0)
+                        + (
+                            params.get("student_weight", 1)
+                            if code == "minimize_gaps" and kind == "student"
+                            else 1
                         ),
-                        weight * multiplier,
+                        lunches,
+                        target_end,
+                        cohort_day.isoweekday(),
                     )
+            for rows, multiplier, lunches, target_end, weekday in cohorts.values():
+                if code == "avoid_late_ends" and target_end is not None:
+                    ends = {
+                        seconds(slot["end_time"]): slot["end_time"]
+                        for slot in builder.slots
+                    }
+                    for event in rows:
+                        if isinstance(event.end, int):
+                            end = event.end
+                            ends[end] = time(end // 3600, end // 60 % 60, end % 60)
+                    previous_end, previous_units = seconds(target_end), 0
+                    # soucet kroku presne vyjadruje cenu posledni hodiny
+                    for end, end_time in sorted(ends.items()):
+                        if end <= seconds(target_end):
+                            continue
+                        units = late_end_units(params, weekday, end_time)
+                        if units > previous_units:
+                            cost(
+                                either(
+                                    [
+                                        builder.both(
+                                            e.present,
+                                            compare(e.end, "gt", previous_end),
+                                        )
+                                        for e in rows
+                                    ]
+                                ),
+                                (units - previous_units) * weight * multiplier,
+                            )
+                        previous_end, previous_units = end, units
                 elif code == "minimize_gaps":
                     gaps = []
                     sequence = resource_slots(builder, rows)

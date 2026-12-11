@@ -3,8 +3,6 @@ export const workspaceCs = {
   "workspace.viewGeneration": "Jen zobrazená výuka",
   "workspace.planActions": "Správa plánů",
   "workspace.planLabel": "Plán výuky",
-  "workspace.preparationTitle": "Co ještě připravit",
-  "workspace.preparationHint": "Doplňte chybějící údaje. Potom přejděte k sestavení rozvrhu.",
   "workspace.reviewWhole": "Kontrola celé varianty rozvrhu",
   "workspace.blocking": "Co je potřeba opravit",
   "workspace.warnings": "Další upozornění: {{count}}",
@@ -21,9 +19,6 @@ export const workspaceCs = {
   "guide.title": "Jak sestavit rozvrh",
   "planner.planAndDraft":
     "Plán výuky určuje, kdo má co učit a kolik hodin. Návrh rozvrhu určuje, ve které dny, hodiny a učebny tato výuka proběhne. Z jednoho plánu můžete vytvořit více návrhů.",
-  "planner.checklist": "Podklady pro sestavení rozvrhu",
-  "planner.groupsPermissionHint":
-    "Skupiny musí připravit správce školy. K jejich správě nemáte oprávnění.",
   "planner.extra.blocks":
     "Propojte úvazky, které musí probíhat současně, například dvě části jedné třídy.",
   "planner.extra.calendar":
@@ -55,9 +50,6 @@ export const workspaceCs = {
   "planner.category.plans": "Plány výuky",
   "planner.category.changes": "Suplování",
   "planner.subcategories": "Podkategorie přípravy rozvrhu",
-  "planner.dataPresent": "Zadané",
-  "planner.dataMissing": "Chybí",
-  "planner.category.prepare": "Kde začít",
   "planner.category.cycle": "Týdny výuky",
   "planner.category.groups": "Skupiny",
   "planner.category.teaching": "Úvazky",
@@ -67,12 +59,9 @@ export const workspaceCs = {
   "planner.category.versions": "Rozvrh",
   "planner.category.preferences": "Pravidla výuky",
   "planner.category.review": "Zveřejnění",
-  "planner.numberedTask": "{{position}}. {{task}}",
-  "planner.completeTask": "Doplnit",
-  "planner.editTask": "Prohlédnout",
   "planner.incomplete": "Nejprve doplňte podklady pro rozvrh",
   "planner.incompleteHint":
-    "Pro sestavení potřebujete týdny výuky, skupiny, úvazky s počty hodin a zvonění. Přehled podkladů ukáže, co ještě chybí.",
+    "Pro sestavení potřebujete týdny výuky, skupiny, úvazky s počty hodin a zvonění. Otevřete chybějící podklad a doplňte jej.",
   "planner.openTimetable": "Přejít k rozvrhu",
   "planner.beforeBlocks": "Nejprve připravte úvazky",
   "planner.beforeBlocksHint":
@@ -83,7 +72,6 @@ export const workspaceCs = {
   "planner.blocksWeek": "Souběžná výuka pro týden",
   "planner.newBlock": "Přidat souběžnou výuku",
   "planner.addBlockMember": "Přiřadit úvazek",
-  "planner.openTask": "Otevřít: {{task}}",
   "planner.step.blocks": "Souběžná výuka",
   "planner.defaultPlanName": "Rozvrh {{year}}",
   "planner.planName": "Název plánu",
@@ -91,7 +79,6 @@ export const workspaceCs = {
   "planner.phase.prepare": "Podklady",
   "planner.phase.versions": "Sestavení rozvrhu",
   "planner.phase.review": "Kontrola a zveřejnění",
-  "planner.step.prepare": "Podklady pro rozvrh",
   "planner.step.plans": "Plán výuky",
   "planner.step.cycle": "Týdny výuky",
   "planner.step.groups": "Třídy a výukové skupiny",
@@ -111,7 +98,7 @@ export const workspaceCs = {
   "planner.closedStatus": "uzavřeno",
   "planner.newDraft": "Nový návrh rozvrhu",
   "planner.startDraft": "Začít sestavovat rozvrh",
-  "planner.back": "Zpět na podklady",
+  "planner.back": "Doplnit podklady",
   "planner.next": "Pokračovat: {{step}}",
   "planner.open": "Otevřít",
   "planner.needPlan": "Nejprve založte plán výuky",
@@ -137,9 +124,6 @@ export const workspaceCs = {
   "planner.needsData": "Doplnit podklady",
   "planner.loading": "Načítám podklady…",
   "planner.error": "Stav podkladů se nepodařilo načíst",
-  "planner.notChecked": "Zatím neověřeno",
-  "planner.readinessHint":
-    "Přehled ukazuje zadané podklady. Jejich úplnost a kolize ověříme před zveřejněním rozvrhu.",
   "planner.task.plans": "Vyberte školní rok a pojmenujte plán, pro který připravujete výuku.",
   "planner.task.cycle":
     "Stejný rozvrh každý týden, nebo střídání A/B? Nastavte před zadáváním počtů hodin.",
@@ -159,8 +143,6 @@ export const workspaceEn = {
   "workspace.viewGeneration": "Only displayed teaching",
   "workspace.planActions": "Manage plans",
   "workspace.planLabel": "Teaching plan",
-  "workspace.preparationTitle": "What still needs preparation",
-  "workspace.preparationHint": "Complete the missing inputs, then continue to timetable assembly.",
   "workspace.reviewWhole": "Checking the entire timetable version",
   "workspace.blocking": "What needs fixing",
   "workspace.warnings": "Other warnings: {{count}}",
@@ -177,9 +159,6 @@ export const workspaceEn = {
   "guide.title": "How to build a timetable",
   "planner.planAndDraft":
     "A teaching plan defines who teaches what and how many periods. A timetable draft places that teaching into days, periods and rooms. One plan can have multiple drafts.",
-  "planner.checklist": "Timetable prerequisites",
-  "planner.groupsPermissionHint":
-    "A school administrator must prepare the groups. You do not have permission to manage them.",
   "planner.extra.blocks":
     "Link assignments that must take place at the same time, such as two parts of one class.",
   "planner.extra.calendar":
@@ -212,9 +191,6 @@ export const workspaceEn = {
   "planner.category.plans": "Teaching plans",
   "planner.category.changes": "Substitutions",
   "planner.subcategories": "Timetable preparation sections",
-  "planner.dataPresent": "Entered",
-  "planner.dataMissing": "Missing",
-  "planner.category.prepare": "Start here",
   "planner.category.cycle": "Teaching weeks",
   "planner.category.groups": "Groups",
   "planner.category.teaching": "Assignments",
@@ -224,12 +200,9 @@ export const workspaceEn = {
   "planner.category.versions": "Timetable",
   "planner.category.preferences": "Preferences",
   "planner.category.review": "Publishing",
-  "planner.numberedTask": "{{position}}. {{task}}",
-  "planner.completeTask": "Complete",
-  "planner.editTask": "Review",
   "planner.incomplete": "Complete the timetable preparation first",
   "planner.incompleteHint":
-    "Building a timetable requires cycle weeks, groups, assignments with lesson counts and bell times. The preparation overview shows what is missing.",
+    "Building a timetable requires cycle weeks, groups, assignments with lesson counts and bell times. Open and complete the missing input.",
   "planner.openTimetable": "Open the timetable",
   "planner.beforeBlocks": "Prepare teaching assignments first",
   "planner.beforeBlocksHint":
@@ -240,7 +213,6 @@ export const workspaceEn = {
   "planner.blocksWeek": "Parallel lessons for week",
   "planner.newBlock": "Add parallel lessons",
   "planner.addBlockMember": "Assign teaching assignment",
-  "planner.openTask": "Open: {{task}}",
   "planner.step.blocks": "Parallel lessons",
   "planner.defaultPlanName": "Timetable {{year}}",
   "planner.planName": "Plan name",
@@ -248,7 +220,6 @@ export const workspaceEn = {
   "planner.phase.prepare": "Preparation",
   "planner.phase.versions": "Build the timetable",
   "planner.phase.review": "Check and publish",
-  "planner.step.prepare": "Timetable preparation",
   "planner.step.plans": "Teaching plan",
   "planner.step.cycle": "Week rotation",
   "planner.step.groups": "Classes and teaching groups",
@@ -268,7 +239,7 @@ export const workspaceEn = {
   "planner.closedStatus": "closed",
   "planner.newDraft": "New timetable draft",
   "planner.startDraft": "Start building the timetable",
-  "planner.back": "Back to preparation",
+  "planner.back": "Complete inputs",
   "planner.next": "Continue: {{step}}",
   "planner.open": "Open",
   "planner.needPlan": "Create a teaching plan first",
@@ -294,9 +265,6 @@ export const workspaceEn = {
   "planner.needsData": "Needs preparation",
   "planner.loading": "Loading preparation…",
   "planner.error": "Could not load preparation status",
-  "planner.notChecked": "Not checked yet",
-  "planner.readinessHint":
-    "This overview shows existing records. Completeness and conflicts are checked before publishing the timetable.",
   "planner.task.plans": "Choose a school year and name the teaching plan.",
   "planner.task.cycle":
     "The same timetable every week, or an A/B rotation? Set this before entering lesson counts.",

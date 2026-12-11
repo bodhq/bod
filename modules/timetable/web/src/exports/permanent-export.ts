@@ -1,6 +1,44 @@
-import type { VersionOverview } from "@bod/api-client/types.gen";
+import type {
+  AssignmentOverview,
+  EntryOverview,
+  PublishedTemplate,
+  VersionOverview,
+} from "@bod/api-client/types.gen";
 
-export type PermanentScope = "group" | "teacher" | "room";
+export type PermanentScope = "group" | "teacher" | "room" | "student";
+export type PermanentContent = Pick<VersionOverview, "cycle_weeks" | "time_slots"> & {
+  assignments: Pick<
+    AssignmentOverview,
+    | "teaching_assignment_id"
+    | "group_id"
+    | "group_name"
+    | "teacher_id"
+    | "teacher_name"
+    | "subject_id"
+    | "subject_name"
+    | "subject_code"
+  >[];
+  entries: Pick<
+    EntryOverview,
+    | "id"
+    | "teaching_assignment_id"
+    | "cycle_week_id"
+    | "day_of_week"
+    | "time_slot_id"
+    | "room_id"
+    | "room_code"
+    | "room_name"
+  >[];
+};
+
+export function publishedContent(template: PublishedTemplate): PermanentContent {
+  return {
+    ...template,
+    assignments: [
+      ...new Map(template.entries.map((entry) => [entry.teaching_assignment_id, entry])).values(),
+    ],
+  };
+}
 export type PermanentLesson = {
   id: string;
   subjectId: string;
@@ -20,7 +58,8 @@ export type PermanentSheet = {
   weeks: VersionOverview["cycle_weeks"];
 };
 
-export function permanentChoices(overview: VersionOverview, scope: PermanentScope) {
+export function permanentChoices(overview: PermanentContent, scope: PermanentScope) {
+  if (scope === "student") return [];
   const choices = new Map<string, string>();
   if (scope === "room") {
     for (const entry of overview.entries)
@@ -38,7 +77,7 @@ export function permanentChoices(overview: VersionOverview, scope: PermanentScop
 
 // shodne hodiny odecteme napric tydny po jedne, odlisnosti si ponechaji oznaceni tydne
 export function permanentSheet(
-  overview: VersionOverview,
+  overview: PermanentContent,
   scope: PermanentScope,
   entityId: string,
   weekId: string,
@@ -58,9 +97,11 @@ export function permanentSheet(
     const assignment = assignments.get(entry.teaching_assignment_id);
     if (!assignment || !weekIds.has(entry.cycle_week_id)) continue;
     if (
-      scope === "group"
-        ? !groupIds.includes(assignment.group_id)
-        : (scope === "teacher" ? assignment.teacher_id : entry.room_id) !== entityId
+      scope === "student"
+        ? false
+        : scope === "group"
+          ? !groupIds.includes(assignment.group_id)
+          : (scope === "teacher" ? assignment.teacher_id : entry.room_id) !== entityId
     )
       continue;
     weekend ||= entry.day_of_week > 5;

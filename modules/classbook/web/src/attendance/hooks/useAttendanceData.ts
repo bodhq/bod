@@ -1,31 +1,14 @@
-import { addDays, useAuthUser, usePermissions, workspaceKey } from "@bod/core";
-import { useChildren } from "@bod/school";
+import { addDays, workspaceKey } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
-import { attendancePeriodError, initialAttendancePeriod } from "../attendance";
+import { initialAttendancePeriod } from "../attendance";
 import { getAttendanceView } from "../attendance-api";
+import { useAttendanceScope } from "./useAttendanceScope";
 
 // spolecny zdroj dochazky; prehled a omluvenka maji samostatny stav
 export function useAttendanceData(initialPeriod = initialAttendancePeriod) {
-  const user = useAuthUser();
-  const can = usePermissions();
-  const { parent, children } = useChildren();
-  const [selection, selectStudent] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : (new URLSearchParams(window.location.search).get("student") ?? ""),
-  );
-  const student = parent
-    ? (children.data?.find((child) => child.student_id === selection)?.student_id ??
-      children.data?.[0]?.student_id ??
-      "")
-    : (user?.id ?? "");
-  const studentName = parent
-    ? children.data?.find((child) => child.student_id === student)?.name
-    : undefined;
-  const [period, setPeriod] = useState(initialPeriod);
-  const rangeError = attendancePeriodError(period.from, period.to);
+  const scope = useAttendanceScope(initialPeriod);
+  const { student, period, rangeError, can } = scope;
   const query = useQuery({
     queryKey: [...workspaceKey, "attendance", student, period.from, period.to],
     queryFn: ({ signal }) =>
@@ -42,18 +25,5 @@ export function useAttendanceData(initialPeriod = initialAttendancePeriod) {
       Date.parse(b.starts_at ?? "1970-01-01") - Date.parse(a.starts_at ?? "1970-01-01") ||
       a.id.localeCompare(b.id),
   );
-  return {
-    user,
-    can,
-    parent,
-    children,
-    student,
-    studentName,
-    period,
-    rangeError,
-    query,
-    records,
-    setStudent: (id: string) => selectStudent(id),
-    setPeriod: (next: typeof period) => setPeriod(next),
-  };
+  return { ...scope, query, records };
 }

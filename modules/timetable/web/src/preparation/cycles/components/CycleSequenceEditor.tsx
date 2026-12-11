@@ -225,9 +225,9 @@ export function CycleSequenceEditor({
                 }}
               />
               <p className="pb-2 text-sm text-(--color-muted-foreground)">
-                {moduleI18n.t("timetable:copy.completeSequence")}
-                {phases.reduce((sum, phase) => sum + phase.duration, 0)}{" "}
-                {moduleI18n.t("timetable:copy.weeks")}
+                {t("cycle.duration", {
+                  count: phases.reduce((sum, phase) => sum + phase.duration, 0),
+                })}
               </p>
             </div>
             {anchor && monday(anchor) !== anchor && (
@@ -242,7 +242,7 @@ export function CycleSequenceEditor({
               <div className="flex flex-wrap gap-2">
                 <Button
                   isLoading={save.isPending}
-                  disabled={!valid || !dirty}
+                  disabled={!valid || (!dirty && !onSaved)}
                   onClick={() => (!dirty && onSaved ? onSaved() : save.mutate())}
                 >
                   {onSaved

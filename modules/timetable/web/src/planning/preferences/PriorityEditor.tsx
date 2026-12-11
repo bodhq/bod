@@ -8,6 +8,7 @@ import {
   ChoiceGroup,
   DetailList,
   Dialog,
+  DisclosureSummary,
   ErrorState,
   FormActions,
   Input,
@@ -18,6 +19,7 @@ import {
 } from "@bod/core";
 import { useId, useState } from "react";
 
+import { DailyEndEditor } from "./components/DailyEndEditor";
 import { usePriorityEditor } from "./usePriorityEditor";
 
 export function PriorityEditor({
@@ -74,6 +76,7 @@ export function PriorityEditor({
   const number = (
     key:
       | "max_gaps"
+      | "student_weight"
       | "min_day_distance"
       | "max_periods_per_day"
       | "max_distance"
@@ -304,8 +307,45 @@ export function PriorityEditor({
             }))}
           />
         )}
-        {code === "minimize_gaps" && number("max_gaps", 0, 30)}
-        {code === "avoid_late_ends" && time("latest_end", true)}
+        {code === "minimize_gaps" && (
+          <>
+            {number("max_gaps", 0, 30)}
+            {"student_weight" in definition.parameters && parameters.scope !== "teacher" && (
+              <details>
+                <DisclosureSummary>{t("priority.studentGapImportance")}</DisclosureSummary>
+                <div className="ui-stack">
+                  <p>{t("priority.studentGapHint")}</p>
+                  {number("student_weight", 1, 1000)}
+                </div>
+              </details>
+            )}
+          </>
+        )}
+        {code === "avoid_late_ends" && (
+          <>
+            {time("latest_end", true)}
+            {"penalty_mode" in definition.parameters && (
+              <ChoiceGroup
+                label={t("priority.lateScoring")}
+                value={String(parameters.penalty_mode ?? "days")}
+                options={(["days", "quarter_hours"] as const).map((value) => ({
+                  value,
+                  label: t(`priority.lateScoring.${value}`),
+                }))}
+                onChange={(value) => change("penalty_mode", value)}
+                disabled={save.isPending || version.status !== "draft"}
+              />
+            )}
+            {"latest_end_by_day" in definition.parameters && (
+              <DailyEndEditor
+                parameters={parameters}
+                onChange={(key, value) => change(key, value)}
+                priorities={"day_weights" in definition.parameters}
+                disabled={save.isPending || version.status !== "draft"}
+              />
+            )}
+          </>
+        )}
         {code === "spread_subjects" && (
           <div className="ui-form-grid">
             {number("min_day_distance", 1, 6)}

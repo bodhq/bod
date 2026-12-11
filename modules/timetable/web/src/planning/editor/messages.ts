@@ -1,5 +1,23 @@
 import type { MessageShape } from "@bod/core";
 export const editorCs = {
+  "placement.linkedRoom": "Učebna: {{assignment}}",
+  "placement.linkedPlacement":
+    "Počet hodin společného umístění: {{count}}. Navazující a souběžná výuka se umístí spolu. Učebny všech hodin zkontrolujte v náhledu; chybějící učebny tam můžete doplnit.",
+  "placement.samePosition":
+    "Vyberte hodiny na různých místech v rozvrhu. Výměna ve stejném čase by nic nezměnila.",
+  "placement.linkedCount":
+    "Počet hodin v propojeném bloku: {{count}}. Přesun a odebrání se týkají celého bloku.",
+  "placement.removeLinked":
+    "Počet společně odebíraných hodin: {{count}}. Zůstanou v úvazcích k opětovnému umístění. Nejdříve se zobrazí náhled změny.",
+  "placement.sameBlock": "Vyberte hodinu z jiného bloku. Propojené hodiny se přesouvají společně.",
+  "placement.linkedSwap":
+    "Počet společně vyměňovaných hodin: {{count}}. Náhled ověří oba celé bloky.",
+  "placement.linkedMove":
+    "Počet společně přesouvaných hodin: {{count}}. Ostatní hodiny i učebny zůstanou zachované; změna učebny platí pro vybranou hodinu.",
+  "placement.blockOutsideDay":
+    "Celý propojený blok se od vybrané hodiny nevejde do zvonění. Vyberte dřívější začátek.",
+  "placement.blockLocked":
+    "Některá propojená hodina je zamčená. Před přesunem celého bloku ji odemkněte.",
   "studio.unlockBeforeEditing": "Hodina je zamčená. Pro úpravu nebo přesun ji nejprve odemkněte.",
   "studio.movingTitle": "Přesun hodiny",
   "studio.movingHint":
@@ -127,6 +145,23 @@ export const editorCs = {
     "Chybí složení skupin. Kontrola učitele, stejné skupiny a obsazených učeben zůstává dostupná. Úplný návrh ověří server před publikací.",
 } as const;
 export const editorEn = {
+  "placement.linkedRoom": "Room: {{assignment}}",
+  "placement.linkedPlacement":
+    "Lessons placed together: {{count}}. Consecutive and synchronized teaching is placed together. Check all rooms in the preview; missing rooms can be assigned there.",
+  "placement.samePosition":
+    "Choose lessons at different timetable positions. Swapping the same time would not change anything.",
+  "placement.linkedCount":
+    "Linked block: {{count}} lessons. Moving and removal affect the whole block.",
+  "placement.removeLinked":
+    "This removes {{count}} linked lessons from the draft together. They remain in the teaching load for placement again. A preview appears first.",
+  "placement.sameBlock": "Choose a lesson from another block. Linked lessons move together.",
+  "placement.linkedSwap":
+    "This swaps {{count}} linked lessons together. The preview checks both complete blocks.",
+  "placement.linkedMove":
+    "This moves {{count}} linked lessons together. Other lessons and rooms stay unchanged; the room choice applies to the selected lesson.",
+  "placement.blockOutsideDay":
+    "The whole linked block does not fit within the bell schedule from this period. Choose an earlier start.",
+  "placement.blockLocked": "A linked lesson is locked. Unlock it before moving the whole block.",
   "studio.unlockBeforeEditing": "This lesson is locked. Unlock it before editing or moving it.",
   "studio.movingTitle": "Move a lesson",
   "studio.movingHint":

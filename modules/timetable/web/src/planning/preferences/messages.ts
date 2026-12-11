@@ -1,5 +1,23 @@
 import type { MessageShape } from "@bod/core";
 export const preferenceCs = {
+  "priority.studentGapImportance": "Přednost souvislého dne žáků",
+  "priority.studentGapHint":
+    "Vyšší násobek dává omezení oken žáků větší přednost než přesunům a koncům výuky. Okna učitelů používají základní váhu pravidla.",
+  "priority.field.student_weight": "Násobek váhy pro žáky",
+  "priority.lateScoring": "Jak hodnotit pozdní konec",
+  "priority.lateScoring.days": "Podle počtu pozdních dnů",
+  "priority.lateScoring.quarter_hours": "Podle překročení po 15 minutách",
+  "priority.dayImportance": "Důležitost dne",
+  "priority.dayImportanceHint":
+    "1 je běžná důležitost. Vyšší hodnota dává kratšímu dni větší přednost.",
+  "priority.dayImportanceSummary": "{{day}}: důležitost {{weight}}",
+
+  "priority.dailyEnds": "Konec výuky podle dne",
+  "priority.dailyEndsHint":
+    "Bez výjimky platí společný preferovaný konec. Pro jiný čas, například kratší pátek, zapněte výjimku. Jde o přání, nikoli pevný zákaz výuky.",
+  "priority.noEndPreference": "Bez časové preference",
+  "priority.inheritedEnd": "Společný čas: {{time}}",
+  "priority.overrideDay": "Výjimka: {{day}}",
   "priority.visual.overview": "Přehled",
   "priority.visual.description":
     "Povinné podmínky určují přípustný výsledek. Preference zlepšují rozmístění hodin.",
@@ -177,6 +195,24 @@ export const preferenceCs = {
   "priority.scope.student": "Žáci",
 } as const;
 export const preferenceEn = {
+  "priority.studentGapImportance": "Prioritize continuous student days",
+  "priority.studentGapHint":
+    "A higher multiplier prioritizes student gaps over transfers and finishing times. Teacher gaps use the base rule weight.",
+  "priority.field.student_weight": "Student weight multiplier",
+  "priority.lateScoring": "How to score late finishes",
+  "priority.lateScoring.days": "Count late days",
+  "priority.lateScoring.quarter_hours": "Count 15-minute overruns",
+  "priority.dayImportance": "Day importance",
+  "priority.dayImportanceHint":
+    "1 is normal importance. Higher values give earlier finishes more priority.",
+  "priority.dayImportanceSummary": "{{day}}: importance {{weight}}",
+
+  "priority.dailyEnds": "Finish time by weekday",
+  "priority.dailyEndsHint":
+    "Days without an override use the shared preferred finish. Enable an override for a different time, such as a shorter Friday. This is a preference, not a ban on teaching.",
+  "priority.noEndPreference": "No preferred finish time",
+  "priority.inheritedEnd": "Shared time: {{time}}",
+  "priority.overrideDay": "Override: {{day}}",
   "priority.visual.overview": "Overview",
   "priority.visual.description":
     "Required conditions define a valid result. Preferences improve lesson placement.",

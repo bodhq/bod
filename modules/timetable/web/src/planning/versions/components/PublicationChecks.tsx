@@ -8,7 +8,6 @@ import {
   Button,
   DateBadge,
   DetailHeader,
-  DetailList,
   ErrorState,
   LoadingState,
   NavigationButton,
@@ -23,8 +22,10 @@ import { useState } from "react";
 
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { combineStudentFindings, isPreferenceFinding } from "../../analysis/findings";
-import { publicationTitle } from "../publication";
+import { PlacementTerms } from "../../editor/components/PlacementTerms";
+import { publicationTitle, type ReviewFinding } from "../publication";
 import { PublicationFindings } from "./PublicationFindings";
+import { ReplacePublishedButton } from "./ReplacePublishedDialog";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 
@@ -120,7 +121,7 @@ export function PublicationChecks({
               ? "blocks"
               : context.resource === "group_divisions"
                 ? "groups"
-                : "prepare";
+                : "cycle";
     onPrepare?.(step, step === "teaching" ? String(assignment?.id ?? "") : undefined);
   };
   const issueContext = {
@@ -131,8 +132,9 @@ export function PublicationChecks({
     entries: model.entries,
   };
   const findings = published ? [] : (publication?.issues ?? []);
-  const priorityFindings = findings.filter((issue) => issue.reason === "version_overlap");
-  const remainingFindings = findings.filter((issue) => issue.reason !== "version_overlap");
+  const orderedFindings = [...findings].sort(
+    (a, b) => Number(b.reason === "version_overlap") - Number(a.reason === "version_overlap"),
+  );
   const blockerCount = findings.length + errors.length;
   const currentView =
     view ||
@@ -159,6 +161,7 @@ export function PublicationChecks({
     const localEntry = model.entries.find((row) =>
       issue.context.entry_ids?.includes(String(row.id)),
     );
+    const cycleWeek = model.weeks.find((row) => row.id === issue.context.cycle_week_id);
     const external = issue.context.entry_ids?.some(
       (id) => !model.entries.some((row) => row.id === id),
     );
@@ -190,11 +193,7 @@ export function PublicationChecks({
                 {model.name(issue.context.room_id, "rooms", t("copy.room"))}
               </Badge>
             )}
-            {issue.context.cycle_week_id && (
-              <Badge kind="week">
-                {model.weeks.find((row) => row.id === issue.context.cycle_week_id)?.code}
-              </Badge>
-            )}
+            {cycleWeek && <Badge kind="week">{cycleWeek.code}</Badge>}
           </>
         }
         actions={
@@ -216,6 +215,10 @@ export function PublicationChecks({
         }
       >
         {assignment && <p>{t(publicationTitle(issue.reason))}</p>}
+        {localEntry && <PlacementTerms model={model} rows={[localEntry]} />}
+        {(issue.context.occurrences ?? 0) > 1 && (
+          <p>{t("review.repeatedFinding", { count: issue.context.occurrences ?? 1 })}</p>
+        )}
         {issue.reason === "workload_mismatch" && workload?.required_periods != null && (
           <p>
             {t("studio.placed", {
@@ -244,6 +247,26 @@ export function PublicationChecks({
       </RecordRow>
     );
   };
+  const renderFindings = (rows: ReviewFinding[]) => {
+    const publication = rows.flatMap((row) => (row.source === "publication" ? [row.issue] : []));
+    const diagnostic = rows.flatMap((row) => (row.source === "diagnostic" ? [row.issue] : []));
+    return (
+      <>
+        {!!publication.length && (
+          <ul className="ui-plain-list">{publication.map(renderFinding)}</ul>
+        )}
+        {!!diagnostic.length && (
+          <PlanningIssues
+            issues={diagnostic}
+            grouped={false}
+            context={issueContext}
+            onLocate={locate}
+            onRule={openRule}
+          />
+        )}
+      </>
+    );
+  };
   return (
     <Panel id="publication-checks" tabIndex={-1} className="ui-stack">
       <PanelHeader
@@ -253,10 +276,16 @@ export function PublicationChecks({
         description={t(published ? "review.publishedDescription" : "review.description")}
         actions={
           <div className="page-actions">
+            {model.can("timetable.publish") &&
+              model.writable &&
+              model.data.overview &&
+              findings.some((issue) => issue.reason === "version_overlap") && (
+                <ReplacePublishedButton overview={model.data.overview} />
+              )}
             <NavigationButton
               size="default"
               aria-label={t("review.repeat")}
-              disabled={diagnostics.isFetching}
+              disabled={!model.canDiagnose || diagnostics.isFetching}
               onClick={() => {
                 if (model.canDiagnose) void model.check();
               }}
@@ -276,42 +305,19 @@ export function PublicationChecks({
         }
       />
       {context}
-      {complete && !!priorityFindings.length && (
-        <ul className="ui-plain-list">{priorityFindings.map(renderFinding)}</ul>
-      )}
       <div role="status" className="ui-stack">
         {!published && (
           <DetailHeader
             title={t(
               !complete
                 ? "publication.checksIncomplete"
-                : published
-                  ? "review.publishedTitle"
-                  : model.publicationReady
-                    ? "review.ready"
-                    : "review.notReady",
+                : model.publicationReady
+                  ? "review.ready"
+                  : "review.notReady",
             )}
           />
         )}
-        <DetailList
-          items={[
-            {
-              key: "blockers",
-              label: t("review.requiredFixes"),
-              value: complete ? blockerCount : "—",
-            },
-            {
-              key: "warnings",
-              label: t("review.needsReview"),
-              value: complete ? warnings.length : "—",
-            },
-            {
-              key: "preferences",
-              label: t("priority.preferences"),
-              value: complete ? preferences.length : "—",
-            },
-          ]}
-        />
+        {complete && <p>{t("review.findingUnits")}</p>}
       </div>
       {!model.writable && !published && <p>{t("review.readOnly")}</p>}
       {model.canDiagnose &&
@@ -320,58 +326,60 @@ export function PublicationChecks({
         ) : diagnostics.isError ? (
           <ErrorState error={diagnostics.error} onRetry={model.check} />
         ) : null)}
-      {actions}
-      {(!!warnings.length || !!preferences.length) && (
-        <ViewSwitcher
-          label={t("review.findings")}
-          value={currentView}
-          onChange={setView}
-          items={[
-            { id: "blockers", title: t("review.requiredFixCount", { count: blockerCount }) },
-            { id: "warnings", title: t("review.needsReviewCount", { count: warnings.length }) },
-            {
-              id: "preferences",
-              title: t("review.preferenceCount", { count: preferences.length }),
-            },
-          ]}
-        />
-      )}
-      {currentView === "blockers" ? (
+      {complete && (
         <>
-          {!!remainingFindings.length && (
-            <PublicationFindings issues={remainingFindings} renderFinding={renderFinding} />
-          )}
-          {!!errors.length && (
-            <PlanningIssues
-              issues={errors}
-              context={issueContext}
-              onLocate={locate}
-              onRule={openRule}
-            />
-          )}
-          {complete && !blockerCount && (
+          <ViewSwitcher
+            label={t("review.findings")}
+            value={currentView}
+            onChange={setView}
+            items={[
+              { id: "blockers", title: t("review.requiredFixes") },
+              { id: "warnings", title: t("review.needsReview") },
+              { id: "preferences", title: t("priority.preferences") },
+            ]}
+          />
+          <p>
+            {t(
+              currentView === "blockers"
+                ? "review.blockersHint"
+                : currentView === "warnings"
+                  ? "review.warningsHint"
+                  : "review.preferencesHint",
+            )}
+          </p>
+          <PublicationFindings
+            key={currentView}
+            issues={currentView === "blockers" ? orderedFindings : []}
+            diagnostics={
+              currentView === "blockers"
+                ? errors
+                : currentView === "warnings"
+                  ? warnings
+                  : preferences
+            }
+            renderFindings={renderFindings}
+          />
+          {!(currentView === "blockers"
+            ? blockerCount
+            : currentView === "warnings"
+              ? warnings.length
+              : preferences.length) && (
             <p>
               {t(
-                published
+                currentView === "blockers"
                   ? "review.noBlockingFindings"
-                  : model.publicationReady
-                    ? "workspace.readyToPublish"
-                    : "review.notReady",
+                  : currentView === "warnings"
+                    ? "review.noWarnings"
+                    : "review.noPreferences",
               )}
             </p>
           )}
         </>
-      ) : (
-        <PlanningIssues
-          issues={currentView === "preferences" ? preferences : warnings}
-          context={issueContext}
-          onLocate={locate}
-          onRule={openRule}
-        />
       )}
       {(!model.planning.membershipAvailable || model.planning.errors.length > 0) && (
         <p>{t("review.partial")}</p>
       )}
+      {actions}
     </Panel>
   );
 }

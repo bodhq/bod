@@ -23,7 +23,7 @@ export function useGenerationPreview(
   const [side, setSide] = useState("after");
   const [requestedGroup, setGroupId] = useState(model.groupId);
   const [teacherId, setTeacherId] = useState("");
-  const [weekId, setWeekId] = useState("");
+  const [weekId, setWeekId] = useState(String(model.week?.id ?? ""));
   const [selectedId, setSelectedId] = useState("");
   const overview = side === "before" ? query.data?.before : query.data?.after;
   const week = overview?.cycle_weeks.find((week) => week.id === weekId) ?? overview?.cycle_weeks[0];
@@ -53,10 +53,9 @@ export function useGenerationPreview(
       (!groupId || scope.has(String(row.group_id))) && (!teacherId || row.teacher_id === teacherId),
   );
   const entries = overview?.entries ?? [];
+  const visibleAssignmentIds = new Set(visibleAssignments.map((row) => row.id));
   const visibleEntries = entries.filter(
-    (row) =>
-      row.cycle_week_id === week?.id &&
-      visibleAssignments.some((a) => a.id === row.teaching_assignment_id),
+    (row) => row.cycle_week_id === week?.id && visibleAssignmentIds.has(row.teaching_assignment_id),
   );
   const group = (row: Row) => String(row.group_name ?? t("studio.group"));
   const subject = (row: Row) => String(row.subject_name ?? t("studio.teaching"));
@@ -64,13 +63,14 @@ export function useGenerationPreview(
   const changes = query.data
     ? placementChanges(query.data.before.entries, query.data.after.entries)
     : [];
-  const locate = (id: string) => {
-    const entry = query.data?.after.entries.find((row) => row.id === id);
+  const locate = (id: string, side: "before" | "after" = "after") => {
+    const snapshot = query.data?.[side];
+    const entry = snapshot?.entries.find((row) => row.id === id);
     if (!entry) return;
-    const assignment = query.data?.after.assignments.find(
+    const assignment = snapshot?.assignments.find(
       (row) => row.teaching_assignment_id === entry.teaching_assignment_id,
     );
-    setSide("after");
+    setSide(side);
     setWeekId(entry.cycle_week_id);
     setGroupId(assignment?.group_id ?? "");
     setTeacherId("");

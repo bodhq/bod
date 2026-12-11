@@ -11,7 +11,7 @@ import {
   Users,
 } from "lucide-react";
 
-export const defaultPlannerStep = "prepare";
+export const defaultPlannerStep = "cycle";
 export const phases = [
   {
     id: "prepare",
@@ -20,7 +20,7 @@ export const phases = [
     },
     titleKey: "planner.phase.prepare",
     icon: ClipboardList,
-    ids: ["prepare", "plans", "cycle", "groups", "teaching", "setup", "blocks", "calendar"],
+    ids: ["plans", "cycle", "groups", "teaching", "setup", "blocks", "calendar"],
   },
   {
     id: "versions",
@@ -41,29 +41,11 @@ export const phases = [
     ids: ["review"],
   },
 ] as const;
-export const preparationTasks = [
-  { id: "plans", descriptionKey: "planner.task.plans" },
-  { id: "cycle", descriptionKey: "planner.task.cycle" },
-  { id: "groups", descriptionKey: "planner.task.groups" },
-  { id: "teaching", descriptionKey: "planner.task.teaching" },
-  { id: "setup", descriptionKey: "planner.task.setup" },
-] as const;
-export const preparationOrder = [...preparationTasks.map((task) => task.id), "versions", "review"];
-
 export function plannerPhase(step: string) {
   return phases.findIndex((phase) => (phase.ids as readonly string[]).includes(step));
 }
 
 export const steps = [
-  {
-    id: "prepare",
-    categoryKey: "planner.category.prepare",
-    get title() {
-      return moduleI18n.t("timetable:copy.preparation");
-    },
-    titleKey: "planner.step.prepare",
-    icon: ClipboardList,
-  },
   {
     id: "plans",
     categoryKey: "planner.category.plans",
@@ -156,7 +138,6 @@ export const steps = [
   },
 ] as const;
 export const sections: Record<string, { ids: string[] }> = {
-  prepare: { ids: [] },
   blocks: { ids: [] },
   groups: { ids: [] },
   plans: { ids: ["teaching_plans"] },

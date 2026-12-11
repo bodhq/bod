@@ -6,7 +6,8 @@ from fastapi import APIRouter, Query
 from ..planning_router import router as base_router
 from ..planning_router import service
 from ..planning_schemas import PlacementResult, PlanningCommand
-from ..repository import PlanningSnapshot, content_hash
+from ..repository import PlanningSnapshot
+from .progress import placement_result_revision
 from .schemas import (
     GenerationAccept,
     GenerationCapabilities,
@@ -70,7 +71,9 @@ def run_status(
             result.replacements = result.replacements[offset : offset + limit]
             result.differences = result.differences[offset : offset + limit]
         return GenerationResultPage(
-            result_revision=content_hash(run["result"]) if run["result"] else None,
+            result_revision=placement_result_revision(run["result"])
+            if run["result"]
+            else None,
             run=GenerationRunRead.model_validate(
                 run | {"has_result": result is not None}
             ),

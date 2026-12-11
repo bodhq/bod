@@ -1,5 +1,6 @@
 """Shared, read-only resource checks for publication and editor diagnostics."""
 
+import json
 from collections.abc import Iterator
 from datetime import date, datetime, time
 from typing import Any, Literal
@@ -106,7 +107,6 @@ PREFERENCE_OBSERVATION_FIELDS = (
     "gap_intervals",
     "gap_count",
     "gap_limit",
-    "preferred_end",
     "actual_end",
     "timezone",
 )
@@ -180,13 +180,16 @@ def lesson_issues(
     check_unavailability: bool = True,
     check_resources: bool = True,
     include_warnings: bool = False,
+    lunch_findings: list[TimetableIssue] | None = None,
 ) -> Iterator[TimetableIssue]:
     from bod_core.modules import hook_results
 
     from .extra_lessons import extra_row, regular_extra_collisions
     from .lunch import evaluate_lunch
 
-    yield from evaluate_lunch(repo, lessons)[0]
+    yield from (
+        evaluate_lunch(repo, lessons)[0] if lunch_findings is None else lunch_findings
+    )
     yield from regular_extra_collisions(repo, lessons)
 
     if check_resources:
@@ -351,6 +354,41 @@ def lesson_issues(
                 )
 
 
+def compact_student_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
+    combined: dict[str, TimetableIssue] = {}
+    result = []
+    for issue in issues:
+        if (
+            issue.severity != "warning"
+            or issue.preference_id is None
+            or issue.teacher_id is not None
+            or not issue.student_ids
+        ):
+            result.append(issue)
+            continue
+        identity = issue.model_dump(
+            mode="json", exclude={"student_ids", "penalty", "violation_units"}
+        )
+        identity["entry_ids"] = sorted(identity["entry_ids"])
+        identity["teaching_assignment_ids"] = sorted(
+            identity["teaching_assignment_ids"]
+        )
+        key = json.dumps(identity, sort_keys=True)
+        previous = combined.get(key)
+        if previous is None:
+            previous = issue.model_copy(deep=True)
+            combined[key] = previous
+            result.append(previous)
+        else:
+            # stejny problem cele skupiny zachovava pocet dnu a scita dopad na zaka
+            previous.student_ids = sorted(
+                set(previous.student_ids) | set(issue.student_ids), key=str
+            )
+            previous.penalty += issue.penalty
+            previous.violation_units += issue.violation_units
+    return result
+
+
 def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
     """Keep the first date and count repetitions instead of returning a whole year."""
     result: dict[tuple[Any, ...], TimetableIssue] = {}
@@ -368,6 +406,7 @@ def summarize_issues(issues: list[TimetableIssue]) -> list[TimetableIssue]:
             issue.division_id,
             tuple(issue.student_ids),
             issue.preference_id,
+            issue.preferred_end,
             issue.from_room_id,
             issue.to_room_id,
             issue.required_transfer_seconds,

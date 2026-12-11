@@ -66,25 +66,47 @@ def lunch_rosters(
 def free_lunch(
     rows: list[dict[str, Any]], parameters: LunchParameters, zone: ZoneInfo
 ) -> tuple[float, float] | None:
-    start, end = minutes(parameters.window_start), minutes(parameters.window_end)
-    cursor = start
-    for row in sorted(rows, key=lambda row: row["starts_at"]):
-        local_start = row["starts_at"].astimezone(zone)
-        local_end = row["ends_at"].astimezone(zone)
-        occupied_start = minutes(local_start.time())
-        occupied_end = (
+    occupied = [
+        (
+            minutes(row["starts_at"].astimezone(zone).time()),
             24 * 60
-            if local_end.date() > local_start.date()
-            else minutes(local_end.time())
+            if row["ends_at"].astimezone(zone).date()
+            > row["starts_at"].astimezone(zone).date()
+            else minutes(row["ends_at"].astimezone(zone).time()),
         )
-        if occupied_end <= start or occupied_start >= end:
-            continue
-        if occupied_start - cursor >= parameters.duration_minutes:
-            return cursor, cursor + parameters.duration_minutes
-        cursor = max(cursor, occupied_end)
-    if end - cursor >= parameters.duration_minutes:
-        return cursor, cursor + parameters.duration_minutes
-    return None
+        for row in rows
+    ]
+    return select_lunch(occupied, parameters)
+
+
+def select_lunch(
+    occupied: list[tuple[float, float]], parameters: LunchParameters
+) -> tuple[float, float] | None:
+    candidates = lunch_candidates([end for _, end in occupied], parameters)
+    available = [
+        (start, start + parameters.duration_minutes)
+        for start in candidates
+        if not any(
+            left < start + parameters.duration_minutes and start < right
+            for left, right in occupied
+        )
+    ]
+    # obed mezi vyukou ma prednost pred pauzou pred prvni nebo po posledni hodine
+    return next(
+        (
+            interval
+            for interval in available
+            if any(end <= interval[0] for _, end in occupied)
+            and any(start >= interval[1] for start, _ in occupied)
+        ),
+        available[0] if available else None,
+    )
+
+
+def lunch_candidates(ends: list[float], parameters: LunchParameters) -> list[float]:
+    lower = minutes(parameters.window_start)
+    upper = minutes(parameters.window_end) - parameters.duration_minutes
+    return sorted(value for value in {lower, *ends} if lower <= value <= upper)
 
 
 def evaluate_lunch(

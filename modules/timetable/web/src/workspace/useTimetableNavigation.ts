@@ -19,7 +19,12 @@ export function useTimetableNavigation(beforeChange?: (action: () => void) => vo
   return {
     can,
     read: can("timetable.read"),
-    manage: can("timetable.edit") || can("timetable.substitute") || ownRequests,
+    manage:
+      can("timetable.edit") ||
+      can("timetable.substitute") ||
+      can("timetable.extra.request") ||
+      can("timetable.extra.review") ||
+      ownRequests,
     selected,
     items: timetableViews
       .filter((item) => availableTimetableItem(item, can, ownRequests))

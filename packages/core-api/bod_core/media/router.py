@@ -4,7 +4,6 @@ from io import BytesIO
 from typing import Annotated, Any
 from urllib.parse import quote, unquote
 from uuid import UUID
-from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
 from bod_core.access.services import AccessContext
@@ -23,6 +22,8 @@ from bod_core.exceptions import AppException, ErrorCode
 from bod_core.modules import hook_results
 from bod_core.operations.service import IdempotentCommand, execute
 from bod_core.users.models import utcnow
+from defusedxml import ElementTree
+from defusedxml.common import DefusedXmlException
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import Field
@@ -331,7 +332,9 @@ def preview_office(data: bytes, content_type: str) -> str:
                 try:
                     member = archive.getinfo("xl/sharedStrings.xml")
                     if member.file_size <= 2 * 1024 * 1024:
-                        root = ElementTree.fromstring(archive.read(member))
+                        root = ElementTree.fromstring(
+                            archive.read(member), forbid_dtd=True
+                        )
                         strings = [
                             "".join(item.itertext())
                             for item in root
@@ -345,7 +348,7 @@ def preview_office(data: bytes, content_type: str) -> str:
                     return ""
                 if sheet.file_size > 2 * 1024 * 1024:
                     return ""
-                root = ElementTree.fromstring(archive.read(sheet))
+                root = ElementTree.fromstring(archive.read(sheet), forbid_dtd=True)
                 rows = []
                 for row in root.iter():
                     if not row.tag.endswith("}row"):
@@ -373,12 +376,18 @@ def preview_office(data: bytes, content_type: str) -> str:
                     continue
                 if member.file_size > 2 * 1024 * 1024:
                     continue
-                root = ElementTree.fromstring(archive.read(member))
+                root = ElementTree.fromstring(archive.read(member), forbid_dtd=True)
                 parts.extend(
                     value.strip() for value in root.itertext() if value.strip()
                 )
             return " ".join(parts)
-    except (BadZipFile, ElementTree.ParseError, ValueError, RuntimeError) as error:
+    except (
+        BadZipFile,
+        ElementTree.ParseError,
+        DefusedXmlException,
+        ValueError,
+        RuntimeError,
+    ) as error:
         raise AppException(
             422, ErrorCode.VALIDATION_ERROR, "Soubor nelze zobrazit."
         ) from error
