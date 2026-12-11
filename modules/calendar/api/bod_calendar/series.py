@@ -226,30 +226,15 @@ def create_series(
 
 
 @router.get("/{event_id}/series", response_model=list[SeriesRead])
-def list_series(
-    event_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
+def list_series(event_id: UUID, actor: CurrentContextDep, session: SessionDep, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)) -> object:
     current = service(session, "school_events", SchoolEvent, "calendar.write")
 
     def read(fresh: AccessContext) -> list[SeriesRead]:
         event = current.repo.one("school_events", id=event_id)
         authorize(editable(fresh, event), "Série spravuje pořadatel události.")
         table = current.repo.table("school_event_series")
-        rows = current.repo.db.execute(
-            select(table)
-            .where(table.c.event_id == event_id)
-            .order_by(table.c.created_at, table.c.id)
-            .offset(offset)
-            .limit(limit)
-        ).mappings()
-        return [
-            SeriesRead.model_validate(series_view(current.repo, dict(row)))
-            for row in rows
-        ]
+        rows = current.repo.db.execute(select(table).where(table.c.event_id == event_id).order_by(table.c.created_at, table.c.id).offset(offset).limit(limit)).mappings()
+        return [SeriesRead.model_validate(series_view(current.repo, dict(row))) for row in rows]
 
     return current.transaction(actor, permission(actor), read)
 

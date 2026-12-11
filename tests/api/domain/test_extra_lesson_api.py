@@ -1,0 +1,237 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+
+import bod_timetable.extra_lessons as extra_lessons
+import pytest
+
+from .test_er_workflows import post, publish, setup_plan
+
+
+@pytest.fixture
+def lesson_setup(api, teacher, student, monkeypatch):
+    monkeypatch.setattr(
+        extra_lessons, "utcnow", lambda: datetime(2026, 8, 1, tzinfo=UTC)
+    )
+    data = setup_plan(api, teacher, student)
+    publish(api, data)
+    url = f"/api/v1/timetable/teaching-plans/{data['plan']['id']}/cycle"
+    data["revision"] = api.get(url).json()["revision"]
+    return data
+
+
+def proposal(data, teacher):
+    return {
+        "command_id": str(uuid4()),
+        "expected_revision": data["revision"],
+        "group_id": data["group"]["id"],
+        "subject_id": data["subject"]["id"],
+        "teacher_id": str(teacher.actor_id),
+        "starts_at": "2026-09-10T12:00:00+02:00",
+        "ends_at": "2026-09-10T12:45:00+02:00",
+        "note": "Mimořádná výuka",
+    }
+
+
+def test_extra_lesson_publish_cancel_and_replay(api, teacher, student, lesson_setup):
+    base = "/api/v1/timetable/extra-lesson-requests"
+    payload = proposal(lesson_setup, teacher)
+    assert student.post(base, json=payload).status_code == 403
+    created = api.post(base, json=payload)
+    assert created.status_code == 201, created.text
+    context = created.json()
+    assert context["request"]["status"] == "proposed"
+    assert context["findings"] == []
+    assert api.post(base, json=payload).json() == context
+    identifier = context["request"]["id"]
+    assert student.get(f"{base}/{identifier}/context").status_code == 403
+    action = {
+        "command_id": str(uuid4()),
+        "expected_revision": context["revision"],
+        "decision": "publish",
+    }
+    assert student.post(f"{base}/{identifier}/decision", json=action).status_code == 403
+    published = api.post(f"{base}/{identifier}/decision", json=action)
+    assert published.status_code == 200, published.text
+    assert published.json()["status"] == "published"
+    assert (
+        api.post(f"{base}/{identifier}/decision", json=action).json()
+        == published.json()
+    )
+    public = "/api/v1/timetable/extra-lessons"
+    dates = {"date_from": "2026-09-10", "date_to": "2026-09-11"}
+    visible = student.get(public, params=dates)
+    assert visible.status_code == 200
+    assert [row["id"] for row in visible.json()] == [identifier]
+    refreshed = api.get(f"{base}/{identifier}/context").json()
+    assert [item["decision"] for item in refreshed["history"]] == ["publish"]
+    cancelled = api.post(
+        f"{base}/{identifier}/decision",
+        json={
+            "command_id": str(uuid4()),
+            "expected_revision": refreshed["revision"],
+            "decision": "cancel",
+            "note": "Změna plánu",
+        },
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["status"] == "cancelled"
+    assert student.get(public, params=dates).json() == []
+    context = api.get(f"{base}/{identifier}/context").json()
+    assert {item["decision"] for item in context["history"]} == {"publish", "cancel"}
+
+
+@pytest.mark.parametrize("case", ["past", "different_day", "outside_year"])
+def test_extra_lesson_rejects_invalid_time_without_creating_request(
+    api, teacher, lesson_setup, case
+):
+    base = "/api/v1/timetable/extra-lesson-requests"
+    payload = proposal(lesson_setup, teacher)
+    if case == "past":
+        payload["starts_at"] = "2026-07-01T10:00:00+02:00"
+        payload["ends_at"] = "2026-07-01T11:00:00+02:00"
+    elif case == "different_day":
+        payload["starts_at"] = "2026-09-10T23:30:00+02:00"
+        payload["ends_at"] = "2026-09-11T00:30:00+02:00"
+    else:
+        payload["starts_at"] = "2028-01-01T10:00:00+01:00"
+        payload["ends_at"] = "2028-01-01T11:00:00+01:00"
+    response = api.post(base, json=payload)
+    assert response.status_code in {409, 422}, response.text
+    assert api.get(base).json() == []
+
+
+def test_extra_lesson_collision_blocks_publishing(api, teacher, lesson_setup):
+    base = "/api/v1/timetable/extra-lesson-requests"
+    payload = proposal(lesson_setup, teacher) | {
+        "starts_at": "2026-09-01T08:00:00+02:00",
+        "ends_at": "2026-09-01T08:45:00+02:00",
+    }
+    created = api.post(base, json=payload)
+    assert created.status_code == 201, created.text
+    context = created.json()
+    assert any(item["code"] == "teacher_collision" for item in context["findings"])
+    identifier = context["request"]["id"]
+    result = api.post(
+        f"{base}/{identifier}/decision",
+        json={
+            "command_id": str(uuid4()),
+            "expected_revision": context["revision"],
+            "decision": "publish",
+        },
+    )
+    assert result.status_code == 409, result.text
+    assert (
+        api.get(f"{base}/{identifier}/context").json()["request"]["status"]
+        == "proposed"
+    )
+
+
+def test_teacher_teaching_context_is_scoped_and_paginated(
+    api, teacher, student, clients, lesson_setup
+):
+    url = "/api/v1/timetable/my-teaching-context"
+    params = {"date_from": "2026-09-01", "date_to": "2026-09-23", "limit": 2}
+    assert student.get(url, params=params).status_code == 403
+    response = teacher.get(url, params=params)
+    assert response.status_code == 200, response.text
+    context = response.json()
+    assert context["total"] == 4
+    assert len(context["lessons"]) == 2
+    assert all(row["teacher_id"] == str(teacher.actor_id) for row in context["lessons"])
+    next_page = teacher.get(url, params=params | {"offset": 2}).json()
+    assert next_page["total"] == 4
+    assert len(next_page["lessons"]) == 2
+    assert {row["scheduled_date"] for row in context["lessons"]}.isdisjoint(
+        {row["scheduled_date"] for row in next_page["lessons"]}
+    )
+    other_teacher = clients("teacher", {"timetable.read"})
+    assert other_teacher.get(url, params=params).json()["lessons"] == []
+    assert (
+        teacher.get(
+            url, params={"date_from": "2026-09-01", "date_to": "2027-01-01"}
+        ).status_code
+        == 422
+    )
+
+
+def test_teacher_change_request_can_be_reviewed_without_leaking_to_other_teachers(
+    api, teacher, student, clients, lesson_setup
+):
+    occurrence = post(
+        api,
+        "timetable/lesson-occurrences",
+        {
+            "timetable_entry_id": lesson_setup["entries"][0]["id"],
+            "scheduled_date": "2026-09-01",
+        },
+    )
+    other_teacher = clients("teacher", {"timetable.read"})
+    cycle = f"/api/v1/timetable/teaching-plans/{lesson_setup['plan']['id']}/cycle"
+    revision = api.get(cycle).json()["revision"]
+    url = "/api/v1/timetable/change-requests"
+    payload = {
+        "command_id": str(uuid4()),
+        "expected_revision": revision,
+        "reason": "Žádost o zrušení hodiny",
+        "changes": [
+            {"lesson_occurrence_id": occurrence["id"], "change_type": "cancelled"}
+        ],
+    }
+    assert student.post(url, json=payload).status_code == 403
+    assert other_teacher.post(url, json=payload).status_code == 403
+    created = teacher.post(url, json=payload)
+    assert created.status_code == 201, created.text
+    request = created.json()
+    assert request["status"] == "proposed"
+    assert teacher.post(url, json=payload).json() == request
+    assert [row["id"] for row in teacher.get(url).json()] == [request["id"]]
+    assert other_teacher.get(url).json() == []
+    decision = {
+        "command_id": str(uuid4()),
+        "expected_revision": api.get(cycle).json()["revision"],
+        "decision": "reject",
+        "note": "Výuka se uskuteční",
+    }
+    endpoint = f"{url}/{request['id']}/decide"
+    assert other_teacher.post(endpoint, json=decision).status_code == 403
+    rejected = api.post(endpoint, json=decision)
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+    assert api.post(endpoint, json=decision).json() == rejected.json()
+    assert teacher.get(url).json()[0]["status"] == "rejected"
+
+
+def test_substitution_recommendations_respect_scope_and_do_not_change_schedule(
+    api, teacher, student, clients, lesson_setup
+):
+    replacement = clients("teacher", {"timetable.read"})
+    occurrence = post(
+        api,
+        "timetable/lesson-occurrences",
+        {
+            "timetable_entry_id": lesson_setup["entries"][0]["id"],
+            "scheduled_date": "2026-09-01",
+        },
+    )
+    url = "/api/v1/timetable/substitution-recommendations"
+    payload = {"lesson_occurrence_id": occurrence["id"], "replace": "teacher"}
+    assert student.post(url, json=payload).status_code == 403
+    assert teacher.post(url, json=payload).status_code == 403
+    recommended = api.post(url, json=payload)
+    assert recommended.status_code == 200, recommended.text
+    body = recommended.json()
+    assert body["evaluated_candidates"] >= 1
+    assert any(
+        item["change"]["replacement_teacher_id"] == str(replacement.actor_id)
+        for item in body["candidates"]
+    )
+    post(api, "rooms/room-types", {"code": "STD", "name": "Třída"})
+    room = post(api, "rooms", {"code": "A101", "room_type_code": "STD", "capacity": 10})
+    rooms = teacher.post(url, json=payload | {"replace": "room"})
+    assert rooms.status_code == 200, rooms.text
+    assert any(
+        item["change"]["replacement_room_id"] == room["id"]
+        for item in rooms.json()["candidates"]
+    )
+    assert replacement.post(url, json=payload | {"replace": "room"}).status_code == 403
+    assert api.get("/api/v1/timetable/lesson-changes").json() == []

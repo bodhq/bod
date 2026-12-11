@@ -122,6 +122,16 @@ def engine(tmp_path, monkeypatch, request):
             connection.execute("PRAGMA foreign_keys=ON")
             connection.create_function("btrim", 1, lambda value: value.strip(" "))
             connection.create_function(
+                "greatest",
+                -1,
+                lambda *values: max((v for v in values if v is not None), default=None),
+            )
+            connection.create_function(
+                "least",
+                -1,
+                lambda *values: min((v for v in values if v is not None), default=None),
+            )
+            connection.create_function(
                 "school_date",
                 1,
                 lambda value: (
