@@ -2,9 +2,7 @@
   "format": 1,
   "id": "assignments",
   "title": "Úkoly",
-  "requires": [
-    "school"
-  ],
+  "requires": ["school"],
   "routers": [
     "router",
     "lesson_links",

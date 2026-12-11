@@ -79,7 +79,7 @@ export const versionCs = {
   "publication.acknowledgeRequired": "Před zveřejněním potvrďte kontrolu upozornění.",
   "publication.returnToReview": "Vrátit se ke kontrole",
   "publication.overlapHint":
-    "Ve zvoleném období už platí jiný rozvrh. Kontrola proto může hlásit i kolize mezi oběma variantami. Nejprve vyřešte jejich platnost. Nahrazení zveřejněné varianty zatím není k dispozici. Je-li období chybně zadané, opravte platnost návrhu. Původní rozvrh nemažte.",
+    "Ve zvoleném období už platí jiný rozvrh. Kontrola proto může hlásit i kolize mezi oběma variantami. Pro jeho výměnu použijte „Nahradit zveřejněný rozvrh“ a zkontrolujte návaznost existujících hodin. Je-li období chybně zadané, opravte platnost návrhu. Původní rozvrh nemažte.",
   "compare.open": "Porovnat varianty",
   "compare.title": "Porovnání variant rozvrhu",
   "compare.hint":
@@ -187,7 +187,7 @@ export const versionEn = {
   "publication.acknowledgeRequired": "Confirm that you reviewed the warnings before publishing.",
   "publication.returnToReview": "Return to review",
   "publication.overlapHint":
-    "Another published timetable already covers this period. Checks may therefore report conflicts between the two versions. Resolve their validity first. Replacing a published version is not available yet. If the dates were entered incorrectly, correct the draft validity. Do not delete the original timetable.",
+    "Another published timetable already covers this period. Checks may therefore report conflicts between the two versions. Use “Replace published timetable” and review the continuity of existing lessons. If the dates were entered incorrectly, correct the draft validity. Do not delete the original timetable.",
   "compare.open": "Compare drafts",
   "compare.title": "Compare timetable versions",
   "compare.hint":

@@ -4,7 +4,13 @@
   "title": "Školní kalendář",
   "requires": ["school"],
   "routers": ["router", "registration", "occurrences", "series"],
-  "tables": ["school_events", "event_registration_settings", "event_registrations", "school_event_series", "school_event_occurrences"],
+  "tables": [
+    "school_events",
+    "event_registration_settings",
+    "event_registrations",
+    "school_event_series",
+    "school_event_occurrences"
+  ],
   "permissions": {
     "calendar.read": "Číst školní kalendář",
     "calendar.write": "Pořádat školní události",

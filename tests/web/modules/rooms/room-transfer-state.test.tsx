@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { useAuthStore } from "@core/auth/store";
 import { emptySchoolPlan, schoolPlanStorageKey } from "@modules/rooms/floor-plans/school-plan";
+import "@modules/rooms/i18n";
 import { connectionKey } from "@modules/rooms/transfers/connections";
 import { useRoomTransfers } from "@modules/rooms/transfers/hooks/useRoomTransfers";
 import { useTransferSetup } from "@modules/rooms/transfers/hooks/useTransferSetup";

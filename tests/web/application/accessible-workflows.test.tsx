@@ -298,6 +298,7 @@ it("edits account fields through the original PATCH and exposes authorized photo
           last_name: "Novák",
           display_name: "Jan Novák",
           avatar_url: "/photo.png",
+          avatar_kind: "uploaded",
         },
       ];
       return Response.json(

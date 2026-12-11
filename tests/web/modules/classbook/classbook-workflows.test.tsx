@@ -326,9 +326,7 @@ it.each([
   fireEvent.click(
     await screen.findByRole("button", { name: open.getAttribute("aria-label") ?? "" }),
   );
-  fireEvent.click(await screen.findByText("Zobrazit nebo upravit hodiny"));
   await screen.findByRole("checkbox", { name: /^Vybrat Matematika/ });
-  fireEvent.click(screen.getByText("Přidat poznámku"));
   fireEvent.change(screen.getByLabelText("Poznámka (nepovinná)"), {
     target: { value: "Potvrzeno rodičem" },
   });

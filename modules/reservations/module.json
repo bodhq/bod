@@ -15,8 +15,8 @@
       "media.authorize": "router.media_authorize",
       "rooms.occupancy": "router.room_search_occupancy",
       "rooms.change_impact": "router.room_change_impact",
-      "timetable.additional_issues": "router.timetable_additional_issues"
-      ,"timetable.change_impacts": "router.timetable_change_impacts"
+      "timetable.additional_issues": "router.timetable_additional_issues",
+      "timetable.change_impacts": "router.timetable_change_impacts"
     }
   },
   "web": {

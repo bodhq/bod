@@ -279,6 +279,9 @@ nepřebírá `CORE_UPGRADES` ani revizi změn jádra.
 [Design system](design-system.md) a `packages/core-web/src/ui/styles/tokens.css`
 jsou jediným zdrojem společného vzhledu. Primitiva nemají kontrakty konkrétních
 agend. Modulové CSS skládá obsah a kreslí doménové vizualizace.
+`CommandForm` a `CommandDialog` patří do `core/records/components`: skládají
+UI primitiva s validací a ochranou neuložených změn při navigaci. Samotná
+vrstva `core/ui` zůstává nezávislá na routování a aplikačních hookách.
 
 PostgreSQL je zdroj dat, TanStack Query drží serverovou cache, Zustand
 přihlášení a preference. Formulářový stav zůstává u obrazovky. Změna účtu nebo

@@ -98,8 +98,7 @@ def build(name, architecture):
             "--python-version",
             "3.12",
             "--python-platform",
-            ("x86_64" if architecture == "amd64" else "aarch64")
-            + "-unknown-linux-musl",
+            ("x86_64" if architecture == "amd64" else "aarch64") + "-unknown-linux-gnu",
             "--target",
             str(inventory / "site-packages"),
             *(str(wheel) for wheel in sorted(target.glob("*.whl"))),

@@ -37,26 +37,29 @@ describe("workspace navigation", () => {
       "Týdenní rozvrh",
     ]);
     expect(trail("/app/timetable", "view=manage&step=cycle").map((item) => item.title)).toEqual([
-      "Příprava rozvrhu",
+      "Stálý rozvrh",
       "Podklady",
       "Týdny výuky",
     ]);
-    expect(trail("/app/timetable", "step=setup&tab=teacher_unavailability").at(-1)?.title).toBe(
-      resources.find((item) => item.id === "teacher_unavailability")?.title,
+    expect(trail("/app/timetable", "view=changes&changesTab=absences").at(-1)?.title).toBe(
+      "Nepřítomnosti učitelů",
     );
-    expect(trail("/app/timetable", "evidence=teaching_cycle_steps").at(-1)?.title).toBe(
+    expect(trail("/app/timetable", "view=manage&evidence=teaching_cycle_steps").at(-1)?.title).toBe(
       "Týdny výuky",
     );
   });
   it("starts with preparation and keeps review distinct from editing", () => {
     expect(trail("/app/timetable", "view=manage").map((item) => item.title)).toEqual([
-      "Příprava rozvrhu",
+      "Stálý rozvrh",
       "Podklady",
+      "Týdny výuky",
     ]);
-    expect(trail("/app/timetable", "step=review").at(-1)?.title).toBe("Kontrola a zveřejnění");
-    expect(trail("/app/timetable", "view=changes").map((item) => item.title)).toEqual([
-      "Suplování",
-    ]);
+    expect(trail("/app/timetable", "view=manage&step=review").at(-1)?.title).toBe(
+      "Kontrola a zveřejnění",
+    );
+    expect(
+      trail("/app/timetable", "view=changes&changesTab=lessons").map((item) => item.title),
+    ).toEqual(["Suplování", "Hodiny a změny"]);
   });
   it("does not invent planning steps for a substitution-only role", () => {
     expect(
@@ -65,7 +68,7 @@ describe("workspace navigation", () => {
         "evidence=lesson_changes",
         (permission) => permission === "timetable.substitute",
       ).map((item) => item.title),
-    ).toEqual(["Příprava rozvrhu", "Suplování"]);
+    ).toEqual(["Suplování", "Hodiny a změny"]);
   });
   it("uses the same role-dependent classbook views as the page", () => {
     const student = (permission: string) => permission === "classbook.read";
