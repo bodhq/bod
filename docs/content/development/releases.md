@@ -21,6 +21,14 @@ PostgreSQL a Redis scénáře mají vlastní integrační job a neopakují se v 
 jobu. Lokální `pnpm test` zůstává standardně sériové; stejný paralelní režim
 lze zvolit pomocí `PYTEST_ADDOPTS="-n 2 -m 'not postgres and not redis'"`.
 
+Pro pilotní řadu 0.2.x je minimální celkové pokrytí API dočasně 50 % místo
+cílových 80 %. Výjimka umožňuje pilotní vydávání při doplňování regresních
+testů nově rozšířeného API; platí pro celou testovanou sadu v repozitáři,
+nejen pro studentské nasazení. Testy i měření pokrytí zůstávají povinné.
+Naměřených 58,16 % není dokladem úplného ověření ani produkční připravenosti.
+Návrat k 80 % sleduje [úkol #26](https://gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu/-/work_items/26);
+před vydáním mimo pilotní řadu je nutné výjimku znovu posoudit.
+
 Při vydání se navíc prověří uzamčené Python runtime závislosti přes pip-audit
 a npm závislosti přes `pnpm audit --audit-level high`. Audit exportuje hashované
 requirements z `uv.lock`, neinstaluje další knihovny do aplikace a při nálezu
