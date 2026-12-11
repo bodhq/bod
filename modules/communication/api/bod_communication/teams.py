@@ -211,7 +211,9 @@ def team_view(row: dict[str, Any], role: str) -> dict[str, Any]:
     return row | {
         "my_role": role,
         "can_manage": role == "owner" and row.get("archived_at") is None,
-        "revision": record_revision(row),
+        "revision": record_revision(
+            {key: value for key, value in row.items() if key != "my_role"}
+        ),
     }
 
 

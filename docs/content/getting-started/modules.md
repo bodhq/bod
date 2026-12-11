@@ -17,7 +17,18 @@ rozvrh. Instalátor dopočítá skutečné závislosti.
 | `school` | Jádro a evidence školy |
 | `rooms` | Jádro, evidence školy a prostory |
 | `timetable` | Jádro, evidence školy, prostory a rozvrh |
-| `classbook` | Jádro a všechny čtyři současné agendy |
+| `classbook` | Jádro, škola, učebny, rozvrh a třídnice |
+| `communication` | Jádro, škola a zprávy |
+| `grading` | Jádro, škola a hodnocení |
+| `assignments` | Jádro, škola a úkoly |
+| `calendar` | Jádro, škola a školní kalendář |
+| `forms` | Jádro, škola a formuláře |
+| `reservations` | Jádro, škola, učebny a rezervace |
+
+Dostupnost konkrétní agendy ověřte v katalogu svého vydání. Nové agendy
+nepřidělují oprávnění stávajícím rolím automaticky. Správce je nastaví
+ve správě přístupu. Správa agendy a právo provádět její běžné operace
+jsou samostatná oprávnění; podle pracovního místa mohou být potřeba obě.
 
 ```sh
 bod install --modules rooms

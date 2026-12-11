@@ -2,9 +2,7 @@
   "format": 1,
   "id": "assignments",
   "title": "Úkoly",
-  "requires": [
-    "school"
-  ],
+  "requires": ["school"],
   "routers": [
     "router",
     "lesson_links",
@@ -52,8 +50,5 @@
       "notification.types": "notifications.event_types",
       "notification.authorize": "notifications.authorize"
     }
-  },
-  "web": {
-    "enabled": false
   }
 }

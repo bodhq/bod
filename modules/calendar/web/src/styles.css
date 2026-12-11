@@ -1,0 +1,26 @@
+.calendar-agenda {
+  display: grid;
+  gap: var(--bod-space-6);
+  padding-block-start: var(--bod-space-5);
+}
+.calendar-event {
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr);
+  gap: var(--bod-space-5);
+  align-items: start;
+}
+.calendar-event article {
+  display: grid;
+  gap: var(--bod-space-3);
+  min-width: 0;
+}
+.calendar-date {
+  font-weight: 600;
+  padding-block-start: var(--bod-space-2);
+}
+@media (max-width: 40rem) {
+  .calendar-event {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-2);
+  }
+}

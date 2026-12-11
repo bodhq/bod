@@ -1,0 +1,66 @@
+import { type MessageShape, registerTranslations } from "@bod/core";
+
+const cs = {
+  chooseResource: "Vybavení a učebny",
+  resourceHint: "Nejprve vyberte vybavení nebo učebnu. Potom zvolte čas a počet.",
+  myReservations: "Moje rezervace",
+  empty: "Zatím zde nejsou žádné záznamy",
+  draft: "Koncept",
+  published: "Zveřejněno",
+  withdrawn: "Staženo",
+  active: "Aktivní",
+  cancelled: "Zrušeno",
+  cancelRecord: "Zrušit rezervaci",
+  name: "Název",
+  starts: "Začátek",
+  ends: "Konec",
+  newReservation: "Rezervovat",
+  newResource: "Přidat vybavení nebo učebnu",
+  resource: "Vybavení nebo učebna",
+  resources: "Dostupné vybavení a učebny",
+  kind: "Typ",
+  room: "Učebna",
+  equipment: "Vybavení",
+  capacity: "Počet kusů / kapacita",
+  quantity: "Počet",
+  purpose: "Účel rezervace",
+  unverified: "Dostupnost není plně ověřena",
+  cancelHint: "Zrušením se kapacita uvolní pro ostatní.",
+  pageTitle: "Rezervace",
+  status: "Stav",
+};
+const en = {
+  chooseResource: "Equipment and rooms",
+  resourceHint: "Choose equipment or a room, then select a time and quantity.",
+  myReservations: "My reservations",
+  empty: "No records yet",
+  draft: "Draft",
+  published: "Published",
+  withdrawn: "Withdrawn",
+  active: "Active",
+  cancelled: "Cancelled",
+  cancelRecord: "Cancel reservation",
+  name: "Name",
+  starts: "Starts",
+  ends: "Ends",
+  newReservation: "Reserve",
+  newResource: "Add equipment or room",
+  resource: "Equipment or room",
+  resources: "Available equipment and rooms",
+  kind: "Type",
+  room: "Room",
+  equipment: "Equipment",
+  capacity: "Quantity / capacity",
+  quantity: "Quantity",
+  purpose: "Purpose",
+  unverified: "Availability is not fully verified",
+  cancelHint: "Cancelling frees capacity for others.",
+  pageTitle: "Reservations",
+  status: "Status",
+} satisfies MessageShape<typeof cs>;
+declare module "@bod/core" {
+  interface TranslationCatalogs {
+    reservations: typeof cs;
+  }
+}
+registerTranslations("reservations", { cs, en });

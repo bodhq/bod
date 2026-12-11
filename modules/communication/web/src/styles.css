@@ -1,0 +1,184 @@
+.communication-conversations {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+.communication-conversation {
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-3);
+  text-align: start;
+}
+.communication-conversation-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--bod-space-1);
+}
+.communication-conversation-copy strong {
+  overflow-wrap: anywhere;
+}
+.communication-conversation-copy small {
+  color: var(--color-text-secondary);
+}
+.communication-stream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  padding-block: var(--bod-space-4);
+}
+.communication-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bod-space-3);
+}
+.communication-day {
+  text-align: center;
+  color: var(--color-text-secondary);
+  margin-block: var(--bod-space-5);
+  font-size: 0.875em;
+}
+.communication-message {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--bod-space-3);
+  width: 100%;
+  max-width: 100%;
+}
+.communication-message[data-own="true"] {
+  margin-inline-start: 0;
+}
+.communication-message-copy {
+  min-width: 0;
+  padding: var(--bod-space-1) var(--bod-space-2);
+  position: relative;
+}
+.communication-message[data-own="true"] .communication-message-copy {
+  background: transparent;
+}
+.communication-message-copy header {
+  display: flex;
+  gap: var(--bod-space-3);
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-bottom: var(--bod-space-1);
+  min-height: var(--bod-space-6);
+}
+.communication-message-copy time {
+  font-size: 0.8em;
+  color: var(--color-text-secondary);
+}
+.communication-message-copy > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.communication-composer {
+  padding-block-start: var(--bod-space-3);
+  border-top: 1px solid var(--theme-border-subtle);
+  display: grid;
+  gap: var(--bod-space-2);
+}
+.communication-composer small {
+  color: var(--color-text-secondary);
+  margin-inline-end: auto;
+}
+@media (max-width: 40rem) {
+  .communication-message {
+    max-width: 100%;
+  }
+  .communication-composer small {
+    display: none;
+  }
+}
+.communication-message-copy {
+  min-width: 0;
+}
+.communication-message-tools {
+  margin-inline-start: auto;
+}
+@media (hover: hover) {
+  .communication-message-tools {
+    opacity: 0;
+  }
+  .communication-message:hover .communication-message-tools,
+  .communication-message:focus-within .communication-message-tools {
+    opacity: 1;
+  }
+}
+
+.communication-conversations .ui-plain-list > li {
+  display: grid;
+}
+
+.communication-message-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bod-space-1);
+}
+.communication-reply-label {
+  color: var(--color-text-secondary);
+  font-size: 0.875em;
+}
+.communication-thread-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+  gap: var(--bod-space-3);
+}
+.communication-thread-layout[data-thread="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.75fr);
+}
+@media (max-width: 70rem) {
+  .communication-thread-layout[data-thread="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .communication-thread-layout[data-thread="true"] > :first-child {
+    display: none;
+  }
+}
+
+.communication-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.communication-queued-files {
+  display: grid;
+  gap: var(--bod-space-2);
+}
+.communication-queued-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bod-space-2);
+  min-width: 0;
+}
+.communication-queued-file > span {
+  overflow-wrap: anywhere;
+}
+
+.communication-channel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-1);
+}
+.communication-channel-row > .ui-selection {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (hover: hover) {
+  .communication-message-tools {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: 0;
+  }
+  .communication-message-copy header {
+    padding-inline-end: var(--bod-space-12);
+  }
+}

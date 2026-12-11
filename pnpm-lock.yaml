@@ -76,9 +76,27 @@ importers:
         specifier: ^7.0.0
         version: 7.18.7(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
     devDependencies:
+      '@bod/assignments':
+        specifier: workspace:*
+        version: link:../../modules/assignments/web
+      '@bod/calendar':
+        specifier: workspace:*
+        version: link:../../modules/calendar/web
       '@bod/classbook':
         specifier: workspace:*
         version: link:../../modules/classbook/web
+      '@bod/communication':
+        specifier: workspace:*
+        version: link:../../modules/communication/web
+      '@bod/forms':
+        specifier: workspace:*
+        version: link:../../modules/forms/web
+      '@bod/grading':
+        specifier: workspace:*
+        version: link:../../modules/grading/web
+      '@bod/reservations':
+        specifier: workspace:*
+        version: link:../../modules/reservations/web
       '@bod/rooms':
         specifier: workspace:*
         version: link:../../modules/rooms/web
@@ -140,6 +158,74 @@ importers:
         specifier: 4.1.12
         version: 4.1.12(@types/node@26.1.2)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1)(vite@8.3.5(@types/node@26.1.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  modules/assignments/web:
+    dependencies:
+      '@bod/api-client':
+        specifier: workspace:*
+        version: link:../../../packages/api-client
+      '@bod/core':
+        specifier: workspace:*
+        version: link:../../../packages/core-web
+      '@tanstack/react-query':
+        specifier: ^5.101.4
+        version: 5.102.8(react@19.2.8)
+      lucide-react:
+        specifier: ^1.23.0
+        version: 1.23.0(react@19.2.8)
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.18)
+      tailwindcss:
+        specifier: ^4
+        version: 4.3.1
+
+  modules/calendar/web:
+    dependencies:
+      '@bod/api-client':
+        specifier: workspace:*
+        version: link:../../../packages/api-client
+      '@bod/core':
+        specifier: workspace:*
+        version: link:../../../packages/core-web
+      '@tanstack/react-query':
+        specifier: ^5.101.4
+        version: 5.102.8(react@19.2.8)
+      lucide-react:
+        specifier: ^1.23.0
+        version: 1.23.0(react@19.2.8)
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.18)
+      tailwindcss:
+        specifier: ^4
+        version: 4.3.1
+
   modules/classbook/web:
     dependencies:
       '@bod/api-client':
@@ -154,6 +240,151 @@ importers:
       '@bod/timetable':
         specifier: workspace:*
         version: link:../../timetable/web
+      '@tanstack/react-query':
+        specifier: ^5.101.4
+        version: 5.102.8(react@19.2.8)
+      lucide-react:
+        specifier: ^1.23.0
+        version: 1.23.0(react@19.2.8)
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.18)
+      tailwindcss:
+        specifier: ^4
+        version: 4.3.1
+
+  modules/communication/web:
+    dependencies:
+      '@bod/api-client':
+        specifier: workspace:*
+        version: link:../../../packages/api-client
+      '@bod/core':
+        specifier: workspace:*
+        version: link:../../../packages/core-web
+      '@bod/school':
+        specifier: workspace:*
+        version: link:../../school/web
+      '@tanstack/react-query':
+        specifier: ^5.101.4
+        version: 5.102.8(react@19.2.8)
+      lucide-react:
+        specifier: ^1.23.0
+        version: 1.23.0(react@19.2.8)
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.18)
+      tailwindcss:
+        specifier: ^4
+        version: 4.3.1
+
+  modules/forms/web:
+    dependencies:
+      '@bod/api-client':
+        specifier: workspace:*
+        version: link:../../../packages/api-client
+      '@bod/core':
+        specifier: workspace:*
+        version: link:../../../packages/core-web
+      '@bod/school':
+        specifier: workspace:*
+        version: link:../../school/web
+      '@tanstack/react-query':
+        specifier: ^5.101.4
+        version: 5.102.8(react@19.2.8)
+      lucide-react:
+        specifier: ^1.23.0
+        version: 1.23.0(react@19.2.8)
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.18)
+      tailwindcss:
+        specifier: ^4
+        version: 4.3.1
+
+  modules/grading/web:
+    dependencies:
+      '@bod/api-client':
+        specifier: workspace:*
+        version: link:../../../packages/api-client
+      '@bod/core':
+        specifier: workspace:*
+        version: link:../../../packages/core-web
+      '@bod/school':
+        specifier: workspace:*
+        version: link:../../school/web
+      '@tanstack/react-query':
+        specifier: ^5.101.4
+        version: 5.102.8(react@19.2.8)
+      lucide-react:
+        specifier: ^1.23.0
+        version: 1.23.0(react@19.2.8)
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      react-dom:
+        specifier: 19.2.8
+        version: 19.2.8(react@19.2.8)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/react':
+        specifier: ^19
+        version: 19.2.18
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.2.3(@types/react@19.2.18)
+      tailwindcss:
+        specifier: ^4
+        version: 4.3.1
+
+  modules/reservations/web:
+    dependencies:
+      '@bod/api-client':
+        specifier: workspace:*
+        version: link:../../../packages/api-client
+      '@bod/core':
+        specifier: workspace:*
+        version: link:../../../packages/core-web
       '@tanstack/react-query':
         specifier: ^5.101.4
         version: 5.102.8(react@19.2.8)
