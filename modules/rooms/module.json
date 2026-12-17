@@ -3,7 +3,7 @@
   "id": "rooms",
   "title": "Učebny",
   "requires": ["school"],
-  "routers": ["transfer_times", "search", "equipment", "router"],
+  "routers": ["routes.transfer_times", "routes.search", "routes.equipment", "router"],
   "tables": [
     "room_types",
     "buildings",

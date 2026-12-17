@@ -1,4 +1,5 @@
 import type { LoginRequestWritable } from "@bod/api-client";
+import type { ApiError } from "../../api/api-errors";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import { isUnauthenticated } from "../../api/api-errors";
 import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
-import { login as apiLogin, logout as apiLogout } from "../api";
+import { login as apiLogin, logout as apiLogout, isSecondFactorRequired } from "../api";
 import { replaceAuthUser } from "../session";
 import { useAuthStore } from "../store";
 
@@ -20,6 +21,7 @@ export function useAuth() {
 
   const loginMutation = useMutation({
     gcTime: 0,
+    retry: false,
     onMutate: version,
     mutationFn: ({
       username,
@@ -36,7 +38,7 @@ export function useAuth() {
     },
     onError: (err: Error, _variables, startedVersion) => {
       if (version() !== startedVersion) return;
-      setError(err);
+      if (!isSecondFactorRequired(err)) setError(err);
     },
   });
 
@@ -61,6 +63,8 @@ export function useAuth() {
   return {
     isPending: loginMutation.isPending || logoutMutation.isPending,
     error: error?.message ?? null,
+    errorCode: (error as ApiError | null)?.code,
+    clearLoginError: () => setError(null),
     loginAsync: (
       username: string,
       password: string,

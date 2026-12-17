@@ -26,11 +26,22 @@ nebo explicitní `TEST_*` adresy.
 | --- | --- |
 | `tests/api/core` | Účty, relace, oprávnění, média a limity přihlášení |
 | `tests/api/domain` | Školní agendy, validace, migrace a transakce |
+| `tests/api/fixtures` | Sdílené vstupy pro opakovatelné scénáře |
+| `tests/tooling` | Kontrola formátu commitů a pravidel nástrojů |
 | `tests/deploy` | Instalátor, balíčky, aktivace, zálohy a obnova |
 | `tests/web/core` | Společné frontendové funkce a ovládací prvky |
 | `tests/web/modules` | Chování školních agend |
 | `tests/web/application` | Zapojení agend a společné přehledy |
 | `tests/e2e` | Ovládání aplikace v prohlížeči |
+
+Test ukládejte k vrstvě, jejíž chování ověřuje. Pro kontrolu oprávnění
+použijte API, pro výběr v editoru webový test. V prohlížeči ověřujte
+celý průchod, například přihlášení a otevření rozvrhu. Stejnou sadu
+okrajových případů stačí pokrýt v nejnižší vrstvě, kde se rozhoduje.
+
+V Pythonu používejte `test_<oblast>.py`, na webu `<oblast>.test.ts(x)`
+a v Playwrightu `<průchod>.spec.ts`. Vstupy musí být smyšlené.
+Testy nástrojů spustíte přes `python3 -m unittest discover -s tests/tooling`.
 
 ## API
 
@@ -40,7 +51,9 @@ scripts/run uv run --all-packages pytest tests/api/domain --no-cov
 ```
 
 Konfiguraci vlastní kořenový `pyproject.toml`. Jednotkové testy používají
-SQLite a lokální limiter. Minimální pokrytí API je 80 %.
+SQLite a lokální limiter. Práh pokrytí určuje `pyproject.toml`;
+aktuální pilotní výjimku a cílové pokrytí popisuje
+[CI a vydávání](releases.md).
 
 Scénáře označené `postgres` nebo `redis` používají skutečné služby. Nastav
 `TEST_POSTGRES_URL` a `TEST_REDIS_URL` na testovací prostředí a spusť:
@@ -129,5 +142,6 @@ Audity npm a Python runtime závislostí jsou také součástí [release CI](rel
 
 ## Generátor rozvrhu
 
-Přípravu pevných vstupů, referenčního rozvrhu a měření výkonu popisuje
-[benchmark generátoru](benchmarking.md). Měření výkonu je oddělené od testovacích sad.
+Průchod od sestavení po převzetí a zveřejnění rozvrhu ověřuje
+[`test_timetable_generation.py`](../../../tests/api/domain/test_timetable_generation.py).
+Samostatně ověřujte kolize, požadované vybavení a zachování zamčených hodin.

@@ -1,0 +1,16 @@
+---
+import PageTitle from "@astrojs/starlight/components/PageTitle.astro";
+
+import { isTechnical } from "../navigation";
+
+const { id } = Astro.locals.starlightRoute;
+---
+
+<PageTitle {...Astro.props} />
+<span hidden data-pagefind-filter={`area:${isTechnical(id) ? "technical" : "school"}`}></span>
+{isTechnical(id) && !id.startsWith("preview/") && (
+  <p class="docs-edition" data-pagefind-ignore>
+    {id.startsWith("development/") ? "Vývojová dokumentace" : "Správa serveru"}
+    <a href="https://github.com/bodhq/bod/tree/main">Zdrojový kód</a>
+  </p>
+)}

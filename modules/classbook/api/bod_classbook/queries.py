@@ -3,12 +3,12 @@
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
-from bod_core.domain.services import authorize
+from bod_core.access.service import AccessContext
+from bod_core.domain.service import authorize
 from bod_timetable.repository import referenced_rows
 
-from .domain_service import ClassbookDomainService
 from .repository import ClassbookRepository
+from .service import ClassbookDomainService
 
 
 def person_name(user: dict[str, Any]) -> str:
@@ -53,7 +53,8 @@ def lesson_detail(
     lesson = repo.one("classbook_entries", id=entry_id)
     authorize(repo.can_read_lesson(actor, entry_id), "Nemáš přístup k této hodině.")
     staff = "classbook.manage" in actor.permissions or (
-        actor.context_type == "teacher" and lesson["actual_teacher_id"] == actor.user.id
+        actor.context_type == "teacher"
+        and lesson["actual_teacher_id"] == actor.person_id
     )
     internal = staff and can_read_internal_notes(actor)
     participants = repo.rows("classbook_participants", classbook_entry_id=entry_id)
@@ -69,7 +70,7 @@ def lesson_detail(
         row["student_id"]: public_record(row, internal=internal)
         for row in repo.rows("attendance_records", classbook_entry_id=entry_id)
     }
-    users = referenced_rows(repo, "users", {p["student_id"] for p in participants})
+    users = referenced_rows(repo, "people", {p["student_id"] for p in participants})
     return {
         "lesson": lesson_summaries(repo, [public_record(lesson, internal=internal)])[0],
         "participants": sorted(
@@ -147,7 +148,7 @@ def excuse_detail(
     if request.get("announced_from"):
         from zoneinfo import ZoneInfo
 
-        from bod_core.domain.services import instant
+        from bod_core.domain.service import instant
         from bod_core.operations.configuration import configuration
 
         day = (
@@ -176,7 +177,7 @@ def excuse_detail(
         or repo.can_decide_notice(actor, request_id),
         "Nemáš přístup k této žádosti.",
     )
-    user = repo.one("users", id=request["student_id"])
+    user = repo.one("people", id=request["student_id"])
     reason_visible = owner or manager or repo.can_view_request_reason(actor, request_id)
     notice_visible = (
         owner
@@ -184,7 +185,12 @@ def excuse_detail(
         or repo.can_read_notice(actor, request_id)
         or repo.can_decide_notice(actor, request_id)
     )
+    from .absence_notices import notice_close_blockers
+
+    close_blockers = notice_close_blockers(repo, actor, request)
     return request | {
+        "can_close_notice": not close_blockers,
+        "close_notice_blockers": close_blockers,
         "reason": request["reason"] if reason_visible else None,
         "can_view_reason": reason_visible,
         "announced_from": request["announced_from"] if notice_visible else None,

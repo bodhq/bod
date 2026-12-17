@@ -13,7 +13,12 @@ vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
   useRouter: () => router,
 }));
-vi.mock("@core/auth/api", () => ({ login: vi.fn(), logout: vi.fn(), getMe: vi.fn() }));
+vi.mock("@core/auth/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@core/auth/api")>()),
+  login: vi.fn(),
+  logout: vi.fn(),
+  getMe: vi.fn(),
+}));
 vi.mock("@core/ui/feedback/toast", () => ({ toast: { error: vi.fn() } }));
 const user = { id: "new-account", active_role: "teacher" } as User;
 

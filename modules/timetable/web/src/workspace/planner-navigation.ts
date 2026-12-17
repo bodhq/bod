@@ -4,6 +4,7 @@ import {
   Check,
   ClipboardList,
   Clock,
+  Columns2,
   Copy,
   GraduationCap,
   Layers,
@@ -107,7 +108,7 @@ export const steps = [
       return moduleI18n.t("timetable:copy.parallelLessons");
     },
     titleKey: "planner.step.blocks",
-    icon: Users,
+    icon: Columns2,
   },
   {
     id: "preferences",

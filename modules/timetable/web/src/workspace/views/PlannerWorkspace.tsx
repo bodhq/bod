@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import {
+  ActionDropdown,
   Badge,
   BadgeGroup,
   Button,
@@ -8,10 +9,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MenuAction,
   NavigationButton,
   Panel,
-  PanelToolbar,
-  Popover,
   RecordDialog,
   ReferenceScopeProvider,
   RelatedRecords,
@@ -29,12 +29,14 @@ import { PlanningGroups } from "@bod/school";
 import {
   CalendarDays,
   ChartNoAxesCombined,
+  FolderOpen,
   GitCompareArrows,
   History,
   List,
   Settings2,
   WandSparkles,
 } from "lucide-react";
+import { useState } from "react";
 
 import "../../planning/editor/styles.css";
 import { TimetableEditor } from "../../planning/editor/views/TimetableEditor";
@@ -46,8 +48,8 @@ import { AcademicCalendar } from "../../preparation/calendar/views/AcademicCalen
 import { CycleDesigner } from "../../preparation/cycles/views/CycleDesigner";
 import { TeachingLoads } from "../../preparation/teaching-loads/views/TeachingLoads";
 import { StartTimetable } from "../../preparation/views/StartTimetable";
+import { usePlannerWorkspace } from "../hooks/usePlannerWorkspace";
 import { phases, plannerPhase, steps } from "../planner-navigation";
-import { usePlannerWorkspace } from "../usePlannerWorkspace";
 
 export function PlannerWorkspace({
   yearSelector,
@@ -59,6 +61,8 @@ export function PlannerWorkspace({
   const { t } = useTranslation("timetable");
   const can = usePermissions();
   const [workspace] = useQueryValue("workspace", "manual");
+  const [contextOpen, setContextOpen] = useState(false);
+  const [batchPlan, setBatchPlan] = useState("");
   const [canvasFocus] = useQueryValue("canvasFocus");
   const {
     getResource,
@@ -99,6 +103,9 @@ export function PlannerWorkspace({
           version: String(version?.id ?? ""),
           tab: "",
           loadAssignment: assignmentId ?? "",
+          ...(value === "versions" && (step === "review" || assignmentId)
+            ? { workspace: "manual", generationRun: "" }
+            : {}),
         }),
       );
   };
@@ -111,7 +118,7 @@ export function PlannerWorkspace({
         label={t("planner.draft")}
         fieldWidth="standard"
         value={String(version?.id ?? "")}
-        onValueChange={setVersionId}
+        onValueChange={(id) => setVersionId(id, { generationRun: "", placement: "" })}
       >
         {availableVersions.map((row) => (
           <option key={String(row.id)} value={String(row.id)}>
@@ -133,14 +140,17 @@ export function PlannerWorkspace({
   const contextSelectors = (
     <>
       {yearSelector}
-      {isDraftArea && versionControls}
       {availablePlans.length > 1 ? (
         <Select
           searchable
           label={t("planner.plan")}
-          fieldWidth="short"
+          fieldWidth="standard"
           value={activePlanId}
-          onValueChange={(value) => navigate(() => setPlanId(value, { version: "", tab: "" }))}
+          onValueChange={(value) =>
+            navigate(() =>
+              setPlanId(value, { version: "", tab: "", generationRun: "", placement: "" }),
+            )
+          }
         >
           {availablePlans.map((row) => (
             <option key={String(row.id)} value={String(row.id)}>
@@ -155,8 +165,15 @@ export function PlannerWorkspace({
           {!!plan.frozen_at && <Badge kind="locked">{t("planner.locked")}</Badge>}
         </BadgeGroup>
       ) : null}
+      {isDraftArea && versionControls}
     </>
   );
+  const editingLoads =
+    step === "teaching" &&
+    !!plan &&
+    !plan.frozen_at &&
+    can("timetable.edit") &&
+    batchPlan === activePlanId;
   const assemblyNavigation = [
     { id: "manual", title: t("assembly.manual"), icon: CalendarDays },
     { id: "generate", title: t("generator.open"), icon: WandSparkles },
@@ -186,16 +203,27 @@ export function PlannerWorkspace({
     );
   return (
     <div className="ui-stack planner-workspace">
-      {!(step === "versions" && workspace === "manual" && canvasFocus === "true") && (
-        <Panel padded={false}>
-          <PanelToolbar compact>
-            <div className="ui-stack gap-3 w-full">
+      {!editingLoads &&
+        !(step === "versions" && workspace === "manual" && canvasFocus === "true") && (
+          <Panel>
+            <div className="ui-stack gap-3 w-full planner-header">
               <div className="planner-context-row">
-                <div className="planner-context-selectors">
+                <NavigationButton
+                  className="planner-context-switch"
+                  size="default"
+                  title={t("studio.planNavigation")}
+                  aria-controls="planner-context-selectors"
+                  aria-expanded={contextOpen}
+                  aria-label={t("studio.planNavigation")}
+                  onClick={() => setContextOpen((value) => !value)}
+                >
+                  <FolderOpen aria-hidden="true" size={18} />
+                </NavigationButton>
+                <div className="planner-context-selectors" id="planner-context-selectors">
                   {contextSelectors}
                   {availablePlans.length > 0 && (
                     <div className="planner-plan-actions">
-                      <Popover
+                      <ActionDropdown
                         label={t("workspace.planActions")}
                         trigger={(props) => (
                           <NavigationButton
@@ -209,9 +237,9 @@ export function PlannerWorkspace({
                         )}
                       >
                         {(close) => (
-                          <div className="ui-row-action-menu">
-                            <Button
-                              variant="secondary"
+                          <>
+                            <MenuAction
+                              aria-label={t("planner.createPlan")}
                               disabled={!hasSchoolYear}
                               onClick={() => {
                                 close();
@@ -219,19 +247,19 @@ export function PlannerWorkspace({
                               }}
                             >
                               {t("planner.createPlan")}
-                            </Button>
-                            <Button
-                              variant="secondary"
+                            </MenuAction>
+                            <MenuAction
+                              aria-label={t("planner.managePlans")}
                               onClick={() => {
                                 close();
                                 go("plans");
                               }}
                             >
                               {t("planner.managePlans")}
-                            </Button>
-                          </div>
+                            </MenuAction>
+                          </>
                         )}
-                      </Popover>
+                      </ActionDropdown>
                     </div>
                   )}
                 </div>
@@ -250,6 +278,7 @@ export function PlannerWorkspace({
                     phase.id === "versions"
                       ? [
                           ...assemblyNavigation.map((item) => ({
+                            id: `timetable-assembly-${item.id}`,
                             title: item.title,
                             icon: item.icon,
                             href: assemblyHref(item.id),
@@ -260,6 +289,7 @@ export function PlannerWorkspace({
                                 : "manual") === item.id,
                           })),
                           {
+                            id: "timetable-assembly-preferences",
                             title: t("planner.category.preferences"),
                             icon: Settings2,
                             href: stepHref("preferences"),
@@ -289,9 +319,8 @@ export function PlannerWorkspace({
                 <ErrorState error={versions.error} onRetry={versions.refetch} />
               )}
             </div>
-          </PanelToolbar>
-        </Panel>
-      )}
+          </Panel>
+        )}
       {step === "groups" ? (
         <PlanningGroups />
       ) : needsPlan && plans.isPending ? (
@@ -378,6 +407,8 @@ export function PlannerWorkspace({
                   <PlanningPreferences version={version} />
                 ) : resourceId === "teaching_assignments" ? (
                   <TeachingLoads
+                    editingBatch={editingLoads}
+                    setBatchPlan={setBatchPlan}
                     planId={activePlanId}
                     readOnly={!!plan?.frozen_at}
                     onSetCycle={() => go("cycle")}

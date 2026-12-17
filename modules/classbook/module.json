@@ -4,12 +4,12 @@
   "title": "Třídnice",
   "requires": ["school", "rooms", "timetable"],
   "routers": [
-    "summary",
-    "period_snapshots",
-    "absence_notices",
-    "deadlines",
-    "delegations",
-    "actions",
+    "routes.summary",
+    "routes.period_snapshots",
+    "routes.absence_notices",
+    "routes.deadlines",
+    "routes.delegations",
+    "routes.actions",
     "router"
   ],
   "tables": [
@@ -52,6 +52,7 @@
       "timetable.change_impacts": "invariants.timetable_change_impacts",
       "timetable.apply_changes": "invariants.timetable_apply_changes",
       "audit.recorded": "notifications.audit_recorded",
+      "notification.types": "notifications.reminder_types",
       "notification.authorize": "notifications.notification_authorize",
       "media.authorize": "notifications.media_authorize"
     }

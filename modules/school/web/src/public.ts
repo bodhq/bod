@@ -1,11 +1,21 @@
+export type { EnrollmentImpactProps } from "./classes/impacts/components/EnrollmentImpacts";
 export type { GroupContext } from "./groups/membership";
+export type { ChannelChoiceProps, LessonChoiceProps } from "./people/context-choice-contracts";
 
-export { ChildPicker } from "./families/ChildPicker";
-export { useChildren } from "./families/useChildren";
+export { EnrollmentImpactReview } from "./classes/impacts/components/EnrollmentImpactReview";
+export { EnrollmentImpactStudents } from "./classes/impacts/components/EnrollmentImpactStudents";
+export { ChildPicker } from "./families/components/ChildPicker";
+export { useChildren } from "./families/hooks/useChildren";
 export { PlanningGroups } from "./groups/components/PlanningGroups";
 export { groupMembers, groupScopeIds, sharedStudents } from "./groups/membership";
-export { RecipientPicker } from "./people/RecipientPicker";
-export { useTeachingChoices } from "./people/useTeachingChoices";
-export { TeacherQualifications } from "./qualifications/TeacherQualifications";
+export { RecipientPicker } from "./people/components/RecipientPicker";
+export {
+  recipientDirectoryKey,
+  useRecipientDirectory,
+  useRecipientPreview,
+} from "./people/hooks/useRecipientDirectory";
+export { useRosterAccounts, useRosterGroups } from "./people/hooks/useRosterGroups";
+export { useTeachingChoices } from "./people/hooks/useTeachingChoices";
+export { TeacherQualifications } from "./qualifications/views/TeacherQualifications";
 export { schoolRole } from "./workspace/roles";
-export { SchoolYearScope } from "./years/SchoolYearScope";
+export { SchoolYearScope } from "./years/components/SchoolYearScope";

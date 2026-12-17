@@ -1,5 +1,5 @@
 import { workspaceBreadcrumbs } from "@application/navigation";
-import { AppShell } from "@core/shell/AppShell";
+import { AppShell } from "@core/shell/components/AppShell";
 import { pageBreadcrumbs } from "@core/shell/navigation";
 import { PageHeader } from "@core/ui/layout/Page";
 import { screen, within } from "@testing-library/react";
@@ -19,11 +19,13 @@ vi.mock("@core/appearance/preferences", () => ({
   useAppearanceStore: (select: (state: { sidebarCollapsed: boolean }) => unknown) =>
     select({ sidebarCollapsed: false }),
 }));
-vi.mock("@core/appearance/ThemeToggle", () => ({
+vi.mock("@core/appearance/components/ThemeToggle", () => ({
   ThemeToggle: () => <button type="button" aria-label="Přepnout motiv" />,
 }));
-vi.mock("@core/notifications/views/NotificationBell", () => ({ NotificationBell: () => null }));
-vi.mock("@core/shell/AppSidebar", () => ({ AppSidebar: () => null }));
+vi.mock("@core/notifications/components/NotificationBell", () => ({
+  NotificationBell: () => null,
+}));
+vi.mock("@core/shell/components/AppSidebar", () => ({ AppSidebar: () => null }));
 vi.mock("@core/ui/overlays/Dialog", () => ({ Dialog: () => null }));
 
 afterEach(() => {

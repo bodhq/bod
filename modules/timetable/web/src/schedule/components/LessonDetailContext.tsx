@@ -1,5 +1,6 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ComponentType, ReactNode } from "react";
+import type { ScheduleEntity } from "../entities";
 
 import { useExtension } from "@bod/core";
 import { createContext, useContext } from "react";
@@ -8,6 +9,7 @@ export interface LessonDetailProps {
   lesson: ScheduleLesson;
   student: string;
   schedule: ScheduleLesson[];
+  targets?: (ScheduleEntity & { open: () => void })[];
 }
 
 const LessonDetail = createContext<ComponentType<LessonDetailProps> | null>(null);

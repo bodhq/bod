@@ -1,6 +1,6 @@
 import type { PublicationIssue, TimetableIssue } from "@bod/api-client/types.gen";
 
-import { analysisCs } from "../analysis/messages";
+import { cs as analysisCs } from "../../i18n/planning/analysis";
 
 const preparationTitles = {
   version_not_draft: "publication.reason.version_not_draft",
@@ -30,6 +30,26 @@ export function publicationTitle(reason: PublicationIssue["reason"]) {
 export type ReviewFinding =
   | { source: "publication"; issue: PublicationIssue }
   | { source: "diagnostic"; issue: TimetableIssue };
+
+export function splitPublicationIssues(issues: PublicationIssue[], entries: Set<string>) {
+  const overlap = issues.some((issue) => issue.reason === "version_overlap");
+  const blockers: PublicationIssue[] = [];
+  const conflicts: PublicationIssue[] = [];
+  for (const issue of issues) {
+    if (issue.reason === "version_overlap") continue;
+    const ids = issue.context.entry_ids ?? [];
+    // bez jednoznacne dvojice hodin nechame nalez mezi chybami navrhu
+    if (
+      overlap &&
+      issue.reason.endsWith("_collision") &&
+      ids.length === 2 &&
+      ids.filter((id) => entries.has(id)).length === 1
+    ) {
+      conflicts.push(issue);
+    } else blockers.push(issue);
+  }
+  return { overlap, blockers, conflicts };
+}
 
 export function publicationGroups(issues: PublicationIssue[], diagnostics: TimetableIssue[] = []) {
   const groups = new Map<PublicationIssue["reason"], ReviewFinding[]>();

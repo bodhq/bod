@@ -10,7 +10,7 @@ from ..diagnostics import version_issues
 from ..management import VersionOverview, build_overview
 from ..planning import fail, placement_state, validation_service
 from ..repository import PlanningSnapshot
-from ..services import TimetableService
+from ..service import TimetableService
 from .progress import placement_result_revision
 from .schemas import (
     GenerationAffectedPeople,
@@ -36,6 +36,15 @@ def quality(issues: list[TimetableIssue]) -> GenerationQuality:
         late_end_penalty=sum(i.penalty for i in issues if i.code == "late_end"),
         gaps=affected("gaps"),
         late_ends=affected("late_end"),
+        room_transfers=affected("room_transfer"),
+        # stejnou dvojici hodin pocitame jednou bez ohledu na pocet osob a opakovani
+        room_transfer_pairs=len(
+            {
+                frozenset(i.entry_ids)
+                for i in issues
+                if i.code == "room_transfer" and len(set(i.entry_ids)) == 2
+            }
+        ),
     )
 
 

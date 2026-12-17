@@ -99,6 +99,7 @@ class ClassEnrollmentsPatch(DomainInput):
 
 
 class ClassEnrollmentsRead(DomainRead):
+    registry_student_id: UUID | None = None
     id: UUID
     student_id: UUID
     class_id: UUID
@@ -219,6 +220,7 @@ class TeachingGroupMembershipsPatch(DomainInput):
 
 
 class TeachingGroupMembershipsRead(DomainRead):
+    registry_student_id: UUID | None = None
     id: UUID
     group_id: UUID
     student_id: UUID
@@ -230,6 +232,8 @@ class TeachingGroupMembershipsRead(DomainRead):
 
 
 class GroupCandidate(DomainRead):
+    record_code: str
+    account_id: UUID | None = None
     student_id: UUID
     username: str
     first_name: str | None
@@ -251,6 +255,7 @@ class GroupCandidateFilters(BaseModel):
     class_id: UUID | None = None
     class_ids: list[UUID] = Field(default_factory=list, max_length=100)
     grade_level: StrictInt | None = Field(default=None, ge=1, le=13)
+    student_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=2000)
     excluded_student_ids: list[UUID] = Field(default_factory=list, max_length=10000)
     study_field_id: UUID | None = None
     specialization_id: UUID | None = None

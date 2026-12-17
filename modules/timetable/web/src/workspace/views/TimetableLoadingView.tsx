@@ -1,26 +1,30 @@
 import {
-  addDays,
   isSchoolDate,
   ModuleLayout,
   monday,
   ResourceLoading,
+  Skeleton,
   today,
   useQueryValue,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
 
-import { TimetableGrid } from "../../grid/TimetableGrid";
-import { TimetableLesson } from "../../grid/TimetableLesson";
+import { TimetableGrid } from "../../grid/components/TimetableGrid";
+import { TimetableLesson } from "../../grid/components/TimetableLesson";
+import { loadingPeriods, scheduleDays } from "../../grid/schedule-periods";
+import "../../schedule/workspace.css";
+import { useTimetableNavigation } from "../hooks/useTimetableNavigation";
 import { resources } from "../resources";
-import { useTimetableNavigation } from "../useTimetableNavigation";
 
 export function TimetableLoadingView() {
   const { t, i18n } = useTranslation("timetable");
   const [selected] = useQueryValue("den");
+  const [view] = useQueryValue("scheduleView");
+  const [variant] = useQueryValue("scheduleVariant");
   const [step] = useQueryValue("step");
   const navigation = useTimetableNavigation();
-  const { selected: mode, manage } = navigation;
+  const { selected: mode, manage, can } = navigation;
   const tabs = manage ? (
     <ViewSwitcher
       label={t("navigation.title")}
@@ -42,45 +46,45 @@ export function TimetableLoadingView() {
             : "teaching_plans"),
     );
     return (
-      <ModuleLayout
-        title={t("navigation.title")}
-        navigation={tabs}
-        className={mode === "manage" ? "timetable-planning-page" : undefined}
-      >
+      <ModuleLayout title={t("navigation.title")} navigation={tabs} variant="wide">
         {resource && <ResourceLoading resource={resource} />}
       </ModuleLayout>
     );
   }
   return (
-    <ModuleLayout title={t("navigation.title")} navigation={tabs}>
-      <TimetableGrid
-        label={t("schedule.label")}
-        pending
-        selectedDay={day}
-        days={Array.from(
-          { length: [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()) ? 7 : 5 },
-          (_, index) => {
-            const day = addDays(start, index);
-            return {
-              id: day,
-              label: new Date(`${day}T12:00:00Z`).toLocaleDateString(
-                i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ",
-                {
-                  weekday: "long",
-                  timeZone: "Europe/Prague",
-                },
-              ),
-            };
-          },
-        )}
-        periods={Array.from({ length: 8 }, (_, index) => ({
-          id: `loading:${index}`,
-          position: index + 1,
-          start: "",
-          end: "",
-        }))}
-        renderCell={() => <TimetableLesson title="" pending />}
-      />
+    <ModuleLayout variant="workspace" title={t("navigation.title")} navigation={tabs}>
+      <div className="timetable-workspace">
+        <TimetableGrid
+          workspace
+          view={view === "day" ? "day" : "week"}
+          label={t("schedule.label")}
+          pending
+          selectedDay={day}
+          days={scheduleDays(
+            start,
+            i18n.resolvedLanguage ?? "cs",
+            [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()),
+            variant === "regular",
+          )}
+          periods={loadingPeriods}
+          controls={() => (
+            <div className="schedule-tools">
+              <div className="schedule-period">
+                <Skeleton variant="control" className="col-span-full w-full" />
+              </div>
+              {(can("timetable.edit") || can("timetable.substitute")) && (
+                <div className="schedule-picker">
+                  <Skeleton variant="control" className="w-full" />
+                </div>
+              )}
+              <div className="schedule-modes">
+                <Skeleton variant="control" />
+              </div>
+            </div>
+          )}
+          renderCell={() => <TimetableLesson title="" pending />}
+        />
+      </div>
     </ModuleLayout>
   );
 }

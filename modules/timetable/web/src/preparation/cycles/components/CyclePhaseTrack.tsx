@@ -1,5 +1,5 @@
 import type { CyclePhase } from "../cycle";
-import type { useCycleSequence } from "../useCycleSequence";
+import type { useCycleSequence } from "../hooks/useCycleSequence";
 
 import {
   Button,

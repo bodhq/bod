@@ -9,15 +9,16 @@
 }
 
 .planner-slot {
+  position: relative;
   min-height: var(--bod-layout-touch);
   padding: 0;
-  border-radius: 0.5rem;
-  transition: background-color 150ms;
+
+  transition: background-color var(--bod-motion-fast);
 }
 .planner-slot-advice {
   background: color-mix(in srgb, var(--color-warning) 8%, transparent);
 }
-.planner-slot-conflict {
+.planner-slot-conflict:is([data-vacant], :hover, :focus-within, [data-drop]) {
   background: color-mix(in srgb, var(--color-destructive) 7%, transparent);
 }
 .planner-place {
@@ -25,15 +26,27 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  min-height: var(--control-height);
+  gap: var(--bod-space-1);
+  flex: 1;
+  min-block-size: var(--bod-layout-touch);
+  cursor: pointer;
+  border: 0;
+  background: transparent;
   width: 100%;
-  padding: 0.375rem;
-  border-radius: 0.375rem;
+  padding: var(--bod-space-1);
+  border-radius: 0;
   font-size: var(--bod-type-caption);
   color: var(--color-muted-foreground);
 }
-.planner-place:hover {
+.planner-place:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.planner-place:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-ring);
+  outline-offset: -3px;
+}
+.planner-place:hover:enabled {
   background: var(--color-surface-hover);
   color: var(--color-foreground);
 }
@@ -45,6 +58,7 @@
 }
 
 .planner-workspace {
+  container: planning / inline-size;
   flex: 1;
   min-block-size: 0;
 }
@@ -115,53 +129,202 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--bod-space-3);
   align-items: start;
+  --planner-top: calc(var(--module-topbar-height, 0px) + var(--bod-space-3));
+  min-inline-size: 0;
 }
-@media (min-width: 64rem) {
+@container planning (width > 60rem) {
   .planner-context-row {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   }
 }
-@media (min-width: 64rem) and (min-height: 48rem) {
-  .timetable-planning-page {
-    flex: none;
-    max-inline-size: none;
-    block-size: calc(100dvh - var(--module-topbar-height, 0px));
-    min-block-size: 0;
-    overflow: auto;
+.planner-canvas-pane {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+.planner-side {
+  padding: var(--bod-space-4);
+  min-inline-size: 0;
+}
+.planner-pane-switch {
+  display: none;
+}
+.planner-side-content > .ui-badge-group:empty {
+  display: none;
+}
+.planner-context-switch.ui-navigation-button,
+.planner-tool-icon,
+.planner-tool-short {
+  display: none;
+}
+.planner-canvas-actions {
+  position: relative;
+  container: editor-tools / inline-size;
+}
+@container editor-tools (max-width: 48rem) {
+  .planner-focus-label {
+    display: none;
   }
 }
-@container (min-width: 60rem) {
-  .planner-workbench {
-    grid-template-columns: minmax(18rem, 0.3fr) minmax(0, 1fr);
-    block-size: 100%;
-    align-items: stretch;
-    grid-template-rows: minmax(0, 1fr);
+@container editor-tools (max-width: 39rem) {
+  .planner-tool-label {
+    display: none;
   }
-  .planner-workbench > .ui-panel {
-    min-block-size: 0;
-    overflow: auto;
+}
+@container editor-tools (18.5rem <= width <= 39rem) {
+  .planner-tool-short {
+    display: inline;
   }
-  .planner-canvas-pane,
-  .planner-canvas-pane > .timetable-container {
-    min-block-size: 0;
+}
+@container editor-tools (width < 18.5rem) {
+  .planner-tool-icon {
     display: flex;
-    flex-direction: column;
   }
-  .planner-canvas-pane {
-    overflow: hidden;
+}
+@container planning (max-width: 60rem) {
+  .planner-context-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--bod-space-2);
   }
-  .planner-workbench .timetable-board {
-    min-block-size: 0;
+  .planner-header .planner-context-switch.ui-navigation-button {
+    display: inline-flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
   }
-  .planner-workbench .timetable-desktop {
-    min-block-size: 0;
-    overflow: auto;
+  .planner-context-selectors {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
-  .planner-workbench .timetable-grid {
-    block-size: 100%;
+  .planner-context-switch[aria-expanded="false"] + .planner-context-selectors {
+    display: none;
   }
-  .planner-workbench .timetable-cell-content .planner-slot {
-    min-block-size: var(--bod-layout-touch);
+}
+@container planning (width > 60rem) {
+  .planner-context-selectors {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .planner-context-selectors:has(> :nth-child(4)) {
+    grid-template-columns: auto repeat(2, minmax(0, 1fr)) auto;
+  }
+  .planner-context-selectors > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+.planner-edit-actions {
+  display: flex;
+  gap: var(--bod-space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.planner-edit-actions > :last-child {
+  margin-inline-start: auto;
+}
+.planner-workload {
+  display: grid;
+  min-inline-size: 0;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--bod-space-1) var(--bod-space-2);
+  font-size: var(--bod-type-small);
+  text-align: start;
+}
+.planner-workload strong {
+  grid-column: 1 / -1;
+  color: var(--color-text-primary);
+  font-weight: var(--bod-type-semibold);
+  overflow-wrap: anywhere;
+}
+.planner-workload > span:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 7rem;
+}
+.planner-selection {
+  display: none;
+  font-size: var(--bod-type-small);
+  overflow-wrap: anywhere;
+}
+.planner-selection[data-swap],
+.planner-workbench[data-pane] .planner-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bod-space-2);
+}
+.planner-workbench[data-pane] .planner-selection + .planner-edit-actions {
+  display: none;
+}
+@media (min-height: 36rem) {
+  .planner-workbench .timetable-board:has(.planner-selection[data-swap]),
+  .planner-workbench[data-pane] .timetable-board:has(.planner-selection) {
+    --placement-bar: var(--schedule-bar, 0px);
+  }
+  .planner-workbench .timetable-board:has(.planner-selection[data-swap]) > .ui-panel-toolbar,
+  .planner-workbench[data-pane] .timetable-board:has(.planner-selection) > .ui-panel-toolbar {
+    position: sticky;
+    top: var(--module-topbar-height, 0px);
+    z-index: 3;
+    background: var(--theme-surface-100);
+  }
+}
+.planner-side-content .ui-field {
+  max-inline-size: 100%;
+}
+.planner-workbench .timetable-board {
+  overflow: clip;
+}
+.planner-workbench .timetable-grid thead th,
+.planner-workbench .timetable-day-picker {
+  position: sticky;
+  top: calc(var(--module-topbar-height, 0px) + var(--placement-bar, 0px));
+  background: var(--theme-surface-0);
+  z-index: 2;
+}
+.planner-workbench :is(.timetable-lesson-content, .planner-place) {
+  scroll-margin-block-start: calc(var(--planner-top) + var(--placement-bar, 0px) + 4.5rem);
+}
+.planner-workbench:not([data-pane]) {
+  grid-template-columns: 17rem minmax(0, 1fr);
+  min-height: 100%;
+}
+.planner-workbench:not([data-pane]) .planner-side {
+  position: sticky;
+  top: var(--planner-top);
+  max-block-size: calc(100dvh - var(--planner-top) - var(--bod-space-3));
+  overflow: auto;
+}
+.planner-canvas-pane {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+@container (min-width: 21rem) {
+  .planner-workbench[data-pane] .planner-side {
+    display: grid;
+    align-items: end;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+.planner-workbench[data-pane] .planner-side-content {
+  grid-column: 1 / -1;
+}
+.planner-workbench[data-pane] .planner-pane-switch {
+  display: grid;
+  gap: var(--bod-space-2);
+}
+.planner-workbench[data-pane="calendar"] .planner-side-content,
+.planner-workbench[data-pane="work"] .planner-canvas-pane {
+  display: none;
+}
+.planner-workbench[data-pane] .planner-side {
+  padding: var(--bod-space-3);
+}
+@container editor-tools (max-width: 39rem) {
+  .planner-edit-actions {
+    gap: var(--bod-space-1);
   }
 }
 
@@ -172,8 +335,69 @@
   align-items: end;
   min-inline-size: 0;
 }
-@container (min-width: 60rem) {
-  .planner-placement-tools {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
-  }
+
+.planner-backlog {
+  container: backlog / inline-size;
+}
+.planner-backlog .ui-field {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.planner-placement-tools {
+  container-type: inline-size;
+}
+.planner-workspace {
+  gap: var(--bod-space-3);
+}
+.planner-slot-clear {
+  background: var(--selection-background);
+}
+.planner-slot[data-drop],
+.planner-slot .timetable-lesson[data-drop] > .timetable-lesson-content {
+  box-shadow: inset 0 0 0 2px var(--color-primary-accessible);
+}
+.planner-slot[data-drop="blocked"],
+.planner-slot .timetable-lesson[data-drop="blocked"] > .timetable-lesson-content {
+  box-shadow: inset 0 0 0 2px var(--color-destructive);
+}
+.planner-slot .timetable-lesson[data-drop="warning"] > .timetable-lesson-content {
+  box-shadow: inset 0 0 0 2px var(--status-warning);
+}
+.planner-slot:has([data-dragging]) {
+  background: var(--theme-surface-200);
+}
+.planner-destination {
+  z-index: 1;
+  position: absolute;
+  inset-inline-end: var(--bod-space-1);
+  inset-block-start: var(--bod-space-1);
+  color: var(--color-primary-accessible);
+  pointer-events: none;
+}
+.planner-slot-conflict .planner-destination {
+  color: var(--color-text-secondary);
+}
+.planner-slot-conflict:is([data-vacant], :hover, :focus-within, [data-drop]) .planner-destination {
+  color: var(--color-destructive);
+}
+.planner-slot-advice .planner-destination {
+  color: var(--color-warning);
+}
+.planner-slot:has([data-dragging]) .planner-destination {
+  display: none;
+}
+.planner-slot-conflict:not([data-vacant], :hover, :focus-within, [data-drop]) .planner-destination {
+  visibility: hidden;
+}
+
+.planner-canvas-actions > [inert] {
+  visibility: hidden;
+}
+.planner-drag-feedback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  font-size: var(--bod-type-small);
+  overflow: auto;
 }

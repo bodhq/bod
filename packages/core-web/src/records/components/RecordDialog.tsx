@@ -10,6 +10,7 @@ type Props = Omit<ComponentProps<typeof RecordForm>, "onCancel"> & {
   onClose: () => void;
   children?: ReactNode;
   busy?: boolean;
+  placeholder?: ReactNode;
 };
 
 export function RecordDialog({
@@ -19,6 +20,7 @@ export function RecordDialog({
   onSave,
   children,
   busy = false,
+  placeholder,
   ...props
 }: Props) {
   const [dirty, setDirty] = useState(false);
@@ -31,22 +33,27 @@ export function RecordDialog({
       title={title}
       description={description}
       busy={pending || busy}
+      showCancel={!!placeholder}
       size={props.fields.length <= 3 ? "compact" : "standard"}
     >
-      <RecordForm
-        {...props}
-        onDirtyChange={setDirty}
-        onCancel={close}
-        onSave={async (body) => {
-          setPending(true);
-          try {
-            return await onSave(body);
-          } finally {
-            setPending(false);
-          }
-        }}
-      />
-      {children}
+      {placeholder ?? (
+        <>
+          <RecordForm
+            {...props}
+            onDirtyChange={setDirty}
+            onCancel={close}
+            onSave={async (body) => {
+              setPending(true);
+              try {
+                return await onSave(body);
+              } finally {
+                setPending(false);
+              }
+            }}
+          />
+          {children}
+        </>
+      )}
     </Dialog>
   );
 }

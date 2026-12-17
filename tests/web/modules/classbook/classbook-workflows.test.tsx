@@ -8,7 +8,7 @@ import { patchRow } from "@core/records/api";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { OwnAttendance } from "@modules/classbook/attendance/components/OwnAttendance";
 import { ExcuseInbox } from "@modules/classbook/excuses/components/ExcuseInbox";
-import { LessonPage } from "@modules/classbook/journal/LessonPage";
+import { LessonPage } from "@modules/classbook/journal/views/LessonPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -290,7 +290,7 @@ it.each([
             id: "request",
             student_name: "Anna Nováková",
             status: "open",
-            pending_count: 1,
+            pending_count: 2,
             reason: "Návštěva lékaře",
             created_at: "2026-11-15T08:00:00Z",
           },
@@ -309,6 +309,14 @@ it.each([
             starts_at: "2026-11-14T08:00:00Z",
             ends_at: "2026-11-14T08:45:00Z",
             subject_name: "Matematika",
+            can_decide: true,
+          },
+          {
+            item: { attendance_record_id: "second", decision: "pending" },
+            attendance: { status: "absent" },
+            starts_at: "2026-11-14T09:00:00Z",
+            ends_at: "2026-11-14T09:45:00Z",
+            subject_name: "Fyzika",
             can_decide: true,
           },
         ],
@@ -330,16 +338,15 @@ it.each([
   fireEvent.change(screen.getByLabelText("Poznámka (nepovinná)"), {
     target: { value: "Potvrzeno rodičem" },
   });
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Fyzika/ }));
   if (selectAll)
     fireEvent.click(screen.getByRole("button", { name: "Zahrnout všechny dostupné hodiny" }));
-  else {
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Matematika/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Matematika/ }));
-  }
-  fireEvent.click(screen.getByRole("button", { name: "Omluvit absenci" }));
+  const action = selectAll ? "Omluvit absenci" : "Omluvit vybrané hodiny";
+  fireEvent.click(screen.getByRole("button", { name: action }));
   await waitFor(() =>
     expect(body).toEqual({
-      record_ids: ["absence"],
+      command_id: expect.any(String),
+      record_ids: selectAll ? ["absence", "second"] : ["absence"],
       decision: "approved",
       note: "Potvrzeno rodičem",
     }),

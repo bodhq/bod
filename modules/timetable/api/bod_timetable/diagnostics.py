@@ -16,8 +16,8 @@ from .preferences import (
     preference_issues,
 )
 from .repository import assignment_workloads, referenced_rows, resolved_lessons
-from .room_selection import room_type_matches
-from .services import TimetableService
+from .room_selection import requires_room, room_equipment_matches, room_type_matches
+from .service import TimetableService
 
 
 def version_issues(
@@ -223,7 +223,9 @@ def version_issues(
             issues.append(
                 TimetableIssue(
                     code="room_missing",
-                    severity="error" if required_type is not None else "warning",
+                    severity="error"
+                    if assignment and requires_room(assignment)
+                    else "warning",
                     message="Výuka nemá přiřazenou místnost.",
                     **context,
                 )
@@ -235,6 +237,19 @@ def version_issues(
                     TimetableIssue(
                         code="room_inactive",
                         message="Místnost není aktivní.",
+                        **context,
+                    )
+                )
+            if assignment and not room_equipment_matches(
+                current.repo, assignment, room
+            ):
+                issues.append(
+                    TimetableIssue(
+                        code="room_equipment",
+                        message="Učebna nemá požadované pevné vybavení.",
+                        required_fixed_equipment=assignment.get(
+                            "required_fixed_equipment", {}
+                        ),
                         **context,
                     )
                 )

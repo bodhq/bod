@@ -2,7 +2,6 @@ import type { Row } from "@bod/core";
 
 import {
   isSchoolDate,
-  recordQueries,
   request,
   rowLabel,
   usePermissions,
@@ -12,10 +11,12 @@ import {
   useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { membershipPreview, useMembershipChange } from "../api";
 import { type GroupContext, groupMembers } from "../membership";
+import { useGroupStudents } from "./useGroupStudents";
 
 export function usePlanningGroups() {
   const { t } = useTranslation("school");
@@ -38,14 +39,10 @@ export function usePlanningGroups() {
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [created, setCreated] = useState<Row | null>(null);
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const applyMembers = useMembershipChange();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sourceGroup, setSourceGroup] = useState("");
-  const accounts = useQuery({
-    ...recordQueries.directory(),
-    enabled: can("users.manage"),
-  });
   const groups = data
     .rows("teaching_groups")
     .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
@@ -65,9 +62,6 @@ export function usePlanningGroups() {
       "class_enrollments",
     ].every(data.available),
   };
-  const students = (accounts.data ?? []).filter(
-    (row) => row.is_active && row.roles?.includes("student"),
-  );
   const memberIds = selected
     ? [...new Set(groupMembers(selected.id, context).map((row) => String(row.student_id)))]
     : [];
@@ -80,9 +74,20 @@ export function usePlanningGroups() {
     membershipTo <= scope.interval.end &&
     from < membershipTo;
   const membershipContext = { ...context, from, to: membershipTo };
+  const students = useGroupStudents(
+    String(scope?.defaults.school_year_id ?? ""),
+    validPeriod ? from : (scope?.interval.start ?? ""),
+    context.enrollments,
+    context.memberships,
+  );
+  const selectionValid =
+    students.ready &&
+    chosen.length > 0 &&
+    chosen.length <= 2000 &&
+    chosen.every((id) => students.roster.get(id)?.active);
   const save = useMutation({
     mutationFn: async () => {
-      if (!scope || !name.trim() || !chosen.length || !validPeriod)
+      if (!scope || !name.trim() || !selectionValid || !validPeriod)
         throw new Error(t("manual.invalid"));
       let group = created;
       if (!group) {
@@ -97,18 +102,17 @@ export function usePlanningGroups() {
         setCreated(group);
       }
       try {
-        for (const id of chosen.filter((id) => !savedIds.includes(id))) {
-          const resource = getResource("teaching_group_memberships");
-          await request("POST", resource.path, {
-            body: resource.parseCreate({
-              group_id: group.id,
-              student_id: id,
-              valid_from: from,
-              valid_to: membershipTo,
-            }),
-          });
-          setSavedIds((previous) => [...previous, id]);
-        }
+        const id = String(group.id);
+        const selection = {
+          student_ids: chosen,
+          operation: "add" as const,
+          on_date: from,
+          valid_to: membershipTo,
+        };
+        const plan = await membershipPreview(id, selection);
+        if (!plan.confirmation_available || plan.removed.length || plan.affected_lesson_ids?.length)
+          throw new Error(t("members.blocked"));
+        if (plan.added.length) await applyMembers(id, selection, plan.preview_revision);
         setSelectedId(String(group.id));
         setAdding(false);
       } finally {
@@ -121,7 +125,6 @@ export function usePlanningGroups() {
     setCreationMethod("choose");
     setReview(false);
     setCreated(null);
-    setSavedIds([]);
     setChosen([]);
     setName("");
     setSourceGroup("");
@@ -163,14 +166,13 @@ export function usePlanningGroups() {
     chosen,
     setChosen,
     created,
-    savedIds,
     from,
     setFrom,
     to,
     setTo,
     sourceGroup,
     setSourceGroup,
-    accounts,
+    selectionValid,
     groups,
     classes,
     selected,

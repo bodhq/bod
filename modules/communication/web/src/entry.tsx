@@ -1,0 +1,20 @@
+import type { FrontendModule } from "@bod/core";
+
+import { auditTitles } from "./i18n/audit";
+import { definition } from "./module";
+import { AccountMessage } from "./people/components/AccountMessage";
+import { ShareRecord } from "./references/components/ShareRecord";
+import "./styles.css";
+import { ChannelChoice, ChannelLink } from "./teams/components/ChannelChoice";
+import { CommunicationView } from "./workspace/views/CommunicationView";
+export default {
+  ...definition,
+  extensions: {
+    "access.audit-titles": auditTitles,
+    "account.direct-message": AccountMessage,
+    "records.share": ShareRecord,
+    "records.channel-choice": ChannelChoice,
+    "records.channel-link": ChannelLink,
+  },
+  pages: [{ path: "/app/communication", component: CommunicationView }],
+} satisfies FrontendModule;

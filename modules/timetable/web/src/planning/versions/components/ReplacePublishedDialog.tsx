@@ -1,13 +1,14 @@
-import type { VersionOverview } from "@bod/api-client";
+import type { ReplacedLesson, VersionOverview } from "@bod/api-client";
 
 import {
+  addDays,
   Button,
   Checkbox,
-  DatePicker,
   DateText,
   DetailList,
   DetailSection,
   Dialog,
+  dateLabel,
   EmptyState,
   ErrorState,
   FormActions,
@@ -20,15 +21,15 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
+import { lessonKey, useReplacement } from "../hooks/useReplacement";
 import { publicationTitle } from "../publication";
-import { useReplacement } from "../useReplacement";
 
 export function ReplacePublishedButton({ overview }: { overview: VersionOverview }) {
   const { t } = useTranslation("timetable");
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t("replacement.open")}</Button>
+      <Button onClick={() => setOpen(true)}>{t("replacement.previewAction")}</Button>
       {open && <ReplacePublishedDialog overview={overview} onClose={() => setOpen(false)} />}
     </>
   );
@@ -50,14 +51,12 @@ function ReplacePublishedDialog({
     hour: "2-digit",
     minute: "2-digit",
   });
-  const lessonName = (row: {
-    group_id: string;
-    subject_id: string;
-    teacher_id: string;
-    room_id: string | null;
-    starts_at: string;
-    ends_at: string;
-  }) => {
+  const termLabel = (item: ReplacedLesson) => {
+    const teacher = overview.assignments.find((row) => row.teacher_id === item.teacher_id);
+    const time = `${timeFormatter.format(new Date(item.starts_at))}–${timeFormatter.format(new Date(item.ends_at))}`;
+    return [dateLabel(item.scheduled_date), time, teacher?.teacher_name].filter(Boolean).join(", ");
+  };
+  const lessonName = (row: ReplacedLesson) => {
     const assignment = overview.assignments.find(
       (item) => item.group_id === row.group_id && item.subject_id === row.subject_id,
     );
@@ -65,7 +64,7 @@ function ReplacePublishedDialog({
     return t("replacement.lesson", {
       subject: assignment?.subject_name ?? t("copy.subject"),
       group: assignment?.group_name ?? t("copy.group"),
-      time: `${timeFormatter.format(new Date(row.starts_at))}–${timeFormatter.format(new Date(row.ends_at))}`,
+      time: `${dateLabel(row.scheduled_date)}, ${timeFormatter.format(new Date(row.starts_at))}–${timeFormatter.format(new Date(row.ends_at))}`,
     });
   };
   return (
@@ -86,18 +85,20 @@ function ReplacePublishedDialog({
           <EmptyState title={t("replacement.empty")} />
         ) : (
           <>
-            <Select
-              label={t("replacement.original")}
-              value={String(m.original?.id ?? "")}
-              onValueChange={m.setOriginal}
-              disabled={m.save.isPending}
-            >
-              {m.choices.map((item) => (
-                <option key={String(item.id)} value={String(item.id)}>
-                  {String(item.name)}
-                </option>
-              ))}
-            </Select>
+            {m.choices.length > 1 && (
+              <Select
+                label={t("replacement.original")}
+                value={String(m.original?.id ?? "")}
+                onValueChange={m.setOriginal}
+                disabled={m.save.isPending}
+              >
+                {m.choices.map((item) => (
+                  <option key={String(item.id)} value={String(item.id)}>
+                    {String(item.name)}
+                  </option>
+                ))}
+              </Select>
+            )}
             {m.preview.isPending ? (
               <LoadingState />
             ) : m.preview.isError ? (
@@ -117,7 +118,7 @@ function ReplacePublishedDialog({
                       {
                         key: "to",
                         label: t("version.to"),
-                        value: <DateText value={p.affected_to} />,
+                        value: <DateText value={addDays(p.affected_to, -1)} />,
                       },
                       {
                         key: "transfers",
@@ -131,85 +132,54 @@ function ReplacePublishedDialog({
                       },
                     ]}
                   />
-                  {!!m.requiredIds.length && (
+                  {!!m.total && (
                     <DetailSection title={t("replacement.mapping")}>
                       <p>{t("replacement.mappingHint")}</p>
-                      {m.requiredIds.slice(m.offset, m.offset + 10).map((id) => {
-                        const before = p.replaced_lessons.find(
-                          (item) => item.lesson_occurrence_id === id,
-                        );
-                        const mapping = m.mappings.find((item) => item.lesson_occurrence_id === id);
-                        const candidate = p.mapping_candidates.find(
-                          (item) => item.lesson_occurrence_id === id,
-                        );
-                        const day =
-                          m.targetDates[id] ??
-                          mapping?.scheduled_date ??
-                          candidate?.scheduled_date ??
-                          before?.scheduled_date ??
-                          p.affected_from;
-                        const options = p.replacement_lessons.filter(
-                          (item) =>
-                            item.scheduled_date === day &&
-                            (!before ||
-                              (item.group_id === before.group_id &&
-                                item.subject_id === before.subject_id)) &&
-                            (candidate?.scheduled_date !== day ||
-                              !candidate?.timetable_entry_ids.length ||
-                              candidate.timetable_entry_ids.includes(item.timetable_entry_id)),
-                        );
-                        return (
-                          <div className="ui-stack" key={id}>
-                            <p>
-                              {before ? lessonName(before) : t("replacement.mapping")}{" "}
-                              <DateText value={before?.starts_at ?? day} />
-                            </p>
-                            {candidate?.other_dates_available && (
-                              <DatePicker
-                                required
-                                label={t("replacement.targetDate")}
-                                value={day}
-                                onChange={(value) => m.setTargetDate(id, value)}
-                                disabled={m.save.isPending}
-                              />
-                            )}
-                            <Select
-                              label={t("replacement.targetLesson")}
-                              value={
-                                m.retired.includes(id)
-                                  ? "retire"
-                                  : (mapping?.timetable_entry_id ?? "")
-                              }
-                              onValueChange={(value) => m.choose(id, value, day)}
-                              disabled={m.save.isPending}
-                            >
-                              <option value="">{t("replacement.choose")}</option>
-                              {options.map((item) => (
-                                <option
-                                  key={item.timetable_entry_id}
-                                  value={item.timetable_entry_id}
-                                >
-                                  {lessonName(item)}
-                                </option>
-                              ))}
-                              <option value="retire">{t("replacement.retire")}</option>
-                            </Select>
-                          </div>
-                        );
-                      })}
+                      {m.page.map(({ id, before, options, value, automatic }) => (
+                        <Select
+                          key={id}
+                          label={lessonName(before)}
+                          value={value}
+                          onValueChange={(next) =>
+                            m.choose(
+                              id,
+                              next === "retire"
+                                ? next
+                                : options.find((item) => lessonKey(item) === next),
+                            )
+                          }
+                          disabled={m.save.isPending}
+                        >
+                          <option value="">
+                            {automatic && !value
+                              ? t("replacement.automatic", { term: termLabel(automatic) })
+                              : t("replacement.choose")}
+                          </option>
+                          {options.map((item) => (
+                            <option key={lessonKey(item)} value={lessonKey(item)}>
+                              {termLabel(item)}
+                            </option>
+                          ))}
+                          <option value="retire">{t("replacement.retire")}</option>
+                        </Select>
+                      ))}
                       <Pagination
                         offset={m.offset}
                         pageSize={10}
-                        count={m.requiredIds.slice(m.offset, m.offset + 10).length}
-                        total={m.requiredIds.length}
+                        count={m.page.length}
+                        total={m.total}
                         onChange={m.setOffset}
                       />
                     </DetailSection>
                   )}
-                  {p.confirmation_reasons.map((reason) => (
-                    <p key={reason}>{t(`replacement.reason.${reason}`)}</p>
-                  ))}
-                  {!!p.publication_issues.length && (
+                  {m.preview.isFetching ? (
+                    <LoadingState layout="inline">{t("review.checking")}</LoadingState>
+                  ) : (
+                    p.confirmation_reasons.map((reason) => (
+                      <p key={reason}>{t(`replacement.reason.${reason}`)}</p>
+                    ))
+                  )}
+                  {!m.preview.isFetching && !!p.publication_issues.length && (
                     <DetailSection title={t("publication.blockers")}>
                       <ul>
                         {[...new Set(p.publication_issues.map((issue) => issue.reason))].map(
@@ -251,9 +221,12 @@ function ReplacePublishedDialog({
           submitLabel={t("replacement.confirm")}
           pending={m.save.isPending}
           disabled={
-            !p?.can_confirm || m.preview.isFetching || m.acknowledged !== p.preview_revision
+            !p?.can_confirm ||
+            m.preview.isPlaceholderData ||
+            m.preview.isFetching ||
+            m.acknowledged !== p.preview_revision
           }
-          onSubmit={() => m.save.mutate()}
+          onSubmit={m.submit}
         />
       </div>
     </Dialog>

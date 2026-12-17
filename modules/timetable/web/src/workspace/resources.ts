@@ -20,6 +20,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
+import { preferenceCodes } from "../planning/preferences/options";
+
 export const resources: ResourceDefinition[] = [
   defineResource({
     id: "teaching_plans",
@@ -125,6 +127,7 @@ export const resources: ResourceDefinition[] = [
       field("teacher_id", { namespace: "timetable", key: "copy.teacher3" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
       field("teaching_plan_id", { namespace: "timetable", key: "copy.teachingPlan" }, "uuid", {
         required: true,
@@ -414,6 +417,7 @@ export const resources: ResourceDefinition[] = [
       field("teacher_id", { namespace: "timetable", key: "copy.teacher3" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
     ],
     readFields: ["ends_at", "id", "reason", "starts_at", "teacher_id"],
@@ -428,6 +432,9 @@ export const resources: ResourceDefinition[] = [
     },
     get createLabel() {
       return moduleI18n.t("timetable:copy.newBellSchedule");
+    },
+    get description() {
+      return moduleI18n.t("timetable:copy.bellsHint");
     },
     icon: Clock,
     path: "/api/v1/timetable/time-grids",
@@ -637,6 +644,12 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "timetable_preferences",
+    getValue: (field, row) => {
+      const code = preferenceCodes.find((value) => value === row.code);
+      return field.name === "code" && code
+        ? { label: moduleI18n.t(`timetable:priority.${code}`) }
+        : undefined;
+    },
     module: "timetable",
     get title() {
       return moduleI18n.t("timetable:copy.timetablePreferences");
@@ -748,6 +761,7 @@ export const resources: ResourceDefinition[] = [
         {
           nullable: true,
           reference: "users",
+          referenceKey: "person_id",
         },
       ),
       field(

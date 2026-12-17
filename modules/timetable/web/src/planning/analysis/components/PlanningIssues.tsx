@@ -7,15 +7,14 @@ import {
   Button,
   DateBadge,
   DetailList,
-  Pagination,
+  dateLabel,
   RecordRow,
   type Row,
   useTranslation,
 } from "@bod/core";
-import { useId, useState } from "react";
 
-import { combineStudentFindings, isPreferenceFinding } from "../findings";
-import { analysisCs } from "../messages";
+import { combineStudentFindings, findingTitleKey, isPreferenceFinding } from "../findings";
+import { FindingGroups } from "./FindingGroups";
 
 export function PlanningIssues({
   issues,
@@ -23,6 +22,7 @@ export function PlanningIssues({
   onRule,
   context,
   grouped = true,
+  inGroup = false,
   explain = true,
   resolved = false,
 }: {
@@ -30,6 +30,7 @@ export function PlanningIssues({
   onLocate?: (id: string, week: string) => void;
   onRule?: (id: string) => void;
   grouped?: boolean;
+  inGroup?: boolean;
   explain?: boolean;
   resolved?: boolean;
   context?: Omit<
@@ -70,13 +71,7 @@ export function PlanningIssues({
       )}
     </Badge>
   );
-  const [expanded, setExpanded] = useState("");
-  const [offset, setOffset] = useState(0);
-  const id = useId();
-  const title = (issue: TimetableIssue) =>
-    `analysis.${issue.code}` in analysisCs
-      ? t(`analysis.${issue.code}` as "analysis.otherFinding")
-      : t("analysis.otherFinding");
+  const title = (issue: TimetableIssue) => t(findingTitleKey(issue));
   const groups = new Map<string, TimetableIssue[]>();
   for (const issue of issues) {
     const key = `${issue.severity}:${isPreferenceFinding(issue) ? "preference" : "review"}:${issue.code}`;
@@ -84,77 +79,43 @@ export function PlanningIssues({
     group.push(issue);
     groups.set(key, group);
   }
-  if (grouped && issues.length > 6 && groups.size < issues.length)
+  if (grouped && issues.length > 6 && groups.size < issues.length) {
     return (
-      <ul className="ui-plain-list">
-        {[...groups].map(([key, findings], index) => {
+      <FindingGroups
+        groups={[...groups].flatMap(([key, findings]) => {
           const first = findings[0];
-          if (!first) return null;
-          const open = expanded === key;
-          const page = findings.slice(offset, offset + 10);
-          const contentId = `${id}-${index}`;
-          return (
-            <RecordRow
-              key={key}
-              title={title(first)}
-              metadata={status(first)}
-              actions={
-                <div className="page-actions">
-                  <Button
-                    variant="secondary"
-                    aria-expanded={open}
-                    aria-controls={contentId}
-                    onClick={() => {
-                      setExpanded(open ? "" : key);
-                      setOffset(0);
-                    }}
-                  >
-                    {t(open ? "analysis.hideFindings" : "analysis.showFindings")}
+          if (!first) return [];
+          const rule = first.preference_id;
+          return [
+            {
+              key,
+              title: title(first),
+              findings,
+              status: status(first),
+              action:
+                onRule && rule && findings.every((issue) => issue.preference_id === rule) ? (
+                  <Button variant="secondary" onClick={() => onRule(rule)}>
+                    {t("analysis.openRule")}
                   </Button>
-                  {onRule &&
-                    first.preference_id &&
-                    findings.every((issue) => issue.preference_id === first.preference_id) && (
-                      <Button variant="secondary" onClick={() => onRule(first.preference_id ?? "")}>
-                        {t("analysis.openRule")}
-                      </Button>
-                    )}
-                </div>
-              }
-            >
-              <p>{t("analysis.findingTotal", { count: findings.length })}</p>
-              {isPreferenceFinding(first) && <p>{t("analysis.preferenceHint")}</p>}
-              {first.code === "gaps" && <p>{t("analysis.gapAdvice")}</p>}
-              {first.code === "late_end" && <p>{t("analysis.lateEndAdvice")}</p>}
-              {first.gap_intervals?.length || first.actual_end ? (
-                <p>{t("analysis.firstOccurrenceTimes")}</p>
-              ) : null}
-              <div id={contentId} hidden={!open}>
-                {open && (
-                  <>
-                    <PlanningIssues
-                      issues={page}
-                      grouped={false}
-                      explain={false}
-                      resolved={resolved}
-                      context={context}
-                      onLocate={onLocate}
-                      onRule={onRule}
-                    />
-                    <Pagination
-                      offset={offset}
-                      count={page.length}
-                      total={findings.length}
-                      pageSize={10}
-                      onChange={setOffset}
-                    />
-                  </>
-                )}
-              </div>
-            </RecordRow>
-          );
+                ) : undefined,
+            },
+          ];
         })}
-      </ul>
+        renderPage={(rows, nested) => (
+          <PlanningIssues
+            issues={rows}
+            grouped={false}
+            inGroup={!!nested}
+            explain={explain}
+            resolved={resolved}
+            context={context}
+            onLocate={onLocate}
+            onRule={nested?.action ? undefined : onRule}
+          />
+        )}
+      />
     );
+  }
   return (
     <ul className="ui-plain-list">
       {issues.map((issue, index) => {
@@ -172,10 +133,15 @@ export function PlanningIssues({
         const external =
           context?.entries &&
           issue.entry_ids?.some((id) => !context.entries?.some((row) => row.id === id));
+        const teacher =
+          inGroup && issue.teacher_id && context
+            ? context.name(issue.teacher_id, "users", t("studio.teacher"))
+            : undefined;
+        const headingDate = inGroup && !teacher && issue.first_date;
         return (
           <RecordRow
             key={JSON.stringify(issue)}
-            title={title(issue)}
+            title={teacher || (headingDate ? dateLabel(headingDate) : title(issue))}
             actions={
               onLocate &&
               localEntryId && (
@@ -190,8 +156,8 @@ export function PlanningIssues({
             }
             metadata={
               <>
-                {status(issue)}
-                {issue.first_date && <DateBadge value={issue.first_date} />}
+                {!inGroup && status(issue)}
+                {!headingDate && issue.first_date && <DateBadge value={issue.first_date} />}
                 {(issue.occurrences ?? 0) > 1 && (
                   <Badge kind="count">
                     {t("suggestions.occurrences", { count: issue.occurrences ?? 1 })}
@@ -205,8 +171,9 @@ export function PlanningIssues({
             )}
             {!isPreferenceFinding(issue) && !!issue.recommendation && <p>{issue.recommendation}</p>}
             <DetailList
+              layout="columns"
               items={[
-                ...(issue.teacher_id && context
+                ...(!teacher && issue.teacher_id && context
                   ? [
                       {
                         key: "teacher",
@@ -285,7 +252,7 @@ export function PlanningIssues({
               </div>
             )}
             {context && !!assignments.length && (
-              <ul className="ui-stack">
+              <ul className="ui-stack gap-2">
                 {assignments.map((row) => (
                   <li key={String(row.id)} className="flex flex-wrap items-center gap-2">
                     <span>{context.subject(row)}</span>

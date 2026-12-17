@@ -60,7 +60,7 @@ class EventRegistration(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "event_registrations"
     __table_args__ = (
         ForeignKeyConstraint(["event_id"], ["school_events.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         UniqueConstraint("event_id", "student_id"),
         CheckConstraint(
             "status IN ('registered', 'waiting', 'cancelled')",

@@ -1,5 +1,6 @@
 import {
   addDays,
+  personIdFor,
   schoolDay,
   useAuthUser,
   usePermissions,
@@ -12,62 +13,49 @@ import { useQuery } from "@tanstack/react-query";
 import { useOverviewApis } from "../api";
 import { chronologicalSchedule, teachingDay, teachingDayTitle } from "../day";
 
-export function usePersonalDay() {
-  const {
-    classbook: { classbookQueries, getAttendanceView },
-    school: { useChildren },
-    timetable: { timetableQueries },
-  } = useOverviewApis();
+export function usePersonalDay(
+  selection: ReturnType<typeof import("@bod/school").useChildren> | null,
+) {
+  const { classbook, timetable } = useOverviewApis();
   const user = useAuthUser();
   const can = usePermissions();
-  const { parent, children } = useChildren();
+  const parent = selection?.parent ?? false;
+  const children = selection?.children;
   const [selected, setSelected] = useQueryValue("student");
   const student = parent
-    ? (children.data?.find((child) => child.student_id === selected)?.student_id ??
-      children.data?.[0]?.student_id ??
+    ? (children?.data?.find((child) => child.student_id === selected)?.student_id ??
+      children?.data?.[0]?.student_id ??
       "")
-    : (user?.id ?? "");
+    : (personIdFor(user) ?? "");
   const { day, now } = useSchoolDay();
   const from = `${day.slice(0, 7)}-01`;
+  const scheduleEnabled = !!student && !!timetable && can("timetable.read");
+  const attendanceEnabled = !!student && !!classbook && can("classbook.read");
+  const requestEnabled = attendanceEnabled && can("attendance.request");
   const schedule = useQuery({
-    ...timetableQueries.week(day, addDays(day, 8), student),
-    enabled: !!student && can("timetable.read"),
+    ...(timetable?.timetableQueries.week(day, addDays(day, 8), student) ?? {
+      queryKey: ["overview", "no-timetable"],
+    }),
+    enabled: scheduleEnabled,
   });
   const attendance = useQuery({
-    queryKey: [...workspaceKey, "dashboard-attendance", student, from, day],
+    queryKey: [...workspaceKey, "dashboard-attendance", student, from, day, requestEnabled],
     queryFn: ({ signal }) =>
-      getAttendanceView(
+      classbook?.getAttendanceView(
         student,
         { from, to: addDays(day, 1) },
-        { schedule: false, requests: can("attendance.request") },
+        { requests: requestEnabled },
         signal,
-      ),
-    enabled: !!student && can("classbook.read") && can("attendance.request"),
+      ) ?? [],
+    enabled: attendanceEnabled,
   });
   const requests = useQuery({
-    ...classbookQueries.myExcuses(),
-    enabled: !!student && can("attendance.request"),
+    ...(classbook?.classbookQueries.myExcuses() ?? { queryKey: ["overview", "no-excuses"] }),
+    enabled: requestEnabled,
   });
   const planned = chronologicalSchedule(schedule.data ?? []);
-  const next = planned.find((lesson) => now == null || Date.parse(lesson.ends_at) > now);
   const scheduleDay = teachingDay(planned, day, now);
-  const dayLessons = planned.filter((lesson) => schoolDay(lesson.starts_at) === scheduleDay);
-  const current = dayLessons.find(
-    (lesson) =>
-      now != null && Date.parse(lesson.starts_at) <= now && Date.parse(lesson.ends_at) > now,
-  );
-  const visibleLessons = current
-    ? [
-        current,
-        ...dayLessons.filter(
-          (lesson) =>
-            lesson.timetable_entry_id !== current.timetable_entry_id ||
-            lesson.starts_at !== current.starts_at,
-        ),
-      ]
-    : next
-      ? dayLessons
-      : [];
+  const visibleLessons = planned.filter((lesson) => schoolDay(lesson.starts_at) === scheduleDay);
   const scheduleTitle = teachingDayTitle(scheduleDay, day);
   const ownRequests = (requests.data ?? []).filter((request) => request.student_id === student);
   return {
@@ -77,7 +65,9 @@ export function usePersonalDay() {
     setSelected,
     day,
     now,
-    can,
+    scheduleEnabled,
+    attendanceEnabled,
+    requestEnabled,
     schedule,
     attendance,
     requests,

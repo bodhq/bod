@@ -5,8 +5,8 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from bod_core.access.repository import AccessError
-from bod_core.access.services import AccessContext
-from bod_core.domain.services import require
+from bod_core.access.service import AccessContext
+from bod_core.domain.service import require
 from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import Engine, func, select
@@ -27,7 +27,7 @@ from ..planning_schemas import (
     PlanningCommand,
 )
 from ..repository import PlanningSnapshot
-from ..services import TimetableService
+from ..service import TimetableService
 from .progress import placement_result_revision
 from .schemas import (
     GenerationAccept,

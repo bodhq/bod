@@ -6,7 +6,7 @@ from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from bod_core.domain.services import instant, overlaps, require
+from bod_core.domain.service import instant, overlaps, require
 from bod_school.repository import RosterSnapshot
 
 from ..checks import TimetableIssue
@@ -15,8 +15,8 @@ from ..lunch import evaluate_lunch
 from ..mobility import qualification_interval_status
 from ..planning import validation_service
 from ..repository import PlanningSnapshot, content_hash, resolved_lessons
-from ..room_selection import assignment_rooms
-from ..services import TimetableService
+from ..room_selection import assignment_rooms, requires_room
+from ..service import TimetableService
 from .daily import daily_profiles
 from .result import AnalysisResult, MetricValue
 from .schemas import (
@@ -874,7 +874,7 @@ def _readiness_findings(
                 )
             if (
                 not room_ids
-                and assignment["required_room_type_code"] is not None
+                and requires_room(assignment)
                 and loads.get((assignment["id"], week["id"]), 0) > 0
             ):
                 findings.append(
@@ -898,7 +898,7 @@ def _readiness_findings(
             common: set[tuple[int, UUID]] | None = None
             for assignment in own:
                 possible = windows(week["id"], "teacher", {assignment["teacher_id"]})
-                if assignment["required_room_type_code"] is not None:
+                if requires_room(assignment):
                     possible &= windows(
                         week["id"],
                         "room",

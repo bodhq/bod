@@ -1,36 +1,87 @@
 import type { LucideIcon } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 
-import { useContext } from "react";
+import { ChevronDown } from "lucide-react";
+import { memo, useContext, useId, useLayoutEffect, useState } from "react";
 import { useLocation } from "react-router";
 
 import { cn } from "../../utils";
+import { Tooltip } from "../overlays/Tooltip";
+import { CommandNavigation, usePageCommands } from "./commands";
 import { Link } from "./Link";
+import { NavigationButton } from "./NavigationButton";
 import { NavigationIconsOnly, ResponsiveNavigation } from "./ResponsiveNavigation";
 import { useActiveNavigation } from "./useActiveNavigation";
 
 export interface NavItem {
+  id?: string;
+  group?: string;
   title: string;
   href: string;
   icon: LucideIcon;
   isActive?: (pathname: string) => boolean;
 }
-export function NavList({
-  items,
-  isMinimized = false,
-  className,
-  ariaLabel,
-  onNavigate,
-  orientation = "vertical",
+function NavigationGroup({
+  title,
+  active,
+  compact,
+  children,
 }: {
+  title: string;
+  active?: string;
+  compact: boolean;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(true);
+  useLayoutEffect(() => {
+    if (active) setExpanded(true);
+  }, [active]);
+  return (
+    <div className="nav-group">
+      <Tooltip label={title} side="right" disabled={!compact}>
+        <NavigationButton
+          className="nav-group-toggle"
+          size="default"
+          aria-label={title}
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <span className="nav-label">{title}</span>
+          <ChevronDown aria-hidden="true" />
+        </NavigationButton>
+      </Tooltip>
+      <div id={id} className="nav-group-body" inert={!expanded}>
+        <div>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+type NavListProps = {
   items: NavItem[];
   isMinimized?: boolean;
   className?: string;
   ariaLabel?: string;
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => void;
   orientation?: "vertical" | "horizontal";
-}) {
-  const pathname = useLocation().pathname;
+};
+
+export function NavList(props: NavListProps) {
+  const { pathname } = useLocation();
+  return <NavItems {...props} pathname={pathname} />;
+}
+
+const NavItems = memo(function NavItems({
+  pathname,
+  items,
+  isMinimized = false,
+  className,
+  ariaLabel,
+  onNavigate,
+  orientation = "vertical",
+}: NavListProps & { pathname: string }) {
   const compactPreference = useContext(NavigationIconsOnly);
   const iconsOnly = orientation === "horizontal" && compactPreference;
   const isCurrent = (item: NavItem) =>
@@ -39,12 +90,31 @@ export function NavList({
       : item.href === "/app"
         ? pathname === item.href
         : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const groups = new Map<string | undefined, NavItem[]>();
+  for (const item of items) {
+    const group = groups.get(item.group);
+    if (group) group.push(item);
+    else groups.set(item.group, [item]);
+  }
   const activeIndex = items.findIndex(isCurrent);
-  const activeLabel = items[activeIndex]?.title;
+  const activeKey = items[activeIndex]?.id ?? items[activeIndex]?.href;
+  const contextual = useContext(CommandNavigation);
+  usePageCommands(
+    contextual
+      ? items
+          .filter((item) => !isCurrent(item))
+          .map((item) => ({
+            id: item.id ?? item.href,
+            href: item.href,
+            title: item.title,
+            icon: item.icon,
+          }))
+      : undefined,
+  );
   const nav = useActiveNavigation(
-    activeLabel,
+    activeKey,
     '[aria-current="page"]',
-    orientation === "horizontal",
+    orientation === "horizontal" ? "tabs" : "vertical",
   );
   const wrap = (content: ReactNode) =>
     orientation === "horizontal" ? <ResponsiveNavigation>{content}</ResponsiveNavigation> : content;
@@ -56,27 +126,46 @@ export function NavList({
       data-orientation={orientation}
       data-icons-only={iconsOnly || undefined}
     >
-      {items.map((item) => {
-        const { title, href, icon: Icon } = item;
-        const active = isCurrent(item);
-        return (
-          <Link
-            key={href}
-            href={href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            aria-label={isMinimized || iconsOnly ? title : undefined}
-            title={isMinimized || iconsOnly ? title : undefined}
-            data-collapsed={isMinimized}
-            className="nav-link"
+      {Array.from(groups, ([group, members]) => {
+        const links = members.map((item) => {
+          const { title, href, icon: Icon } = item;
+          const active = isCurrent(item);
+          return (
+            <Tooltip
+              key={item.id ?? href}
+              label={title}
+              disabled={!isMinimized && !iconsOnly}
+              side={isMinimized ? "right" : "bottom"}
+            >
+              <Link
+                href={href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                aria-label={isMinimized || iconsOnly ? title : undefined}
+                data-collapsed={isMinimized}
+                className="nav-link"
+              >
+                <Icon aria-hidden="true" />
+                <span className="nav-label" aria-hidden={isMinimized || iconsOnly || undefined}>
+                  {title}
+                </span>
+              </Link>
+            </Tooltip>
+          );
+        });
+        return group ? (
+          <NavigationGroup
+            key={group}
+            title={group}
+            active={members.find(isCurrent)?.href}
+            compact={isMinimized}
           >
-            <Icon aria-hidden="true" />
-            <span className="nav-label" aria-hidden={isMinimized || iconsOnly || undefined}>
-              {title}
-            </span>
-          </Link>
+            {links}
+          </NavigationGroup>
+        ) : (
+          links
         );
       })}
     </nav>,
   );
-}
+});

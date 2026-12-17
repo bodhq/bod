@@ -1,6 +1,7 @@
 import type { ApiError } from "@bod/core";
 
 import {
+  isSchoolDate,
   toast,
   today,
   useAuthStore,
@@ -13,7 +14,8 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { submitExcuse } from "../../excuses/api";
+import { useExcuseActions } from "../../excuses/commands";
+import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
 import { useAttendanceData } from "./useAttendanceData";
 
 interface ExcuseSubmission {
@@ -25,9 +27,14 @@ interface ExcuseSubmission {
 
 export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
   const { t } = useTranslation("classbook");
-  const data = useAttendanceData(() => ({ from: today(), to: today() }));
+  const [requestedDay] = useQueryValue("absenceDay");
+  const data = useAttendanceData(() => {
+    const day = isSchoolDate(requestedDay) ? requestedDay : today();
+    return { from: day, to: day };
+  });
   const { user, can, student, period, query, records } = data;
   const confirm = useConfirm();
+  const actions = useExcuseActions();
   const refresh = useWorkspaceRefresh();
   const [, setView] = useQueryValue("view");
   const owner = `${user?.id}:${student}`;
@@ -53,27 +60,35 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
     chosen.some((record) => !record.can_request_excuse) ||
     conflict === scope;
   const send = useMutation({
+    retry: false,
     onMutate: () => useAuthStore.getState().sessionVersion,
     mutationFn: (payload: ExcuseSubmission) =>
-      submitExcuse(payload.student, payload.reason, payload.ids),
-    onSuccess: async (_data, _payload, version) => {
+      actions.submit(payload.student, payload.reason, payload.ids),
+    onSuccess: (result, payload, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
       setDraft({ owner: "", reason: "" });
-      await refresh();
+      void refresh();
       if (version !== useAuthStore.getState().sessionVersion) return;
       toast.success(t("excuses.sent"));
-      setView("excuses", { student, request: "" });
+      setView("excuses", { student: payload.student, request: result.id, absenceDay: "" });
     },
-    onError: async (error: ApiError, payload, version) => {
+    onError: (error: ApiError, payload, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
-      if (error.status === 409) {
-        setConflict(payload.scope);
-        await query.refetch();
-      }
+      if (error.status === 409) setConflict(payload.scope);
+      if (error.status === 409 || isUncertainClassbookError(error)) void query.refetch();
     },
   });
+  const uncertain = send.isError && isUncertainClassbookError(send.error);
+  const locked = send.isPending || uncertain;
   const leave = (action: () => void) => {
     if (send.isPending) return;
+    if (uncertain)
+      return confirm({
+        title: t("excuseCommand.closeTitle"),
+        description: t("excuseCommand.closeDescription"),
+        confirmLabel: t("copy.close"),
+        onConfirm: action,
+      });
     if (!dirty) return action();
     confirm({
       title: t("excuses.discardTitle"),
@@ -87,8 +102,13 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
     ...data,
     reason,
     dirty,
-    setReason: (value: string) => setDraft({ owner, reason: value }),
+    uncertain,
+    locked,
+    setReason: (value: string) => {
+      if (!locked) setDraft({ owner, reason: value });
+    },
     setStudent: (id: string) =>
+      !locked &&
       leave(() => {
         setDraft({ owner: "", reason: "" });
         setSelection(null);
@@ -97,14 +117,14 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
         data.setStudent(id);
       }),
     setPeriod: (next: typeof period) => {
-      if (send.isPending) return;
+      if (locked) return;
       send.reset();
       setConflict(null);
       data.setPeriod(next);
     },
     selected,
     setSelected: (ids: string[]) => {
-      if (send.isPending) return;
+      if (locked) return;
       setSelection({ scope, ids: [...new Set(ids)] });
       setConflict(null);
     },
@@ -113,8 +133,12 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
     chosen,
     invalidSelection,
     send,
-    cancel: () => leave(() => setView("excuses", { student, request: "" })),
+    cancel: () => leave(() => setView("excuses", { student, request: "", absenceDay: "" })),
     submit: () => {
+      if (uncertain && send.variables && !send.isPending) {
+        send.mutate(send.variables);
+        return;
+      }
       if (
         !reason.trim() ||
         !chosen.length ||

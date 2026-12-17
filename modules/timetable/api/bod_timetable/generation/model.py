@@ -274,11 +274,17 @@ class TimetableModel:
         self.compile_resources()
         self.compile_lunch()
         if optimize:
-            self.compile_preferred_starts()
-            self.compile_preferences()
-        objective = self.costs if optimize else self.coverage_costs
-        if objective:
-            self.model.minimize(sum(objective))
+            self.enable_preferences()
+        elif self.coverage_costs:
+            self.model.minimize(sum(self.coverage_costs))
+
+    def enable_preferences(self) -> None:
+        # stejne promenne i omezeni zustavaji v platnosti po sestaveni prvniho navrhu
+        self.model.proto.clear_objective()
+        self.compile_preferred_starts()
+        self.compile_preferences()
+        if self.costs:
+            self.model.minimize(sum(self.costs))
 
     def equal(self, variable: cp_model.IntVar, value: int) -> cp_model.IntVar:
         key = (variable.index, value)
@@ -334,6 +340,8 @@ class TimetableModel:
                 if (i, entry["id"]) in self.matches
             ]
             for weekday, present in period.weekdays.items():
+                # stejna hodina se stejnym slozenim ma v modelu jediny interval
+                recurring: dict[tuple[int, frozenset[UUID]], Event] = {}
                 for day in self.dates[(period.week_id, weekday)]:
                     replaced = [
                         (entry, match, changes[(entry["id"], day)])
@@ -343,23 +351,24 @@ class TimetableModel:
                     base_present = self.both(
                         present, *[match.Not() for _, match, _ in replaced]
                     )
-                    key = f"period_{i}_{weekday}_{base_present.index}"
-                    self.events[day].append(
-                        Event(
-                            key,
+                    students = frozenset(
+                        self.roster.students(period.assignment["group_id"], day)
+                    )
+                    occurrence = base_present.index, students
+                    if occurrence not in recurring:
+                        recurring[occurrence] = Event(
+                            f"period_{i}_{weekday}_{base_present.index}",
                             period.assignment,
                             period.start,
                             period.end,
                             period.duration,
                             period.room,
                             base_present,
-                            frozenset(
-                                self.roster.students(period.assignment["group_id"], day)
-                            ),
+                            students,
                             period.assignment["teacher_id"],
                             period,
                         )
-                    )
+                    self.events[day].append(recurring[occurrence])
                     for entry, match, row in replaced:
                         if row["change_type"] == "cancelled":
                             continue
@@ -473,7 +482,7 @@ class TimetableModel:
 
     def compile_resources(self) -> None:
         # pravidelnou vyuku kompilujeme jednou za cyklus, vyjimky zustavaji po datech
-        weekly_rooms = all(
+        self.regular_calendar = all(
             a["end_time"] <= b["start_time"]
             for a, b in zip(self.slots, self.slots[1:], strict=False)
         ) and all(
@@ -482,13 +491,22 @@ class TimetableModel:
             for day, events in self.events.items()
             for event in events
         )
-        if weekly_rooms:
+        if self.regular_calendar:
             self.compile_weekly_resources()
         unique: set[tuple[int, ...]] = set()
         unique_rooms: set[tuple[tuple[int, int], ...]] = set()
         capacity_checks: set[tuple[int, int, int]] = set()
+        regular_days: dict[tuple[int, ...], date] = {}
+        self.repeated_days: dict[date, date] = {}
         for day, events in self.events.items():
             self.checkpoint()
+            # sdilime shodne vyskyty vcetne zaku, nedostupnosti resime zvlast
+            if self.regular_calendar and not self.absences.get(day):
+                signature = tuple(map(id, events))
+                first = regular_days.setdefault(signature, day)
+                if first != day:
+                    self.repeated_days[day] = first
+                    continue
             room_obstacles = any(
                 kind == "room_unavailability" for kind, *_ in self.absences.get(day, [])
             )
@@ -533,7 +551,7 @@ class TimetableModel:
                             [event.room], allowed
                         ).only_enforce_if(event.present)
                         capacity_checks.add(capacity_key)
-                    if weekly_rooms and not room_obstacles:
+                    if self.regular_calendar and not room_obstacles:
                         continue
                     present = self.both(event.present, self.equal(event.room, 0).Not())
                 room_event = Event(
@@ -569,7 +587,7 @@ class TimetableModel:
                         }.values()
                     )
                     if len(moving) > 1 and not (
-                        weekly_rooms and resource[0] in {"teacher", "group"}
+                        self.regular_calendar and resource[0] in {"teacher", "group"}
                     ):
                         self.model.add_no_overlap(moving)
                     if moving:
@@ -730,11 +748,23 @@ class TimetableModel:
         }
         enrollments = self.snapshot.rows("class_enrollments")
         group_ids = {group["id"] for group in groups}
+        rosters: dict[date, dict[UUID, set[UUID]]] = {}
+        reused_days = set(self.repeated_days.values())
         for day, events in self.events.items():
             self.checkpoint()
             students_by_group, groups_by_student = lunch_rosters(
                 groups, enrollments, day
             )
+            # zmena tridy muze ovlivnit obed i pri nezmenenych vyukovych skupinach
+            first = self.repeated_days.get(day)
+            if first is not None and rosters.get(first) == students_by_group:
+                for identity in teachers | groups_by_student.keys():
+                    intervals = self.lunch_intervals.get((identity, first))
+                    if intervals:
+                        self.lunch_intervals[identity, day] = intervals.copy()
+                continue
+            if day in reused_days:
+                rosters[day] = students_by_group
             events_by_group: dict[UUID, list[Event]] = defaultdict(list)
             for event in events:
                 identity = event.assignment["group_id"]

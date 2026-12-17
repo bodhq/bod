@@ -52,6 +52,7 @@ export const resources: ResourceDefinition[] = [
       field("actual_teacher_id", { namespace: "classbook", key: "copy.teacher" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
       field("ends_at", { namespace: "classbook", key: "copy.ends" }, "date-time", {
         required: true,
@@ -141,6 +142,7 @@ export const resources: ResourceDefinition[] = [
       field("student_id", { namespace: "classbook", key: "copy.student" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
     ],
     readFields: ["classbook_entry_id", "student_id"],
@@ -187,6 +189,7 @@ export const resources: ResourceDefinition[] = [
       field("student_id", { namespace: "classbook", key: "copy.student" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
     ],
     readFields: [
@@ -268,6 +271,7 @@ export const resources: ResourceDefinition[] = [
       field("student_id", { namespace: "classbook", key: "copy.student" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
     ],
     readFields: [
@@ -393,6 +397,7 @@ export const workflows: WorkflowDefinition[] = [
         field("student_id", { namespace: "classbook", key: "copy.student" }, "uuid", {
           required: true,
           reference: "users",
+          referenceKey: "person_id",
         }),
       ],
     },

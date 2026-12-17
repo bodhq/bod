@@ -1,74 +1,71 @@
-import {
-  ContentColumns,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  i18n as moduleI18n,
-  Panel,
-  useTranslation as useModuleTranslation,
-} from "@bod/core";
+import type { ReactNode } from "react";
+
+import { EmptyState, ErrorState, Panel, PanelHeader, useTranslation } from "@bod/core";
 
 import { useOverviewApis } from "../api";
 import { usePersonalDay } from "../hooks/usePersonalDay";
+import { OverviewColumns } from "../views/OverviewLayout";
 import { PersonalAttendance } from "./PersonalAttendance";
 import { PersonalSchedule } from "./PersonalSchedule";
 
-export function PersonalDay() {
-  useModuleTranslation("application");
-  const {
-    school: { ChildPicker },
-  } = useOverviewApis();
-  const model = usePersonalDay();
-  const { parent, children, student, setSelected, can } = model;
-  if (parent && !can("classbook.read"))
-    return (
-      <Panel>
-        <EmptyState
-          title={moduleI18n.t("application:copy.theChildSOverviewIsUnavailable")}
-          description={moduleI18n.t("application:copy.askASchoolAdministratorForAccessTo")}
-        />
-      </Panel>
-    );
-  if (parent && children.isPending)
-    return <LoadingState>{moduleI18n.t("application:copy.loadingChildren")}</LoadingState>;
-  if (parent && children.isError)
-    return (
-      <ErrorState
-        title={moduleI18n.t("application:copy.couldNotLoadChildren")}
-        error={children.error}
-        onRetry={() => children.refetch()}
-      />
-    );
-  if (!student)
-    return (
-      <Panel>
-        <EmptyState
-          title={moduleI18n.t("application:copy.noChildIsLinkedToThisAccount")}
-          description={moduleI18n.t("application:copy.aSchoolAdministratorCanSetUpThe")}
-        />
-      </Panel>
-    );
+type SchoolApi = typeof import("@bod/school");
+
+export function PersonalDay({ side }: { side?: ReactNode }) {
+  const { school } = useOverviewApis();
+  return school ? (
+    <SchoolPersonalDay school={school} side={side} />
+  ) : (
+    <PersonalDayContent side={side} />
+  );
+}
+
+function SchoolPersonalDay({ school, side }: { school: SchoolApi; side?: ReactNode }) {
+  const selection = school.useChildren();
+  return <PersonalDayContent selection={selection} ChildPicker={school.ChildPicker} side={side} />;
+}
+
+function PersonalDayContent({
+  selection = null,
+  ChildPicker,
+  side,
+}: {
+  selection?: ReturnType<SchoolApi["useChildren"]> | null;
+  ChildPicker?: SchoolApi["ChildPicker"];
+  side?: ReactNode;
+}) {
+  const { t } = useTranslation("overview");
+  const model = usePersonalDay(selection);
+  const { children, parent, student, setSelected, scheduleEnabled, attendanceEnabled } = model;
   return (
-    <div className="ui-stack">
-      {parent && (
+    <>
+      {parent && children && ChildPicker && children.data?.length !== 1 && (
         <Panel>
-          <ChildPicker value={student} query={children} onChange={setSelected} />
-        </Panel>
-      )}
-      <ContentColumns>
-        <PersonalSchedule model={model} />
-        <PersonalAttendance model={model} />
-      </ContentColumns>
-      {!can("timetable.read") && !can("classbook.read") && (
-        <Panel>
-          <EmptyState
-            title={moduleI18n.t("application:copy.aSchoolOverviewIsNotAvailableFor")}
-            description={moduleI18n.t(
-              "application:copy.aSchoolAdministratorGrantsAccessToTimetables",
-            )}
+          <PanelHeader
+            title={t("child.title")}
+            actions={
+              !children.isError &&
+              (children.isPending || !!children.data?.length) && (
+                <ChildPicker query={children} value={student} onChange={setSelected} />
+              )
+            }
           />
+          {children.isError && <ErrorState error={children.error} onRetry={children.refetch} />}
+          {children.isSuccess && !children.data.length && <EmptyState title={t("child.empty")} />}
         </Panel>
       )}
-    </div>
+      <OverviewColumns
+        main={scheduleEnabled ? <PersonalSchedule model={model} /> : undefined}
+        side={
+          attendanceEnabled ? (
+            <>
+              {side}
+              <PersonalAttendance model={model} />
+            </>
+          ) : (
+            side
+          )
+        }
+      />
+    </>
   );
 }

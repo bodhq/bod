@@ -1,8 +1,8 @@
 from typing import Any
 from uuid import UUID, uuid4
 
-from bod_core.access.services import AccessContext
-from bod_core.domain.services import require
+from bod_core.access.service import AccessContext
+from bod_core.domain.service import require
 
 from .models import TeachingCycleSteps, TeachingCycleWeeks, TeachingPlans
 from .planning import command, fail
@@ -13,7 +13,7 @@ from .schemas import (
     TeachingCycleWeeksRead,
     TeachingPlanCalendarWeeksRead,
 )
-from .services import TimetableService
+from .service import TimetableService
 
 
 def cycle_overview(snapshot: PlanningSnapshot, plan_id: UUID) -> CycleOverview:

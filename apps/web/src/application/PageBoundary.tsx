@@ -1,23 +1,34 @@
-import { ErrorState, ModuleLayout, useTranslation } from "@bod/core";
+import { RecoveryPage, useTranslation } from "@bod/core";
 import { Component, type ReactNode } from "react";
 
-function PageError() {
+function PageError({ route }: { route: string }) {
   const { t } = useTranslation();
   return (
-    <ModuleLayout title={t("common.error")}>
-      <ErrorState onRetry={() => window.location.reload()} />
-    </ModuleLayout>
+    <RecoveryPage
+      kind="render"
+      title={t("common.renderError")}
+      description={t("common.renderHelp")}
+      homeHref={route === "/app" ? undefined : "/app"}
+      onRetry={() => window.location.reload()}
+    />
   );
 }
 
-export class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+export class PageBoundary extends Component<
+  { children: ReactNode; route: string },
+  { failed: boolean; route: string }
+> {
+  state = { failed: false, route: this.props.route };
+
+  static getDerivedStateFromProps({ route }: { route: string }, state: { route: string }) {
+    return route === state.route ? null : { route, failed: false };
+  }
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
   render() {
-    return this.state.failed ? <PageError /> : this.props.children;
+    return this.state.failed ? <PageError route={this.props.route} /> : this.props.children;
   }
 }

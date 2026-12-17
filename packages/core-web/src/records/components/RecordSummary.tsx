@@ -51,6 +51,7 @@ export function RecordSummary({
         items={fields.map((field) => ({
           key: field.name,
           label: field.label,
+          fullWidth: isTextField(field.name),
           value: isTextField(field.name) ? (
             format(field, row[field.name], row)
           ) : (

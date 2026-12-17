@@ -1,12 +1,16 @@
 """Explicit request/response DTOs; ORM tables never serve as inputs."""
 
 from datetime import date, datetime, time
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from bod_core.domain.router import Pagination
-from bod_core.domain.schemas import DomainInput, DomainRead
+from bod_core.domain.schemas import DomainInput, DomainRead, Pagination
 from pydantic import Field, StrictBool, StrictInt
+
+EquipmentRequirements = dict[
+    Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,99}$")],
+    Annotated[int, Field(strict=True, ge=1, le=10000)],
+]
 
 
 class TeachingPlansCreate(DomainInput):
@@ -33,6 +37,9 @@ class TeachingPlansRead(DomainRead):
 
 
 class TeachingAssignmentsCreate(DomainInput):
+    required_fixed_equipment: EquipmentRequirements = Field(
+        default_factory=dict, max_length=100
+    )
     consecutive_periods: StrictInt = Field(default=1, ge=1, le=16)
     preferred_start_position: StrictInt | None = Field(default=None, ge=1)
     teaching_plan_id: UUID = Field(default=...)
@@ -43,6 +50,9 @@ class TeachingAssignmentsCreate(DomainInput):
 
 
 class TeachingAssignmentsPatch(DomainInput):
+    required_fixed_equipment: EquipmentRequirements | None = Field(
+        default=None, max_length=100
+    )
     consecutive_periods: StrictInt | None = Field(default=None, ge=1, le=16)
     preferred_start_position: StrictInt | None = Field(default=None, ge=1)
     teaching_plan_id: UUID | None = Field(default=None)
@@ -53,6 +63,7 @@ class TeachingAssignmentsPatch(DomainInput):
 
 
 class TeachingAssignmentsRead(DomainRead):
+    required_fixed_equipment: dict[str, int] = Field(default_factory=dict)
     consecutive_periods: int
     preferred_start_position: int | None
     id: UUID

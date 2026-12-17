@@ -11,9 +11,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy import (
-    text as sql_text,
-)
+from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -64,7 +62,7 @@ class AssignmentSubmission(SQLModel, table=True):
             ["assignment_versions.assignment_id", "assignment_versions.number"],
             name="fk_assignment_submission_version",
         ),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         UniqueConstraint("assignment_id", "student_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -156,7 +154,7 @@ class AssignmentDraft(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "assignment_drafts"
     __table_args__ = (
         ForeignKeyConstraint(["assignment_id"], ["school_assignments.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         UniqueConstraint("assignment_id", "student_id"),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)

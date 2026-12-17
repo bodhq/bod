@@ -6,8 +6,11 @@
 @import "./ui/styles/primitives.css";
 @import "./ui/styles/calendar.css";
 @import "./ui/styles/buttons.css";
+@import "./ui/styles/motion.css";
+@import "./ui/styles/commands.css";
 @import "./shell/shell.css";
 @import "./records/records.css";
+@import "./media/media.css";
 @source "./";
 @source "../../../apps/web/src/application";
 
@@ -22,19 +25,25 @@
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
-    *::after {
+    *::after,
+    *::backdrop {
+      animation-delay: 0s;
+      transition-delay: 0s;
       animation-duration: 0.01ms;
       animation-iteration-count: 1;
-      transition-duration: 0.01ms;
+      transition-duration: 0s;
       scroll-behavior: auto;
     }
   }
   :root[data-reduce-motion="true"] *,
   :root[data-reduce-motion="true"] *::before,
-  :root[data-reduce-motion="true"] *::after {
+  :root[data-reduce-motion="true"] *::after,
+  :root[data-reduce-motion="true"] *::backdrop {
+    animation-delay: 0s;
+    transition-delay: 0s;
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
-    transition-duration: 0.01ms;
+    transition-duration: 0s;
     scroll-behavior: auto;
   }
 }

@@ -1,26 +1,18 @@
 import hashlib
 import json
 from collections.abc import Callable
-from typing import Any, ClassVar
+from typing import Any
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
+
 from bod_core.access.repository import AccessError
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.schemas import DomainInput
-from pydantic import Field
 
 from .models import CommandRecord
-
-
-class IdempotentCommand(DomainInput):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset()
-    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = ()
-    command_id: UUID
-
-
-class RevisionCommand(IdempotentCommand):
-    expected_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+from .schemas import IdempotentCommand as IdempotentCommand
+from .schemas import RevisionCommand as RevisionCommand
 
 
 def digest(value: Any) -> str:
@@ -55,6 +47,27 @@ def reject(reason: str, message: str, **context: Any) -> None:
     error.reason = reason
     error.context = context
     raise error
+
+
+def preview_validation(
+    repo: DomainRepository, action: Callable[[], Any]
+) -> AccessError | None:
+    # volajici musi vynechat soubory a dorucovani, savepoint vraci jen databazi
+    savepoint = repo.db.begin_nested()
+    try:
+        action()
+        repo.flush()
+        return None
+    except AccessError as error:
+        return error
+    except IntegrityError:
+        return AccessError(
+            "conflict",
+            "Změna porušuje vazbu, unikátnost nebo databázové pravidlo.",
+            reason="preview_constraint_conflict",
+        )
+    finally:
+        savepoint.rollback()
 
 
 def execute(

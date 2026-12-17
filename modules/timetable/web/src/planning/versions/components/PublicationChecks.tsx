@@ -1,5 +1,4 @@
 import type { PublicationIssue } from "@bod/api-client/types.gen";
-import type { ReactNode } from "react";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
@@ -7,7 +6,6 @@ import {
   BadgeGroup,
   Button,
   DateBadge,
-  DetailHeader,
   ErrorState,
   LoadingState,
   NavigationButton,
@@ -18,13 +16,28 @@ import {
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
+import {
+  ArrowLeft,
+  CalendarRange,
+  CircleAlert,
+  CircleCheck,
+  ClipboardCheck,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 
+import { FindingGroups } from "../../analysis/components/FindingGroups";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { combineStudentFindings, isPreferenceFinding } from "../../analysis/findings";
 import { PlacementTerms } from "../../editor/components/PlacementTerms";
-import { publicationTitle, type ReviewFinding } from "../publication";
-import { PublicationFindings } from "./PublicationFindings";
+import {
+  publicationGroups,
+  publicationTitle,
+  type ReviewFinding,
+  splitPublicationIssues,
+} from "../publication";
 import { ReplacePublishedButton } from "./ReplacePublishedDialog";
 
 type Model = ReturnType<typeof useTimetableStudio>;
@@ -32,17 +45,15 @@ type Model = ReturnType<typeof useTimetableStudio>;
 export function PublicationChecks({
   model,
   onLocate,
+  onEdit,
   dismissible = true,
   onPrepare,
-  actions,
-  context,
 }: {
   model: Model;
-  onLocate?: () => void;
+  onLocate: (id: string, week: string) => void;
+  onEdit?: () => void;
   dismissible?: boolean;
   onPrepare?: (step: string, assignmentId?: string) => void;
-  actions?: ReactNode;
-  context?: ReactNode;
 }) {
   const { t } = useTranslation("timetable"),
     { publication, diagnostics } = model;
@@ -56,12 +67,6 @@ export function PublicationChecks({
   const preferences = notes.filter(isPreferenceFinding);
   const [, setRule] = useQueryValue("rule");
   const openRule = (id: string) => setRule(id, { step: "preferences", workspace: "" });
-  const locate = (id: string, week: string) => {
-    if (week) model.setWeekId(week);
-    model.setInspectedId(id);
-    model.setShowChecks(false);
-    onLocate?.();
-  };
   const needsCopy = (issue: PublicationIssue) =>
     model.data.overview?.plan_editable === false &&
     issue.reason !== "workload_mismatch" &&
@@ -89,7 +94,7 @@ export function PublicationChecks({
       model.setMoving(null);
       model.setShowChecks(false);
       if (onPrepare) onPrepare("versions");
-      else onLocate?.();
+      else onEdit?.();
       return;
     }
     if (needsCopy(issue)) {
@@ -105,7 +110,7 @@ export function PublicationChecks({
     }
     const localEntry = model.entries.find((row) => context.entry_ids?.includes(String(row.id)));
     if (localEntry) {
-      locate(String(localEntry.id), context.cycle_week_id ?? "");
+      onLocate(String(localEntry.id), context.cycle_week_id ?? "");
       return;
     }
     const step =
@@ -132,12 +137,15 @@ export function PublicationChecks({
     entries: model.entries,
   };
   const findings = published ? [] : (publication?.issues ?? []);
-  const orderedFindings = [...findings].sort(
-    (a, b) => Number(b.reason === "version_overlap") - Number(a.reason === "version_overlap"),
-  );
+  const entryIds = new Set(model.entries.map((row) => String(row.id)));
+  const {
+    blockers: blockingFindings,
+    overlap,
+    conflicts,
+  } = splitPublicationIssues(findings, entryIds);
   const blockerCount = findings.length + errors.length;
   const currentView =
-    view ||
+    (view === "conflicts" && !conflicts.length ? "blockers" : view) ||
     (blockerCount
       ? "blockers"
       : warnings.length
@@ -149,7 +157,7 @@ export function PublicationChecks({
     diagnostics.isSuccess &&
     !diagnostics.isFetching &&
     diagnostics.data.revision === model.data.overview?.revision;
-  const renderFinding = (issue: PublicationIssue) => {
+  const renderFinding = (issue: PublicationIssue, grouped: boolean) => {
     const assignment = model.assignments.find((row) =>
       issue.context.teaching_assignment_ids?.includes(String(row.id)),
     );
@@ -162,9 +170,7 @@ export function PublicationChecks({
       issue.context.entry_ids?.includes(String(row.id)),
     );
     const cycleWeek = model.weeks.find((row) => row.id === issue.context.cycle_week_id);
-    const external = issue.context.entry_ids?.some(
-      (id) => !model.entries.some((row) => row.id === id),
-    );
+    const external = issue.context.entry_ids?.some((id) => !entryIds.has(id));
     const workload =
       assignment && issue.context.cycle_week_id
         ? model.data.workloads.find(
@@ -214,7 +220,7 @@ export function PublicationChecks({
           )
         }
       >
-        {assignment && <p>{t(publicationTitle(issue.reason))}</p>}
+        {assignment && !grouped && <p>{t(publicationTitle(issue.reason))}</p>}
         {localEntry && <PlacementTerms model={model} rows={[localEntry]} />}
         {(issue.context.occurrences ?? 0) > 1 && (
           <p>{t("review.repeatedFinding", { count: issue.context.occurrences ?? 1 })}</p>
@@ -243,86 +249,124 @@ export function PublicationChecks({
             ))}
           </ul>
         )}
-        {issue.reason === "version_overlap" && <p>{t("publication.overlapHint")}</p>}
       </RecordRow>
     );
   };
-  const renderFindings = (rows: ReviewFinding[]) => {
+  const renderFindings = (rows: ReviewFinding[], grouped: boolean) => {
     const publication = rows.flatMap((row) => (row.source === "publication" ? [row.issue] : []));
     const diagnostic = rows.flatMap((row) => (row.source === "diagnostic" ? [row.issue] : []));
     return (
       <>
         {!!publication.length && (
-          <ul className="ui-plain-list">{publication.map(renderFinding)}</ul>
+          <ul className="ui-plain-list">
+            {publication.map((issue) => renderFinding(issue, grouped))}
+          </ul>
         )}
         {!!diagnostic.length && (
           <PlanningIssues
             issues={diagnostic}
             grouped={false}
+            inGroup={grouped}
             context={issueContext}
-            onLocate={locate}
+            onLocate={onLocate}
             onRule={openRule}
           />
         )}
       </>
     );
   };
+  const status = published
+    ? "review.publishedTitle"
+    : diagnostics.isFetching
+      ? "review.checking"
+      : !complete
+        ? "publication.checksIncomplete"
+        : overlap
+          ? "publication.chooseValidity"
+          : model.publicationReady
+            ? "review.ready"
+            : "review.notReady";
+  const StatusIcon = diagnostics.isFetching
+    ? RefreshCw
+    : complete && overlap
+      ? CalendarRange
+      : published || (complete && model.publicationReady)
+        ? CircleCheck
+        : CircleAlert;
+  const visibleGroups =
+    currentView === "blockers"
+      ? publicationGroups(blockingFindings, errors)
+      : currentView === "conflicts"
+        ? publicationGroups(conflicts)
+        : publicationGroups([], currentView === "warnings" ? warnings : preferences);
+  const hasFindings = visibleGroups.length > 0;
   return (
     <Panel id="publication-checks" tabIndex={-1} className="ui-stack">
       <PanelHeader
-        title={t(
-          published ? "review.publishedTitle" : dismissible ? "review.title" : "studio.reviewTitle",
-        )}
-        description={t(published ? "review.publishedDescription" : "review.description")}
+        title={<span role="status">{t(status)}</span>}
+        icon={<StatusIcon size={19} />}
+        description={
+          published
+            ? t("review.publishedDescription")
+            : complete && overlap
+              ? t("publication.overlapHint")
+              : undefined
+        }
         actions={
-          <div className="page-actions">
+          <>
+            {!dismissible && onEdit && (
+              <NavigationButton
+                title={t("studio.backToTimetable")}
+                aria-label={t("studio.backToTimetable")}
+                size="default"
+                onClick={onEdit}
+              >
+                <ArrowLeft size={18} aria-hidden="true" />
+              </NavigationButton>
+            )}
+            {!dismissible && !overlap && model.writable && model.can("timetable.publish") && (
+              <Button disabled={!complete || !model.publicationReady} onClick={model.publish}>
+                {t("studio.publish")}
+              </Button>
+            )}
+            {complete && overlap && model.writable && (
+              <Button variant="secondary" onClick={() => model.setEditingVersion(true)}>
+                {t("studio.versionSettings")}
+              </Button>
+            )}
             {model.can("timetable.publish") &&
               model.writable &&
               model.data.overview &&
-              findings.some((issue) => issue.reason === "version_overlap") && (
-                <ReplacePublishedButton overview={model.data.overview} />
-              )}
+              complete &&
+              overlap && <ReplacePublishedButton overview={model.data.overview} />}
             <NavigationButton
               size="default"
+              title={t("review.repeat")}
               aria-label={t("review.repeat")}
               disabled={!model.canDiagnose || diagnostics.isFetching}
               onClick={() => {
                 if (model.canDiagnose) void model.check();
               }}
             >
-              {t("review.repeat")}
+              <RefreshCw size={18} aria-hidden="true" />
             </NavigationButton>
             {dismissible && (
               <NavigationButton
                 size="default"
+                title={t("review.close")}
                 aria-label={t("review.close")}
                 onClick={() => model.setShowChecks(false)}
               >
-                {t("review.close")}
+                <X size={18} aria-hidden="true" />
               </NavigationButton>
             )}
-          </div>
+          </>
         }
       />
-      {context}
-      <div role="status" className="ui-stack">
-        {!published && (
-          <DetailHeader
-            title={t(
-              !complete
-                ? "publication.checksIncomplete"
-                : model.publicationReady
-                  ? "review.ready"
-                  : "review.notReady",
-            )}
-          />
-        )}
-        {complete && <p>{t("review.findingUnits")}</p>}
-      </div>
       {!model.writable && !published && <p>{t("review.readOnly")}</p>}
       {model.canDiagnose &&
-        (diagnostics.isPending ? (
-          <LoadingState>{t("review.checking")}</LoadingState>
+        (diagnostics.isFetching ? (
+          <LoadingState layout="inline">{t("review.checking")}</LoadingState>
         ) : diagnostics.isError ? (
           <ErrorState error={diagnostics.error} onRetry={model.check} />
         ) : null)}
@@ -333,37 +377,50 @@ export function PublicationChecks({
             value={currentView}
             onChange={setView}
             items={[
-              { id: "blockers", title: t("review.requiredFixes") },
-              { id: "warnings", title: t("review.needsReview") },
-              { id: "preferences", title: t("priority.preferences") },
+              {
+                id: "blockers",
+                icon: overlap ? CalendarRange : CircleAlert,
+                title: t(overlap ? "publication.validityAndIssues" : "review.requiredFixes"),
+              },
+              ...(conflicts.length
+                ? [
+                    {
+                      id: "conflicts",
+                      icon: CircleAlert,
+                      title: t("publication.externalConflicts"),
+                    },
+                  ]
+                : []),
+              { id: "warnings", icon: ClipboardCheck, title: t("review.needsReview") },
+              { id: "preferences", icon: SlidersHorizontal, title: t("priority.preferences") },
             ]}
           />
-          <p>
-            {t(
-              currentView === "blockers"
-                ? "review.blockersHint"
-                : currentView === "warnings"
-                  ? "review.warningsHint"
-                  : "review.preferencesHint",
-            )}
-          </p>
-          <PublicationFindings
+          {overlap && currentView === "blockers" && (
+            <p>{t(hasFindings ? "publication.additionalIssues" : "publication.onlyOverlap")}</p>
+          )}
+          {hasFindings && !(overlap && currentView === "blockers") && (
+            <p>
+              {t(
+                currentView === "conflicts"
+                  ? "publication.externalConflictsHint"
+                  : currentView === "blockers"
+                    ? "review.blockersHint"
+                    : currentView === "warnings"
+                      ? "review.warningsHint"
+                      : "review.preferencesHint",
+              )}
+            </p>
+          )}
+          <FindingGroups
             key={currentView}
-            issues={currentView === "blockers" ? orderedFindings : []}
-            diagnostics={
-              currentView === "blockers"
-                ? errors
-                : currentView === "warnings"
-                  ? warnings
-                  : preferences
-            }
-            renderFindings={renderFindings}
+            groups={visibleGroups.map(({ reason, findings }) => ({
+              key: reason,
+              title: t(publicationTitle(reason)),
+              findings,
+            }))}
+            renderPage={(rows, group) => renderFindings(rows, !!group)}
           />
-          {!(currentView === "blockers"
-            ? blockerCount
-            : currentView === "warnings"
-              ? warnings.length
-              : preferences.length) && (
+          {!hasFindings && !(overlap && currentView === "blockers") && (
             <p>
               {t(
                 currentView === "blockers"
@@ -379,7 +436,6 @@ export function PublicationChecks({
       {(!model.planning.membershipAvailable || model.planning.errors.length > 0) && (
         <p>{t("review.partial")}</p>
       )}
-      {actions}
     </Panel>
   );
 }

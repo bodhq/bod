@@ -1,6 +1,12 @@
+const buttonSprings = {
+  press: { stiffness: 10000, damping: 200 },
+  release: { stiffness: 650, damping: 44 },
+} as const;
+
 export function bindButtonInteractions(root: Document = document) {
-  const springs = new WeakMap<HTMLElement, { position: number; velocity: number }>();
+  const springs = new WeakMap<HTMLElement, { position: number; velocity: number; lift: number }>();
   const active = new Set<HTMLElement>();
+  const hover = root.defaultView?.matchMedia("(hover: hover)");
   const reducedMotion = root.defaultView?.matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
   let lastTime = 0;
@@ -25,13 +31,7 @@ export function bindButtonInteractions(root: Document = document) {
         active.delete(button);
         continue;
       }
-      const style = getComputedStyle(button);
       const depth = 1;
-      const depthPixels = Number.parseFloat(style.getPropertyValue("--button-depth"));
-      const lift =
-        depthPixels > 0
-          ? Number.parseFloat(style.getPropertyValue("--button-lift")) / depthPixels
-          : 0;
       const held = button.matches(
         "[aria-pressed='true'], [aria-busy='true'], [data-pointer-pressed='true'], [data-keyboard-pressed='true']",
       );
@@ -39,16 +39,15 @@ export function bindButtonInteractions(root: Document = document) {
         ? depth
         : !available(button)
           ? depth / 2
-          : button.matches(":hover") && root.defaultView?.matchMedia("(hover: hover)").matches
-            ? -lift
+          : button.matches(":hover") && hover?.matches
+            ? -spring.lift
             : 0;
       if (reducedMotion?.matches || root.documentElement.dataset.reduceMotion === "true") {
         spring.position = target;
         spring.velocity = 0;
       } else {
         // pritlak ma pevny doraz; navrat zachovava rychlost tlumene pruziny
-        const stiffness = held ? 10000 : 650;
-        const damping = held ? 200 : 44;
+        const { stiffness, damping } = held ? buttonSprings.press : buttonSprings.release;
         let remaining = elapsed;
         while (remaining > 0) {
           const step = Math.min(remaining, 0.004);
@@ -77,7 +76,14 @@ export function bindButtonInteractions(root: Document = document) {
     if (!button?.isConnected) return;
     const previous = springs.get(button);
     const position = previous?.position ?? restingPosition(button);
-    springs.set(button, { position, velocity: active.has(button) ? (previous?.velocity ?? 0) : 0 });
+    const style = getComputedStyle(button);
+    const depth = Number.parseFloat(style.getPropertyValue("--button-depth"));
+    const lift = depth > 0 ? Number.parseFloat(style.getPropertyValue("--button-lift")) / depth : 0;
+    springs.set(button, {
+      position,
+      lift,
+      velocity: active.has(button) ? (previous?.velocity ?? 0) : 0,
+    });
     button.style.setProperty("--button-travel", `calc(var(--button-depth) * ${position})`);
     button.dataset.buttonMotion = "spring";
     active.add(button);
@@ -145,7 +151,7 @@ export function bindButtonInteractions(root: Document = document) {
       "[data-button-motion='spring']",
     )) {
       const position = restingPosition(button);
-      springs.set(button, { position, velocity: 0 });
+      springs.set(button, { position, velocity: 0, lift: 0 });
       button.style.setProperty("--button-travel", `calc(var(--button-depth) * ${position})`);
       button.removeAttribute("data-pointer-pressed");
       button.removeAttribute("data-keyboard-pressed");

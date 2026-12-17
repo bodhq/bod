@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 from deploy.images import INSTALLER_IMAGES
+from scripts.commit_conventions import validate_message
 
 
 def metadata():
@@ -16,13 +17,14 @@ def metadata():
     title = os.environ["BOD_TITLE"]
     exempt = branch in {"main", "develop"} or branch.startswith("dependabot/")
     valid = 5 <= len(branch) <= 50 and re.fullmatch(
-        r"(feat|fix|docs|chore|refactor|test|infra)/[a-z0-9-]+", branch
+        r"(feat|fix|refactor|docs|test|chore|ci|perf|build|infra)/[a-z0-9-]+", branch
     )
     if not exempt and not valid:
         raise SystemExit("Use feat/name or refactor/name (5–50 characters).")
-    title_pattern = r"[a-z]+(?:\([a-z0-9][a-z0-9._/-]*\))?!?: \S.*"
-    if not re.fullmatch(title_pattern, title):
-        raise SystemExit("Use a title such as feat(web): add timetable.")
+    try:
+        validate_message(title + "\n\n" + os.environ.get("BOD_BODY", ""))
+    except ValueError as error:
+        raise SystemExit(f"Invalid PR metadata: {error}") from error
 
 
 def scope():

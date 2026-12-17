@@ -1,40 +1,26 @@
 from datetime import date, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.router import ERROR_RESPONSES
+from bod_core.access.service import AccessContext
 from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import authorize, instant, require
+from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, record_revision
-from bod_core.media.router import permitted
-from bod_core.modules import definitions
-from bod_core.operations.service import IdempotentCommand, digest, execute, reject
+from bod_core.media.service import permitted
+from bod_core.modules import definitions, hook_results
+from bod_core.operations.configuration import school_zone
+from bod_core.operations.schemas import IdempotentCommand
+from bod_core.operations.service import digest, reject
 from bod_core.users.models import utcnow
 from bod_school.repository import RosterSnapshot
-from fastapi import APIRouter, Depends, Query
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field
 from sqlalchemy import select
 
-from .actions import service
 from .extra_lessons import extra_row
 from .models import CalendarTeachingImpact
 from .repository import PlanningSnapshot, resolved_lessons
-
-router = APIRouter(
-    prefix="/timetable",
-    tags=["timetable calendar impact"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
 
 
 def before_event_change(
@@ -45,24 +31,79 @@ def before_event_change(
     )
     if not active:
         return
-    target_groups = proposed.get("target_group_ids")
-    require(
+    targets = proposed.get("target_group_ids")
+    base_active = any(row.get("occurrence_id") is None for row in active)
+    unchanged = not base_active or (
         instant(proposed["starts_at"]) == instant(old["starts_at"])
         and instant(proposed["ends_at"]) == instant(old["ends_at"])
+    )
+    require(
+        unchanged
         and proposed["timezone"] == old["timezone"]
         and proposed.get("status") in {None, old["status"]}
         and (
-            target_groups is None
-            or {str(value) for value in target_groups} == set(old["target_group_ids"])
+            targets is None
+            or {str(value) for value in targets} == set(old["target_group_ids"])
         )
         and proposed.get("audience_revision") is None,
-        "Před změnou termínu, příjemců nebo zrušením akce "
-        "nejprve odvolejte její dopad do výuky.",
+        "Před změnou dotčené akce nejprve odvolejte její dopad do výuky.",
         reason="calendar_teaching_impact_active",
+        context={"event_id": str(old["id"])},
     )
 
 
+def before_occurrence_change(
+    repo: Any,
+    actor: AccessContext,
+    event: dict[str, Any],
+    old: dict[str, Any],
+    proposed: dict[str, Any],
+) -> None:
+    active = repo.rows(
+        "timetable_calendar_impacts",
+        event_id=event["id"],
+        occurrence_id=old["id"],
+        status="applied",
+    )
+    require(
+        not active
+        or (
+            instant(proposed["starts_at"]) == instant(old["starts_at"])
+            and instant(proposed["ends_at"]) == instant(old["ends_at"])
+            and proposed["status"] == old["status"]
+        ),
+        "Před změnou výskytu nejprve odvolejte jeho dopad do výuky.",
+        reason="calendar_teaching_impact_active",
+        context={"event_id": str(event["id"]), "occurrence_id": str(old["id"])},
+    )
+
+
+def authorized_event(
+    current: Any, fresh: AccessContext, event_id: UUID
+) -> dict[str, Any]:
+    require(
+        "calendar" in definitions,
+        "Modul kalendáře není dostupný.",
+        reason="calendar_module_unavailable",
+    )
+    event = current.repo.one("school_events", id=event_id)
+    authorize(
+        "calendar.manage" in fresh.permissions
+        or (
+            "calendar.write" in fresh.permissions
+            and event["organizer_id"] == fresh.user.id
+        ),
+        "Náhled vyžaduje oprávnění spravovat událost.",
+    )
+    return dict(event)
+
+
 class CalendarEventLessonImpact(DomainRead):
+    group_name: str
+    subject_name: str
+    teacher_name: str
+    room_name: str | None = None
+    selection_blockers: list[str] = Field(default_factory=list)
     timetable_entry_id: UUID
     lesson_occurrence_id: UUID | None
     scheduled_date: date
@@ -81,6 +122,11 @@ class CalendarEventLessonImpact(DomainRead):
 
 
 class CalendarEventExtraLessonImpact(DomainRead):
+    group_name: str
+    subject_name: str
+    teacher_name: str
+    room_name: str | None = None
+    selection_blockers: list[str] = Field(default_factory=list)
     extra_lesson_id: UUID
     starts_at: datetime
     ends_at: datetime
@@ -106,7 +152,25 @@ class CalendarReservationImpact(DomainRead):
     restricted: bool
 
 
+class SelectedEventLesson(DomainInput):
+    timetable_entry_id: UUID
+    scheduled_date: date
+
+
 class CalendarEventTeachingImpact(DomainRead):
+    target_scope: Literal["base_event", "occurrence"]
+    occurrence_id: UUID | None = None
+    event_title: str
+    starts_at: datetime
+    ends_at: datetime
+    event_status: str
+    confirmation_blockers: list[str] = Field(default_factory=list)
+    eligibility_available: bool = False
+    selection_checked: bool = False
+    selection_revision: str | None = None
+    selection_issues: list[dict[str, Any]] = Field(default_factory=list)
+    selected_lessons: list[SelectedEventLesson] = Field(default_factory=list)
+    selected_extra_lesson_ids: list[UUID] = Field(default_factory=list)
     event_id: UUID
     impact_revision: str = Field(description="Otisk náhledu; není potvrzením změny.")
     matching_scope: Literal["target_groups_and_their_students"] = (
@@ -133,19 +197,17 @@ class CalendarEventTeachingImpact(DomainRead):
     )
 
 
-class SelectedEventLesson(DomainInput):
-    timetable_entry_id: UUID
-    scheduled_date: date
-
-
 class ApplyTeachingImpact(IdempotentCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
+        {"occurrence_id", "expected_selection_revision"}
+    )
+    occurrence_id: UUID | None = None
+    expected_selection_revision: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$"
+    )
     expected_impact_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     lessons: list[SelectedEventLesson] = Field(default_factory=list, max_length=100)
     extra_lesson_ids: list[UUID] = Field(default_factory=list, max_length=100)
-    reason: str = Field(min_length=1, max_length=1000)
-
-
-class RevertTeachingImpact(IdempotentCommand):
     reason: str = Field(min_length=1, max_length=1000)
 
 
@@ -155,6 +217,8 @@ class AppliedTeachingChange(DomainRead):
 
 
 class TeachingImpactDecision(DomainRead):
+    occurrence_id: UUID | None = None
+    target_scope: Literal["base_event", "occurrence"] = "base_event"
     id: UUID
     event_id: UUID
     impact_revision: str
@@ -169,26 +233,40 @@ class TeachingImpactDecision(DomainRead):
 
 def decision_view(row: dict[str, Any]) -> dict[str, Any]:
     return row | {
+        "target_scope": "occurrence" if row.get("occurrence_id") else "base_event",
         "changes": [
             {"kind": item["kind"], "record_id": item["record_id"]}
             for item in row["changes"]
-        ]
+        ],
     }
 
 
 def calculate_impact(
-    current: Any, fresh: AccessContext, event_id: UUID, offset: int, limit: int
+    current: Any,
+    fresh: AccessContext,
+    event_id: UUID,
+    offset: int,
+    limit: int,
+    occurrence_id: UUID | None = None,
+    *,
+    proposal: "EventMovePreview | None" = None,
 ) -> CalendarEventTeachingImpact:
-    require("calendar" in definitions, "Modul kalendáře není dostupný.")
-    event = current.repo.one("school_events", id=event_id)
-    authorize(
-        "calendar.manage" in fresh.permissions
-        or (
-            "calendar.write" in fresh.permissions
-            and event["organizer_id"] == fresh.user.id
-        ),
-        "Náhled vyžaduje oprávnění spravovat událost.",
-    )
+    base_event = authorized_event(current, fresh, event_id)
+    event = dict(base_event)
+    occurrence = None
+    if occurrence_id is not None:
+        occurrence = current.repo.one("school_event_occurrences", id=occurrence_id)
+        require(
+            occurrence["event_id"] == event_id,
+            "Výskyt nepatří k události.",
+            reason="calendar_occurrence_event_mismatch",
+            context={"field": "occurrence_id"},
+        )
+        event.update(starts_at=occurrence["starts_at"], ends_at=occurrence["ends_at"])
+        if occurrence["status"] != "scheduled":
+            event["status"] = "cancelled"
+    if proposal:
+        event.update(starts_at=proposal.starts_at, ends_at=proposal.ends_at)
     start, end = instant(event["starts_at"]), instant(event["ends_at"])
     require(
         start < end <= start + timedelta(days=31),
@@ -214,6 +292,28 @@ def calculate_impact(
     ]
     roster = RosterSnapshot(current.repo)
     audience_by_day: dict[date, set[UUID]] = {}
+    groups_by_id = {row["id"]: row for row in current.repo.rows("teaching_groups")}
+    subjects = {row["id"]: row for row in current.repo.rows("subjects")}
+    people = {row["id"]: row for row in current.repo.rows("people")}
+    rooms_by_id = {row["id"]: row for row in current.repo.rows("rooms")}
+
+    def names(
+        group_id: UUID, subject_id: UUID, teacher_id: UUID, room_id: UUID | None
+    ) -> dict[str, Any]:
+        person = people[teacher_id]
+        return {
+            "group_name": groups_by_id[group_id]["name"],
+            "subject_name": subjects[subject_id]["name"],
+            "teacher_name": person["display_name"]
+            or " ".join(filter(None, [person["first_name"], person["last_name"]]))
+            or person["username"],
+            "room_name": (
+                rooms_by_id[room_id].get("name") or rooms_by_id[room_id]["code"]
+            )
+            if room_id
+            else None,
+        }
+
     lessons: list[CalendarEventLessonImpact] = []
     for version in versions:
         zone = ZoneInfo(plans[version["teaching_plan_id"]]["timezone"])
@@ -240,6 +340,12 @@ def calculate_impact(
                 continue
             lessons.append(
                 CalendarEventLessonImpact(
+                    **names(
+                        row["group_id"],
+                        row["subject_id"],
+                        row["teacher_id"],
+                        row["room_id"],
+                    ),
                     timetable_entry_id=row["timetable_entry_id"],
                     lesson_occurrence_id=row["lesson_occurrence_id"],
                     scheduled_date=row["scheduled_date"],
@@ -276,6 +382,12 @@ def calculate_impact(
         if directly_targeted or affected:
             extras.append(
                 CalendarEventExtraLessonImpact(
+                    **names(
+                        row["group_id"],
+                        row["subject_id"],
+                        row["teacher_id"],
+                        row["room_id"],
+                    ),
                     extra_lesson_id=row["id"],
                     starts_at=row["starts_at"],
                     ends_at=row["ends_at"],
@@ -293,7 +405,7 @@ def calculate_impact(
         *extras,
     ]
     coverage_days: set[date] = set()
-    event_zone = ZoneInfo(event["timezone"])
+    event_zone = school_zone(current.repo)
     first_day = start.astimezone(event_zone).date()
     last_day = (end - timedelta(microseconds=1)).astimezone(event_zone).date()
     coverage_days.update(
@@ -343,7 +455,7 @@ def calculate_impact(
             can_count = "classbook.manage" in fresh.permissions or (
                 fresh.context_type == "teacher"
                 and "attendance.mark" in fresh.permissions
-                and entry["actual_teacher_id"] == fresh.user.id
+                and entry["actual_teacher_id"] == fresh.person_id
             )
             records = current.repo.rows(
                 "attendance_records", classbook_entry_id=entry["id"]
@@ -369,7 +481,9 @@ def calculate_impact(
             )
     reservations: list[CalendarReservationImpact] = []
     reservation_inputs: list[dict[str, Any]] = []
-    if "reservations" in definitions:
+    if "reservations" in definitions and (
+        not proposal or fresh.permissions & {"reservations.use", "reservations.manage"}
+    ):
         rooms = {row.room_id for row in all_lessons if row.room_id is not None}
         resources = {
             row["id"]: row["room_id"]
@@ -408,9 +522,48 @@ def calculate_impact(
         )
     )
     reservations.sort(key=lambda row: (str(row.room_id), str(row.reservation_id or "")))
+    for lesson in all_lessons:
+        if not lesson.directly_targeted_group:
+            lesson.selection_blockers.append("calendar_teaching_impact_indirect_group")
+        if instant(lesson.starts_at) <= utcnow():
+            lesson.selection_blockers.append(
+                "calendar_teaching_impact_lesson_not_future"
+            )
+        if isinstance(lesson, CalendarEventExtraLessonImpact):
+            if "timetable.extra.review" not in fresh.permissions:
+                lesson.selection_blockers.append(
+                    "calendar_teaching_impact_extra_permission"
+                )
+            if "classbook" in definitions and current.repo.rows(
+                "classbook_entries", extra_lesson_id=lesson.extra_lesson_id
+            ):
+                lesson.selection_blockers.append(
+                    "calendar_teaching_impact_classbook_conflict"
+                )
+    blockers = []
+    if event["status"] != "active":
+        blockers.append(
+            "calendar_occurrence_cancelled"
+            if occurrence and occurrence["status"] != "scheduled"
+            else "calendar_event_not_active"
+        )
+    if uncovered:
+        blockers.append("calendar_teaching_impact_coverage_incomplete")
+    if "timetable.substitute" not in fresh.permissions:
+        blockers.append("calendar_teaching_impact_permission")
+    if current.repo.rows(
+        "timetable_calendar_impacts",
+        event_id=event_id,
+        occurrence_id=occurrence_id,
+        status="applied",
+    ):
+        blockers.append("calendar_teaching_impact_already_applied")
+    if not any(not row.selection_blockers for row in all_lessons):
+        blockers.append("calendar_teaching_impact_no_applicable_lessons")
     revision = digest(
         {
-            "event": event,
+            "event": base_event,
+            "occurrence": occurrence,
             "lessons": [row.model_dump(mode="json") for row in lessons],
             "extra_lessons": [row.model_dump(mode="json") for row in extras],
             "uncovered_groups": sorted(uncovered, key=str),
@@ -429,21 +582,16 @@ def calculate_impact(
         reservations_included="reservations" in definitions,
         attendance=attendance,
         reservations=reservations,
-        confirmation_available=(
-            event["status"] == "active"
-            and not uncovered
-            and "timetable.substitute" in fresh.permissions
-            and not any(
-                row["status"] == "applied"
-                for row in current.repo.rows(
-                    "timetable_calendar_impacts", event_id=event_id
-                )
-            )
-            and any(
-                row.directly_targeted_group and instant(row.starts_at) > utcnow()
-                for row in all_lessons
-            )
-        ),
+        target_scope="occurrence" if occurrence_id else "base_event",
+        occurrence_id=occurrence_id,
+        event_title=event["title"],
+        starts_at=event["starts_at"],
+        ends_at=event["ends_at"],
+        event_status=event["status"],
+        eligibility_available=not blockers,
+        confirmation_available=False,
+        confirmation_blockers=blockers
+        or ["calendar_teaching_impact_selection_required"],
         total=len(lessons),
         offset=offset,
         limit=limit,
@@ -453,450 +601,386 @@ def calculate_impact(
     )
 
 
-@router.get(
-    "/calendar-events/{event_id}/teaching-impact",
-    response_model=CalendarEventTeachingImpact,
-)
-def calendar_event_teaching_impact(
-    event_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = service(session, "timetable_versions")
-
-    def read(fresh: AccessContext) -> CalendarEventTeachingImpact:
-        return calculate_impact(current, fresh, event_id, offset, limit)
-
-    permission = (
-        "timetable.edit"
-        if "timetable.edit" in actor.permissions
-        else "timetable.substitute"
+def selected_revision(payload: Any, impact_revision: str) -> str:
+    return digest(
+        {
+            "impact_revision": impact_revision,
+            "occurrence_id": payload.occurrence_id,
+            "lessons": sorted(
+                [
+                    (row.timetable_entry_id, row.scheduled_date)
+                    for row in payload.lessons
+                ],
+                key=lambda row: (str(row[0]), row[1]),
+            ),
+            "extra_lesson_ids": sorted(payload.extra_lesson_ids, key=str),
+            "reason": payload.reason,
+        }
     )
-    return current.transaction(actor, permission, read)
 
 
-@router.post(
-    "/calendar-events/{event_id}/teaching-impact/apply",
-    response_model=TeachingImpactDecision,
-    status_code=201,
-)
-def apply_event_teaching_impact(
+def persist_selected_impact(
+    current: Any,
+    fresh: AccessContext,
     event_id: UUID,
     payload: ApplyTeachingImpact,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = service(session, "timetable_versions")
+) -> dict[str, Any]:
+    from bod_core.modules import hook_results
 
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        calculate_impact(current, fresh, event_id, 0, 1)
+    from .models import ExtraLessonDecisions, ExtraLessonRequests
+    from .schemas import LessonChangesCreate
+    from .substitution import BatchLessonChanges, persist_changes
 
-        def apply() -> dict[str, Any]:
-            from bod_core.modules import hook_results
-
-            from .models import ExtraLessonDecisions, ExtraLessonRequests
-            from .schemas import LessonChangesCreate
-            from .substitution import BatchLessonChanges, persist_changes
-
-            preview = calculate_impact(current, fresh, event_id, 0, 10000)
-            if preview.impact_revision != payload.expected_impact_revision:
-                reject(
-                    "calendar_teaching_impact_stale",
-                    "Podklady akce nebo výuky se změnily.",
-                    current_revision=preview.impact_revision,
-                )
-            require(
-                preview.confirmation_available,
-                "Dopad nelze nyní potvrdit.",
-                reason="calendar_teaching_impact_unavailable",
-            )
-            require(
-                preview.total <= 10000 and preview.extra_total <= 10000,
-                "Rozsah dopadu je příliš velký.",
-            )
-            selected = {
-                (row.timetable_entry_id, row.scheduled_date) for row in payload.lessons
-            }
-            extras = set(payload.extra_lesson_ids)
-            require(
-                len(selected) == len(payload.lessons)
-                and len(extras) == len(payload.extra_lesson_ids)
-                and 0 < len(selected) + len(extras) <= 100,
-                "Vyberte různé hodiny v rozsahu nejvýše 100.",
-                reason="calendar_teaching_impact_selection_invalid",
-            )
-            available = {
-                (row.timetable_entry_id, row.scheduled_date): row
-                for row in preview.lessons
-            }
-            extra_available = {
-                row.extra_lesson_id: row for row in preview.extra_lessons
-            }
-            require(
-                selected <= set(available) and extras <= set(extra_available),
-                "Výběr obsahuje hodinu mimo náhled.",
-                reason="calendar_teaching_impact_selection_invalid",
-            )
-            require(
-                all(
-                    available[key].directly_targeted_group
-                    and instant(available[key].starts_at) > utcnow()
-                    for key in selected
-                )
-                and all(
-                    extra_available[key].directly_targeted_group
-                    and instant(extra_available[key].starts_at) > utcnow()
-                    for key in extras
-                ),
-                "Zrušit lze pouze budoucí výuku přímo cílových skupin.",
-                reason="calendar_teaching_impact_scope_invalid",
-            )
-            if extras:
-                current.access.require(fresh, "timetable.extra.review")
-            for identity in extras:
-                if "classbook" in definitions:
-                    require(
-                        not current.repo.rows(
-                            "classbook_entries", extra_lesson_id=identity
-                        ),
-                        "Mimořádná výuka již má zápis v třídnici.",
-                        reason="calendar_teaching_impact_classbook_conflict",
-                    )
-            changes = []
-            old_by_occurrence: dict[UUID, dict[str, Any] | None] = {}
-            requested: list[LessonChangesCreate] = []
-            for key in sorted(selected, key=lambda value: (str(value[0]), value[1])):
-                lesson = available[key]
-                occurrence_id = lesson.lesson_occurrence_id
-                if occurrence_id is None:
-                    resolved = hook_results(
-                        "school.resolve_lesson_reference",
-                        current.repo,
-                        fresh,
-                        {"group_id": lesson.group_id, "subject_id": lesson.subject_id},
-                        None,
-                        lesson.timetable_entry_id,
-                        lesson.scheduled_date,
-                    )
-                    require(
-                        len(resolved) == 1 and isinstance(resolved[0], UUID),
-                        "Hodinu nelze připravit.",
-                    )
-                    occurrence_id = resolved[0]
-                old = current.repo.rows(
-                    "lesson_changes", lesson_occurrence_id=occurrence_id
-                )
-                old_by_occurrence[occurrence_id] = old[0] if old else None
-                requested.append(
-                    LessonChangesCreate(
-                        lesson_occurrence_id=occurrence_id,
-                        change_type="cancelled",
-                        note="Školní akce.",
-                    )
-                )
-            if requested:
-                snapshot = PlanningSnapshot(current.repo)
-                result = persist_changes(
-                    current,
-                    fresh,
-                    snapshot,
-                    BatchLessonChanges(
-                        command_id=payload.command_id,
-                        expected_revision=snapshot.revision(),
-                        changes=requested,
-                    ),
-                )
-                for item in result.changes:
-                    row = current.repo.one("lesson_changes", id=item.id)
-                    changes.append(
-                        {
-                            "kind": "lesson",
-                            "record_id": item.lesson_occurrence_id,
-                            "change_id": item.id,
-                            "before": old_by_occurrence[item.lesson_occurrence_id],
-                            "after_revision": record_revision(row),
-                        }
-                    )
-            for identity in sorted(extras, key=str):
-                entity = current.repo.entity(ExtraLessonRequests, {"id": identity})
-                before = entity.model_dump()
-                require(
-                    entity.status == "published"
-                    and instant(entity.starts_at) > utcnow(),
-                    "Mimořádná výuka již není dostupná.",
-                )
-                (
-                    entity.status,
-                    entity.decided_by,
-                    entity.decided_at,
-                    entity.decision_note,
-                ) = "cancelled", fresh.user.id, utcnow(), "Školní akce."
-                current.repo.add(entity)
-                current.repo.add(
-                    ExtraLessonDecisions(
-                        extra_lesson_id=identity,
-                        actor_id=fresh.user.id,
-                        decision="cancel",
-                        note="Školní akce.",
-                        created_at=entity.decided_at,
-                    )
-                )
-                current.repo.flush()
-                current.access.repo.audit(
-                    fresh,
-                    "timetable.extra_lesson_decided",
-                    "timetable_extra_lessons",
-                    str(identity),
-                    before={"status": before["status"]},
-                    after={"status": "cancelled"},
-                    operation="updated",
-                )
-                changes.append(
-                    {
-                        "kind": "extra_lesson",
-                        "record_id": identity,
-                        "before": before,
-                        "after_revision": record_revision(entity.model_dump()),
-                    }
-                )
-            decision = CalendarTeachingImpact(
-                event_id=event_id,
-                impact_revision=preview.impact_revision,
-                reason=payload.reason,
-                changes=jsonable_encoder(changes),
-                created_by=fresh.user.id,
-            )
-            current.repo.add(decision)
-            current.repo.flush()
-            audit(current, fresh, "timetable.calendar_impact_applied", decision)
-            return TeachingImpactDecision.model_validate(
-                decision_view(decision.model_dump())
-            ).model_dump(mode="json")
-
-        return execute(
-            current.repo,
-            fresh,
-            payload,
-            "timetable.calendar_impact_apply",
-            event_id,
-            apply,
+    preview = calculate_impact(
+        current, fresh, event_id, 0, 10000, payload.occurrence_id
+    )
+    if preview.impact_revision != payload.expected_impact_revision:
+        reject(
+            "calendar_teaching_impact_stale",
+            "Podklady akce nebo výuky se změnily.",
+            current_revision=preview.impact_revision,
         )
-
-    return current.transaction(actor, "timetable.substitute", action)
-
-
-@router.get(
-    "/calendar-events/{event_id}/teaching-impact/decisions",
-    response_model=list[TeachingImpactDecision],
-)
-def list_event_teaching_impacts(
-    event_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = service(session, "timetable_versions")
-
-    def read(fresh: AccessContext) -> list[TeachingImpactDecision]:
-        calculate_impact(current, fresh, event_id, 0, 1)
-        table = current.repo.table("timetable_calendar_impacts")
-        rows = current.repo.db.execute(
-            select(table)
-            .where(table.c.event_id == event_id)
-            .order_by(table.c.created_at.desc(), table.c.id)
-            .offset(offset)
-            .limit(limit)
-        ).mappings()
-        return [
-            TeachingImpactDecision.model_validate(decision_view(dict(row)))
-            for row in rows
-        ]
-
-    return current.transaction(actor, "timetable.substitute", read)
-
-
-@router.post(
-    "/calendar-events/{event_id}/teaching-impact/{impact_id}/revert",
-    response_model=TeachingImpactDecision,
-)
-def revert_event_teaching_impact(
-    event_id: UUID,
-    impact_id: UUID,
-    payload: RevertTeachingImpact,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = service(session, "timetable_versions")
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        calculate_impact(current, fresh, event_id, 0, 1)
-
-        def apply() -> dict[str, Any]:
-            from .extra_lessons import extra_findings
-            from .models import ExtraLessonDecisions, ExtraLessonRequests, LessonChanges
-            from .resources import RESOURCES
-            from .schemas import LessonChangesCreate
-            from .services import TimetableService
-
-            decision = current.repo.entity(CalendarTeachingImpact, {"id": impact_id})
-            before_decision = decision.model_dump(mode="json")
+    if (
+        payload.expected_selection_revision is not None
+        and payload.expected_selection_revision
+        != selected_revision(payload, preview.impact_revision)
+    ):
+        reject(
+            "calendar_teaching_impact_selection_stale",
+            "Vybraný plán neodpovídá ověřenému náhledu.",
+        )
+    require(
+        preview.eligibility_available,
+        "Dopad nelze nyní potvrdit.",
+        reason="calendar_teaching_impact_unavailable",
+        context={"blockers": preview.confirmation_blockers},
+    )
+    require(
+        preview.total <= 10000 and preview.extra_total <= 10000,
+        "Rozsah dopadu je příliš velký.",
+        reason="calendar_teaching_impact_limit",
+        context={"field": "lessons", "limit": 10000},
+    )
+    selected = {(row.timetable_entry_id, row.scheduled_date) for row in payload.lessons}
+    extras = set(payload.extra_lesson_ids)
+    require(
+        len(selected) == len(payload.lessons)
+        and len(extras) == len(payload.extra_lesson_ids)
+        and 0 < len(selected) + len(extras) <= 100,
+        "Vyberte různé hodiny v rozsahu nejvýše 100.",
+        reason="calendar_teaching_impact_selection_invalid",
+        context={"field": "lessons", "limit": 100},
+    )
+    available = {
+        (row.timetable_entry_id, row.scheduled_date): row for row in preview.lessons
+    }
+    extra_available = {row.extra_lesson_id: row for row in preview.extra_lessons}
+    require(
+        selected <= set(available) and extras <= set(extra_available),
+        "Výběr obsahuje hodinu mimo náhled.",
+        reason="calendar_teaching_impact_selection_invalid",
+        context={
+            "field": "lessons" if not selected <= set(available) else "extra_lesson_ids"
+        },
+    )
+    require(
+        all(
+            available[key].directly_targeted_group
+            and instant(available[key].starts_at) > utcnow()
+            for key in selected
+        )
+        and all(
+            extra_available[key].directly_targeted_group
+            and instant(extra_available[key].starts_at) > utcnow()
+            for key in extras
+        ),
+        "Zrušit lze pouze budoucí výuku přímo cílových skupin.",
+        reason="calendar_teaching_impact_scope_invalid",
+    )
+    if extras:
+        require(
+            "timetable.extra.review" in fresh.permissions,
+            "Chybí oprávnění rozhodnout o mimořádné výuce.",
+            reason="calendar_teaching_impact_extra_permission",
+            context={"field": "extra_lesson_ids"},
+        )
+        current.access.require(fresh, "timetable.extra.review")
+    for identity in extras:
+        if "classbook" in definitions:
             require(
-                decision.event_id == event_id and decision.status == "applied",
-                "Dopad již není aktivní.",
-                reason="calendar_teaching_impact_not_active",
+                not current.repo.rows("classbook_entries", extra_lesson_id=identity),
+                "Mimořádná výuka již má zápis v třídnici.",
+                reason="calendar_teaching_impact_classbook_conflict",
             )
-            extras = [
-                item for item in decision.changes if item["kind"] == "extra_lesson"
-            ]
-            if extras:
-                current.access.require(fresh, "timetable.extra.review")
-            changes_service = TimetableService(
-                current.repo.db,
-                next(item for item in RESOURCES if item.name == "lesson_changes"),
-            )
-            prepared: list[tuple[Any, dict[str, Any], dict[str, Any] | None]] = []
-            for item in decision.changes:
-                identity = UUID(str(item["record_id"]))
-                if item["kind"] == "lesson":
-                    entity = current.repo.entity(
-                        LessonChanges, {"id": UUID(str(item["change_id"]))}
-                    )
-                    current_row = entity.model_dump()
-                    if record_revision(current_row) != item["after_revision"]:
-                        reject(
-                            "calendar_teaching_impact_conflict",
-                            "Změna hodiny byla mezitím upravena.",
-                        )
-                    original = item["before"]
-                    if original is None:
-                        changes_service.validate_delete(current_row, fresh)
-                        prepared.append((entity, current_row, None))
-                    else:
-                        values = {
-                            key: original[key]
-                            for key in LessonChangesCreate.model_fields
-                        }
-                        restored = LessonChangesCreate.model_validate(
-                            values
-                        ).model_dump()
-                        changes_service.validate_change(restored, current_row)
-                        prepared.append((entity, current_row, restored))
-                else:
-                    extra_entity = current.repo.entity(
-                        ExtraLessonRequests, {"id": identity}
-                    )
-                    if (
-                        record_revision(extra_entity.model_dump())
-                        != item["after_revision"]
-                    ):
-                        reject(
-                            "calendar_teaching_impact_conflict",
-                            "Mimořádná výuka byla mezitím upravena.",
-                        )
-                    require(
-                        extra_entity.status == "cancelled"
-                        and instant(extra_entity.starts_at) > utcnow(),
-                        "Mimořádnou výuku již nelze obnovit.",
-                        reason="calendar_teaching_impact_conflict",
-                    )
-                    if "classbook" in definitions:
-                        require(
-                            not current.repo.rows(
-                                "classbook_entries", extra_lesson_id=identity
-                            ),
-                            "Mimořádná výuka má zápis v třídnici.",
-                        )
-            written = []
-            for change_entity, current_row, restored_change in prepared:
-                if restored_change is None:
-                    changes_service.audit(fresh, change_entity, "deleted", current_row)
-                    current.repo.remove(change_entity)
-                    current.repo.flush()
-                    written.append((None, current_row))
-                else:
-                    for field, value in restored_change.items():
-                        setattr(change_entity, field, value)
-                    change_entity.updated_by, change_entity.updated_at = (
-                        fresh.user.id,
-                        utcnow(),
-                    )
-                    current.repo.add(change_entity)
-                    current.repo.flush()
-                    changes_service.audit(fresh, change_entity, "updated", current_row)
-                    written.append((change_entity.model_dump(), current_row))
-            for item in extras:
-                identity = UUID(str(item["record_id"]))
-                extra_entity = current.repo.entity(
-                    ExtraLessonRequests, {"id": identity}
-                )
-                old = extra_entity.model_dump()
-                findings = extra_findings(
-                    PlanningSnapshot(current.repo), old | {"status": "published"}
-                )
-                require(
-                    not findings,
-                    "Mimořádnou výuku nelze obnovit kvůli kolizi.",
-                    reason="calendar_teaching_impact_conflict",
-                )
-                (
-                    extra_entity.status,
-                    extra_entity.decided_by,
-                    extra_entity.decided_at,
-                    extra_entity.decision_note,
-                ) = "published", fresh.user.id, utcnow(), payload.reason
-                current.repo.add(extra_entity)
-                current.repo.add(
-                    ExtraLessonDecisions(
-                        extra_lesson_id=identity,
-                        actor_id=fresh.user.id,
-                        decision="publish",
-                        note=payload.reason,
-                        created_at=extra_entity.decided_at,
-                    )
-                )
-                current.repo.flush()
-                current.access.repo.audit(
-                    fresh,
-                    "timetable.extra_lesson_decided",
-                    "timetable_extra_lessons",
-                    str(identity),
-                    before={"status": old["status"]},
-                    after={"status": "published"},
-                    operation="updated",
-                )
-            for new, old in written:
-                changes_service.after_write(new, old, fresh)
-            decision.status, decision.reverted_by, decision.reverted_at = (
-                "reverted",
-                fresh.user.id,
-                utcnow(),
-            )
-            current.repo.add(decision)
-            current.repo.flush()
-            current.access.repo.audit(
+    changes = []
+    old_by_occurrence: dict[UUID, dict[str, Any] | None] = {}
+    requested: list[LessonChangesCreate] = []
+    for key in sorted(selected, key=lambda value: (str(value[0]), value[1])):
+        lesson = available[key]
+        occurrence_id = lesson.lesson_occurrence_id
+        if occurrence_id is None:
+            resolved = hook_results(
+                "school.resolve_lesson_reference",
+                current.repo,
                 fresh,
-                "timetable.calendar_impact_reverted",
-                "timetable_calendar_impacts",
-                str(decision.id),
-                before=before_decision,
-                after=decision.model_dump(mode="json")
-                | {"revert_reason": payload.reason},
-                operation="updated",
+                {"group_id": lesson.group_id, "subject_id": lesson.subject_id},
+                None,
+                lesson.timetable_entry_id,
+                lesson.scheduled_date,
             )
-            return TeachingImpactDecision.model_validate(
-                decision_view(decision.model_dump())
-            ).model_dump(mode="json")
-
-        return execute(
-            current.repo,
-            fresh,
-            payload,
-            "timetable.calendar_impact_revert",
-            impact_id,
-            apply,
+            require(
+                len(resolved) == 1 and isinstance(resolved[0], UUID),
+                "Hodinu nelze připravit.",
+                reason="calendar_teaching_impact_lesson_unavailable",
+                context={
+                    "field": "lessons",
+                    "timetable_entry_id": str(lesson.timetable_entry_id),
+                },
+            )
+            occurrence_id = resolved[0]
+        old = current.repo.rows("lesson_changes", lesson_occurrence_id=occurrence_id)
+        old_by_occurrence[occurrence_id] = old[0] if old else None
+        requested.append(
+            LessonChangesCreate(
+                lesson_occurrence_id=occurrence_id,
+                change_type="cancelled",
+                note="Školní akce.",
+            )
         )
+    if requested:
+        snapshot = PlanningSnapshot(current.repo)
+        result = persist_changes(
+            current,
+            fresh,
+            snapshot,
+            BatchLessonChanges(
+                command_id=payload.command_id,
+                expected_revision=snapshot.revision(),
+                changes=requested,
+            ),
+        )
+        for item in result.changes:
+            row = current.repo.one("lesson_changes", id=item.id)
+            changes.append(
+                {
+                    "kind": "lesson",
+                    "record_id": item.lesson_occurrence_id,
+                    "change_id": item.id,
+                    "before": old_by_occurrence[item.lesson_occurrence_id],
+                    "after_revision": record_revision(row),
+                }
+            )
+    for identity in sorted(extras, key=str):
+        entity = current.repo.entity(ExtraLessonRequests, {"id": identity})
+        before = entity.model_dump()
+        require(
+            entity.status == "published" and instant(entity.starts_at) > utcnow(),
+            "Mimořádná výuka již není dostupná.",
+            reason="calendar_teaching_impact_extra_unavailable",
+            context={"field": "extra_lesson_ids", "extra_lesson_id": str(identity)},
+        )
+        (
+            entity.status,
+            entity.decided_by,
+            entity.decided_at,
+            entity.decision_note,
+        ) = "cancelled", fresh.user.id, utcnow(), "Školní akce."
+        current.repo.add(entity)
+        current.repo.add(
+            ExtraLessonDecisions(
+                extra_lesson_id=identity,
+                actor_id=fresh.user.id,
+                decision="cancel",
+                note="Školní akce.",
+                created_at=entity.decided_at,
+            )
+        )
+        current.repo.flush()
+        current.access.repo.audit(
+            fresh,
+            "timetable.extra_lesson_decided",
+            "timetable_extra_lessons",
+            str(identity),
+            before={"status": before["status"]},
+            after={"status": "cancelled"},
+            operation="updated",
+        )
+        changes.append(
+            {
+                "kind": "extra_lesson",
+                "record_id": identity,
+                "before": before,
+                "after_revision": record_revision(entity.model_dump()),
+            }
+        )
+    decision = CalendarTeachingImpact(
+        event_id=event_id,
+        occurrence_id=payload.occurrence_id,
+        impact_revision=preview.impact_revision,
+        reason=payload.reason,
+        changes=jsonable_encoder(changes),
+        created_by=fresh.user.id,
+    )
+    current.repo.add(decision)
+    current.repo.flush()
+    audit(current, fresh, "timetable.calendar_impact_applied", decision)
+    return TeachingImpactDecision.model_validate(
+        decision_view(decision.model_dump())
+    ).model_dump(mode="json")
 
-    return current.transaction(actor, "timetable.substitute", action)
+
+class RevertTeachingImpact(IdempotentCommand):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class TeachingImpactSelectionPreview(DomainInput):
+    occurrence_id: UUID | None = None
+    lessons: list[SelectedEventLesson] = Field(default_factory=list, max_length=100)
+    extra_lesson_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    expected_impact_revision: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$"
+    )
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class EventMovePreview(DomainInput):
+    occurrence_id: UUID | None = None
+    starts_at: datetime
+    ends_at: datetime
+    room_ids: list[UUID] = Field(default_factory=list, max_length=100)
+
+
+class LinkedReservationMove(DomainRead):
+    reservation_id: UUID
+    revision: str
+    proposed_start: datetime
+    proposed_end: datetime
+    available_quantity: int
+    verified: bool
+    reasons: list[str]
+    can_move: bool
+
+
+class EventMovePlan(DomainRead):
+    reservation_moves: list[LinkedReservationMove]
+    event_revision: str
+    occurrence_revision: str | None
+    proposal_revision: str
+    teaching: CalendarEventTeachingImpact | None
+    timetable_decision: Literal["substitution_review", "permission_required", "blocked"]
+    reservation_decision: Literal[
+        "disabled", "permission_required", "conflict", "review", "not_requested"
+    ]
+    reservation_revisions: dict[UUID, str]
+    conflicting_rooms: list[UUID]
+    event_owner: Literal["calendar.write", "calendar.manage"]
+    teaching_owner: Literal["timetable.substitute"] = "timetable.substitute"
+    reservation_owner: Literal["reservations.manage"] = "reservations.manage"
+    applied: Literal[False] = False
+
+
+def move_plan(
+    current: Any, fresh: AccessContext, event_id: UUID, payload: EventMovePreview
+) -> EventMovePlan:
+    event = authorized_event(current, fresh, event_id)
+    start, end = payload.starts_at, payload.ends_at
+    require(
+        start.tzinfo is not None
+        and end.tzinfo is not None
+        and start < end <= start + timedelta(days=31),
+        "Neplatné období přesunu.",
+        reason="calendar_teaching_impact_interval_invalid",
+    )
+    occurrence = None
+    if payload.occurrence_id:
+        occurrence = current.repo.one(
+            "school_event_occurrences", id=payload.occurrence_id
+        )
+        require(
+            occurrence["event_id"] == event_id,
+            "Výskyt nepatří k události.",
+            reason="calendar_occurrence_event_mismatch",
+        )
+    teaching = None
+    if fresh.permissions & {"timetable.edit", "timetable.substitute"}:
+        teaching = calculate_impact(
+            current, fresh, event_id, 0, 100, payload.occurrence_id, proposal=payload
+        )
+    conflicts = set()
+    revisions: dict[UUID, str] = {}
+    moves: list[LinkedReservationMove] = []
+    decision: Literal[
+        "disabled", "permission_required", "conflict", "review", "not_requested"
+    ]
+    if "reservations" not in definitions:
+        decision = "disabled"
+    elif not fresh.permissions & {"reservations.use", "reservations.manage"}:
+        decision = "permission_required"
+    else:
+        resources = {
+            r["id"]: r["room_id"]
+            for r in current.repo.rows("reservable_resources")
+            if r["room_id"] is not None
+        }
+        if payload.occurrence_id:
+            for batch in hook_results(
+                "calendar.reservation_moves",
+                current.repo,
+                fresh,
+                payload.occurrence_id,
+                start,
+                end,
+            ):
+                for item in batch:
+                    moves.append(LinkedReservationMove.model_validate(item))
+                    revisions[item.reservation_id] = item.revision
+                    if not item.can_move and item.resource_id in resources:
+                        conflicts.add(resources[item.resource_id])
+        rooms = set(payload.room_ids)
+        if rooms:
+            for booking in current.repo.rows("resource_reservations", status="active"):
+                room = resources.get(booking["resource_id"])
+                if room not in rooms or (
+                    occurrence
+                    and booking["event_occurrence_id"] == payload.occurrence_id
+                ):
+                    continue
+                if instant(booking["starts_at"]) < end and start < instant(
+                    booking["ends_at"]
+                ):
+                    conflicts.add(room)
+        decision = (
+            "conflict"
+            if conflicts or any(not item.can_move for item in moves)
+            else "review"
+            if rooms or moves
+            else "not_requested"
+        )
+    return EventMovePlan(
+        reservation_moves=moves,
+        event_revision=record_revision(event),
+        occurrence_revision=record_revision(occurrence) if occurrence else None,
+        proposal_revision=digest(
+            [
+                event,
+                occurrence,
+                payload.model_dump(),
+                teaching.impact_revision if teaching else None,
+                sorted(conflicts),
+                [item.model_dump() for item in moves],
+                decision,
+            ]
+        ),
+        teaching=teaching,
+        timetable_decision="permission_required"
+        if teaching is None
+        else "blocked"
+        if teaching.confirmation_blockers
+        else "substitution_review",
+        reservation_decision=decision,
+        reservation_revisions=revisions,
+        conflicting_rooms=sorted(conflicts),
+        event_owner="calendar.manage"
+        if "calendar.manage" in fresh.permissions
+        else "calendar.write",
+    )

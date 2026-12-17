@@ -7,6 +7,7 @@ import { useState } from "react";
 import {
   buildStudentRoster,
   filterStudentRoster,
+  type GroupStudent,
   type StudentRosterFilters,
   type StudentRosterRow,
 } from "../group-roster";
@@ -22,14 +23,14 @@ const initial: StudentRosterFilters = {
 };
 
 export function useStudentSelection({
-  accounts,
+  students,
   classes,
   specializations,
   context,
   selected,
   onChange,
 }: {
-  accounts: Row[];
+  students: GroupStudent[];
   classes: Row[];
   specializations: Row[];
   context: GroupContext;
@@ -52,7 +53,7 @@ export function useStudentSelection({
       })
       .join(", ") || "—";
   const roster = buildStudentRoster(
-    accounts,
+    students,
     context,
     classes.map((row) => String(row.id)),
   );

@@ -4,6 +4,8 @@ agenda code."""
 import json
 import re
 from dataclasses import dataclass
+from importlib.metadata import version
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -99,3 +101,12 @@ class Plugin:
     namespace: str
     version: str
     manifest: dict[str, Any]
+
+
+def load_plugin(namespace: str, distribution: str, source: str) -> Plugin:
+    resource = files(namespace).joinpath("module.json")
+    if resource.is_file():
+        manifest = json.loads(resource.read_text(encoding="utf-8"))
+    else:
+        manifest = read_manifest(Path(source).resolve().parents[2] / "module.json")
+    return Plugin(namespace=namespace, version=version(distribution), manifest=manifest)

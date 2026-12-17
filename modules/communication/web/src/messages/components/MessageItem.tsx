@@ -1,0 +1,409 @@
+import type { MessageView } from "@bod/api-client";
+import type { Draft } from "./ChatSession";
+
+import {
+  addDays,
+  contextSurface,
+  dateLabel,
+  ErrorState,
+  FormActions,
+  InlineText,
+  MessageBubble,
+  NavigationButton,
+  RecordAttachments,
+  SelectionButton,
+  schoolDay,
+  Textarea,
+  timeLabel,
+  today,
+  useTranslation,
+  useUnsavedChanges,
+} from "@bod/core";
+import { Check, MessageSquare, Pin, Reply } from "lucide-react";
+import { memo, type ReactNode, useMemo, useState } from "react";
+
+import { PersonCard } from "../../people/components/PersonCard";
+import { MessageReference } from "../../references/components/ReferenceCards";
+import { eventLabel } from "../../references/event-label";
+import { useMessageActions } from "../api";
+import { asContent, changeText, messageDraft, type People } from "../mentions";
+import { MessageAcknowledgement } from "./Announcements";
+import { MessageReactions, useMessageReactions } from "./MessageReactions";
+import { MessageTools } from "./MessageTools";
+
+function MessageText({ draft, people }: { draft: Draft; people: People }) {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const { id, start, end } of draft.mentions) {
+    if (cursor < start)
+      parts.push(<InlineText key={cursor}>{draft.body.slice(cursor, start)}</InlineText>);
+    const person = id && people.get(id);
+    const label = draft.body.slice(start, end);
+    parts.push(
+      person ? (
+        <PersonCard
+          key={start}
+          trigger="mention"
+          mentionText={label}
+          person={{
+            id,
+            name: person.name,
+            avatarUrl: person.avatar_url,
+            username: person.username,
+            canStartDm: person.can_start_dm,
+          }}
+        />
+      ) : (
+        label
+      ),
+    );
+    cursor = end;
+  }
+  if (cursor < draft.body.length)
+    parts.push(<InlineText key={cursor}>{draft.body.slice(cursor)}</InlineText>);
+  return <>{parts}</>;
+}
+
+export const MessageItem = memo(function MessageItem({
+  message,
+  previous,
+  author,
+  avatar,
+  own,
+  canWrite = true,
+  canPin = false,
+  canModerate = false,
+  onReply,
+  onThread,
+  onRelated,
+  replyInChat = false,
+  people,
+  repliedTo,
+  replyAuthor,
+  onOpenOriginal,
+  threadRootId = "",
+  messageIdPrefix = "message-",
+  unread = false,
+  sent = false,
+}: {
+  message: MessageView;
+  previous?: MessageView;
+  author?: string;
+  avatar?: string | null;
+  own: boolean;
+  canWrite?: boolean;
+  canPin?: boolean;
+  canModerate?: boolean;
+  onReply?: (message: MessageView) => void;
+  onThread?: (message: MessageView) => void;
+  onRelated?: (message: MessageView) => void;
+  replyInChat?: boolean;
+  people: People;
+  repliedTo?: MessageView;
+  replyAuthor?: string;
+  onOpenOriginal?: (id: string) => void;
+  threadRootId?: string;
+  messageIdPrefix?: string;
+  unread?: boolean;
+  sent?: boolean;
+}) {
+  const { t } = useTranslation("communication");
+  const replyEvent = eventLabel(repliedTo);
+  const authorName = author ?? t("unknownPerson");
+  const actions = useMessageActions();
+  const reactions = useMessageReactions(message, actions);
+  const source = useMemo(
+    () => messageDraft(message, people, t("unknownPerson"), t("groupMention")),
+    [message, people, t],
+  );
+  const [edit, setEdit] = useState<{
+    draft: Draft;
+    original: string;
+    revision: MessageView["revision"];
+  } | null>(null);
+  const editing = !!edit;
+  const dirty = !!edit && edit.draft.body !== edit.original;
+  const content = edit ? asContent(edit.draft).content : [];
+  useUnsavedChanges(dirty);
+  const day = schoolDay(message.created_at);
+  const newDay = !previous || schoolDay(previous.created_at) !== day;
+  const compact =
+    !newDay &&
+    !onThread &&
+    previous?.id !== threadRootId &&
+    !unread &&
+    !message.deleted_at &&
+    !previous?.deleted_at &&
+    previous?.sent_by === message.sent_by &&
+    Date.parse(message.created_at) - Date.parse(previous.created_at) < 300000;
+
+  const hasDiscussion = !!message.thread_reply_count || !!message.thread_root_id;
+  const threadLabel = message.thread_root_id
+    ? t("openThread")
+    : message.thread_reply_count
+      ? t("threadReplies", { count: message.thread_reply_count })
+      : t("startThread");
+  const lastReply = message.thread_last_activity;
+  const lastReplyLabel = lastReply
+    ? t("chat.lastReply", { date: dateLabel(lastReply, true) })
+    : undefined;
+  const hasMetadata = message.pinned || (message.updated_at && !message.deleted_at);
+  return (
+    <li id={`${messageIdPrefix}${message.id}`} data-message={message.id} tabIndex={-1}>
+      {newDay && (
+        <p className="communication-day">
+          {day === today()
+            ? t("chat.todayLabel")
+            : day === addDays(today(), -1)
+              ? t("chat.yesterdayLabel")
+              : dateLabel(day)}
+        </p>
+      )}
+      {unread && <p className="communication-day communication-unread">{t("chat.newSince")}</p>}
+      <article
+        {...(!editing ? contextSurface : {})}
+        className="communication-message"
+        data-own={own}
+        data-compact={compact}
+        data-deleted={!!message.deleted_at}
+        data-editing={editing}
+        title={dateLabel(message.created_at, true)}
+      >
+        <div className="communication-message-avatar">
+          {compact && sent && !editing && (
+            <span className="communication-sent" title={t("chat.sent")}>
+              <Check size={14} aria-label={t("chat.sent")} />
+            </span>
+          )}
+          {compact && (
+            <time
+              dateTime={message.created_at}
+              className="communication-compact-time"
+              aria-hidden="true"
+            >
+              {timeLabel(message.created_at)}
+            </time>
+          )}
+          {!compact && author && (
+            <PersonCard
+              person={{
+                id: message.sent_by,
+                name: author,
+                avatarUrl: avatar,
+                username: people.get(message.sent_by)?.username,
+                canStartDm: people.get(message.sent_by)?.can_start_dm,
+              }}
+              trigger="avatar"
+            />
+          )}
+        </div>
+        <div className="communication-message-copy">
+          <MessageTools
+            message={message}
+            actions={actions}
+            reactions={reactions}
+            own={own}
+            canWrite={canWrite}
+            canPin={canPin}
+            canModerate={canModerate}
+            onReply={onReply && (() => onReply(message))}
+            replyInChat={replyInChat}
+            onRelated={onRelated && hasDiscussion ? () => onRelated(message) : undefined}
+            onEdit={() => {
+              const ids = message.mention_user_ids ?? [];
+              setEdit({
+                revision: message.revision,
+                original: source.body,
+                draft: {
+                  ...source,
+                  mentions: source.mentions.filter((part) => part.group || ids.includes(part.id)),
+                },
+              });
+            }}
+          />
+          <header className={compact && !hasMetadata ? "sr-only" : undefined}>
+            <div className="communication-message-identity">
+              <strong className={compact ? "sr-only" : undefined}>{authorName}</strong>
+              <time
+                className={compact ? "sr-only" : undefined}
+                dateTime={message.created_at}
+                title={dateLabel(message.created_at, true)}
+              >
+                {timeLabel(message.created_at)}
+              </time>
+              {message.updated_at && !message.deleted_at && <small>{t("editedMessage")}</small>}
+              {sent && !compact && !message.deleted_at && !editing && (
+                <span className="communication-sent" title={t("chat.sent")}>
+                  <Check size={14} aria-label={t("chat.sent")} />
+                </span>
+              )}
+              {message.pinned && (
+                <span title={t("pinnedMessage")}>
+                  <Pin size={14} aria-label={t("pinnedMessage")} />
+                </span>
+              )}
+            </div>
+          </header>
+          <MessageBubble own={own} variant="plain">
+            {message.reply_to_id && message.reply_to_id !== threadRootId && (
+              <SelectionButton
+                variant="quiet"
+                selected={false}
+                aria-label={t("workspace.openOriginal")}
+                disabled={!onOpenOriginal}
+                onClick={() => {
+                  if (message.reply_to_id) onOpenOriginal?.(message.reply_to_id);
+                }}
+              >
+                <Reply size={15} />
+                <span className="communication-reply-context">
+                  <strong>{replyAuthor || t("replyInConversation")}</strong>
+                  <span>
+                    {repliedTo
+                      ? repliedTo.deleted_at
+                        ? t("removedMessage")
+                        : replyEvent
+                          ? t(replyEvent)
+                          : repliedTo.body || t("workspace.attachmentOnly")
+                      : t("workspace.openOriginal")}
+                  </span>
+                </span>
+              </SelectionButton>
+            )}
+            <MessageReference message={message} editing={editing}>
+              {edit ? (
+                <form
+                  className="ui-stack"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    if (
+                      !edit.draft.body.trim() ||
+                      !edit.revision ||
+                      content.length > 100 ||
+                      actions.isPending
+                    )
+                      return;
+                    try {
+                      await actions.edit(message.id, {
+                        body: edit.draft.body,
+                        content,
+                        expected_revision: edit.revision,
+                      });
+                      setEdit(null);
+                    } catch {
+                      /* chybu zobrazuje stav prikazu */
+                    }
+                  }}
+                >
+                  <Textarea
+                    autoFocus
+                    rows={3}
+                    autoGrow
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || actions.isPending) return;
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setEdit(null);
+                      }
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    label={t("editMessage")}
+                    value={edit.draft.body}
+                    maxLength={20000}
+                    onChange={(event) =>
+                      setEdit({
+                        ...edit,
+                        draft: changeText(
+                          edit.draft,
+                          event.target.value,
+                          event.target.selectionStart,
+                        ),
+                      })
+                    }
+                    disabled={actions.isPending}
+                  />
+                  {content.length > 100 && <p role="alert">{t("chat.mentionLimit")}</p>}
+                  {actions.isError && <ErrorState error={actions.error} />}
+                  <FormActions
+                    onCancel={() => setEdit(null)}
+                    dirty={dirty}
+                    pending={actions.isPending}
+                    disabled={!edit.draft.body.trim() || content.length > 100}
+                    submitLabel={t("saveEdit")}
+                  />
+                </form>
+              ) : (
+                <div className="communication-message-text">
+                  {message.deleted_at ? (
+                    t("removedMessage")
+                  ) : (
+                    <>
+                      {message.mention_all && <strong>{t("chat.everyone")} </strong>}
+                      <MessageText draft={source} people={people} />
+                    </>
+                  )}
+                </div>
+              )}
+            </MessageReference>
+            {!message.deleted_at && !!message.attachment_ids?.length && (
+              <RecordAttachments
+                embedded
+                expected
+                sourceType="messages"
+                key={message.attachment_ids.join(",")}
+                sourceId={message.id}
+                sourceLabel={t("messageAttachments", { name: authorName })}
+              />
+            )}
+          </MessageBubble>
+          {!message.deleted_at &&
+            (message.acknowledgement_required ||
+              (own &&
+                message.kind === "system_post" &&
+                message.event_context?.source_type === "school_assignments")) && (
+              <MessageAcknowledgement message={message} people={people} own={own} />
+            )}
+
+          {!message.deleted_at && <MessageReactions controls={reactions} canWrite={canWrite} />}
+          {onThread && (hasDiscussion || (canWrite && !message.deleted_at)) && (
+            <NavigationButton
+              size="default"
+              title={hasDiscussion ? t("openThread") : threadLabel}
+              aria-label={[
+                threadLabel,
+                lastReplyLabel,
+                message.thread_unread_count &&
+                  t("chat.threadUnread", { count: message.thread_unread_count }),
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              onClick={() => onThread(message)}
+            >
+              <MessageSquare size={16} />
+              {threadLabel}
+              {lastReply && (
+                <small aria-hidden="true">
+                  {schoolDay(lastReply) === today() ? timeLabel(lastReply) : dateLabel(lastReply)}
+                </small>
+              )}
+              {!!message.thread_unread_count && (
+                <span
+                  role="status"
+                  className="communication-counter"
+                  aria-label={t("chat.threadUnread", { count: message.thread_unread_count })}
+                >
+                  {message.thread_unread_count}
+                </span>
+              )}
+            </NavigationButton>
+          )}
+          {actions.isError && !editing && <ErrorState error={actions.error} />}
+        </div>
+      </article>
+    </li>
+  );
+});

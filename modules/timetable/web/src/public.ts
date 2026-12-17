@@ -1,3 +1,5 @@
+export type { LessonDetailProps } from "./schedule/components/LessonDetailContext";
+
 export { scheduleNames, teacherSurname } from "./grid/names";
 export { getSchedule, materializeLesson } from "./schedule/api";
 export { ScheduleLessonSummary } from "./schedule/components/ScheduleLessonSummary";

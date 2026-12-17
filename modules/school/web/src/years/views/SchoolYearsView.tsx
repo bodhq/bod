@@ -1,7 +1,7 @@
 import { ResourceManager, recordQueries, today, useRecordCatalog } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { YearRollover } from "../rollover/YearRollover";
+import { YearRollover } from "../rollover/views/YearRollover";
 
 export function SchoolYearsView() {
   const { getResource } = useRecordCatalog();

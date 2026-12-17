@@ -8,10 +8,10 @@ from uuid import UUID
 
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import instant, overlaps
+from bod_core.domain.service import instant, overlaps
 from pydantic import Field
 
-from .room_selection import room_type_matches
+from .room_selection import requires_room, room_equipment_matches, room_type_matches
 
 IssueCode = Literal[
     "lunch_break_missing",
@@ -30,6 +30,7 @@ IssueCode = Literal[
     "room_missing",
     "room_capacity",
     "room_type",
+    "room_equipment",
     "room_inactive",
     "empty_group",
     "workload_mismatch",
@@ -70,37 +71,16 @@ COLLISION_MESSAGES: dict[IssueCode, str] = {
 def collision_codes(
     first: dict[str, Any], second: dict[str, Any], shared_students: int
 ) -> tuple[IssueCode, ...]:
-    checks: tuple[tuple[IssueCode, bool], ...] = (
-        ("teacher_collision", first["teacher_id"] == second["teacher_id"]),
-        (
-            "room_collision",
-            first["room_id"] is not None and first["room_id"] == second["room_id"],
-        ),
-        ("group_collision", first["group_id"] == second["group_id"]),
-        (
-            "student_collision",
-            first["group_id"] != second["group_id"] and shared_students > 0,
-        ),
-    )
-    return tuple(code for code, invalid in checks if invalid)
-
-
-def has_lesson_collisions(
-    lessons: list[dict[str, Any]], affected_ids: set[UUID]
-) -> bool:
-    active: list[dict[str, Any]] = []
-    for row in sorted(lessons, key=lambda lesson: instant(lesson["starts_at"])):
-        start = instant(row["starts_at"])
-        active = [other for other in active if instant(other["ends_at"]) > start]
-        for other in active:
-            if not affected_ids.intersection(
-                (row["timetable_entry_id"], other["timetable_entry_id"])
-            ):
-                continue
-            if collision_codes(row, other, len(row["students"] & other["students"])):
-                return True
-        active.append(row)
-    return False
+    codes: list[IssueCode] = []
+    if first["teacher_id"] == second["teacher_id"]:
+        codes.append("teacher_collision")
+    if first["room_id"] is not None and first["room_id"] == second["room_id"]:
+        codes.append("room_collision")
+    if first["group_id"] == second["group_id"]:
+        codes.append("group_collision")
+    elif shared_students > 0:
+        codes.append("student_collision")
+    return tuple(codes)
 
 
 PREFERENCE_OBSERVATION_FIELDS = (
@@ -145,6 +125,7 @@ class TimetableIssue(DomainRead):
     scheduled_periods: int | None = None
     room_capacity: int | None = None
     student_count: int | None = None
+    required_fixed_equipment: dict[str, int] | None = None
     required_room_type_code: str | None = None
     actual_room_type_code: str | None = None
     required_consecutive_periods: int | None = None
@@ -240,16 +221,21 @@ def lesson_issues(
             room_id=row["room_id"],
         )
         if row["room_id"] is None and check_resources:
-            if required_type is not None or include_warnings:
+            if requires_room(assignment) or include_warnings:
                 yield TimetableIssue(
                     code="room_missing",
-                    severity="error" if required_type is not None else "warning",
+                    severity="error" if requires_room(assignment) else "warning",
                     message="Výuka nemá přiřazenou místnost.",
                     **context,
                 )
         elif check_resources:
             room = rooms[row["room_id"]]
             resource_checks: list[tuple[bool, IssueCode, str]] = [
+                (
+                    not room_equipment_matches(repo, assignment, room),
+                    "room_equipment",
+                    "Učebna nemá požadované pevné vybavení.",
+                ),
                 (not room["is_active"], "room_inactive", "Místnost není aktivní."),
                 (
                     room["capacity"] < len(row["students"]),
@@ -267,6 +253,11 @@ def lesson_issues(
                     yield TimetableIssue(
                         code=code,
                         message=message,
+                        required_fixed_equipment=assignment.get(
+                            "required_fixed_equipment", {}
+                        )
+                        if code == "room_equipment"
+                        else None,
                         room_capacity=room["capacity"]
                         if code == "room_capacity"
                         else None,
@@ -318,7 +309,16 @@ def lesson_issues(
             other = ordered[next_index]
             if other["starts_at"] >= row["ends_at"]:
                 break
+            unknown_composition = (
+                include_warnings
+                and row["group_id"] != other["group_id"]
+                and (not row["students"] or not other["students"])
+            )
             shared_students = len(row["students"] & other["students"])
+            codes = collision_codes(row, other, shared_students)
+            # vetsina soubeznych hodin nema spolecne osoby ani ucebnu
+            if not codes and not unknown_composition:
+                continue
             pair_context: dict[str, Any] = context | dict(
                 entry_ids=sorted([entry["id"], other["timetable_entry_id"]], key=str),
                 teaching_assignment_ids=sorted(
@@ -334,11 +334,7 @@ def lesson_issues(
                 else None,
                 room_id=row["room_id"] if row["room_id"] == other["room_id"] else None,
             )
-            if (
-                include_warnings
-                and row["group_id"] != other["group_id"]
-                and (not row["students"] or not other["students"])
-            ):
+            if unknown_composition:
                 yield TimetableIssue(
                     code="group_composition_unknown",
                     severity="warning",
@@ -348,7 +344,7 @@ def lesson_issues(
                     ),
                     **pair_context,
                 )
-            for code in collision_codes(row, other, shared_students):
+            for code in codes:
                 yield TimetableIssue(
                     code=code, message=COLLISION_MESSAGES[code], **pair_context
                 )

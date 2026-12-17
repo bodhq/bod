@@ -4,6 +4,7 @@ import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { DatePicker } from "../../ui/forms/DatePicker";
+import { DateTimePicker, TimePicker } from "../../ui/forms/DateTimePicker";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Textarea } from "../../ui/forms/Textarea";
@@ -26,6 +27,7 @@ export function RecordField({
   min?: number | string;
 }) {
   const { t } = useTranslation();
+  if (field.control) return <field.control value={value} onChange={onChange} label={field.label} />;
   if (field.reference)
     return (
       <ReferenceField
@@ -101,6 +103,17 @@ export function RecordField({
         min={typeof min === "string" ? min : undefined}
       />
     );
+  if (field.type === "date-time" || field.type === "time") {
+    const Picker = field.type === "time" ? TimePicker : DateTimePicker;
+    return (
+      <Picker
+        label={field.label}
+        value={String(value ?? "")}
+        onChange={onChange}
+        required={field.required}
+      />
+    );
+  }
   if (field.type === "object")
     return <ParametersField label={field.label} value={value} onChange={onChange} />;
   if (isTextField(field.name))
@@ -117,15 +130,11 @@ export function RecordField({
     <Input
       label={field.label}
       type={
-        field.type === "date-time"
-          ? "datetime-local"
-          : field.type === "time"
-            ? "time"
-            : field.type === "email"
-              ? "email"
-              : ["integer", "number"].includes(field.type)
-                ? "number"
-                : "text"
+        field.type === "email"
+          ? "email"
+          : ["integer", "number"].includes(field.type)
+            ? "number"
+            : "text"
       }
       step={field.type === "number" ? "any" : undefined}
       value={String(value ?? "")}

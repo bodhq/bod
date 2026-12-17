@@ -2,8 +2,8 @@ import type { Row } from "../types";
 
 import { useQueries, useQuery } from "@tanstack/react-query";
 
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useRecordCatalog } from "../catalog";
-import { usePermissions } from "../hooks";
 import { recordQueries } from "../queries";
 
 /** Complete, permission-aware records for a workflow; inaccessible records stay unavailable. */

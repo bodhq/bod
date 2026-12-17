@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 from typing import Any, Literal, cast
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainRead
 from fastapi.encoders import jsonable_encoder
@@ -15,7 +15,7 @@ from .models import TimetableSnapshots
 from .planning import command
 from .planning_schemas import PlanningCommand
 from .repository import PlanningSnapshot, content_hash, resolved_lessons
-from .services import TimetableService
+from .service import TimetableService
 
 
 def frozen_snapshot(source: DomainRepository, data: dict[str, Any]) -> PlanningSnapshot:
@@ -56,6 +56,11 @@ def frozen_snapshot(source: DomainRepository, data: dict[str, Any]) -> PlanningS
                         record[key] = time.fromisoformat(value)
             converted.append(record)
         snapshot.data[name] = converted
+    if "people" not in snapshot.data:
+        snapshot.data["people"] = [
+            row | {"account_id": row["id"], "redirected_to_id": None}
+            for row in snapshot.data.get("users", [])
+        ]
     return snapshot
 
 

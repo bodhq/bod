@@ -10,23 +10,17 @@ from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
 from bod_school.repository import RosterSnapshot
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlmodel import SQLModel
 
 SCHOOL_ZONE = ZoneInfo("Europe/Prague")
 
 
 def planning_teachers(repo: DomainRepository) -> list[dict[str, Any]]:
-    users = repo.table("users")
-    roles = repo.table("user_roles")
-    scopes = repo.table("role_school_scopes")
-    identities = (
-        select(roles.c.user_id)
-        .outerjoin(scopes, scopes.c.role_code == roles.c.role_code)
-        .where(
-            or_(roles.c.role_code == "teacher", scopes.c.school_role_code == "teacher")
-        )
-    )
+    users = repo.table("people")
+    from bod_school.people import role_filter
+
+    identities = select(users.c.id).where(role_filter(repo, users, "teacher"))
     query = select(
         *(
             users.c[name]
@@ -71,6 +65,8 @@ class PlanningSnapshot(DomainRepository):
             "group_divisions",
             "rooms",
             "room_types",
+            "room_equipment_types",
+            "room_fixed_equipment",
             "room_transfer_times",
             "room_distance_models",
             "room_connections",
@@ -193,8 +189,10 @@ class PlanningSnapshot(DomainRepository):
                 }
                 for row in self.data["timetable_extra_lessons"]
             ]
+        self.data["people"] = source.rows("people")
+        self.data["school_person_roles"] = source.rows("school_person_roles")
         self.data["users"] = [
-            {key: row[key] for key in ("id", "is_active")}
+            {key: row[key] for key in ("id", "person_id", "is_active")}
             for row in source.rows("users")
         ]
 
@@ -347,7 +345,7 @@ def resolved_lessons(
                 ) or entry["time_slot_id"]
                 slot = slots[slot_id]
                 if slot["time_grid_id"] != version["time_grid_id"]:
-                    from bod_core.domain.services import require
+                    from bod_core.domain.service import require
 
                     equivalent = [
                         candidate

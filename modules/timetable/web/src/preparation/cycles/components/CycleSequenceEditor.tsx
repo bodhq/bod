@@ -13,12 +13,13 @@ import {
   Panel,
   PanelHeader,
   RecordDialog,
+  RecordRow,
   StepProgress,
   useTranslation,
 } from "@bod/core";
 
 import { cyclePhases } from "../cycle";
-import { useCycleSequence } from "../useCycleSequence";
+import { useCycleSequence } from "../hooks/useCycleSequence";
 import { CyclePhaseTrack } from "./CyclePhaseTrack";
 import { CyclePreview } from "./CyclePreview";
 
@@ -91,17 +92,8 @@ export function CycleSequenceEditor({
     <section className="ui-stack" aria-label={moduleI18n.t("timetable:copy.weekCycleDesigner")}>
       <Panel className="ui-stack">
         <PanelHeader
-          eyebrow={moduleI18n.t("timetable:copy.schoolYearRhythm")}
           title={moduleI18n.t("timetable:copy.repeatingWeeks")}
           description={moduleI18n.t("timetable:copy.aWeekTypeIsOneTimetablePattern")}
-        />
-        {!locked && (
-          <StepProgress steps={[t("cycle.step.pattern"), t("cycle.step.repeat")]} current={1} />
-        )}
-        <PanelHeader
-          title={t("cycle.typesTitle")}
-          level="h3"
-          description={moduleI18n.t("timetable:copy.eachTypeHasItsOwnLessonsAnd")}
           actions={
             !locked && (
               <Button variant="secondary" disabled={save.isPending} onClick={() => setEditor({})}>
@@ -110,26 +102,28 @@ export function CycleSequenceEditor({
             )
           }
         />
-        <div className="visual-cycle-types">
-          {weeks.map((week, index) => (
-            <article key={String(week.id)} className="visual-phase" data-tone={index % 3}>
-              <strong className="text-3xl">{String(week.code)}</strong>
-              <p className="mt-1 text-sm">
-                {String(week.name ?? moduleI18n.t("timetable:copy.aSeparateTimetablePattern"))}
-              </p>
-              {!locked && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2 self-start"
-                  onClick={() => setEditor({ row: week })}
-                >
-                  {moduleI18n.t("timetable:copy.editType")}
-                </Button>
-              )}
-            </article>
+        {!steps.length && !locked && (
+          <StepProgress steps={[t("cycle.step.pattern"), t("cycle.step.repeat")]} current={1} />
+        )}
+        <ul className="ui-plain-list">
+          {weeks.map((week) => (
+            <RecordRow
+              key={String(week.id)}
+              title={t("loads.week", { code: String(week.code) })}
+              actions={
+                !locked && (
+                  <Button variant="secondary" size="sm" onClick={() => setEditor({ row: week })}>
+                    {moduleI18n.t("timetable:copy.editType")}
+                  </Button>
+                )
+              }
+            >
+              {week.name && week.name !== t("loads.week", { code: String(week.code) }) ? (
+                <p>{String(week.name)}</p>
+              ) : null}
+            </RecordRow>
           ))}
-        </div>
+        </ul>
         {!weeks.length && (
           <EmptyState title={moduleI18n.t("timetable:copy.startWithOneWeekType")}>
             {moduleI18n.t("timetable:copy.nameItAForExampleAddAnother")}

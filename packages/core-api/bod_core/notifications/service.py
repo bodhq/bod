@@ -2,9 +2,9 @@ from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_core.modules import enabled, hook_results
 from bod_core.users.models import utcnow
 
@@ -35,7 +35,12 @@ def emit(
     parameters: dict[str, Any],
     recipients: set[UUID],
     created_at: Any = None,
+    recipient_kind: str = "account",
 ) -> None:
+    if recipient_kind == "person":
+        from bod_core.people.repository import account_ids
+
+        recipients = account_ids(repo, recipients)
     if repo.rows("notification_events", deduplication_key=key):
         return
     existing = {u["id"] for u in repo.rows("users") if u["is_active"]}
@@ -68,13 +73,14 @@ def deliver(repo: DomainRepository, event: dict[str, Any]) -> None:
     for recipient in event["recipients"]:
         identity = UUID(recipient)
         if identity not in existing and identity not in disabled:
-            repo.add(
-                Notification(
-                    user_id=identity,
-                    event_id=event["id"],
-                    created_at=event["created_at"],
-                )
+            notification = Notification(
+                user_id=identity, event_id=event["id"], created_at=event["created_at"]
             )
+            repo.add(notification)
+            repo.flush()
+            from .push import enqueue
+
+            enqueue(repo, notification)
     repo.flush()
 
 

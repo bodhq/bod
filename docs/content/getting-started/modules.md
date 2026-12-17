@@ -4,20 +4,35 @@ description: Co se stáhne při instalaci modulu a jak bezpečně měnit sestavu
 ---
 
 Modul je instalační jednotka školní agendy. Obsahuje její Python balíček,
-frontend a manifest. Nevytváří další API server ani vlastní databázi.
+manifest a podle dostupnosti také webové rozhraní. Využívá společný server
+a databázi školy.
+
+Tabulka popisuje vývojovou větev `main`. Dříve nainstalované verze se mohou lišit.
+Pro první vyzkoušení použijte [spuštění ze zdrojů](../development/setup.md).
 
 ## Proč se někdy přidají další agendy
 
 Učebny potřebují evidenci školy, rozvrh potřebuje učebny a třídnice potřebuje
 rozvrh. Instalátor dopočítá skutečné závislosti.
 
-| Zadaný výběr | Výsledná sestava |
-| --- | --- |
-| `none` | Pouze jádro |
-| `school` | Jádro a evidence školy |
-| `rooms` | Jádro, evidence školy a prostory |
-| `timetable` | Jádro, evidence školy, prostory a rozvrh |
-| `classbook` | Jádro a všechny čtyři současné agendy |
+| Zadaný výběr | Výsledná sestava | Rozhraní v `main` |
+| --- | --- | --- |
+| `none` | Pouze jádro | Web a API jádra |
+| `school` | Jádro a evidence školy | Web a API |
+| `rooms` | Jádro, evidence školy a prostory | Web a API |
+| `timetable` | Jádro, evidence školy, prostory a rozvrh | Web a API |
+| `classbook` | Jádro, škola, učebny, rozvrh a třídnice | Web a API |
+| `communication` | Jádro, škola a komunikace | Web a API |
+| `grading` | Jádro, škola a hodnocení | Web a API |
+| `assignments` | Jádro, škola a úkoly | Web a API |
+| `calendar` | Jádro, škola a školní kalendář | Web a API |
+| `forms` | Jádro, škola a formuláře | Web a API |
+| `reservations` | Jádro, škola, učebny a rezervace | Web a API |
+
+Dostupnost konkrétní agendy ověřte v katalogu svého vydání. Nové agendy
+nepřidělují oprávnění stávajícím rolím automaticky. Správce je nastaví
+ve správě přístupu. Správa agendy a právo provádět její běžné operace
+jsou samostatná oprávnění; podle pracovního místa mohou být potřeba obě.
 
 ```sh
 bod install --modules rooms

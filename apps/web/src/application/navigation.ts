@@ -1,6 +1,33 @@
 import type { BreadcrumbItem, ModuleDefinition, ResourceDefinition } from "@bod/core";
 
-import { i18n as moduleI18n } from "@bod/core";
+import { i18n as moduleI18n, navigationTitle } from "@bod/core";
+
+const teaching = ["timetable", "classbook", "grading", "assignments"];
+const organization = ["calendar", "forms", "reservations", "school", "rooms"];
+const moduleOrder = ["communication", ...teaching, ...organization];
+
+export function moduleNavigation(
+  modules: ModuleDefinition[],
+  personal: boolean,
+  labels: { teaching: string; organization: string },
+) {
+  return [...modules]
+    .sort((a, b) => moduleOrder.indexOf(a.id) - moduleOrder.indexOf(b.id))
+    .map(({ id, navigation }) => ({
+      id,
+      href: navigation.href,
+      isActive: navigation.isActive,
+      icon: navigation.icon,
+      title: navigationTitle(navigation, personal),
+      group:
+        navigation.group ??
+        (teaching.includes(id)
+          ? labels.teaching
+          : organization.includes(id)
+            ? labels.organization
+            : undefined),
+    }));
+}
 
 export function workspaceBreadcrumbs(
   pathname: string,

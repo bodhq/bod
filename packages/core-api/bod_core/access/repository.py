@@ -2,20 +2,21 @@ import unicodedata
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from bod_core.audit.models import AuditEvent
-from bod_core.auth.models import AuthSession
-from bod_core.exceptions import AppException, ErrorCode
-from bod_core.users.models import User
 from sqlalchemy import delete, func, text, update
 from sqlalchemy.engine import Result
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.sql import Executable
 from sqlmodel import Session, SQLModel, col, select
 
+from bod_core.audit.models import AuditEvent
+from bod_core.auth.models import AuthSession
+from bod_core.exceptions import AppException, ErrorCode
+from bod_core.users.models import User
+
 from .models import Permission, Role, RolePermission, UserRole
 
 if TYPE_CHECKING:
-    from .services import AccessContext
+    from .service import AccessContext
 
 
 class AccessError(AppException):

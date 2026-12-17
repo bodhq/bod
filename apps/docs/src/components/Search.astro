@@ -1,12 +1,30 @@
 ---
-import Search from "@astrojs/starlight/components/Search.astro";
+import { guides, isTechnical, schoolLinks, technicalGuides } from "../navigation";
+import SearchButton from "./SearchButton.astro";
+
+const { id } = Astro.locals.starlightRoute;
+const technical = isTechnical(id);
+const label = technical ? Astro.locals.t("search.label") : "Hledat v nápovědě";
+const topics = technical
+  ? technicalGuides.flatMap(({ items }) => items)
+  : [...guides.flatMap(({ items }) => items), ...schoolLinks];
 ---
 
-<Search {...Astro.props} />
+{id && <SearchButton />}
+<dialog id="help-search" aria-label={label} data-area={technical ? "technical" : "school"}>
+  <form method="dialog">
+    <input type="search" aria-label={label} placeholder={label} autocomplete="off" />
+    <button type="submit" formnovalidate>{Astro.locals.t("search.cancelLabel")}</button>
+  </form>
+  <p role="status" aria-live="polite"></p>
+  <nav aria-label="Nalezené návody">
+    {topics.map(({ label, slug }) => <a href={`/${slug}/`}>{label}</a>)}
+  </nav>
+</dialog>
 
 <script>
-  // pristupny nazev zahrne take viditelnou klavesovou zkratku
-  const trigger = document.querySelector<HTMLButtonElement>("site-search button[data-open-modal]");
-  const label = trigger?.innerText.replace(/\s+/g, " ").trim();
-  if (label) trigger?.setAttribute("aria-label", label);
+  import { bindSearch } from "../search";
+
+  const dialog = document.querySelector<HTMLDialogElement>("#help-search");
+  if (dialog) bindSearch(dialog);
 </script>

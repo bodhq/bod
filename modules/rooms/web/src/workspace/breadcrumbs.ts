@@ -19,9 +19,7 @@ export function roomBreadcrumbs(
           ? moduleI18n.t("rooms:copy.overview")
           : resource.id === "room_distance_models"
             ? moduleI18n.t("rooms:copy.transfers")
-            : resource.id === "parent_students"
-              ? moduleI18n.t("rooms:copy.studentsAndParents")
-              : resource.title,
+            : resource.title,
       href: `${pathname}?evidence=${resource.id}`,
     });
   if (module === "rooms" && resource?.id === "rooms" && params.get("record")) {
@@ -33,7 +31,9 @@ export function roomBreadcrumbs(
       title:
         params.get("section") === "groups"
           ? moduleI18n.t("rooms:copy.homeGroups")
-          : moduleI18n.t("rooms:copy.availability"),
+          : params.get("section") === "equipment"
+            ? moduleI18n.t("rooms:equipment.title")
+            : moduleI18n.t("rooms:copy.availability"),
     });
   }
   return result;

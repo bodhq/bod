@@ -1,6 +1,14 @@
 import type { Row } from "@bod/core";
 
-import { Checkbox, DetailSection, Input, RecordRow, useTranslation, ValueText } from "@bod/core";
+import {
+  Checkbox,
+  DetailSection,
+  Input,
+  RecordRow,
+  TimePicker,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
 
 import { dailyEndOverrides, dailyEndPriorities, dayName } from "../daily-ends";
 
@@ -62,13 +70,12 @@ export function DailyEndEditor({
               {(enabled || (priorities && (weights[String(day)] ?? 1) > 1)) && (
                 <div className="ui-form-grid">
                   {enabled && value !== null && (
-                    <Input
-                      type="time"
+                    <TimePicker
                       required
                       label={t("priority.field.latest_end")}
                       value={value?.slice(0, 5) ?? ""}
                       disabled={disabled}
-                      onChange={(event) => update(day, event.target.value)}
+                      onChange={(time) => update(day, time)}
                     />
                   )}
                   {priorities && (

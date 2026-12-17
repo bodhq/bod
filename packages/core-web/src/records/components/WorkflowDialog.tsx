@@ -3,7 +3,7 @@ import type { FieldDefinition, Row, WorkflowDefinition } from "../types";
 import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { toast } from "../../ui/feedback/toast";
 import { request } from "../api";
-import { useWorkspaceRefresh } from "../hooks";
+import { useWorkspaceRefresh } from "../hooks/useWorkspaceRefresh";
 import { RecordDialog } from "./RecordDialog";
 
 export function WorkflowDialog({

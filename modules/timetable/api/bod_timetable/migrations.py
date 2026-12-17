@@ -1,10 +1,12 @@
 """Append-only owned upgrades after the original schema baseline."""
 
+from collections.abc import Callable
+
 from sqlalchemy import Connection, inspect, text
 from sqlmodel import SQLModel
 
+from .database_schema import initialize
 from .models import TimetableCommands
-from .schema import initialize
 
 
 def planning_contracts(connection: Connection) -> None:
@@ -732,7 +734,7 @@ def generation_search_progress(connection: Connection) -> None:
     )
 
 
-UPGRADES = (
+UPGRADES: tuple[Callable[[Connection], None], ...] = (
     initialize,
     planning_contracts,
     planning_workflows,
@@ -749,3 +751,52 @@ UPGRADES = (
     calendar_teaching_impacts,
     generation_search_progress,
 )
+
+
+def stable_person_references(connection: Connection) -> None:
+    from bod_core.modules import definitions
+    from bod_core.people.migrations import person_references
+
+    person_references(connection, definitions["timetable"]["tables"])
+
+
+UPGRADES = UPGRADES + (stable_person_references,)
+
+
+def assignment_fixed_equipment(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE teaching_assignments ADD COLUMN IF NOT EXISTS "
+            "required_fixed_equipment jsonb NOT NULL DEFAULT '{}'::jsonb"
+        )
+    )
+
+
+UPGRADES = UPGRADES + (assignment_fixed_equipment,)
+
+
+def calendar_impact_occurrence_scope(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE timetable_calendar_impacts "
+            "ADD COLUMN IF NOT EXISTS occurrence_id uuid"
+        )
+    )
+    connection.execute(text("DROP INDEX IF EXISTS uq_calendar_teaching_impact_active"))
+    connection.execute(
+        text(
+            "CREATE UNIQUE INDEX uq_calendar_teaching_impact_active "
+            "ON timetable_calendar_impacts (event_id, occurrence_id) "
+            "WHERE status = 'applied' AND occurrence_id IS NOT NULL"
+        )
+    )
+    connection.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_calendar_teaching_impact_base_active "
+            "ON timetable_calendar_impacts (event_id) "
+            "WHERE status = 'applied' AND occurrence_id IS NULL"
+        )
+    )
+
+
+UPGRADES = UPGRADES + (calendar_impact_occurrence_scope,)

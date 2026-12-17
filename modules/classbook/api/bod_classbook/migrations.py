@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from sqlalchemy import Connection, inspect, text
 from sqlmodel import SQLModel
 
@@ -255,7 +257,7 @@ def classbook_period_snapshots(connection: Connection) -> None:
     )
 
 
-UPGRADES = (
+UPGRADES: tuple[Callable[[Connection], None], ...] = (
     add_unexcused_resolution,
     future_absence_notices,
     finalize_classbook_contracts,
@@ -266,3 +268,13 @@ UPGRADES = (
     class_teacher_delegations,
     classbook_period_snapshots,
 )
+
+
+def stable_person_references(connection: Connection) -> None:
+    from bod_core.modules import definitions
+    from bod_core.people.migrations import person_references
+
+    person_references(connection, definitions["classbook"]["tables"])
+
+
+UPGRADES = UPGRADES + (stable_person_references,)

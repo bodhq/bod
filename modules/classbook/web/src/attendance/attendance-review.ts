@@ -1,4 +1,5 @@
 import type { AttendanceReviewRead } from "@bod/api-client/types.gen";
+import type { AttendanceReviewFilter } from "./api";
 
 import { excuseDecisionStates, excuseRequestStates } from "../excuses/excuse-status";
 
@@ -14,6 +15,22 @@ export const reviewStatus = {
 
 export function matchesReviewFilter(record: AttendanceReviewRead, filter: string) {
   if (filter === "all") return true;
+  if (filter === "overdue") return !!record.deadline_passed;
+  if (filter === "late_submission") return record.submitted_after_deadline === true;
+  if (filter === "reminder_due") return !!record.reminder_due;
+  if (filter === "escalation_due") return !!record.escalation_due;
   if (filter === "pending" || filter === "unexcused") return record.excuse_state === filter;
   return record.excuse_state === "unresolved" || record.excuse_state === "rejected";
+}
+
+export const deadlineFilters = [
+  "overdue",
+  "late_submission",
+  "reminder_due",
+  "escalation_due",
+] as const;
+export function serverReviewFilter(filter: string): AttendanceReviewFilter {
+  if (filter === "unresolved") return "awaiting_submission";
+  if (deadlineFilters.some((value) => value === filter)) return filter as AttendanceReviewFilter;
+  return "all";
 }

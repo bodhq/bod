@@ -17,12 +17,14 @@ from bod_core.notifications.models import (  # noqa: F401
     Notification,
     NotificationEvent,
     NotificationPreference,
+    PushDelivery,
 )
 from bod_core.operations.models import (  # noqa: F401
     CommandRecord,
     OperationPlan,
     SchoolConfiguration,  # noqa: F401
 )
+from bod_core.people.models import Person  # noqa: F401
 from bod_core.privacy.models import DataPolicy  # noqa: F401
 from bod_core.users.models import User  # noqa
 

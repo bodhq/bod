@@ -1,8 +1,37 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ScheduleBellSchedule } from "../schedule/api";
-import type { TimetablePeriod } from "./TimetableGrid";
+import type { TimetablePeriod } from "./components/TimetableGrid";
 
-import { timeLabel } from "@bod/core";
+import { addDays, timeLabel, today } from "@bod/core";
+
+export const loadingPeriods = Array.from({ length: 8 }, (_, index) => ({
+  id: `pending:${index}`,
+  start: "",
+  end: "",
+  position: index + 1,
+}));
+
+export function scheduleDays(start: string, locale: string, weekend: boolean, regular: boolean) {
+  const full = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
+  const short = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const detail = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "numeric",
+    timeZone: "UTC",
+  });
+  const current = today();
+  return Array.from({ length: weekend ? 7 : 5 }, (_, i) => {
+    const id = addDays(start, i);
+    const date = new Date(`${id}T12:00:00Z`);
+    return {
+      id,
+      label: full.format(date),
+      shortLabel: short.format(date),
+      detail: regular ? undefined : detail.format(date),
+      current: !regular && id === current,
+    };
+  });
+}
 
 // stejny cas predstavuje jednu bunku; skutecna vyuka nesmi zmizet pri chybejicim zvoneni
 export function schedulePeriods(

@@ -5,15 +5,63 @@ description: Společná vizuální pravidla, komponenty a přístupnost rozhran�
 
 # Design system
 
+## Základ nové agendy
+
+| Úloha | Sdílené řešení |
+| --- | --- |
+| Dokument nebo nastavení | `ModuleLayout`, `Section` a `Panel`. Nadpis a související akce patří do `PanelHeader`. |
+| Široký přehled | `ModuleLayout variant="wide"` využije dostupný prostor a respektuje užší zobrazení zvolené v nastavení. |
+| Souvislá pracovní plocha | `ModuleLayout` a `MasterDetail` s `variant="workspace"`, uvnitř `WorkspaceHeader` a `WorkspaceDocument`. Na telefonu přecházej mezi panelem a detailem. |
+| Evidence a rozvrhy | Filtry patří do `PanelToolbar`. Použij `DataTable` nebo pojmenované plátno s vlastním posuvem. |
+| Akce a volby | Akci vyjadřuje vrstvený `Button`. `NavigationButton` otevírá nabídku, `ChoiceGroup` mění hodnotu. Zachovej Plus Jakarta Sans, ikony Lucide a vlastní motiv přihlášení. |
+| Stav dat | `AsyncContent` se skeletonem podle skutečného rozložení. Při obnově ponech data viditelná, při chybě nabídni opakování. |
+
+Používej komponenty z `@bod/core`. Ověř ovládání klávesnicí, viditelný fokus,
+návrat z dialogu, světlý a tmavý motiv, omezený pohyb i zvětšení textu na 200 %.
+Začni na šířce 320 px a zachovej dotykové cíle alespoň 44 px. Na telefonu
+je navigace v zásuvce, na tabletu v pruhu ikon a od 1024 px respektuje
+uloženou volbu uživatele.
+
+### Rychlá navigace
+
+Na počítači zůstává Přehled pod hledáním. Vlastní posuv má až seznam
+modulů. Na nízkém displeji s mnoha moduly může postranní panel vynechat
+nadpisy skupin a zachovat všechny dostupné odkazy i velikost ovládacích prvků.
+
+`Ctrl+K` nebo `Cmd+K` otevře hledání dostupných agend, účtu a akcí aktivní
+stránky. Šipky mění výběr, Enter ho potvrdí a Escape vrátí fokus.
+`NavList` a `ViewSwitcher` v navigaci `ModuleLayout` a odkazy v
+`SubNavigation` se přidávají automaticky. Hledání záznamů zůstává v agendě.
+
+Další akci registruj v komponentě, která zobrazuje její tlačítko.
+Použij stejnou podmínku oprávnění, překlad a obslužnou funkci.
+
+```tsx
+usePageCommands(
+  canWrite ? [{ id: "new-form", title: t("newForm"), run: onCreate }] : undefined,
+);
+```
+
+Pro přechod na stránku použij `href` místo `run`. Odkaz tak zachová
+potvrzení při odchodu s neuloženými změnami. Po opuštění stránky se její
+akce odhlásí. Oprávnění musí dál kontrolovat cílová obrazovka i API.
+
+## Pracovní postupy
+
 Sdílené UI sjednocuje ovládání, nikoli pracovní postup všech agend.
 Hlavní úloha patří přímo na stránku. Zprávy používají konverzace, historii
 zpráv a trvalý editor odpovědi. Hodnocení používá předměty a klasifikační
 knihu; úkoly zadání a odevzdání, formuláře vyplnění otázek a rezervace
 výběr zdroje a termínu. Nepřeváděj tyto postupy na univerzální seznam
 záznamů s řetězcem detailových a editačních dialogů.
-Úkoly a formuláře začínají přehledem přes celou šířku s hledáním, kompaktními
-filtry a běžnými řádky záznamů. Otevření přejde na samostatný detail nebo
-formulář; nevytvářej druhý úzký sidebar a prázdnou kartu „vyberte záznam“.
+Úkoly začínají pracovním přehledem podle skutečného stavu odevzdání žáka,
+u učitele podle přípravy a zveřejnění zadání. Termín nenahrazuje stav práce;
+neodevzdaný úkol po termínu nesmí zmizet z výchozího pohledu. Formuláře
+ukazují náhled skutečných otázek a rozlišují příjemce od autora sběru.
+Příjemce přechází přímo k otázkám; autor odděluje sběr odpovědí, náhled
+a nastavení. Neslibuj počty odpovědí ani stav odevzdání, které API nevrátilo.
+Otevření přejde na samostatný detail nebo formulář; nevytvářej druhý úzký
+sidebar a prázdnou kartu „vyberte záznam“.
 Výběr, filtr a hledání zůstávají v URL, aby se při návratu neztratily.
 `ModuleLayout contentKey` při změně dokumentu vrací obsah nahoru a přesouvá
 do něj fokus. Samotné filtrování klíč obsahu nemění.
@@ -21,6 +69,42 @@ do něj fokus. Samotné filtrování klíč obsahu nemění.
 `CommandForm` sdílí validované odeslání, patičku, stav zápisu, chybu
  a ochranu rozepsaných hodnot. `CommandDialog` je jeho volitelný obal
 pro krátkou vedlejší úlohu, nikoli výchozí podoba hlavní práce.
+
+### Kdy použít stránku, vloženou úpravu nebo dialog
+
+O podobě rozhoduje účel úlohy, ne počet polí nebo místo tlačítka. Stejná
+operace má stejný formulář a postup ze všech vstupních míst; kontext může
+předvyplnit hodnoty, nikoli vytvořit další odlišný editor.
+
+| Podoba | Použití | Příklad |
+| --- | --- | --- |
+| Hlavní plocha | Vytvoření samostatného záznamu, více kroků, delší příprava | Nový tým, kanál, úkol, formulář nebo rozvrh |
+| Úprava na místě | Malá změna již viditelného obsahu | Upravit text zprávy |
+| Kontextový panel | Procházení souvisejících informací bez přerušení hlavní práce | Účastníci, připnuté zprávy, vlákno |
+| Dialog | Krátká vedlejší operace u otevřeného záznamu, která po potvrzení vrátí člověka zpět | Přidat účastníka, sdílet záznam, náhled přílohy |
+| Potvrzovací dialog | Nevratný nebo rizikový zásah s pojmenovaným dopadem | Odstranit zprávu, odebrat účastníka |
+| Nabídka / popover | Výběr akce nebo hodnoty, nikoli samostatný editor | Přidat ke zprávě, další akce zprávy |
+
+Jedno pole samo o sobě není důvodem pro dialog: nový kanál je stále nový
+záznam, zatímco přidání účastníka je změnou vazby existující konverzace.
+Dialog nepoužívej jako náhradu pracovní plochy, průvodce nebo běžného
+procházení obsahu. Nevkládej další detailový či editační dialog do otevřeného
+dialogu; pro související práci ponech jeden srozumitelný kontext.
+`CommandForm` a `CommandDialog` sdílejí validaci, odeslání a ochranu změn.
+Pro mobil se mění rozložení a velikost, nikoli význam nebo kroky operace.
+
+U otázek a formulářových voleb používej `ChoiceGroup showLabel`, pokud už
+zadání není viditelné ve společném nadpisu. Samotný přístupný popisek není
+viditelným zadáním otázky. Navigační volby
+a přepínače pohledu mohou ponechat pouze přístupný popisek.
+`CommandForm recoverable` používej pouze s idempotentním příkazem přes
+`useDomainCommand` a kontrolou relace v adaptéru agendy. Po nejisté odpovědi
+uchová původní callback, zamkne hodnoty a nabídne ověření opakováním stejného
+příkazu se stejným `command_id`. Není to obecné opakování libovolného POST.
+Přechod obrazovky a další vedlejší účinky patří do `onSaved`, nikoli do
+`onSubmit`; chyba po potvrzeném zápisu nesmí vyvolat nový zápis. Zavření
+nejistého výsledku vyžaduje potvrzení a nevydává se za zrušení serverové operace.
+Příkaz bez serverové idempotence potřebuje vlastní ověření stavu a revize.
 `MasterDetail` drží na desktopu výběr vedle obsahu a na úzkém displeji
 zobrazuje jednu část s dostupným návratem. Výšku odvozuje od skutečného
 prostoru shellu a vizuálního viewportu včetně mobilní klávesnice; neodpočítává
@@ -32,21 +116,46 @@ na další řádek, aby nadpis neztratil čitelnost. Pokud na krátkém displeji
 nebo při zvětšení textu nestačí výška pracovního prostoru, stránka umožní
 svislé posouvání celé plochy místo oříznutí editoru a závěrečných akcí.
 
-Datum s časem zadávej přes `DateTimePicker`, který skládá stejný kalendář
-jako ostatní obrazovky a samostatný čas. Hodnoty se interpretují ve školním
-pásmu. Celodenní událost nabízí pouze data; výlučný konec vysvětli u výběru.
-Přílohy používej přes společné `AttachmentButton` a `Attachments` z jádra,
-aby přístup, načítání, formáty a průběh nahrávání měly jednu implementaci.
+Termín zadávej přes `DateTimePicker`. Po výběru dne se ve stejném panelu
+otevře čas ve školním pásmu. Zpět na datum se lze vrátit bez ztráty času.
+U vyplněného termínu lze přejít rovnou na čas. Formulář dostane celý termín
+až po potvrzení. Pro samotný čas použij `TimePicker`. Oba výběry nabízejí
+minuty po pěti a přímé zadání přesné minuty. Celodenní událost používá
+pouze `DatePicker`. Výlučný konec vysvětli u výběru.
+V detailu zobrazuj soubory přes `RecordAttachments` přímo u obsahu, ke kterému
+patří. V dlouhých seznamech používej `AttachmentButton`. Při výběru souborů
+použij `AttachmentPicker`, u vlastního editoru zpráv `AttachmentQueue`.
+Název, typ a velikost doplňuje v detailu datum připojení. Textové výtahy
+a zkrácený obsah vždy označ. PDF zobrazuj lokálně až po otevření náhledu.
+Nestahuj soukromé soubory do služeb třetích stran.
+
 Učitelská klasifikační kniha podporuje přímý zápis v buňce: žák, výuka a datum
 vycházejí z kontextu tabulky. Běžné přidání nesmí vyžadovat samostatnou stránku.
 Datové sloupce nejsou identitou společné práce; takovou vazbu musí dodat API.
 Při zápisu se kontext nemění a chyba zachová rozepsanou hodnotu.
+Při propojení úkolu a hodnocení rozlišuj aktuální odevzdání a neměnný
+pokus. Výběr pokusu ukazuje jeho vlastní text, datum, verzi zadání a přílohy;
+aktuální zpětná vazba se nesmí vydávat za zpětnou vazbu ke staršímu pokusu.
+Vazba známky je samostatná operace, která nic nezveřejňuje. Odpojení má
+povinný důvod a zachovává koncept. Zveřejněná známka odpojení nenabízí.
+Při úpravě vazby zamkni výběr pokusu, aby se neztratil rozpracovaný příkaz.
+
 Hodnocení rodiny vždy patří konkrétnímu dítěti. Výběr dítěte má přednost před
 filtrem předmětu a data; známky sourozenců neslučuj do stejné karty předmětu.
 Každý výsledek zobraz jednou s datem a zpětnou vazbou. Detail obsahuje žáka,
 výuku, hodnocené období a stav jako pojmenované textové hodnoty.
 `CommandForm submitTone` předává sémantický tón společným `FormActions`;
 potvrzení stažení hodnocení používá destruktivní tón a konkrétní sloveso.
+`Dialog contentKey` označuje změnu kroku nebo otevřeného dokumentu uvnitř
+stejného dialogu. Při změně vrátí obsah nahoru a přesune fokus na nadpis;
+běžné načítání ani úprava pole klíč nemění.
+`DetailList layout="columns"` zobrazuje kompaktní popsané hodnoty vedle sebe,
+s popiskem nad hodnotou; na úzké ploše je skládá pod sebe. Použij jej pro
+krátké údaje řádku, například IP a poslední aktivitu relace, bez vnořené karty.
+`ResourceManager detailContent` doplňuje do společného detailu obsah vlastníka
+agendy. Zachovává standardní shrnutí, akce a editor; nevytvářej druhý obecný
+detail jen kvůli doménové kontrole. Doplňkový obsah uvnitř dialogu nepřebaluj
+do další karty.
 Podrobnosti záznamu skládej z `DetailList` a `DetailSection`; stav, termín,
 verze a počet jsou pojmenované textové hodnoty. Delší zadání, řešení, komentáře
 a popisy používají `TextContent`, který zachovává odstavce a zalamuje dlouhé
@@ -66,10 +175,10 @@ záznamu, jedno zavření a návrat fokusu na ovladač, který detail otevřel.
 Popisky a popisy voleb se zalamují také u dlouhých slov; ovládací prvek se
 smí zúžit v rámci dostupného sloupce. `NavigationButton` zachovává minimální
 dotykovou plochu i ve variantě `default`, bez ohledu na hustotu navigace.
-V historii zpráv lze použít `AttachmentButton iconOnly` s popisem zdrojové
-zprávy; kompaktní ovladač zachovává stejný dialog, oprávnění a ochranu při
-nahrávání jako textová varianta. Přílohy nerozbaluj do posuvné historie tak,
-aby při práci se souborem měnily polohu čtených zpráv.
+V historii zpráv používej `RecordAttachments embedded`. Detail otevírej ve
+společném prohlížeči a zachovej polohu čtené zprávy při načtení obrázků.
+Ve výsledcích vyhledávání dej do náhledu akci pro návrat ke zdroji.
+U vlastních zpráv patří úpravy příloh do nabídky zprávy přes `AttachmentDialog`.
 
 Tento dokument je normativní příručka pro uživatelské rozhraní bod. Určuje
 vizuální jazyk, skladbu obrazovek a chování společných komponent. Platí pro
@@ -144,6 +253,31 @@ Adresy ikon obsahují hash SVG, aby změna zdroje obnovila cache prohlížeče;
 při změně SVG obnov i rastrové exporty. Dokumentace sdílí veřejné soubory aplikace,
 web je přebírá přes `brand:sync`.
 
+### Checkbox
+
+`Checkbox` zachovává nativní vstup, asociaci popisku, formulářové chování,
+ref a ovládání mezerníkem. Vzhled čtverečku, značky a mezistavu je společný
+v jádře; nespoléhej na kresbu konkrétního prohlížeče. Výběr používá hlavní
+barvu a její kontrastní popředí, prázdný stav stejný povrch a hranici jako
+ostatní pole. Zaoblení se odvozuje od nastavení, ale čtvereček se nemění
+na rádio. Popisek je součástí klikací plochy nejméně 44 px a zalamuje dlouhá
+slova. Samostatný vstup musí mít přístupný název a dostatečný cíl v obalu.
+Fokus, zakázaný stav, neplatná hodnota, částečný výběr, omezený pohyb
+a systémový kontrast mají sdílené styly. Ve formuláři nepřepisuj jejich
+barvy ani nevytvářej druhou implementaci.
+
+### Přihlášení a obnova přístupu
+
+Jazyk a motiv tvoří kompaktní společnou řadu nad kartou přihlášení i obnovy
+přístupu. Karta obsahuje nadpis, formulář a související navigaci. Přihlášení
+má jednu hlavní 3D akci; druhý faktor se nabídne automaticky až po serverovém ověření hesla,
+obnova hesla je textová navigace přes celou šířku formuláře s dotykovou plochou nejméně 44 px.
+Výzva ke kódu není chybou hesla. Fokus přejde do pole kódu; návrat
+k přihlašovacím údajům vymaže heslo a vrátí fokus na účet.
+Pod kartou zůstává podpis s logem zarovnaným na účaří. Na krátké obrazovce
+se posouvá celá stránka; formulář ani jazykové ovládání se neořezávají.
+Pozadí, paleta a vzhled ovládacích prvků vycházejí ze společných zdrojů.
+
 ### Společná identita webu, dokumentace a aplikace
 
 Všechny tři povrchy používají stejné logo, písmo a značkové tokeny. Dokumentace
@@ -151,15 +285,19 @@ importuje tokeny přímo; veřejný web přebírá jejich kopii a společné sty
 příkazem `npm run brand:sync -- ../bod` ze svého repozitáře. Generované kopie
 neupravuj ručně.
 
-Nadpis stránky používá roli `--bod-type-page`, nadpis sekce
-`--bod-type-section` a záporný proklad `--bod-tracking-heading`. Velké nadpisy
+Samostatný titul přihlášení a obnovy účtu používá `--bod-type-page`.
+V aplikaci má každá hlavička panelu velikost `--bod-type-section` a proklad
+`--bod-tracking-heading`. Zvýrazněné údaje ve vizualizaci, například zkratky
+předmětů v rozvrhu, používají `--bod-type-emphasis`. Změna velikosti nadpisu
+tak neovlivní rozměry mřížky. Pro podpis v textu použij `<Logo inline />`.
+Velké nadpisy
 veřejného webu a úvodní stránky dokumentace používají
 `--bod-tracking-display`. Marketingový nadpis může být výraznější; pracovní
 obrazovka zachovává kompaktní a čitelnou hierarchii.
 
-Pracovní podklady, text a rámečky používají achromatické neutrály. Lime označuje
-hlavní akci, výběr a fokus; stavové barvy označují skutečný stav. Barva značky
-je přesně `#B9FF08`, nikoli přibližný převod do jiného barevného prostoru.
+Pracovní podklady, text a rámečky používají achromatické neutrály. Tabulka
+ukazuje výchozí akcent lime v přesné barvě značky `#B9FF08`. Uživatel může
+akcent aplikace změnit v nastavení vzhledu.
 
 | Role | Světlý motiv | Tmavý motiv |
 | --- | --- | --- |
@@ -179,9 +317,21 @@ je přesně `#B9FF08`, nikoli přibližný převod do jiného barevného prostor
 
 Panely odděluje povrch a jemný úplný obrys, bez dekorativního stínu. Dialog navíc
 ztlumí okolí; pouze ve světlém motivu používá `--shadow-overlay`. Pole mají
-kontrastnější obrys než obsahové plochy. Aktivní navigace, seznam voleb a
-vybraná položka dropdownu sdílejí `--selection-background`, `--selection-text`
-a `--selection-border`. Barvy se neodvozují znovu v každé komponentě.
+kontrastnější obrys než obsahové plochy.
+
+### Kdy použít akcent
+
+| Účel | Vzhled a komponenta |
+| --- | --- |
+| Přejít jinam, změnit pohled, otevřít detail nebo filtrovat | Neutrální plocha, text a obrys. Použij `NavList`, `NavigationButton`, `ViewSwitcher`, `ChoiceGroup variant="filter"` nebo `SelectionButton variant="quiet"`. Platí i pro aktivní konverzaci a otevřenou nabídku. |
+| Zadat hodnotu, vybrat objekt k úpravě nebo potvrdit volbu v poli | Jemné tónování `--selection-background`, `--selection-text` a `--selection-border`. Použij výchozí `ChoiceGroup`, `SelectionButton` nebo `Select`. V rozvrhu sem patří vybraná hodina při přesunu. |
+| Provést hlavní akci nebo zapnout přepínač | Plný akcent `--color-primary` s popředím `--color-primary-foreground`. Vedlejší akce jsou neutrální. |
+| Zvýraznit odkaz v textu, aktuální krok, probíhající hodinu nebo průběh operace | Použij `ui-link` s podtržením, `StepProgress` nebo příslušnou vizualizaci. Pro text a tenké ukazatele použij `--color-primary-accessible`. |
+| Ukázat najetí nebo fokus | Najetí používá neutrální `--theme-surface-hover`. Klávesnicový fokus používá `--color-ring` i v neutrální navigaci. |
+| Sdělit stav | Význam určuje stavová barva. Například nepřečtené zprávy používají `--status-info`, úspěch `--status-success`. |
+
+Barvu výběru určuje sdílená komponenta. Ikona přebírá barvu popisku.
+V agendách zachovej stejné role i po změně rozložení pro malý displej.
 
 Stavová červená, zelená, jantarová a modrá mají samostatné čitelné textové
 hodnoty pro oba motivy. Úspěch nepoužívá podpisovou lime. Typy metadat mohou
@@ -220,10 +370,41 @@ pohyb. Komponenty používají sémantické aliasy jako `--theme-surface-100`,
 | --- | --- | --- |
 | Mezery | 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 px | Vol token; vytvářej pravidelný rytmus |
 | Hustota | kompaktní 40 px, standardní 44 px, prostorná 48 px | Hustota mění výšku běžného ovládání a rozestupy společně |
-| Rozvržení | sidebar 232 px, sbalený 76 px, obsah 1440/1120 px | Používej aliasy a breakpointy, ne kopie šířek v modulech |
+| Rozvržení | sidebar od 232 px podle velikosti textu, sbalený 76 px, obsah 1440/1120 px | Používej aliasy a breakpointy, ne kopie šířek v modulech |
 | Tvar | bez zaoblení, výrazné (výchozí), plné | Pole, tlačítka, panely a overlay odvozují poloměr od uživatelské volby |
 | Typografie | stránka, sekce, tělo, ovládání, drobný text | Používej role a `rem`; respektuj zvětšení textu |
-| Pohyb | rychlý 140 ms, plocha 220 ms | Preferuj přechody stavů; respektuj omezení pohybu |
+| Pohyb | `--bod-motion-*` a `--bod-easing-*` | Pohyb navazuje na změnu stavu a respektuje omezení animací |
+
+Pozadí používá `--theme-surface-0`, panel `--theme-surface-100`, druhá úroveň
+`--theme-surface-200` a překryv `--surface-elevated`. Pro najetí použij
+`--theme-surface-hover`, pro výběr `--selection-*`, pro fokus `--color-ring`
+a pro nedostupný povrch `--surface-disabled`. Stavové barvy
+`--status-success`, `--status-warning`, `--status-destructive` a `--status-info`
+vždy doplň významem v textu. Text a rozestupy se řídí rolemi `--bod-type-*`
+a škálou `--bod-space-*`. Vrstva překryvu se volí podle `--layer-*`.
+
+### Časování a přechody
+
+| Token za předponou `--bod-motion-` | Čas | Použití |
+| --- | --- | --- |
+| `instant` | 85 ms | najetí na ovladač a odeznění předchozího výběru |
+| `fast` | 140 ms | zvýraznění nové volby, barva a krytí |
+| `control` | 180 ms | nabídka a přepínač |
+| `surface` | 220 ms | dialog, rozbalení sekce, přechod na detail |
+| `sidebar` | 260 ms | společná změna šířky navigace a obsahu |
+| `spatial` | 320 ms | příjezd zásuvky od okraje |
+
+U záložek, voleb i řádků seznamu nech zvýraznění prolnout přímo na původním
+a novém prvku. Pozadí při přepnutí zůstává uvnitř obou prvků. Ikona modulu
+mění barvu současně se svým podkladem kvůli kontrastu. Společné časování
+určuje `motion.css`. `useActiveNavigation` posouvá řadu jen o vzdálenost
+potřebnou k odkrytí vybrané položky. Viditelná položka zůstává pod kurzorem.
+
+Pro jednorázový pohyb použij `playMotion`.
+Při prvním zobrazení nespouštěj přechod stránky. Vstup a výstup používají
+křivky `enter` a `exit`. Pružina tlačítek v `button-interactions.ts` pohybuje
+čelní vrstvou i obsahem nad pevnou hranou. Zachovej zdvih a hloubku v `em`.
+Pohyb nesmí zdržovat navigaci ani podmiňovat dostupnost akce.
 
 Nepřidávej stejnou hodnotu pod druhým názvem. Nový token potřebuje opakované,
 pojmenovatelné použití nebo sémantickou roli. Nevkládej náhodné hex/OKLCH barvy,
@@ -239,7 +420,7 @@ zůstává stejné:
 Aplikace
 ├── postranní navigace: globální agendy a účet
 └── pracovní plocha
-    ├── horní lišta: podstránky aktuální agendy a globální akce aplikace
+    ├── volitelná horní lišta s podstránkami aktuální agendy
     └── obsah stránky
         ├── jeden hlavní nadpis h1 (v kartě nebo přístupný název)
         └── obsahové karty
@@ -256,7 +437,7 @@ viditelné nadpisy patří přímo k obsahovým sekcím. Samostatnou kartu nevyt
 jen kvůli nadpisu. `ModuleLayout showTitle` používej pro samostatnou úvodní
 hlavičku pouze tehdy, když přináší potřebný kontext.
 Text, popisy a filtry stránky nikdy neleží volně mimo obsahové karty.
-Horní lišta obsahuje navigační záložky a případné globální akce shellu.
+Horní lišta agendy obsahuje pouze navigační záložky. Prázdná lišta se skryje.
 Datum, časový rozsah, výběr skupiny, přepínač den/týden a akce agendy patří
 přímo do karty, kterou ovlivňují. `PanelToolbar` zůstává v místě použití;
 nepřesouvá obsah portálem do horní lišty.
@@ -287,8 +468,10 @@ tabulky, vzájemně porovnávané volby a doménová plátna zachovávají smysl
 
 `Panel` je obecný povrch bez předurčené dvousloupcové hlavičky. Použij jej pro
 pracovní plochu, vizualizaci, seznam, záznam, skupinu voleb nebo vnořený obsah.
-`PanelHeader` patří dovnitř panelu. Pro vnořený řádek v kartě nepoužívej další
-plný panel bez důvodu: hierarchie povrchů musí zůstat čitelná.
+`PanelHeader` patří přímo do panelu. Panel s vnitřním odsazením a hlavičkou
+automaticky skládá obsah pod sebe s mezerou `--section-gap`. Vlastní rozložení
+panelu má přednost. Pro vnořený řádek v kartě nepoužívej další plný panel bez
+důvodu, aby hierarchie povrchů zůstala čitelná.
 
 Filtry, související seznam a jeho akce tvoří jeden obsahový celek uvnitř
 společného panelu. Načítání, prázdný výběr a chyba zůstávají ve stejném panelu;
@@ -298,6 +481,12 @@ ne do oddělené plovoucí karty.
 
 Seznamy běžných záznamů používají `RecordRow` a `ui-plain-list`: nadpis,
 skupina metadat a související akce mají společnou typografii a odsazení.
+Pokud celý řádek otevírá jediné místo, předej `open={{ href, label }}`
+pro odkaz nebo `open={{ onClick, label }}` pro místní detail. Přístupný
+název spojuje lokalizovanou akci s názvem záznamu. Do takového řádku
+vkládej jen čtecí obsah. Řádek s dalšími ovladači používá `actions`.
+Pro těsně související obsah v přehledu má `ui-stack` volbu `data-compact`,
+která zkrátí mezery na polovinu a ponechá vnější odsazení panelu.
 Doménový řádek s výběrem může mít vlastní rozložení, ale jeho skeleton musí
 sdílet stejný rám řádku a zůstat v kartě, která bude obsahovat načtená data.
 
@@ -345,6 +534,22 @@ ne lokální fonty a mezery.
 a prázdný stav proto nevytvářejí další kartu uvnitř overlay. Výslovný `Panel`
 použij pouze pro samostatnou související úlohu, ne jako obal stavu načítání.
 
+### Šířka pracovní plochy a pořadí podkategorií
+
+Šířku, okraje a odsazení určuje `ModuleLayout`. Běžné stránky a nastavení
+používají výchozí režim. Široké přehledy, tvorba rozvrhu a suplování používají
+`wide` a respektují uživatelovu volbu šířky. Souvislé pracovní plochy zpráv
+a prohlížení rozvrhu používají `workspace`. Stejný režim zachovej při načítání.
+V agendě nepřepisuj šířku stránky, její odsazení ani rámeček panelů.
+
+V horní liště jsou hlavní záložky agendy. Pod nimi dodržuj pořadí
+**nadpis sekce, podkategorie, filtry, obsah**. Nadpis pojmenovává společnou
+sekci, například Třídy a žáci. Název konkrétního seznamu patří k jeho řádkům.
+Samostatná `SubNavigation` vykreslí nadpis z `label` a odkazy v jednom
+panelu. V existujícím panelu ji vlož přímo pod `PanelHeader` nebo
+`StepProgress`. Při jediném dostupném cíli se podkategorie skryjí.
+Stejné pořadí platí pro místní přepínač pohledů v detailu záznamu.
+
 ### Stabilita rozložení při přepínání
 
 `ResourceWorkspace` vykresluje podkategorie před `beforeResource` a vlastním
@@ -362,9 +567,13 @@ nebo odhadované výšky filtrů, které na konkrétní obrazovku nepatří.
 
 ### Správa přístupů
 
-Účty, role a záznamy změn používají jednu navigaci. Osobní nastavení je
-samostatný návrat, nikoli další vnořená sada záložek. Každý seznam sdružuje
+Správa přístupů zůstává v horní navigaci nastavení. Účty, role a záznamy
+změn jsou podkategorie správy přístupů podle oprávnění. Každý seznam sdružuje
 nadpis, hledání, filtry, řádky a stránkování v jednom `Panel`.
+
+V historii pojmenuj akci tak, aby jí uživatel rozuměl i bez technických údajů.
+Modul může přes `access.audit-titles` přiřadit kódům událostí překlady
+typu `MessageReference`. U ostatních událostí se použije název evidence a operace.
 
 Účet a role používají `RecordRow` a `RowActions`. Úprava profilu je oddělená
 od přiřazení rolí, resetu hesla a deaktivace. Výběr rolí je místní návrh
@@ -412,6 +621,8 @@ nový vzhled tlačítka, pole, výběru, karty, fokusu nebo validace.
 | --- | --- | --- |
 | Provedení úkolu: vytvořit, uložit, odeslat, odstranit, obnovit výchozí nastavení | `Button` | 3D stisk; hlavní krok `primary`, ostatní `secondary` |
 | Vstup do úkolu z přehledu nebo prázdného stavu | `ButtonLink` | 3D CTA; zachovává sémantiku odkazu |
+| Přechod z hlavičky přehledu do celé agendy | `SectionLink` | Textový odkaz se šipkou vpravo |
+| Otevření konkrétního záznamu | `RecordRow open` | Jeden cíl přes celý řádek, šipka a viditelný fokus |
 | Výběr jedné hodnoty nebo záznamu | `ChoiceGroup`, pro dlouhý seznam `Select` | Plochá volba s trvalým označením; nativní rádio a ovládání šipkami |
 | Výběr manipulovatelného prvku plátna | `SelectionButton` | Plochý stisknutý stav; zachovává přetahování a klávesnicový fokus, sdílí vzhled s `ChoiceGroup` |
 | Nezávislý filtr nebo výběr více položek | `Checkbox` | Zaškrtnutý stav, například víkend nebo jen vybraní žáci |
@@ -419,20 +630,28 @@ nový vzhled tlačítka, pole, výběru, karty, fokusu nebo validace.
 | Přechod mezi sekcemi | `NavLink`, `ViewSwitcher`, textový odkaz | Plochá navigace, aktivní položka zachovává rozměry |
 | Stránkování, posun dne, zoom plátna, úchyty, zavření oznámení a ovládání shellu | `NavigationButton` | Plochý ovladač; `icon` pro samotnou ikonu, `default` pro text |
 
-Nastavení vzhledu používá ploché volby pro motiv, barvu, hustotu, šířku,
-písmo a rohy; přepínače pro samostatné preference. Obnovení výchozího nastavení
-je příkaz, proto má vedlejší 3D tlačítko s varovným tónem. Aktivní role, hodina
-v deníku a úvazek v zásobníku jsou výběr kontextu, proto používají `ChoiceGroup`.
+Pro motiv, barvu, hustotu, šířku, písmo a rohy používej ploché volby.
+Samostatné preference ovládají přepínače. Obnovení všech voleb vzhledu
+a přístupnosti patří do poslední sekce stránky. Použij vedlejší 3D tlačítko
+s varovným tónem. Ve výchozím stavu ho deaktivuj. Před obnovením vysvětli
+rozsah změny v potvrzovacím dialogu.
+
+Pro výběr aktivní role, hodiny v deníku a úvazku v zásobníku použij `ChoiceGroup`.
 Ikona a krátký popisek tvoří společně vycentrovanou skupinu se stálou mezerou;
 text se neroztahuje mezi ikonu a okraj. Plnou šířku využívá pouze bohatý obsah
 předaný přes `content`; svislý seznam používá `layout="list"`.
 Výběr akcentové barvy používá `layout="grid"`: nejvýše čtyři stejně široké
 sloupce, které se podle dostupného místa a velikosti textu zredukují.
 Poslední položka zachovává šířku buňky a neroztahuje se přes zbylý řádek.
-`SelectionButton` patří pouze jednotlivým manipulovatelným prvkům plátna,
-například přetahované učebně. Pro běžnou množinu hodnot použij rádio nebo
-checkbox. Plátno si může kreslit doménovou vizualizaci, ale nesmí přebarvovat
-společný vybraný stav ani přidávat vlastní 3D konstrukci.
+Výchozí `SelectionButton` patří jednotlivým manipulovatelným prvkům plátna,
+například přetahované učebně. Pro řádek seznamu, který vybírá otevřený detail,
+použij `SelectionButton variant="quiet"`. V klidu je průhledný, při výběru má
+neutrální obrys a `aria-pressed`. Položce představující hodnotu v nabídce
+patří `variant="row"` s akcentem na vybrané hodnotě. Mezi řádky použij
+`ui-selection-list`.
+Pro běžnou množinu hodnot použij rádio nebo checkbox. Plátno si může kreslit
+doménovou vizualizaci, ale nesmí přebarvovat společný vybraný stav ani přidávat
+vlastní 3D konstrukci.
 
 V jedné současně dostupné skupině akcí je nejvýše jeden `primary`. V seznamu
 záznamů mají detail, úprava a odstranění prioritu `secondary`; vytvoření patří
@@ -561,6 +780,14 @@ hlavní barvu textu; akcent vyjadřuje číslo, podklad a obrys kroku.
 
 ## Formuláře a validace
 
+Rám dialogu se neposouvá; používá `overflow: clip`. Posuvný obsah vlastní
+`.dialog-content` a případná dlouhá patička vlastní samostatné posouvání.
+Fokus ani přechod ke kroku nesmí odsunout hlavičku a závěrečné akce mimo rám.
+Průvodce předává změnu kroku přes `Dialog.contentKey`, který obnoví fokus
+a začátek vnitřního obsahu. `overflow: hidden` by umožnilo i programatické
+posunutí rámu, například při zaměření prvku; rozdíl popisuje
+[CSS overflow](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overflow).
+
 1. Každé pole má viditelný popisek. Placeholder popisek nenahrazuje.
 2. Nápověda a chyba jsou propojené s polem přes `aria-describedby`.
 3. Chybný stav používá společnou třídu/styl, text s opravou a sémantický atribut
@@ -609,6 +836,12 @@ a chyba používají stejný `Field` jako ostatní vstupy.
 
 Nabídka sdílí povrch `Panel`, typografii a stavy navigace s nabídkou účtu.
 Aktuální hodnota má také značku výběru, nedostupná možnost není volitelná.
+Mezi sousedními položkami s vlastním zvýrazněním ponech alespoň
+`--bod-space-1` (4 px). Pro seznam voleb použij `ui-selection-list`, pro akce
+`ActionMenu`. V ohraničené nabídce nebo liště dodrž stejný odstup i od okraje.
+V pevných mřížkách kalendáře a emoji odsaď jen pozadí zvýraznění, aby zůstala
+zachovaná dotyková plocha 44 × 44 px a souvislý výběr období.
+
 Klávesnice podporuje šipky, psaní pro nalezení položky, Enter a Escape.
 Dlouhé názvy se v nabídce zalomí; na zavřeném ovládání se zkrátí. Nabídka
 zůstává v mezích viewportu a posouvá vlastní seznam. Uvnitř nativního dialogu
@@ -671,16 +904,25 @@ Počáteční HTML obsahuje sidebar a mobilní hlavičku se stejnými třídami 
 jako aplikace; nevkládá údaje účtu ani odhadované agendy. CSS se načítá přímo
 z HTML a uložený motiv se použije před prvním vykreslením. Nejde o serverové
 vykreslování osobních dat. Po spuštění Reactu zůstává jedna instance shellu
-přes ověřování relace i načítání katalogu. Preference šířky sidebaru jsou
-připravené před prvním renderem. Katalog a relace se načítají souběžně, stejně
+přes ověřování relace i načítání katalogu. Funkce `applyAppearance` nastaví
+před prvním vykreslením i při změnách v účtu stejné atributy vzhledu,
+včetně šířky navigace, hustoty a velikosti textu. Katalog a relace se načítají souběžně, stejně
 jako samostatné frontendové vstupy modulů.
 
 `Skeleton` je adaptér nad [react-loading-skeleton](https://github.com/dvtng/react-loading-skeleton).
 Přebírá typografii svého okolí; varianty `text`, `title`, `badge`, `control`
-a `block` používají společné tokeny. Komponenta vlastní načítací i hotovou
+a `block` používají společné tokeny. Varianta `avatar` má stejné kruhové
+rozměry jako `Avatar`. Komponenta vlastní načítací i hotovou
 podobu, takže změna jejího rozložení platí pro oba stavy. Skeleton se zobrazí
 hned, bez další fáze s prázdným obsahem. Pohyb respektuje systémové i účtové
-omezení animací.
+omezení animací. U husté mřížky nastav na načítanou oblast
+`data-skeleton-group={pending || undefined}`. Celá oblast se objeví jedním
+přechodem a každá buňka si zachová své rozměry.
+
+Při obnově ponech dostupná data viditelná. Pro krátký návrat ke stejnému
+seznamu lze použít `recentListOptions`, pokud klíč dotazu zahrnuje celý
+rozsah dat i filtry a změny záznamů seznam zneplatní. U živých výsledků
+a citlivých detailů urči čerstvost podle dané agendy.
 
 `queryContent` převádí výsledek TanStack Query na `ContentState`: první
 načítání, chybu nebo dostupná data s příznakem obnovování. `AsyncContent`
@@ -718,6 +960,21 @@ vedle zachovaného obsahu. Stránkování zachovává předchozí stránku pouze
 rozsahu dotazu; změna účtu, evidence nebo filtru nesmí ukázat cizí výsledek.
 Samotné `isFetching` není důvod k nahrazení obsahu skeletonem.
 
+### Když se obsah nenačte
+
+Chybu jedné části zobraz přes `ErrorState` přímo u dotčených dat. Ponech
+ostatní části stránky i rozepsané hodnoty dostupné. K vysvětlení přidej
+`onRetry`, pokud lze operaci bezpečně zopakovat. Zobraz jen přeloženou
+příčinu. Technický výpis z načítání modulu do rozhraní nepatří.
+
+Pokud chybí celá stránka, použij `RecoveryPage` přímo v hlavní ploše.
+Stavy `load` a `render` nabízejí opakování. Pro neznámou adresu použij
+`not-found`, pro chybějící oprávnění `forbidden`. Oba nabídnou přehled
+a dostupnou rychlou navigaci. Ověření účtu před vstupem do aplikace
+patří do `AuthFrame`.
+
+### Načítání agend
+
 Každá agenda dodává `ModuleDefinition.loading`, dostupný z lehkého exportu
 `./definition` před inicializací jejího vstupu. Používá stejné složení pracovní
 plochy a respektuje URL i oprávnění. Před stažením definice host vykreslí pouze
@@ -734,6 +991,24 @@ Samostatné použití `Skeleton` potřebuje stav na úrovni své obsahové oblas
 neoznamuj každou buňku zvlášť. Potvrzení uložení a stav probíhající akce nejsou
 skeletony.
 
+## Kontextové nabídky
+
+Pravé tlačítko a klávesy Shift+F10 nebo Menu zpřístupní akce konkrétního
+záznamu. `RowActions` u řádků a záhlaví používá stejné akce jako viditelná
+tlačítka. Vlastní povrch označ pomocí `{...contextSurface}` a jeho nabídku
+pomocí `<ActionDropdown contextual lazy>`. Na jeden povrch patří jediná
+takto označená nabídka. Vnořený záznam obsluhuje vlastní akce.
+
+Zachovej viditelnou cestu pro dotyk a stejné kontroly oprávnění. Nabídka
+se otevře u kurzoru nebo u prvku s fokusem. Escape vrátí fokus a posun
+okolní stránky nabídku zavře.
+
+Kliknutí uvnitř označeného textu přidá do nabídky akcí kopírování výběru.
+Výběr v jiném záznamu nabídku neovlivní. U webových odkazů nabídni
+kopírování adresy a otevření v nové kartě. Mimo záznamy použij nabídku
+stránky s rychlou navigací. Vstupní pole, média a stahování ponech
+prohlížeči. Shift s pravým tlačítkem zachová nabídku prohlížeče.
+
 ## Navigace a pohyb
 
 Globální navigace žije v postranním panelu. Horní lišta pracovního modulu nabízí
@@ -743,17 +1018,25 @@ do menu a účtu. Záložky na telefonu a tabletu tvoří jeden posuvný řádek
 aktivní záložka se odhalí při změně sekce i šířky. Rozsáhlá agenda člení evidence do pojmenovaných kategorií přes
 `ResourceWorkspace navigationGroups`. Kategorie zůstávají v horní navigaci;
 jejich konkrétní podstránky používají společnou `SubNavigation` na začátku
-obsahu. Stejnou druhou úroveň používá správa přístupů pro účty, role a audit.
-Třídnice používá pro hlavní podstránky stejný `NavList`; podkategorie její
-správy poskytuje `ResourceWorkspace navigationPlacement="content"` přes
-`SubNavigation`. Pokud hlavní navigaci dodává rodičovská obrazovka, evidence
+obsahu. Nastavení i Třídnice používají pro hlavní podstránky `NavList`.
+Správa přístupů a správa třídnice používají pod nadpisem sekce `SubNavigation`.
+Pokud hlavní navigaci dodává rodičovská obrazovka, evidence
 nesmí registrovat další řadu do horní lišty. Navigace mezi URL jsou odkazy;
 `ViewSwitcher` je určený místnímu přepnutí zobrazení, ne náhradě odkazové
 navigace. Výběr stavu omluvenky je filtr a zůstává `ChoiceGroup`, nevytváří
 další úroveň navigace.
 
-Obě úrovně zachovávají význam na desktopu i telefonu a na úzké ploše se
-posouvají pouze uvnitř vlastní řady. Druhá úroveň se nevkládá do hlavní horní
+Postranní navigace v obou šířkách, horní záložky, podkategorie i místní
+přepínače pohledů sdílejí neutrální podklad a jemný obrys celé aktivní položky.
+Ikona přebírá barvu textu a při výběru zachovává tloušťku tahu. Stejný vzhled
+mají filtry a volby rozsahu zobrazení přes `ChoiceGroup variant="filter"`.
+Při nedostatku místa se posouvají v jednom řádku a vybraná volba zůstává vidět.
+Volby měnící ukládané údaje zachovávají výchozí akcent nebo stavovou barvu.
+`SubNavigation` využije stávající panel nebo vytvoří jeden panel s nadpisem sekce.
+`ViewSwitcher` v detailu záznamu patří do panelu se záhlavím záznamu.
+Všechny tři úrovně zachovávají nastavení uživatele.
+Při šířce navigace pod 49 rem se záložky posouvají uvnitř vlastní řady.
+Rozhoduje prostor pro záložky i při zvětšení písma. Druhá úroveň se nevkládá do hlavní horní
 lišty ani se na mobilu neslučuje do seznamu všech evidencí. Seskupení definuje agenda. Každá kategorie deklaruje vlastní stálou ikonu;
 nepřebírá ikonu právě vybrané podkategorie. Ikona pojmenovává význam, nikoli
 aktuální výběr. V jedné navigační řadě mají odlišné cíle rozlišitelné symboly.
@@ -761,8 +1044,11 @@ Stejný cíl zachovává stejnou ikonu v horní navigaci i v nabídce účtu;
 metadata účtu poskytuje společný `useAccountNavigation`. Globální a
 lokální navigace zůstávají vizuálně odlišné. Záložky zachovávají stejnou tloušťku
 písma před výběrem i po něm.
-Aktivní položka nemění rozměr tak, aby sousední obsah poskočil. Sidebar nabízí
-vedle loga rychlé sbalení do pruhu ikon; stejné nastavení je dostupné také ve
+Aktivní položka nemění rozměr tak, aby sousední obsah poskočil. V hlavičce
+sidebaru je ovladač sbalení vlevo a logo vpravo. Při sbalení se logo skryje.
+V širokém sidebaru sdílí účet a zvonek jeden spodní řádek. Ve sbaleném pruhu
+je zvonek těsně nad účtem. V obou případech přímo otevře náhled oznámení.
+Telefon má stejný náhled v globální hlavičce. Sbalení lze nastavit také ve
 vzhledu účtu. Volba se ukládá společně s ostatními preferencemi. Ikony při
 přechodu zachovávají vodorovnou pozici a popisky mizí bez zalamování. Profilový
 ovladač ve spodní části otevírá nabídku účtu, nastavení motivu a odhlášení.
@@ -770,8 +1056,8 @@ Používá vzhled navigace bez pružinového stisku. Tablet automaticky využív
 ikon bez přepsání desktopové preference. Telefon má menu přes celou šířku,
 s úplnými popisky a přímým vstupem do účtu bez vnořené nabídky. Menu má jednu
 posuvnou oblast; zavření zůstává dosažitelné i na krátkém displeji. Všechny
-režimy respektují bezpečné okraje displeje. Menu přijíždí zleva, při zavírání
-ponechá obsah i modalitu až do dokončení animace a pak vrátí fokus spouštěči.
+režimy respektují bezpečné okraje displeje. Menu přijíždí zleva. Zavření ihned uvolní
+modalitu a vrátí fokus. Během výstupního přechodu je obsah neaktivní.
 Pohyb respektuje systémové i uživatelské omezení animací. Časy načtené z CSS
 tokenů se interpretují včetně jednotky, protože sestavení může zaměnit `ms` za `s`.
 
@@ -809,8 +1095,16 @@ popisky uvnitř nabídky čitelné.
 
 `StepProgress` patří konečnému postupu s navazujícími kroky: nastavení přesunů,
 vytvoření skupiny, příprava zvonění, import žáků nebo první nastavení výuky.
-Běžný formulář nerozděluj jen kvůli zobrazení kroků. Podkategorie uvnitř
+Používej ho také pro přípravu zadání, aktivit a školních formulářů:
+obsah, podmínky doručení a závěrečná kontrola jsou samostatné úlohy.
+Krátké úpravy jednoho údaje nepotřebují průvodce. Podkategorie uvnitř
 kroku používají `SubNavigation`. `ViewSwitcher` zůstává pro alternativní pohledy.
+
+Zapnutí dvoufázového ověření vede od hesla přes propojení aplikace k uložení
+záložních kódů. QR kód vykresli v prohlížeči. Ruční zadání klíče nabídni jako
+alternativu ve stejném kroku. Po aktivaci se zobrazí záložní kódy v `AuthFrame`,
+protože server ukončí přihlášení na všech zařízeních.
+
 Příprava rozvrhu zachovává tři hlavní kroky a pod nimi podkategorie příslušného
 kroku; tyto dvě úrovně nezaměňuj.
 
@@ -829,6 +1123,12 @@ S `onChange` používá skutečná navigační tlačítka ovladatelná Tabem a E
 `completed`, nebo nech dokončení neoznačené. Navštívení další obrazovky není
 dokončení předchozího úkolu. Mimo aktivní krok se zobrazuje souhrnný stav,
 nikdy „Krok 0“. Texty indikátoru vlastní lokalizace core, popisky kroků jejich agenda.
+
+Formulářové průvodce skládá `CommandForm steps`. Agenda dodává název,
+platnost a obsah kroku; společná komponenta vlastní přechody, návrat,
+fokus, patičku a ochranu rozepsaných hodnot. Přechod neukládá na server.
+Příkaz se odešle až po kontrole v posledním kroku. Závěrečný souhrn ukazuje
+skutečné zadané hodnoty a odlišuje koncept od následného zveřejnění.
 
 Výběr školního roku a plánu patří před hlavní kroky přípravy rozvrhu.
 Vytvoření dalšího plánu je dostupné přímo u tohoto výběru. Založení ani výběr
@@ -893,7 +1193,7 @@ jednomu rozhodnutí, nikoli společně celému seznamu požadavků. Zastaralý n
 má vysvětlení a blokované schválení; zamítnutí zůstává samostatnou akcí.
 Schválené, zamítnuté a stažené návrhy mají čitelný detail bez rozhodovacích akcí.
 
-`modules/timetable/web/src/grid/TimetableGrid` vlastní mřížku pro čtecí rozvrh
+`modules/timetable/web/src/grid/components/TimetableGrid.tsx` vlastní mřížku pro čtecí rozvrh
 všech rolí i editor rozvrháře. Dny jsou v řádcích, hodiny podle zvonění ve
 sloupcích; číslo hodiny se nikdy neodvozuje z dostupných hodin uživatele.
 Prázdné hodiny zůstávají viditelné. Buňky mají přirozenou výšku podle obsahu, bez čtvercových dlaždic
@@ -903,14 +1203,24 @@ prostor se rozdělí mezi řádky. Delší obsah posouvá stránku, nikoli vnit�
 oblast rozvrhu s vlastní omezenou výškou. Pokud se všechny sloupce nevejdou v čitelné šířce (také při zvětšení
 textu), stejná data se automaticky zobrazí jako seznam hodin vybraného dne,
 včetně volných oken. Výběr dnů se zalamuje bez vodorovného posouvání. Obě zobrazení používají
-stejný renderer obsahu buňky. Denní pohled používá řádky s časem vlevo,
-celým názvem předmětu a příjmením vyučujícího vlevo v obsahu a skupinou
-s učebnou vpravo. Na telefonu se metadata přesunou pod předmět. Prázdné
-hodiny jsou úsporné řádky; výběr dne používá krátké názvy s datem.
+stejný renderer obsahu buňky. Denní pohled ukazuje číslo a čas hodiny vlevo,
+v úzkém prostoru nad hodinou. Pod plným názvem předmětu následuje skupina,
+příjmení učitele a vpravo učebna. Volná hodina má úsporný řádek, celý volný
+den jediný popisek. Výběr dne používá krátké názvy s datem.
 
-`TimetableLesson` vlastní hierarchii obsahu hodiny: nejprve předmět se střídmou
-zkratkou a plným názvem, pod ním jedna skupina atributů. Skupina a učebna
-jsou vedle sebe; příjmení vyučujícího a případný stav následují pod nimi.
+`TimetableLesson` v týdenním přehledu centruje zkratku předmětu nad příjmením
+a řádkem se skupinou a učebnou. Hodiny jednoho dne tvoří souvislý řádek.
+V týdenní mřížce pokračuje podklad volných hodin pod zaoblenými konci
+výukových bloků. Svislá linka odděluje jen sousední obsazené hodiny.
+V editoru zůstává každé volné místo samostatným cílem pro umístění hodiny.
+`TimetableCell` v editoru i ve zveřejněném rozvrhu rozhoduje, zda lze sdílet
+nadpis. Vyžaduje shodu identifikátorů předmětu v jediném časovém poli.
+Každá skupina si zachovává vlastní ovládání a detail. Pro různé předměty,
+změny, zrušení, upozornění, uzamčení nebo odlišnou platnost ukaž každou
+hodinu celou. V denním pohledu patří čas do společného sloupce, dvojice
+skupin pod společným názvem vedle sebe, pokud to šířka dovolí.
+Neopakuj jméno vybraného učitele ani číslo vybrané
+učebny. Plný název předmětu patří do denního pohledu a do detailu hodiny.
 Metadata začínají na stejné úrovni i v řádcích se změnou výuky. Celé jméno
 zůstává v detailu a přístupném názvu hodiny. Běžné atributy používají
 `ValueText`; tónované štítky mohou doplnit stav konkrétní hodiny. Buňka nemá
@@ -920,11 +1230,17 @@ nekreslí vlastní kartu nebo tabulku. Styly těchto dvou komponent jsou pouze
 v `modules/timetable/web/src/grid/grid.css`. Plánovací návrhy umístění zůstávají odpovědností
 editoru, nikoli novou vizuální implementací rozvrhu.
 
-Karta rozvrhu obsahuje nástroje pohledu přes `PanelToolbar`: společný výběr
-týdne s kalendářem, filtr zobrazeného rozvrhu a přepínač týden/den. Vedle
-kalendáře neopakuj šipky ani návrat na dnešek. V denním pohledu neopakuj
-vybraný den samostatnou hlavičkou pod výběrem dnů. Hodiny školy zobrazuj pouze
-během výuky nebo přestávky, nikoli na cyklickém plánovacím plátně.
+Čtecí rozvrh využívá celou pracovní plochu. `ScheduleToolbar` spojuje posun
+o den či týden, návrat na dnešek, přímou volbu data a přepnutí mezi skutečnou
+výukou a zveřejněnou šablonou. Výběr rozvrhu vychází z přístupných hodin.
+Oblíbené a poslední volby uchovávej pro každý účet zvlášť jako identifikátory.
+Zvýraznění shod zachová všechny pozice. Při načítání nového období nikdy
+nezobrazuj hodiny předchozího období pod novým datem.
+
+Page Up a Page Down posouvají období, Alt+T vrací dnešek a Alt+S otevírá
+dostupný výběr rozvrhu. Šipky mezi hodinami přesouvají fokus. Zkratky nesmí
+přebírat ovládání formulářů a otevřených nabídek. Hodiny školy zobrazuj pouze
+během výuky nebo přestávky ve skutečném rozvrhu.
 
 Příprava má tři hlavní kroky v `StepProgress`: Podklady, Sestavení rozvrhu a
 Kontrolu a zveřejnění. Pod nimi je `SubNavigation` pro přímé přepínání
@@ -983,13 +1299,15 @@ V pohledu konkrétní třídy neopakuj její název v každé hodině. Zachovej 
 dělené skupiny, například A/B; úplná identita zůstává v detailu. Obsah hodin
 svisle centruj jako jeden celek, aby samostatná hodina seděla uprostřed buňky
 protažené sousední souběžnou výukou. Klikací plocha nadále vyplňuje celou buňku.
-Ruční editor používá vlastní pracovní rozložení téže komponenty hodiny:
-předmět a označení podskupiny nahoře, příjmení a učebna na samostatných řádcích.
+Ruční editor používá stejné rozložení hodin jako zveřejněný rozvrh.
+Na úzkých obrazovkách přepínej plátno a výuku k umístění pod společným
+výběrem třídy. Výběr úvazku vrátí uživatele přímo k volbě času.
 Nezmenšuj písmo ani nezalamuj kódy, aby se údaje vešly do dvou řádků. Osu dnů
 lze zkrátit lokalizovanou zkratkou při zachování plného přístupného názvu.
 Obsazená buňka nemá další řádek s tlačítkem plus. Bez zvolené výuky otevře
 hodina detail; po zvolení výuky otevře kliknutí na cíl náhled umístění.
-Kalendář má jedinou posouvatelnou mřížku, vnější panel už nescrolluje.
+Plátno smí růst podle hodin. Mřížka se posouvá se stránkou a nemá vlastní
+posuvník. Na široké obrazovce zůstávají nástroje výuky dostupné vedle ní.
 Jeho nástroje a patička zůstávají dostupné. Zvětšení pracovní plochy může
 dočasně skrýt navigaci přípravy, ale její návrat musí být přímo u plátna.
 Filtry vyučujícího
@@ -1102,7 +1420,9 @@ Dokument má sazbu A4 na šířku, skutečné osy zvonění, název třídy/skup
 učitele nebo učebny, legendu předmětů a platnost verze. Návrh je výslovně
 označený. Při tisku celé třídy zahrň i dělené skupiny podle ověřeného členství;
 chybějící vazby vysvětli, neprezentuj neúplný výběr jako úplný rozvrh třídy.
-Náhled a tisk sdílejí jediný renderer. Tiskový dokument používá světlé
+Náhled a tisk sdílejí jediný renderer. Do okna nejprve vměstnej celou
+stránku, měřítko pro čtení nemění měřítko tisku. Název vybrané třídy
+v hodinách neopakuj, označení podskupiny zachovej. Tiskový dokument používá světlé
 kanonické tokeny i při tmavém motivu aplikace a hodnoty tiskne jako text.
 
 Ovládání používá běžný `Dialog`, výběry a společné akce. Fyzicky široký
@@ -1158,13 +1478,18 @@ různě dlouhá tlačítka lámala do nepravidelného pravého okraje. O tom roz
 
 ### Detail záznamu
 
-`DetailHeader` odděluje identitu od stavu a vedlejších metadat. `DetailList`
-používá sémantické dvojice popisek–hodnota: v širokém detailu zarovnané sloupce,
-v úzkém prostoru popisek nad hodnotou. Rozhoduje šířka obsahu, nikoli celé
-obrazovky. Jednotlivé údaje neobaluj dalšími kartami.
+`DetailHeader` odděluje identitu od stavu a vedlejších metadat. V `DetailList`
+je menší popisek vždy nad hodnotou. Údaje oddělují rozestupy, linka patří
+mezi celé sekce. Při šířce obsahu od 27 rem se vedle sebe vejdou dvě pole.
+Pro krátké dvojice jako třída a učebna použij `layout="pairs"`, který obě
+pole skládá pod sebe až pod 15 rem. Poznámku, adresu nebo dlouhé jméno
+rozlož přes oba sloupce pomocí `fullWidth`. Jednotlivé údaje neobaluj kartami.
 
 Detail výuky, omluvenky a obecného záznamu používá stejné `DetailList` a
 `DetailSection`; v dialogu nevytvářej další karty jen pro každý nadpis.
+Krátké detaily u spouštěče používají `Popover size="detail"`. Pokud hodnota
+otevírá související rozvrh, odkazuj přímo z ní. Datum a čas patří pod název
+hodiny, stav zápisu stojí vedle nich, pokud se vejde.
 Souhrn plánované výuky vlastní veřejné `ScheduleLessonSummary` v rozvrhu,
 roster a rozhodování zůstávají ve třídnici. Šířku dialogu určuje `size`;
 `workspace` patří prostorovému editoru, nikoli běžnému detailu. Agenda nemění
@@ -1357,7 +1682,10 @@ detailu používá neutrální vedlejší tlačítko.
 Používej neutrální, stručnou a zdvořilou češtinu. Pole mají názvy údajů,
 akce pojmenovávají výsledek a chyby nabízejí konkrétní nápravu. Rozlišuj
 absenci (záznam), žádost o omluvení (podání) a omluvení (rozhodnutí).
-Člověk má účet a může mít více rolí; modul je instalační jednotka agendy.
+Člověk může mít více školních rolí a fungovat i bez přihlašovacího účtu.
+Školní vazby používají `person_id`, matrika vlastní ID záznamu a přihlášení
+i zprávy ID účtu. Při výběru člověka ze seznamu účtů označ pole
+`referenceKey: "person_id"`. Chybějící ID osoby nikdy nenahrazuj ID účtu.
 Názvy osob, tříd a uživatelem napsané texty se automaticky nepřekládají.
 
 Přeložené části používají společný i18next runtime v `@bod/core`. Core vlastní
@@ -1366,8 +1694,26 @@ Texty vyhodnocuj při vykreslení, aby se změna jazyka projevila bez obnovení
 a bez ztráty rozepsaného formuláře. Nepoužívej přeložené texty jako identifikátory.
 Přístupné názvy, chyby, navigace a potvrzení se překládají společně s obsahem.
 
-## Profilová fotografie
+## Identita a profilová fotografie
 
+Řádek osoby používá `ProfilePreview`, rozšířená karta `ProfileCard`.
+Samostatný náhled osoby otevírej v `Popover size="profile"`. Vysoká karta
+má uprostřed fotku a pod ní jméno. V nízkém okně se fotka a jméno vejdou
+vedle sebe. Hlavní akce patří do `actions`, související rychlé akce drž
+pohromadě v `page-actions`. Ikonám vždy přidej přístupný název a popisek.
+Uživatelské jméno předávej jako `username`, roli jako `detail`.
+Zobrazuj pouze údaje, které uživatel smí číst. Kontakty ze správy přístupů
+nepatří do běžného chatu. `AccountMessageAction` nabízí soukromou zprávu
+přes rozšíření komunikace. Bez modulu, oprávnění nebo u vlastního účtu akci skryje.
+Po otevření konverzace tímto tlačítkem přesuň kurzor do pole zprávy.
+V hlavičce soukromé konverzace tvoří jméno a avatar jedno tlačítko.
+Na úzké obrazovce musí zůstat jméno dostupné i po skrytí avataru.
+
+`ProfilePreview` skládá avatar, jméno a dostupný doplňující údaj v náhledech
+osob. Náhled účtu, příjemce i účastníka používá stejnou typografii a nechává
+delší údaje zalomit. V sidebaru má jméno i role po jednom řádku, aby účet
+držel výšku při změně šířky. Celý text je v nabídce účtu, tooltipu a
+přístupném názvu tlačítka. Ve sbaleném sidebaru zůstává vidět avatar.
 `Avatar` zobrazuje stejnou fotografii v profilu, desktopovém i sbaleném sidebaru
 a mobilní hlavičce. Používá URL vrácenou API; při chybě načtení přejde na
 iniciálu a novou URL zkusí znovu. Obrázek vyplňuje kruhový rám přes `object-fit: cover`.
@@ -1381,6 +1727,166 @@ Výběr souboru nejprve otevře ořez. Uživatel nastaví polohu tažením nebo
 na API se odešle čtvercový WebP nejvýše 512 px až po výslovném uložení.
 Zrušení ponechá stávající fotografii, probíhající uložení blokuje zavření.
 Dočasná URL se po zavření uvolní.
+
+## Zápis do klasifikační knihy
+
+Řádek představuje žáka, sloupec den hodnocení. Datum zápisu určuje
+první sloupec. Starší známky zůstávají dostupné. Více známek ze stejného
+dne patří do stejné buňky. Na úzké ploše jsou data u hodnot daného žáka.
+
+Pro krátkou úpravu v tabulce použij `DataTable` s `rowDetail`. Formulář
+se otevře pod příslušným řádkem přes dostupnou šířku, takže se nezmění
+šířky sloupců. Husté matice mohou použít `compact`. Velikost dotykových
+cílů zůstává stejná. Rychlý zápis známky ukládá koncept. Tlačítko pro
+pokračování uvádí jméno dalšího žáka. Podrobné hodnocení má vlastní postup.
+
+Váha je vidět u známky i v detailu. Samostatný zápis začíná s váhou 1.
+Při pokračování na dalšího žáka zůstává stejná váha až do ukončení série.
+U společného zadání přebírají známky jeho váhu a datum. Standardní
+škála 1 až 5 má číselný převod. Pokud převod chybí, detail vysvětlí
+nezapočítání do průměru. Oprava staršího záznamu vyžaduje výslovný výběr
+a důvod. Vážený průměr a zahrnuté známky zobrazuje klient podle odpovědi API.
+
+## Pracovní plocha komunikace
+
+Soukromou zprávu začni vyhledáním člověka a otevřením konverzace, bez
+formuláře s typem konverzace a potvrzení příjemce. Stejný adresář lidí
+je dostupný z hlavního hledání i nové konverzace. Existující soukromý chat
+vrací server; frontend nesmí vytvářet vlastní odhad deduplikace podle jmen.
+Skupinový chat má samostatný formulář pro název a členy. Kartu osoby otevře
+aktivace avataru u zprávy, řádku účastníka nebo ikony v adresáři. Sdílí
+`ProfileCard` a přímý vstup do zpráv. Zobrazuje jen údaje dostupné pro
+daný kontext, například roli v týmu a datum přidání. Vedlejší akce otevře
+hledání s předvybraným autorem. Klávesnice a dotyk používají stejný postup
+jako myš.
+
+Konverzace používají `MasterDetail`. Adresář a historie mají stejný povrch
+a společnou hranu. Místo pro akce řádku je rezervované i bez najetí myši.
+Psaní do hledání filtruje chaty a osoby. Enter nebo lupa vedle pole hledá
+stejný výraz v obsahu zpráv. Při psaní se poloha filtrů nemění.
+
+Krátká historie začíná u editoru zpráv. Účastníci, připnuté zprávy, soubory
+a nastavení jsou v postranním panelu dostupném z hlavičky chatu.
+Ve výchozím stavu je zavřený. Na široké ploše se sloupce přizpůsobí
+jedním přepočtem, aby se text během animace opakovaně nezalamoval.
+Na úzké ploše panel přijíždí zprava pomocí `--bod-motion-sidebar`
+a `--bod-easing-sidebar`. Dočasně nahradí historii a zachová viditelný
+návrat. Skrytý panel ani překrytá historie nepřijímají fokus.
+Vlákno a hledání využívají stejný prostor. Nabídky vyhraď méně časté správě,
+nikoli běžné navigaci, která se na obrazovku vejde. Akce jednotlivé zprávy
+zůstávají dostupné klávesnicí i dotykem a nemění rozměry historie.
+
+Pravidlo karet se nevztahuje na celou souvislou pracovní plochu. Chat,
+editor či jiná plocha s vlastní navigací a dlouhou prací potřebuje navázat
+na shell bez vnější karty, zaoblených rohů, odsazení a omezení šířky stránky.
+Pro tento případ použij `ModuleLayout variant="workspace"` a
+`MasterDetail variant="workspace" fill`. Běžný přehled nebo nastavení
+zůstává stránkou s kartami; tato výjimka neznamená odstranit karty všude.
+
+Pracovní plocha odděluje sloupce hranami, ne mezerami mezi kartami.
+Používej `WorkspaceHeader` pro zarovnané hlavičky, pevně dostupné akce
+a dlouhý název s výpustkou a celým textem v atributu title. Uvnitř použij
+`Panel surface="plain" padded={false}` jako sémantický panel a odsazuj
+jeho vlastní obsah. Samostatnou úlohu, například vytvoření týmu, vlož
+do `WorkspaceDocument`: posouvá svůj obsah a zachová čitelnou šířku
+formuláře. Navigace ani rozměry pracovní plochy při přechodu na formulář
+neskáčou. Hlavní historie, navigace a dlouhý formulář mají vlastní posouvání;
+ovládání se nesmí ztratit za hranou obrazovky. Vzhled těchto variant vlastní
+core, agenda pouze rozmísťuje svůj obsah.
+
+Vedlejší vlákno se zobrazí současně s historií jen při dostatečné skutečné
+šířce obsahu. Nestačí kontrolovat viewport: prostor mění sidebar, velikost
+textu i navigace agendy. Při nedostatku místa vlákno nahradí historii
+a zachová návrat. Dlouhá jména, soubory a akce nesmějí zvětšit šířku sloupce.
+
+Hlavička konverzace obsahuje název a její ovládání. Neopakuje popis typu
+konverzace ani návod k odesílání u každého editoru. Editor může používat
+přístupný název místo viditelného štítku, když jeho účel vysvětluje kontext
+a placeholder. Přílohy zůstávají u editoru, odeslání na jeho konci.
+Správa týmu patří do jeho nabídky; vytvoření kanálu zůstává u seznamu kanálů.
+Výběr týmu a návrat do seznamu jsou přímo dostupné v navigaci, nikdy skryté
+v nabídce správy. Soubor, fotka a oprávněný školní záznam používají jednu
+nabídku „Přidat ke zprávě“ u editoru. Běžné přílohy a doplňující akce uvnitř
+zprávy mají ploché ovladače; nepoužívej zde další 3D CTA.
+
+Hledání zpráv není samostatnou kategorií. Lupa u historie otevře hledání
+v konkrétní konverzaci; lupa u seznamu hledá napříč zprávami. Výsledky se
+otevřou vedle historie, na úzké ploše ji dočasně nahradí. Otevření výsledku
+zobrazí serverový kontext zprávy a hledání zavře.
+
+Pro odkazy v uživatelském textu použij sdílený `InlineText` nebo
+`TextContent linkify`. Podporují explicitní HTTP/HTTPS adresy, zachovávají
+interpunkci mimo odkaz a nepřevádějí HTML na DOM. Vzhled `ui-link` používá
+společný kontrastní token a podtržení; nepřebarvuj odkazy v CSS agendy.
+
+Soukromé chaty, skupiny a kanály používají `MessageBubble` s `variant="plain"`
+ve společném sloupci. Ikony rychlých akcí na úzké ploše patří do řádku
+s autorem, aby měl text pod ním celou šířku. Odpověď může
+uvnitř ukázat krátkou citaci původní zprávy jako přímo volitelný řádek.
+Při úpravě bublinu nahradí víceřádkový editor přes dostupnou šířku historie;
+velikost původní zprávy ani prostor rezervovaný pro rychlé akce ho neomezují.
+U navazujících zpráv stejného autora ve stejné minutě neopakuj viditelný čas
+ani prázdný řádek hlavičky. Nová minuta, autor nebo den čas znovu zobrazí.
+Každá zpráva si zachová vlastní sémantické time/dateTime a čas v tooltipu;
+označení úpravy nebo připnutí se tím nesmí schovat.
+
+Pro rychlé akce zprávy použij vodorovný `ActionMenu` s volbou `compact`.
+Velikost ikonových tlačítek i výšku řádku s časem řídí `--bod-layout-inline-action`.
+S myší začíná na 32 px, na dotykových a kombinovaných zařízeních zůstává 44 px.
+Navazující zprávy stejného autora nepotřebují další mezeru mezi řádky.
+Odstup ponech při změně autora a mezi přílohami.
+
+Reakce pod zprávou používají `ReactionButton` s klikací plochou alespoň 44 px.
+Stisk a potvrzení animují jen symbol. Počet i vlastní výběr pocházejí
+z API. Další stisk aktivní reakci odebere. Při odstranění posledního výskytu
+se fokus vrací na výběr reakcí u stejné zprávy.
+
+Výběr reakcí je přímo u zprávy i na dotykové obrazovce. Široká lišta navíc
+nabízí palec a srdce jedním kliknutím. Jeden `Popover` obsahuje pět rychlých
+reakcí a vyhledávání ve sdíleném `EmojiPicker`. Rychlé volby jsou vždy na
+okraji u spouštěče. Šipky přepínají volby, Tab přejde na hledání a Escape
+výběr zavře. Hledání při otevření nevyvolá softwarovou klávesnici.
+
+`EmojiPicker` podporuje znaky dostupné v systému zařízení.
+Používá neostylovanou virtualizovanou mřížku [Frimousse](https://frimousse.liveblocks.io/),
+vzhled ovládání vlastní core. Data Emojibase a české názvy CLDR jsou součástí
+sestavení a načtou se až při otevření plného výběru. Výběr nesmí za běhu
+stahovat data z externího CDN. Hledání podporuje české i anglické výrazy,
+diakritiku i její vynechání; varianty odstínu pleti, složené emoji a vlajky
+zůstávají celými Unicode řetězci. Nejde o nahrávání vlastních obrázkových emoji.
+
+Odpověď a výběr reakce patří mezi rychlé akce zprávy. Nabídka úprav používá
+`ActionDropdown` a `MenuAction`: kompaktní
+řádky s ikonou a textem vlevo, odstranění je červené a poslední. Jde o skupinu
+skutečných tlačítek ovladatelných Tabem, nikoli neúplnou implementaci ARIA menu.
+Stejná komponenta obsluhuje přílohy, správu týmu, nabídky plánů i sekundární
+akce záznamů přes `RowActions`. Vlastní sestava `Popover` a běžných tlačítek
+pro akční nabídku není povolená; rozměry, odsazení, pohyb a stavy vlastní
+sdílené UI. `ActionMenu` samo slouží také jako viditelná lišta akcí.
+Výběr hodnoty používá `Select`, datum sdílený kalendář a širší panel účtu
+či oznámení `Popover`; jejich odlišný obsah není akční nabídkou.
+Lišta akcí má vlastní místo u pravého okraje zprávy. Při najetí mění jen
+krytí, aby tlačítka pod kurzorem necestovala. Přílohy mají k dispozici
+celou šířku pod lištou.
+
+V soukromém a skupinovém chatu akce Odpovědět přidá citaci k rozepsané
+zprávě v hlavním poli. Související odpovědi lze prohlížet v panelu. Psaní
+z tohoto panelu vždy vrací uživatele do chatu.
+
+V kanálu má hlavní příspěvek vlastní pole. Diskuse pod ním používá
+samostatné pole a vlastní koncept. Vlákno ukazuje původní příspěvek
+a navazující zprávy. Identifikátor původní zprávy patří do URL,
+aby obnovení stránky a historie prohlížeče zachovaly otevřený kontext.
+Na úzké ploše nahrazuje hlavní konverzaci a nabízí návrat; na široké ploše
+se otevře vedle ní. Přechod do jiné konverzace vyčistí předchozí kontext.
+Kanál v běžném pohledu ukazuje kořenové zprávy s přechodem k odpovědím.
+Samotné odpovědi se v něm neopakují jako další příspěvky. Při nepřečtených
+odpovědích ve vlákně vyžaduje označení celého kanálu za přečtený výslovnou
+akci. Hledání a připnuté zprávy zachovávají kontext jednotlivé zprávy.
+
+Založení týmu používá společný `CommandForm` s kroky Základ, Členové
+a Kontrola. První kanál navazuje na vytvořený tým na hlavní pracovní ploše.
+Jednoduché pojmenování kanálu dalšího průvodce nepotřebuje.
 
 ## Doplňující obsah
 
@@ -1423,7 +1929,8 @@ Výběr se nejprve ukáže uvnitř kalendáře. Teprve tlačítko Použít datum
 Použít období předá hodnotu formuláři či filtru. Druhý klik na konec rozsahu
 popup nezavírá. Escape a křížek výběr zruší a vrátí fokus na původní ovladač.
 Kalendář ukazuje jen dny vybraného měsíce. Šipky pro měsíc, volba roku a Dnes
-patří dovnitř popupu; vedle spouštěče neopakuj šipky ani další tlačítko Dnes.
+patří dovnitř popupu. U formulářů je vedle spouštěče neopakuj. V rozvrhu
+slouží samostatná navigace k přímému posunu celého zobrazeného období.
 Hlavička a potvrzení zůstávají dostupné i v krátkém okně. Dny mají minimálně
 44 px a na mobilu popup nepřetéká přes pracovní plochu.
 
@@ -1434,13 +1941,27 @@ tam, kde ji podporuje daný formulář, například členství ve skupině.
 ## Přiřazování rodičů
 
 Správa rodinných vazeb používá jednu tabulku žáků s přiřazenými rodiči a jejich
-kontakty. Výběr existujících rodičů se upravuje společně v jednom dialogu;
+kontakty. S oprávněním k matrice zobrazuje i žáky bez přihlášení.
+Před potvrzením ukaž také dopad na přístup rodiče k údajům dítěte.
+Výběr existujících rodičů se upravuje společně v jednom dialogu,
 hledání nesmí rušit již vybrané účty. Odebrání vazby nemaže rodičovský účet
 ani jeho vazby k dalším dětem. Samostatné zakládání účtů patří
 do správy přístupů. Školní workflow hromadného nástupu může vytvořit účty
 přes rozhraní jádra společně s třídami a rodinnými vazbami; v ručním
 přiřazování rodičů se jednotlivé účty nezakládají. Školní zařazení žáka
 se spravuje v evidenci tříd a skupin.
+
+## Domovský přehled
+
+Přehled skládá dostupné podklady podle instalovaných agend, role a oprávnění.
+Žák, rodič a učitel mají shodně uspořádaný den výuky s časem, předmětem
+a učebnou. Právě probíhající hodina je zvýrazněná ve stejném seznamu. Po
+skončení výuky se ukáže nejbližší další den, který je známý z rozvrhu.
+Druhý sloupec nese termíny, docházku nebo omluvenky podle role. Na úzké
+ploše se sloupce seřadí pod sebe. Termíny vedou přímo na úkol či formulář,
+omluvenka na konkrétní žádost a zápis na příslušnou hodinu v deníku.
+Termíny z účtu rodiče se uvádějí odděleně od údajů zvoleného dítěte.
+Bez denních podkladů a úkolů postačí jediný seznam dostupných agend.
 
 ## První nastavení školy
 
@@ -1596,6 +2117,8 @@ konkrétní hodinu s časovým rozpětím a učebnu. Jde o hlavní hodnoty, niko
 Po dobu zápisu zamčení nelze otevřít úpravu ani zahájit přesun. U zamčené
 hodiny je odemčení přímá viditelná akce, nikoli jediná možnost skrytá v nabídce.
 
+Přetažení odemčené hodiny a výběr cíle klávesnicí používají stejné kontroly
+kolizí a navázaných hodin. Puštění hodiny na plátno samo změnu neukládá.
 Při přesunu levý pracovní panel ukazuje identitu a původní termín vybrané
 hodiny místo seznamu jiné výuky. Původní místo používá sdílený vybraný stav.
 Rozvrh se mění až potvrzením náhledu; zrušení přesunu odstraní výběr a vrátí
@@ -1603,6 +2126,20 @@ běžný seznam. Časy v detailu a v náhledu formátuje jeden modulový `Placem
 Výsledek náhledu má běžný `DetailHeader`, počet změn je text. Chyba náhledu
 nabízí jednu společnou akci opakování přes `ErrorState`.
 
+
+Pokud uživatel pracuje se dvěma záznamy, které má před sebou, vybírá je
+přímo na pracovní ploše. První výběr zůstává vidět při hledání druhého.
+Dvojice dlouhých seznamů by uživatele nutila hledat stejnou informaci znovu.
+Výměnu hodin lze začít na plátně, v detailu hodiny i přetažením na jinou hodinu.
+Přetažení na volné místo je přesun. U souběžné výuky rozhoduje konkrétní
+cílová skupina. Obě hodiny si při výměně ponechají týden cyklu a učebnu.
+Navázané bloky se ověřují v jednom náhledu. Po zamítnutí lze vybrat jinou
+druhou hodinu. Výběr je dostupný i dotykem a klávesnicí.
+
+Den a čas vybírej přes společný modulový `PlacementTime`. Používá `ChoiceGroup`
+pro dny i pro hodiny podle skutečného zvonění. Při porovnávání variant
+ukaž uložené snímky přímo. Pro jediný snímek stačí datum a akce pro uložení
+dalšího. U rozdílů rozlišuj změny výuky, pravidel a ostatních podkladů.
 
 Dialog umístění drží den, konkrétní hodinu s časem, výuku a učebnu společně.
 Kolizi lze opravit změnou času přímo v dialogu; nevyžaduje návrat na plátno.
@@ -1681,8 +2218,16 @@ Směr změny musí být zřejmý také při označení přesunu jako nenastaven�
 Nenastavená hodnota není nula. Změny zůstávají v přípravě do závěrečného uložení;
 chyba při vícekrokovém zápisu nesmí tvrdit, že se žádná část neuložila.
 
-Dialog používá jeden hlavní posuvný obsah, dostupné zavření v hlavičce
-a závěrečné akce v patičce. Neuzavírej pracovní obsah do dalšího posouvání
+Časy přesunů evidují minuty a sekundy pro konkrétní směr. Uživatel vždy
+vidí výchozí učebnu, cíl i dostupný čas v opačném směru. Při hromadném
+doplnění lze vybrat jen chybějící časy. Každý směr se ukládá samostatně.
+Odkaz z rozvrhu nebo rezervací nabízí rozšíření `rooms.transfer-link`
+jen uživatelům s přístupem ke správě učeben.
+
+Plán cest pracuje s relativní náročností. Editor používá celou plochu
+stránky. U výjimek jsou cíle a nastavení náročnosti vedle sebe, na úzké
+ploše se skládají pod sebe. Před kontrolou uživatel aplikuje změnu
+nebo výběr zruší. Neuzavírej pracovní obsah do dalšího posouvání
 s pevnou výškou pod několika ovládacími lištami. Krátká okna musejí stále
 umožnit projít celý obsah i použít akce. `StepProgress compactOnNarrow` u
 čistě informačního průvodce na úzké ploše vizuálně ponechá aktuální krok
@@ -1693,6 +2238,15 @@ neodsouvala pracovní obsah. Pokud je prostor vzhledem k velikosti textu
 příliš úzký, vracejí se do čitelných řádků. Bez této volby se skládají pod
 sebe. Samotná čísla bez popisků nejsou dostatečná navigace.
 
+## Výběr více položek
+
+`SelectionPicker` pracuje s identifikátory a popisky povolených položek.
+Volání API a oprávnění zůstávají v příslušném modulu. Hledání, stránkování
+a změna skupiny zachovávají výběr. Hromadná akce se vztahuje na všechny
+výsledky filtru napříč stránkami. Příjemce formuláře lze hromadně označit
+až po výběru třídy nebo skupiny. Při kontrole výběru zůstanou i odškrtnuté
+řádky na místě, aby šlo změnu snadno vrátit.
+
 
 Horizontální navigace sama nekreslí spodní oddělovač. Oddělení od obsahu
 vlastní její kontejner: `PanelToolbar` má spodní linku jen tehdy, když za ním
@@ -1701,18 +2255,19 @@ vlastní obrys, další vnitřní linku nepřidávej.
 
 ## Kategorie evidence školy
 
-Škola rozlišuje třídy a žáky, výukové skupiny a společné podklady. Výchozí
-obrazovkou jsou třídy. Kategorie nejsou kroky průvodce: používají modulovou
-navigaci a společnou `SubNavigation`, nikoli pořadí vyjadřující dokončení.
+V jedné horní liště jsou podle oprávnění třídy, lidé, výukové skupiny,
+podklady a správa školy. Výchozí obrazovkou jsou třídy.
+Pod Lidé patří žáci v matrice, rodiny, adresář osob a vydané přístupy.
+Z karty osoby odkazuj přímo na související záznamy dostupné uživateli.
+Přihlašovací údaje a oprávnění účtu se spravují v nastavení přístupů.
+Podkategorie vybrané sekce patří do společné `SubNavigation` pod nadpisem sekce.
 Složení kategorií, pořadí, popisky a původní aliasy vlastní jeden modulový
-zdroj `school-navigation.ts`; neudržuj druhé seznamy v kompozici obrazovky.
+zdroj `school-navigation.ts`.
 
-Podkategorie mají stálé místo před kontextem školního roku a dalšími filtry.
-Kontext tříd a skupin se načítá až uvnitř obsahu pod navigací. U rodičovských
-kontaktů a společných číselníků jej nezobrazuj jako zdánlivý filtr. Správa
-samotných školních roků nepotřebuje další výběr roku nad seznamem. Společný
-`ResourceWorkspace` předá případnému poskytovateli kontextu skutečně vybranou
-a povolenou evidenci, aby agenda nemusela podruhé vyhodnocovat URL a oprávnění.
+Školní rok patří mezi filtry v kartě tříd, skupin nebo dělení. U rodičovských
+kontaktů, společných číselníků a správy školních roků se tento filtr
+nezobrazuje. Společný `useResourceSelection` vyhodnocuje dostupnou evidenci
+podle URL a oprávnění a zachovává stávající odkazy.
 Nadpis obrazovky a její navigační popisek musejí používat shodné názvosloví.
 
 Kontrola před zveřejněním odděluje blokující nálezy a doplňující upozornění.
@@ -1722,6 +2277,18 @@ zobraz předmět, skupinu, učitele a týden; oprava vede na konkrétní umíst�
 
 
 ### Kontrola návrhu generátoru
+
+U průběhu zobrazuj dobu běhu, počty hodin a vývoj nejlepšího ověřeného
+návrhu. Graf porovnává jen návrhy se stejnou dotací, počtem umístěných hodin
+a počtem chybějících učeben. Procento vyjadřuje pokles penalizace proti
+prvnímu srovnatelnému návrhu. Meze modelu patří do technických podrobností.
+
+U přesunů, oken a pozdních konců rozlišuj dotčené žáky a vyučující. Z řádku
+vede přímá akce na odpovídající nálezy. Přesuny se stejnou dvojicí hodin
+spoj a směr urči podle zvonění. Při neúplných údajích zachovej původní nálezy.
+Obě hodiny otevři přímo v odpovídajícím dni rozvrhu. Návrat zachová filtr,
+stránku i zaměření otevřené hodiny. Rozvrhy s chybějícími hodinami nebo
+učebnami neporovnávej podle dopadu na výuku a vysvětli proč.
 
 Připravenost návrhu a dostupnost převzetí odvozuj ze stejného modulového
 vyhodnocení. Náhled musí odpovídat aktuálnímu výsledku i revizi podkladů;

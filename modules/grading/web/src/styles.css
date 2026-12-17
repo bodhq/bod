@@ -1,0 +1,371 @@
+.grading-scope {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: var(--bod-space-3);
+}
+.grading-date-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: var(--bod-space-2);
+}
+.grading-identity {
+  display: grid;
+  gap: var(--bod-space-1);
+}
+.grading-identity small {
+  color: var(--color-text-secondary);
+  font-weight: var(--bod-type-regular);
+}
+.grading-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bod-space-1);
+}
+.grading-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--bod-space-1) var(--bod-space-2);
+}
+.grading-weight {
+  white-space: nowrap;
+}
+.grading-reference {
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-3);
+  min-inline-size: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  color: var(--color-text-primary);
+}
+.grading-reference-value {
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.grading-reference-copy {
+  display: grid;
+  text-align: start;
+  flex: 1 1 6rem;
+  min-inline-size: 0;
+  gap: var(--bod-space-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.grading-reference-copy small {
+  font-size: var(--bod-type-caption);
+  color: var(--color-text-secondary);
+  font-weight: var(--bod-type-regular);
+}
+.grading-reference-copy time {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+.grading-mark strong {
+  font-size: 1.25em;
+  font-variant-numeric: tabular-nums;
+}
+.grading-mark small {
+  color: var(--color-text-secondary);
+}
+
+.grading-book {
+  container: gradebook / inline-size;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+@container gradebook (width > 52rem) {
+  .grading-book table {
+    min-width: calc(14rem + var(--grading-columns) * 6.75rem);
+  }
+  .grading-book thead th:not(:first-child) {
+    text-align: center;
+  }
+  .grading-date-cell {
+    justify-content: center;
+  }
+  .grading-row-entry {
+    position: sticky;
+    inset-inline-start: var(--bod-space-3);
+    max-width: calc(100cqw - 2 * var(--bod-space-3));
+  }
+  .grading-book th:first-child:not(:only-child) {
+    width: 14rem;
+    background: var(--color-surface-100);
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+  }
+}
+
+@container gradebook (width <= 52rem) {
+  .grading-book td:has(.grading-date-cell[data-empty="true"]) {
+    display: none;
+  }
+}
+
+.grading-teacher {
+  container: teaching / inline-size;
+}
+@container teaching (width >= 55rem) {
+  .grading-scope[data-teacher="true"] {
+    grid-template-columns: minmax(0, 2fr) minmax(12rem, 1fr) minmax(0, 1.15fr);
+  }
+}
+.grading-toolbar,
+.grading-entry-line,
+.grading-entry-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bod-space-3);
+}
+.grading-toolbar {
+  justify-content: space-between;
+}
+.grading-caption,
+.grading-copy small,
+.grading-summary small,
+.grading-axis,
+.grading-series small,
+.grading-plot span {
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-caption);
+  font-weight: var(--bod-type-regular);
+}
+.grading-entry {
+  display: grid;
+  gap: var(--bod-space-4);
+  padding-block: var(--bod-space-3);
+}
+.grading-entry-line {
+  align-items: end;
+}
+.grading-entry-line > .grading-identity {
+  flex: 0 1 15rem;
+  align-self: center;
+}
+.grading-entry-line > .ui-field {
+  flex: 0 1 15rem;
+}
+.grading-entry-line > .ui-field:last-child {
+  flex: 0 1 6rem;
+}
+.grading-entry-context {
+  align-items: end;
+}
+.grading-entry-context > * {
+  flex: 1 1 17rem;
+}
+.grading-entry-context > :last-child {
+  flex-grow: 2;
+}
+.grading-subjects,
+.grading-results,
+.grading-copy,
+.grading-summary {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--bod-space-1);
+}
+.grading-subject,
+.grading-result {
+  display: grid;
+  width: 100%;
+  align-items: center;
+  gap: var(--bod-space-3);
+  text-align: start;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.grading-copy {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: var(--bod-type-regular);
+}
+.grading-copy small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--bod-space-3);
+}
+.grading-results {
+  container: results / inline-size;
+}
+.grading-result {
+  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto auto;
+  padding-block: var(--bod-space-1);
+}
+.grading-result-value,
+.grading-subject > strong {
+  font-weight: var(--bod-type-bold);
+  font-size: var(--bod-type-section);
+  font-variant-numeric: tabular-nums;
+  max-width: 9ch;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: center;
+}
+.grading-result > svg,
+.grading-subject > svg {
+  color: var(--color-text-secondary);
+}
+.grading-overview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--bod-space-6);
+  row-gap: var(--bod-space-4);
+  border-block: 1px solid var(--color-border);
+  padding-block: var(--bod-space-4);
+}
+.grading-summary {
+  flex: 1 1 10rem;
+}
+.grading-summary > strong {
+  font-size: var(--bod-type-page);
+  font-variant-numeric: tabular-nums;
+}
+.grading-series {
+  flex: 2 1 16rem;
+  min-inline-size: 0;
+}
+.grading-plot {
+  height: 5rem;
+  color: var(--color-primary-accessible);
+  position: relative;
+  margin: var(--bod-space-4) var(--bod-space-2) var(--bod-space-4) var(--bod-space-6);
+}
+.grading-plot span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--bod-space-3);
+  inset-inline: calc(-1 * var(--bod-space-6)) 0;
+  transform: translateY(-50%);
+}
+.grading-plot span::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+.grading-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.grading-plot i {
+  position: absolute;
+  width: var(--bod-space-2);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: currentColor;
+}
+.grading-axis {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+@container (width > 56rem) {
+  .grading-return {
+    display: none;
+  }
+}
+@container results (width < 27rem) {
+  .grading-result {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--bod-space-2);
+  }
+  .grading-result > svg {
+    display: none;
+  }
+}
+
+.grading-cell-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bod-space-1);
+}
+.grading-save {
+  position: sticky;
+  inset-block-end: 0;
+  padding-block: var(--bod-space-3) max(var(--bod-space-3), env(safe-area-inset-bottom));
+  background: var(--color-surface-100);
+  border-top: 1px solid var(--color-border);
+  z-index: 1;
+}
+.grading-cell-input,
+.grading-worksheet input {
+  scroll-margin-block: 8rem;
+}
+@container (width > 52rem) {
+  .grading-worksheet th:nth-child(2) {
+    width: 20rem;
+  }
+}
+
+@container gradebook (width <= 52rem) {
+  .grading-book tbody tr:not(:has(.grading-row-entry)) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+  }
+  .grading-book td:has(.grading-row-entry) {
+    grid-column: 1 / -1;
+  }
+}
+@container (width <= 52rem) {
+  .grading-worksheet td:has(.ui-data-table-value:empty) {
+    display: none;
+  }
+  .grading-worksheet td:has(.grading-cell-input),
+  .grading-worksheet td:has(input) {
+    grid-column: 1 / -1;
+  }
+}
+@container teaching (width < 45rem) {
+  .grading-teacher .grading-toolbar .grading-caption {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .grading-toolbar .grading-caption {
+    display: none;
+  }
+}
+
+.grading-student {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--bod-space-2);
+  max-width: 22rem;
+}
+.grading-filters {
+  inline-size: min(100%, 30rem);
+}
+@container teaching (width < 29rem) {
+  .grading-filters {
+    inline-size: min(100%, 20rem);
+  }
+}
+
+.grading-comment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bod-space-1);
+}
+@media (max-height: 32rem) {
+  .grading-save {
+    position: static;
+  }
+}

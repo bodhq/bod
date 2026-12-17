@@ -3,7 +3,7 @@
   "id": "forms",
   "title": "Formuláře",
   "requires": ["school"],
-  "routers": ["router", "context_links"],
+  "routers": ["router", "routes.context_links"],
   "tables": [
     "school_forms",
     "form_versions",
@@ -21,14 +21,11 @@
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize",
+      "media.authorize": "service.media_authorize",
       "timetable.change_impacts": "context_links.timetable_change_impacts",
       "work.items": "work.work_items",
       "notification.types": "notifications.event_types",
       "notification.authorize": "notifications.authorize"
     }
-  },
-  "web": {
-    "enabled": false
   }
 }

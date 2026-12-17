@@ -7,8 +7,9 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
-    "dev:setup": "scripts/run uv sync --all-packages --all-groups --frozen && pnpm gen:api",
-    "dev": "pnpm modules:build && concurrently -k -n api,web,modules \"pnpm api:dev\" \"pnpm web:dev\" \"pnpm modules:dev\"",
+    "hooks:install": "git config --local core.hooksPath .githooks",
+    "dev:setup": "pnpm hooks:install && scripts/run uv sync --all-packages --all-groups --frozen && pnpm gen:api",
+    "dev": "pnpm modules:build:dev && concurrently -k -n api,web,modules \"pnpm api:dev\" \"pnpm web:dev\" \"pnpm modules:dev\"",
     "build": "pnpm gen:api && pnpm --filter @bod/web build && pnpm modules:build",
     "build:api": "docker build -f apps/api/Dockerfile -t bod-api:local .",
     "lint": "scripts/run python3 scripts/checks.py lint",
@@ -28,6 +29,7 @@
     "docs:build": "scripts/run corepack pnpm --filter @bod/docs build",
     "docs:preview": "scripts/run corepack pnpm --filter @bod/docs preview",
     "modules:build": "pnpm --filter \"./modules/*/web\" build",
+    "modules:build:dev": "pnpm --filter \"./modules/*/web\" build --mode development",
     "modules:dev": "scripts/run python3 scripts/serve_modules.py",
     "python:path": "scripts/run uv run --all-packages python -c \"import sys; print(sys.executable)\"",
     "test:deployment": "scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke"
@@ -39,6 +41,8 @@
   },
   "pnpm": {
     "overrides": {
+      "css-what@7": "8.1.0",
+      "semver@<7.8.6": "7.8.6",
       "postcss@8": "^8.5.23",
       "undici@7": "^7.30.1",
       "js-yaml@4": "^4.3.2",

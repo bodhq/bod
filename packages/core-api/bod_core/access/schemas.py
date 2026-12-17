@@ -2,13 +2,6 @@ from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from bod_core.validation import (
-    PermissionCode,
-    PhoneNumber,
-    ProfileName,
-    RoleCode,
-    Username,
-)
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -21,6 +14,15 @@ from pydantic import (
     model_validator,
 )
 from pydantic.json_schema import SkipJsonSchema
+
+from bod_core.domain.schemas import Pagination
+from bod_core.validation import (
+    PermissionCode,
+    PhoneNumber,
+    ProfileName,
+    RoleCode,
+    Username,
+)
 
 
 def unique_codes(values: list[str]) -> list[str]:
@@ -111,6 +113,7 @@ class UserCreate(ProfileFields):
 
 
 class UserPatch(ProfilePatch):
+    emergency_block: StrictBool = False
     model_config = ConfigDict(
         extra="forbid", json_schema_extra={"minProperties": 1, **ADMIN_ROLE_RULE}
     )
@@ -139,6 +142,7 @@ class UserPatch(ProfilePatch):
 
 
 class UserRead(BaseModel):
+    person_id: UUID | None = None
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     username: str
@@ -265,3 +269,15 @@ class AuditEventRead(BaseModel):
     before_data: dict[str, Any] | None
     after_data: dict[str, Any] | None
     created_at: datetime
+
+
+class UserDirectoryQuery(Pagination):
+    search: str = Field(default="", max_length=500)
+    active: bool | None = None
+    role: RoleCode | None = None
+
+
+class RoleCatalogRead(BaseModel):
+    code: str
+    name: str
+    school_role_code: str | None

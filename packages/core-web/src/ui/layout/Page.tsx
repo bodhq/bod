@@ -13,7 +13,9 @@ import {
 } from "react";
 
 import { cn } from "../../utils";
-import { PageBreadcrumbs, PageHeaderActions } from "../navigation/PageBreadcrumbs";
+import { revealHeading } from "../motion";
+import { CommandNavigation } from "../navigation/commands";
+import { PageBreadcrumbs } from "../navigation/PageBreadcrumbs";
 import { Panel, PanelHeader, PanelToolbar } from "./Panel";
 
 const ModuleNavigationContext = createContext<(id: string, navigation: ReactNode | null) => void>(
@@ -46,6 +48,7 @@ export function ModuleLayout({
   className,
   showTitle = false,
   contentKey,
+  variant = "page",
 }: {
   title: string;
   actions?: ReactNode;
@@ -54,13 +57,20 @@ export function ModuleLayout({
   className?: string;
   showTitle?: boolean;
   contentKey?: string;
+  variant?: "page" | "wide" | "workspace";
 }) {
   useDocumentTitle(title);
   const content = useRef<HTMLDivElement>(null);
+  const previousKey = useRef(contentKey);
   useLayoutEffect(() => {
     if (contentKey === undefined) return;
     content.current?.closest<HTMLElement>(".app-main")?.scrollTo(0, 0);
     content.current?.focus({ preventScroll: true });
+    if (previousKey.current !== contentKey) {
+      previousKey.current = contentKey;
+      const motion = revealHeading(content.current);
+      return () => motion?.cancel();
+    }
   }, [contentKey]);
   const topbar = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -103,21 +113,13 @@ export function ModuleLayout({
     [navigation, registeredNavigation],
   );
   return (
-    <div className="module-layout">
-      <header
-        ref={topbar}
-        className="module-topbar"
-        data-has-navigation={navigations.length > 0}
-        data-has-actions={false}
-      >
-        <div className="module-topbar-navigation">
+    <div className="module-layout" data-layout={variant}>
+      <header ref={topbar} className="module-topbar">
+        <CommandNavigation.Provider value>
           {navigations.map(({ id, content }) => (
             <Fragment key={id}>{content}</Fragment>
           ))}
-        </div>
-        <div className="module-topbar-actions">
-          <PageHeaderActions />
-        </div>
+        </CommandNavigation.Provider>
       </header>
       <Page
         ref={content}
@@ -125,12 +127,7 @@ export function ModuleLayout({
         className={cn("module-layout-content", className)}
       >
         {showTitle ? (
-          <PageHeader
-            title={title}
-            showBreadcrumbs={false}
-            showAppActions={false}
-            actions={actions}
-          />
+          <PageHeader title={title} showBreadcrumbs={false} actions={actions} />
         ) : (
           <h1 className="sr-only">{title}</h1>
         )}
@@ -148,13 +145,13 @@ export function PageHeader({
   description,
   actions,
   showBreadcrumbs = true,
-  showAppActions = true,
   level = "h1",
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   showBreadcrumbs?: boolean;
+  /** @deprecated zachovano kvuli kompatibilite se starsimi moduly */
   showAppActions?: boolean;
   level?: "h1" | "h2";
 }) {
@@ -164,14 +161,7 @@ export function PageHeader({
       description={description}
       level={level}
       context={showBreadcrumbs && <PageBreadcrumbs currentTitle={title} />}
-      actions={
-        (actions || showAppActions) && (
-          <>
-            {actions}
-            {showAppActions && <PageHeaderActions />}
-          </>
-        )
-      }
+      actions={actions}
     />
   );
 }

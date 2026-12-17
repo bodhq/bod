@@ -1,0 +1,165 @@
+import { Paperclip, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
+
+import { useTranslation } from "../../i18n/runtime";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import {
+  mediaAccept,
+  mediaFileKey,
+  mediaFormats,
+  mediaSizeLimit,
+  selectMediaFiles,
+} from "../upload";
+import { LocalAttachment } from "./AttachmentPreview";
+
+export function useMediaSelection() {
+  const { t } = useTranslation();
+  return (files: File[], incoming: File[], multiple = true) => {
+    const selection = selectMediaFiles(multiple ? files : [], incoming, multiple ? 20 : 1);
+    const skipped = selection.rejected[0];
+    if (!skipped) return { files: selection.files, error: "" };
+    if (!multiple) return { files, error: t("media.invalid") };
+    const reason = !skipped.size
+      ? t("media.emptyFile")
+      : skipped.size > mediaSizeLimit
+        ? t("media.tooLarge")
+        : !mediaFormats.has(skipped.type)
+          ? t("media.unsupported")
+          : t("media.tooMany");
+    return {
+      files: selection.files,
+      error: t("media.skipped", { name: skipped.name, reason, count: selection.rejected.length }),
+    };
+  };
+}
+
+export function AttachmentQueue({
+  files,
+  onChange,
+  disabled,
+}: {
+  files: File[];
+  onChange: (files: File[]) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!files.length) return null;
+  return (
+    <ul className="media-queue" aria-label={t("media.attachments")}>
+      {files.map((file) => (
+        <li key={mediaFileKey(file)}>
+          <LocalAttachment file={file} />
+          <NavigationButton
+            title={t("media.remove")}
+            disabled={disabled}
+            aria-label={t("copy.labelValue", { label: t("media.remove"), value: file.name })}
+            onClick={() => onChange(files.filter((other) => other !== file))}
+          >
+            <X size={17} />
+          </NavigationButton>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function AttachmentPicker({
+  files,
+  onChange,
+  disabled,
+  multiple = false,
+}: {
+  files: File[];
+  onChange: (files: File[]) => void;
+  disabled?: boolean;
+  multiple?: boolean;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const choose = useMediaSelection();
+  const select = (incoming: File[]) => {
+    if (disabled || !incoming.length) return;
+    const next = choose(files, incoming, multiple);
+    setError(next.error);
+    if (next.files.length && (!multiple || next.files.length > files.length)) onChange(next.files);
+  };
+  const label = t(
+    multiple ? "media.chooseFiles" : files.length ? "media.replaceFile" : "media.chooseFile",
+  );
+  return (
+    <div className="media-picker">
+      <input
+        ref={input}
+        hidden
+        type="file"
+        multiple={multiple}
+        disabled={disabled}
+        accept={mediaAccept}
+        aria-label={label}
+        onChange={(event) => {
+          select(Array.from(event.currentTarget.files ?? []));
+          event.currentTarget.value = "";
+        }}
+      />
+      <NavigationButton
+        size="default"
+        className="media-drop"
+        aria-label={label}
+        aria-describedby={id}
+        title={t("media.accepted")}
+        onPaste={(event) => {
+          if (!event.clipboardData.files.length) return;
+          event.preventDefault();
+          select([...event.clipboardData.files]);
+        }}
+        disabled={disabled}
+        data-dragging={dragging || undefined}
+        onClick={() => input.current?.click()}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = disabled ? "none" : "copy";
+          setDragging(!disabled);
+        }}
+        onDragLeave={(event) => {
+          if (
+            !(event.relatedTarget instanceof Node) ||
+            !event.currentTarget.contains(event.relatedTarget)
+          )
+            setDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          if (!event.currentTarget.matches(":disabled")) select([...event.dataTransfer.files]);
+        }}
+      >
+        <Paperclip aria-hidden="true" size={18} />
+        <span className="media-drop-label">{label}</span>
+        <span className="media-drop-hint">
+          {t(multiple ? "media.dropFiles" : "media.dropFile")}
+        </span>
+        <span className="media-meta">{t("media.maxSize")}</span>
+        <span id={id} className="sr-only">
+          {t("media.accepted")}
+        </span>
+      </NavigationButton>
+      {error && (
+        <p className="media-error" role="alert">
+          {error} {t("media.accepted")}
+        </p>
+      )}
+      <AttachmentQueue
+        files={files}
+        onChange={(next) => {
+          setError("");
+          onChange(next);
+        }}
+        disabled={disabled}
+      />
+    </div>
+  );
+}

@@ -1,39 +1,27 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import require
-from bod_core.domain.workflows import audit, check_revision, record_revision
+from bod_core.domain.schemas import DomainInput, DomainRead
+from bod_core.domain.service import require
+from bod_core.domain.workflows import record_revision
 from bod_core.operations.configuration import configuration
-from bod_core.operations.service import RevisionCommand, digest, execute, reject
+from bod_core.operations.schemas import RevisionCommand
+from bod_core.operations.service import digest, execute, preview_validation, reject
 from bod_core.users.models import utcnow
-from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy import and_, exists, not_, or_, select, true
 from sqlalchemy.sql.elements import ColumnElement
+from sqlmodel import Session
 
-from .domain_service import SchoolDomainService
-from .models import ParentAccessGrants, StudentAccessContexts
+from .models import ParentStudents
 from .resources import RESOURCES
+from .service import SchoolDomainService
 
 Purpose = Literal["read", "request_excuse"]
-router = APIRouter(
-    prefix="/school",
-    tags=["parent access"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
 
 
 def school_today(repo: DomainRepository) -> date:
@@ -63,7 +51,17 @@ class ParentAccessSnapshot:
         school_year_id: UUID | None = None,
         purpose: Purpose = "read",
     ) -> set[UUID]:
-        result = set()
+        return {
+            grant["student_id"]
+            for grant in self.valid_grants(
+                day=day, school_year_id=school_year_id, purpose=purpose
+            )
+        }
+
+    def valid_grants(
+        self, *, day: date | None, school_year_id: UUID | None, purpose: Purpose
+    ) -> list[dict[str, Any]]:
+        result = []
         for grant in self.grants:
             student = grant["student_id"]
             adulthood = self.contexts.get(student, {}).get("adulthood_on")
@@ -88,8 +86,32 @@ class ParentAccessSnapshot:
                     continue
                 if grant["school_year_id"] is not None and school_year_id is None:
                     continue
-            result.add(student)
+            result.append(grant)
         return result
+
+    def students_for_interval(
+        self,
+        repo: DomainRepository,
+        date_from: date,
+        date_to: date,
+        purpose: Purpose,
+    ) -> set[UUID]:
+        require(
+            date_from < date_to <= date_from + timedelta(days=366),
+            "Období musí mít jeden den až jeden rok.",
+            reason="parent_access_interval_invalid",
+        )
+        years = repo.rows("school_years")
+        result: set[UUID] | None = None
+        day = date_from
+        while day < date_to:
+            year = next(
+                (y["id"] for y in years if y["starts_on"] <= day < y["ends_on"]), None
+            )
+            allowed = self.students(day=day, school_year_id=year, purpose=purpose)
+            result = allowed if result is None else result & allowed
+            day += timedelta(days=1)
+        return result or set()
 
 
 def student_scope(
@@ -101,7 +123,7 @@ def student_scope(
     purpose: Purpose = "read",
 ) -> ColumnElement[bool]:
     if actor.context_type == "student":
-        return student == actor.user.id  # type: ignore[no-any-return]
+        return student == actor.person_id  # type: ignore[no-any-return]
     if actor.context_type != "parent":
         return not_(true())
     grants, links, contexts = (
@@ -129,13 +151,13 @@ def student_scope(
     return and_(
         exists(
             select(1)
-            .where(links.c.parent_id == actor.user.id, links.c.student_id == student)
+            .where(links.c.parent_id == actor.person_id, links.c.student_id == student)
             .correlate_except(links)
         ),
         exists(
             select(1)
             .where(
-                grants.c.parent_id == actor.user.id,
+                grants.c.parent_id == actor.person_id,
                 grants.c.student_id == student,
                 grants.c.revoked_at.is_(None),
                 grants.c.access_from <= today,
@@ -174,6 +196,161 @@ def grant_revision(
     )
 
 
+def view(row: dict[str, Any]) -> dict[str, Any]:
+    return row | {"revision": record_revision(row)}
+
+
+def validate_grant(repo: DomainRepository, data: Any, field_prefix: str = "") -> None:
+    def check(condition: bool, message: str, field: str) -> None:
+        require(
+            condition,
+            message,
+            reason="parent_grant_invalid",
+            context={"field": field_prefix + field},
+        )
+
+    check(bool(data.source.strip()), "Uveď podklad oprávnění.", "source")
+    check(
+        not data.can_request_excuse or data.can_read,
+        "Podání omluvenek vyžaduje čtení.",
+        "can_request_excuse",
+    )
+    check(
+        data.can_read or data.can_request_excuse,
+        "Pověření musí povolovat alespoň jeden úkon.",
+        "can_read",
+    )
+    check(
+        data.access_until is None or data.access_from < data.access_until,
+        "Neplatné období přístupu.",
+        "access_until",
+    )
+    check(
+        data.record_from is None
+        or data.record_to is None
+        or data.record_from < data.record_to,
+        "Neplatné období záznamů.",
+        "record_to",
+    )
+    if data.school_year_id:
+        year = repo.one("school_years", id=data.school_year_id)
+        check(
+            data.record_from is None
+            or year["starts_on"] <= data.record_from < year["ends_on"],
+            "Počátek záznamů je mimo školní rok.",
+            "record_from",
+        )
+        check(
+            data.record_to is None
+            or year["starts_on"] < data.record_to <= year["ends_on"],
+            "Konec záznamů je mimo školní rok.",
+            "record_to",
+        )
+
+
+class FamilyLinkChange(DomainInput):
+    parent_id: UUID
+    student_id: UUID
+    operation: Literal["link", "unlink"]
+
+
+class FamilyLinks(DomainInput):
+    changes: list[FamilyLinkChange] = Field(min_length=1, max_length=500)
+
+
+class ConfirmFamilyLinks(FamilyLinks, RevisionCommand):
+    pass
+
+
+class FamilyPlan(DomainRead):
+    preview_revision: str
+    confirmation_available: bool
+    blocked_row: int | None = None
+    reason: str | None = None
+    changes: list[FamilyLinkChange]
+    revoked_grants: int
+
+
+def change_family_links(
+    payload: FamilyLinks, actor: AccessContext, session: Session
+) -> object:
+    current = SchoolDomainService(
+        session, next(item for item in RESOURCES if item.name == "parent_students")
+    )
+    repo = current.repo
+
+    def action(fresh: AccessContext) -> dict[str, Any]:
+        def plan() -> dict[str, Any]:
+            changed = []
+            evidence: list[Any] = []
+            revoked = 0
+            seen: set[tuple[UUID, UUID]] = set()
+            for item in payload.changes:
+                pair = (item.parent_id, item.student_id)
+                require(
+                    pair not in seen,
+                    "Vazba je uvedená vícekrát.",
+                    reason="family_link_duplicate",
+                    context={"row": len(evidence) + 1},
+                )
+                seen.add(pair)
+                key = item.model_dump(exclude={"operation"})
+                links = repo.rows("parent_students", **key)
+                grants = sorted(
+                    repo.rows("parent_access_grants", **key),
+                    key=lambda grant: grant["id"],
+                )
+                evidence.append([item.model_dump(), links, grants])
+                if bool(links) != (item.operation == "link"):
+                    changed.append(item)
+                    if links:
+                        revoked += sum(grant["revoked_at"] is None for grant in grants)
+            revision = digest([fresh.user.id, evidence])
+            row_number = 0
+
+            def apply() -> None:
+                nonlocal row_number
+                for item in changed:
+                    row_number = payload.changes.index(item) + 1
+                    key = item.model_dump(exclude={"operation"})
+                    if item.operation == "link":
+                        current.validate(key, None, fresh)
+                        entity = ParentStudents.model_validate(key)
+                        repo.add(entity)
+                        repo.flush()
+                        current.after_write(key, None, fresh)
+                        current.audit(fresh, entity, "created", None)
+                    else:
+                        entity = repo.entity(ParentStudents, key)
+                        current.validate_delete(key, fresh)
+                        current.audit(fresh, entity, "deleted", key)
+                        repo.remove(entity)
+                        repo.flush()
+                        current.after_write(None, key, fresh)
+
+            if isinstance(payload, ConfirmFamilyLinks):
+                if payload.expected_revision != revision:
+                    reject("stale_revision", "Obnovte náhled vazeb.")
+                apply()
+                error = None
+            else:
+                error = preview_validation(repo, apply)
+            return FamilyPlan(
+                preview_revision=revision,
+                confirmation_available=error is None,
+                blocked_row=row_number if error else None,
+                reason=(error.reason or "family_link_invalid") if error else None,
+                changes=changed,
+                revoked_grants=revoked,
+            ).model_dump(mode="json")
+
+        if isinstance(payload, ConfirmFamilyLinks):
+            return execute(repo, fresh, payload, "school.family_links", None, plan)
+        return plan()
+
+    return current.transaction(actor, "school.manage", action)
+
+
 class ParentAccessContextRead(DomainRead):
     parent_id: UUID
     student_id: UUID
@@ -181,35 +358,6 @@ class ParentAccessContextRead(DomainRead):
     adulthood_known: bool
     unrevoked_grant_count: int
     legacy_grant_count: int
-
-
-@router.get(
-    "/parent-access-grants/context/{parent_id}/{student_id}",
-    response_model=ParentAccessContextRead,
-)
-def access_context(
-    parent_id: UUID, student_id: UUID, actor: CurrentContextDep, session: SessionDep
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def read(_fresh: AccessContext) -> ParentAccessContextRead:
-        revision = grant_revision(current, parent_id, student_id)
-        rows = current.repo.rows(
-            "parent_access_grants", parent_id=parent_id, student_id=student_id
-        )
-        contexts = current.repo.rows("student_access_contexts", student_id=student_id)
-        return ParentAccessContextRead(
-            parent_id=parent_id,
-            student_id=student_id,
-            revision=revision,
-            adulthood_known=bool(contexts and contexts[0]["adulthood_on"] is not None),
-            unrevoked_grant_count=sum(r["revoked_at"] is None for r in rows),
-            legacy_grant_count=sum(
-                r["legacy"] and r["revoked_at"] is None for r in rows
-            ),
-        )
-
-    return current.transaction(actor, "school.manage", read)
 
 
 class AccessGrantCreate(RevisionCommand):
@@ -251,160 +399,8 @@ class AccessGrantRead(DomainRead):
     revision: str
 
 
-def view(row: dict[str, Any]) -> dict[str, Any]:
-    return row | {"revision": record_revision(row)}
-
-
-@router.get("/parent-access-grants", response_model=list[AccessGrantRead])
-def listing(
-    actor: CurrentContextDep,
-    session: SessionDep,
-    parent_id: UUID | None = None,
-    student_id: UUID | None = None,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def read(_fresh: AccessContext) -> object:
-        filters = {
-            k: v
-            for k, v in {"parent_id": parent_id, "student_id": student_id}.items()
-            if v is not None
-        }
-        return [
-            view(r)
-            for r in sorted(
-                current.repo.rows("parent_access_grants", **filters),
-                key=lambda r: (r["created_at"], str(r["id"])),
-                reverse=True,
-            )[offset : offset + limit]
-        ]
-
-    return current.transaction(actor, "school.manage", read)
-
-
-@router.post("/parent-access-grants", response_model=AccessGrantRead, status_code=201)
-def create(
-    payload: AccessGrantCreate, actor: CurrentContextDep, session: SessionDep
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        def apply() -> dict[str, Any]:
-            current.user_role(payload.parent_id, "parent")
-            current.user_role(payload.student_id, "student")
-            require(
-                payload.parent_id != payload.student_id, "Rodič a žák se musí lišit."
-            )
-            current_revision = grant_revision(
-                current, payload.parent_id, payload.student_id
-            )
-            if payload.expected_revision != current_revision:
-                reject(
-                    "stale_revision",
-                    "Pověření se mezitím změnila. Načti aktuální kontext.",
-                    expected_revision=payload.expected_revision,
-                    current_revision=current_revision,
-                )
-            require(
-                bool(payload.source.strip()),
-                "Uveď podklad oprávnění a případného souhlasu zletilého žáka.",
-            )
-            require(
-                not payload.can_request_excuse or payload.can_read,
-                "Podání omluvenek vyžaduje také čtení dotčených záznamů.",
-            )
-            require(
-                payload.can_read or payload.can_request_excuse,
-                "Pověření musí povolovat alespoň jeden úkon.",
-            )
-            require(
-                payload.access_until is None
-                or payload.access_from < payload.access_until,
-                "Neplatné období přístupu.",
-            )
-            require(
-                payload.record_from is None
-                or payload.record_to is None
-                or payload.record_from < payload.record_to,
-                "Neplatné období záznamů.",
-            )
-            if payload.school_year_id:
-                year = current.repo.one("school_years", id=payload.school_year_id)
-                require(
-                    payload.record_from is None
-                    or year["starts_on"] <= payload.record_from < year["ends_on"],
-                    "Počátek záznamů je mimo školní rok.",
-                )
-                require(
-                    payload.record_to is None
-                    or year["starts_on"] < payload.record_to <= year["ends_on"],
-                    "Konec záznamů je mimo školní rok.",
-                )
-            if payload.replace_existing:
-                for row in current.repo.rows(
-                    "parent_access_grants",
-                    parent_id=payload.parent_id,
-                    student_id=payload.student_id,
-                ):
-                    if row["revoked_at"] is None:
-                        old = current.repo.entity(ParentAccessGrants, {"id": row["id"]})
-                        old.revoked_at, old.revoked_by = utcnow(), fresh.user.id
-                        old.revocation_reason = "replaced_by_explicit_grant"
-                        current.repo.add(old)
-                        audit(current, fresh, "school.parent_access_revoked", old, row)
-            entity = ParentAccessGrants(
-                **payload.model_dump(
-                    exclude={"command_id", "expected_revision", "replace_existing"}
-                ),
-                created_by=fresh.user.id,
-            )
-            current.repo.add(entity)
-            current.repo.flush()
-            audit(current, fresh, "school.parent_access_granted", entity)
-            return view(entity.model_dump())
-
-        return execute(
-            current.repo,
-            fresh,
-            payload,
-            "school.parent_access_grant",
-            payload.student_id,
-            apply,
-        )
-
-    return current.transaction(actor, "school.manage", action)
-
-
 class RevokeGrant(RevisionCommand):
     reason: str = Field(min_length=1, max_length=1000)
-
-
-@router.post("/parent-access-grants/{grant_id}/revoke", response_model=AccessGrantRead)
-def revoke(
-    grant_id: UUID, payload: RevokeGrant, actor: CurrentContextDep, session: SessionDep
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        def apply() -> dict[str, Any]:
-            entity = current.repo.entity(ParentAccessGrants, {"id": grant_id})
-            before = entity.model_dump()
-            check_revision(payload, before)
-            require(entity.revoked_at is None, "Pověření je již odvolané.")
-            entity.revoked_at, entity.revoked_by = utcnow(), fresh.user.id
-            entity.revocation_reason = payload.reason
-            current.repo.add(entity)
-            current.repo.flush()
-            audit(current, fresh, "school.parent_access_revoked", entity, before)
-            return view(entity.model_dump())
-
-        return execute(
-            current.repo, fresh, payload, "school.parent_access_revoke", grant_id, apply
-        )
-
-    return current.transaction(actor, "school.manage", action)
 
 
 class StudentAccessWrite(RevisionCommand):
@@ -417,64 +413,3 @@ class StudentAccessRead(DomainRead):
     adulthood_on: date | None = None
     source: str | None = None
     revision: str
-
-
-@router.get("/student-access-contexts/{student_id}", response_model=StudentAccessRead)
-def context(student_id: UUID, actor: CurrentContextDep, session: SessionDep) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def read(_fresh: AccessContext) -> object:
-        current.repo.one("users", id=student_id)
-        rows = current.repo.rows("student_access_contexts", student_id=student_id)
-        return view(rows[0] if rows else {"student_id": student_id})
-
-    return current.transaction(actor, "school.manage", read)
-
-
-@router.put("/student-access-contexts/{student_id}", response_model=StudentAccessRead)
-def configure(
-    student_id: UUID,
-    payload: StudentAccessWrite,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        def apply() -> dict[str, Any]:
-            current.user_role(student_id, "student")
-            rows = current.repo.rows("student_access_contexts", student_id=student_id)
-            check_revision(payload, rows[0] if rows else {"student_id": student_id})
-            require(bool(payload.source.strip()), "Uveď zdroj ověření zletilosti.")
-            entity = (
-                current.repo.entity(StudentAccessContexts, {"student_id": student_id})
-                if rows
-                else StudentAccessContexts(
-                    student_id=student_id,
-                    source=payload.source,
-                    updated_by=fresh.user.id,
-                )
-            )
-            entity.adulthood_on, entity.source = payload.adulthood_on, payload.source
-            entity.updated_by, entity.updated_at = fresh.user.id, utcnow()
-            current.repo.add(entity)
-            current.repo.flush()
-            audit(
-                current,
-                fresh,
-                "school.student_access_context_updated",
-                entity,
-                rows[0] if rows else None,
-            )
-            return view(entity.model_dump())
-
-        return execute(
-            current.repo,
-            fresh,
-            payload,
-            "school.student_access_context",
-            student_id,
-            apply,
-        )
-
-    return current.transaction(actor, "school.manage", action)

@@ -1,0 +1,137 @@
+{
+  "source_url": "https://msmt.gov.cz/media/wp-content/uploads/2025/08/Priklady_posloupnosti_vet-1.xlsx",
+  "source_sha256": "a30461ef18ffff852e5b33521ced499f4e2a5ce66582fb3def1d36d184036e3a",
+  "sheet": "SŠ_KON_VOŠ",
+  "examples": [
+    {
+      "name": "advancement_variant_2",
+      "records": [
+        {
+          "source_row": 19,
+          "attributes": {
+            "RODC": "095218X001",
+            "OBOR": "7941K41",
+            "ROCNIK": "2",
+            "TRIDA": "2.A",
+            "PRIZN_ST": "1",
+            "KOD_ZMEN": "0",
+            "KOD_VETY": "1",
+            "PLAT_ZAC": "2025-09-01",
+            "PLAT_KON": "2026-01-31"
+          }
+        },
+        {
+          "source_row": 20,
+          "attributes": {
+            "RODC": "095218X001",
+            "OBOR": "7941K41",
+            "ROCNIK": "2",
+            "TRIDA": "2.A",
+            "PRIZN_ST": "1",
+            "KOD_ZMEN": "0",
+            "KOD_VETY": "1",
+            "PLAT_ZAC": "2026-02-01",
+            "PLAT_KON": "2026-08-31"
+          }
+        },
+        {
+          "source_row": 21,
+          "attributes": {
+            "RODC": "095218X001",
+            "OBOR": "7941K41",
+            "ROCNIK": "3",
+            "TRIDA": "3.A",
+            "PRIZN_ST": "1",
+            "KOD_ZMEN": "0",
+            "KOD_VETY": "1",
+            "PLAT_ZAC": "2026-09-01",
+            "OML_H": "32",
+            "NEOML_H": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "failed_exam_then_success",
+      "records": [
+        {
+          "source_row": 88,
+          "attributes": {
+            "RODC": "080711X001",
+            "OBOR": "7941K41",
+            "ROCNIK": "4",
+            "PRIZN_ST": "1",
+            "KOD_ZMEN": "0",
+            "KOD_VETY": "1",
+            "PLAT_ZAC": "2026-02-01",
+            "PLAT_KON": "2026-06-07"
+          }
+        },
+        {
+          "source_row": 89,
+          "attributes": {
+            "RODC": "080711X001",
+            "OBOR": "7941K41",
+            "ROCNIK": "4",
+            "KOD_OPAK": "1",
+            "VYSLCELK": "3",
+            "KOD_ZK": "2",
+            "ZKDAT": "2026-06-08",
+            "PRIZN_ST": "1",
+            "JAZM": "02",
+            "KOD_ZMEN": "5",
+            "ZMENDAT": "2026-06-08",
+            "KOD_VETY": "1",
+            "PLAT_ZAC": "2026-06-08",
+            "PLAT_KON": "2026-06-30"
+          }
+        },
+        {
+          "source_row": 90,
+          "attributes": {
+            "RODC": "080711X001",
+            "OBOR": "7941K41",
+            "ROCNIK": "4",
+            "KOD_UKON": "2",
+            "UKONDAT": "2026-06-30",
+            "KOD_OPAK": "1",
+            "VYSLCELK": "3",
+            "KOD_ZK": "2",
+            "ZKDAT": "2026-06-08",
+            "PRIZN_ST": "7",
+            "JAZM": "02",
+            "KOD_ZMEN": "2",
+            "ZMENDAT": "2026-07-01",
+            "KOD_VETY": "3",
+            "PLAT_ZAC": "2026-07-01",
+            "PLAT_KON": "2026-09-25",
+            "OML_H": "32",
+            "NEOML_H": "0"
+          }
+        },
+        {
+          "source_row": 91,
+          "attributes": {
+            "RODC": "080711X001",
+            "OBOR": "7941K41",
+            "ROCNIK": "4",
+            "KOD_UKON": "2",
+            "UKONDAT": "2026-06-30",
+            "KOD_OPAK": "3",
+            "VYSLCELK": "1",
+            "SERIE_V": "AB",
+            "CTISK_V": "111111",
+            "KOD_ZK": "2",
+            "ZKDAT": "2026-09-26",
+            "PRIZN_ST": "7",
+            "JAZM": "02",
+            "KOD_ZMEN": "5",
+            "ZMENDAT": "2026-09-26",
+            "KOD_VETY": "4",
+            "PLAT_ZAC": "2026-09-26"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -3,9 +3,9 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_school.audiences import record_recipient_allowed, teaches_group
 from bod_school.parent_access import ParentAccessSnapshot
 
@@ -76,10 +76,10 @@ def authorize(
         except (KeyError, TypeError, ValueError):
             return False
         if actor.context_type == "student":
-            return actor.user.id == student_id
+            return actor.person_id == student_id
         if actor.context_type != "parent":
             return False
-        access = ParentAccessSnapshot(repo, actor.user.id)
+        access = ParentAccessSnapshot(repo, actor.person_id)
         return any(
             student_id in access.students(day=day, school_year_id=year)
             for year in years

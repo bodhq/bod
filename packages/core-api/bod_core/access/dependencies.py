@@ -1,11 +1,12 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from fastapi import Depends
 
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+
 from .repository import AccessRepository
-from .services import AccessContext, AccessService
+from .service import AccessContext, AccessService
 
 
 def get_access_service(db: SessionDep) -> AccessService:

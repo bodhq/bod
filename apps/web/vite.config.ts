@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, type Stats, unwatchFile, watchFile } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 
@@ -11,11 +11,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import sbom from "rollup-plugin-sbom";
 import { defineConfig, normalizePath } from "vite";
 
-import { ShellPlaceholder } from "../../packages/core-web/src/shell/ShellFrame";
+import { applyAppearance } from "../../packages/core-web/src/appearance/attributes";
+import { ShellPlaceholder } from "../../packages/core-web/src/shell/components/ShellFrame";
 import { prepareAppearance } from "./src/bootstrap";
 
 // One build contract for the application host and independently shipped agendas.
-export default defineConfig((): import("vite").UserConfig => {
+export default defineConfig(({ mode }): import("vite").UserConfig => {
   const workspace = resolve(import.meta.dirname, "../..");
   const id = process.env.BOD_MODULE;
   if (id && !/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("Invalid module identifier");
@@ -77,6 +78,20 @@ export default defineConfig((): import("vite").UserConfig => {
         configureServer(server) {
           const coreSource = `${normalizePath(resolve(workspace, "packages/core-web/src"))}/`;
           let timer: ReturnType<typeof setTimeout> | undefined;
+          let moduleTimer: ReturnType<typeof setTimeout> | undefined;
+          const moduleManifests = moduleNames.map((name) =>
+            resolve(workspace, "modules", name, "web/dist/mf-manifest.json"),
+          );
+          // hotovy manifest muze pri sestaveni zmizet a vzniknout znovu mimo strom hosta
+          const refreshModule = (current: Stats, previous: Stats) => {
+            if (!current.size || current.mtimeMs === previous.mtimeMs) return;
+            clearTimeout(moduleTimer);
+            moduleTimer = setTimeout(() => {
+              server.ws.send({ type: "full-reload" });
+            }, 250);
+          };
+          for (const manifest of moduleManifests)
+            watchFile(manifest, { interval: 500, persistent: false }, refreshModule);
           // federovane jadro je predkompilovane; zmena zdroje vyzaduje i novou cache
           const refreshCore = (file: string) => {
             if (!normalizePath(file).startsWith(coreSource) || !/\.tsx?$/.test(file)) return;
@@ -91,7 +106,9 @@ export default defineConfig((): import("vite").UserConfig => {
           server.watcher.on("change", refreshCore);
           server.httpServer?.once("close", () => {
             clearTimeout(timer);
+            clearTimeout(moduleTimer);
             server.watcher.off("change", refreshCore);
+            for (const manifest of moduleManifests) unwatchFile(manifest, refreshModule);
           });
         },
       },
@@ -111,8 +128,8 @@ export default defineConfig((): import("vite").UserConfig => {
             tags: [
               {
                 tag: "script",
-                children: `(${prepareAppearance.toString()})()`,
-                injectTo: "head-prepend",
+                children: `(${prepareAppearance.toString()})(${applyAppearance.toString()})`,
+                injectTo: "head",
               },
             ],
           };
@@ -154,12 +171,14 @@ export default defineConfig((): import("vite").UserConfig => {
         shared,
       }),
     ],
+    optimizeDeps: { exclude: ["pdfjs-dist/build/pdf.worker.min.mjs?url"] },
     css: { postcss: { plugins: [tailwind()] } },
     resolve: { alias: { "@": resolve(workspace, "apps/web/src") } },
     build: {
       target: "es2022",
       outDir: resolve(root, "dist"),
-      emptyOutDir: true,
+      // otevrene vyvojove stranky musi docist i chunky predchoziho sestaveni
+      emptyOutDir: !id || mode !== "development",
       ...(id ? { rollupOptions: { input: resolve(source, "entry.tsx") } } : {}),
     },
     server: {

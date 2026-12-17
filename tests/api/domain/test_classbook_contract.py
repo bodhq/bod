@@ -389,3 +389,46 @@ def test_concurrent_batch_and_single_decisions_are_atomic(teacher, student, excu
         assert items[records[0]["id"]]["item"]["decision"] == "pending"
         assert not items[records[0]["id"]]["attendance"]["is_excused"]
         assert items[records[1]["id"]]["item"]["decision"] == "rejected"
+
+
+def test_private_reminder_and_repeat_resolution(api, teacher, student, clients):
+    data = setup_plan(api, teacher, student)
+    lesson = post(
+        api,
+        "classbook/lessons",
+        dict(
+            group_id=data["group"]["id"],
+            subject_id=data["subject"]["id"],
+            actual_teacher_id=str(teacher.actor_id),
+            starts_at="2026-09-01T08:00:00+02:00",
+            ends_at="2026-09-01T08:45:00+02:00",
+            topic="Rovnice",
+        ),
+    )
+    record = mark(teacher, lesson, student, note="Soukromá poznámka").json()
+    assert (
+        teacher.post(
+            f"/api/v1/classbook/classbook-entries/{lesson['id']}/sign"
+        ).status_code
+        == 200
+    )
+    path = f"/api/v1/classbook/attendance/{record['id']}/reminders"
+    assert clients("teacher").get(path).status_code == 403
+    command = dict(command_id=str(uuid4()), recipient_id=str(student.actor_id))
+    response = teacher.post(path, json=command)
+    assert response.status_code == 200, response.text
+    assert response.json()[0]["sent_at"]
+    assert response.json()[0]["read_at"] is None
+    assert teacher.post(path, json=command).json() == response.json()
+    decision = dict(
+        command_id=str(uuid4()),
+        resolution="excused",
+        reason="Doloženo",
+        records=[dict(id=record["id"], expected_updated_at=record["updated_at"])],
+    )
+    url = "/api/v1/classbook/attendance-resolution"
+    result = teacher.post(url, json=decision)
+    assert result.status_code == 200, result.text
+    assert result.json()[0]["is_excused"]
+    assert "Soukromá poznámka" not in result.text
+    assert teacher.post(url, json=decision).json() == result.json()

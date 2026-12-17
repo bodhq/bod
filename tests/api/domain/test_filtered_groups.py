@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 import pytest
 from bod_core.access.models import UserRole
 from bod_core.audit.models import AuditEvent
+from bod_core.people.models import Person
 from bod_core.security import DUMMY_PASSWORD_HASH
 from bod_core.users.models import User
 from bod_school.models import ClassEnrollments
@@ -101,6 +102,10 @@ def school(api, engine, student):
             )
             db.add(pupil)
             db.flush()
+            if key == "inactive":
+                person = db.get(Person, pupil.person_id)
+                person.is_active = False
+                db.add(person)
             db.add(UserRole(user_id=pupil.id, role_code="student"))
             db.add(
                 ClassEnrollments(
@@ -283,12 +288,17 @@ def test_future_membership_conflict_rolls_back_whole_batch_and_audit(
     assert snapshot(engine) == before
 
 
-def test_create_rolls_back_group_memberships_and_audit_if_student_role_was_removed(
+def test_create_rolls_back_group_memberships_and_audit_if_record_role_was_removed(
     api, engine, school
 ):
     with Session(engine) as db:
         role = db.get(UserRole, (UUID(school["pupils"]["female_b"]), "student"))
         db.delete(role)
+        from bod_school.models import SchoolPersonRole
+
+        db.delete(
+            db.get(SchoolPersonRole, (UUID(school["pupils"]["female_b"]), "student"))
+        )
         db.commit()
     before = snapshot(engine)
     response = api.post(

@@ -15,11 +15,11 @@ import {
   ViewSwitcher,
 } from "@bod/core";
 
+import { PriorityEditor } from "../components/PriorityEditor";
 import { RuleCard } from "../components/RuleCard";
+import { usePlanningPreferences } from "../hooks/usePlanningPreferences";
 import { scopedPreferences } from "../options";
-import { PriorityEditor } from "../PriorityEditor";
 import "../styles.css";
-import { usePlanningPreferences } from "../usePlanningPreferences";
 
 export function PlanningPreferences({ version }: { version: Row }) {
   const { t } = useTranslation("timetable");
@@ -74,17 +74,6 @@ export function PlanningPreferences({ version }: { version: Row }) {
             </div>
           }
         />
-        {!!missingDefaults.length && (
-          <p>{t("priority.missingDefaults", { count: missingDefaults.length })}</p>
-        )}
-        {install.isError && <ErrorState error={install.error} onRetry={overview.retry} />}
-        {install.isSuccess && (
-          <p role="status">
-            {t("priority.defaultsInstalled", { count: install.data.created_rule_ids.length })}
-          </p>
-        )}
-        {!writable && <p>{t("studio.readOnlyHint")}</p>}
-        {remove.isError && <ErrorState error={remove.error} />}
         <div className="planner-rule-controls">
           <ViewSwitcher
             label={t("priority.category")}
@@ -103,6 +92,17 @@ export function PlanningPreferences({ version }: { version: Row }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
+        {!!missingDefaults.length && (
+          <p>{t("priority.missingDefaults", { count: missingDefaults.length })}</p>
+        )}
+        {install.isError && <ErrorState error={install.error} onRetry={overview.retry} />}
+        {install.isSuccess && (
+          <p role="status">
+            {t("priority.defaultsInstalled", { count: install.data.created_rule_ids.length })}
+          </p>
+        )}
+        {!writable && <p>{t("studio.readOnlyHint")}</p>}
+        {remove.isError && <ErrorState error={remove.error} />}
       </Panel>
       {category === "required" && !term && (
         <Panel className="ui-stack">

@@ -5,6 +5,7 @@ import type {
 } from "@bod/api-client/types.gen";
 
 import {
+  ContentColumns,
   DataTable,
   DateText,
   DetailList,
@@ -13,7 +14,9 @@ import {
   useTranslation,
 } from "@bod/core";
 
-import { analysisCs } from "../../analysis/messages";
+import { cs as analysisCs } from "../../../i18n/planning/analysis";
+import { comparisonIssue } from "../review";
+import { generationActive } from "../status";
 import "./progress.css";
 import { QualityHistory } from "./QualityHistory";
 
@@ -22,18 +25,15 @@ type Label = {
 }[keyof typeof analysisCs];
 
 export function GenerationDiagnostics({
-  run,
   result,
   comparison,
 }: {
-  run: GenerationRunRead;
   result: GenerationResult;
   comparison?: GenerationPreview | null;
 }) {
   const { t, i18n } = useTranslation("timetable");
   const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 });
-  const clock = useSchoolClock(1000);
-  const now = run.finished_at ? Date.parse(run.finished_at) : (clock?.now ?? Date.now());
+  const stats = result.search_statistics;
   const totals = new Map<string, number>();
   for (const component of result.score_breakdown)
     totals.set(component.code, (totals.get(component.code) ?? 0) + component.penalty);
@@ -70,36 +70,54 @@ export function GenerationDiagnostics({
             : []),
         ]}
       />
-      {result.search_statistics && (
+      {stats && (
         <DetailSection title={t("generator.searchStatistics")}>
-          <p>{t("generator.searchStatisticsHint")}</p>
+          <p>
+            {t(
+              stats.optimality_proven
+                ? "generator.searchMinimum"
+                : "generator.searchStatisticsHint",
+            )}
+          </p>
           <DetailList
             items={[
               {
+                key: "modelProof",
+                label: t("generator.modelProof"),
+                value: t(
+                  stats.optimality_proven
+                    ? "generator.optimalityProven"
+                    : "generator.optimalityUnknown",
+                ),
+              },
+              {
                 key: "objective",
                 label: t("generator.searchObjective"),
-                value: number.format(result.search_statistics.objective),
+                value: number.format(stats.objective),
               },
               {
                 key: "bound",
                 label: t("generator.searchBound"),
-                value: number.format(result.search_statistics.best_bound),
+                value: number.format(stats.best_bound),
               },
               {
                 key: "gap",
                 label: t("generator.searchGap"),
-                value: new Intl.NumberFormat(i18n.resolvedLanguage, {
-                  style: "percent",
-                  maximumFractionDigits: 2,
-                }).format(result.search_statistics.relative_gap),
+                value: t("generator.searchGapValue", {
+                  points: number.format(Math.max(0, stats.objective - stats.best_bound)),
+                  percent: new Intl.NumberFormat(i18n.resolvedLanguage, {
+                    style: "percent",
+                    maximumSignificantDigits: 4,
+                  }).format(stats.relative_gap),
+                }),
               },
             ]}
           />
         </DetailSection>
       )}
       {!result.progress_tracking_started_at && <p>{t("generator.progressUnavailable")}</p>}
-      <QualityHistory run={run} result={result} now={now} />
-      {comparison && (
+
+      {comparison && !comparisonIssue(comparison) && (
         <DetailList
           items={(["soft_penalty", "gap_penalty", "late_end_penalty"] as const).map((key) => ({
             key,
@@ -150,67 +168,136 @@ export function GenerationDiagnostics({
   );
 }
 
-export function GenerationProgress({
-  run,
-  result,
-}: {
-  run: GenerationRunRead;
-  result?: GenerationResult | null;
-}) {
-  const { t } = useTranslation("timetable");
+export function GenerationProgress({ run, result }: ProgressProps) {
+  const active = generationActive(run);
+  const end = run.finished_at ? Date.parse(run.finished_at) : null;
+  const metrics = active ? (
+    <LiveProgress run={run} result={result} />
+  ) : (
+    <ProgressDetails run={run} result={result} now={end} />
+  );
+  const history = result?.quality_history ?? [];
+  const latest = history.at(-1);
+  if (!result?.complete || !latest?.complete) return metrics;
+  // zmena pokryti uceben nebo dotace zacina nove srovnatelne obdobi
+  const points = history.filter(
+    (point) =>
+      point.complete &&
+      point.missing_rooms === latest.missing_rooms &&
+      point.required_periods === latest.required_periods &&
+      point.placed_periods === latest.placed_periods,
+  );
+  return (
+    <ContentColumns layout="paired">
+      {metrics}
+      <QualityHistory points={points} active={active} now={end ?? Date.parse(latest.recorded_at)} />
+    </ContentColumns>
+  );
+}
+
+type ProgressProps = { run: GenerationRunRead; result?: GenerationResult | null };
+
+function LiveProgress(props: ProgressProps) {
   const clock = useSchoolClock(1000);
-  const now = run.finished_at ? Date.parse(run.finished_at) : (clock?.now ?? Date.now());
-  const active = run.status === "running" || run.status === "queued";
+  return <ProgressDetails {...props} now={clock?.now ?? null} />;
+}
+
+function ProgressDetails({ run, result, now }: ProgressProps & { now: number | null }) {
+  const { t } = useTranslation("timetable");
   const duration = (start: string) => {
-    const seconds = Math.max(0, Math.floor((now - Date.parse(start)) / 1000));
+    const seconds = Math.max(
+      0,
+      Math.floor(((now ?? Date.parse(start)) - Date.parse(start)) / 1000),
+    );
+    const minutes = Math.floor(seconds / 60);
     return seconds < 60
       ? t("generator.elapsedSeconds", { count: seconds })
-      : t("generator.elapsedValue", {
-          hours: Math.floor(seconds / 3600),
-          minutes: Math.floor(seconds / 60) % 60,
-        });
+      : minutes < 60
+        ? t("generator.elapsedMinutes", { minutes, seconds: seconds % 60 })
+        : t("generator.elapsedValue", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
   };
-  const phase = run.status === "queued" ? "queued" : (run.search_progress?.phase ?? "unknown");
+  const latest = result?.quality_history?.at(-1);
+  const active = generationActive(run);
+  const lastChange = result?.last_improvement_at;
+  const previousAttempt =
+    lastChange && run.started_at && Date.parse(lastChange) < Date.parse(run.started_at);
+  const hasCoverage =
+    result?.placed_periods != null &&
+    result.required_periods != null &&
+    result.required_periods > 0;
+  if (!result && !run.started_at) return null;
+  const metrics = [
+    ...(run.started_at && now
+      ? [
+          {
+            key: "duration",
+            label: t(run.attempt > 1 ? "generator.thisAttempt" : "generator.elapsed"),
+            value: duration(run.started_at),
+          },
+        ]
+      : []),
+    ...(active && !result?.complete && now && run.search_progress?.changed_at
+      ? [
+          {
+            key: "phaseTime",
+            label: t("generator.phaseDuration"),
+            value: duration(run.search_progress.changed_at),
+          },
+        ]
+      : []),
+    ...(hasCoverage
+      ? [
+          {
+            key: "placed",
+            label: t("generator.placedLabel"),
+            value: t("generator.placedValue", {
+              placed: result.placed_periods ?? 0,
+              required: result.required_periods ?? 0,
+            }),
+          },
+        ]
+      : []),
+    ...(latest?.missing_rooms
+      ? [{ key: "rooms", label: t("generator.missingRooms"), value: latest.missing_rooms }]
+      : []),
+    ...(result?.progress_tracking_started_at
+      ? [
+          {
+            key: "improvements",
+            label: t("generator.improvements"),
+            value: result.improvement_count ?? 0,
+          },
+        ]
+      : []),
+    ...((!active || previousAttempt) && result?.last_improvement_at
+      ? [
+          {
+            key: "lastImproved",
+            label: t(
+              previousAttempt && active ? "generator.previousAttempt" : "generator.lastImproved",
+            ),
+            value: <DateText value={result.last_improvement_at} includeTime />,
+          },
+        ]
+      : []),
+    ...(now && latest && lastChange && !previousAttempt && active
+      ? [
+          {
+            key: "latest",
+            label: t("generator.sinceImprovement"),
+            value: duration(lastChange),
+          },
+        ]
+      : []),
+  ];
   return (
-    <div className="ui-stack">
-      <DetailList
-        items={[
-          ...(active
-            ? [
-                {
-                  key: "phase",
-                  label: t("generator.currentPhase"),
-                  value: t(`generator.phase.${phase}`),
-                },
-              ]
-            : []),
-          ...(run.started_at
-            ? [{ key: "elapsed", label: t("generator.elapsed"), value: duration(run.started_at) }]
-            : []),
-          ...(result?.placed_periods != null && result.required_periods != null
-            ? [
-                {
-                  key: "placed",
-                  label: t("generator.placedLabel"),
-                  value: t("generator.placedValue", {
-                    placed: result.placed_periods,
-                    required: result.required_periods,
-                  }),
-                },
-              ]
-            : []),
-          ...(result?.last_improvement_at
-            ? [
-                {
-                  key: "improved",
-                  label: t("generator.sinceImprovement"),
-                  value: duration(result.last_improvement_at),
-                },
-              ]
-            : []),
-        ]}
-      />
-      {active && result?.complete && <p>{t("generator.coverageCompleteHint")}</p>}
-    </div>
+    <dl className="generation-metrics">
+      {metrics.map((item) => (
+        <div key={item.key}>
+          <dt>{item.label}</dt>
+          <dd>{item.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

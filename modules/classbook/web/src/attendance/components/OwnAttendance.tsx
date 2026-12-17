@@ -1,8 +1,8 @@
 import {
-  Badge,
-  BadgeGroup,
   Button,
+  CancelButton,
   DisclosureSummary,
+  dateLabel,
   EmptyState,
   ErrorState,
   FormActions,
@@ -10,7 +10,10 @@ import {
   Panel,
   PanelHeader,
   Textarea,
+  timeLabel,
   useTranslation,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
 
 import { useOwnAttendance } from "../hooks/useOwnAttendance";
@@ -39,6 +42,8 @@ export function OwnAttendance({
     setReason,
     invalidSelection,
     send,
+    uncertain,
+    locked,
   } = attendance;
   const canRequest = can("attendance.request");
   return (
@@ -54,7 +59,7 @@ export function OwnAttendance({
       >
         <AttendancePeriodFields
           attendance={attendance}
-          disabled={send.isPending}
+          disabled={locked}
           label={t("excuses.absencePeriod")}
         />
         {rangeError || !student ? null : query.isPending ? (
@@ -71,14 +76,60 @@ export function OwnAttendance({
           />
         ) : query.isError ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : attendance.suggest && attendance.recent.isPending ? (
+          <LoadingState />
+        ) : attendance.suggest && attendance.recent.isError ? (
+          <ErrorState error={attendance.recent.error} onRetry={() => attendance.recent.refetch()} />
+        ) : !visible.length && attendance.availableDays.length ? (
+          <div className="ui-stack" data-compact="true">
+            <h3 className="font-semibold">{t("excuses.availableDays")}</h3>
+            <div className="page-actions">
+              {attendance.availableDays.map(([date, count]) => (
+                <Button
+                  key={date}
+                  variant="secondary"
+                  disabled={locked}
+                  onClick={() => attendance.setPeriod({ from: date, to: date })}
+                >
+                  {t("excuses.dayChoice", { date: dateLabel(date), count })}
+                </Button>
+              ))}
+            </div>
+          </div>
         ) : !visible.length ? (
           <EmptyState title={t("excuses.noHours")} description={t("excuses.noHoursDescription")} />
         ) : (
           <>
-            <BadgeGroup>
-              <Badge kind="count">{t("excuses.hourCount", { count: chosen.length })}</Badge>
-              {studentName && <Badge kind="person">{studentName}</Badge>}
-            </BadgeGroup>
+            <ValueGroup>
+              <ValueText>{t("excuses.hourCount", { count: chosen.length })}</ValueText>
+              {studentName && <ValueText>{studentName}</ValueText>}
+            </ValueGroup>
+            {chosen.length > 0 && chosen.length <= 3 && (
+              <ul className="ui-stack" data-compact="true">
+                {chosen.map((row) => (
+                  <li key={row.id}>
+                    <div>
+                      <strong>{row.subject_name}</strong>
+                    </div>
+                    <ValueGroup>
+                      {row.starts_at && (
+                        <ValueText>
+                          {attendance.period.from !== attendance.period.to &&
+                            `${dateLabel(row.starts_at)} `}
+                          {timeLabel(row.starts_at)}
+                          {row.ends_at && `–${timeLabel(row.ends_at)}`}
+                        </ValueText>
+                      )}
+                      {row.absence_minutes != null && (
+                        <ValueText>
+                          {t("summary.minutes", { count: row.absence_minutes })}
+                        </ValueText>
+                      )}
+                    </ValueGroup>
+                  </li>
+                ))}
+              </ul>
+            )}
             <details className="classbook-help">
               <DisclosureSummary tabIndex={0}>{t("excuses.adjustHours")}</DisclosureSummary>
               <p className="attendance-hint">{t("excuses.hoursDescription")}</p>
@@ -93,7 +144,7 @@ export function OwnAttendance({
                     record={record}
                     checked={selected.includes(record.id)}
                     selectionEnabled={canRequest}
-                    busy={send.isPending}
+                    busy={locked}
                     selectionLimitReached={selected.length >= 100}
                     onCheckedChange={(checked) =>
                       setSelected(
@@ -108,7 +159,7 @@ export function OwnAttendance({
               {selected.length !== eligible.length && (
                 <Button
                   variant="secondary"
-                  disabled={send.isPending}
+                  disabled={locked}
                   onClick={() => setSelected(eligible.map((record) => record.id))}
                 >
                   {t("excuses.restoreHours")}
@@ -117,16 +168,18 @@ export function OwnAttendance({
             </details>
           </>
         )}
-        <Textarea
-          label={t("excuses.reason")}
-          description={t("excuses.reasonDescription")}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          required
-          maxLength={10000}
-          disabled={send.isPending}
-        />
-        {invalidSelection && !send.isPending && (
+        {(!!visible.length || !!reason || uncertain) && (
+          <Textarea
+            label={t("excuses.reason")}
+            description={t("excuses.reasonDescription")}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            required
+            maxLength={10000}
+            disabled={locked}
+          />
+        )}
+        {invalidSelection && !locked && (
           <ErrorState
             title={t("excuses.selectionChanged")}
             message={t("excuses.selectionChangedDescription")}
@@ -138,25 +191,37 @@ export function OwnAttendance({
             message={t("excuses.tooManyHoursDescription")}
           />
         )}
+        {uncertain && <p role="alert">{t("excuseCommand.uncertainSubmission")}</p>}
         {send.isError && <ErrorState title={t("excuses.sendError")} error={send.error} />}
-        <FormActions
-          submitLabel={t("excuses.send")}
-          cancelLabel={t(attendance.dirty ? "excuses.discard" : "excuses.back")}
-          onCancel={attendance.cancel}
-          dirty={attendance.dirty}
-          pending={send.isPending}
-          disabled={
-            !canRequest ||
-            !student ||
-            !!rangeError ||
-            !chosen.length ||
-            selected.length > 100 ||
-            invalidSelection ||
-            query.isFetching ||
-            query.isError ||
-            !reason.trim()
-          }
-        />
+        {!visible.length && !uncertain && !invalidSelection ? (
+          <div className="form-actions">
+            <CancelButton onClick={attendance.cancel} dirty={attendance.dirty}>
+              {t(attendance.dirty ? "excuses.discard" : "excuses.back")}
+            </CancelButton>
+          </div>
+        ) : (
+          <FormActions
+            submitLabel={t(uncertain ? "excuseCommand.verify" : "excuses.send")}
+            cancelLabel={t(
+              uncertain ? "copy.close" : attendance.dirty ? "excuses.discard" : "excuses.back",
+            )}
+            onCancel={attendance.cancel}
+            dirty={attendance.dirty && !uncertain}
+            pending={send.isPending}
+            disabled={
+              !canRequest ||
+              (!uncertain &&
+                (!student ||
+                  !!rangeError ||
+                  !chosen.length ||
+                  selected.length > 100 ||
+                  invalidSelection ||
+                  query.isFetching ||
+                  query.isError ||
+                  !reason.trim()))
+            }
+          />
+        )}
       </form>
     </Panel>
   );

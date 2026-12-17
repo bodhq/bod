@@ -1,0 +1,138 @@
+import type { MessageShape } from "@bod/core";
+
+export const cs = {
+  "classes.formTeacher": "Třídní učitel: {{name}}",
+  "roster.find": "Najít žáka",
+  "roster.group": "Výuková skupina",
+  "roster.anyGroup": "Všechny skupiny",
+  "roster.noMatch": "Výběru neodpovídá žádný žák.",
+  "roster.reset": "Zobrazit celou třídu",
+  "roster.noAccess": "Jmenný seznam není pro tuto roli dostupný",
+  "roster.accessHint":
+    "Správa žáků třídy potřebuje oprávnění ke čtení uživatelských účtů. Obraťte se na správce školy.",
+  "roster.familyTitle": "Rodiče a kontakty, {{name}}",
+  "roster.enrollmentTitle": "Zařazení žáka do třídy",
+  "roster.enrollmentHint": "Období, obor studia a zaměření ve třídě {{name}}.",
+  "roster.firstDay": "První den ve třídě",
+  "roster.lastDay": "Poslední den ve třídě",
+  "roster.addYearHint": "Vybraní žáci budou patřit do třídy {{name}} po celý školní rok {{year}}.",
+  "roster.addPeriodHint": "Vybraní žáci budou patřit do třídy {{name}} ve zvoleném období.",
+  "roster.otherPeriod": "Jiné období než celý školní rok",
+  "roster.candidatesHint":
+    "Nabízíme aktivní žáky, kteří ve vybraném období nemají přiřazení do jiné třídy.",
+  "roster.noCandidates":
+    "Žádní další žáci odpovídající výběru. Zkontrolujte období a zařazení do jiných tříd.",
+  "roster.partial": "Část žáků už je přiřazená. Zbývající můžete uložit znovu.",
+  "roster.failed": "Žáky se nepodařilo přiřadit",
+  "roster.cancel": "Zrušit",
+  "roster.assign": "Přidat vybrané žáky ({{count}})",
+  "roster.title": "Žáci třídy",
+  "roster.count": "Žáků: {{count}}",
+  "roster.add": "Přidat žáky do třídy",
+  "roster.empty": "Třída zatím nemá žádné žáky",
+  "roster.emptyHint":
+    "Vyberte žáky ze školního seznamu. Přiřazení ke třídě a školnímu roku vyplníme za vás.",
+  "roster.unavailable": "Žák s nedostupným účtem",
+  "roster.wholeYear": "Celý školní rok",
+  "roster.editEnrollment": "Upravit zařazení",
+  "roster.family": "Rodiče a kontakty",
+  "classes.teacherUnavailable": "Účet učitele není dostupný",
+  "classes.removeTitle": "Odstranit třídu?",
+  "classes.removeDescription":
+    "Odstraníte třídu {{name}}. Pokud má navazující záznamy, systém odstranění odmítne.",
+  "classes.remove": "Odstranit třídu",
+  "classes.title": "Třídy",
+  "classes.description":
+    "Založte třídu, vyberte třídního učitele a přidejte žáky ze školního seznamu.",
+  "classes.create": "Nová třída",
+  "classes.needYear": "Nejprve založte školní rok",
+  "classes.openYears": "Přejít na školní roky",
+  "classes.search": "Hledat třídu nebo třídního učitele",
+  "classes.searchStudents": "Třída, žák nebo třídní učitel",
+  "classes.students": "Žáků: {{count}}",
+  "classes.grade": "{{grade}}. ročník",
+  "classes.noTeacher": "Třídní učitel není přiřazen",
+  "classes.open": "Otevřít třídu",
+  "classes.empty": "Zatím nemáte žádné třídy",
+  "classes.emptyHint":
+    "Tlačítkem Nová třída založíte první třídu. Potom vyberete její žáky najednou.",
+  "classes.noMatch": "Žádná odpovídající třída",
+  "classes.back": "Zpět na třídy",
+  "classes.edit": "Upravit třídu",
+  "classes.save": "Uložit třídu",
+  "classes.formHint":
+    "Po založení třídy můžete rovnou přidat její žáky. Třídního učitele lze doplnit později.",
+  "classes.createAndContinue": "Vytvořit a otevřít třídu",
+  "classes.teacherHint":
+    "Učitelské účty zatím nejsou dostupné. Založte je ve správě přístupů a třídního učitele doplňte později.",
+  "classes.cancel": "Zrušit",
+} as const;
+
+export const en = {
+  "classes.formTeacher": "Form teacher: {{name}}",
+  "roster.find": "Find a student",
+  "roster.group": "Teaching group",
+  "roster.anyGroup": "All groups",
+  "roster.noMatch": "No students match these filters.",
+  "roster.reset": "Show the whole class",
+  "roster.noAccess": "The student directory is unavailable for this role",
+  "roster.accessHint":
+    "Managing class students requires access to user accounts. Contact your school administrator.",
+  "roster.familyTitle": "Parents and contacts, {{name}}",
+  "roster.enrollmentTitle": "Student enrollment",
+  "roster.enrollmentHint": "Period, study field and specialization in class {{name}}.",
+  "roster.firstDay": "First day in class",
+  "roster.lastDay": "Last day in class",
+  "roster.addYearHint":
+    "Selected students will join class {{name}} for the whole school year {{year}}.",
+  "roster.addPeriodHint": "Selected students will join class {{name}} for the selected period.",
+  "roster.otherPeriod": "Use a different enrollment period",
+  "roster.candidatesHint":
+    "Active students who are not assigned to another class in this period are listed.",
+  "roster.noCandidates":
+    "No other students match. Check the date range and other class enrollments.",
+  "roster.partial": "Some students have been enrolled. You can retry the remaining students.",
+  "roster.failed": "Could not enroll students",
+  "roster.cancel": "Cancel",
+  "roster.assign": "Add selected students ({{count}})",
+  "roster.title": "Class students",
+  "roster.count": "Students: {{count}}",
+  "roster.add": "Add students to class",
+  "roster.empty": "This class has no students yet",
+  "roster.emptyHint":
+    "Select students from the school directory. The class and school year will be filled in for you.",
+  "roster.unavailable": "Student account unavailable",
+  "roster.wholeYear": "Whole school year",
+  "roster.editEnrollment": "Edit enrollment",
+  "roster.family": "Parents and contacts",
+  "classes.teacherUnavailable": "Teacher account unavailable",
+  "classes.removeTitle": "Delete class?",
+  "classes.removeDescription":
+    "Delete class {{name}}. The system will reject deletion if linked records exist.",
+  "classes.remove": "Delete class",
+  "classes.title": "Classes",
+  "classes.description":
+    "Create a class, select its form teacher and add students from the school directory.",
+  "classes.create": "New class",
+  "classes.needYear": "Create a school year first",
+  "classes.openYears": "Open school years",
+  "classes.search": "Search classes or form teachers",
+  "classes.searchStudents": "Class, student or form teacher",
+  "classes.students": "Students: {{count}}",
+  "classes.grade": "Grade {{grade}}",
+  "classes.noTeacher": "No form teacher assigned",
+  "classes.open": "Open class",
+  "classes.empty": "No classes yet",
+  "classes.emptyHint":
+    "Use New class to create your first class. Then select its students in bulk.",
+  "classes.noMatch": "No matching classes",
+  "classes.back": "Back to classes",
+  "classes.edit": "Edit class",
+  "classes.save": "Save class",
+  "classes.formHint":
+    "After creating a class you can add its students immediately. The form teacher can be assigned later.",
+  "classes.createAndContinue": "Create and open class",
+  "classes.teacherHint":
+    "No teacher accounts are available yet. Create them in access management and assign the form teacher later.",
+  "classes.cancel": "Cancel",
+} satisfies MessageShape<typeof cs>;

@@ -1,14 +1,30 @@
-import type { Row } from "@bod/core";
+import type { UserRead } from "@bod/api-client";
 
-import { rowLabel } from "@bod/core";
+import { personIdFor, rowLabel } from "@bod/core";
 
 import { type GroupContext, groupMembers } from "./membership";
 
-export interface StudentRosterRow {
+export interface GroupStudent {
   id: string;
   name: string;
-  username: string;
+  identifier: string;
   active: boolean;
+}
+
+type StudentAccount = Pick<UserRead, "id" | "person_id" | "roles" | "is_active"> &
+  Partial<UserRead>;
+
+export function studentFromAccount(account: StudentAccount): GroupStudent | undefined {
+  if (!account.roles?.includes("student")) return;
+  return {
+    id: personIdFor(account),
+    name: rowLabel(account),
+    identifier: account.username ?? "",
+    active: account.is_active,
+  };
+}
+
+export interface StudentRosterRow extends GroupStudent {
   classIds: string[];
   specializationIds: string[];
   groupIds: string[];
@@ -24,7 +40,7 @@ export interface StudentRosterFilters {
   selectedOnly: boolean;
 }
 export function buildStudentRoster(
-  accounts: Row[],
+  students: (GroupStudent | StudentAccount)[],
   context: GroupContext,
   classIds: string[],
 ): StudentRosterRow[] {
@@ -35,36 +51,33 @@ export function buildStudentRoster(
       memberships.set(id, [...new Set([...(memberships.get(id) ?? []), String(group.id)])]);
     }
   }
-  return accounts
-    .filter((row) => Array.isArray(row.roles) && row.roles.includes("student"))
-    .map((student) => {
-      const enrollments = context.enrollments.filter(
-        (row) =>
-          row.student_id === student.id &&
-          classIds.includes(String(row.class_id)) &&
-          String(row.valid_from ?? "0000-01-01") < context.to &&
-          context.from < String(row.valid_to ?? "9999-12-31"),
-      );
-      return {
-        id: String(student.id),
-        name: rowLabel(student),
-        username: String(student.username ?? ""),
-        active: student.is_active === true,
-        classIds: [...new Set(enrollments.map((row) => String(row.class_id)))],
-        specializationIds: [
-          ...new Set(
-            enrollments
-              .filter((row) => row.specialization_id)
-              .map((row) => String(row.specialization_id)),
-          ),
-        ],
-        groupIds: memberships.get(String(student.id)) ?? [],
-        enrollments: enrollments.map((row) => ({
-          classId: String(row.class_id),
-          specializationId: String(row.specialization_id ?? ""),
-        })),
-      };
-    });
+  return students.flatMap((source) => {
+    const student = "active" in source ? source : studentFromAccount(source);
+    if (!student) return [];
+    const enrollments = context.enrollments.filter(
+      (row) =>
+        row.student_id === student.id &&
+        classIds.includes(String(row.class_id)) &&
+        String(row.valid_from ?? "0000-01-01") < context.to &&
+        context.from < String(row.valid_to ?? "9999-12-31"),
+    );
+    return {
+      ...student,
+      classIds: [...new Set(enrollments.map((row) => String(row.class_id)))],
+      specializationIds: [
+        ...new Set(
+          enrollments
+            .filter((row) => row.specialization_id)
+            .map((row) => String(row.specialization_id)),
+        ),
+      ],
+      groupIds: memberships.get(String(student.id)) ?? [],
+      enrollments: enrollments.map((row) => ({
+        classId: String(row.class_id),
+        specializationId: String(row.specialization_id ?? ""),
+      })),
+    };
+  });
 }
 export function filterStudentRoster(
   rows: StudentRosterRow[],
@@ -74,7 +87,7 @@ export function filterStudentRoster(
   const search = filters.search.trim().toLocaleLowerCase("cs");
   return rows.filter(
     (row) =>
-      (!search || `${row.name} ${row.username}`.toLocaleLowerCase("cs").includes(search)) &&
+      (!search || `${row.name} ${row.identifier}`.toLocaleLowerCase("cs").includes(search)) &&
       ((!filters.classId && !filters.specializationId) ||
         row.enrollments.some(
           (enrollment) =>

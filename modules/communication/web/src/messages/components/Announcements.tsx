@@ -1,0 +1,155 @@
+import type { MessageView } from "@bod/api-client";
+import type { People } from "../mentions";
+
+import {
+  Button,
+  DateText,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  NavigationButton,
+  SelectionButton,
+  useTranslation,
+} from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+import { Check, ClipboardCheck } from "lucide-react";
+import { useState } from "react";
+
+import { acknowledgements, useAcknowledge, usePendingNotices } from "../queries";
+
+export function PendingNotices({
+  open,
+}: {
+  open: (conversation: string, message: string) => void;
+}) {
+  const { t } = useTranslation("communication");
+  const pending = usePendingNotices();
+  const [expanded, setExpanded] = useState(false);
+  const items = pending.data?.pages.flatMap((page) => page.items) ?? [];
+  if (pending.isError) return <ErrorState error={pending.error} onRetry={pending.refetch} />;
+  if (!items.length) return null;
+  return (
+    <section className="communication-chat-group">
+      <NavigationButton
+        disclosure
+        size="default"
+        aria-label={t("notice.pending")}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <ClipboardCheck size={17} />
+        {t("notice.pending")}
+        <span className="communication-counter">
+          {items.length}
+          {pending.hasNextPage ? "+" : ""}
+        </span>
+      </NavigationButton>
+      {expanded && (
+        <>
+          <ul className="ui-plain-list ui-selection-list">
+            {items.map((row) => (
+              <li key={row.message_id}>
+                <SelectionButton
+                  variant="list"
+                  selected={false}
+                  onClick={() => open(row.conversation_id, row.message_id)}
+                >
+                  <span className="communication-conversation-copy">
+                    <strong>{row.title}</strong>
+                    <DateText value={row.created_at} includeTime />
+                  </span>
+                </SelectionButton>
+              </li>
+            ))}
+          </ul>
+          {pending.hasNextPage && (
+            <Button
+              variant="secondary"
+              isLoading={pending.isFetchingNextPage}
+              onClick={() => void pending.fetchNextPage()}
+            >
+              {t("notice.more")}
+            </Button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function MessageAcknowledgement({
+  message,
+  own,
+  people,
+}: {
+  message: MessageView;
+  own: boolean;
+  people: People;
+}) {
+  const { t } = useTranslation("communication");
+  const [show, setShow] = useState(false);
+  const ack = useAcknowledge(message.id);
+  const receipts = useQuery({ ...acknowledgements(message.id), enabled: show && own });
+  const entries = Object.entries(receipts.data ?? {});
+  return (
+    <>
+      {message.acknowledgement_required &&
+        (message.acknowledged || ack.isSuccess ? (
+          <small role="status">{t("notice.done")}</small>
+        ) : (
+          <div className="page-actions">
+            <Button size="sm" isLoading={ack.isPending} onClick={() => ack.mutate()}>
+              <Check size={15} />
+              {t("notice.confirm")}
+            </Button>
+            {ack.isError && <ErrorState error={ack.error} />}
+          </div>
+        ))}
+      {own && (
+        <NavigationButton
+          size="default"
+          aria-label={t("notice.receipts")}
+          onClick={() => setShow(true)}
+        >
+          <ClipboardCheck size={17} />
+          {t("notice.receipts")}
+        </NavigationButton>
+      )}
+      {show && own && (
+        <Dialog open title={t("notice.receipts")} showCancel onClose={() => setShow(false)}>
+          {receipts.isPending ? (
+            <LoadingState />
+          ) : receipts.isError ? (
+            <ErrorState error={receipts.error} onRetry={receipts.refetch} />
+          ) : !entries.length ? (
+            <EmptyState title={t("notice.none")} />
+          ) : (
+            <div className="ui-stack">
+              <strong>
+                {t("notice.count", {
+                  count: entries.filter(([, date]) => date).length,
+                  total: entries.length,
+                })}
+              </strong>
+              <ul className="ui-plain-list ui-stack">
+                {entries
+                  .sort((a, b) => Number(!!a[1]) - Number(!!b[1]))
+                  .map(([id, date]) => (
+                    <li key={id}>
+                      <strong>
+                        {people.get(id)?.display_label ??
+                          people.get(id)?.name ??
+                          t("unknownPerson")}
+                      </strong>{" "}
+                      {date ? <DateText value={date} includeTime /> : t("notice.waiting")}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+        </Dialog>
+      )}
+    </>
+  );
+}

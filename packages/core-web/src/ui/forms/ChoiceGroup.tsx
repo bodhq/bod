@@ -1,6 +1,7 @@
-import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId } from "react";
 
 import { cn } from "../../utils";
+import { useActiveNavigation } from "../navigation/useActiveNavigation";
 import { ControlCopy } from "./ControlCopy";
 
 export interface Choice<T extends string> {
@@ -16,17 +17,20 @@ export interface Choice<T extends string> {
 // jedna volba s nativnim ovladanim radii a celou klikaci plochou
 export function ChoiceGroup<T extends string>({
   label,
+  showLabel = false,
   options,
   value,
   onChange,
   disabled = false,
   optionContext,
   required = false,
-  layout = "wrap",
+  variant = "default",
+  layout = variant === "filter" ? "scroll" : "wrap",
   stretch = true,
   className,
 }: {
   label: string;
+  showLabel?: boolean;
   options: readonly Choice<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -34,45 +38,23 @@ export function ChoiceGroup<T extends string>({
   optionContext?: string;
   required?: boolean;
   layout?: "wrap" | "scroll" | "list" | "grid" | "cards";
+  variant?: "default" | "filter";
   stretch?: boolean;
   className?: string;
 }) {
   const name = useId();
   const tabValue = options.some((option) => option.value === value) ? value : options[0]?.value;
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const group = ref.current;
-    if (!group || layout !== "scroll") return;
-    let active = true;
-    const reveal = () => {
-      if (!active) return;
-      const selected = Array.from(group.querySelectorAll<HTMLInputElement>("input"))
-        .find((input) => input.value === value)
-        ?.closest("label");
-      if (!selected) return;
-      const start =
-        selected.getBoundingClientRect().left -
-        group.getBoundingClientRect().left +
-        group.scrollLeft;
-      const end = start + selected.getBoundingClientRect().width;
-      if (start < group.scrollLeft) group.scrollTo({ left: start, behavior: "auto" });
-      else if (end > group.scrollLeft + group.clientWidth)
-        group.scrollTo({ left: end - group.clientWidth, behavior: "auto" });
-    };
-    reveal();
-    const observer = new ResizeObserver(reveal);
-    observer.observe(group);
-    void document.fonts.ready.then(reveal);
-    return () => {
-      active = false;
-      observer.disconnect();
-    };
-  }, [layout, value]);
-  return (
+  const ref = useActiveNavigation<HTMLDivElement>(
+    value,
+    ".ui-choice:has(> input:checked)",
+    layout === "scroll" ? "nearest" : "none",
+  );
+  const group = (
     <div
       ref={ref}
       className={cn("ui-choice-group", className)}
       data-layout={layout}
+      data-variant={variant}
       data-stretch={stretch}
       role="radiogroup"
       aria-label={label}
@@ -119,5 +101,13 @@ export function ChoiceGroup<T extends string>({
         </label>
       ))}
     </div>
+  );
+  return showLabel ? (
+    <fieldset className="ui-field">
+      <legend>{label}</legend>
+      {group}
+    </fieldset>
+  ) : (
+    group
   );
 }

@@ -2,6 +2,8 @@ import type { LucideIcon } from "lucide-react";
 
 import { useContext } from "react";
 
+import { Tooltip } from "../overlays/Tooltip";
+import { CommandNavigation, usePageCommands } from "./commands";
 import { NavigationIconsOnly, ResponsiveNavigation } from "./ResponsiveNavigation";
 import { useActiveNavigation } from "./useActiveNavigation";
 
@@ -23,6 +25,17 @@ export function ViewSwitcher({
   onChange: (value: string) => void;
 }) {
   const nav = useActiveNavigation(value, '[aria-pressed="true"]');
+  const contextual = useContext(CommandNavigation);
+  usePageCommands(
+    contextual
+      ? items
+          .filter((item) => item.id !== value)
+          .map((item) => ({
+            ...item,
+            run: () => onChange(item.id),
+          }))
+      : undefined,
+  );
   const compactPreference = useContext(NavigationIconsOnly);
   const iconsOnly = compactPreference && items.every((item) => item.icon);
   return (
@@ -35,19 +48,19 @@ export function ViewSwitcher({
         data-icons-only={iconsOnly || undefined}
       >
         {items.map(({ id, title, icon: Icon }) => (
-          <button
-            tabIndex={0}
-            type="button"
-            key={id}
-            className="nav-link"
-            aria-pressed={value === id}
-            aria-label={iconsOnly ? title : undefined}
-            title={iconsOnly ? title : undefined}
-            onClick={() => onChange(id)}
-          >
-            {Icon && <Icon className="size-[18px] shrink-0" aria-hidden="true" />}
-            <span className="nav-label">{title}</span>
-          </button>
+          <Tooltip key={id} label={title} disabled={!iconsOnly} side="bottom">
+            <button
+              tabIndex={0}
+              type="button"
+              className="nav-link"
+              aria-pressed={value === id}
+              aria-label={iconsOnly ? title : undefined}
+              onClick={() => onChange(id)}
+            >
+              {Icon && <Icon className="size-[18px] shrink-0" aria-hidden="true" />}
+              <span className="nav-label">{title}</span>
+            </button>
+          </Tooltip>
         ))}
       </nav>
     </ResponsiveNavigation>

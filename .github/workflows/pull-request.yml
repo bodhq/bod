@@ -13,7 +13,17 @@ jobs:
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - run: python3 -m unittest discover -s tests/tooling -v
       - run: python3 -m scripts.ci metadata
         env:
           BOD_BRANCH: ${{ github.head_ref }}
           BOD_TITLE: ${{ github.event.pull_request.title }}
+          BOD_BODY: ${{ github.event.pull_request.body }}
+      - name: Validate new commit messages
+        run: python3 scripts/commit_conventions.py range "$BOD_BASE" "$BOD_HEAD"
+        env:
+          BOD_BASE: ${{ github.event.pull_request.base.sha }}
+          BOD_HEAD: ${{ github.event.pull_request.head.sha }}

@@ -11,7 +11,7 @@ import { Skeleton } from "../../ui/feedback/Skeleton";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Slider } from "../../ui/forms/Slider";
 import { Dialog } from "../../ui/overlays/Dialog";
-import { cropAvatar } from "./crop-avatar";
+import { cropAvatar } from "../crop-avatar";
 
 const Cropper = lazy(() => import("react-easy-crop"));
 

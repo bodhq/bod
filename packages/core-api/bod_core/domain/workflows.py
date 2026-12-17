@@ -1,12 +1,14 @@
 from typing import Any
 
-from bod_core.access.services import AccessContext
-from bod_core.operations.service import RevisionCommand, digest, reject
 from sqlmodel import SQLModel
+
+from bod_core.access.service import AccessContext
+from bod_core.operations.schemas import RevisionCommand
+from bod_core.operations.service import digest, reject
 
 from .resource import Resource
 from .schemas import DomainInput, DomainRead
-from .services import DomainService
+from .service import DomainService
 
 
 def service(

@@ -13,14 +13,14 @@ import * as classbook from "@modules/classbook/public";
 import * as school from "@modules/school/public";
 import "@modules/timetable/i18n";
 import { TimetableEditor } from "@modules/timetable/planning/editor/views/TimetableEditor";
-import { useTeachingPlanData } from "@modules/timetable/preparation/teaching-loads/useTeachingPlanData";
+import { useTeachingPlanData } from "@modules/timetable/preparation/teaching-loads/hooks/useTeachingPlanData";
 import * as timetable from "@modules/timetable/public";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { resources, workflows } from "../fixtures/catalog";
-import { chooseOption, render } from "../render";
+import { chooseOption, openActions, render } from "../render";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/hooks/useQueryValue", async () => {
@@ -198,7 +198,7 @@ it("loads one variant with named teachers and authoritative workload counts usin
   render(<TimetableEditor planId={version.teaching_plan_id} version={version} />, { wrapper });
   expect(await screen.findByRole("table", { name: "Sestavení rozvrhu" })).toBeVisible();
   await chooseOption(screen.getByRole("combobox", { name: "Zobrazit vyučujícího" }), "Jan Novák");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Jen neumístěné" }));
+  fireEvent.click(screen.getByRole("button", { name: "Zobrazit i umístěnou výuku" }));
   expect(screen.getByText("Zbývá umístit: 0")).toBeVisible();
   expect(screen.getAllByText("Hodiny navíc: 1")).toHaveLength(2);
   expect(new Set(paths)).toEqual(
@@ -251,9 +251,9 @@ it("keeps read-model room labels out of the expected state when editing an exist
   expect(lesson).toHaveTextContent("101");
   fireEvent.click(lesson);
   const dialog = screen.getByRole("dialog");
-  // jsdom neprovadi nativni otevreni popoveru; zde overujeme prikaz zamknuti
+  const menu = openActions(within(dialog).getByRole("button", { name: "Akce: Matematika" }));
   fireEvent.click(
-    within(dialog).getByRole("button", { name: "Zamknout hodinu", exact: true, hidden: true }),
+    within(menu).getByRole("button", { name: "Zamknout hodinu", exact: true, hidden: true }),
   );
   await waitFor(() =>
     expect(within(dialog).getByRole("button", { name: "Odemknout hodinu" })).toBeVisible(),

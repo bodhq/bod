@@ -1,10 +1,10 @@
 import type { TranslationCatalogs } from "..";
-import type { MessageShape } from "./messages";
+import type { MessageShape } from "./catalog";
 
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import { cs, en } from "./messages";
+import { cs, en } from "./index";
 
 export type Locale = "cs" | "en";
 export const locales = ["cs", "en"] as const;
@@ -20,7 +20,8 @@ void i18n.use(initReactI18next).init({
   initAsync: false,
   returnEmptyString: false,
   interpolation: { escapeValue: false },
-  react: { useSuspense: false, bindI18nStore: "added removed" },
+  // modul registruje oba slovniky pred vykreslenim, shell potrebuje jen zmenu jazyka
+  react: { useSuspense: false },
 });
 
 export function registerTranslations<N extends keyof TranslationCatalogs>(
@@ -39,8 +40,13 @@ export type MessageReference = {
   [N in keyof TranslationCatalogs]: { namespace: N; key: LabelKey<TranslationCatalogs[N]> };
 }[keyof TranslationCatalogs];
 
+type QualifiedLabel = {
+  [N in keyof TranslationCatalogs]: `${N}:${LabelKey<TranslationCatalogs[N]>}`;
+}[keyof TranslationCatalogs];
+
 export function messageLabel(reference: MessageReference) {
-  return String(i18n.t(reference.key, { ns: reference.namespace }));
+  const key = `${reference.namespace}:${reference.key}` as QualifiedLabel;
+  return String(i18n.t(key));
 }
 
 export function messageError(reference: MessageReference): Error {

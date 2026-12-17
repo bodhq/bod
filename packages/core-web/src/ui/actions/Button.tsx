@@ -62,13 +62,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...buttonAppearance(variant, size, className, tone)}
     >
       <span className={cn("button-content", contentClassName)}>
-        {isLoading && <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />}
         {description != null ? (
           <ControlCopy label={children} description={description} />
         ) : (
           children
         )}
       </span>
+      {isLoading && (
+        <span className="ui-button-pending" aria-hidden="true">
+          <Loader2 className="animate-spin" />
+        </span>
+      )}
     </button>
   );
 });

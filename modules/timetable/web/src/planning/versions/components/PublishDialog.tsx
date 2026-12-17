@@ -17,7 +17,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { type ComponentProps, useState } from "react";
 
-import { usePlanningCommand } from "../../../workspace/usePlanningCommand";
+import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { getVersionOverview, versionApi } from "../api";
 

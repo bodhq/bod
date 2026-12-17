@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Zeptat se komunity na Discordu
+    url: https://discord.gg/EVzeUAKp7c
+    about: Poraďte se o používání systému nebo o vlastním příspěvku.
+  - name: Nahlásit bezpečnostní chybu soukromě
+    url: https://github.com/bodhq/bod/security/advisories/new
+    about: Chyby v oprávněních nebo přístupu k datům patří do soukromého hlášení.
+  - name: Nápověda pro školy
+    url: https://docs.bodhq.cz/
+    about: Najděte postup pro svou roli ve škole.

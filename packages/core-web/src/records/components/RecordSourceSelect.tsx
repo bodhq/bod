@@ -1,0 +1,136 @@
+import type { RecordSourceChoiceProps, RecordSourceOption } from "./RecordShareButton";
+
+import { Check } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import { useTranslation } from "../../i18n/runtime";
+import { EmptyState } from "../../ui/feedback/EmptyState";
+import { Input } from "../../ui/forms/Input";
+import { SelectionButton } from "../../ui/forms/SelectionButton";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { searchText } from "../../ui/search";
+
+const chunk = 40;
+
+export function RecordSourceSelect<T extends RecordSourceOption>({
+  sourceIds,
+  label,
+  value,
+  icon,
+  onChange,
+  options,
+  renderOption,
+}: RecordSourceChoiceProps & { options: readonly T[]; renderOption?: (option: T) => ReactNode }) {
+  const { t } = useTranslation();
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [filter, setFilter] = useState("");
+  const [limit, setLimit] = useState(chunk);
+  const allowed = new Set(sourceIds);
+  const rows = options.filter((row) => allowed.has(row.sourceId));
+  const terms = searchText(filter).split(/\s+/).filter(Boolean);
+  const matches = !terms.length
+    ? rows
+    : rows.filter((row) => {
+        const text = searchText([row.title, row.description].join(" "));
+        return terms.every((term) => text.includes(term));
+      });
+  const valid = !value || matches.slice(0, limit).some((row) => row.sourceId === value);
+  useEffect(() => {
+    if (!valid) onChange(null);
+  }, [valid, onChange]);
+  if (!rows.length) return <EmptyState title={t("select.empty")} />;
+  return (
+    <div className="ui-stack" data-compact="true">
+      {rows.length > 1 && (
+        <Input
+          ref={search}
+          type="search"
+          aria-label={label}
+          placeholder={t("select.search")}
+          value={filter}
+          onChange={(event) => {
+            setFilter(event.target.value);
+            list.current?.scrollTo(0, 0);
+            setLimit(chunk);
+            if (value) onChange(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" && matches.length) {
+              event.preventDefault();
+              list.current?.querySelector("button")?.focus();
+              return;
+            }
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            if (!event.nativeEvent.isComposing && matches[0]) onChange(matches[0]);
+          }}
+        />
+      )}
+      {matches.length ? (
+        <ul
+          ref={list}
+          className="ui-plain-list ui-selection-list ui-record-options"
+          aria-label={label}
+        >
+          {matches.slice(0, limit).map((row) => {
+            const selected = row.sourceId === value;
+            return (
+              <li key={row.sourceId}>
+                <SelectionButton
+                  variant="row"
+                  selected={selected}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                    event.preventDefault();
+                    const item = event.currentTarget.closest("li");
+                    if (event.key === "ArrowUp" && !item?.previousElementSibling) {
+                      search.current?.focus();
+                      return;
+                    }
+                    const next =
+                      event.key === "ArrowDown"
+                        ? item?.nextElementSibling
+                        : item?.previousElementSibling;
+                    next?.querySelector("button")?.focus();
+                  }}
+                  onClick={() => onChange(selected ? null : row)}
+                >
+                  {renderOption ? (
+                    renderOption(row)
+                  ) : (
+                    <>
+                      {icon}
+                      <span className="ui-stack">
+                        <strong>{row.title}</strong>
+                        {row.description && <small>{row.description}</small>}
+                      </span>
+                    </>
+                  )}
+                  <Check
+                    size={18}
+                    aria-hidden="true"
+                    className={selected ? undefined : "invisible"}
+                  />
+                </SelectionButton>
+              </li>
+            );
+          })}
+          {matches.length > limit && (
+            <li>
+              <NavigationButton
+                aria-label={t("records.more")}
+                size="default"
+                onClick={() => setLimit(limit + chunk)}
+              >
+                {t("records.more")}
+              </NavigationButton>
+            </li>
+          )}
+        </ul>
+      ) : (
+        <EmptyState title={t("select.empty")} />
+      )}
+    </div>
+  );
+}

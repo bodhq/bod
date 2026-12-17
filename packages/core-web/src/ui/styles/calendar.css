@@ -3,6 +3,7 @@
     max-width: calc(100vw - var(--bod-space-2));
   }
   .ui-date-range-popup {
+    container: date-picker / inline-size;
     width: 22rem;
     max-width: calc(100vw - var(--bod-space-2));
     max-height: min(var(--available-height), calc(100dvh - var(--bod-space-2)));
@@ -11,6 +12,7 @@
     overscroll-behavior: contain;
   }
   .ui-date-range-control .ui-select-value {
+    flex: 1;
     text-align: start;
     font-variant-numeric: tabular-nums;
   }
@@ -27,6 +29,7 @@
     padding-inline: var(--bod-space-2);
   }
   .ui-date-range-heading {
+    flex-wrap: nowrap;
     position: sticky;
     top: 0;
     z-index: 1;
@@ -47,6 +50,10 @@
     border-bottom: 1px solid var(--color-border);
   }
   .ui-date-range-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--bod-space-2);
     position: sticky;
     bottom: 0;
     z-index: 1;
@@ -56,7 +63,50 @@
     background: var(--theme-surface-100);
   }
   .ui-date-range-footer .ui-button {
-    width: 100%;
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  .ui-date-range-footer > .ui-navigation-button:last-child:not(:only-child) {
+    margin-inline-start: auto;
+  }
+  .ui-clock-context {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-inline: var(--bod-space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    gap: var(--bod-space-1);
+  }
+  .ui-clock {
+    display: grid;
+    flex-shrink: 0;
+    gap: var(--bod-space-2);
+    padding: var(--bod-space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-clock-inputs {
+    display: grid;
+    grid-template-columns: minmax(0, 5rem) auto minmax(0, 5rem);
+    align-items: center;
+    justify-content: center;
+    gap: var(--bod-space-2);
+    font-weight: var(--bod-type-semibold);
+    font-size: var(--bod-type-section);
+  }
+  .ui-clock-inputs > span::before {
+    content: ":";
+  }
+  .ui-clock-inputs .ui-control {
+    font-size: inherit;
+    font-weight: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .ui-clock .ui-choice-group[data-layout="grid"] {
+    --choice-padding: var(--bod-space-1);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .ui-calendar-navigation {
     display: grid;
@@ -67,6 +117,27 @@
   }
   .ui-calendar-navigation .ui-field {
     min-width: 0;
+  }
+  @container date-picker (max-width: 18rem) {
+    .ui-calendar-navigation {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .ui-calendar-navigation > .ui-field {
+      grid-column: 2;
+    }
+    .ui-calendar-navigation > button {
+      grid-row: 1 / span 2;
+    }
+    .ui-calendar-navigation > button:last-child {
+      grid-column: 3;
+    }
+  }
+  @media (max-width: 24rem) {
+    .ui-date-range-control,
+    .ui-calendar-navigation .ui-select-control {
+      padding-inline: var(--bod-space-2);
+      gap: var(--bod-space-1);
+    }
   }
   .ui-calendar-table {
     width: 100%;
@@ -86,10 +157,12 @@
     padding: 0;
     text-align: center;
   }
-  .ui-calendar-day {
+  .ui-calendar-cell .ui-calendar-day {
     width: 100%;
-    min-width: 44px;
+    min-width: var(--bod-layout-touch);
     padding: 0;
+    border: calc(var(--bod-space-1) / 2) solid transparent;
+    background-clip: padding-box;
     font-size: var(--bod-type-control);
   }
   .ui-calendar-outside {
@@ -99,16 +172,63 @@
     background: var(--selection-background);
   }
   .ui-calendar-selected .ui-calendar-day {
-    background: var(--selection-background);
+    background-color: var(--selection-background);
     color: var(--selection-text);
   }
   :is(.ui-calendar-range-start, .ui-calendar-range-end) .ui-calendar-day {
-    background: var(--color-brand-base);
-    color: var(--color-brand-text);
+    background-color: var(--color-primary);
+    color: var(--color-primary-foreground);
   }
   .ui-calendar-today .ui-calendar-day {
     text-decoration: underline;
     text-underline-offset: 0.25em;
+  }
+  .ui-agenda-month {
+    container: agenda-month / inline-size;
+    min-width: 0;
+  }
+  .ui-agenda-panes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--bod-space-5);
+  }
+  .ui-agenda-panes > * {
+    min-width: 0;
+  }
+  .ui-agenda-compact {
+    display: none;
+  }
+  @container agenda-month (min-width: 53rem) {
+    .ui-agenda-panes {
+      grid-template-columns: 22rem minmax(0, 1fr);
+    }
+    .ui-agenda-panes > :last-child {
+      padding-inline-start: var(--bod-space-5);
+      border-inline-start: 1px solid var(--color-border);
+    }
+  }
+  @container agenda-month (max-width: 19.5rem) {
+    .ui-agenda-grid {
+      display: none;
+    }
+    .ui-agenda-compact {
+      display: block;
+    }
+  }
+  .ui-calendar-marked .ui-calendar-day {
+    position: relative;
+  }
+  .ui-calendar-marked .ui-calendar-day::after {
+    content: "";
+    position: absolute;
+    bottom: var(--bod-space-1);
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    inline-size: 0.32em;
+    block-size: 0.32em;
+    border-radius: 50%;
+    background: currentColor;
   }
   .ui-calendar-disabled .ui-calendar-day {
     opacity: 0.4;

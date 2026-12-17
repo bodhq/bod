@@ -58,6 +58,9 @@ class ActivityVersion(SQLModel, table=True):
     published_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
+    archived_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
 
 
 class ActivityContextLink(SQLModel, table=True):
@@ -82,7 +85,7 @@ class ActivityAttempt(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "activity_attempts"
     __table_args__ = (
         ForeignKeyConstraint(["version_id"], ["activity_versions.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         UniqueConstraint("version_id", "student_id", "number"),
         CheckConstraint(
             "status IN ('in_progress', 'submitted')", name="activity_attempt_status"
@@ -148,7 +151,7 @@ class LiveParticipant(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "activity_live_participants"
     __table_args__ = (
         ForeignKeyConstraint(["session_id"], ["activity_live_sessions.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
     )
     session_id: UUID = Field(primary_key=True)
     student_id: UUID = Field(primary_key=True)

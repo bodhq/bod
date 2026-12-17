@@ -1,10 +1,16 @@
-import type * as React from "react";
+import { type SVGProps, useId } from "react";
 
 import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 
-export function Logo({ className, ...props }: React.SVGProps<SVGSVGElement>) {
+export function Logo({
+  className,
+  inline = false,
+  ...props
+}: SVGProps<SVGSVGElement> & { inline?: boolean }) {
   useModuleTranslation("core");
+  const maskId = useId();
+  const label = moduleI18n.t(inline ? "core:copy.bod" : "core:copy.bodLogo");
   return (
     <svg
       width="270"
@@ -13,13 +19,24 @@ export function Logo({ className, ...props }: React.SVGProps<SVGSVGElement>) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label={moduleI18n.t("core:copy.bodLogo")}
-      className={cn("ui-logo", className)}
+      aria-label={label}
+      className={cn("ui-logo", inline && "ui-logo-inline", className)}
       {...props}
     >
-      <title>{moduleI18n.t("core:copy.bodLogo")}</title>
-      <image className="ui-logo-light" href="/brand/logo-black.svg" width="270" height="160" />
-      <image className="ui-logo-dark" href="/brand/logo-white.svg" width="270" height="160" />
+      <title>{label}</title>
+      {inline ? (
+        <>
+          <mask id={maskId}>
+            <image href="/brand/logo-white.svg" width="270" height="160" />
+          </mask>
+          <rect width="270" height="160" fill="currentColor" mask={`url(#${maskId})`} />
+        </>
+      ) : (
+        <>
+          <image className="ui-logo-light" href="/brand/logo-black.svg" width="270" height="160" />
+          <image className="ui-logo-dark" href="/brand/logo-white.svg" width="270" height="160" />
+        </>
+      )}
     </svg>
   );
 }

@@ -1,33 +1,28 @@
 import {
-  Badge,
-  BadgeGroup,
   ButtonLink,
   DisclosureSummary,
   ErrorState,
   Panel,
   PanelHeader,
-  RecordRow,
-  Skeleton,
+  ProgressMeter,
   usePermissions,
   useRecordCatalog,
   useTranslation,
-  ValueText,
 } from "@bod/core";
 
 import { useSchoolSetup } from "../hooks/useSchoolSetup";
+import { OverviewLink, OverviewList, OverviewRow, PendingOverviewRow } from "./OverviewList";
 
 export function SchoolSetup() {
+  const { t } = useTranslation("overview");
   const can = usePermissions();
   const { resources } = useRecordCatalog();
-  if (!resources.some((resource) => resource.id === "school_years")) return null;
-  if (can("school.manage")) return <SchoolSetupContent />;
-  return can("roles.manage") ? <SchoolAccessSetup /> : null;
-}
-
-function SchoolAccessSetup() {
-  const { t } = useTranslation("overview");
+  if (can("school.manage") && resources.some((resource) => resource.id === "school_years")) {
+    return <SchoolSetupContent />;
+  }
+  if (!can("roles.manage") || can("school.manage")) return null;
   return (
-    <Panel className="ui-stack">
+    <Panel>
       <PanelHeader
         title={t("setup.accessTitle")}
         description={t("setup.accessDescription")}
@@ -37,7 +32,6 @@ function SchoolAccessSetup() {
           </ButtonLink>
         }
       />
-      <p>{t("setup.accessHint")}</p>
     </Panel>
   );
 }
@@ -46,108 +40,65 @@ function SchoolSetupContent() {
   const { t } = useTranslation("overview");
   const model = useSchoolSetup();
   const next = model.steps.find((step) => !step.done);
-  const complete = model.steps.filter((step) => step.done).length;
+  const completed = model.steps.filter((step) => step.done).length;
+  const progress = t("setup.progress", { count: completed, total: model.steps.length });
   return (
-    <Panel className="ui-stack">
+    <Panel className="ui-stack" data-compact>
       <PanelHeader
         title={t("setup.title")}
-        description={t("setup.description")}
-        actions={
-          !model.pending &&
-          !model.error &&
-          next && (
-            <ButtonLink variant="primary" href={next.href}>
-              {t(`setup.${next.id}.action`)}
-            </ButtonLink>
-          )
-        }
+        description={model.year ? String(model.year.name) : undefined}
       />
       {model.error ? (
         <ErrorState error={model.error} onRetry={model.retry} />
+      ) : model.pending ? (
+        <OverviewList>
+          <PendingOverviewRow />
+        </OverviewList>
       ) : (
         <>
-          <BadgeGroup>
-            {model.pending ? (
-              <Skeleton variant="badge" />
-            ) : (
-              <>
-                <ValueText>
-                  {t("setup.progress", { count: complete, total: model.steps.length })}
-                </ValueText>
-                {model.year && <Badge kind="group">{String(model.year.name)}</Badge>}
-              </>
-            )}
-          </BadgeGroup>
-          <ul className="ui-plain-list">
-            {(model.pending
-              ? model.steps.slice(0, 3)
-              : model.steps.filter((step) => !step.done)
-            ).map((step) => (
-              <RecordRow
-                key={step.id}
-                pending={model.pending}
-                title={model.pending ? undefined : t(`setup.${step.id}.title`)}
-                metadata={
-                  model.pending ? undefined : (
-                    <Badge kind="status" tone={step.id === next?.id ? "warning" : "neutral"}>
-                      {t(step.id === next?.id ? "setup.next" : "setup.remaining")}
-                    </Badge>
-                  )
-                }
-                actions={
-                  !model.pending &&
-                  step.id !== next?.id && (
-                    <ButtonLink variant="secondary" href={step.href}>
-                      {t("setup.open")}
-                    </ButtonLink>
-                  )
-                }
-              >
-                {!model.pending && step.id === next?.id && (
-                  <p>
-                    {t(`setup.${step.id}.description`)}
-                    {step.id === "classes" &&
-                      !!model.year &&
-                      ` ${t("setup.classGaps", { students: model.unassigned, teachers: model.noTeacher })}`}
-                  </p>
-                )}
-              </RecordRow>
-            ))}
-          </ul>
-          {!model.pending && (
-            <details>
-              <DisclosureSummary>{t("setup.completed")}</DisclosureSummary>
-              <ul className="ui-plain-list">
-                {model.steps
-                  .filter((step) => step.done)
-                  .map((step) => (
-                    <RecordRow
-                      key={step.id}
-                      title={t(`setup.${step.id}.title`)}
-                      metadata={
-                        <ValueText>
-                          {step.count != null ? String(step.count) : t("setup.published")}
-                        </ValueText>
-                      }
-                      actions={
-                        <ButtonLink variant="secondary" href={step.href}>
-                          {t("setup.open")}
-                        </ButtonLink>
-                      }
-                    />
-                  ))}
-              </ul>
-            </details>
-          )}
-          <p className="text-sm text-(--color-muted-foreground)">{t("setup.scopeHint")}</p>
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink variant="secondary" href="/app/school?evidence=parent_students">
-              {t("setup.families")}
-            </ButtonLink>
-            <ButtonLink variant="secondary" href="/app/school?evidence=teaching_groups">
-              {t("setup.groups")}
-            </ButtonLink>
+          <div className="ui-stack" data-compact>
+            <p className="overview-note">{progress}</p>
+            <ProgressMeter value={completed} max={model.steps.length} label={progress} />
           </div>
+          {next && (
+            <OverviewList>
+              <OverviewRow
+                title={t(`setup.${next.id}.title`)}
+                detail={
+                  <>
+                    <p>{t(`setup.${next.id}.description`)}</p>
+                    {next.id === "classes" && model.canCheckAssignments && (
+                      <p>
+                        {t("setup.classGaps", {
+                          students: model.unassigned,
+                          teachers: model.noTeacher,
+                        })}
+                      </p>
+                    )}
+                  </>
+                }
+                action={
+                  <ButtonLink variant="primary" href={next.href}>
+                    {t(`setup.${next.id}.action`)}
+                  </ButtonLink>
+                }
+              />
+            </OverviewList>
+          )}
+          <details>
+            <DisclosureSummary>{t("setup.checklist")}</DisclosureSummary>
+            <OverviewList>
+              {model.steps.map((step) => (
+                <OverviewLink
+                  key={step.id}
+                  title={t(`setup.${step.id}.title`)}
+                  detail={t(step.done ? "setup.done" : "setup.remaining")}
+                  label={t("setup.open")}
+                  href={step.href}
+                />
+              ))}
+            </OverviewList>
+          </details>
         </>
       )}
     </Panel>

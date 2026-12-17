@@ -11,14 +11,26 @@ export const Checkbox = forwardRef<
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const input = (
-    <input
-      {...props}
-      id={inputId}
-      ref={ref}
-      type="checkbox"
-      tabIndex={tabIndex}
-      className={cn("ui-checkbox", className)}
-    />
+    <span className="ui-checkbox-control">
+      <input
+        {...props}
+        id={inputId}
+        ref={ref}
+        type="checkbox"
+        tabIndex={tabIndex}
+        className={cn("ui-checkbox", className)}
+      />
+      <svg
+        className="ui-checkbox-mark"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path className="ui-checkbox-tick" d="m6 12 4 4 8-8" />
+        <path className="ui-checkbox-mixed" d="M6 12h12" />
+      </svg>
+    </span>
   );
   return label ? (
     <label htmlFor={inputId} className="checkbox-field">

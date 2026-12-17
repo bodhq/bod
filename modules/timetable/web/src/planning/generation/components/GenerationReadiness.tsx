@@ -14,21 +14,30 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { analysisCs } from "../../analysis/messages";
-import { type GenerationFindingFilter, generationImpact, generationReviewState } from "../review";
+import { cs as analysisCs } from "../../../i18n/planning/analysis";
+import {
+  type GenerationFindingFilter,
+  generationImpact,
+  generationReviewState,
+  type PlacementDifference,
+} from "../review";
 import { GenerationPreferenceImpact } from "./GenerationPreferenceImpact";
 
 export function GenerationReadiness({
   preview,
+  changes,
   result,
   resultRevision,
   currentRevision,
   onFindings,
+  active,
 }: {
   preview: GenerationPreview;
+  changes: PlacementDifference[];
   result: GenerationResult;
   resultRevision: string | null;
   currentRevision: string | undefined;
+  active: boolean;
   onFindings: (code?: GenerationFindingFilter) => void;
 }) {
   const { t } = useTranslation("timetable");
@@ -38,9 +47,13 @@ export function GenerationReadiness({
     resultRevision,
     currentRevision,
   );
-  const impact = generationImpact(preview);
+  const impact = generationImpact(preview, changes);
+  const attention =
+    risks.errors.length > 0 || !result.complete || (blocked && !active && !stale && !outdated);
   const codes = [...new Set(risks.unknown.map((issue) => issue.code))];
-  const preferences = [...new Set(risks.preferences.map((issue) => issue.code))];
+  const preferences = [...new Set(risks.preferences.map((issue) => issue.code))].filter(
+    (code) => !["room_transfer", "gaps", "late_end"].includes(code),
+  );
   const label = (code: TimetableIssue["code"]) => {
     const key = `analysis.${code}`;
     return key in analysisCs ? t(key as "analysis.otherFinding") : t("analysis.otherFinding");
@@ -58,83 +71,107 @@ export function GenerationReadiness({
               : "generator.riskOther",
     );
   return (
-    <ContentColumns layout="paired">
-      <DetailSection title={t("generator.readinessTitle")}>
-        <p>
-          <ValueText tone={blocked ? "danger" : unknown ? "warning" : "success"}>
-            {t(
-              outdated
-                ? "generator.resultChanged"
-                : stale
-                  ? "generator.previewStale"
-                  : blocked
+    <>
+      <ContentColumns layout="paired">
+        <DetailSection
+          title={t(stale || outdated ? "generator.archivedChecks" : "generator.readinessTitle")}
+        >
+          {!stale && !outdated && (
+            <p>
+              <ValueText tone={attention ? "danger" : unknown ? "warning" : "success"}>
+                {t(
+                  attention
                     ? "generator.notReady"
                     : unknown
                       ? "generator.reviewNeeded"
                       : "generator.requiredChecksPassed",
-            )}
-          </ValueText>
-        </p>
-        {!!risks.errors.length && (
-          <Button variant="secondary" tone="danger" onClick={() => onFindings("errors")}>
-            {t("generator.reviewBlocking")}
-          </Button>
-        )}
-        {!!codes.length && (
-          <ul className="ui-plain-list">
-            {codes.map((code) => (
-              <RecordRow
-                key={code}
-                title={label(code)}
-                actions={
-                  <Button variant="secondary" onClick={() => onFindings(code)}>
-                    {t("generator.checkRisk")}
-                  </Button>
-                }
-              >
-                <p>{riskMessage(code)}</p>
-              </RecordRow>
-            ))}
-          </ul>
-        )}
-        {unknown && !codes.length && <p>{t("generator.riskOther")}</p>}
-        <GenerationPreferenceImpact preview={preview} />
-        {!!preferences.length && (
-          <>
-            <p>{t("generator.preferencesRemain", { areas: preferences.map(label).join(", ") })}</p>
-            <Button variant="secondary" onClick={() => onFindings("preferences")}>
-              {t("generator.inspectPreference")}
+                )}
+              </ValueText>
+            </p>
+          )}
+          {!!risks.errors.length && (
+            <Button variant="secondary" tone="danger" onClick={() => onFindings("errors")}>
+              {t("generator.reviewBlocking")}
             </Button>
-          </>
-        )}
-      </DetailSection>
-      <DetailSection title={t("generator.impactTitle")}>
-        <p>{t("generator.targetDraft", { version: preview.after.version.name })}</p>
-        <DetailList
-          items={[
-            { key: "changed", label: t("generator.impactChanged"), value: impact.changed },
-            ...(impact.added
-              ? [{ key: "added", label: t("generator.impactAdded"), value: impact.added }]
-              : []),
-            ...(impact.removed
-              ? [{ key: "removed", label: t("generator.impactRemoved"), value: impact.removed }]
-              : []),
-            { key: "teachers", label: t("generator.impactTeachers"), value: impact.teachers },
-          ]}
-        />
-        {!!impact.groups.length && (
-          <p>
-            {t(impact.groups.length > 6 ? "generator.impactGroupsMore" : "generator.impactGroups", {
-              names: impact.groups.slice(0, 6).join(", "),
-              count: impact.groups.length,
-            })}
-          </p>
-        )}
-        {!impact.changed && !impact.added && !impact.removed && (
-          <p>{t("generator.noPlacementChanges")}</p>
-        )}
-        <p>{t("generator.publishSeparate")}</p>
-      </DetailSection>
-    </ContentColumns>
+          )}
+          {!!codes.length && (
+            <ul className="ui-plain-list">
+              {codes.map((code) => (
+                <RecordRow
+                  key={code}
+                  title={label(code)}
+                  actions={
+                    <Button variant="secondary" onClick={() => onFindings(code)}>
+                      {t("generator.checkRisk")}
+                    </Button>
+                  }
+                >
+                  <p>{riskMessage(code)}</p>
+                </RecordRow>
+              ))}
+            </ul>
+          )}
+          {unknown && !codes.length && <p>{t("generator.riskOther")}</p>}
+          {!!preferences.length && (
+            <>
+              <DetailList
+                items={[
+                  {
+                    key: "preferences",
+                    label: t("generator.preferencesRemain"),
+                    value: preferences.map(label).join(", "),
+                  },
+                ]}
+              />
+              <div className="page-actions">
+                <Button variant="secondary" onClick={() => onFindings("preferences")}>
+                  {t("generator.inspectPreference")}
+                </Button>
+              </div>
+            </>
+          )}
+        </DetailSection>
+        <DetailSection
+          title={t(stale || outdated ? "generator.archivedComparison" : "generator.impactTitle")}
+        >
+          {!stale && !outdated && (
+            <p>{t("generator.targetDraft", { version: preview.after.version.name })}</p>
+          )}
+          <DetailList
+            layout="columns"
+            items={[
+              { key: "changed", label: t("generator.impactChanged"), value: impact.changed },
+              ...(impact.added
+                ? [{ key: "added", label: t("generator.impactAdded"), value: impact.added }]
+                : []),
+              ...(impact.removed
+                ? [{ key: "removed", label: t("generator.impactRemoved"), value: impact.removed }]
+                : []),
+              { key: "teachers", label: t("generator.impactTeachers"), value: impact.teachers },
+            ]}
+          />
+          {!!impact.groups.length && (
+            <p>
+              {t(
+                impact.groups.length > 6 ? "generator.impactGroupsMore" : "generator.impactGroups",
+                {
+                  names: impact.groups.slice(0, 6).join(", "),
+                  count: impact.groups.length,
+                },
+              )}
+            </p>
+          )}
+          {!impact.changed && !impact.added && !impact.removed && (
+            <p>{t("generator.noPlacementChanges")}</p>
+          )}
+          {!stale && !outdated && <p>{t("generator.publishSeparate")}</p>}
+        </DetailSection>
+      </ContentColumns>
+      <GenerationPreferenceImpact
+        preview={preview}
+        issues={preview.issues}
+        onFindings={onFindings}
+      />
+    </>
   );
 }

@@ -1,25 +1,63 @@
+import { ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import { BadgeGroup } from "../feedback/Badge";
 import { Skeleton } from "../feedback/Skeleton";
+import { Link } from "../navigation/Link";
+import { contextSurface } from "../overlays/context-menu";
+
+type Destination = { label: string } & ({ href: string } | { onClick: () => void });
+
+function RecordTarget({ title, open }: { title: ReactNode; open: Destination }) {
+  const content = (
+    <>
+      <span className="sr-only">{open.label} </span>
+      {title}
+    </>
+  );
+  return "href" in open ? (
+    <Link className="ui-record-target" href={open.href}>
+      {content}
+    </Link>
+  ) : (
+    <button className="ui-record-target" type="button" tabIndex={0} onClick={open.onClick}>
+      {content}
+    </button>
+  );
+}
 
 export function RecordRow({
   title,
   metadata,
   children,
   actions,
+  open,
   pending = false,
 }: {
-  title?: ReactNode;
   metadata?: ReactNode;
   children?: ReactNode;
-  actions?: ReactNode;
   pending?: boolean;
-}) {
+} & (
+  | { title: string; open: Destination; actions?: never }
+  | { title?: ReactNode; open?: never; actions?: ReactNode }
+)) {
+  const destination = pending ? undefined : open;
   return (
-    <li className="ui-record-row">
+    <li
+      className="ui-record-row"
+      data-interactive={destination ? true : undefined}
+      {...(actions && !pending ? contextSurface : {})}
+    >
       <div className="ui-record-content">
-        {(title != null || pending) && <h3>{title ?? <Skeleton />}</h3>}
+        {(title != null || pending) && (
+          <h3>
+            {destination ? (
+              <RecordTarget title={title} open={destination} />
+            ) : (
+              (title ?? <Skeleton />)
+            )}
+          </h3>
+        )}
         {(metadata != null || pending) && (
           <BadgeGroup>
             {metadata ??
@@ -33,6 +71,7 @@ export function RecordRow({
         )}
         {children}
       </div>
+      {destination && <ChevronRight className="ui-record-chevron" aria-hidden="true" />}
       {actions && <div className="page-actions">{actions}</div>}
     </li>
   );

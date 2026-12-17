@@ -1,0 +1,84 @@
+import type { AssignmentProgressStudent, AssignmentRead } from "@bod/api-client";
+
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Panel,
+  PanelHeader,
+  useTranslation,
+} from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+
+import { submissionQuery } from "../api";
+import { SubmissionDetail } from "../views/AssignmentSubmission";
+
+export function SubmissionRoute({
+  assignment,
+  submissionId,
+  review,
+  names,
+  editable,
+  canReturn = false,
+  onClose,
+}: {
+  assignment: AssignmentRead;
+  submissionId: string;
+  review?: { count: number; next?: () => void; recipient?: AssignmentProgressStudent };
+  names: Record<string, string>;
+  editable: boolean;
+  canReturn?: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("assignments");
+  const query = useQuery({
+    ...submissionQuery(assignment.id, submissionId),
+  });
+  const status = (query.error as { status?: number } | null)?.status;
+  const inaccessible = status === 401 || status === 403 || status === 404;
+  if (query.data && !inaccessible) {
+    return (
+      <div className="ui-stack">
+        {query.error && (
+          <Panel>
+            <ErrorState error={query.error} onRetry={() => query.refetch()} />
+          </Panel>
+        )}
+        <SubmissionDetail
+          key={query.data.id}
+          submission={query.data}
+          assignmentTitle={assignment.title}
+          groupId={assignment.group_id}
+          subjectId={assignment.subject_id}
+          studentName={review?.recipient?.student_name ?? names[query.data.student_id]}
+          next={review?.next}
+          remaining={review?.count}
+          editable={editable && (review?.recipient?.can_give_feedback ?? true)}
+          canReturn={canReturn && (review?.recipient?.can_return ?? true)}
+          onClose={onClose}
+        />
+      </div>
+    );
+  }
+  return (
+    <Panel>
+      <PanelHeader
+        title={t("submissions")}
+        description={assignment.title}
+        actions={
+          <Button variant="secondary" onClick={onClose}>
+            {t("back")}
+          </Button>
+        }
+      />
+      {query.isPending ? (
+        <LoadingState />
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : (
+        <EmptyState title={t("attempts.submissionUnavailable")} />
+      )}
+    </Panel>
+  );
+}

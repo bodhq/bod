@@ -1,134 +1,44 @@
 from datetime import date, datetime, time, timedelta
-from typing import Any, ClassVar, Literal
+from typing import Any, Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.repository import DomainRepository
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import authorize, instant, require
+from bod_core.access.service import AccessContext
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.router import domain_router
+from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, record_revision, service
 from bod_core.modules import run_hooks
 from bod_core.notifications.service import emit
-from bod_core.operations.service import (
-    IdempotentCommand,
-    RevisionCommand,
-    digest,
-    execute,
-    reject,
-)
+from bod_core.operations.configuration import school_zone
+from bod_core.operations.service import digest, execute, reject
 from bod_core.users.models import utcnow
-from bod_school.audiences import (
-    SchoolAudience,
-    record_recipient_allowed,
-    teaches_group,
-)
+from bod_school.audiences import SchoolAudience, teaches_group
 from bod_school.bulk_enrollment import (
-    EnrollmentTransferPreviewRequest,
-    calculate_preview,
+    checked_enrollment_preview,
 )
-from bod_school.domain_service import SchoolDomainService
 from bod_school.repository import group_students
-from bod_school.resources import RESOURCES as SCHOOL_RESOURCES
-from fastapi import APIRouter, Depends, Query
-from pydantic import Field
+from fastapi import Query
 from sqlalchemy import Uuid, false, literal, or_, select, union_all
 
+from .intervals import actual_intervals, audience_day
 from .models import SchoolEvent
 from .notifications import recipients as notification_recipients
 from .notifications import removed_recipients as removed_notification_recipients
-
-router = APIRouter(
-    prefix="/school-calendar",
-    tags=["school calendar"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
+from .schemas import (
+    AudiencePreview,
+    AudiencePreviewRequest,
+    ChangeEvent,
+    CreateEvent,
+    EnrollmentCalendarImpactItem,
+    EnrollmentCalendarImpactRead,
+    EnrollmentCalendarImpactRequest,
+    EnrollmentCalendarStudentImpact,
+    EventRead,
+    PublishEvent,
 )
+from .service import editable, event_audience, validate, view
 
-
-def timetable_change_impacts(
-    repo: DomainRepository,
-    before: list[dict[str, Any]],
-    after: list[dict[str, Any]],
-    actor: AccessContext | None,
-) -> list[dict[str, Any]]:
-    events = [row for row in repo.rows("school_events", status="active")]
-    occurrences = repo.rows("school_event_occurrences", status="scheduled")
-    result: dict[tuple[UUID, UUID], dict[str, Any]] = {}
-    for lesson in [*before, *after]:
-        if lesson["change_type"] == "cancelled":
-            continue
-        for event in events:
-            intervals = [(event["starts_at"], event["ends_at"])] + [
-                (row["starts_at"], row["ends_at"])
-                for row in occurrences
-                if row["event_id"] == event["id"]
-            ]
-            if not any(
-                instant(start) < instant(lesson["ends_at"])
-                and instant(lesson["starts_at"]) < instant(end)
-                for start, end in intervals
-            ):
-                continue
-            groups = {UUID(identity) for identity in event["target_group_ids"]}
-            if lesson["group_id"] not in groups:
-                day = lesson["starts_at"].date()
-                participants = (
-                    set().union(*(group_students(repo, group, day) for group in groups))
-                    if groups
-                    else set()
-                )
-                if not participants.intersection(lesson["students"]):
-                    continue
-            key = (lesson["lesson_occurrence_id"], event["id"])
-            result[key] = {
-                "occurrence_id": key[0],
-                "source_type": "school_events",
-                "source_id": key[1],
-                "disposition": "review",
-                "blocking": False,
-            }
-    return list(result.values())
-
-
-class EnrollmentCalendarImpactRequest(EnrollmentTransferPreviewRequest):
-    expected_preview_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
-
-
-class EnrollmentCalendarStudentImpact(DomainRead):
-    student_id: UUID
-    direction: Literal["leaving", "joining"]
-    group_ids: list[UUID]
-    in_recipient_snapshot: bool
-
-
-class EnrollmentCalendarImpactItem(DomainRead):
-    event_id: UUID
-    title: str
-    starts_at: datetime
-    ends_at: datetime
-    timezone: str
-    students: list[EnrollmentCalendarStudentImpact]
-
-
-class EnrollmentCalendarImpactRead(DomainRead):
-    preview_revision: str
-    preview_confirmation_available: bool
-    impact_revision: str = Field(
-        description="Otisk výsledku; potvrzení přesunu jej samostatně neověřuje."
-    )
-    scope: Literal["all_events", "own_events"]
-    total: int
-    offset: int
-    limit: int
-    events: list[EnrollmentCalendarImpactItem]
+router = domain_router("/school-calendar", "school calendar")
 
 
 @router.post("/enrollment-impact", response_model=EnrollmentCalendarImpactRead)
@@ -146,18 +56,7 @@ def enrollment_calendar_impact(
             bool({"calendar.write", "calendar.manage"} & fresh.permissions),
             "Dopad vyžaduje oprávnění ke kalendáři.",
         )
-        request = EnrollmentTransferPreviewRequest.model_validate(
-            payload.model_dump(exclude={"expected_preview_revision"})
-        )
-        school = SchoolDomainService(session, SCHOOL_RESOURCES[0])
-        preview = calculate_preview(school, request)
-        if preview.preview_revision != payload.expected_preview_revision:
-            reject(
-                "stale_preview",
-                "Podklady se změnily; zkontroluj nový náhled přesunů.",
-                expected_revision=payload.expected_preview_revision,
-                current_revision=preview.preview_revision,
-            )
+        preview = checked_enrollment_preview(session, fresh, payload)
         leaving: dict[UUID, list[tuple[UUID, date, date]]] = {}
         joining: dict[UUID, list[tuple[UUID, date, date]]] = {}
         for transfer in preview.rows:
@@ -183,13 +82,16 @@ def enrollment_calendar_impact(
         )
         if "calendar.manage" not in fresh.permissions:
             query = query.where(table.c.organizer_id == fresh.user.id)
-        rows = current.repo.db.execute(
-            query.order_by(table.c.starts_at, table.c.id)
-        ).mappings()
+        rows = [
+            dict(row)
+            for row in current.repo.db.execute(
+                query.order_by(table.c.starts_at, table.c.id)
+            ).mappings()
+        ]
         impacts = []
-        for row in rows:
-            zone = ZoneInfo(row["timezone"])
-            change_start = datetime.combine(request.effective_on, time.min, zone)
+        zone = school_zone(current.repo)
+        for row in actual_intervals(current.repo, rows):
+            change_start = datetime.combine(payload.effective_on, time.min, zone)
             change_end = datetime.combine(preview.planned_until, time.min, zone)
             if not (
                 instant(row["starts_at"]) < change_end
@@ -230,6 +132,12 @@ def enrollment_calendar_impact(
                 impacts.append(
                     EnrollmentCalendarImpactItem(
                         event_id=row["id"],
+                        target_scope=row["target_scope"],
+                        occurrence_id=row["occurrence_id"],
+                        series_id=row["series_id"],
+                        is_exception=row["is_exception"],
+                        event_revision=row["event_revision"],
+                        occurrence_revision=row["occurrence_revision"],
                         title=row["title"],
                         starts_at=row["starts_at"],
                         ends_at=row["ends_at"],
@@ -251,80 +159,6 @@ def enrollment_calendar_impact(
         )
 
     return current.transaction(actor, "school.manage", read)
-
-
-class CreateEvent(IdempotentCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"publish"})
-    title: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=20000)
-    starts_at: datetime
-    ends_at: datetime
-    all_day: bool = False
-    timezone: str = Field(default="Europe/Prague", min_length=1, max_length=100)
-    location: str | None = Field(default=None, max_length=500)
-    target_group_ids: list[UUID] = Field(min_length=1, max_length=100)
-    publish: bool = True
-
-
-class EventGroupRead(DomainRead):
-    id: UUID
-    name: str
-
-
-class EventRead(DomainRead):
-    id: UUID
-    title: str
-    description: str | None
-    organizer_id: UUID
-    starts_at: datetime
-    ends_at: datetime
-    all_day: bool
-    timezone: str
-    location: str | None
-    target_group_ids: list[UUID]
-    status: Literal["draft", "active", "cancelled"]
-    created_at: datetime
-    updated_at: datetime
-    revision: str
-    organizer_name: str | None = None
-    target_groups: list[EventGroupRead] = Field(default_factory=list)
-    occurrence_id: UUID | None = None
-    occurrence_revision: str | None = None
-
-
-def editable(actor: AccessContext, row: dict[str, Any]) -> bool:
-    return (
-        "calendar.manage" in actor.permissions
-        or "calendar.write" in actor.permissions
-        and row["organizer_id"] == actor.user.id
-    )
-
-
-def view(row: dict[str, Any]) -> dict[str, Any]:
-    return row | {"revision": record_revision(row)}
-
-
-def validate(payload: CreateEvent) -> None:
-    require(
-        payload.starts_at.tzinfo is not None
-        and payload.ends_at.tzinfo is not None
-        and payload.starts_at
-        < payload.ends_at
-        <= payload.starts_at + timedelta(days=366),
-        "Neplatný interval události.",
-        reason="calendar_interval_invalid",
-    )
-    try:
-        zone = ZoneInfo(payload.timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        require(False, "Neznámé časové pásmo události.")
-        return
-    if payload.all_day:
-        require(
-            payload.starts_at.astimezone(zone).time() == time.min
-            and payload.ends_at.astimezone(zone).time() == time.min,
-            "Celodenní událost začíná a končí o místní půlnoci; konec je výlučný.",
-        )
 
 
 @router.post("/events", response_model=EventRead, status_code=201)
@@ -358,6 +192,7 @@ def create(
             if entity.status == "active":
                 emit(
                     current.repo,
+                    recipient_kind="person",
                     key="calendar:created:" + str(entity.id),
                     event_type="calendar.event_created",
                     source_type="school_events",
@@ -486,9 +321,7 @@ def events(
                                 current.repo,
                                 fresh,
                                 UUID(group),
-                                instant(row["starts_at"])
-                                .astimezone(ZoneInfo(row["timezone"]))
-                                .date(),
+                                audience_day(current.repo, row["starts_at"]),
                             )
                             for group in row["target_group_ids"]
                         )
@@ -537,7 +370,7 @@ def events(
         }
         output = []
         for row in rows:
-            day = instant(row["starts_at"]).astimezone(ZoneInfo(row["timezone"])).date()
+            day = audience_day(current.repo, row["starts_at"])
             students = audience.students(row, day=day)
             visible_groups = []
             for group_text in row["target_group_ids"]:
@@ -564,97 +397,6 @@ def events(
         return output
 
     return current.transaction(actor, permission, read)
-
-
-class ChangeEvent(RevisionCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
-        {"target_group_ids", "audience_revision"}
-    )
-    title: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=20000)
-    starts_at: datetime
-    ends_at: datetime
-    all_day: bool = False
-    timezone: str = Field(default="Europe/Prague", max_length=100)
-    location: str | None = Field(default=None, max_length=500)
-    status: Literal["draft", "active", "cancelled"] | None = Field(
-        default=None,
-        description="Při vynechání nebo null se zachová současný stav události.",
-    )
-    target_group_ids: list[UUID] | None = Field(
-        default=None, min_length=1, max_length=100
-    )
-    audience_revision: str | None = Field(
-        default=None,
-        max_length=128,
-        description=(
-            "Revize z náhledu příjemců; vyžaduje se při změně skupin "
-            "nebo dne zveřejněné události. Lze ji použít i k obnovení příjemců."
-        ),
-    )
-
-
-class AudiencePreviewRequest(DomainInput):
-    target_group_ids: list[UUID] = Field(min_length=1, max_length=100)
-    starts_at: datetime | None = None
-    timezone: str | None = Field(default=None, min_length=1, max_length=100)
-
-
-class AudiencePreview(DomainRead):
-    event_revision: str
-    audience_revision: str
-    recipient_ids: list[UUID]
-    added_recipient_ids: list[UUID]
-    removed_recipient_ids: list[UUID]
-
-
-def event_audience(
-    repo: DomainRepository,
-    actor: AccessContext,
-    group_ids: list[UUID],
-    starts_at: datetime,
-    timezone: str,
-) -> tuple[list[UUID], str]:
-    require(
-        len(group_ids) == len(set(group_ids)),
-        "Skupina je uvedena vícekrát.",
-        reason="calendar_group_duplicate",
-    )
-    require(
-        starts_at.tzinfo is not None,
-        "Čas musí obsahovat časové pásmo.",
-        reason="calendar_interval_invalid",
-    )
-    try:
-        zone = ZoneInfo(timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        require(
-            False, "Neznámé časové pásmo události.", reason="calendar_timezone_invalid"
-        )
-        raise
-    day = starts_at.astimezone(zone).date()
-    recipients: set[UUID] = set()
-    for group_id in group_ids:
-        repo.one("teaching_groups", id=group_id)
-        authorize(
-            "calendar.manage" in actor.permissions
-            or teaches_group(repo, actor, group_id, day),
-            "Událost míří do cizí skupiny.",
-        )
-        recipients.update(group_students(repo, group_id, day))
-    require(
-        bool(recipients),
-        "Událost musí mít známé příjemce.",
-        reason="calendar_audience_empty",
-    )
-    ordered = sorted(recipients, key=str)
-    return ordered, digest(
-        {
-            "groups": sorted(map(str, group_ids)),
-            "date": day.isoformat(),
-            "recipients": [str(i) for i in ordered],
-        }
-    )
 
 
 @router.post("/events/{event_id}/audience-preview", response_model=AudiencePreview)
@@ -687,10 +429,6 @@ def audience_preview(
         )
 
     return current.transaction(actor, "calendar.write", read)
-
-
-class PublishEvent(RevisionCommand):
-    audience_revision: str = Field(min_length=1, max_length=128)
 
 
 @router.post("/events/{event_id}/publish", response_model=EventRead)
@@ -738,6 +476,7 @@ def publish_event(
             audit(current, fresh, "calendar.event_published", entity, old)
             emit(
                 current.repo,
+                recipient_kind="person",
                 key="calendar:published:" + str(entity.id),
                 event_type="calendar.event_published",
                 source_type="school_events",
@@ -845,12 +584,8 @@ def change(
                     or [UUID(i) for i in entity.target_group_ids],
                 )
             )
-            previous_day = (
-                instant(entity.starts_at).astimezone(ZoneInfo(entity.timezone)).date()
-            )
-            proposed_day = payload.starts_at.astimezone(
-                ZoneInfo(payload.timezone)
-            ).date()
+            previous_day = audience_day(current.repo, entity.starts_at)
+            proposed_day = audience_day(current.repo, payload.starts_at)
             audience_changed = (
                 payload.target_group_ids is not None
                 or previous_day != proposed_day
@@ -911,6 +646,7 @@ def change(
                 ):
                     emit(
                         current.repo,
+                        recipient_kind="person",
                         key=(
                             f"calendar:removed:{payload.command_id}:"
                             f"{fresh.user.id}:{recipient}:{student}"
@@ -929,6 +665,7 @@ def change(
             if entity.status != "draft":
                 emit(
                     current.repo,
+                    recipient_kind="person",
                     key="calendar:changed:"
                     + str(fresh.user.id)
                     + ":"
@@ -950,24 +687,3 @@ def change(
         return execute(current.repo, fresh, payload, "calendar.change", event_id, apply)
 
     return current.transaction(actor, "calendar.write", action)
-
-
-def media_authorize(
-    repo: DomainRepository,
-    actor: AccessContext,
-    source_type: str,
-    source_id: UUID,
-    write: bool,
-) -> bool | None:
-    if source_type != "school_events":
-        return None
-    rows = repo.rows("school_events", id=source_id)
-    if not rows:
-        return False
-    return (
-        editable(actor, rows[0])
-        or not write
-        and "calendar.read" in actor.permissions
-        and rows[0]["status"] != "draft"
-        and record_recipient_allowed(repo, actor, rows[0])
-    )

@@ -1,0 +1,85 @@
+import type {
+  ChannelWork,
+  GroupMention,
+  PendingPage,
+  SharedItem,
+  SharedPage,
+} from "@bod/api-client";
+
+import { previewGroupMentionsApiV1CommunicationConversationsConversationIdMentionsPreviewPost } from "@bod/api-client/sdk.gen";
+import { apiClient, apiData, i18n, request } from "@bod/core";
+import { queryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+const base = "/api/v1/communication";
+export function usePendingNotices() {
+  return useInfiniteQuery({
+    queryKey: ["communication", "pending-notices"],
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ signal, pageParam }) =>
+      request<PendingPage>("GET", `${base}/announcements/pending`, {
+        signal,
+        query: { limit: 20, ...(pageParam == null ? {} : { before_sequence: pageParam }) },
+      }),
+    getNextPageParam: (page) => page.next_before_sequence ?? undefined,
+  });
+}
+export function useAcknowledge(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      request<Record<string, string>>("PUT", `${base}/messages/${id}/acknowledgement`),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["communication"] }),
+  });
+}
+export const acknowledgements = (id: string) =>
+  queryOptions({
+    queryKey: ["communication", "acknowledgements", id],
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      request<Record<string, string | null>>("GET", `${base}/messages/${id}/acknowledgements`, {
+        signal,
+      }),
+  });
+export const channelWork = (id: string) =>
+  queryOptions({
+    queryKey: ["communication", "channel-work", id],
+    queryFn: ({ signal }) =>
+      request<ChannelWork[]>("GET", `${base}/channels/${id}/work`, { signal }),
+  });
+export function useSharedItems(id: string, kind: SharedItem["kind"] | "", q: string) {
+  return useInfiniteQuery({
+    queryKey: ["communication", "shared", id, kind, q],
+    gcTime: 0,
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) =>
+      request<SharedPage>("GET", `${base}/conversations/${id}/shared`, {
+        signal,
+        query: { offset: pageParam, limit: 30, q, ...(kind ? { kind } : {}) },
+      }),
+    getNextPageParam: (page) => page.next_offset ?? undefined,
+  });
+}
+export const groupAudience = (conversation: string, groups: GroupMention[]) =>
+  queryOptions({
+    queryKey: ["communication", "group-mention", conversation, groups],
+    enabled: groups.length > 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { addressable, audience_revision } = apiData(
+        await previewGroupMentionsApiV1CommunicationConversationsConversationIdMentionsPreviewPost({
+          client: apiClient,
+          signal,
+          path: { conversation_id: conversation },
+          body: groups,
+        }),
+      );
+      if (
+        typeof addressable !== "number" ||
+        typeof audience_revision !== "string" ||
+        !audience_revision
+      )
+        throw new Error(i18n.t("errors.noData"));
+      return { count: addressable, revision: audience_revision };
+    },
+  });

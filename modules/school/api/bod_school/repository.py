@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import require
+from bod_core.domain.service import require
 from sqlalchemy import select
 
 from .schemas import GroupCandidateFilters
@@ -47,13 +47,15 @@ def group_candidates(
         require(day >= division["effective_from"], "Dělení ještě neplatí.")
         source = division["class_id"]
     enrollments, classes, users = (
-        repo.table(t) for t in ("class_enrollments", "classes", "users")
+        repo.table(t) for t in ("class_enrollments", "classes", "people")
     )
     query = (
         select(
             enrollments,
             classes.c.name.label("class_name"),
             users.c.username,
+            users.c.record_code,
+            users.c.account_id,
             users.c.first_name,
             users.c.last_name,
             users.c.display_name,
@@ -81,6 +83,8 @@ def group_candidates(
         query = query.where(enrollments.c.class_id.in_(filters.class_ids))
     if filters.grade_level is not None:
         query = query.where(classes.c.grade_level == filters.grade_level)
+    if filters.student_ids is not None:
+        query = query.where(enrollments.c.student_id.in_(filters.student_ids))
     if filters.excluded_student_ids:
         query = query.where(
             enrollments.c.student_id.not_in(filters.excluded_student_ids)
@@ -103,6 +107,19 @@ def group_candidates(
         )
         if all(token in name for token in tokens):
             result.append(dict(row) | {"is_member": row["student_id"] in members})
+    if filters.student_ids is not None:
+        require(
+            len(set(filters.student_ids)) == len(filters.student_ids),
+            "Výběr obsahuje duplicity.",
+            reason="group_selection_duplicate",
+        )
+        missing = set(filters.student_ids) - {row["student_id"] for row in result}
+        require(
+            not missing,
+            "Někteří žáci nejsou pro výběr dostupní.",
+            reason="group_selection_unavailable",
+            context={"student_ids": sorted(map(str, missing))},
+        )
     result.sort(
         key=lambda r: (
             normalized(r["last_name"] or ""),

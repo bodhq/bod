@@ -22,7 +22,7 @@ class StudentGrade(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "student_grades"
     __table_args__ = (
         ForeignKeyConstraint(["created_by"], ["users.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
         ForeignKeyConstraint(["assessment_id"], ["grading_assessments.id"]),
@@ -52,6 +52,10 @@ class StudentGrade(SQLModel, table=True):
     weight: Decimal = Field(
         default=Decimal("1"),
         sa_column=Column(Numeric(12, 4), nullable=False, server_default=text("1")),
+    )
+    policy_context: list[dict[str, Any]] = Field(
+        default_factory=list,
+        sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     )
     value: str
     comment: str | None = None
@@ -178,7 +182,7 @@ class GradingPolicyDraft(SQLModel, table=True):
 class ClassificationReviewDraft(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "grading_classification_review_drafts"
     __table_args__ = (
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
         ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
         ForeignKeyConstraint(["assigned_to"], ["users.id"]),
@@ -206,7 +210,7 @@ class AssessmentOutcome(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "grading_assessment_outcomes"
     __table_args__ = (
         ForeignKeyConstraint(["assessment_id"], ["grading_assessments.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
         ForeignKeyConstraint(["updated_by"], ["users.id"]),
         UniqueConstraint("assessment_id", "student_id"),
@@ -279,7 +283,7 @@ class GradeRetakePlan(SQLModel, table=True):
 class GradingAdjustment(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "grading_adjustments"
     __table_args__ = (
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -337,7 +341,7 @@ class GradingPolicyConstraintDraft(SQLModel, table=True):
 class ClassificationDraft(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "grading_classification_drafts"
     __table_args__ = (
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -359,3 +363,151 @@ class ClassificationDraft(SQLModel, table=True):
         default_factory=utcnow,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+
+
+class ApprovedGradingPolicy(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "approved_grading_policies"
+    __table_args__ = (
+        ForeignKeyConstraint(["draft_id"], ["grading_policy_drafts.id"]),
+        ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
+        ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
+        ForeignKeyConstraint(["approved_by"], ["users.id"]),
+        ForeignKeyConstraint(["previous_id"], ["approved_grading_policies.id"]),
+        UniqueConstraint("draft_id"),
+        UniqueConstraint("series_id", "version"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    draft_id: UUID
+    series_id: UUID
+    version: int
+    previous_id: UUID | None = None
+    school_year_id: UUID
+    subject_id: UUID | None = None
+    effective_from: date
+    effective_to: date
+    snapshot: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    allow_exceptions: bool = False
+    classification_values: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    approval_reason: str
+    approved_by: UUID
+    approved_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class GradingPolicyException(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "grading_policy_exceptions"
+    __table_args__ = (
+        ForeignKeyConstraint(["policy_id"], ["approved_grading_policies.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
+        ForeignKeyConstraint(["approved_by"], ["users.id"]),
+        ForeignKeyConstraint(["used_by_grade_id"], ["student_grades.id"]),
+        ForeignKeyConstraint(["revoked_by"], ["users.id"]),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    policy_id: UUID
+    student_id: UUID
+    grade_signature: str = Field(index=True, max_length=64)
+    grade_data: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    justification: str
+    approved_by: UUID
+    approved_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    expires_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    used_by_grade_id: UUID | None = None
+    revoked_by: UUID | None = None
+    revoked_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
+class ClassificationClosure(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "grading_classification_closures"
+    __table_args__ = (
+        ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
+        ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
+        ForeignKeyConstraint(["closed_by"], ["users.id"]),
+        UniqueConstraint("group_id", "subject_id", "period_from", "period_to"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    group_id: UUID
+    subject_id: UUID
+    period_from: date
+    period_to: date
+    snapshot: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    reason: str
+    closed_by: UUID
+    closed_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class ClassificationDecision(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "grading_classification_decisions"
+    __table_args__ = (
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
+        ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
+        ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
+        ForeignKeyConstraint(["decided_by"], ["users.id"]),
+        ForeignKeyConstraint(["previous_id"], ["grading_classification_decisions.id"]),
+        ForeignKeyConstraint(["closure_id"], ["grading_classification_closures.id"]),
+        UniqueConstraint(
+            "student_id",
+            "group_id",
+            "subject_id",
+            "period_from",
+            "period_to",
+            "version",
+        ),
+        UniqueConstraint("previous_id"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    student_id: UUID
+    group_id: UUID
+    subject_id: UUID
+    period_from: date
+    period_to: date
+    version: int
+    previous_id: UUID | None = None
+    closure_id: UUID | None = None
+    value: str
+    justification: str
+    correction_reason: str | None = None
+    source_reference: str | None = None
+    evidence: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
+    decided_by: UUID
+    decided_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+from sqlalchemy import event as _event  # noqa: E402
+from sqlmodel import Session as _Session  # noqa: E402
+
+
+@_event.listens_for(_Session, "before_flush")
+def enforce_grading_writes(
+    session: _Session, flush_context: Any, instances: Any
+) -> None:
+    from .enforcement import guard_session
+
+    guard_session(session)
+
+
+@_event.listens_for(_Session, "after_flush_postexec")
+def consume_policy_exceptions(session: _Session, flush_context: Any) -> None:
+    from .enforcement import consume_exceptions
+
+    consume_exceptions(session)
+
+
+@_event.listens_for(_Session, "after_soft_rollback")
+def clear_policy_exception_uses(session: _Session, previous_transaction: Any) -> None:
+    session.info.pop("grading_exception_uses", None)

@@ -1,6 +1,9 @@
 import type {
   NotificationPage,
   PreferenceWrite,
+  PushConfiguration,
+  PushDeliveryRead,
+  PushDeviceCreate,
   PushDeviceRead,
   WorkOverview,
 } from "@bod/api-client";
@@ -12,6 +15,15 @@ import { request } from "../records/api";
 
 const path = "/api/v1/notifications";
 export const notificationsApi = {
+  pushConfig: (signal: AbortSignal) =>
+    request<PushConfiguration>("GET", `${path}/push-config`, { signal }),
+  deliveries: (id: string, offset: number, signal: AbortSignal) =>
+    request<PushDeliveryRead[]>("GET", `${path}/push-devices/${id}/deliveries`, {
+      signal,
+      query: { offset, limit: 10 },
+    }),
+  register: (body: PushDeviceCreate) =>
+    request<PushDeviceRead>("POST", `${path}/push-devices`, { body }),
   inbox: (before: number | undefined, unread: boolean, signal?: AbortSignal) =>
     request<NotificationPage>("GET", path, {
       signal,

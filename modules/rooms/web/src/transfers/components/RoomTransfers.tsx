@@ -1,7 +1,5 @@
 import {
-  Badge,
   Button,
-  DisclosureSummary,
   EmptyState,
   ErrorState,
   Link,
@@ -12,25 +10,35 @@ import {
   Select,
   useAuthStore,
   useTranslation as useModuleTranslation,
+  ValueText,
 } from "@bod/core";
-import { ArrowRight, LockKeyhole, Map as MapIcon, Pencil, Plus } from "lucide-react";
+import { ArrowRight, Map as MapIcon, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 
-import { directionCount, roomCount } from "../connections";
 import { useRoomTransfers } from "../hooks/useRoomTransfers";
 import "../styles.css";
 import { transferCoverage } from "../transfer-draft";
 import { DistanceModelDialog } from "./DistanceModelDialog";
-import { TransferCoverage, TransferLegend } from "./TransferCoverage";
+import { TransferOverview } from "./TransferCoverage";
 import { TransferDetails } from "./TransferDetails";
 import { TransferSetup } from "./TransferSetup";
 
-export function RoomTransfers() {
+type SetupMode = "new" | "existing" | null;
+export function RoomTransfers({
+  overview,
+  setup,
+  setSetup,
+}: {
+  overview: boolean;
+  setup: SetupMode;
+  setSetup: (mode: SetupMode) => void;
+}) {
   useModuleTranslation("rooms");
   const editor = useRoomTransfers();
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
-  const [setup, setSetup] = useState<"new" | "existing" | null>(null);
+
   const [rename, setRename] = useState(false);
+  const [startTarget, setStartTarget] = useState<string>();
   const [startRoomId, setStartRoomId] = useState<string>();
   const { model, rooms, models, locked, mutation } = editor;
   if (!editor.allowed)
@@ -64,17 +72,40 @@ export function RoomTransfers() {
   );
   const possible = rooms.length * (rooms.length - 1);
   const missing = Math.max(0, possible - connections.length);
-  const coverage = transferCoverage(rooms, connections);
-  const openSetup = (mode: "new" | "existing", id?: string) => {
+
+  const openSetup = (mode: "new" | "existing", id?: string, target?: string) => {
+    setStartTarget(target);
     setStartRoomId(id);
     setSetup(mode);
   };
+  if (setup)
+    return (
+      <TransferSetup
+        key={`${sessionVersion}:${setup}:${setup === "existing" ? model?.id : "new"}`}
+        editor={editor}
+        initial={setup === "existing" ? model : undefined}
+        onClose={() => setSetup(null)}
+        startRoomId={startRoomId}
+        startTarget={startTarget}
+      />
+    );
   return (
     <Panel
       className="ui-stack transfer-studio"
       aria-label={moduleI18n.t("rooms:copy.visualTransferEditor")}
     >
-      <PanelHeader title={moduleI18n.t("rooms:copy.roomTransfers")} />
+      <PanelHeader
+        title={model?.name ?? moduleI18n.t("rooms:copy.roomTransfers")}
+        actions={
+          model && !locked ? (
+            <Button onClick={() => openSetup("existing")}>
+              <MapIcon aria-hidden="true" />
+              {moduleI18n.t("rooms:plan.inspect")}
+            </Button>
+          ) : undefined
+        }
+        description={moduleI18n.t("rooms:routes.relativeHint")}
+      />
       {!model ? (
         <EmptyState
           icon={<MapIcon size={28} />}
@@ -103,9 +134,13 @@ export function RoomTransfers() {
                   </option>
                 ))}
               </Select>
-            ) : (
-              <PanelHeader level="h3" title={model.name} />
-            )}
+            ) : null}
+            <ValueText tone={missing ? "warning" : "neutral"}>
+              {moduleI18n.t("rooms:copy.ofDirectionsConfigured", {
+                value0: connections.length,
+                value1: possible,
+              })}
+            </ValueText>
             <div className="page-actions transfer-model-actions">
               {!locked && (
                 <Button
@@ -125,71 +160,21 @@ export function RoomTransfers() {
               </Button>
             </div>
           </div>
-          <div className="ui-stack">
-            <div className="ui-stack">
-              <div>
-                <p className="ui-eyebrow">
-                  {locked
-                    ? moduleI18n.t("rooms:copy.lockedSettings")
-                    : missing
-                      ? moduleI18n.t("rooms:copy.draftTransfers")
-                      : moduleI18n.t("rooms:copy.allDirectionsAreFilledIn")}
-                </p>
-                <PanelHeader
-                  level="h3"
-                  title={moduleI18n.t("rooms:copy.ofDirectionsConfigured", {
-                    value0: connections.length,
-                    value1: possible,
-                  })}
-                />
-                <p className="text-sm text-(--color-muted-foreground)">
-                  {roomCount(rooms.length)}
-                  {"."}{" "}
-                  {missing
-                    ? moduleI18n.t("rooms:copy.stillNeedConfiguringAnUnknownTransferDoes", {
-                        value0: directionCount(missing),
-                      })
-                    : moduleI18n.t("rooms:copy.adjustMoreDifficultTransfersIndividually")}
-                </p>
-              </div>
-              {locked ? (
-                <Badge>
-                  <LockKeyhole size={14} /> {moduleI18n.t("rooms:copy.readOnly")}
-                </Badge>
-              ) : (
-                <Button className="self-start" onClick={() => openSetup("existing")}>
-                  {connections.length
-                    ? moduleI18n.t("rooms:copy.editTransfers")
-                    : moduleI18n.t("rooms:copy.completeTransfers")}{" "}
-                  <ArrowRight size={16} />
-                </Button>
-              )}
-            </div>
-            <TransferLegend />
-            <TransferCoverage
-              coverage={[...coverage]
-                .sort((a, b) => b.counts.missing - a.counts.missing)
-                .slice(0, 6)}
+          {overview ? (
+            <TransferOverview
+              key={model.id}
+              coverage={transferCoverage(rooms, connections)}
               onSelect={locked ? undefined : (id) => openSetup("existing", id)}
             />
-            <p className="text-xs text-(--color-muted-foreground)">
-              {moduleI18n.t("rooms:copy.eachStripShowsTransferDifficultyFromThat")}
-              {rooms.length > 6 &&
-                moduleI18n.t("rooms:copy.showing6OfRoomsWithMissingTransfers", {
-                  value0: rooms.length,
-                })}
-            </p>
-          </div>
-          <details className="transfer-individual" key={model.id}>
-            <DisclosureSummary tabIndex={0}>
-              {moduleI18n.t("rooms:copy.viewSavedTransfers")}
-            </DisclosureSummary>
+          ) : (
             <TransferDetails
+              key={model.id}
               rooms={rooms}
               connections={connections}
-              onEdit={locked ? undefined : (id) => openSetup("existing", id)}
+              coverage={transferCoverage(rooms, connections)}
+              onEdit={locked ? undefined : (id, target) => openSetup("existing", id, target)}
             />
-          </details>
+          )}
           {locked && (
             <p className="text-sm text-(--color-muted-foreground)">
               {moduleI18n.t("rooms:copy.theseSettingsAreLockedCreateNewSettings")}
@@ -207,15 +192,6 @@ export function RoomTransfers() {
             </p>
           )}
         </>
-      )}
-      {setup && (
-        <TransferSetup
-          key={`${sessionVersion}:${setup}:${setup === "existing" ? model?.id : "new"}`}
-          editor={editor}
-          initial={setup === "existing" ? model : undefined}
-          onClose={() => setSetup(null)}
-          startRoomId={startRoomId}
-        />
       )}
       {rename && model && (
         <DistanceModelDialog

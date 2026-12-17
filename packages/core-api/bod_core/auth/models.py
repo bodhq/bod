@@ -2,10 +2,11 @@ from datetime import datetime
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
-from bod_core.users.models import utcnow
 from sqlalchemy import Column, DateTime, ForeignKeyConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
+
+from bod_core.users.models import utcnow
 
 
 class AuthSession(SQLModel, table=True):
@@ -41,6 +42,11 @@ class IdentityToken(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     user_id: UUID = Field(foreign_key="users.id", index=True)
     purpose: str = Field(max_length=32)
+    issued_by: UUID | None = Field(default=None, foreign_key="users.id")
+    delivery_method: str = Field(default="email", max_length=16)
+    revoked_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
     address: str = Field(max_length=254)
     token_hash: str = Field(max_length=64)
     expires_at: datetime = Field(

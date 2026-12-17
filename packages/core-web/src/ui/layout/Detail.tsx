@@ -42,14 +42,16 @@ export function DetailSection({
 
 export function DetailList({
   items,
+  layout = "rows",
 }: {
-  items: { key: string; label: ReactNode; value: ReactNode }[];
+  items: { key: string; label: ReactNode; value: ReactNode; fullWidth?: boolean }[];
+  layout?: "rows" | "columns" | "pairs";
 }) {
   if (!items.length) return null;
   return (
-    <dl className="ui-detail-list">
+    <dl className="ui-detail-list" data-layout={layout}>
       {items.map((item) => (
-        <div key={item.key}>
+        <div key={item.key} data-full-width={item.fullWidth || undefined}>
           <dt>{item.label}</dt>
           <dd>{item.value}</dd>
         </div>

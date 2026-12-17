@@ -1,7 +1,7 @@
 import { Button, EmptyState, ErrorState, LoadingState, useTranslation } from "@bod/core";
 
-import { TimetableGuide } from "../../workspace/TimetableGuide";
-import { usePreparationStatus } from "../usePreparationStatus";
+import { TimetableGuide } from "../../workspace/components/TimetableGuide";
+import { usePreparationStatus } from "../hooks/usePreparationStatus";
 
 export function StartTimetable({
   planId,

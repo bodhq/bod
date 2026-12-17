@@ -67,7 +67,7 @@ class ClassTeacherDelegation(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "classbook_teacher_delegations"
     __table_args__ = (
         ForeignKeyConstraint(["class_id"], ["classes.id"]),
-        ForeignKeyConstraint(["delegate_id"], ["users.id"]),
+        ForeignKeyConstraint(["delegate_id"], ["persons.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
         ForeignKeyConstraint(["revoked_by"], ["users.id"]),
         CheckConstraint("starts_at < ends_at", name="ck_classbook_delegation_interval"),
@@ -108,7 +108,7 @@ class ClassbookEntries(SQLModel, table=True):
         ForeignKeyConstraint(["extra_lesson_id"], ["timetable_extra_lessons.id"]),
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
-        ForeignKeyConstraint(["actual_teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["actual_teacher_id"], ["persons.id"]),
         ForeignKeyConstraint(["actual_room_id"], ["rooms.id"]),
         ForeignKeyConstraint(["signed_by"], ["users.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -197,7 +197,7 @@ class ClassbookParticipants(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "classbook_participants"
     __table_args__ = (
         ForeignKeyConstraint(["classbook_entry_id"], ["classbook_entries.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         PrimaryKeyConstraint("classbook_entry_id", "student_id"),
         Index("ix_classbook_participants_student_id", "student_id"),
     )
@@ -319,7 +319,7 @@ class AbsenceExcuseRequests(SQLModel, table=True):
             "AND announced_from < announced_to)",
             name="excuse_notice_interval",
         ),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["requested_by"], ["users.id"]),
         Index(
             "ix_absence_excuse_requests_student_id_created_at",

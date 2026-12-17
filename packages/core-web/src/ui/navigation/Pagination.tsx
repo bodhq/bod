@@ -23,7 +23,7 @@ export function Pagination({
   return (
     <nav aria-label={label ?? t("pagination.label")} className="ui-pagination">
       <span role="status">
-        {pending
+        {pending && !count
           ? t("common.loading")
           : t("pagination.summary", { page: Math.floor(offset / pageSize) + 1, count })}
       </span>

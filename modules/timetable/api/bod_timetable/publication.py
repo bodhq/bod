@@ -4,7 +4,7 @@ from uuid import UUID
 
 from bod_core.access.repository import AccessError
 from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import overlaps
+from bod_core.domain.service import overlaps
 from bod_core.exceptions import ErrorCode, ValidationIssue
 from pydantic import Field
 
@@ -13,7 +13,7 @@ from .cycles import cycle_type, mondays
 from .repository import resolved_lessons
 
 if TYPE_CHECKING:
-    from .services import TimetableService
+    from .service import TimetableService
 
 PublicationReason = (
     IssueCode
@@ -67,6 +67,7 @@ class PublicationContext(DomainRead):
     scheduled_periods: int | None = None
     room_capacity: int | None = None
     student_count: int | None = None
+    required_fixed_equipment: dict[str, int] | None = None
     required_room_type_code: str | None = None
     actual_room_type_code: str | None = None
     required_consecutive_periods: int | None = None
@@ -153,6 +154,7 @@ def from_timetable_issue(version_id: UUID, issue: TimetableIssue) -> Publication
                     "scheduled_periods",
                     "room_capacity",
                     "student_count",
+                    "required_fixed_equipment",
                     "required_room_type_code",
                     "actual_room_type_code",
                     "required_consecutive_periods",

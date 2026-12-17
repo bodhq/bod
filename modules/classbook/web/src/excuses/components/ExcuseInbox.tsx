@@ -13,7 +13,8 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { DeadlinePoliciesButton } from "../../policies/DeadlinePolicies";
+import { MyDelegationsButton } from "../../delegations/views/DelegationsView";
+import { DeadlinePoliciesButton } from "../../policies/components/DeadlinePolicies";
 import { useExcuseInbox } from "../hooks/useExcuseInbox";
 import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
 import { ExcuseReview } from "./ExcuseReview";
@@ -38,7 +39,12 @@ export function ExcuseInbox() {
         <PanelHeader
           title={moduleI18n.t("classbook:copy.excuseRequestsToProcess")}
           description={t("excuses.inboxDescription")}
-          actions={<DeadlinePoliciesButton />}
+          actions={
+            <>
+              <MyDelegationsButton />
+              <DeadlinePoliciesButton />
+            </>
+          }
         />
         {query.isSuccess && (
           <ValueGroup>

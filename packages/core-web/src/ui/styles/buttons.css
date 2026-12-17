@@ -12,11 +12,11 @@
 
 @layer components {
   .ui-button {
-    --button-rest-face: var(--color-brand-base);
+    --button-rest-face: var(--color-primary);
     --button-face: var(--button-rest-face);
     --button-edge-mix: var(--bod-action-edge-mix);
     --button-edge: color-mix(in oklch, var(--button-rest-face) var(--button-edge-mix), black);
-    --button-ink: var(--color-brand-text);
+    --button-ink: var(--color-primary-foreground);
     --button-secondary-surface: var(--theme-surface-100);
     --button-travel: 0px;
     --button-duration: var(--bod-motion-fast);
@@ -71,7 +71,7 @@
     background: var(--button-face);
     transform: translateY(var(--button-travel));
     transition:
-      transform var(--button-duration) cubic-bezier(0.2, 0.9, 0.3, 1.15),
+      transform var(--button-duration) var(--bod-easing-press),
       background-color var(--bod-motion-fast);
   }
   .ui-button[data-description] {
@@ -92,7 +92,7 @@
     max-width: 100%;
     pointer-events: none;
     transform: translateY(var(--button-travel));
-    transition: transform var(--button-duration) cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    transition: transform var(--button-duration) var(--bod-easing-press);
   }
   .ui-button[data-variant="secondary"] {
     --button-edge-mix: var(--action-secondary-edge-mix);
@@ -140,7 +140,7 @@
   }
   .ui-button:focus-visible::after {
     inset-block-start: calc(-1 * var(--button-depth));
-    outline: var(--focus-ring-width) solid var(--color-brand-accessible);
+    outline: var(--focus-ring-width) solid var(--color-ring);
     outline-offset: var(--focus-ring-offset);
   }
   .ui-button[data-tone]:focus-visible::after {
@@ -160,7 +160,7 @@
   .ui-button[aria-pressed="true"],
   .ui-button[aria-busy="true"] {
     --button-travel: var(--button-depth);
-    --button-duration: 35ms;
+    --button-duration: var(--bod-motion-instant);
   }
   .ui-button:disabled:not([aria-busy="true"]) {
     --button-rest-face: var(--theme-surface-300);
@@ -172,6 +172,20 @@
   }
   .ui-button[aria-busy="true"] {
     cursor: progress;
+  }
+  .ui-button:has(> .ui-button-pending) > .button-content {
+    opacity: 0;
+  }
+  .ui-button-pending {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transform: translateY(var(--button-travel));
+  }
+  .ui-button-pending > svg {
+    width: 1.25em;
+    height: 1.25em;
   }
   :root:is(.dark, [data-theme="dark"]) .ui-button {
     --button-secondary-surface: var(--theme-surface-300);

@@ -2,7 +2,7 @@
 
 from sqlalchemy import Connection
 
-from .schema import initialize
+from .database_schema import initialize
 
 
 def transfer_times(connection: Connection) -> None:

@@ -4,15 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useOverviewApis } from "../api";
 
 export function useExcuseTasks() {
-  const {
-    classbook: { classbookQueries },
-  } = useOverviewApis();
+  const { classbook } = useOverviewApis();
   const can = usePermissions();
-  const enabled = can("attendance.excuse");
   const query = useQuery({
-    ...classbookQueries.inbox(),
-    enabled,
+    ...(classbook?.classbookQueries.inbox() ?? { queryKey: ["overview", "no-inbox"] }),
+    enabled: !!classbook && can("attendance.excuse"),
   });
-  const requests = query.data ?? [];
-  return { enabled, query, requests };
+  return { query, requests: query.data ?? [] };
 }

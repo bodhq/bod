@@ -20,15 +20,22 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { weekdays } from "../../../grid/names";
-import { usePlanningData } from "../../../workspace/usePlanningData";
+import { usePlanningData } from "../../../workspace/hooks/usePlanningData";
 import { getVersionDiagnostics } from "../../analysis/api";
 import { additionalFindings } from "../../analysis/findings";
 import { getPlanningPriorities } from "../../preferences/api";
+import { useVersionOverview } from "../../versions/hooks/useVersionOverview";
 import { versionQueries } from "../../versions/queries";
-import { useVersionOverview } from "../../versions/useVersionOverview";
 import { assignmentProgress } from "../model";
 import { placementReplacements } from "../placements";
 import { type PlanningContext, placementIssues } from "../validation";
+
+type PlacementEditor = {
+  initial: Row;
+  existing?: Row;
+  revision: string;
+  entries: Row[];
+};
 
 export function useTimetableStudio({
   planId,
@@ -75,15 +82,11 @@ export function useTimetableStudio({
   const [roomId, setRoomId] = useQueryValue("room");
   const [preferredTime, setPreferredTime] = useState("");
   const [inspectedId, setInspectedId] = useQueryValue("placement");
-  const [editor, setEditorState] = useState<{
-    initial: Row;
-    existing?: Row;
-    revision: string;
-    entries: Row[];
-  } | null>(null);
+  const [editor, setEditorState] = useState<PlacementEditor | null>(null);
   const [placementDraft, setPlacementDraft] = useState<{
     revision: string;
     replacements: AssignmentWeekPlacement[];
+    origin?: PlacementEditor;
   } | null>(null);
   const [recommendations, setRecommendations] = useState(false);
   const [moving, setMoving] = useState<Row | null>(null);
@@ -115,6 +118,7 @@ export function useTimetableStudio({
     .filter((row) => row.time_grid_id === version.time_grid_id)
     .sort((a, b) => Number(a.position) - Number(b.position));
   const context: PlanningContext = {
+    versionId: String(version.id),
     slots,
     groups: planning.rows("teaching_groups"),
     memberships: planning.rows("teaching_group_memberships"),
@@ -174,10 +178,9 @@ export function useTimetableStudio({
       (!groupId || scopeGroups.has(String(row.group_id))) &&
       (!teacherId || row.teacher_id === teacherId),
   );
+  const visibleIds = new Set(visibleAssignments.map((row) => row.id));
   const visibleEntries = entries.filter(
-    (row) =>
-      row.cycle_week_id === week?.id &&
-      visibleAssignments.some((assignment) => assignment.id === row.teaching_assignment_id),
+    (row) => row.cycle_week_id === week?.id && visibleIds.has(String(row.teaching_assignment_id)),
   );
   const days = weekdays().slice(
     0,
@@ -239,9 +242,11 @@ export function useTimetableStudio({
     removed: string[] = [],
     revision = data.overview?.revision ?? "",
     source: Row[] = entries,
+    origin?: Pick<PlacementEditor, "existing" | "initial">,
   ) => {
     const draft = {
       revision,
+      origin: origin && { ...origin, revision, entries: source },
       replacements: placementReplacements(
         source,
         changed,
@@ -252,6 +257,25 @@ export function useTimetableStudio({
     setPlacementDraft(draft);
     return draft;
   };
+  const reviewPlacement = (
+    initial: Row,
+    rows: Row[],
+    existing?: Row,
+    snapshot?: PlacementEditor,
+  ) => {
+    reviewRows(rows, [], snapshot?.revision, snapshot?.entries, { initial, existing });
+    if (!existing) {
+      setRoomId(String(initial.room_id ?? ""));
+      setAssignmentId(String(initial.teaching_assignment_id));
+    }
+    setEditorState(null);
+  };
+  const revisePlacement = placementDraft?.origin
+    ? () => {
+        setEditorState(placementDraft.origin ?? null);
+        setPlacementDraft(null);
+      }
+    : undefined;
   const candidate = (day: number, slot: string): Row => ({
     ...(moving ?? {}),
     id: moving?.id ?? "__preview__",
@@ -260,7 +284,7 @@ export function useTimetableStudio({
     teaching_assignment_id: selected?.id,
     day_of_week: day,
     time_slot_id: slot,
-    room_id: moving?.room_id ?? (roomId || null),
+    room_id: moving ? (moving.room_id ?? null) : roomId || null,
     is_locked: moving?.is_locked ?? false,
   });
   const place = (day: number, slot: string) => {
@@ -313,6 +337,8 @@ export function useTimetableStudio({
     recommendations,
     setRecommendations,
     reviewRows,
+    reviewPlacement,
+    revisePlacement,
     data,
     version,
     planning,

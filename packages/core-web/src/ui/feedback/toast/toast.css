@@ -5,7 +5,7 @@
     position: fixed;
     right: max(var(--bod-space-4), env(safe-area-inset-right));
     bottom: max(var(--bod-space-4), env(safe-area-inset-bottom));
-    z-index: 100;
+    z-index: var(--layer-feedback);
     width: min(400px, calc(100vw - var(--bod-space-8)));
     height: var(--toast-frontmost-height, 0px);
     pointer-events: none;
@@ -23,7 +23,7 @@
     width: 100%;
     border: 1px solid var(--theme-border-subtle);
     border-radius: var(--radius-panel);
-    background: var(--theme-surface-100);
+    background: var(--surface-elevated);
     color: var(--color-text-primary);
     box-shadow: var(--shadow-overlay);
     opacity: 1;
@@ -40,7 +40,7 @@
         )
       );
     transition:
-      transform var(--bod-motion-surface) ease,
+      transform var(--bod-motion-surface) var(--bod-easing-enter),
       opacity var(--bod-motion-fast) ease;
   }
   .ui-toast[data-starting-style],

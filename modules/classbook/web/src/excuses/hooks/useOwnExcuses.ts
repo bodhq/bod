@@ -1,5 +1,6 @@
 import {
   i18n as moduleI18n,
+  personIdFor,
   toast,
   useAuthStore,
   useAuthUser,
@@ -8,10 +9,10 @@ import {
   useQueryValue,
   useWorkspaceRefresh,
 } from "@bod/core";
-import { useChildren } from "@bod/school";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { useClassbookChildren } from "../../workspace/hooks/useClassbookChildren";
 import { classbookQueries } from "../../workspace/queries";
 import { withdrawExcuse } from "../api";
 
@@ -20,7 +21,7 @@ export function useOwnExcuses() {
   const confirm = useConfirm();
   const refresh = useWorkspaceRefresh();
   const query = useQuery(classbookQueries.myExcuses());
-  const { parent, children } = useChildren();
+  const { parent, children } = useClassbookChildren();
   const user = useAuthUser();
   const [student, setStudent] = useQueryValue("student");
   const [status, setStatus] = useState("");
@@ -42,7 +43,7 @@ export function useOwnExcuses() {
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const name = (id: string) =>
     children.data?.find((child) => child.student_id === id)?.name ??
-    (user?.id === id
+    (user && personIdFor(user) === id
       ? user.display_name || user.username
       : moduleI18n.t("classbook:copy.excuseRequest"));
 

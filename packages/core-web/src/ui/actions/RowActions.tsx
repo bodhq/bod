@@ -1,8 +1,8 @@
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Loader2 } from "lucide-react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "../navigation/NavigationButton";
-import { Popover } from "../overlays/Popover";
+import { ActionDropdown, MenuAction } from "../overlays/ActionMenu";
 import { Button, type ButtonProps } from "./Button";
 
 export interface RowAction {
@@ -35,8 +35,10 @@ export function RowActions({
         {primary.label}
       </Button>
       {actions.length > 0 && (
-        <Popover
-          className="ui-row-action-popover"
+        <ActionDropdown
+          lazy
+          contextual
+          align="end"
           label={t("copy.labelValue", { label: t("common.actions"), value: label })}
           trigger={(props) => (
             <NavigationButton
@@ -48,26 +50,42 @@ export function RowActions({
           )}
         >
           {(close) => (
-            <div className="ui-row-action-menu">
-              {actions.map((action) => (
-                <Button
-                  key={action.label}
-                  variant="secondary"
-                  tone={action.tone}
-                  disabled={action.disabled}
-                  isLoading={action.isLoading}
-                  onClick={() => {
-                    close();
-                    action.onClick();
-                  }}
-                >
-                  {action.label}
-                </Button>
-              ))}
-            </div>
+            <RowActionItems primary={primary} actions={[primary, ...actions]} close={close} />
           )}
-        </Popover>
+        </ActionDropdown>
       )}
     </div>
+  );
+}
+
+export function RowActionItems({
+  primary,
+  actions,
+  close,
+}: {
+  primary?: RowAction;
+  actions: RowAction[];
+  close: () => void;
+}) {
+  return (
+    <>
+      {actions.map((action) => (
+        <MenuAction
+          className={action === primary ? "ui-context-only" : undefined}
+          key={action.label}
+          aria-label={action.label}
+          tone={action.tone}
+          disabled={action.disabled || action.isLoading}
+          aria-busy={action.isLoading || undefined}
+          onClick={() => {
+            close();
+            action.onClick();
+          }}
+        >
+          {action.isLoading && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+          {action.label}
+        </MenuAction>
+      ))}
+    </>
   );
 }

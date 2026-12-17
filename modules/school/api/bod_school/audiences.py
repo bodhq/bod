@@ -2,7 +2,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.modules import hook_results
 
@@ -17,11 +17,11 @@ def own_students(
     school_year_id: UUID | None = None,
 ) -> set[UUID]:
     if actor.context_type == "student":
-        return {actor.user.id}
+        return {actor.person_id}
     if actor.context_type == "parent":
         from .parent_access import ParentAccessSnapshot
 
-        return ParentAccessSnapshot(repo, actor.user.id).students(
+        return ParentAccessSnapshot(repo, actor.person_id).students(
             day=day, school_year_id=school_year_id
         )
     return set()
@@ -45,7 +45,7 @@ def teaches_group(
         r["student_id"]
         for r in repo.rows("class_enrollments")
         if r["class_id"] in classes
-        and classes[r["class_id"]]["class_teacher_id"] == actor.user.id
+        and classes[r["class_id"]]["class_teacher_id"] == actor.person_id
         and r["valid_from"] <= day
         and (r["valid_to"] is None or day < r["valid_to"])
     }
@@ -81,7 +81,7 @@ class SchoolAudience:
 
         self.actor = actor
         self.access = (
-            ParentAccessSnapshot(repo, actor.user.id)
+            ParentAccessSnapshot(repo, actor.person_id)
             if actor.context_type == "parent"
             else None
         )
@@ -97,10 +97,10 @@ class SchoolAudience:
         from datetime import datetime
         from zoneinfo import ZoneInfo
 
-        from bod_core.domain.services import instant
+        from bod_core.domain.service import instant
 
         if self.actor.context_type == "student":
-            return {self.actor.user.id}
+            return {self.actor.person_id}
         if self.access is None:
             return set()
         if day is None:

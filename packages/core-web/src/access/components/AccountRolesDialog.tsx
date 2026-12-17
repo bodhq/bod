@@ -1,39 +1,87 @@
 import type { UserRead } from "@bod/api-client/types.gen";
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
+import { useDomainCommand } from "../../api/hooks/useDomainCommand";
 import { queryContent } from "../../api/query-content";
+import { refreshAuthUser } from "../../auth/session";
+import { useAuthUser } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { BadgeGroup } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { FormActions } from "../../ui/forms/FormActions";
 import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
+import { accountRoleQuery } from "../api";
 
-export function AccountRolesDialog({
-  account,
-  model,
-  onClose,
-}: {
+type Props = {
   account: UserRead;
   model: ReturnType<typeof useAccessManagement>;
   onClose: () => void;
-}) {
+};
+
+export function AccountRolesDialog(props: Props) {
+  const { t } = useTranslation();
+  const query = useQuery({
+    ...accountRoleQuery(props.account.id),
+    enabled: props.model.canAssignRoles,
+  });
+  if (!props.model.canAssignRoles) return <RoleEditor {...props} />;
+  if (!query.data || query.error)
+    return (
+      <Dialog
+        open
+        title={t("access.accountRoles", { username: props.account.username })}
+        showCancel
+        onClose={props.onClose}
+      >
+        {query.error ? (
+          <ErrorState error={query.error} onRetry={query.refetch} />
+        ) : (
+          <LoadingState />
+        )}
+      </Dialog>
+    );
+  return (
+    <RoleEditor
+      {...props}
+      account={{ ...props.account, roles: query.data.role_codes }}
+      revision={query.data.revision}
+    />
+  );
+}
+function RoleEditor({ account, model, onClose, revision }: Props & { revision?: string }) {
+  const client = useQueryClient();
+  const user = useAuthUser();
+  const command = useDomainCommand("access");
+  const [base] = useState({ roles: account.roles ?? [], revision });
   const { t } = useTranslation();
   const formId = useId();
   const confirm = useConfirm();
   const [selected, setSelected] = useState(account.roles ?? []);
-  const dirty = [...selected].sort().join("\n") !== [...(account.roles ?? [])].sort().join("\n");
+  const dirty = [...selected].sort().join("\n") !== [...base.roles].sort().join("\n");
   const save = useMutation({
-    mutationFn: () => model.updateAccount.mutateAsync({ account, patch: { role_codes: selected } }),
+    mutationFn: async () => {
+      if (!base.revision) {
+        await model.updateAccount.mutateAsync({ account, patch: { role_codes: selected } });
+        return;
+      }
+      await command.mutateAsync({
+        method: "PUT",
+        path: `/api/v1/accounts/${account.id}/roles`,
+        body: { role_codes: selected, expected_revision: base.revision },
+      });
+      if (user?.id === account.id) await refreshAuthUser(client);
+    },
     onSuccess: onClose,
   });
   useUnsavedChanges(dirty && !save.isSuccess);
@@ -48,7 +96,8 @@ export function AccountRolesDialog({
       onConfirm: onClose,
     });
   };
-  const roles = model.rolesQuery.data ?? [];
+  const rolesQuery = model.accountRolesQuery;
+  const roles = rolesQuery.data ?? [];
   const codes = [...new Set([...roles.map((role) => role.code), ...(account.roles ?? [])])];
   return (
     <Dialog
@@ -63,7 +112,7 @@ export function AccountRolesDialog({
         className="ui-stack"
         onSubmit={(event) => {
           event.preventDefault();
-          if (dirty && model.rolesQuery.isSuccess && !save.isPending) save.mutate();
+          if (dirty && rolesQuery.isSuccess && !save.isPending) save.mutate();
         }}
       >
         <BadgeGroup>
@@ -71,10 +120,10 @@ export function AccountRolesDialog({
           <ValueText>{t("access.selectedRoles", { count: selected.length })}</ValueText>
         </BadgeGroup>
         <AsyncList
-          state={queryContent(model.rolesQuery, () => codes)}
+          state={queryContent(rolesQuery, () => codes)}
           label={t("access.roles")}
           className="ui-plain-list ui-stack"
-          onRetry={() => model.rolesQuery.refetch()}
+          onRetry={() => rolesQuery.refetch()}
           empty={<EmptyState title={t("access.noRoles")} />}
           getKey={(code) => code}
         >
@@ -87,7 +136,7 @@ export function AccountRolesDialog({
                     code ? (roles.find((role) => role.code === code)?.name ?? code) : <Skeleton />
                   }
                   checked={!!code && selected.includes(code)}
-                  disabled={!code || save.isPending || !model.rolesQuery.isSuccess}
+                  disabled={!code || save.isPending || !rolesQuery.isSuccess}
                   onChange={(event) => {
                     if (!code) return;
                     setSelected((previous) =>
@@ -107,7 +156,7 @@ export function AccountRolesDialog({
           onCancel={close}
           dirty={dirty}
           pending={save.isPending}
-          disabled={!dirty || !model.rolesQuery.isSuccess}
+          disabled={!dirty || !rolesQuery.isSuccess}
           submitLabel={t("access.saveAccountRoles")}
         />
       </form>

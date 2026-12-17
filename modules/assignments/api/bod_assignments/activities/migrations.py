@@ -162,6 +162,23 @@ def activity_grade_conversion(connection: Connection) -> None:
     )
 
 
+def activity_archive(connection: Connection) -> None:
+    from sqlalchemy import text
+
+    connection.execute(
+        text(
+            "ALTER TABLE activity_versions "
+            "ADD COLUMN IF NOT EXISTS archived_at timestamptz"
+        )
+    )
+    connection.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_activity_versions_author_catalog "
+            "ON activity_versions (created_by, created_at DESC, id DESC)"
+        )
+    )
+
+
 UPGRADES = (
     activities,
     live_activities,
@@ -173,4 +190,5 @@ UPGRADES = (
     activity_live_context,
     activity_live_game_scoring,
     activity_grade_conversion,
+    activity_archive,
 )

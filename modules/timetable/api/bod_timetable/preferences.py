@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from math import ceil, hypot
 from typing import Any, Literal
@@ -10,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainInput
-from bod_core.domain.services import require
+from bod_core.domain.service import require
 from pydantic import Field, StrictInt, model_validator
 
 from .checks import PREFERENCE_OBSERVATION_FIELDS, TimetableGapInterval, TimetableIssue
@@ -325,6 +326,71 @@ def gap_intervals(
     return intervals
 
 
+@dataclass(slots=True)
+class _ScheduleDay:
+    kind: str
+    identity: UUID
+    day: date
+    rows: list[dict[str, Any]]
+    occurrences: int = 1
+
+
+def _daily_schedules(
+    lessons: list[dict[str, Any]],
+    scope: str,
+    zone: ZoneInfo,
+    lunch_breaks: dict[tuple[UUID, date], list[tuple[float, float]]],
+    summarized: bool,
+) -> list[_ScheduleDay]:
+    daily: dict[tuple[str, UUID, date], list[dict[str, Any]]] = defaultdict(list)
+    patterns: dict[int, tuple[Any, ...]] = {}
+    for row in lessons:
+        start = row["starts_at"].astimezone(zone)
+        day = start.date()
+        if scope in {"teacher", "both"}:
+            daily["teacher", row["teacher_id"], day].append(row)
+        if scope in {"student", "both"}:
+            for student in row["students"]:
+                daily["student", student, day].append(row)
+        if summarized:
+            end = row["ends_at"].astimezone(zone)
+            patterns[id(row)] = (
+                row["timetable_entry_id"],
+                row["room_id"],
+                start.time(),
+                end.time(),
+                end.date() - day,
+                start.utcoffset(),
+                end.utcoffset(),
+            )
+
+    # opakovani pocitame zvlast pro kazdeho zaka i ucitele. zmena hodiny,
+    # mistnosti nebo obeda vytvori samostatny den pro posouzeni
+    result: list[_ScheduleDay] = []
+    repeated: dict[tuple[Any, ...], _ScheduleDay] = {}
+    for (kind, identity, day), rows in daily.items():
+        rows.sort(key=lambda r: r["starts_at"])
+        if summarized:
+            key = (
+                kind,
+                identity,
+                day.isoweekday(),
+                tuple(patterns[id(row)] for row in rows),
+                tuple(lunch_breaks.get((identity, day), ())),
+            )
+            previous = repeated.get(key)
+            if previous is not None:
+                previous.occurrences += 1
+                if day < previous.day:
+                    previous.day, previous.rows = day, rows
+                continue
+        schedule = _ScheduleDay(kind, identity, day, rows)
+        result.append(schedule)
+        if summarized:
+            repeated[key] = schedule
+    return result
+
+
 def preference_issues(
     repo: DomainRepository,
     version: dict[str, Any],
@@ -375,6 +441,7 @@ def preference_issues(
         tuple[tuple[int, ...], tuple[tuple[float, float], ...]],
         tuple[list[dict[str, Any]], list[dict[str, Any]]],
     ] = {}
+    schedules: dict[str, list[_ScheduleDay]] = {}
     for preference in repo.rows(
         "timetable_preferences", timetable_version_id=version["id"]
     ):
@@ -385,7 +452,7 @@ def preference_issues(
                 preference["code"], preference["parameters"]
             ).model_dump()
             if params.get("teacher_id"):
-                repo.one("users", id=params["teacher_id"])
+                repo.one("people", id=params["teacher_id"])
             if params.get("office_room_id"):
                 repo.one("rooms", id=params["office_room_id"])
             for key, table in (
@@ -430,8 +497,10 @@ def preference_issues(
             recommendation_code: str,
             preference: dict[str, Any] = preference,
             repeated: dict[tuple[Any, ...], TimetableIssue] = repeated,
+            occurrences: int = 1,
             **extra: Any,
         ) -> None:
+            units *= occurrences
             entry_ids = sorted({r["timetable_entry_id"] for r in rows}, key=str)
             first_date = min(local_times[id(r)][0] for r in rows)
             key = (
@@ -445,7 +514,7 @@ def preference_issues(
             )
             previous = repeated.get(key) if summarized else None
             if previous is not None:
-                previous.occurrences += 1
+                previous.occurrences += occurrences
                 previous.penalty += units * preference["weight"]
                 previous.violation_units += units
                 if previous.first_date is None or first_date < previous.first_date:
@@ -465,6 +534,7 @@ def preference_issues(
                 severity="warning",
                 message=message,
                 preference_id=preference["id"],
+                occurrences=occurrences,
                 penalty=units * preference["weight"],
                 preference_weight=preference["weight"],
                 violation_units=units,
@@ -532,21 +602,20 @@ def preference_issues(
                         "consider_teaching_time_preference",
                     )
         elif code in {"minimize_gaps", "avoid_late_ends", "minimize_transfers"}:
-            daily: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
-            for row in lessons:
-                day = local_times[id(row)][0]
-                if params["scope"] in {"teacher", "both"}:
-                    daily[("teacher", row["teacher_id"], day)].append(row)
-                if params["scope"] in {"student", "both"}:
-                    for student in row["students"]:
-                        daily[("student", student, day)].append(row)
-            for (kind, identity, _day), rows in daily.items():
-                rows.sort(key=lambda r: r["starts_at"])
+            scope = params["scope"]
+            if scope not in schedules:
+                schedules[scope] = _daily_schedules(
+                    lessons, scope, zone, lunch_breaks, summarized
+                )
+            for schedule in schedules[scope]:
+                kind, identity = schedule.kind, schedule.identity
+                _day, rows = schedule.day, schedule.rows
                 context: dict[str, Any] = (
                     {"teacher_id": identity}
                     if kind == "teacher"
                     else {"student_ids": [identity]}
                 )
+                context["occurrences"] = schedule.occurrences
                 if code == "avoid_late_ends":
                     last = max(rows, key=lambda r: r["ends_at"])
                     target_end = preferred_end(params, _day.isoweekday())

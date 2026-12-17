@@ -1,4 +1,45 @@
-import type { GenerationRunRead } from "@bod/api-client/types.gen";
+import type { GenerationResult, GenerationRunRead } from "@bod/api-client/types.gen";
+
+export function generationActive(run: GenerationRunRead) {
+  return run.status === "running" || run.status === "queued";
+}
+
+export function generationStatus(
+  run: GenerationRunRead,
+  result?: GenerationResult | null,
+  stale = false,
+) {
+  if (run.accepted_at) return "commands.applied";
+  if (generationActive(run)) {
+    if (run.cancel_requested) return "generator.cancelRequested";
+    if (run.status === "queued") return "generator.phase.queued";
+    if (result?.complete && run.search_progress?.phase === "seeding")
+      return "generator.preparingNext";
+    return `generator.phase.${run.search_progress?.phase ?? "unknown"}` as const;
+  }
+  if (stale) return "generator.stale";
+  if (result?.complete && result.can_accept) return "generator.succeeded";
+  // seznam potvrzuje jen ulozeny vysledek, jeho pouzitelnost overi az detail
+  if (!result && run.has_result && run.status !== "failed" && run.status !== "infeasible")
+    return "generator.savedProposal";
+  return `generator.${run.status}` as const;
+}
+
+export function generationDescription(
+  run: GenerationRunRead | undefined,
+  result: GenerationResult | null | undefined,
+  stale: boolean,
+  differences?: number,
+) {
+  if (!run || stale || run.accepted_at || run.cancel_requested) return;
+  if (run.status === "queued") return "generator.queuedHint";
+  if (!generationActive(run))
+    return result?.complete && result.can_accept ? "generator.readyHint" : undefined;
+  if (!result?.complete) return "generator.runningHint";
+  if (run.search_progress?.phase === "local_search" && (run.search_progress.cycle ?? 0) > 1)
+    return "generator.strategyChange";
+  return differences === 0 ? "generator.existingBaseline" : "generator.improvingHint";
+}
 
 const inputMessages = {
   workload_missing: "generator.error.workload",

@@ -2,10 +2,12 @@ import type { AuditEventRead, PermissionRead } from "@bod/api-client/types.gen";
 import type { FieldDefinition, ResourceDefinition, Row } from "../../records/types";
 
 import { useRoleLabel } from "../../auth/roles";
-import { useTranslation } from "../../i18n/runtime";
+import { type MessageReference, messageLabel, useTranslation } from "../../i18n/runtime";
+import { useExtension } from "../../modules/extensions";
 import { useRecordCatalog } from "../../records/catalog";
 import { field } from "../../records/fields";
 import { valueLabels } from "../../records/format";
+import { schoolTimeZone } from "../../system/runtime";
 import { addDays } from "../../time/school";
 import { auditChanges } from "../audit";
 import { usePermissionLabel } from "./usePermissionLabel";
@@ -60,7 +62,7 @@ export function useAuditPresentation(
     ) {
       const date = definition.exclusiveEnd ? addDays(value, -1) : value;
       return new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-        timeZone: "Europe/Prague",
+        timeZone: definition.type === "date-time" ? schoolTimeZone() : "UTC",
         dateStyle: "medium",
         ...(definition.type === "date-time" ? { timeStyle: "medium" } : {}),
       }).format(new Date(date));
@@ -71,10 +73,52 @@ export function useAuditPresentation(
       );
     return valueLabels[String(value)] ?? String(value);
   };
+  const resourceFor = (event: AuditEventRead) =>
+    resources.find((item) => item.id === event.entity_type);
+  const titles = useExtension<Record<string, MessageReference>>("access.audit-titles");
+  const accountEvents: Record<string, string> = {
+    "admin.bootstrapped": t("access.history.initialAdmin"),
+    "password.changed": t("access.history.passwordChanged"),
+    "password.reset": t("access.history.passwordReset"),
+    "user.created": t("access.history.accountCreated"),
+    "user.updated": t("access.history.accountUpdated"),
+    "user.deleted": t("access.history.accountDeleted"),
+    "role.created": t("access.history.roleCreated"),
+    "role.updated": t("access.history.roleUpdated"),
+    "role.deleted": t("access.history.roleDeleted"),
+  };
+  const operations: Record<string, string> = {
+    created: t("access.created"),
+    create: t("access.created"),
+    insert: t("access.created"),
+    updated: t("access.updated"),
+    update: t("access.updated"),
+    patch: t("access.updated"),
+    deleted: t("access.deleted"),
+    delete: t("access.deleted"),
+    login: t("access.login"),
+    logout: t("access.logout"),
+  };
+  const entities: Record<string, string> = {
+    users: t("access.account"),
+    roles: t("access.role"),
+    sessions: t("access.login"),
+  };
+  function eventTitle(event: AuditEventRead) {
+    const code = event.event_code;
+    const accountTitle = Object.hasOwn(accountEvents, code) ? accountEvents[code] : undefined;
+    if (accountTitle) return accountTitle;
+    const reference = titles && Object.hasOwn(titles, code) ? titles[code] : undefined;
+    if (reference) return messageLabel(reference);
+    const resource = resourceFor(event)?.title ?? entities[event.entity_type] ?? t("access.record");
+    const action = operations[event.operation.toLowerCase()] ?? t("access.change");
+    return t("access.history.eventSummary", { resource, action });
+  }
   return {
     format,
+    eventTitle,
     present: (event: AuditEventRead) => {
-      const resource = resources.find((item) => item.id === event.entity_type);
+      const resource = resourceFor(event);
       // metadata agendy maji prednost pred obecnymi nazvy uctu
       const definitions = [...commonFields, ...(resource?.readFields ?? [])];
       return { resource, ...auditChanges(event, definitions) };

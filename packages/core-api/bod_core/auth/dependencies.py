@@ -1,23 +1,19 @@
 from typing import Annotated, Literal, cast
 
+from fastapi import Cookie, Depends, Header, Request, Response
+from sqlmodel import Session
+
 from bod_core.access.repository import AccessError
-from bod_core.access.services import AccessContext
-from bod_core.auth.rate_limit import (
-    LoginAttemptLimiter,
-)
+from bod_core.access.service import AccessContext
+from bod_core.auth.rate_limit import LoginAttemptLimiter
 from bod_core.auth.repository import AuthSessionRepository
 from bod_core.auth.service import AuthService
 from bod_core.config import settings
 from bod_core.database import get_session
-from bod_core.exceptions import (
-    LoginUnavailableException,
-    UnauthenticatedException,
-)
+from bod_core.exceptions import LoginUnavailableException, UnauthenticatedException
 from bod_core.redis import get_redis_client
 from bod_core.users.models import User
 from bod_core.users.repository import UserRepository
-from fastapi import Cookie, Depends, Header, Request, Response
-from sqlmodel import Session
 
 SessionDep = Annotated[Session, Depends(get_session)]
 SessionCookie = Annotated[

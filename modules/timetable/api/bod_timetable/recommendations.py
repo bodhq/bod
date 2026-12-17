@@ -4,8 +4,8 @@ from time import monotonic
 from uuid import UUID
 
 from bod_core.access.repository import AccessError
-from bod_core.access.services import AccessContext
-from bod_core.domain.services import require
+from bod_core.access.service import AccessContext
+from bod_core.domain.service import require
 
 from .checks import TimetableIssue, summarize_issues
 from .diagnostics import version_issues
@@ -22,7 +22,7 @@ from .planning_schemas import (
 )
 from .repository import PlanningSnapshot, resolved_lessons
 from .room_selection import assignment_rooms
-from .services import TimetableService
+from .service import TimetableService
 
 
 def recommend(
