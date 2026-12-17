@@ -4,7 +4,10 @@ test.use({ colorScheme: "light" });
 
 test("shared form styles survive stylesheet ordering and theme changes", async ({ page }) => {
   await page.goto("/login");
-  const mark = page.getByRole("img", { name: "bod logo" }).locator("image.ui-logo-light");
+  const mark = page.getByRole("img", { name: "bod", exact: true });
+  await expect(mark).toBeVisible();
+  await expect(mark.locator("mask image")).toHaveAttribute("href", "/brand/logo-white.svg");
+  await expect(mark.locator("rect[mask]")).toHaveAttribute("fill", "currentColor");
   await expect
     .poll(() => mark.evaluate((el) => (el instanceof SVGGraphicsElement ? el.getBBox().width : 0)))
     .toBeGreaterThan(250);
@@ -27,7 +30,7 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
       probe.style.backgroundColor = `var(${token})`;
       return getComputedStyle(probe).backgroundColor;
     };
-    const result = { canvas: color("--bod-dark-canvas"), input: color("--theme-surface-100") };
+    const result = { canvas: color("--bod-dark-canvas"), input: color("--bod-dark-input") };
     probe.remove();
     return result;
   });
