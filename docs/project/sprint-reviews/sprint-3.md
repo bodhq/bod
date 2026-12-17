@@ -2,7 +2,7 @@
 
 **Termín review:** 18. 12. 2026
 
-**Podklady aktualizovány:** 17. 12. 2026
+**Podklady aktualizovány:** 18. 12. 2026
 
 **Předchozí review:** [Sprint 2](sprint-2.md), ukončený 13. 11. 2026
 
@@ -107,3 +107,23 @@ Minulé review požadovalo hlavně rozvíjet a zjednodušovat tvorbu rozvrhu.
 Nyní máme ověřený celý hlavní postup včetně generování. Další prioritou
 je doložit jeho použitelnost a výkon na reálné škole, zachovat funkční
 regresní kontroly a dokončovat související agendy podle potřeb uživatelů.
+
+## Stav před prvním komunitním testováním
+
+- Web a uživatelská dokumentace jsou nasazené. Pozvánka na Discord vede z webu,
+  dokumentace i správně nastavených zpráv bota.
+- Nové GitHub vydání nebylo vytvořeno. Čtyři existující vydání jsou koncepty;
+  jejich balíčky proto nejsou veřejně ke stažení. Návod k instalaci ze zdrojů
+  a interaktivní ukázka zůstávají dostupné. Značky verzí v Git repozitáři jsou
+  veřejné jako součást historie kódu.
+- Bezpečnostní upozornění a jejich automatické opravy jsou zapnuté pro veřejná
+  repozitáře. Při kontrole nebylo otevřené žádné upozornění Dependabot.
+- Review je naplánované na 18. 12. 2026. Tento dokument zachycuje stav a
+  podklady k review, nikoli výsledek schůzky, která ještě nebyla zaznamenána.
+
+### Navazující issues ve Sprintu 3
+
+- [#28 Průchod rozvrhářky bez nápovědy](https://gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu/-/issues/28), Eliáš Jan Procházka.
+- [#29 Generování na celé škole se složitým dělením](https://gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu/-/issues/29), Eliáš Jan Procházka.
+- [#30 Shoda náhledu změny učebny se zápisem](https://gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu/-/issues/30), Filip Nagy.
+- [#31 Import osob a rodinných vazeb bez duplicit](https://gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu/-/issues/31), Filip Nagy.
