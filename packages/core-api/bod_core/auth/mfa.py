@@ -3,12 +3,13 @@ import hmac
 from uuid import UUID
 
 import pyotp
-from bod_core.config import settings
-from bod_core.exceptions import AppException, ErrorCode
-from bod_core.users.models import utcnow
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import select
 from sqlmodel import Session, col
+
+from bod_core.config import settings
+from bod_core.exceptions import AppException, ErrorCode
+from bod_core.users.models import utcnow
 
 from .models import MfaCredential
 

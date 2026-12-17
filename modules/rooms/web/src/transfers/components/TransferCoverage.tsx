@@ -1,7 +1,16 @@
 import type { RoomTransferCoverage } from "../transfer-draft";
 
-import { Button, useTranslation } from "@bod/core";
+import {
+  Checkbox,
+  EmptyState,
+  Input,
+  SelectionButton,
+  searchText,
+  useTranslation,
+} from "@bod/core";
+import { useState } from "react";
 
+import { roomOption } from "../connections";
 import { transferLevels } from "../transfer-draft";
 
 export function TransferLegend() {
@@ -59,16 +68,17 @@ export function TransferCoverage({
           </>
         );
         return onSelect ? (
-          <Button
+          <SelectionButton
             key={room.id}
-            variant="secondary"
+            selected={false}
+            variant="row"
             className="transfer-coverage-room"
             contentClassName="transfer-coverage-content"
             aria-label={t("review.roomCoverage", { code: room.code, description })}
             onClick={() => onSelect(room.id)}
           >
             {content}
-          </Button>
+          </SelectionButton>
         ) : (
           <div
             key={room.id}
@@ -81,5 +91,48 @@ export function TransferCoverage({
         );
       })}
     </fieldset>
+  );
+}
+
+export function TransferOverview({
+  coverage,
+  onSelect,
+}: {
+  coverage: RoomTransferCoverage;
+  onSelect?: (id: string) => void;
+}) {
+  const { t } = useTranslation("rooms");
+  const [query, filter] = useState("");
+  const [onlyMissing, limit] = useState(false);
+  const needle = searchText(query.trim());
+  const incomplete = coverage.filter((row) => row.counts.missing > 0);
+  const matches = (onlyMissing ? incomplete : coverage)
+    .filter((row) => searchText(roomOption(row.room)).includes(needle))
+    .sort((a, b) => b.counts.missing - a.counts.missing);
+  return (
+    <section className="ui-stack" aria-label={t("review.coverage")}>
+      <div className="ui-form-grid" data-layout="filters">
+        <Input
+          type="search"
+          label={t("review.coverage")}
+          value={query}
+          placeholder={t("plan.search")}
+          onChange={(event) => filter(event.target.value)}
+        />
+        {(onlyMissing || incomplete.length > 0) && (
+          <Checkbox
+            label={t("routes.missingOrigins", { count: incomplete.length })}
+            checked={onlyMissing}
+            onChange={(event) => limit(event.target.checked)}
+          />
+        )}
+      </div>
+      <TransferLegend />
+      {matches.length ? (
+        <TransferCoverage coverage={matches} onSelect={onSelect} />
+      ) : (
+        <EmptyState title={t("verified.noMatch")} />
+      )}
+    </section>
   );
 }

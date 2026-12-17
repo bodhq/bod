@@ -1,12 +1,9 @@
-import {
-  i18n as moduleI18n,
-  RelatedRecords,
-  useTranslation as useModuleTranslation,
-} from "@bod/core";
+import { useTranslation as useModuleTranslation } from "@bod/core";
 
-import { RoomStudio } from "../../inventory/RoomStudio";
+import { BuildingDirectory } from "../../inventory/components/BuildingDirectory";
 import "../../inventory/styles.css";
-import { RoomTransfers } from "../../transfers/components/RoomTransfers";
+import { RoomStudio } from "../../inventory/views/RoomStudio";
+import { TransfersView } from "../../transfers/views/TransfersView";
 import { RoomsWorkspace } from "./RoomsWorkspace";
 
 export function RoomsView() {
@@ -14,21 +11,9 @@ export function RoomsView() {
   return (
     <RoomsWorkspace
       renderResource={(resource) => {
-        if (resource.id === "buildings")
-          return (
-            <RelatedRecords
-              resourceId="buildings"
-              sections={[
-                {
-                  id: "building_floors",
-                  parentField: "building_id",
-                  createLabel: moduleI18n.t("rooms:copy.newFloor"),
-                },
-              ]}
-            />
-          );
+        if (resource.id === "buildings") return <BuildingDirectory />;
         if (resource.id === "rooms") return <RoomStudio />;
-        if (resource.id === "room_distance_models") return <RoomTransfers />;
+        if (resource.id === "room_distance_models") return <TransfersView />;
       }}
     />
   );

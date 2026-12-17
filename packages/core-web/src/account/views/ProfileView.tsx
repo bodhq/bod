@@ -3,17 +3,19 @@ import { useRef, useState } from "react";
 
 import { useRoleLabel } from "../../auth/roles";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
-import { LanguageChoice } from "../../i18n/LanguageChoice";
+import { LanguageChoice } from "../../i18n/components/LanguageChoice";
 import { useTranslation } from "../../i18n/runtime";
+import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
-import { Avatar } from "../../ui/feedback/Avatar";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { ProfileCard } from "../../ui/feedback/ProfilePreview";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { toast } from "../../ui/feedback/toast";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
+import { Panel } from "../../ui/layout/Panel";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import "../account.css";
 import { AvatarCropDialog } from "../components/AvatarCropDialog";
@@ -35,72 +37,65 @@ export default function ProfileView() {
   return (
     <AccountPage title={t("nav.profile")}>
       <section className="account-settings">
-        <Section title={t("language.label")} description={t("language.description")}>
-          <LanguageChoice
-            disabled={language.isPending}
-            onChange={(locale) => language.mutate(locale)}
-          />
-          {language.isError && (
-            <ErrorState title={t("language.saveError")} error={language.error} />
-          )}
-          <p role="status" aria-atomic="true" className="ui-save-status">
-            {language.isPending
-              ? t("language.saving")
-              : language.isSuccess
-                ? t("language.saved")
-                : ""}
-          </p>
-        </Section>
-        <Section title={t("profile.photo")} description={t("profile.photoDescription")}>
-          <div className="profile-photo">
-            <Avatar
-              src={user?.avatar_url}
-              name={user?.display_name || user?.first_name || user?.username || ""}
-              label={t("profile.photo")}
-              className="profile-avatar"
+        <Panel className="profile-photo">
+          <ProfileCard
+            name={
+              user?.display_name ||
+              [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+              user?.username ||
+              t("nav.profile")
+            }
+            username={user?.username}
+            avatarUrl={user?.avatar_url}
+            detail={roleLabel(user?.active_role)}
+          >
+            {user?.created_at && (
+              <p className="panel-description">
+                {t("account.memberSince")} <DateText value={user.created_at} />
+              </p>
+            )}
+          </ProfileCard>
+          <div className="page-actions">
+            <Button
+              variant="secondary"
+              isLoading={uploadAvatar.isPending}
+              disabled={deleteAvatar.isPending || uploadAvatar.isPending}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Camera className="size-4" aria-hidden="true" />
+              {t("profile.changePhoto")}
+            </Button>
+            <input
+              ref={fileInput}
+              hidden
+              aria-label={t("profile.photo")}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={uploadAvatar.isPending || deleteAvatar.isPending}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (!file) return;
+                if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
+                if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
+                  return toast.error(t("profile.photoTypeError"));
+                setPhotoFile(file);
+              }}
             />
-            <div className="flex flex-wrap gap-2">
+            {user?.avatar_kind === "uploaded" && (
               <Button
                 variant="secondary"
-                isLoading={uploadAvatar.isPending}
+                size="icon"
+                aria-label={t("profile.removePhoto")}
+                tone="danger"
+                onClick={() => deleteAvatar.mutate()}
                 disabled={deleteAvatar.isPending || uploadAvatar.isPending}
-                onClick={() => fileInput.current?.click()}
               >
-                <Camera className="size-4" aria-hidden="true" />
-                {t("profile.changePhoto")}
+                <Trash2 className="size-4" />
               </Button>
-              <input
-                ref={fileInput}
-                hidden
-                aria-label={t("profile.photo")}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled={uploadAvatar.isPending || deleteAvatar.isPending}
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  if (!file) return;
-                  if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
-                  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-                    return toast.error(t("profile.photoTypeError"));
-                  setPhotoFile(file);
-                }}
-              />
-              {user?.avatar_kind === "uploaded" && (
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  aria-label={t("profile.removePhoto")}
-                  tone="danger"
-                  onClick={() => deleteAvatar.mutate()}
-                  disabled={deleteAvatar.isPending || uploadAvatar.isPending}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-              )}
-            </div>
+            )}
           </div>
-        </Section>
+        </Panel>
 
         <Section title={t("profile.information")} description={t("profile.description")}>
           <form
@@ -143,7 +138,6 @@ export default function ProfileView() {
                 value={values.phone ?? ""}
                 onChange={(event) => setField("phone", event.target.value)}
               />
-              <Input label={t("auth.username")} value={user?.username ?? ""} readOnly />
             </fieldset>
             {saveProfile.isError && (
               <ErrorState title={t("profile.saveError")} error={saveProfile.error} />
@@ -183,6 +177,22 @@ export default function ProfileView() {
             />
           </Section>
         )}
+        <Section title={t("language.label")} description={t("language.description")}>
+          <LanguageChoice
+            disabled={language.isPending}
+            onChange={(locale) => language.mutate(locale)}
+          />
+          {language.isError && (
+            <ErrorState title={t("language.saveError")} error={language.error} />
+          )}
+          <p role="status" aria-atomic="true" className="ui-save-status">
+            {language.isPending
+              ? t("language.saving")
+              : language.isSuccess
+                ? t("language.saved")
+                : ""}
+          </p>
+        </Section>
         <ContactVerification />
       </section>
       {photoFile && (

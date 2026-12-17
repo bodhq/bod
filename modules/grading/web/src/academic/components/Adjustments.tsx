@@ -1,0 +1,234 @@
+import type { AdjustmentRead, GradeRead } from "@bod/api-client";
+
+import {
+  addDays,
+  Button,
+  Checkbox,
+  CommandForm,
+  DateRangePicker,
+  DateText,
+  DetailList,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  Pagination,
+  Panel,
+  PanelHeader,
+  RecordRow,
+  Textarea,
+  TextContent,
+  useAuthUser,
+  usePermissions,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
+import { schoolRole } from "@bod/school";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { academicQueries, useAcademicActions } from "../api";
+
+export function Adjustments({ grade }: { grade: GradeRead }) {
+  const { t } = useTranslation("grading");
+  const can = usePermissions();
+  const manage = can("grading.adjustments.manage");
+  const teacher = schoolRole(useAuthUser()) === "teacher";
+  const course = useQuery(academicQueries.course(grade, manage));
+  const managed = useQuery(academicQueries.adjustments(grade.student_id, manage && !!course.data));
+  const teaching = useQuery(
+    academicQueries.teachingAdjustments(grade, !manage && teacher && can("grading.write")),
+  );
+  const query = manage ? managed : teaching;
+  const [creating, setCreating] = useState(false);
+  const [revoking, setRevoking] = useState<AdjustmentRead | null>(null);
+  const [offset, setOffset] = useState(0);
+  const rows = manage
+    ? (managed.data ?? []).filter(
+        (row) =>
+          row.school_year_id === course.data?.school_year_id &&
+          (!row.subject_id || row.subject_id === grade.subject_id),
+      )
+    : (teaching.data ?? []);
+  if (creating && course.data)
+    return (
+      <AdjustmentForm
+        grade={grade}
+        year={course.data.school_year_id}
+        onClose={() => setCreating(false)}
+      />
+    );
+  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 20) * 20));
+  return (
+    <Panel className="ui-stack">
+      <PanelHeader
+        title={t("academic.adjustments")}
+        actions={
+          manage && (
+            <Button disabled={!course.isSuccess} onClick={() => setCreating(true)}>
+              {t("academic.createAdjustment")}
+            </Button>
+          )
+        }
+      />
+      <p>{t("academic.adjustmentHint")}</p>
+      {manage && course.error ? (
+        <ErrorState error={course.error} onRetry={() => course.refetch()} />
+      ) : (manage && course.isPending) || query.isPending ? (
+        <LoadingState />
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : !rows.length ? (
+        <EmptyState title={t("academic.emptyAdjustments")} />
+      ) : (
+        <ul className="ui-plain-list">
+          {rows.slice(start, start + 20).map((row) => {
+            const record = managed.data?.find((item) => item.id === row.id);
+            return (
+              <RecordRow
+                key={row.id}
+                title={t(row.subject_id ? "academic.courseOnly" : "academic.allSubjects")}
+                actions={
+                  manage &&
+                  record &&
+                  !record.revoked_at && (
+                    <Button variant="secondary" tone="danger" onClick={() => setRevoking(record)}>
+                      {t("academic.revoke")}
+                    </Button>
+                  )
+                }
+              >
+                <DetailList
+                  items={[
+                    {
+                      key: "validity",
+                      label: t("academic.validity"),
+                      value: (
+                        <>
+                          <DateText value={row.valid_from} />
+                          {" – "}
+                          <DateText value={addDays(row.valid_to, -1)} />
+                        </>
+                      ),
+                    },
+                  ]}
+                />
+                <TextContent>{row.instructions}</TextContent>
+                {record?.source_reference && <p>{record.source_reference}</p>}
+                {record?.revoked_at && (
+                  <>
+                    <ValueText>{t("academic.revoked")}</ValueText>
+                    <DateText value={record.revoked_at} includeTime />
+                    {record.revocation_reason && (
+                      <TextContent>{record.revocation_reason}</TextContent>
+                    )}
+                  </>
+                )}
+              </RecordRow>
+            );
+          })}
+        </ul>
+      )}
+      <Pagination
+        offset={start}
+        pageSize={20}
+        count={rows.slice(start, start + 20).length}
+        total={rows.length}
+        onChange={setOffset}
+      />
+      {revoking && <RevokeForm row={revoking} onClose={() => setRevoking(null)} />}
+    </Panel>
+  );
+}
+function AdjustmentForm({
+  grade,
+  year,
+  onClose,
+}: {
+  grade: GradeRead;
+  year: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("grading");
+  const actions = useAcademicActions();
+  const [v, set] = useState({
+    from: grade.period_from,
+    to: addDays(grade.period_to, -1),
+    all: false,
+    instructions: "",
+    source: "",
+  });
+  return (
+    <CommandForm
+      recoverable
+      title={t("academic.createAdjustment")}
+      values={v}
+      onClose={onClose}
+      disabled={!v.from || !v.to || v.from > v.to || !v.instructions.trim()}
+      onSubmit={() =>
+        actions.adjustment({
+          student_id: grade.student_id,
+          school_year_id: year,
+          subject_id: v.all ? null : grade.subject_id,
+          valid_from: v.from,
+          valid_to: addDays(v.to, 1),
+          instructions: v.instructions.trim(),
+          source_reference: v.source.trim() || null,
+        })
+      }
+    >
+      <p>{t("academic.adjustmentHint")}</p>
+      <DateRangePicker
+        label={t("academic.validity")}
+        value={{ from: v.from, to: v.to }}
+        onChange={(range) => set({ ...v, ...range })}
+      />
+      <Checkbox
+        label={t("academic.allSubjects")}
+        checked={v.all}
+        onChange={(e) => set({ ...v, all: e.target.checked })}
+      />
+      <Textarea
+        required
+        maxLength={10000}
+        label={t("academic.instructions")}
+        value={v.instructions}
+        onChange={(e) => set({ ...v, instructions: e.target.value })}
+      />
+      <Input
+        maxLength={1000}
+        label={t("academic.adjustmentSource")}
+        value={v.source}
+        onChange={(e) => set({ ...v, source: e.target.value })}
+      />
+    </CommandForm>
+  );
+}
+function RevokeForm({ row, onClose }: { row: AdjustmentRead; onClose: () => void }) {
+  const { t } = useTranslation("grading");
+  const actions = useAcademicActions();
+  const [reason, setReason] = useState("");
+  return (
+    <CommandForm
+      recoverable
+      presentation="dialog"
+      title={t("academic.revoke")}
+      submitTone="danger"
+      values={reason}
+      onClose={onClose}
+      disabled={!reason.trim()}
+      onSubmit={() =>
+        actions.revoke(row.id, { expected_revision: row.revision, reason: reason.trim() })
+      }
+    >
+      <TextContent>{row.instructions}</TextContent>
+      <Textarea
+        required
+        maxLength={1000}
+        label={t("academic.revokeReason")}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+    </CommandForm>
+  );
+}

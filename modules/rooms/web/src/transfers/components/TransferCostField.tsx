@@ -4,13 +4,13 @@ import { displayCost, relativeCost } from "../connections";
 
 export function TransferCostField({
   label,
-  description,
+  description = "",
   value,
   onChange,
   disabled,
 }: {
   label: string;
-  description: string;
+  description?: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
@@ -29,7 +29,7 @@ export function TransferCostField({
     <div className="ui-stack transfer-cost-field">
       <Slider
         label={label}
-        description={t("cost.scaleHint", { description })}
+        description={t("cost.scaleHint", { description }).trim()}
         min={1}
         max={10}
         step={0.1}

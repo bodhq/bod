@@ -9,18 +9,20 @@ import {
   LoadingState,
   i18n as moduleI18n,
   monday,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordDialog,
   ReferenceScopeProvider,
   request,
   resourcePath,
+  today,
   useTranslation as useModuleTranslation,
   WorkflowDialog,
 } from "@bod/core";
 
 import { cycleWeek } from "../../cycles/cycle";
-import { useAcademicCalendar } from "../useAcademicCalendar";
+import { useAcademicCalendar } from "../hooks/useAcademicCalendar";
 
 export function AcademicCalendar({ plan }: { plan: Row }) {
   useModuleTranslation("timetable");
@@ -57,9 +59,20 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
     );
   const start = `${month}-01`,
     first = monday(start);
-  const weekId = (day: string) =>
-    weekDates.find((row) => row.week_starts_on === monday(day))?.cycle_week_id ??
-    cycleWeek(String(plan.cycle_anchor_monday ?? ""), day, phases);
+  const current = today();
+  const mondays = Array.from({ length: 6 }, (_, index) => addDays(first, index * 7)).filter(
+    (day) => day <= `${month}-31`,
+  );
+  const weekday = new Intl.DateTimeFormat(moduleI18n.resolvedLanguage, {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+  const weekdayLabels = Array.from({ length: 7 }, (_, i) =>
+    weekday.format(new Date(Date.UTC(2026, 0, 5 + i))),
+  );
+  const weekId = (date: string) =>
+    weekDates.find((week) => week.week_starts_on === date)?.cycle_week_id ??
+    cycleWeek(String(plan.cycle_anchor_monday ?? ""), date, phases);
   const code = (id: unknown) => String(weeks.find((row) => row.id === id)?.code ?? "—");
   const saved = editing
     ? editing.kind === "day"
@@ -73,138 +86,125 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
     <section className="ui-stack" aria-label={moduleI18n.t("timetable:copy.schoolYearCalendar")}>
       <Panel className="ui-stack">
         <PanelHeader
-          eyebrow={moduleI18n.t("timetable:copy.theYearAtAGlance")}
           title={moduleI18n.t("timetable:copy.teachingCalendar")}
-          description={moduleI18n.t("timetable:copy.chooseADayForHolidaysDaysOff", {
-            value0:
-              !locked && calendarAction
+          description={
+            !locked &&
+            moduleI18n.t("timetable:copy.chooseADayForHolidaysDaysOff", {
+              value0: calendarAction
                 ? moduleI18n.t("timetable:copy.recalculatingWeeksPreservesManualExceptions")
                 : "",
-          })}
+            })
+          }
           actions={
-            !locked &&
-            calendarAction && (
-              <Button disabled={!phases.length} onClick={() => setGenerating(true)}>
-                {weekDates.length
-                  ? moduleI18n.t("timetable:copy.recalculateWeeksFromTheCycle")
-                  : moduleI18n.t("timetable:copy.createWeeksFromTheCycle")}
-              </Button>
-            )
+            <>
+              <DatePicker
+                aria-label={moduleI18n.t("timetable:copy.displayedMonth")}
+                selection="month"
+                required
+                fieldWidth="short"
+                value={`${month}-01`}
+                onChange={(value) => setMonth(value.slice(0, 7))}
+              />
+              {!locked && calendarAction && (
+                <Button disabled={!phases.length} onClick={() => setGenerating(true)}>
+                  {weekDates.length
+                    ? moduleI18n.t("timetable:copy.recalculateWeeksFromTheCycle")
+                    : moduleI18n.t("timetable:copy.createWeeksFromTheCycle")}
+                </Button>
+              )}
+            </>
           }
         />
-        <div className="visual-calendar-toolbar">
-          <DatePicker
-            aria-label={moduleI18n.t("timetable:copy.displayedMonth")}
-            selection="month"
-            required
-            fieldWidth="standard"
-            value={`${month}-01`}
-            onChange={(value) => setMonth(value.slice(0, 7))}
-          />
-        </div>
-        <div className="ui-stack">
-          <div className="visual-calendar" aria-hidden="true">
-            {Array.from({ length: 7 }, (_, index) =>
-              new Intl.DateTimeFormat(moduleI18n.resolvedLanguage, {
-                weekday: "short",
-                timeZone: "UTC",
-              }).format(new Date(Date.UTC(2026, 0, 5 + index))),
-            ).map((day) => (
-              <span key={day} className="py-1 text-center text-xs text-(--color-muted-foreground)">
-                {day}
-              </span>
+
+        <section
+          className="visual-calendar"
+          aria-label={moduleI18n.t("timetable:copy.daysOfTheMonth")}
+        >
+          <div className="visual-calendar-row visual-calendar-labels" aria-hidden="true">
+            <span>{moduleI18n.t("timetable:copy.weekType")}</span>
+            {weekdayLabels.map((day) => (
+              <span key={day}>{day}</span>
             ))}
           </div>
-          <section
-            className="visual-calendar"
-            aria-label={moduleI18n.t("timetable:copy.daysOfTheMonth")}
-          >
-            {Array.from({ length: 42 }, (_, i) => addDays(first, i)).map((day) => {
-              const record = days.find((row) => row.calendar_date === day),
-                weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-              const teaching = record ? !!record.is_teaching_day : weekday !== 0 && weekday !== 6;
-              const outside =
-                !!year && (day < String(year.starts_on) || day >= String(year.ends_on));
-              const materialized = weekDates.some((row) => row.week_starts_on === monday(day));
-              return (
-                <button
-                  tabIndex={0}
-                  key={day}
-                  type="button"
-                  className="visual-calendar-day focus-visible:outline-2 focus-visible:outline-(--color-ring) enabled:hover:bg-(--color-surface-hover)"
-                  data-outside={!day.startsWith(month) || outside}
-                  data-off={!teaching}
-                  disabled={locked || outside}
-                  aria-label={moduleI18n.t("timetable:copy.label2", {
+          {mondays.map((start) => {
+            const row = weekDates.find((week) => week.week_starts_on === start);
+            const weekCode = code(weekId(start));
+            const status = row?.is_override
+              ? moduleI18n.t("timetable:copy.manualException")
+              : row
+                ? moduleI18n.t("timetable:copy.savedWeek")
+                : moduleI18n.t("timetable:copy.cyclePreview");
+            const weekName = moduleI18n.t("timetable:loads.week", { code: weekCode });
+            const editable =
+              !locked &&
+              (!year ||
+                (start < String(year.ends_on) && addDays(start, 6) >= String(year.starts_on)));
+            return (
+              <div className="visual-calendar-row" key={start}>
+                <div className="visual-calendar-week">
+                  {editable ? (
+                    <NavigationButton
+                      size="default"
+                      title={moduleI18n.t("timetable:copy.changeWeek")}
+                      aria-label={moduleI18n.t("timetable:copy.editCalendarWeek", {
+                        code: weekCode,
+                        date: dateLabel(start),
+                      })}
+                      onClick={() => setEditing({ kind: "week", date: start })}
+                    >
+                      {weekName}
+                    </NavigationButton>
+                  ) : (
+                    <strong>{weekName}</strong>
+                  )}
+                  <span>{status}</span>
+                </div>
+                {weekdayLabels.map((label, index) => {
+                  const day = addDays(start, index);
+                  const record = days.find((item) => item.calendar_date === day);
+                  const teaching = record ? !!record.is_teaching_day : index < 5;
+                  const outside =
+                    !!year && (day < String(year.starts_on) || day >= String(year.ends_on));
+                  const description = moduleI18n.t("timetable:copy.label2", {
                     value0: dateLabel(day),
                     value1: teaching
                       ? moduleI18n.t("timetable:copy.teaching")
                       : moduleI18n.t("timetable:copy.noTeaching"),
                     value2: record?.reason ? `, ${record.reason}` : "",
-                  })}
-                  onClick={() => setEditing({ kind: "day", date: day })}
-                >
-                  <span className="flex flex-wrap justify-between gap-1 text-xs">
-                    <strong>{Number(day.slice(8))}</strong>
-                    <span>
-                      {code(weekId(day))}
-                      {materialized ? "" : "*"}
-                    </span>
-                  </span>
-                  <span className="visual-calendar-note mt-3 block break-words text-xs text-(--color-muted-foreground)">
-                    {String(
-                      record?.reason ??
-                        (teaching
-                          ? moduleI18n.t("timetable:copy.teaching2")
-                          : moduleI18n.t("timetable:copy.dayOff")),
-                    )}
-                  </span>
-                  {record && (
-                    <span className="mt-1 block text-xs font-semibold">
-                      {moduleI18n.t("timetable:copy.exception")}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </section>
-          <p className="text-xs text-(--color-muted-foreground)">
-            {moduleI18n.t("timetable:copy.previewBasedOnTheRepeatingCycleWeeks")}
-          </p>
-        </div>
-      </Panel>
-      <Panel className="ui-stack">
-        <PanelHeader level="h3" title={moduleI18n.t("timetable:copy.weekTypesInThisMonth")} />
-        <div className="visual-ribbon">
-          {Array.from({ length: 6 }, (_, i) => addDays(first, i * 7)).map((day) => {
-            const row = weekDates.find((row) => row.week_starts_on === day);
-            return (
-              <div key={day} className="visual-phase">
-                <p className="text-xs text-(--color-muted-foreground)">
-                  {moduleI18n.t("timetable:copy.from")}
-                  {dateLabel(day)}
-                </p>
-                <strong className="my-2 text-2xl">{code(weekId(day))}</strong>
-                <p className="mb-3 text-xs text-(--color-muted-foreground)">
-                  {row?.is_override
-                    ? moduleI18n.t("timetable:copy.manualException")
-                    : row
-                      ? moduleI18n.t("timetable:copy.savedWeek")
-                      : moduleI18n.t("timetable:copy.cyclePreview")}
-                </p>
-                {!locked && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setEditing({ kind: "week", date: day })}
-                  >
-                    {moduleI18n.t("timetable:copy.changeWeek")}
-                  </Button>
-                )}
+                  });
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      className="visual-calendar-day focus-visible:outline-2 focus-visible:outline-(--color-ring) enabled:hover:bg-(--color-surface-hover)"
+                      data-outside={!day.startsWith(month) || outside}
+                      data-off={!teaching}
+                      data-exception={!!record || undefined}
+                      aria-current={day === current ? "date" : undefined}
+                      disabled={locked || outside}
+                      aria-label={description}
+                      title={description}
+                      onClick={() => setEditing({ kind: "day", date: day })}
+                    >
+                      <span className="visual-calendar-weekday">{label}</span>
+                      <strong>{Number(day.slice(8))}</strong>
+                      {record && (
+                        <span className="visual-calendar-note">
+                          {String(
+                            record.reason ||
+                              (teaching
+                                ? moduleI18n.t("timetable:copy.teaching2")
+                                : moduleI18n.t("timetable:copy.dayOff")),
+                          )}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             );
           })}
-        </div>
+        </section>
         {locked && (
           <p className="text-sm text-(--color-muted-foreground)">
             {moduleI18n.t("timetable:copy.thePlanIsLockedTheCalendarIs")}

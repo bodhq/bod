@@ -4,12 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, ClipboardCheck, Settings } from "lucide-react";
 import { useState } from "react";
 
-import { useDomainCommand } from "../../api/useDomainCommand";
+import { useDomainCommand } from "../../api/hooks/useDomainCommand";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
-import { usePermissions } from "../../records/hooks";
-import { DateText } from "../../time/DateText";
+import { DateText } from "../../time/components/DateText";
 import { Button, ButtonLink } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
@@ -20,7 +20,7 @@ import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { notificationsApi } from "../api";
-import { NotificationPreferences } from "./NotificationPreferences";
+import { NotificationPreferences } from "../components/NotificationPreferences";
 
 export function NotificationsView() {
   const { t } = useTranslation();
@@ -132,6 +132,7 @@ export function NotificationsView() {
             }
           />
           <ChoiceGroup
+            variant="filter"
             stretch={false}
             label={t("notifications.all")}
             value={unread ? "unread" : "all"}
@@ -153,7 +154,12 @@ export function NotificationsView() {
           ) : (
             <ul className="ui-plain-list">
               {inbox.data.items.map((item) => {
-                const href = presentation?.href(item.source_type, item.source_id, item.parameters);
+                const href = presentation?.href(
+                  item.source_type,
+                  item.source_id,
+                  item.parameters,
+                  item.event_type,
+                );
                 return (
                   <RecordRow
                     key={item.id}

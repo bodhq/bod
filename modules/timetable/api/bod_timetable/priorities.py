@@ -67,7 +67,7 @@ def planning_priorities(
                 max_size,
             )
         grade, size = group_info[group["id"]]
-        count = len(suitable_rooms(assignment, rooms, size))
+        count = len(suitable_rooms(assignment, rooms, size, repo=repo))
         sync = assignment["id"] in synchronized
         vocational = subjects[assignment["subject_id"]]["is_vocational"]
         reasons = [

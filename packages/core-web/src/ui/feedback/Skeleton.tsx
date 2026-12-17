@@ -1,13 +1,14 @@
+import { memo } from "react";
 import LibrarySkeleton from "react-loading-skeleton";
 
 import { cn } from "../../utils";
 
-export function Skeleton({
+export const Skeleton = memo(function Skeleton({
   variant = "text",
   className,
   count = 1,
 }: {
-  variant?: "text" | "title" | "badge" | "control" | "block";
+  variant?: "text" | "title" | "badge" | "control" | "block" | "avatar";
   className?: string;
   count?: number;
 }) {
@@ -21,4 +22,4 @@ export function Skeleton({
       />
     </span>
   );
-}
+});

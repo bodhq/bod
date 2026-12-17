@@ -1,52 +1,23 @@
 import type { ReactNode } from "react";
-import type { useOverview } from "../hooks/useOverview";
 
-import { ContentColumns, ModuleLayout, Panel, PanelHeader, useTranslation } from "@bod/core";
+import { ModuleLayout, useTranslation } from "@bod/core";
 
-export function OverviewLayout({
-  overview,
-  personal,
-  excuses,
-  teacher,
-  tasks,
-  records,
-}: {
-  overview: ReturnType<typeof useOverview>;
-  personal: ReactNode;
-  excuses: ReactNode;
-  teacher: ReactNode;
-  tasks: ReactNode;
-  records: ReactNode;
-}) {
-  const { t } = useTranslation("overview");
+import "../overview.css";
+
+export function OverviewLayout({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   return (
-    <ModuleLayout title={overview.title}>
-      <div className="ui-stack dashboard">
-        {overview.personal ? (
-          personal
-        ) : (
-          <>
-            {!overview.teacher && records}
-            {overview.teacher ? (
-              <ContentColumns>
-                {overview.canDecide && excuses}
-                {teacher}
-              </ContentColumns>
-            ) : overview.canDecide ? (
-              excuses
-            ) : null}
-            {overview.hasSchoolTasks && tasks}
-            {!overview.teacher &&
-              !overview.hasSchoolTasks &&
-              !overview.hasSchoolRecords &&
-              !overview.canDecide && (
-                <Panel>
-                  <PanelHeader title={t("account.ready")} description={t("account.description")} />
-                </Panel>
-              )}
-          </>
-        )}
-      </div>
+    <ModuleLayout title={t("nav.overview")} variant="wide" className="overview">
+      <div className="ui-stack">{children}</div>
     </ModuleLayout>
+  );
+}
+
+export function OverviewColumns({ main, side }: { main?: ReactNode; side?: ReactNode }) {
+  return (
+    <div className="overview-columns">
+      {main && <div className="ui-stack">{main}</div>}
+      {side && <div className="ui-stack">{side}</div>}
+    </div>
   );
 }

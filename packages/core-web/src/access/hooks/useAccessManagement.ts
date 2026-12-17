@@ -1,4 +1,5 @@
 import type {
+  AuditEventRead,
   IssuedAccount,
   RoleRead,
   UserCreate,
@@ -15,14 +16,14 @@ import {
   generateUsersApiV1AdminUsersGeneratePost,
   permissionsApiV1AdminPermissionsGet,
   resetPasswordApiV1AdminUsersUserIdResetPasswordPost,
+  roleCatalogApiV1AdminRoleCatalogGet,
   rolesApiV1AdminRolesGet,
   updateRoleApiV1AdminRolesCodePut,
   updateUserApiV1AdminUsersUserIdPatch,
-  userApiV1AdminUsersUserIdGet,
   userDirectoryApiV1AdminUserDirectoryGet,
 } from "@bod/api-client/sdk.gen";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiClient } from "../../api/client";
 import { collectPages, PAGE_SIZE } from "../../api/pagination";
@@ -33,9 +34,12 @@ import { useAuthStore, useAuthUser } from "../../auth/store";
 import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
 import { workspaceKey } from "../../records/api";
+import { recordQueries } from "../../records/queries";
 import { useSearchParams } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { parseAccountBatch } from "../account-batch";
+import { getAccount } from "../api";
+import { accountIdentityQuery } from "./useAccountIdentity";
 
 const isCurrentSession = (version: number | undefined) =>
   version === useAuthStore.getState().sessionVersion;
@@ -55,6 +59,7 @@ export function useAccessManagement() {
   const params = useSearchParams();
   const auditScope = { entity: params.get("entity") ?? "", record: params.get("record") ?? "" };
   const [section, setSection] = useQueryValue("section", "accounts");
+  const [focusedAccount, setFocusedAccount] = useQueryValue("account");
   const [accountsOffset, setAccountsOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
   const auditScopeKey = JSON.stringify(auditScope);
@@ -83,6 +88,7 @@ export function useAccessManagement() {
   const [editingRole, setEditingRole] = useState<string | null>(null);
   const canManageUsers = user?.permissions?.includes("users.manage") ?? false;
   const canManageRoles = user?.permissions?.includes("roles.manage") ?? false;
+  const canAssignRoles = user?.permissions?.includes("accounts.roles.assign") ?? false;
   const canReadAudit = user?.permissions?.includes("audit.read") ?? false;
   const activeSection: Section =
     (section === "accounts" && canManageUsers) ||
@@ -94,13 +100,17 @@ export function useAccessManagement() {
         : canManageRoles
           ? "roles"
           : "audit";
-  const accountsScope = ["access", "users", accountsSearch, accountsFilter];
+  const accountsScope = ["access", "users", accountsSearch.trim(), accountsFilter, focusedAccount];
   const auditQueryScope = ["access", "audit", auditScope];
   const accountsQuery = useQuery({
     queryKey: [...accountsScope, accountsOffset],
     placeholderData: keepPreviousPage(accountsScope),
-    queryFn: async ({ signal }) =>
-      apiData(
+    queryFn: async ({ signal }) => {
+      if (focusedAccount) {
+        const account = await getAccount(focusedAccount, signal);
+        return { items: account ? [account] : [], total: account ? 1 : 0 };
+      }
+      return apiData(
         await userDirectoryApiV1AdminUserDirectoryGet({
           client: apiClient,
           signal,
@@ -113,7 +123,8 @@ export function useAccessManagement() {
             role: accountsFilter.role || undefined,
           },
         }),
-      ),
+      );
+    },
     enabled: canManageUsers && activeSection === "accounts",
   });
   const rolesQuery = useQuery({
@@ -122,44 +133,48 @@ export function useAccessManagement() {
       apiData(await rolesApiV1AdminRolesGet({ client: apiClient, signal })),
     enabled: canManageRoles && (activeSection === "roles" || activeSection === "accounts"),
   });
+  const accountRolesQuery = useQuery({
+    queryKey: ["access", "role-catalog"],
+    queryFn: async ({ signal }) =>
+      apiData(await roleCatalogApiV1AdminRoleCatalogGet({ client: apiClient, signal })),
+    enabled: canManageUsers && activeSection === "accounts",
+  });
   const permissionsQuery = useQuery({
     queryKey: ["access", "permissions"],
     queryFn: async ({ signal }) =>
       apiData(await permissionsApiV1AdminPermissionsGet({ client: apiClient, signal })),
     enabled: canManageRoles && ["roles", "audit"].includes(activeSection),
   });
-  const auditQuery = useQuery({
-    queryKey: [...auditQueryScope, auditOffset],
-    placeholderData: keepPreviousPage(auditQueryScope),
-    queryFn: async ({ signal }) => {
-      if (auditScope.entity || auditScope.record) {
-        const rows = await collectPages(
-          async (offset, limit) =>
-            apiData(
-              await auditApiV1AdminAuditGet({
-                client: apiClient,
-                signal,
-                query: { offset, limit },
-              }),
-            ),
-          signal,
-        );
-        return rows
-          .filter(
-            (event) =>
-              (!auditScope.entity || event.entity_type === auditScope.entity) &&
-              (!auditScope.record || event.entity_id === auditScope.record),
-          )
-          .slice(auditOffset, auditOffset + PAGE_SIZE);
+  const { entity, record } = auditScope;
+  const filtered = !!(entity || record);
+  const selectAuditPage = useCallback(
+    (rows: AuditEventRead[]) => {
+      if (!entity && !record) return rows;
+      const page: AuditEventRead[] = [];
+      let matched = 0;
+      for (const event of rows) {
+        if ((entity && event.entity_type !== entity) || (record && event.entity_id !== record))
+          continue;
+        if (matched++ < auditOffset) continue;
+        page.push(event);
+        if (page.length === PAGE_SIZE) break;
       }
-      return apiData(
-        await auditApiV1AdminAuditGet({
-          client: apiClient,
-          signal,
-          query: { offset: auditOffset, limit: PAGE_SIZE },
-        }),
-      );
+      return page;
     },
+    [entity, record, auditOffset],
+  );
+  const auditQuery = useQuery({
+    queryKey: filtered ? ["access", "audit", "all"] : [...auditQueryScope, auditOffset],
+    placeholderData: filtered ? undefined : keepPreviousPage(auditQueryScope),
+    queryFn: ({ signal }) => {
+      const load = async (offset: number, limit: number) =>
+        apiData(
+          await auditApiV1AdminAuditGet({ client: apiClient, signal, query: { offset, limit } }),
+        );
+      // api podporuje jen strankovani, filtry proto sdileji jednu kopii protokolu
+      return filtered ? collectPages(load, signal) : load(auditOffset, PAGE_SIZE);
+    },
+    select: selectAuditPage,
     enabled: canReadAudit && activeSection === "audit",
   });
   const actorIds = [
@@ -170,37 +185,30 @@ export function useAccessManagement() {
     ),
   ].sort();
   const auditActors = useQuery({
-    queryKey: ["access", "audit-actors", actorIds],
+    queryKey: ["access", "users", "audit-actors", actorIds],
+    gcTime: 0,
+    retry: false,
     enabled: canManageUsers && activeSection === "audit" && actorIds.length > 0,
     queryFn: async ({ signal }) => {
-      const users: UserRead[] = [];
+      const names: Record<string, string> = {};
       for (let offset = 0; offset < actorIds.length; offset += 4) {
         signal.throwIfAborted();
         const batch = await Promise.all(
-          actorIds.slice(offset, offset + 4).map(async (id) => {
-            const result = await userApiV1AdminUsersUserIdGet({
-              client: apiClient,
-              signal,
-              path: { user_id: id },
-            });
-            if (result.response?.status === 404) return null;
-            return apiData(result);
-          }),
+          actorIds
+            .slice(offset, offset + 4)
+            .map((id) => queryClient.fetchQuery(accountIdentityQuery(id))),
         );
-        users.push(...batch.filter((actor): actor is UserRead => actor !== null));
+        for (const actor of batch) {
+          if (actor) names[actor.id] = actor.name;
+        }
       }
-      return Object.fromEntries(
-        users.map((actor) => [
-          actor.id,
-          actor.display_name ||
-            [actor.first_name, actor.last_name].filter(Boolean).join(" ") ||
-            actor.username,
-        ]),
-      );
+      return names;
     },
   });
-  const refresh = async (...keys: string[][]) => {
-    await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  const refresh = async (...keys: QueryKey[]) => {
+    const scopes = [...keys, ["access", "audit"]];
+    if (!keys.includes(workspaceKey)) scopes.push(recordQueries.directory().queryKey);
+    await Promise.all(scopes.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   };
   const createAccount = useMutation({
     ...sessionMutation,
@@ -342,7 +350,12 @@ export function useAccessManagement() {
       setRoleDescription("");
       setRolePermissions([]);
       setRoleContext("");
-      await refresh(["access", "roles"], ["access", "permissions"], ["access", "users"]);
+      await refresh(
+        ["access", "roles"],
+        ["access", "role-catalog"],
+        ["access", "permissions"],
+        ["access", "users"],
+      );
       if (isCurrentSession(version)) {
         toast.success(t("access.roleSaved"));
         if (editingRole && user?.roles?.includes(editingRole)) await refreshAuthUser(queryClient);
@@ -360,7 +373,7 @@ export function useAccessManagement() {
     },
     onSuccess: async (_data, _variables, version) => {
       if (!isCurrentSession(version)) return;
-      await refresh(["access", "roles"], ["access", "users"]);
+      await refresh(["access", "roles"], ["access", "role-catalog"], ["access", "users"]);
       if (isCurrentSession(version)) toast.success(t("access.roleDeleted"));
     },
   });
@@ -396,6 +409,13 @@ export function useAccessManagement() {
   return {
     setSection,
     accountsOffset,
+    focusedAccount,
+    showAllAccounts: () => {
+      setFocusedAccount("");
+      setAccountsFilter({ status: "all", role: "" });
+      setAccountsSearch("");
+      setAccountsOffset(0);
+    },
     setAccountsOffset,
     auditOffset,
     setAuditOffset,
@@ -433,10 +453,12 @@ export function useAccessManagement() {
     setEditingRole,
     canManageUsers,
     canManageRoles,
+    canAssignRoles,
     canReadAudit,
     activeSection,
     accountsQuery,
     rolesQuery,
+    accountRolesQuery,
     permissionsQuery,
     auditQuery,
     createAccount,

@@ -1,195 +1,45 @@
-from datetime import datetime
-from typing import Any, ClassVar, Literal
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.repository import DomainRepository
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import authorize, instant, require
-from bod_core.domain.workflows import audit, check_revision, record_revision, service
+from bod_core.access.service import AccessContext
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.router import domain_router
+from bod_core.domain.service import authorize, instant, require
+from bod_core.domain.workflows import audit, check_revision, service
 from bod_core.modules import run_hooks
 from bod_core.notifications.service import emit
-from bod_core.operations.service import IdempotentCommand, RevisionCommand, execute
+from bod_core.operations.schemas import IdempotentCommand, RevisionCommand
+from bod_core.operations.service import execute
 from bod_core.users.models import utcnow
 from bod_school.audiences import teaches_group
 from bod_school.parent_access import school_today
 from bod_school.repository import group_students
-from fastapi import APIRouter, Depends, Query
-from pydantic import Field
-from sqlalchemy import select
+from fastapi import Query
+from sqlalchemy import and_, or_, select
 
 from .models import ActivityAttempt, ActivityVersion
-
-router = APIRouter(
-    prefix="/activities",
-    tags=["activities"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
+from .schemas import (
+    ActivityCatalogPage,
+    ActivityRead,
+    AttemptRead,
+    CreateActivity,
+    CreateActivityRevision,
+    SaveAttempt,
+    StudentActivityRead,
+    TeacherActivityRead,
+    UpdateActivityDraft,
+)
+from .service import (
+    catalog_item,
+    manager,
+    permission,
+    student_access,
+    validate_answers,
+    validate_content,
+    view,
 )
 
-
-class Question(DomainInput):
-    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
-    prompt: str = Field(min_length=1, max_length=2000)
-    options: list[str] = Field(min_length=2, max_length=20)
-    correct_option: str | None = Field(default=None, min_length=1, max_length=1000)
-
-
-class PublicQuestion(DomainRead):
-    id: str
-    prompt: str
-    options: list[str]
-
-
-class CreateActivity(IdempotentCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
-        {"kind", "delivery_mode"}
-    )
-    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
-        frozenset({"kind"}),
-        frozenset({"delivery_mode"}),
-    )
-    group_id: UUID
-    subject_id: UUID
-    title: str = Field(min_length=1, max_length=200)
-    kind: Literal["quiz", "poll"] = "quiz"
-    questions: list[Question] = Field(min_length=1, max_length=100)
-    due_at: datetime
-    max_attempts: int = Field(default=1, ge=1, le=20, strict=True)
-    delivery_mode: Literal["self", "live"] = "self"
-
-
-class CreateActivityRevision(RevisionCommand):
-    title: str = Field(min_length=1, max_length=200)
-    questions: list[Question] = Field(min_length=1, max_length=100)
-    due_at: datetime
-    max_attempts: int = Field(default=1, ge=1, le=20, strict=True)
-
-
-class ActivityRead(DomainRead):
-    id: UUID
-    activity_id: UUID
-    number: int
-    group_id: UUID
-    subject_id: UUID
-    title: str
-    kind: Literal["quiz", "poll"]
-    questions: list[Question]
-    due_at: datetime
-    max_attempts: int
-    delivery_mode: Literal["self", "live"]
-    status: Literal["draft", "published"]
-    created_by: UUID
-    created_at: datetime
-    published_at: datetime | None
-    revision: str
-
-
-class StudentActivityRead(DomainRead):
-    id: UUID
-    activity_id: UUID
-    number: int
-    group_id: UUID
-    subject_id: UUID
-    title: str
-    kind: Literal["quiz", "poll"]
-    questions: list[PublicQuestion]
-    due_at: datetime
-    max_attempts: int
-    delivery_mode: Literal["self"]
-    status: Literal["published"]
-
-
-class AttemptRead(DomainRead):
-    id: UUID
-    version_id: UUID
-    student_id: UUID
-    number: int
-    answers: dict[str, str]
-    status: Literal["in_progress", "submitted"]
-    points: int | None
-    created_at: datetime
-    submitted_at: datetime | None
-    revision: str
-
-
-class SaveAttempt(RevisionCommand):
-    answers: dict[str, str]
-
-
-def view(row: dict[str, Any]) -> dict[str, Any]:
-    return row | {"revision": record_revision(row)}
-
-
-def manager(actor: AccessContext, row: dict[str, Any]) -> bool:
-    return "activities.manage" in actor.permissions or (
-        "activities.write" in actor.permissions and row["created_by"] == actor.user.id
-    )
-
-
-def permission(actor: AccessContext) -> str:
-    return (
-        "activities.write"
-        if "activities.write" in actor.permissions
-        else "activities.manage"
-    )
-
-
-def validate_answers(questions: list[dict[str, Any]], answers: dict[str, str]) -> None:
-    lookup = {question["id"]: question for question in questions}
-    require(
-        set(answers) <= set(lookup),
-        "Odpověď obsahuje neznámou otázku.",
-        reason="activity_unknown_question",
-    )
-    require(
-        all(answer in lookup[key]["options"] for key, answer in answers.items()),
-        "Odpověď nepatří mezi možnosti.",
-        reason="activity_answer_invalid",
-    )
-
-
-def student_access(
-    actor: AccessContext,
-    version: dict[str, Any],
-    *,
-    mode: Literal["self", "live"] = "self",
-) -> bool:
-    return (
-        actor.context_type == "student"
-        and version["delivery_mode"] == mode
-        and version["status"] == "published"
-        and str(actor.user.id) in version["recipient_ids"]
-    )
-
-
-def media_authorize(
-    repo: DomainRepository,
-    actor: AccessContext,
-    source_type: str,
-    source_id: UUID,
-    write: bool,
-) -> bool | None:
-    if source_type != "activity_versions":
-        return None
-    rows = repo.rows("activity_versions", id=source_id)
-    if not rows:
-        return False
-    version = rows[0]
-    return not write and (
-        manager(actor, version)
-        or (
-            bool({"activities.read", "activities.respond"} & actor.permissions)
-            and student_access(actor, version, mode=version["delivery_mode"])
-        )
-    )
+router = domain_router("/activities", "activities")
 
 
 @router.post("/versions", response_model=ActivityRead, status_code=201)
@@ -229,29 +79,7 @@ def create_activity(
                 year["starts_on"] <= day < year["ends_on"],
                 "Skupina nepatří do aktuálního školního roku.",
             )
-            require(
-                payload.due_at.tzinfo is not None
-                and instant(payload.due_at) > utcnow(),
-                "Termín musí být v budoucnosti a obsahovat časové pásmo.",
-            )
-            require(
-                len({question.id for question in payload.questions})
-                == len(payload.questions),
-                "Identifikátory otázek musí být jedinečné.",
-            )
-            for question in payload.questions:
-                require(
-                    len(set(question.options)) == len(question.options)
-                    and all(
-                        0 < len(option.strip()) <= 1000 for option in question.options
-                    )
-                    and (
-                        question.correct_option in question.options
-                        if payload.kind == "quiz"
-                        else question.correct_option is None
-                    ),
-                    "Otázka musí obsahovat jedinečné možnosti a správnou odpověď.",
-                )
+            validate_content(payload, payload.kind)
             entity = ActivityVersion(
                 **payload.model_dump(exclude={"command_id"}),
                 activity_id=uuid4(),
@@ -297,8 +125,13 @@ def create_activity_revision(
             )
             require(
                 source["status"] == "published"
-                and source["number"] == max(v["number"] for v in versions)
-                and not any(v["status"] == "draft" for v in versions),
+                and source["archived_at"] is None
+                and source["number"]
+                == max(v["number"] for v in versions if v["status"] == "published")
+                and not any(
+                    v["status"] == "draft" and v["archived_at"] is None
+                    for v in versions
+                ),
                 "Novou verzi lze založit z poslední zveřejněné verze.",
                 reason="activity_revision_source_invalid",
             )
@@ -310,30 +143,10 @@ def create_activity_revision(
                 ),
                 "Aktivita se týká cizí výuky.",
             )
-            require(
-                instant(payload.due_at) > utcnow(), "Termín musí být v budoucnosti."
-            )
-            require(
-                len({question.id for question in payload.questions})
-                == len(payload.questions),
-                "Identifikátory otázek musí být jedinečné.",
-            )
-            for question in payload.questions:
-                require(
-                    len(set(question.options)) == len(question.options)
-                    and all(
-                        0 < len(option.strip()) <= 1000 for option in question.options
-                    )
-                    and (
-                        question.correct_option in question.options
-                        if source["kind"] == "quiz"
-                        else question.correct_option is None
-                    ),
-                    "Otázka musí obsahovat jedinečné možnosti a správnou odpověď.",
-                )
+            validate_content(payload, source["kind"])
             entity = ActivityVersion(
                 activity_id=source["activity_id"],
-                number=source["number"] + 1,
+                number=max(v["number"] for v in versions) + 1,
                 group_id=source["group_id"],
                 subject_id=source["subject_id"],
                 kind=source["kind"],
@@ -394,7 +207,9 @@ def publish_activity(
                 "Aktivita se týká cizí výuky.",
             )
             require(
-                entity.status == "draft" and instant(entity.due_at) > utcnow(),
+                entity.status == "draft"
+                and entity.archived_at is None
+                and instant(entity.due_at) > utcnow(),
                 "Zveřejnit lze pouze koncept před termínem.",
             )
             recipients = group_students(current.repo, entity.group_id, day)
@@ -406,6 +221,7 @@ def publish_activity(
             audit(current, fresh, "activities.version_published", entity, before)
             emit(
                 current.repo,
+                recipient_kind="person",
                 key="activities:published:" + str(entity.id),
                 event_type="activities.published",
                 source_type="activity_versions",
@@ -436,6 +252,182 @@ def publish_activity(
     return current.transaction(actor, permission(actor), action)
 
 
+@router.get("/catalog", response_model=ActivityCatalogPage)
+def teacher_catalog(
+    actor: CurrentContextDep,
+    session: SessionDep,
+    cursor: UUID | None = None,
+    limit: int = Query(50, ge=1, le=100),
+    status: Literal["draft", "published"] | None = None,
+    include_archived: bool = False,
+    own_only: bool = True,
+) -> object:
+    current = service(session, "activity_versions", ActivityVersion, "activities.write")
+
+    def read(fresh: AccessContext) -> ActivityCatalogPage:
+        authorize(
+            own_only or "activities.manage" in fresh.permissions,
+            "Katalog školy vyžaduje správu aktivit.",
+        )
+        table = current.repo.table("activity_versions")
+        statement = select(table)
+        if own_only or "activities.manage" not in fresh.permissions:
+            statement = statement.where(table.c.created_by == fresh.user.id)
+        if not include_archived:
+            statement = statement.where(table.c.archived_at.is_(None))
+        if status is not None:
+            statement = statement.where(table.c.status == status)
+        if cursor is not None:
+            previous = current.repo.one("activity_versions", id=cursor)
+            authorize(manager(fresh, previous), "Kurzor patří jinému učiteli.")
+            statement = statement.where(
+                or_(
+                    table.c.created_at < previous["created_at"],
+                    and_(
+                        table.c.created_at == previous["created_at"],
+                        table.c.id < cursor,
+                    ),
+                )
+            )
+        rows = list(
+            current.repo.db.execute(
+                statement.order_by(table.c.created_at.desc(), table.c.id.desc()).limit(
+                    limit + 1
+                )
+            ).mappings()
+        )
+        day = school_today(current.repo)
+        items = [
+            catalog_item(current.repo, fresh, dict(row), day) for row in rows[:limit]
+        ]
+        return ActivityCatalogPage(
+            items=items,
+            next_cursor=items[-1].id if len(rows) > limit else None,
+            has_more=len(rows) > limit,
+        )
+
+    return current.transaction(actor, permission(actor), read)
+
+
+@router.get("/versions/{version_id}", response_model=TeacherActivityRead)
+def teacher_version(
+    version_id: UUID, actor: CurrentContextDep, session: SessionDep
+) -> object:
+    current = service(session, "activity_versions", ActivityVersion, "activities.write")
+
+    def read(fresh: AccessContext) -> TeacherActivityRead:
+        row = current.repo.one("activity_versions", id=version_id)
+        authorize(manager(fresh, row), "Aktivita patří jinému učiteli.")
+        return TeacherActivityRead.model_validate(
+            view(row)
+            | {
+                "context": catalog_item(
+                    current.repo, fresh, row, school_today(current.repo)
+                )
+            }
+        )
+
+    return current.transaction(actor, permission(actor), read)
+
+
+@router.put("/versions/{version_id}", response_model=ActivityRead)
+def update_draft(
+    version_id: UUID,
+    payload: UpdateActivityDraft,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = service(session, "activity_versions", ActivityVersion, "activities.write")
+
+    def action(fresh: AccessContext) -> dict[str, Any]:
+        authorize(
+            manager(fresh, current.repo.one("activity_versions", id=version_id)),
+            "Aktivita patří jinému učiteli.",
+        )
+
+        def apply() -> dict[str, Any]:
+            entity = current.repo.entity(ActivityVersion, {"id": version_id})
+            before = entity.model_dump()
+            check_revision(payload, before)
+            require(
+                entity.status == "draft" and entity.archived_at is None,
+                "Upravit lze pouze nearchivovaný koncept.",
+                reason="activity_draft_not_editable",
+            )
+            authorize(
+                "activities.manage" in fresh.permissions
+                or teaches_group(
+                    current.repo,
+                    fresh,
+                    entity.group_id,
+                    school_today(current.repo),
+                    entity.subject_id,
+                ),
+                "Aktivita se týká cizí výuky.",
+            )
+            validate_content(payload, entity.kind)
+            for key, value in payload.model_dump(
+                exclude={"command_id", "expected_revision"}
+            ).items():
+                setattr(entity, key, value)
+            current.repo.add(entity)
+            current.repo.flush()
+            audit(current, fresh, "activities.draft_updated", entity, before)
+            return ActivityRead.model_validate(view(entity.model_dump())).model_dump(
+                mode="json"
+            )
+
+        return execute(
+            current.repo, fresh, payload, "activities.draft_update", version_id, apply
+        )
+
+    return current.transaction(actor, permission(actor), action)
+
+
+@router.post("/versions/{version_id}/archive", response_model=ActivityRead)
+def archive_version(
+    version_id: UUID,
+    payload: RevisionCommand,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = service(session, "activity_versions", ActivityVersion, "activities.write")
+
+    def action(fresh: AccessContext) -> dict[str, Any]:
+        authorize(
+            manager(fresh, current.repo.one("activity_versions", id=version_id)),
+            "Aktivita patří jinému učiteli.",
+        )
+
+        def apply() -> dict[str, Any]:
+            entity = current.repo.entity(ActivityVersion, {"id": version_id})
+            before = entity.model_dump()
+            check_revision(payload, before)
+            require(
+                entity.archived_at is None,
+                "Aktivita je již archivována.",
+                reason="activity_already_archived",
+            )
+            entity.archived_at = utcnow()
+            current.repo.add(entity)
+            current.repo.flush()
+            audit(current, fresh, "activities.version_archived", entity, before)
+            return ActivityRead.model_validate(view(entity.model_dump())).model_dump(
+                mode="json"
+            )
+
+        return execute(
+            current.repo,
+            fresh,
+            payload,
+            "activities.version_archive",
+            version_id,
+            apply,
+        )
+
+    return current.transaction(actor, permission(actor), action)
+
+
 @router.get("/versions", response_model=list[StudentActivityRead])
 def student_activities(
     actor: CurrentContextDep,
@@ -453,7 +445,7 @@ def student_activities(
             .where(
                 table.c.status == "published",
                 table.c.delivery_mode == "self",
-                table.c.recipient_ids.contains([str(fresh.user.id)]),
+                table.c.recipient_ids.contains([str(fresh.person_id)]),
             )
             .order_by(table.c.due_at, table.c.id)
             .offset(offset)
@@ -483,7 +475,7 @@ def own_attempts(
         rows = current.repo.db.execute(
             select(table)
             .where(
-                table.c.version_id == version_id, table.c.student_id == fresh.user.id
+                table.c.version_id == version_id, table.c.student_id == fresh.person_id
             )
             .order_by(table.c.number)
             .offset(offset)
@@ -518,7 +510,7 @@ def start_attempt(
             authorize(student_access(fresh, version), "Aktivita ti není určena.")
             require(utcnow() <= instant(version["due_at"]), "Termín aktivity uplynul.")
             attempts = current.repo.rows(
-                "activity_attempts", version_id=version_id, student_id=fresh.user.id
+                "activity_attempts", version_id=version_id, student_id=fresh.person_id
             )
             require(
                 not any(row["status"] == "in_progress" for row in attempts),
@@ -529,7 +521,7 @@ def start_attempt(
             )
             entity = ActivityAttempt(
                 version_id=version_id,
-                student_id=fresh.user.id,
+                student_id=fresh.person_id,
                 number=len(attempts) + 1,
             )
             current.repo.add(entity)
@@ -560,7 +552,7 @@ def save_attempt(
     def action(fresh: AccessContext) -> dict[str, Any]:
         attempt = current.repo.one("activity_attempts", id=attempt_id)
         authorize(
-            attempt["student_id"] == fresh.user.id
+            attempt["student_id"] == fresh.person_id
             and student_access(
                 fresh, current.repo.one("activity_versions", id=attempt["version_id"])
             ),
@@ -572,7 +564,7 @@ def save_attempt(
             before = entity.model_dump()
             version = current.repo.one("activity_versions", id=entity.version_id)
             authorize(
-                entity.student_id == fresh.user.id and student_access(fresh, version),
+                entity.student_id == fresh.person_id and student_access(fresh, version),
                 "Pokus není dostupný.",
             )
             check_revision(payload, before)
@@ -611,7 +603,7 @@ def submit_attempt(
     def action(fresh: AccessContext) -> dict[str, Any]:
         attempt = current.repo.one("activity_attempts", id=attempt_id)
         authorize(
-            attempt["student_id"] == fresh.user.id
+            attempt["student_id"] == fresh.person_id
             and student_access(
                 fresh, current.repo.one("activity_versions", id=attempt["version_id"])
             ),
@@ -623,7 +615,7 @@ def submit_attempt(
             before = entity.model_dump()
             version = current.repo.one("activity_versions", id=entity.version_id)
             authorize(
-                entity.student_id == fresh.user.id and student_access(fresh, version),
+                entity.student_id == fresh.person_id and student_access(fresh, version),
                 "Pokus není dostupný.",
             )
             check_revision(payload, before)

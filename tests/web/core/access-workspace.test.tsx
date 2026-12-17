@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { chooseOption, render } from "../render";
+import { chooseOption, openActions, render } from "../render";
 
 vi.mock("@core/ui/feedback/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -55,7 +55,7 @@ it("combines account status and role across API pages", async () => {
     "fetch",
     vi.fn(async (input: Request) => {
       const url = new URL(input.url);
-      if (url.pathname.endsWith("/roles"))
+      if (url.pathname.endsWith("/role-catalog"))
         return Response.json([
           { code: "teacher", name: "Učitel" },
           { code: "student", name: "Žák" },
@@ -137,13 +137,8 @@ it("requires confirmation before replacing a password and labels the issued pass
     }),
   );
   render(<Accounts />, { wrapper });
-  const reset = await screen.findByRole("button", { name: "Resetovat heslo", hidden: true });
-  Object.defineProperty(
-    screen.getByLabelText("Akce: anna.novakova", { selector: "section" }),
-    "hidePopover",
-    { value: vi.fn(), configurable: true },
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Akce: anna.novakova" }));
+  openActions(await screen.findByRole("button", { name: "Akce: anna.novakova" }));
+  const reset = screen.getByRole("button", { name: "Resetovat heslo", hidden: true });
   fireEvent.click(reset);
   expect(resets).toBe(0);
   fireEvent.click(screen.getByRole("button", { name: "Vytvořit dočasné heslo" }));

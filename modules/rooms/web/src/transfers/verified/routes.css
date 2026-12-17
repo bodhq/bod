@@ -1,0 +1,29 @@
+@layer components {
+  .route-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .route-clock {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: var(--bod-space-3);
+  }
+  .route-context {
+    display: grid;
+    gap: var(--bod-space-1);
+    font-size: var(--bod-type-small);
+    overflow-wrap: anywhere;
+  }
+  .route-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: var(--bod-space-1);
+    max-height: 24dvh;
+    overflow-y: auto;
+  }
+}

@@ -13,7 +13,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
-import { ClassbookNavigation } from "../ClassbookNavigation";
+import { ClassbookNavigation } from "../components/ClassbookNavigation";
 import { classbookViews } from "../navigation";
 
 export function ClassbookLoadingView() {

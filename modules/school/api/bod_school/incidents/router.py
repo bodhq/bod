@@ -1,60 +1,21 @@
-from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import require
-from bod_core.domain.workflows import audit, check_revision, record_revision, service
-from bod_core.operations.service import IdempotentCommand, RevisionCommand, execute
+from bod_core.access.service import AccessContext
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.router import domain_router
+from bod_core.domain.service import require
+from bod_core.domain.workflows import audit, check_revision, service
+from bod_core.operations.service import execute
 from bod_core.users.models import utcnow
-from fastapi import APIRouter, Depends, Query
-from pydantic import Field
+from fastapi import Query
 from sqlalchemy import select
 
 from .models import IncidentRecord
+from .schemas import IncidentCreate, IncidentRead, RecordAssessment
+from .service import view
 
-router = APIRouter(
-    prefix="/incidents",
-    tags=["incident records"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
-
-
-class IncidentCreate(IdempotentCommand):
-    person_id: UUID
-    person_kind: Literal["student", "employee"]
-    occurred_at: datetime
-    location: str = Field(min_length=1, max_length=500)
-
-
-class IncidentRead(DomainRead):
-    id: UUID
-    person_id: UUID
-    person_kind: Literal["student", "employee"]
-    occurred_at: datetime
-    location: str
-    report_assessment: Literal["undetermined", "not_required", "required"]
-    assessment_reason: str | None
-    assessed_by: UUID | None
-    assessed_at: datetime | None
-    created_by: UUID
-    created_at: datetime
-    revision: str
-    report_submitted: Literal[False] = False
-    legal_assessment_complete: Literal[False] = False
-
-
-def view(row: dict[str, Any]) -> dict[str, Any]:
-    return row | {"revision": record_revision(row)}
+router = domain_router("/incidents", "incident records")
 
 
 @router.post("", response_model=IncidentRead, status_code=201)
@@ -65,7 +26,7 @@ def create_incident(
 
     def action(fresh: AccessContext) -> dict[str, Any]:
         def apply() -> dict[str, Any]:
-            current.repo.one("users", id=payload.person_id)
+            current.repo.one("people", id=payload.person_id)
             require(
                 payload.occurred_at.tzinfo is not None
                 and payload.occurred_at <= utcnow(),
@@ -110,11 +71,6 @@ def list_incidents(
         return [IncidentRead.model_validate(view(dict(row))) for row in rows]
 
     return current.transaction(actor, "incidents.manage", read)
-
-
-class RecordAssessment(RevisionCommand):
-    report_assessment: Literal["undetermined", "not_required", "required"]
-    reason: str = Field(min_length=1, max_length=1000)
 
 
 @router.post("/{incident_id}/report-assessment", response_model=IncidentRead)

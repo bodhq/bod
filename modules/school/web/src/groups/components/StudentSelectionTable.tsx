@@ -1,4 +1,5 @@
 import type { Row } from "@bod/core";
+import type { GroupStudent } from "../group-roster";
 import type { GroupContext } from "../membership";
 
 import {
@@ -9,6 +10,7 @@ import {
   NavigationButton,
   rowLabel,
   Select,
+  shortId,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -17,14 +19,14 @@ import {
 import { useStudentSelection } from "../hooks/useStudentSelection";
 
 export function StudentSelectionTable({
-  accounts,
+  students,
   classes,
   specializations,
   context,
   selected,
   onChange,
 }: {
-  accounts: Row[];
+  students: GroupStudent[];
   classes: Row[];
   specializations: Row[];
   context: GroupContext;
@@ -45,7 +47,7 @@ export function StudentSelectionTable({
     selectFiltered,
     sortBy,
     selectedOutside,
-  } = useStudentSelection({ accounts, classes, specializations, context, selected, onChange });
+  } = useStudentSelection({ students, classes, specializations, context, selected, onChange });
   const removeFiltered = () => onChange(selected.filter((id) => !available.includes(id)));
   const values = (ids: string[], records: Row[]) => (
     <ValueGroup>
@@ -63,7 +65,7 @@ export function StudentSelectionTable({
       <div className="ui-form-grid" data-layout="filters">
         <Input
           label={t("selection.search")}
-          placeholder={t("selection.searchPlaceholder")}
+          placeholder={t("selection.studentSearch")}
           value={filters.search}
           onChange={(event) => change("search", event.target.value)}
         />
@@ -115,13 +117,13 @@ export function StudentSelectionTable({
           <option value="all">{t("selection.allStudents")}</option>
         </Select>
         <Select
-          label={t("selection.accountStatus")}
+          label={t("selection.studentStatus")}
           value={filters.status}
           onValueChange={(value) => change("status", value)}
         >
           <option value="active">{t("selection.active")}</option>
           <option value="inactive">{t("selection.inactive")}</option>
-          <option value="all">{t("selection.allAccounts")}</option>
+          <option value="all">{t("selection.allStudents")}</option>
         </Select>
         <Select
           label={t("selection.sort")}
@@ -168,7 +170,7 @@ export function StudentSelectionTable({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Checkbox
-          label={t("selection.selectAll")}
+          label={t("selection.addFiltered", { count: available.length })}
           disabled={!available.length}
           checked={all}
           ref={(node) => {
@@ -176,30 +178,24 @@ export function StudentSelectionTable({
           }}
           onChange={(event) => (event.target.checked ? selectFiltered() : removeFiltered())}
         />
-        <NavigationButton
-          size="default"
-          disabled={!available.length || all}
-          aria-label={t("selection.addFiltered", { count: available.length })}
-          onClick={selectFiltered}
-        >
-          {t("selection.addFiltered", { count: available.length })}
-        </NavigationButton>
-        <NavigationButton
-          size="default"
-          aria-label={t("selection.removeFiltered")}
-          disabled={!some}
-          onClick={removeFiltered}
-        >
-          {t("selection.removeFiltered")}
-        </NavigationButton>
-        <NavigationButton
-          size="default"
-          aria-label={t("selection.clearSelection")}
-          disabled={!selected.length}
-          onClick={() => onChange([])}
-        >
-          {t("selection.clearSelection")}
-        </NavigationButton>
+        {some && !all && (
+          <NavigationButton
+            size="default"
+            aria-label={t("selection.removeFiltered")}
+            onClick={removeFiltered}
+          >
+            {t("selection.removeFiltered")}
+          </NavigationButton>
+        )}
+        {selected.length > 0 && (
+          <NavigationButton
+            size="default"
+            aria-label={t("selection.clearSelection")}
+            onClick={() => onChange([])}
+          >
+            {t("selection.clearSelection")}
+          </NavigationButton>
+        )}
       </div>
       <DataTable
         label={t("selection.title")}
@@ -224,9 +220,16 @@ export function StudentSelectionTable({
                     )
                   }
                 />
-                <span className="text-sm text-(--color-muted-foreground) wrap-anywhere">
-                  {row.username}
-                </span>
+                {row.identifier && (
+                  <span
+                    className="text-sm text-(--color-muted-foreground) wrap-anywhere"
+                    title={row.identifier}
+                  >
+                    {/^P-[0-9a-f]{32}$/i.test(row.identifier)
+                      ? shortId(row.identifier)
+                      : row.identifier}
+                  </span>
+                )}
                 {!row.active && <ValueText>{t("selection.inactive")}</ValueText>}
               </div>
             ),

@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
 
 
@@ -28,5 +28,5 @@ def authorize(
     return bool(
         versions
         and versions[0]["status"] in {"published", "closed", "archived"}
-        and str(actor.user.id) in versions[0]["recipient_ids"]
+        and str(actor.person_id) in versions[0]["recipient_ids"]
     )

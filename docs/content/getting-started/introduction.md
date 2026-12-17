@@ -1,33 +1,44 @@
 ---
-title: Co je bod
-description: Školní systém složený z jádra a agend, které si škola skutečně zvolí.
+title: Co můžu ve škole používat?
+description: Po přihlášení uvidíte části systému, které škola používá a ke kterým vám dala přístup. Žák, rodič a učitel proto mohou mít v nabídce různé možnosti.
 ---
 
-bod spojuje školní agendy do jednoho prostředí. Škola instaluje společné jádro
-a vybírá moduly podle toho, co chce používat. Jeden účet může mít více rolí;
-oprávnění určují dostupné údaje i povolené změny.
+Po přihlášení uvidíte části systému, které škola používá a ke kterým vám
+dala přístup. Žák, rodič a učitel proto mohou mít v nabídce různé možnosti.
 
-## Co patří do jádra
+## Jsem žák nebo rodič
 
-Přihlášení, účty, role, oprávnění, audit a společné ovládací prvky jsou součástí
-jádra. Nemusíte kvůli nim instalovat školní agendu. API běží jako jeden proces,
-data ukládá do PostgreSQL a web obsluhuje Caddy.
+- [Najít dnešní učebnu, vytisknout rozvrh nebo přidat hodiny do kalendáře](../guides/timetable.md)
+- [Omluvit zameškané hodiny nebo oznámit návštěvu lékaře předem](../guides/attendance.md)
+- [Obnovit zapomenuté heslo](../guides/account.md#jak-obnovím-zapomenuté-heslo)
 
-## Dostupné agendy
+## Učím nebo vedu třídu
 
-| Agenda | Identifikátor | Co pokrývá |
-| --- | --- | --- |
-| Evidence školy | `school` | Školní roky, osoby, třídy, skupiny a předměty |
-| Prostory | `rooms` | Místnosti, jejich umístění a návaznosti |
-| Rozvrh | `timetable` | Přípravu, publikování a prohlížení výuky |
-| Třídnice | `classbook` | Zápisy hodin, docházku a žádosti o omluvení absence |
+- [Zapsat téma hodiny a docházku](../guides/journal.md)
+- [Vyřídit omluvenku](../guides/excuses.md)
+- [Najít volnou učebnu](../guides/rooms.md)
+- [Navrhnout mimořádnou hodinu](../guides/changes.md#jak-navrhnu-mimořádnou-hodinu)
 
-Školní matrika a legislativní výstupy nejsou součástí těchto agend.
+## Připravuji školní rok
 
-## Vyberte si další krok
+- [Založit třídy a přidat žáky a rodiče](school-setup.md)
+- [Sestavit a zveřejnit rozvrh](../guides/planning.md)
+- [Přesunout hodinu](../guides/move.md)
 
-- **Správce školy:** pokračujte [instalací](../operations/deployment.md#online-instalace).
-- **Vývojář:** připravte si [lokální prostředí](../development/setup.md).
-- **Autor rozšíření:** nejprve projděte [hranice jádra a agend](../development/architecture.md#vlastnictví),
-  potom [postup vytvoření agendy](../development/modules.md).
+## Proč v nabídce něco chybí?
 
+Pokud vám například chybí rozvrh dítěte, požádejte školu o kontrolu propojení
+vašeho účtu s dítětem. Uveďte, co hledáte a pro kterou třídu.
+
+## Co dalšího můžu vyzkoušet?
+
+Ve vývojové verzi najdete také zprávy, hodnocení, úkoly, formuláře,
+školní kalendář a rezervace. Jejich dostupnost závisí na verzi školy,
+nainstalovaných agendách a vaší roli.
+
+## Kam se obrátit?
+
+Přístup k účtu a opravy školních údajů řešte přímo se školou. Když vám
+v návodu chybí krok, napište nám na [Discord](https://discord.gg/EVzeUAKp7c).
+Stačí popsat roli, obrazovku a místo, kde jste se zastavili. Použijte fiktivní
+příklad a vynechte jména, známky i snímky obrazovky se skutečnými údaji.

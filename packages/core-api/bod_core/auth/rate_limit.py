@@ -1,8 +1,9 @@
 from hashlib import sha256
 
-from bod_core.config import settings
 from redis import Redis
 from redis.exceptions import RedisError
+
+from bod_core.config import settings
 
 
 class LoginRateLimitExceeded(Exception):

@@ -38,8 +38,14 @@
     "rollup-plugin-sbom": "5.0.4",
     "tailwindcss": "^4",
     "typescript": "^6.0.3",
-    "vite": "^8.1.6",
-    "vitest": "4.1.12"
+    "vite": "^8.4.1",
+    "vitest": "4.1.12",
+    "@bod/communication": "workspace:*",
+    "@bod/grading": "workspace:*",
+    "@bod/assignments": "workspace:*",
+    "@bod/calendar": "workspace:*",
+    "@bod/reservations": "workspace:*",
+    "@bod/forms": "workspace:*"
   },
   "type": "module",
   "version": "0.2.1"

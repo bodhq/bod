@@ -8,9 +8,10 @@ from io import BytesIO
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from PIL import Image, ImageOps, UnidentifiedImageError
+
 from bod_core.exceptions import AppException, ErrorCode, NotFoundException
 from bod_core.validation import AVATAR_FILENAME_PATTERN
-from PIL import Image, ImageOps, UnidentifiedImageError
 
 logger = logging.getLogger(__name__)
 MAX_AVATAR_BYTES = 5 * 1024 * 1024

@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.audit.models import AuditEvent
 from bod_core.domain.repository import DomainRepository
 from bod_core.notifications.service import emit
@@ -64,6 +64,7 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
         recipients.add(UUID(previous["replacement_teacher_id"]))
     emit(
         repo,
+        recipient_kind="person",
         key="audit:" + str(event.id),
         created_at=event.created_at,
         event_type="timetable.lesson_changed",
@@ -113,9 +114,9 @@ def notification_authorize(
     ]
     if actor.context_type == "teacher":
         return event["parameters"].get("previous_teacher_id") == str(
-            actor.user.id
+            actor.person_id
         ) or any(
-            actor.user.id in {r["teacher_id"], r["original_teacher_id"]}
+            actor.person_id in {r["teacher_id"], r["original_teacher_id"]}
             for r in lessons
         )
     entry = repo.one("timetable_entries", id=occurrence["timetable_entry_id"])

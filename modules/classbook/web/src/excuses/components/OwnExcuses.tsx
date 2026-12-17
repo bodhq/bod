@@ -16,7 +16,7 @@ import {
 import { ChildPicker } from "@bod/school";
 import { useState } from "react";
 
-import { AbsenceNoticeForm } from "../../notices/AbsenceNoticeForm";
+import { AbsenceNoticeForm } from "../../notices/components/AbsenceNoticeForm";
 import { useOwnExcuses } from "../hooks/useOwnExcuses";
 import { ExcuseDetails } from "./ExcuseDetails";
 import { ExcuseRequestLoading, ExcuseRequestRow } from "./ExcuseRequestRow";
@@ -50,10 +50,12 @@ export function OwnExcuses() {
           description={t("excuses.historyDescription")}
           actions={
             <div className="page-actions">
-              <Button variant="secondary" onClick={() => setNotice(true)}>
-                {t("notice.create")}
-              </Button>
-              {can("classbook.read") ? (
+              {can("attendance.request") && (
+                <Button variant="secondary" onClick={() => setNotice(true)}>
+                  {t("notice.create")}
+                </Button>
+              )}
+              {can("classbook.read") && can("attendance.request") ? (
                 <Button onClick={() => setView("attendance", { student, request: "" })}>
                   {t("excuses.newTitle")}
                 </Button>
@@ -64,6 +66,7 @@ export function OwnExcuses() {
         <div className="ui-form-grid" data-layout="filters">
           {parent && <ChildPicker value={student} query={children} onChange={setStudent} all />}
           <ChoiceGroup
+            variant="filter"
             label={t("filters.requestStatus")}
             value={status}
             onChange={setStatus}
@@ -161,7 +164,13 @@ export function OwnExcuses() {
           </ul>
         )}
       </Panel>
-      {notice && <AbsenceNoticeForm studentId={student} onClose={() => setNotice(false)} />}
+      {notice && (
+        <AbsenceNoticeForm
+          studentId={student}
+          onClose={() => setNotice(false)}
+          onCreated={setDetail}
+        />
+      )}
       <Dialog
         open={!!detail}
         onClose={() => setDetail("")}

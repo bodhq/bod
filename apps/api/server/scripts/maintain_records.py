@@ -6,7 +6,7 @@ from bod_core.auth.models import IdentityDelivery, IdentityRateBucket, IdentityT
 from bod_core.config import settings
 from bod_core.database import engine
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_core.media.models import MediaFile
 from bod_core.media.storage import MediaStorage
 from bod_core.modules import run_hooks

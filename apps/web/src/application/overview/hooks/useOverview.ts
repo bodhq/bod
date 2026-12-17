@@ -1,10 +1,8 @@
-import { useAuthUser, usePermissions, useTranslation } from "@bod/core";
+import { useAuthUser, usePermissions } from "@bod/core";
 
 import { useModules } from "../../catalog";
-import "../messages";
 
 export function useOverview() {
-  const { t } = useTranslation("overview");
   const modules = useModules();
   const user = useAuthUser();
   const can = usePermissions();
@@ -12,24 +10,26 @@ export function useOverview() {
   const personal = role === "student" || role === "parent";
   const teacher =
     !personal && (role === "teacher" || (can("classbook.write") && !can("classbook.manage")));
+  const has = (id: string) => modules.some((module) => module.id === id);
+  const schedule = has("timetable") && can("timetable.read");
+  const journal = has("classbook") && can("classbook.read");
+  const excuses = has("classbook") && can("attendance.excuse");
+  const deadlines =
+    can("profile.self.read") &&
+    ((has("forms") && can("forms.respond")) || (has("assignments") && can("assignments.submit")));
   return {
     personal,
     teacher,
-    title: personal
-      ? role === "parent"
-        ? t("title.child")
-        : t("title.day")
-      : teacher
-        ? t("title.day")
-        : t("title.school"),
-    canDecide: !personal && can("attendance.excuse"),
+    parent: role === "parent",
+    schedule,
+    journal,
+    deadlines,
+    canDecide: !personal && excuses,
     hasSchoolRecords:
-      !personal &&
-      !teacher &&
-      ["school.manage", "rooms.manage", "timetable.edit", "roles.manage"].some(can),
+      !personal && !teacher && has("school") && (can("school.manage") || can("roles.manage")),
     hasSchoolTasks:
       !personal &&
       !teacher &&
-      ((can("classbook.manage") && can("classbook.read")) || can("timetable.edit")),
+      ((journal && can("classbook.manage")) || (has("timetable") && can("timetable.edit"))),
   };
 }

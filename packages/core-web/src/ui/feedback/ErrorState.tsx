@@ -5,14 +5,30 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { Button } from "../actions/Button";
-import { PanelBoundary, PanelHeader, usePanelContext } from "../layout/Panel";
+import { PanelBoundary, usePanelContext } from "../layout/Panel";
 
 export interface ErrorStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   title?: React.ReactNode;
-  error?: Error | unknown;
+  error?: unknown;
   message?: React.ReactNode;
   action?: React.ReactNode;
   onRetry?: () => unknown;
+}
+
+export function RetryButton({
+  onRetry,
+  secondary = false,
+}: {
+  onRetry: () => unknown;
+  secondary?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Button variant={secondary ? "secondary" : "primary"} onClick={() => onRetry()}>
+      <RefreshCw aria-hidden="true" />
+      {t("common.retry")}
+    </Button>
+  );
 }
 
 export function ErrorState({
@@ -26,33 +42,23 @@ export function ErrorState({
 }: ErrorStateProps) {
   const { t } = useTranslation();
   const insidePanel = usePanelContext();
+  const Heading = insidePanel ? "h3" : "h2";
   const description =
     message ??
-    (error
-      ? error instanceof Error
-        ? error.message
-        : t("common.unknownError")
-      : onRetry
-        ? t("common.errorDescription")
-        : undefined);
-  const recovery =
-    action ??
-    (onRetry && (
-      <Button variant={insidePanel ? "secondary" : "primary"} onClick={onRetry}>
-        <RefreshCw size={18} aria-hidden="true" />
-        {t("common.retry")}
-      </Button>
-    ));
+    (error instanceof Error && !(error instanceof TypeError || error instanceof SyntaxError)
+      ? error.message
+      : undefined);
+  const detail = description || (!title && t(onRetry ? "common.errorDescription" : "common.error"));
+  const recovery = action ?? (onRetry && <RetryButton secondary onRetry={onRetry} />);
   return (
     <PanelBoundary>
-      <div role="alert" className={cn("ui-error", className)} {...props}>
-        <div className="ui-error-copy">
-          <PanelHeader
-            title={title ?? t("common.error")}
-            description={description}
-            icon={<AlertCircle size={20} className="ui-error-icon" />}
-            level={insidePanel ? "h3" : "h2"}
-          />
+      <div className={cn("ui-error", className)} {...props}>
+        <div className="ui-error-copy" role="alert">
+          <AlertCircle aria-hidden="true" className="ui-error-icon" />
+          <div>
+            {title && <Heading>{title}</Heading>}
+            {detail && detail !== title && <div>{detail}</div>}
+          </div>
         </div>
         {recovery && <div className="page-actions">{recovery}</div>}
       </div>

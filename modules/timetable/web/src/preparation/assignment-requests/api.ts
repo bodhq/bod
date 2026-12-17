@@ -4,9 +4,31 @@ import type {
   AssignmentRequestRead,
 } from "@bod/api-client";
 
-import { useDomainCommand, usePagedCollection } from "@bod/core";
+import { choicesApiV1TimetableAssignmentRequestChoicesGet } from "@bod/api-client/sdk.gen";
+import { apiClient, apiData, collectPages, useDomainCommand, usePagedCollection } from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/timetable/assignment-requests";
+export function useAssignmentChoices(enabled = true) {
+  return useQuery({
+    queryKey: ["timetable", "assignment-request-choices"],
+    enabled,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      collectPages(
+        async (offset, limit) =>
+          apiData(
+            await choicesApiV1TimetableAssignmentRequestChoicesGet({
+              client: apiClient,
+              signal,
+              query: { offset, limit },
+            }),
+          ),
+        signal,
+        { pageSize: 100 },
+      ),
+  });
+}
 export const useAssignmentRequests = () =>
   usePagedCollection<AssignmentRequestRead>("timetable", path);
 export function useAssignmentRequestActions() {

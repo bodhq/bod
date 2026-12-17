@@ -32,6 +32,7 @@ export const identityApi = {
   requestReset: (email: string) =>
     request<Accepted>("POST", "/api/v1/auth/password-reset/requests", { body: { email } }),
   reset: (body: CompleteResetWritable) => complete("password-reset/complete", body),
+  activate: (body: CompleteResetWritable) => complete("activation/complete", body),
   requestContact: () =>
     request<Accepted>("POST", "/api/v1/auth/contact-verification/requests", { body: {} }),
   verifyContact: (token: string) => complete("contact-verification/complete", { token }),

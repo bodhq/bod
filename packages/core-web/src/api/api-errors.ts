@@ -31,6 +31,11 @@ export type ApiError = Error & {
   context?: Record<string, unknown>;
 };
 
+export function isUncertainCommandError(error: unknown): boolean {
+  const failure = error as ApiError | null;
+  return !!failure && (!failure.status || failure.status === 408 || failure.status >= 500);
+}
+
 function makeApiError(
   message: string | (() => string),
   source: unknown,

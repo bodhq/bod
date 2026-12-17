@@ -8,10 +8,10 @@ import { Input } from "../../ui/forms/Input";
 import { AuthFrame } from "../components/AuthFrame";
 import { identityApi, secondFactor, validSecondFactor } from "../identity-api";
 
-export function PasswordResetView() {
+export function PasswordResetView({ activation = false }: { activation?: boolean }) {
   const { t } = useTranslation();
   const [values, set] = useState({ email: "", token: "", password: "", confirm: "", factor: "" });
-  const [complete, setComplete] = useState(false);
+  const [complete, setComplete] = useState(activation);
   const request = useMutation({
     mutationFn: () => identityApi.requestReset(values.email.trim()),
     retry: false,
@@ -19,12 +19,12 @@ export function PasswordResetView() {
     onSuccess: () => setComplete(true),
   });
   const reset = useMutation({
-    mutationFn: () =>
-      identityApi.reset({
-        token: values.token.trim(),
-        new_password: values.password,
-        ...secondFactor(values.factor.trim()),
-      }),
+    mutationFn: () => {
+      const body = { token: values.token.trim(), new_password: values.password };
+      return activation
+        ? identityApi.activate(body)
+        : identityApi.reset({ ...body, ...secondFactor(values.factor.trim()) });
+    },
     retry: false,
     gcTime: 0,
     onSuccess: () => set({ email: "", token: "", password: "", confirm: "", factor: "" }),
@@ -36,9 +36,16 @@ export function PasswordResetView() {
     values.password === values.confirm &&
     (!values.factor || validSecondFactor(values.factor.trim()));
   return (
-    <AuthFrame title={t("identity.forgot")} description={t("identity.resetHint")}>
+    <AuthFrame
+      title={t(activation ? "identity.activate" : "identity.forgot")}
+      description={
+        reset.isSuccess
+          ? undefined
+          : t(activation ? "identity.activationHint" : "identity.resetHint")
+      }
+    >
       {reset.isSuccess ? (
-        <p role="status">{t("identity.resetDone")}</p>
+        <p role="status">{t(activation ? "identity.activated" : "identity.resetDone")}</p>
       ) : (
         <form
           className="ui-stack"
@@ -64,7 +71,8 @@ export function PasswordResetView() {
               <>
                 {request.isSuccess && <p role="status">{t("identity.requestAccepted")}</p>}
                 <Input
-                  label={t("identity.token")}
+                  label={t(activation ? "identity.activationCode" : "identity.token")}
+                  type={activation ? "password" : "text"}
                   value={values.token}
                   autoComplete="one-time-code"
                   autoCapitalize="none"
@@ -91,16 +99,20 @@ export function PasswordResetView() {
                   required
                   onChange={(event) => set({ ...values, confirm: event.target.value })}
                 />
-                <Input
-                  label={t("identity.factor")}
-                  value={values.factor}
-                  autoComplete="one-time-code"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={100}
-                  onChange={(event) => set({ ...values, factor: event.target.value })}
-                />
-                <p>{t("identity.factorHint")}</p>
+                {!activation && (
+                  <>
+                    <Input
+                      label={t("identity.factor")}
+                      value={values.factor}
+                      autoComplete="one-time-code"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      maxLength={100}
+                      onChange={(event) => set({ ...values, factor: event.target.value })}
+                    />
+                    <p>{t("identity.factorHint")}</p>
+                  </>
+                )}
               </>
             )}
             <Button
@@ -108,7 +120,13 @@ export function PasswordResetView() {
               disabled={complete && !valid}
               isLoading={request.isPending || reset.isPending}
             >
-              {t(complete ? "identity.reset" : "identity.requestReset")}
+              {t(
+                activation
+                  ? "identity.activate"
+                  : complete
+                    ? "identity.reset"
+                    : "identity.requestReset",
+              )}
             </Button>
             {!complete && (
               <Button variant="secondary" onClick={() => setComplete(true)}>

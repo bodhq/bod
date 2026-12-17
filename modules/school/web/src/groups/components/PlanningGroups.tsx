@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import {
   Button,
   ContentColumns,
@@ -9,6 +11,7 @@ import {
   i18n as moduleI18n,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordDialog,
   rowLabel,
   Select,
@@ -23,7 +26,7 @@ import { FilteredGroupDialog } from "./FilteredGroupDialog";
 import { GroupRelations } from "./GroupRelations";
 import { ManualGroupDialog } from "./ManualGroupDialog";
 
-export function PlanningGroups() {
+export function PlanningGroups({ filters }: { filters?: ReactNode }) {
   const studio = usePlanningGroups();
   const { t } = useTranslation("school");
   const classOptions = Object.fromEntries(
@@ -47,7 +50,7 @@ export function PlanningGroups() {
     setAdding,
     creationMethod,
     setCreationMethod,
-    accounts,
+    students,
     groups,
     classes,
     selected,
@@ -60,14 +63,19 @@ export function PlanningGroups() {
         {moduleI18n.t("school:copy.accessToSchoolRecordsIsRequiredTo")}
       </EmptyState>
     );
-  if (data.loading)
-    return <LoadingState>{moduleI18n.t("school:copy.loadingGroupMembership")}</LoadingState>;
-  if (data.errors.length)
+  if (data.loading || data.errors.length)
     return (
-      <ErrorState
-        title={moduleI18n.t("school:copy.groupMembershipIsIncomplete")}
-        onRetry={data.retry}
-      />
+      <Panel className="ui-stack">
+        {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
+        {data.loading ? (
+          <LoadingState>{moduleI18n.t("school:copy.loadingGroupMembership")}</LoadingState>
+        ) : (
+          <ErrorState
+            title={moduleI18n.t("school:copy.groupMembershipIsIncomplete")}
+            onRetry={data.retry}
+          />
+        )}
+      </Panel>
     );
   return (
     <section className="ui-stack">
@@ -81,35 +89,39 @@ export function PlanningGroups() {
             </Button>
           }
         />
-        {!can("users.manage") && (
+        {(filters || groups.length > 0) && (
+          <PanelToolbar compact>
+            {filters}
+            {groups.length > 0 && (
+              <Select
+                searchable
+                label={moduleI18n.t("school:copy.groupToCheck")}
+                fieldWidth="standard"
+                value={String(selected?.id ?? "")}
+                onValueChange={(value) => setSelectedId(value)}
+              >
+                {groups.map((row) => (
+                  <option key={String(row.id)} value={String(row.id)}>
+                    {rowLabel(row)}
+                    {","}{" "}
+                    {new Set(groupMembers(row.id, context).map((item) => item.student_id)).size}{" "}
+                    {moduleI18n.t("school:copy.students2")}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </PanelToolbar>
+        )}
+        {!students.allowed && (
           <p className="text-sm text-(--color-muted-foreground)">{t("filtered.manualAccess")}</p>
         )}
       </Panel>
-      {accounts.isError && (
+      {students.error && (
         <ErrorState
           title={moduleI18n.t("school:copy.couldNotLoadStudentNames")}
-          error={accounts.error}
-          onRetry={() => accounts.refetch()}
+          error={students.error}
+          onRetry={students.retry}
         />
-      )}
-      {groups.length > 0 && (
-        <Panel as="div" className="flex flex-wrap items-end gap-3">
-          <Select
-            searchable
-            label={moduleI18n.t("school:copy.groupToCheck")}
-            fieldWidth="standard"
-            value={String(selected?.id ?? "")}
-            onValueChange={(value) => setSelectedId(value)}
-          >
-            {groups.map((row) => (
-              <option key={String(row.id)} value={String(row.id)}>
-                {rowLabel(row)}
-                {","} {new Set(groupMembers(row.id, context).map((item) => item.student_id)).size}{" "}
-                {moduleI18n.t("school:copy.students2")}
-              </option>
-            ))}
-          </Select>
-        </Panel>
       )}
       {selected ? (
         <GroupRelations model={studio} />
@@ -148,7 +160,7 @@ export function PlanningGroups() {
               value: "manual" as const,
               label: moduleI18n.t("school:copy.selectStudentsManually"),
               description: moduleI18n.t("school:copy.filterStudentsAcrossTheSchoolAndCombine"),
-              disabled: !can("users.manage") || !accounts.isSuccess,
+              disabled: !students.ready,
             },
           ].map((option) => (
             <Button

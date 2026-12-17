@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlmodel import SQLModel
@@ -167,7 +169,7 @@ def grading_outcome_publication(connection: Connection) -> None:
     )
 
 
-UPGRADES = (
+UPGRADES: tuple[Callable[[Connection], None], ...] = (
     grade_weights,
     grade_assignment_links,
     grading_assessments,
@@ -183,3 +185,55 @@ UPGRADES = (
     grading_outcome_publication,
     grading_retake_decisions,
 )
+
+
+def stable_person_references(connection: Connection) -> None:
+    from bod_core.modules import definitions
+    from bod_core.people.migrations import person_references
+
+    person_references(connection, definitions["grading"]["tables"])
+
+
+UPGRADES = UPGRADES + (stable_person_references,)
+
+
+def approved_policies_and_classification(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE student_grades ADD COLUMN IF NOT EXISTS "
+            "policy_context jsonb NOT NULL DEFAULT '[]'::jsonb"
+        )
+    )
+    for name in (
+        "approved_grading_policies",
+        "grading_policy_exceptions",
+        "grading_classification_closures",
+        "grading_classification_decisions",
+    ):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+    connection.execute(
+        text(
+            "CREATE OR REPLACE FUNCTION bod_guard_grading_evidence() RETURNS trigger "
+            "LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION "
+            "'Approved grading evidence is immutable' "
+            "USING ERRCODE = '23514'; END $$"
+        )
+    )
+    for name in (
+        "approved_grading_policies",
+        "grading_classification_closures",
+        "grading_classification_decisions",
+    ):
+        connection.execute(
+            text(f"DROP TRIGGER IF EXISTS bod_guard_grading_evidence ON {name}")
+        )
+        connection.execute(
+            text(
+                "CREATE TRIGGER bod_guard_grading_evidence BEFORE UPDATE OR DELETE "
+                f"ON {name} "
+                "FOR EACH ROW EXECUTE FUNCTION bod_guard_grading_evidence()"
+            )
+        )
+
+
+UPGRADES = UPGRADES + (approved_policies_and_classification,)

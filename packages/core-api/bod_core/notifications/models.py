@@ -2,7 +2,6 @@ from datetime import datetime
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
-from bod_core.users.models import utcnow
 from sqlalchemy import (
     BigInteger,
     Column,
@@ -14,6 +13,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
+
+from bod_core.users.models import utcnow
 
 
 class NotificationEvent(SQLModel, table=True):
@@ -85,3 +86,33 @@ class PushDevice(SQLModel, table=True):
     revoked_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
+
+
+class PushDelivery(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "notification_push_deliveries"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["notification_id"], ["notifications.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["device_id"], ["notification_push_devices.id"], ondelete="CASCADE"
+        ),
+        UniqueConstraint("notification_id", "device_id"),
+        Index("ix_push_delivery_pending", "status", "available_at"),
+    )
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    notification_id: UUID
+    device_id: UUID
+    status: str = "pending"
+    attempts: int = 0
+    available_at: datetime = Field(
+        default_factory=utcnow,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    claimed_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    finished_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    last_reason: str | None = Field(default=None, max_length=100)

@@ -82,6 +82,7 @@ export function permanentSheet(
   entityId: string,
   weekId: string,
   groupIds: readonly string[] = [entityId],
+  locale?: string,
 ): PermanentSheet {
   const slots = [...overview.time_slots].sort((a, b) => a.position - b.position);
   const weeks = [...overview.cycle_weeks]
@@ -149,6 +150,10 @@ export function permanentSheet(
     });
     cells.set(match.cell, lessons);
   }
+  const compare = new Intl.Collator(locale, { numeric: true });
+  for (const lessons of cells.values()) {
+    if (lessons.length > 1) lessons.sort((a, b) => compare.compare(a.group, b.group));
+  }
   return {
     slots,
     weeks,
@@ -156,7 +161,7 @@ export function permanentSheet(
       position: day + 1,
       cells: slots.map((slot) => cells.get(`${day + 1}:${slot.id}`) ?? []),
     })),
-    subjects: [...subjects.values()],
+    subjects: [...subjects.values()].sort((a, b) => compare.compare(a.code, b.code)),
     teachers: [...teachers.values()],
   };
 }

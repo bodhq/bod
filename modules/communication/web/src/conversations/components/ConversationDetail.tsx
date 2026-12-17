@@ -1,0 +1,311 @@
+import type { ChannelRead, ConversationView, MessageView } from "@bod/api-client";
+
+import {
+  NavigationButton,
+  SwitchField,
+  useOverlayPresence,
+  useQueryValue,
+  useTranslation,
+  WorkspaceHeader,
+} from "@bod/core";
+import { ArrowLeft, ListTodo, Paperclip, Pin, Settings2, Users, X } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+
+import { useChatPreferences, useChatSession } from "../../messages/components/ChatSession";
+import { ConversationPins } from "../../messages/components/ConversationPins";
+import { MessageFinder } from "../../messages/components/MessageFinder";
+import { draftKey } from "../../messages/components/Outbox";
+import { ConversationPane } from "../views/ConversationPane";
+import { ConversationMembers } from "./ConversationMembers";
+import { ChannelTasks, SharedItems } from "./SharedItems";
+
+export function ConversationDetail({
+  conversation,
+  onClose,
+  channel,
+  focusMessageId,
+  onClearFocus,
+  searchScope = "",
+  initialQuery = "",
+  onSearch,
+  onOpenMessage,
+}: {
+  conversation: ConversationView;
+  onClose: () => void;
+  channel?: ChannelRead;
+  focusMessageId?: string;
+  onClearFocus?: () => void;
+  searchScope?: string;
+  initialQuery?: string;
+  onSearch: () => void;
+  onOpenMessage: (conversationId: string, messageId: string) => void;
+}) {
+  const session = useChatSession();
+  const preferences = useChatPreferences(conversation.id);
+  const [rootId, setThread] = useQueryValue("thread");
+  const [panel, setPanel] = useQueryValue("panel");
+  const { t } = useTranslation("communication");
+  const layout = useRef<HTMLDivElement>(null);
+  const [split, setSplit] = useState(false);
+  useLayoutEffect(() => {
+    const element = layout.current;
+    if (!element) return;
+    const measure = () => {
+      const unit = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setSplit(element.clientWidth >= 46 * unit);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(document.documentElement);
+    return () => observer.disconnect();
+  }, []);
+  const mode = searchScope
+    ? "search"
+    : panel === "closed"
+      ? ""
+      : ["members", "pins", "files", "settings"].includes(panel) || (channel && panel === "work")
+        ? panel
+        : rootId
+          ? "thread"
+          : split && !session.panelClosed
+            ? "members"
+            : "";
+  const aside = useRef<HTMLElement>(null);
+  const present = useOverlayPresence(aside, !!mode);
+  const [lastContext, setLastContext] = useState({ mode, rootId, searchScope });
+  useLayoutEffect(() => {
+    if (mode) setLastContext({ mode, rootId, searchScope });
+  }, [mode, rootId, searchScope]);
+  const context = mode ? { mode, rootId, searchScope } : lastContext;
+  const openThread = useCallback(
+    (message: MessageView) => {
+      const root = message.thread_root_id || message.id;
+      if (
+        channel &&
+        channel.can_write !== false &&
+        !message.thread_reply_count &&
+        !message.thread_root_id
+      )
+        session.composeFor = draftKey(conversation.id, root);
+      setThread(root, { panel: "thread", search: "" });
+    },
+    [setThread, session, conversation.id, channel],
+  );
+  const openOriginal = useCallback(
+    (id: string) => setThread("", { message: id, panel: "closed", search: "" }),
+    [setThread],
+  );
+  const contextPanel = useRef<HTMLDivElement>(null);
+  const contextTrigger = useRef<HTMLElement | null>(null);
+  const previousMode = useRef(mode);
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (mode && mode !== previousMode.current) {
+      if (
+        focused instanceof HTMLElement &&
+        layout.current?.contains(focused) &&
+        !contextPanel.current?.contains(focused)
+      ) {
+        contextTrigger.current = focused;
+      }
+    } else if (!mode && previousMode.current) {
+      const needsFocus = focused === document.body || contextPanel.current?.contains(focused);
+      if (needsFocus) {
+        const target = contextTrigger.current?.isConnected
+          ? contextTrigger.current
+          : layout.current?.querySelector<HTMLElement>(
+              ".communication-thread button[aria-pressed]",
+            );
+        target?.focus({ preventScroll: true });
+      }
+    }
+    previousMode.current = mode;
+  }, [mode]);
+  const closePanel = useCallback(() => {
+    if (split) session.panelClosed = true;
+    setPanel("closed", { thread: "", search: "" });
+  }, [session, split, setPanel]);
+  const changePanel = (value: string) => {
+    if (split) session.panelClosed = false;
+    setPanel(value, { search: "", thread: "" });
+  };
+  const sections = [
+    { id: "members", label: t("members"), icon: Users },
+    { id: "pins", label: t("pinnedMessages"), icon: Pin },
+    { id: "files", label: t("chat.sharedFiles"), icon: Paperclip },
+    ...(channel ? [{ id: "work", label: t("shared.work"), icon: ListTodo }] : []),
+    { id: "settings", label: t("chat.settings"), icon: Settings2 },
+  ];
+  useLayoutEffect(() => {
+    if (!mode || split || mode === "search") return;
+    contextPanel.current
+      ?.querySelector<HTMLButtonElement>("button")
+      ?.focus({ preventScroll: true });
+  }, [mode, split]);
+  return (
+    <div
+      ref={layout}
+      className="communication-thread-layout"
+      data-thread={!!mode || undefined}
+      data-split={split}
+    >
+      <ConversationPane
+        conversation={conversation}
+        onClose={onClose}
+        channel={channel}
+        active={!mode || split}
+        onFiles={() => changePanel("files")}
+        onSearch={mode === "search" ? closePanel : onSearch}
+        onMembers={() =>
+          mode && mode !== "search" && mode !== "thread" ? closePanel() : changePanel("members")
+        }
+        contextView={mode}
+        onThread={openThread}
+        onOpenOriginal={openOriginal}
+        focusMessageId={focusMessageId}
+        onClearFocus={onClearFocus}
+      />
+      {present && context.mode && (
+        <aside
+          ref={aside}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Escape" &&
+              !event.defaultPrevented &&
+              !(event.target as HTMLElement).closest(".ui-popover,dialog")
+            ) {
+              event.stopPropagation();
+              closePanel();
+            }
+          }}
+          aria-label={
+            context.mode !== "thread"
+              ? t("workspace.conversationContext")
+              : channel
+                ? t("channelThread", { name: channel.name })
+                : t("relatedReplies")
+          }
+          className="communication-context-panel"
+          aria-hidden={!mode || undefined}
+          inert={!mode || undefined}
+        >
+          <div ref={contextPanel} className="communication-context-content">
+            <WorkspaceHeader
+              title={
+                sections.find((section) => section.id === context.mode)?.label ??
+                (context.mode === "search" ? (
+                  t(
+                    context.searchScope.startsWith("author:")
+                      ? "people.authorMessages"
+                      : "searchMessages",
+                  )
+                ) : !channel ? (
+                  t("relatedReplies")
+                ) : split ? (
+                  t("thread")
+                ) : (
+                  <span className="communication-discussion-title">
+                    {t("thread")}
+                    <small>#{channel.name}</small>
+                  </span>
+                ))
+              }
+              actions={
+                <NavigationButton
+                  aria-label={t(split ? "workspace.closeContext" : "workspace.backToConversation")}
+                  onClick={closePanel}
+                >
+                  {split ? <X size={18} /> : <ArrowLeft size={18} />}
+                </NavigationButton>
+              }
+            />
+            {context.mode !== "thread" && context.mode !== "search" && (
+              <div className="communication-context-tabs">
+                {sections.map(({ id, label, icon: Icon }) => (
+                  <NavigationButton
+                    key={id}
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={mode === id}
+                    onClick={() => changePanel(id)}
+                  >
+                    <Icon size={18} />
+                  </NavigationButton>
+                ))}
+              </div>
+            )}
+            {context.mode === "settings" ? (
+              <div className="communication-directory-body">
+                <SwitchField
+                  id="chat-pin"
+                  label={t("chat.pinChat")}
+                  checked={preferences.pinned}
+                  onChange={() => session.toggle(conversation.id, "pinned")}
+                />
+                <SwitchField
+                  id="chat-mute"
+                  label={t("chat.quietChat")}
+                  checked={preferences.muted}
+                  onChange={() => session.toggle(conversation.id, "muted")}
+                />
+                <p className="communication-note">{t("chat.localSettings")}</p>
+              </div>
+            ) : context.mode === "files" ? (
+              <SharedItems
+                id={conversation.id}
+                selected={focusMessageId}
+                open={(id) =>
+                  setPanel(split ? "files" : "closed", { message: id, thread: "", search: "" })
+                }
+              />
+            ) : context.mode === "work" && channel ? (
+              <ChannelTasks id={channel.id} />
+            ) : context.mode === "search" ? (
+              <MessageFinder
+                key={`${context.searchScope}:${initialQuery}`}
+                initialQuery={initialQuery}
+                selectedId={focusMessageId}
+                scope={context.searchScope}
+                showHeader={false}
+                onOpen={(id, message) => {
+                  if (split && id === conversation.id) setThread("", { message });
+                  else onOpenMessage(id, message);
+                }}
+              />
+            ) : context.mode === "members" ? (
+              <ConversationMembers
+                conversation={conversation}
+                readOnly={!!channel}
+                onLeave={onClose}
+              />
+            ) : context.mode === "pins" ? (
+              <ConversationPins
+                conversation={conversation}
+                selectedId={focusMessageId}
+                onOpen={(id) =>
+                  setPanel(split ? "pins" : "closed", { message: id, thread: "", search: "" })
+                }
+              />
+            ) : (
+              !!context.rootId && (
+                <ConversationPane
+                  key={context.rootId}
+                  conversation={conversation}
+                  onClose={closePanel}
+                  onOpenOriginal={openOriginal}
+                  channel={channel}
+                  threadId={context.rootId}
+                  active={!!mode}
+                  showReadOnly={!split}
+                  onSearch={onSearch}
+                  showHeader={false}
+                />
+              )
+            )}
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}

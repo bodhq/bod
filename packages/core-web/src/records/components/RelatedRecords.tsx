@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
 import type { Row } from "../types";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { List } from "lucide-react";
 import { useState } from "react";
 
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
+import { ErrorState } from "../../ui/feedback/ErrorState";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { patchRow } from "../api";
 import { useRecordCatalog } from "../catalog";
 import { rowLabel } from "../format";
-import { usePermissions, useWorkspaceRefresh } from "../hooks";
+import { useWorkspaceRefresh } from "../hooks/useWorkspaceRefresh";
+import { recordQueries } from "../queries";
 import { RecordDialog } from "./RecordDialog";
 import { ResourceManager } from "./ResourceManager";
 
@@ -45,16 +50,21 @@ export function RelatedRecords({
   const resource = getResource(resourceId);
   const can = usePermissions();
   const refresh = useWorkspaceRefresh();
-  const [selected, setSelected] = useState<Row | null>(null);
+  const [selection, setSelected] = useState<Row | null>(null);
   const [tab, setTab] = useState("");
   const [editing, setEditing] = useState(false);
   const available = sections.filter((section) => can(getResource(section.id).permission));
   const section = available.find((item) => item.id === tab) ?? available[0];
+  const client = useQueryClient();
+  const accessible = section && can(resource.permission);
+  const item = recordQueries.item(resource, accessible ? selection : null, editing);
+  const current = useQuery(item);
+  const selected = resource.detailFromList ? selection : current.data;
   const locked =
     readOnly ||
     !!selected?.frozen_at ||
     (selected ? (resource.isLocked?.(selected) ?? false) : false);
-  if (!selected || !section)
+  if (!selection || !accessible)
     return (
       <ResourceManager
         resource={resource}
@@ -70,6 +80,23 @@ export function RelatedRecords({
         }
         createLabel={createLabel}
       />
+    );
+  const back = (
+    <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>
+      {moduleI18n.t("core:copy.backTo")}
+      {resource.title.toLocaleLowerCase(moduleI18n.language)}
+    </Button>
+  );
+  if (!selected || current.isError)
+    return (
+      <Panel className="ui-stack">
+        <PanelHeader title={resource.title} actions={back} />
+        {current.isError ? (
+          <ErrorState error={current.error} onRetry={() => current.refetch()} />
+        ) : (
+          <LoadingState layout="detail" />
+        )}
+      </Panel>
     );
   const childBound = {
     [section.parentField]: selected.id ?? selected.code,
@@ -89,10 +116,7 @@ export function RelatedRecords({
           eyebrow={resource.title}
           actions={
             <>
-              <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>
-                {moduleI18n.t("core:copy.backTo")}
-                {resource.title.toLocaleLowerCase("cs")}
-              </Button>
+              {back}
               {!locked && resource.parsePatch && (
                 <Button variant="secondary" onClick={() => setEditing(true)}>
                   {moduleI18n.t("core:copy.editDetails")}
@@ -106,19 +130,19 @@ export function RelatedRecords({
             {moduleI18n.t("core:copy.thisVersionIsLockedItsDataIs")}
           </p>
         )}
+        {available.length > 1 && (
+          <ViewSwitcher
+            label={moduleI18n.t("core:copy.contentsOf", { title: resource.title })}
+            value={section.id}
+            onChange={setTab}
+            items={available.map((item) => ({
+              id: item.id,
+              title: item.title ?? getResource(item.id).title,
+              icon: getResource(item.id).icon ?? List,
+            }))}
+          />
+        )}
       </Panel>
-      {available.length > 1 && (
-        <ViewSwitcher
-          label={moduleI18n.t("core:copy.contentsOf", { title: resource.title })}
-          value={section.id}
-          onChange={setTab}
-          items={available.map((item) => ({
-            id: item.id,
-            title: item.title ?? getResource(item.id).title,
-            icon: getResource(item.id).icon ?? List,
-          }))}
-        />
-      )}
       {renderSection ? (
         renderSection(section, selected, locked)
       ) : section.children ? (
@@ -139,7 +163,7 @@ export function RelatedRecords({
           createLabel={section.createLabel}
         />
       )}
-      {editing && (
+      {editing && !locked && (
         <RecordDialog
           title={moduleI18n.t("core:copy.editResource", { title: resource.title })}
           editing
@@ -154,6 +178,7 @@ export function RelatedRecords({
           onSave={async (body) => {
             if (!resource.parsePatch) return;
             const saved = await patchRow(resource, selected, body);
+            if (!resource.detailFromList) client.setQueryData(item.queryKey, saved);
             setSelected(saved);
             await refresh();
             setEditing(false);

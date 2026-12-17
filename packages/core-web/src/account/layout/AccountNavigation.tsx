@@ -1,4 +1,4 @@
-import { LockKeyhole, Palette, ShieldUser, UserRound } from "lucide-react";
+import { LockKeyhole, Palette, Settings2, ShieldUser, UserRound } from "lucide-react";
 
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
@@ -20,6 +20,11 @@ export function useAccountNavigation() {
     ? accountItems.filter((item) => item.href.endsWith("/security"))
     : [
         ...accountItems,
+        ...(user?.permissions?.some((permission) =>
+          ["school.manage", "roles.manage", "audit.read"].includes(permission),
+        )
+          ? [{ title: t("system.title"), href: "/app/settings/system", icon: Settings2 }]
+          : []),
         ...(canManageAccess
           ? [{ title: t("nav.access"), href: "/app/settings/access", icon: ShieldUser }]
           : []),

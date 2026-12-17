@@ -25,6 +25,15 @@ export function apiVoid(result: ApiResult<unknown>): void {
   if (!result.response.ok) throw parseApiError(undefined, result.response.status);
 }
 
+// null je platna odpoved jen u cest, kde ji pripousti kontrakt
+export function apiNullableData<T>(result: ApiResult<T | null>): NonNullable<T> | null {
+  if (result.data === null) {
+    apiVoid(result);
+    return null;
+  }
+  return apiData(result);
+}
+
 export function apiData<T>(result: ApiResult<T>): NonNullable<T> {
   apiVoid(result);
   if (

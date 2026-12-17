@@ -62,7 +62,7 @@
   inset-block: 0;
   inset-inline-start: var(--rule-start);
   inline-size: var(--rule-span);
-  background: var(--color-primary);
+  background: var(--color-primary-accessible);
 }
 .planner-rule-time-labels,
 .planner-rule-footer {

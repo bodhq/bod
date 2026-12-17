@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from bod_core.access.repository import AccessRepository
-from bod_core.access.services import AccessService
+from bod_core.access.service import AccessService
 from sqlalchemy import Connection, inspect, text
 from sqlmodel import Session, SQLModel
 

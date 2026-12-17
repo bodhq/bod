@@ -1,9 +1,12 @@
 @layer components {
+  .transfer-studio {
+    scroll-margin-block-start: calc(var(--module-topbar-height, 4rem) + var(--bod-space-3));
+  }
   .transfer-model-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 16px;
+    gap: var(--bod-space-4);
   }
   .transfer-model-bar > .ui-field {
     max-width: 360px;
@@ -21,9 +24,6 @@
     line-height: 1.35;
     letter-spacing: var(--bod-tracking-heading);
     outline: none;
-  }
-  .transfer-details {
-    margin-top: var(--section-gap);
   }
   .transfer-setup-content {
     min-width: 0;
@@ -50,19 +50,19 @@
     padding: 0;
     min-width: 0;
   }
-  [data-level="easy"] {
-    --transfer-tone: var(--color-brand-accessible);
+  :is(.transfer-key, .transfer-coverage) [data-level="easy"] {
+    --transfer-tone: var(--status-success);
   }
-  [data-level="medium"] {
+  :is(.transfer-key, .transfer-coverage) [data-level="medium"] {
     --transfer-tone: var(--status-info);
   }
-  [data-level="hard"] {
+  :is(.transfer-key, .transfer-coverage) [data-level="hard"] {
     --transfer-tone: var(--status-warning);
   }
-  [data-level="custom"] {
+  :is(.transfer-key, .transfer-coverage) [data-level="custom"] {
     --transfer-tone: var(--color-text-secondary);
   }
-  [data-level="missing"] {
+  :is(.transfer-key, .transfer-coverage) [data-level="missing"] {
     --transfer-tone: var(--theme-border-strong);
   }
   .transfer-key {
@@ -88,37 +88,52 @@
   }
   .transfer-key [data-level="missing"] i {
     border: 1px solid var(--color-border);
-    background: repeating-linear-gradient(
-      135deg,
-      var(--color-surface-300) 0 3px,
-      var(--color-surface-100) 3px 6px
-    );
+    background: var(--color-surface-300);
   }
   .transfer-coverage {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-    gap: 10px;
+    gap: var(--bod-space-2);
   }
-  .transfer-coverage-room,
-  .ui-button.transfer-coverage-room {
-    display: block;
-    padding: 12px;
-    border-radius: var(--radius-panel);
-    background: var(--color-surface-100);
-    color: var(--color-text-primary);
-    text-align: left;
+  div.transfer-coverage-room {
+    padding: var(--bod-space-2);
+  }
+  .route-exceptions {
+    container-type: inline-size;
+  }
+  .route-exception-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-4);
+    align-items: start;
+  }
+  .route-exception-editor {
+    border-block-start: 1px solid var(--color-border);
+    padding-block-start: var(--bod-space-4);
+  }
+  @container (min-width: 52rem) {
+    .route-exception-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(19rem, 32%);
+    }
+    .route-exception-editor {
+      border-block-start: 0;
+      padding-block-start: 0;
+      border-inline-start: 1px solid var(--color-border);
+      padding-inline-start: var(--bod-space-4);
+    }
   }
   .transfer-coverage-content {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     width: 100%;
-    gap: 10px;
+    gap: var(--bod-space-2);
   }
   .transfer-coverage-label {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--bod-space-3);
+    flex-wrap: wrap;
     width: 100%;
     font-size: var(--bod-type-small);
   }
@@ -140,10 +155,6 @@
     background: var(--transfer-tone);
   }
   .transfer-coverage-track > [data-level="missing"] {
-    background: repeating-linear-gradient(
-      135deg,
-      var(--color-surface-300) 0 3px,
-      var(--color-surface-100) 3px 6px
-    );
+    background: var(--color-surface-300);
   }
 }

@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import authorize, instant, require
+from bod_core.domain.service import authorize, instant, require
 from bod_core.users.models import utcnow
 from pydantic import Field
 
@@ -31,7 +31,7 @@ from .planning_schemas import (
 )
 from .repository import PlanningSnapshot, content_hash, resolved_lessons
 from .schemas import TimetableEntriesRead
-from .services import TimetableService
+from .service import TimetableService
 
 
 class ChangePreviewRequest(DomainInput):
@@ -284,3 +284,26 @@ def undo(
         return result
 
     return command(current, actor, payload, "undo", operation_id, action)
+
+
+class OperationRead(DomainRead):
+    id: UUID
+    timetable_version_id: UUID
+    revision: str
+    status: Literal["preview", "applied", "undone"]
+    created_at: datetime
+    expires_at: datetime
+    applied_at: datetime | None
+    undone_by: UUID | None
+    actor_id: UUID
+    actor_name: str
+    summary: "OperationSummary"
+
+
+class OperationSummary(DomainRead):
+    kind: Literal["placements"] = "placements"
+    added_entries: int
+    removed_entries: int
+    changed_entries: int
+    teaching_assignment_ids: list[UUID]
+    cycle_week_ids: list[UUID]

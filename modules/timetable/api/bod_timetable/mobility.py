@@ -5,7 +5,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 
 from .checks import TimetableIssue
 

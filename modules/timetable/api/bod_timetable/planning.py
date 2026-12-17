@@ -1,11 +1,14 @@
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any, NoReturn
 from uuid import UUID, uuid5
 
 from bod_core.access.repository import AccessError
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import require
+from bod_core.domain.service import require
+from pydantic import Field
+from sqlmodel import Session
 
 from .checks import TimetableIssue, lesson_issues, summarize_issues
 from .diagnostics import version_issues
@@ -19,7 +22,7 @@ from .planning_schemas import (
 from .repository import PlanningSnapshot, content_hash, resolved_lessons
 from .resources import RESOURCES
 from .schemas import TimetableEntriesRead
-from .services import TimetableService
+from .service import TimetableService
 
 
 def fail(reason: str, message: str, **context: Any) -> NoReturn:
@@ -446,3 +449,13 @@ def apply_placements(
             current, fresh, snapshot, version_id, payload
         ),
     )
+
+
+def service(session: Session, *, readonly: bool = False) -> TimetableService:
+    resource = next(r for r in RESOURCES if r.name == "timetable_versions")
+    return TimetableService(session, replace(resource, shared_lock=readonly))
+
+
+class CloneCommand(PlanningCommand):
+    name: str = Field(min_length=1, max_length=150)
+    plan_name: str = Field(min_length=1, max_length=150)

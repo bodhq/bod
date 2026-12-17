@@ -1,0 +1,12 @@
+---
+import SocialIcons from "@astrojs/starlight/components/SocialIcons.astro";
+
+import { community, isTechnical } from "../navigation";
+---
+
+{isTechnical(Astro.locals.starlightRoute.id)
+  ? <SocialIcons />
+  : <>
+      <a class="product-link" href="https://www.bodhq.cz/">bodhq.cz</a>
+      <a class="product-link" href={community}>Discord</a>
+    </>}

@@ -125,7 +125,7 @@ describe("school API integration", () => {
         end_time: "08:45",
       }),
     ).not.toThrow();
-    expect(resources).toHaveLength(42);
+    expect(new Set(resources.map((resource) => resource.id)).size).toBe(resources.length);
     expect(workflows.map((workflow) => workflow.id)).toEqual(
       expect.arrayContaining([
         "divide",

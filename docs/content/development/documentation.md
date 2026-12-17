@@ -39,11 +39,32 @@ description: Komu článek pomůže a s čím.
 
 Hlavní nadpis na webu vytvoří šablona. Existující články mohou ponechat H1
 pro čtení na GitHubu; web ho při sestavení odstraní. Relativní odkazy mezi
-články se převedou na stránky a odkazy do kódu na konkrétní vydání na GitHubu.
+články se převedou na stránky. Odkazy do kódu vedou na větev `main`
+na GitHubu. Používejte relativní cesty, aby fungovaly i při čtení v repozitáři.
+
+Návody pro běžnou práci patří do `guides`, správa instalace do `operations`
+a technické popisy do `development`. Postupy dostupné pouze ve vývojovém
+sestavení patří do `preview`. Při vydání je přesuňte k příslušné agendě,
+ověřte tabulku dostupnosti a aktualizujte navigaci v `apps/docs/src/navigation.ts`.
 
 Pište podle potřeby čtenáře: průvodce prvním postupem, návod ke konkrétnímu
 úkolu, přesná reference nebo vysvětlení principů. Nevydávejte plánovanou funkci
 za dokončené chování.
+
+## Jak napsat návod pro školu
+
+1. Název i mezititulky formulujte jako otázky člověka, který chce něco zařídit.
+   V nabídce použijte krátké sloveso, například **Omluvit absenci**.
+2. Na začátku uveďte, kam má čtenář v aplikaci přejít. Pokud záleží
+   na oprávnění nebo výběru dítěte, upozorněte na to před prvním krokem.
+3. Používejte vykání a krátké číslované kroky. Názvy ovládacích prvků
+   ověřte ve vydané české verzi a zvýrazněte je tučně.
+4. Vysvětlete, kde je vidět výsledek a co případně ještě musí udělat
+   někdo jiný. Na závěr pomozte s nejčastějším problémem.
+
+Jeden návod řeší jednu úlohu. Například podání omluvenky a rozhodnutí
+učitele patří na samostatné stránky. Názvy oprávnění v kódu, příkazy
+serveru a rozhraní API patří do technické dokumentace.
 
 ## Popis souboru a rozhraní
 

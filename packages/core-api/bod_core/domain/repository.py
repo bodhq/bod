@@ -1,11 +1,12 @@
 """Shared persistence primitives; all domain SQL stays in repositories."""
 
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
+
+from sqlalchemy import Table, delete, select, text
+from sqlmodel import Session, SQLModel
 
 from bod_core.access.repository import AccessError
 from bod_core.modules import table_available
-from sqlalchemy import Table, delete, select, text
-from sqlmodel import Session, SQLModel
 
 M = TypeVar("M", bound=SQLModel)
 
@@ -16,7 +17,28 @@ class DomainRepository:
         self.lock_namespace = lock_namespace
 
     def table(self, name: str) -> Table:
+        if name == "people":
+            # tato projekce je pouze pro cteni, zapis patri modelu Person
+            return cast(Table, self.people())
         return SQLModel.metadata.tables[name]
+
+    def people(self) -> Any:
+        from bod_core.people.repository import people_table
+
+        return people_table()
+
+    def person_rows(self, **filters: Any) -> list[dict[str, Any]]:
+        table = self.people()
+        statement = select(table)
+        for field, value in filters.items():
+            statement = statement.where(table.c[field] == value)
+        return [dict(row) for row in self.db.execute(statement).mappings()]
+
+    def person(self, identity: Any) -> dict[str, Any]:
+        rows = self.person_rows(id=identity)
+        if not rows:
+            raise AccessError("not_found", "Evidenční osoba nebyla nalezena.")
+        return rows[0]
 
     def lock_school(self, *, shared: bool) -> None:
         if self.db.get_bind().dialect.name == "postgresql":
@@ -34,7 +56,7 @@ class DomainRepository:
                 )
 
     def rows(self, table_name: str, **filters: Any) -> list[dict[str, Any]]:
-        if not table_available(table_name):
+        if table_name != "people" and not table_available(table_name):
             return []
         table = self.table(table_name)
         query = select(table)

@@ -75,7 +75,7 @@ class TeachingAssignments(SQLModel, table=True):
         ForeignKeyConstraint(["teaching_plan_id"], ["teaching_plans.id"]),
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
-        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["teacher_id"], ["persons.id"]),
         ForeignKeyConstraint(["required_room_type_code"], ["room_types.code"]),
         UniqueConstraint("teaching_plan_id", "group_id", "subject_id", "teacher_id"),
         Index("ix_teaching_assignments_group_id", "group_id"),
@@ -104,6 +104,10 @@ class TeachingAssignments(SQLModel, table=True):
     )
     preferred_start_position: int | None = Field(
         default=None, sa_column=Column(Integer)
+    )
+    required_fixed_equipment: dict[str, int] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     )
     required_room_type_code: str | None = Field(
         default=None, sa_column=Column(String(50), nullable=True)
@@ -263,7 +267,7 @@ class TeachingBlockMembers(SQLModel, table=True):
 class TeacherUnavailability(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "teacher_unavailability"
     __table_args__ = (
-        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["teacher_id"], ["persons.id"]),
         Index(
             "ix_teacher_unavailability_teacher_id_starts_at", "teacher_id", "starts_at"
         ),
@@ -528,7 +532,7 @@ class LessonChanges(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "lesson_changes"
     __table_args__ = (
         ForeignKeyConstraint(["lesson_occurrence_id"], ["lesson_occurrences.id"]),
-        ForeignKeyConstraint(["replacement_teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["replacement_teacher_id"], ["persons.id"]),
         ForeignKeyConstraint(["replacement_room_id"], ["rooms.id"]),
         ForeignKeyConstraint(["replacement_time_slot_id"], ["time_slots.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -744,7 +748,7 @@ class TimetableChangeRequests(SQLModel, table=True):
 class TeachingAssignmentRequests(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "teaching_assignment_requests"
     __table_args__ = (
-        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["teacher_id"], ["persons.id"]),
         ForeignKeyConstraint(["decided_by"], ["users.id"]),
         ForeignKeyConstraint(["source_group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["target_school_year_id"], ["school_years.id"]),
@@ -850,7 +854,7 @@ class ExtraLessonRequests(SQLModel, table=True):
         ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
-        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["teacher_id"], ["persons.id"]),
         ForeignKeyConstraint(["room_id"], ["rooms.id"]),
         ForeignKeyConstraint(["required_room_type_code"], ["room_types.code"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -920,12 +924,22 @@ class CalendarTeachingImpact(SQLModel, table=True):
         Index(
             "uq_calendar_teaching_impact_active",
             "event_id",
+            "occurrence_id",
             unique=True,
-            postgresql_where=text("status = 'applied'"),
+            postgresql_where=text("status = 'applied' AND occurrence_id IS NOT NULL"),
+            sqlite_where=text("status = 'applied' AND occurrence_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_calendar_teaching_impact_base_active",
+            "event_id",
+            unique=True,
+            postgresql_where=text("status = 'applied' AND occurrence_id IS NULL"),
+            sqlite_where=text("status = 'applied' AND occurrence_id IS NULL"),
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     event_id: UUID
+    occurrence_id: UUID | None = None
     impact_revision: str = Field(max_length=64)
     reason: str = Field(max_length=1000)
     status: str = "applied"

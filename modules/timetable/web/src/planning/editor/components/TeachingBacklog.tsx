@@ -1,15 +1,11 @@
-import type { ReactNode } from "react";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
-  Badge,
-  BadgeGroup,
   Checkbox,
   ChoiceGroup,
   Input,
   NavigationButton,
   Pagination,
-  Panel,
   PanelHeader,
   useTranslation,
   ValueText,
@@ -18,11 +14,12 @@ import { useState } from "react";
 
 import { teacherSurname } from "../../../grid/names";
 import { assignmentProgress } from "../model";
+import { PlacementTools } from "./PlacementInspector";
 import { PlacementTerms } from "./PlacementTerms";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 
-function AssignmentChoices({ model }: { model: Model }) {
+function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => void }) {
   const { t } = useTranslation("timetable");
   const { week, selected, data, subject, group, name } = model;
   const [offset, setOffset] = useState(0);
@@ -32,10 +29,35 @@ function AssignmentChoices({ model }: { model: Model }) {
     Math.max(0, Math.ceil(model.backlog.length / pageSize) - 1) * pageSize,
   );
   if (!week) return null;
+  const remainingFilter = (
+    <Checkbox
+      label={t("studio.remainingOnly")}
+      checked={model.remainingOnly}
+      onChange={(event) => {
+        model.setRemainingOnly(event.target.checked);
+        setOffset(0);
+      }}
+    />
+  );
+  if (model.backlogComplete) {
+    return (
+      <div className="ui-stack gap-2">
+        <p className="text-sm text-(--color-muted-foreground)">{t("studio.completeBacklog")}</p>
+        <NavigationButton
+          size="default"
+          aria-label={t("studio.showAllAssignments")}
+          onClick={() => model.setRemainingOnly(false)}
+        >
+          {t("studio.showAllAssignments")}
+        </NavigationButton>
+      </div>
+    );
+  }
   return (
     <div className="ui-stack gap-3">
       <Input
         label={t("studio.search")}
+        type="search"
         placeholder={t("studio.searchHint")}
         value={model.search}
         onChange={(event) => {
@@ -43,14 +65,7 @@ function AssignmentChoices({ model }: { model: Model }) {
           setOffset(0);
         }}
       />
-      <Checkbox
-        label={t("studio.remainingOnly")}
-        checked={model.remainingOnly}
-        onChange={(event) => {
-          model.setRemainingOnly(event.target.checked);
-          setOffset(0);
-        }}
-      />
+      {remainingFilter}
       <ChoiceGroup
         label={t("studio.backlogTitle")}
         layout="list"
@@ -61,6 +76,7 @@ function AssignmentChoices({ model }: { model: Model }) {
           model.setInspectedId("");
           model.setRoomId("");
           model.setPreferredTime("");
+          onChoose();
         }}
         options={model.backlog.slice(pageOffset, pageOffset + pageSize).map((assignment) => {
           const progress = assignmentProgress(assignment.id, week.id, data.workloads);
@@ -73,35 +89,36 @@ function AssignmentChoices({ model }: { model: Model }) {
               teacher,
             }),
             content: (
-              <span className="ui-stack gap-1">
-                <span className="text-sm font-semibold">{subject(assignment)}</span>
-                <BadgeGroup>
-                  <Badge kind="group">{group(assignment)}</Badge>
-                  <Badge kind="person" title={teacher}>
-                    {teacherSurname(teacher)}
-                  </Badge>
-                </BadgeGroup>
-                <BadgeGroup>
-                  <ValueText
-                    tone={
-                      progress.required === null
-                        ? "warning"
-                        : (progress.remaining ?? 0) < 0
-                          ? "danger"
-                          : progress.remaining === 0
-                            ? "success"
-                            : "neutral"
-                    }
-                  >
-                    {progress.required === null
-                      ? t("studio.unknownHours")
-                      : progress.remaining === 0
-                        ? t("studio.allPlaced")
-                        : t((progress.remaining ?? 0) < 0 ? "studio.excess" : "studio.remaining", {
-                            count: Math.abs(progress.remaining ?? 0),
-                          })}
-                  </ValueText>
-                </BadgeGroup>
+              <span className="planner-workload">
+                <strong>{subject(assignment)}</strong>
+                <span title={teacher}>
+                  {group(assignment)}, {teacherSurname(teacher)}
+                </span>
+                <ValueText
+                  title={
+                    progress.remaining !== null && progress.remaining > 0
+                      ? t("studio.remaining", { count: progress.remaining })
+                      : undefined
+                  }
+                  tone={
+                    progress.required === null
+                      ? "warning"
+                      : (progress.remaining ?? 0) < 0
+                        ? "danger"
+                        : progress.remaining === 0
+                          ? "success"
+                          : "neutral"
+                  }
+                >
+                  {progress.required === null
+                    ? t("studio.unknownHours")
+                    : (progress.remaining ?? 0) < 0
+                      ? t("studio.excess", { count: Math.abs(progress.remaining ?? 0) })
+                      : t("studio.placedCount", {
+                          placed: progress.placed,
+                          required: progress.required,
+                        })}
+                </ValueText>
               </span>
             ),
           };
@@ -118,9 +135,7 @@ function AssignmentChoices({ model }: { model: Model }) {
       )}
       {!model.backlog.length && (
         <div className="ui-stack gap-3" role="status">
-          <p className="text-sm text-(--color-muted-foreground)">
-            {t(model.backlogComplete ? "studio.completeBacklog" : "studio.emptyBacklog")}
-          </p>
+          <p className="text-sm text-(--color-muted-foreground)">{t("studio.emptyBacklog")}</p>
           {(model.search || model.remainingOnly) && (
             <NavigationButton
               size="default"
@@ -139,26 +154,15 @@ function AssignmentChoices({ model }: { model: Model }) {
   );
 }
 
-export function TeachingBacklog({
-  model,
-  toolbar,
-  footer,
-}: {
-  model: Model;
-  toolbar?: ReactNode;
-  footer?: ReactNode;
-}) {
+export function TeachingBacklog({ model, onChoose }: { model: Model; onChoose: () => void }) {
   const { t } = useTranslation("timetable");
   if (!model.week) return null;
   return (
-    <Panel className="ui-stack gap-3 planner-backlog">
+    <div className="ui-stack gap-3 planner-backlog">
       <PanelHeader
         title={t(model.moving ? "studio.movingTitle" : "studio.backlogTitle")}
-        description={
-          model.moving && model.selected ? model.label(model.selected) : t("assembly.manualHint")
-        }
+        description={model.selected ? model.label(model.selected) : undefined}
       />
-      {toolbar}
       {model.moving ? (
         <div className="ui-stack">
           <PlacementTerms model={model} rows={[model.moving]} />
@@ -171,13 +175,15 @@ export function TeachingBacklog({
             {t("studio.cancelMove")}
           </NavigationButton>
         </div>
+      ) : model.selected ? (
+        <PlacementTools model={model} />
       ) : (
         <AssignmentChoices
+          onChoose={onChoose}
           key={`${model.groupId}:${model.teacherId}:${model.week.id}`}
           model={model}
         />
       )}
-      {footer}
-    </Panel>
+    </div>
   );
 }

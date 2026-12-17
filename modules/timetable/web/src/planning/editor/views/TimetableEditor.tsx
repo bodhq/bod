@@ -1,6 +1,8 @@
 import type { Row, RowAction } from "@bod/core";
+import type { ReactNode } from "react";
 
 import {
+  ActionDropdown,
   Badge,
   BadgeGroup,
   Button,
@@ -9,10 +11,10 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MenuAction,
   i18n as moduleI18n,
   NavigationButton,
   Panel,
-  RowActions,
   request,
   resourcePath,
   Select,
@@ -21,10 +23,12 @@ import {
   ValueText,
   WorkflowDialog,
 } from "@bod/core";
-import { Maximize2, Minimize2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeftRight, ClipboardCheck, Ellipsis, Maximize2, Minimize2, X } from "lucide-react";
+import { useRef, useState } from "react";
 
-import { TimetableGuide } from "../../../workspace/TimetableGuide";
+import { useTimetableLayout } from "../../../grid/hooks/useTimetableLayout";
+import { weekdays } from "../../../grid/names";
+import { TimetableGuide } from "../../../workspace/components/TimetableGuide";
 import { TimetableAnalysis } from "../../analysis/views/TimetableAnalysis";
 import { TimetableGeneration } from "../../generation/views/TimetableGeneration";
 import { CloneVersionDialog } from "../../versions/components/CloneVersionDialog";
@@ -34,14 +38,33 @@ import { PublishDialog } from "../../versions/components/PublishDialog";
 import { TimetableVersionDialog } from "../../versions/components/TimetableVersionDialog";
 import { VersionComparison } from "../../versions/components/VersionComparison";
 import { PlacementDialog } from "../components/PlacementDialog";
-import { PlacementInspector, PlacementTools } from "../components/PlacementInspector";
+import { PlacementInspector } from "../components/PlacementInspector";
 import { PlacementRecommendations } from "../components/PlacementRecommendations";
-import { type PlacementDraft, PlacementReview } from "../components/PlacementReview";
-import { PlacementSwap } from "../components/PlacementSwap";
+import { PlacementReview } from "../components/PlacementReview";
 import { PlanningLunch } from "../components/PlanningLunch";
 import { TeachingBacklog } from "../components/TeachingBacklog";
 import { TimetableCanvas } from "../components/TimetableCanvas";
+import { useLessonSwap } from "../hooks/useLessonSwap";
 import { useTimetableStudio } from "../hooks/useTimetableStudio";
+
+function EditorWorkbench({
+  periodCount,
+  pane,
+  children,
+}: {
+  periodCount: number;
+  pane: "calendar" | "work";
+  children: ReactNode;
+}) {
+  const { containerRef, fitsWeek } = useTimetableLayout(periodCount, "workbench");
+  return (
+    <div ref={containerRef} className="planner-assembly">
+      <div className="planner-workbench" data-pane={fitsWeek ? undefined : pane}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function TimetableEditor({
   planId,
@@ -51,10 +74,8 @@ export function TimetableEditor({
   onReview,
   onEdit,
   onPrepare,
-  versionControls,
   onCreateVersion,
 }: {
-  versionControls?: import("react").ReactNode;
   onCreateVersion?: () => void;
   planId: string;
   version: Row;
@@ -66,7 +87,23 @@ export function TimetableEditor({
 }) {
   const { t } = useTranslation("timetable");
   const [requestedWorkspace, setWorkspace] = useQueryValue("workspace", "manual");
+  const [pane, setPane] = useState<"calendar" | "work">("calendar");
+  const calendar = useRef<HTMLDivElement>(null);
+  const showCalendar = () => {
+    const mobile = !calendar.current?.offsetWidth;
+    setPane("calendar");
+    if (mobile)
+      requestAnimationFrame(() =>
+        calendar.current
+          ?.querySelector<HTMLElement>(
+            ".timetable-day-picker input:checked, .planner-place, .timetable-lesson-content",
+          )
+          ?.focus(),
+      );
+  };
   const [canvasFocus, setCanvasFocus] = useQueryValue("canvasFocus");
+  const focused = canvasFocus === "true";
+  const focusLabel = t(focused ? "studio.restoreWorkspace" : "studio.expandWorkspace");
   const workspace = ["manual", "generate", "history", "compare", "analysis"].includes(
     requestedWorkspace,
   )
@@ -76,17 +113,12 @@ export function TimetableEditor({
   const generating = mode === "edit" && workspace === "generate";
   const history = mode === "edit" && workspace === "history";
   const comparing = mode === "edit" && workspace === "compare";
-  const [swapping, setSwapping] = useState(false);
-  const [placementOrigin, setPlacementOrigin] = useState<{
-    draft: PlacementDraft;
-    initial: Row;
-    existing?: Row;
-  } | null>(null);
   const studio = useTimetableStudio({
     planId,
     version: initialVersion,
     diagnosticsEnabled: mode === "review",
   });
+  const swap = useLessonSwap(studio, mode === "edit" && workspace === "manual");
   const {
     data,
     version,
@@ -126,7 +158,6 @@ export function TimetableEditor({
     remaining,
     excess,
     unset,
-    publish,
   } = studio;
   if (data.loading) return <LoadingState layout="canvas">{t("studio.loading")}</LoadingState>;
   if (data.error) return <ErrorState error={data.error} onRetry={data.retry} />;
@@ -135,10 +166,7 @@ export function TimetableEditor({
   const canClone = !!cloneAction && can(cloneAction.permission);
   const versionActions: RowAction[] = [
     ...(writable
-      ? [
-          { label: t("commands.swap"), onClick: () => setSwapping(true) },
-          { label: t("studio.versionSettings"), onClick: () => setEditingVersion(true) },
-        ]
+      ? [{ label: t("studio.versionSettings"), onClick: () => setEditingVersion(true) }]
       : []),
     ...(onCreateVersion ? [{ label: t("planner.newDraft"), onClick: onCreateVersion }] : []),
     ...["clone", ...(version.status === "published" ? ["close"] : [])].flatMap((id) => {
@@ -154,9 +182,37 @@ export function TimetableEditor({
         : [];
     }),
   ];
+  const swapAssignment =
+    swap.source && assignments.find((row) => row.id === swap.source?.teaching_assignment_id);
+  const swapWeek = weeks.find((row) => row.id === swap.source?.cycle_week_id);
+  const swapLabel =
+    swap.source && swapAssignment
+      ? [
+          label(swapAssignment),
+          weeks.length > 1 ? swapWeek?.code : undefined,
+          t("studio.lessonTime", {
+            day: weekdays()[Number(swap.source.day_of_week) - 1] ?? "",
+            position: slots.find((row) => row.id === swap.source?.time_slot_id)?.position ?? "",
+          }),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "";
+  const locatePlacement = (id: string, week: string) => {
+    const entry = studio.entries.find((row) => row.id === id);
+    const assignment = assignments.find((row) => row.id === entry?.teaching_assignment_id);
+    studio.clearSelection();
+    studio.setShowChecks(false);
+    setWorkspace("manual", {
+      group: String(assignment?.group_id ?? "all"),
+      teacher: "",
+      cycleWeek: String(entry?.cycle_week_id ?? week),
+      placement: id,
+    });
+    onEdit?.();
+  };
   const selectionFilters = (
     <div className="ui-stack gap-3">
-      {versionControls}
       <Select
         searchable
         label={t("workspace.scope")}
@@ -181,10 +237,9 @@ export function TimetableEditor({
   );
   const viewFilters = (
     <div className="flex flex-wrap items-end gap-3">
-      {weeks.length === 1 ? (
-        <ValueText>{t("loads.week", { code: String(week?.code ?? "") })}</ValueText>
-      ) : weeks.length <= 3 ? (
+      {weeks.length === 1 ? null : weeks.length <= 3 ? (
         <ChoiceGroup
+          variant="filter"
           label={t("studio.week")}
           value={String(week?.id ?? "")}
           options={weeks.map((row) => ({ value: String(row.id), label: String(row.code) }))}
@@ -242,19 +297,21 @@ export function TimetableEditor({
             onChange={(event) => setWeekend(event.target.checked)}
           />
 
-          <NavigationButton
-            size="default"
-            aria-label={t("studio.resetFilters")}
-            onClick={() => {
-              setGroupId("");
-              setTeacherId("");
-              setWeekend(false);
-              setAssignmentId("");
-              setMoving(null);
-            }}
-          >
-            {t("studio.resetFilters")}
-          </NavigationButton>
+          {(teacherId || groupId || weekend) && (
+            <NavigationButton
+              size="default"
+              aria-label={t("studio.resetFilters")}
+              onClick={() => {
+                setGroupId("");
+                setTeacherId("");
+                setWeekend(false);
+                setAssignmentId("");
+                setMoving(null);
+              }}
+            >
+              {t("studio.resetFilters")}
+            </NavigationButton>
+          )}
         </>
       )}
     </div>
@@ -263,7 +320,9 @@ export function TimetableEditor({
     <BadgeGroup>
       {!writable && <Badge>{t("studio.readOnly")}</Badge>}
       {teacherId && <Badge kind="person">{name(teacherId, "users", t("studio.teacher"))}</Badge>}
-      <ValueText>{t("workspace.scopeHours", { count: remaining })}</ValueText>
+      {(remaining > 0 || (excess > 0 && !unset)) && (
+        <ValueText>{t("studio.remaining", { count: remaining })}</ValueText>
+      )}
       {!!excess && <ValueText tone="warning">{t("studio.excess", { count: excess })}</ValueText>}
       {!!unset && <ValueText tone="warning">{t("studio.unset", { count: unset })}</ValueText>}
       {!!conflicts.length && (
@@ -293,30 +352,10 @@ export function TimetableEditor({
       )}
       {(mode === "review" || showChecks) && (
         <PublicationChecks
-          context={mode === "review" ? versionControls : undefined}
-          actions={
-            mode === "review" ? (
-              <div className="form-actions">
-                {onEdit && (
-                  <Button variant="secondary" onClick={onEdit}>
-                    {t("studio.backToTimetable")}
-                  </Button>
-                )}
-                {writable && can("timetable.publish") && (
-                  <Button
-                    isLoading={studio.diagnostics.isFetching}
-                    disabled={!studio.publicationReady}
-                    onClick={publish}
-                  >
-                    {t("studio.publish")}
-                  </Button>
-                )}
-              </div>
-            ) : undefined
-          }
           onPrepare={onPrepare}
           model={studio}
-          onLocate={onEdit}
+          onEdit={onEdit}
+          onLocate={locatePlacement}
           dismissible={mode !== "review"}
         />
       )}
@@ -332,7 +371,7 @@ export function TimetableEditor({
           {onPrepare && (
             <Button variant="secondary" onClick={() => onPrepare(!week ? "cycle" : "setup")}>
               {moduleI18n.t("timetable:copy.complete")}
-              {!week ? "cyklus" : moduleI18n.t("timetable:copy.bellSchedule")}
+              {!week ? t("studio.week") : t("copy.bellSchedule")}
             </Button>
           )}
         </EmptyState>
@@ -347,80 +386,190 @@ export function TimetableEditor({
           }
         />
       ) : (
-        <div className="planner-assembly">
-          <div className="planner-workbench">
-            {writable ? (
-              <TeachingBacklog
-                model={studio}
-                footer={
-                  <>
-                    {viewFilters}
-                    <TimetableGuide />
-                  </>
-                }
-                toolbar={
-                  <>
-                    {selectionFilters}
-                    {progress}
-                  </>
-                }
-              />
-            ) : (
-              <Panel className="ui-stack">
-                {selectionFilters}
-                {progress}
-                {viewFilters}
-                <TimetableGuide />
-              </Panel>
-            )}
-            <div className="planner-canvas-pane">
-              <TimetableCanvas
-                footer={<PlacementTools model={studio} />}
-                model={studio}
-                actions={
-                  <div className="flex flex-wrap gap-2">
-                    <PlanningLunch
-                      model={studio}
-                      onRules={onPrepare ? () => onPrepare("preferences") : undefined}
-                    />
-                    <NavigationButton
-                      size="default"
-                      aria-label={t(
-                        canvasFocus === "true"
-                          ? "studio.restoreWorkspace"
-                          : "studio.expandWorkspace",
-                      )}
-                      title={t(
-                        canvasFocus === "true"
-                          ? "studio.restoreWorkspace"
-                          : "studio.expandWorkspace",
-                      )}
-                      aria-pressed={canvasFocus === "true"}
-                      onClick={() => setCanvasFocus(canvasFocus === "true" ? "" : "true")}
-                    >
-                      {canvasFocus === "true" ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-                    </NavigationButton>
-                    {!writable && canClone && cloneAction && (
-                      <Button onClick={() => setWorkflowId("clone")}>{cloneAction.title}</Button>
-                    )}
-                    {versionActions[0] && (
-                      <RowActions
-                        label={t("studio.versionActions")}
-                        primary={versionActions[0]}
-                        actions={versionActions.slice(1)}
-                      />
-                    )}
-                    {onReview && (
-                      <Button variant="secondary" onClick={onReview}>
-                        {t("studio.review")}
-                      </Button>
-                    )}
-                  </div>
-                }
+        <EditorWorkbench periodCount={slots.length} pane={pane}>
+          <Panel className="planner-side ui-stack gap-3" padded={false}>
+            {selectionFilters}
+            <div className="planner-pane-switch">
+              <ChoiceGroup
+                variant="filter"
+                label={t("studio.canvas")}
+                value={pane}
+                onChange={setPane}
+                options={[
+                  { value: "calendar", label: t("studio.calendarPane") },
+                  {
+                    value: "work",
+                    label: t(writable ? "studio.assignmentPane" : "studio.viewPane"),
+                  },
+                ]}
               />
             </div>
+            <div className="planner-side-content ui-stack gap-3">
+              {progress}
+              {writable &&
+                (swap.active ? (
+                  <div className="ui-stack gap-2">
+                    <strong>{t("commands.swap")}</strong>
+
+                    <p>{t("commands.swapHint")}</p>
+                    {swap.source && context.membershipAvailable && (groupId || teacherId) && (
+                      <p>{t("swap.warning")}</p>
+                    )}
+                    <NavigationButton
+                      size="default"
+                      aria-label={t("swap.cancel")}
+                      onClick={swap.cancel}
+                    >
+                      {t("swap.cancel")}
+                    </NavigationButton>
+                  </div>
+                ) : (
+                  <TeachingBacklog model={studio} onChoose={showCalendar} />
+                ))}
+              {viewFilters}
+              <TimetableGuide />
+            </div>
+          </Panel>
+          <div className="planner-canvas-pane" ref={calendar}>
+            <TimetableCanvas
+              editing={studio}
+              model={studio}
+              swap={swap}
+              actions={
+                swap.active ? (
+                  <div className="planner-selection" data-swap>
+                    <p role="status">
+                      {swapLabel && (
+                        <strong>
+                          {swapLabel}
+                          <ArrowLeftRight
+                            className="inline mx-2"
+                            size={16}
+                            aria-hidden="true"
+                          />{" "}
+                        </strong>
+                      )}
+                      {swap.error && <ValueText tone="warning">{swap.error} </ValueText>}
+                      {t(swap.source ? "swap.second" : "swap.first")}
+                    </p>
+                    <NavigationButton
+                      title={t("swap.cancel")}
+                      aria-label={t("swap.cancel")}
+                      onClick={swap.cancel}
+                    >
+                      <X size={18} />
+                    </NavigationButton>
+                  </div>
+                ) : (
+                  <>
+                    {studio.selected && writable && (
+                      <div className="planner-selection">
+                        <p role="status">
+                          {t(studio.moving ? "studio.moving" : "studio.placing", {
+                            subject: studio.label(studio.selected),
+                          })}
+                        </p>
+                        <NavigationButton
+                          title={t(studio.moving ? "studio.cancelMove" : "studio.clearSelection")}
+                          aria-label={t(
+                            studio.moving ? "studio.cancelMove" : "studio.clearSelection",
+                          )}
+                          onClick={studio.clearSelection}
+                        >
+                          <X size={18} />
+                        </NavigationButton>
+                      </div>
+                    )}
+                    <div className="planner-edit-actions">
+                      <PlanningLunch
+                        model={studio}
+                        onRules={onPrepare ? () => onPrepare("preferences") : undefined}
+                      />
+                      {writable && (
+                        <NavigationButton
+                          size="default"
+                          aria-label={t("commands.swap")}
+                          title={t("commands.swap")}
+                          onClick={() => {
+                            swap.start(studio.moving ?? undefined);
+                            requestAnimationFrame(() =>
+                              calendar.current
+                                ?.querySelector<HTMLButtonElement>(".timetable-lesson-content")
+                                ?.focus({ preventScroll: true }),
+                            );
+                          }}
+                          disabled={!studio.entries.some((entry) => !entry.is_locked)}
+                        >
+                          <ArrowLeftRight size={18} />
+                          <span className="planner-tool-label">{t("commands.swap")}</span>
+                        </NavigationButton>
+                      )}
+                      <NavigationButton
+                        size="default"
+                        aria-label={focusLabel}
+                        title={focusLabel}
+                        aria-pressed={focused}
+                        onClick={() => setCanvasFocus(focused ? "" : "true")}
+                      >
+                        {focused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                        <span className="planner-focus-label">{focusLabel}</span>
+                      </NavigationButton>
+                      {!writable && canClone && cloneAction && (
+                        <Button onClick={() => setWorkflowId("clone")}>{cloneAction.title}</Button>
+                      )}
+                      {versionActions.length > 0 && (
+                        <ActionDropdown
+                          label={t("studio.versionActions")}
+                          align="end"
+                          trigger={(props) => (
+                            <NavigationButton
+                              {...props}
+                              aria-label={t("studio.versionActions")}
+                              title={t("studio.versionActions")}
+                            >
+                              <Ellipsis size={18} />
+                            </NavigationButton>
+                          )}
+                        >
+                          {(close) => (
+                            <>
+                              {versionActions.map((action) => (
+                                <MenuAction
+                                  key={action.label}
+                                  aria-label={action.label}
+                                  tone={action.tone}
+                                  onClick={() => {
+                                    close();
+                                    action.onClick();
+                                  }}
+                                >
+                                  {action.label}
+                                </MenuAction>
+                              ))}
+                            </>
+                          )}
+                        </ActionDropdown>
+                      )}
+                      {onReview && (
+                        <Button
+                          onClick={onReview}
+                          aria-label={t("studio.review")}
+                          title={t("studio.review")}
+                        >
+                          <span className="planner-tool-icon">
+                            <ClipboardCheck size={18} />
+                          </span>
+                          <span className="planner-tool-label">{t("studio.review")}</span>
+                          <span className="planner-tool-short">{t("studio.shortReview")}</span>
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )
+              }
+            />
           </div>
-        </div>
+        </EditorWorkbench>
       )}
       {comparing && (
         <VersionComparison
@@ -430,7 +579,10 @@ export function TimetableEditor({
         />
       )}
 
-      <PlacementInspector model={studio} />
+      <PlacementInspector
+        model={studio}
+        onSwap={mode === "edit" && workspace === "manual" ? swap.start : undefined}
+      />
       {editor && (
         <PlacementDialog
           key={`${editor.existing?.id}:${editor.initial.day_of_week}:${editor.initial.time_slot_id}`}
@@ -444,39 +596,25 @@ export function TimetableEditor({
           label={label}
           preferredTime={preferredTime}
           onClose={() => setEditor(null)}
-          onSave={async (values, rows) => {
-            const draft = studio.reviewRows(rows, [], editor.revision, editor.entries);
-            setPlacementOrigin({ draft, initial: values, existing: editor.existing });
-            studio.setRoomId(String(values.room_id ?? ""));
-            setAssignmentId(String(values.teaching_assignment_id));
-            setEditor(null);
-          }}
+          onSave={async (values, rows) =>
+            studio.reviewPlacement(values, rows, editor.existing, editor)
+          }
         />
       )}
       {studio.placementDraft && (
         <PlacementReview
           model={studio}
           initial={studio.placementDraft}
+          swapCount={swap.active ? swap.count : undefined}
           onClose={() => {
             studio.setPlacementDraft(null);
-            setPlacementOrigin(null);
+            swap.cancel();
           }}
-          onBack={
-            placementOrigin?.draft === studio.placementDraft
-              ? () => {
-                  studio.setPlacementDraft(null);
-                  setEditor({
-                    initial: placementOrigin.initial,
-                    existing: placementOrigin.existing,
-                  });
-                  setPlacementOrigin(null);
-                }
-              : undefined
-          }
+          onBack={swap.active ? () => studio.setPlacementDraft(null) : studio.revisePlacement}
           onSaved={() => {
+            swap.cancel();
             studio.setPlacementDraft(null);
-            setPlacementOrigin(null);
-            setMoving(null);
+            if (studio.moving) studio.clearSelection();
           }}
         />
       )}
@@ -496,12 +634,7 @@ export function TimetableEditor({
           embedded
           versionId={String(version.id)}
           onClose={() => setWorkspace("manual")}
-          onLocate={(id, week) => {
-            setWorkspace("manual");
-            setWeekId(week);
-            setInspectedId(id);
-            onEdit?.();
-          }}
+          onLocate={locatePlacement}
           onPrepare={
             onPrepare
               ? (step) => {
@@ -529,7 +662,6 @@ export function TimetableEditor({
       )}
       {generating && (
         <TimetableGeneration
-          embedded
           onCopy={() => {
             setWorkspace("manual");
             setWorkflowId("clone");
@@ -550,7 +682,6 @@ export function TimetableEditor({
       {history && (
         <PlacementHistory embedded model={studio} onClose={() => setWorkspace("manual")} />
       )}
-      {swapping && <PlacementSwap model={studio} onClose={() => setSwapping(false)} />}
       {workflow?.id === "publish" && data.overview && (
         <PublishDialog
           overview={data.overview}

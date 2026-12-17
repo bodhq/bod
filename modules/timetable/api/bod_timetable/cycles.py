@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
-from bod_core.domain.services import require
+from bod_core.domain.service import require
 
 
 def cycle_type(anchor: date, monday: date, steps: list[dict[str, Any]]) -> UUID:

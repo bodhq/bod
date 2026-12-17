@@ -1,6 +1,7 @@
 from typing import Any, ClassVar
 from uuid import UUID
 
+from sqlalchemy import event
 from sqlmodel import Field, SQLModel
 
 
@@ -32,3 +33,10 @@ class RolePermission(SQLModel, table=True):
     permission_code: str = Field(
         primary_key=True, foreign_key="permissions.code", index=True
     )
+
+
+@event.listens_for(UserRole, "after_insert")
+def record_person_role(mapper: Any, connection: Any, entry: UserRole) -> None:
+    from bod_core.modules import run_hooks
+
+    run_hooks("access.role_added", connection, entry.user_id, entry.role_code)

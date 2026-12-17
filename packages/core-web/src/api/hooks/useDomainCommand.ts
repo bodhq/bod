@@ -1,0 +1,102 @@
+import { commandStatusApiV1OperationsCommandsCommandIdGet } from "@bod/api-client/sdk.gen";
+import {
+  type QueryClient,
+  type QueryKey,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useRef } from "react";
+
+import { useAuthStore } from "../../auth/store";
+import { i18n } from "../../i18n/runtime";
+import { request } from "../../records/api";
+import { isUncertainCommandError } from "../api-errors";
+import { apiClient } from "../client";
+import { apiData } from "../result";
+
+export async function getCommandStatus(client: QueryClient, commandId: string, timeoutMs = 4000) {
+  const session = useAuthStore.getState().sessionVersion;
+  const receipt = await client
+    .fetchQuery({
+      queryKey: ["command-status", session, "core", commandId],
+      queryFn: async ({ signal }) =>
+        apiData(
+          await commandStatusApiV1OperationsCommandsCommandIdGet({
+            client: apiClient,
+            path: { command_id: commandId },
+            signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+            query: { namespace: "core" },
+          }),
+        ),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      networkMode: "always",
+    })
+    .catch(() => undefined);
+  if (
+    session !== useAuthStore.getState().sessionVersion ||
+    receipt?.command_id !== commandId ||
+    receipt.namespace !== "core"
+  )
+    return;
+  return receipt.status;
+}
+
+interface Command {
+  method?: "POST" | "PATCH" | "PUT";
+  path: string;
+  body: Record<string, unknown>;
+  refresh?: (key: QueryKey) => boolean;
+}
+
+// stejny obsah po nejiste odpovedi opakuje puvodni prikaz, nikoli novy zapis
+export function useDomainCommand(scope: string) {
+  const client = useQueryClient();
+  const attempt = useRef<{ signature: string; id: string; uncertain?: boolean } | null>(null);
+  const session = useRef(useAuthStore.getState().sessionVersion).current;
+  const mutation = useMutation({
+    retry: false,
+    mutationFn: async ({ method = "POST", path, body }: Command) => {
+      const checkSession = () => {
+        if (session !== useAuthStore.getState().sessionVersion)
+          throw Object.assign(new Error(i18n.t("command.sessionChanged")), { status: 409 });
+      };
+      checkSession();
+      const signature = JSON.stringify([method, path, body]);
+      if (attempt.current?.signature !== signature) {
+        attempt.current = { signature, id: crypto.randomUUID() };
+      }
+      const current = attempt.current;
+      let acknowledgement: "committed" | "unknown" | undefined;
+      if (current.uncertain) {
+        acknowledgement = await getCommandStatus(client, current.id);
+        checkSession();
+      }
+      try {
+        const result = await request<unknown>(method, path, {
+          body: { ...body, command_id: current.id },
+        });
+        checkSession();
+        attempt.current = null;
+        return result;
+      } catch (error) {
+        checkSession();
+        current.uncertain = isUncertainCommandError(error);
+        if (current.uncertain && error instanceof Error && acknowledgement)
+          Object.assign(error, { commandStatus: acknowledgement });
+        throw error;
+      }
+    },
+    onSuccess: (_, { refresh }) => {
+      if (refresh) {
+        return client.invalidateQueries({
+          queryKey: [scope],
+          predicate: ({ queryKey }) => refresh(queryKey),
+        });
+      }
+      void client.invalidateQueries({ queryKey: [scope] });
+    },
+  });
+  return mutation;
+}

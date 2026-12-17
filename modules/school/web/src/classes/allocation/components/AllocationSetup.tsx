@@ -1,0 +1,297 @@
+import type { AllocationModel } from "../hooks/useClassAllocation";
+
+import {
+  addDays,
+  Button,
+  Checkbox,
+  ChoiceGroup,
+  DataTable,
+  DatePicker,
+  DetailSection,
+  EmptyState,
+  ErrorState,
+  Input,
+  Pagination,
+  RecordPicker,
+  RecordRow,
+  Select,
+  usePermissions,
+  ValueGroup,
+  ValueText,
+} from "@bod/core";
+
+export function AllocationClasses({ m }: { m: AllocationModel }) {
+  const can = usePermissions();
+  return (
+    <div className="ui-stack">
+      <p>{m.t("allocation.classesHint")}</p>
+      <DatePicker
+        required
+        label={m.t("allocation.period")}
+        value={m.date}
+        min={m.scope?.interval.start}
+        max={m.scope?.interval.end ? addDays(m.scope.interval.end, -1) : undefined}
+        onChange={(value) => {
+          m.setDate(value);
+          m.setStudents([]);
+        }}
+      />
+      <ul className="ui-plain-list">
+        {m.classes.map((row) => (
+          <RecordRow
+            key={row.key}
+            title={row.name || m.t("allocation.unnamed")}
+            actions={
+              <Button
+                variant="secondary"
+                tone="danger"
+                disabled={m.classes.length <= 1}
+                onClick={() => m.removeClass(row.key)}
+              >
+                {m.t("allocation.removeClass")}
+              </Button>
+            }
+          >
+            <div className="ui-form-grid" data-layout="filters">
+              <Input
+                required
+                label={m.t("allocation.className")}
+                value={row.name}
+                maxLength={30}
+                onChange={(event) =>
+                  m.setClasses((rows) =>
+                    rows.map((item) =>
+                      item.key === row.key ? { ...item, name: event.target.value } : item,
+                    ),
+                  )
+                }
+              />
+              <Input
+                label={m.t("allocation.grade")}
+                type="number"
+                min={1}
+                max={13}
+                value={row.grade_level ?? ""}
+                onChange={(event) =>
+                  m.setClasses((rows) =>
+                    rows.map((item) =>
+                      item.key === row.key
+                        ? {
+                            ...item,
+                            grade_level: event.target.value ? Number(event.target.value) : null,
+                          }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              <Input
+                required
+                label={m.t("allocation.capacity")}
+                type="number"
+                min={1}
+                max={10000}
+                value={row.capacity || ""}
+                onChange={(event) =>
+                  m.setClasses((rows) =>
+                    rows.map((item) =>
+                      item.key === row.key
+                        ? { ...item, capacity: Number(event.target.value) }
+                        : item,
+                    ),
+                  )
+                }
+              />
+              {can("users.manage") && (
+                <RecordPicker
+                  resource="users"
+                  referenceKey="person_id"
+                  label={m.t("allocation.teacher")}
+                  value={row.class_teacher_id ? [row.class_teacher_id] : []}
+                  filter={(user) =>
+                    user.is_active !== false &&
+                    (user.is_teacher === true ||
+                      (Array.isArray(user.roles) && user.roles.includes("teacher")))
+                  }
+                  onChange={(ids) =>
+                    m.setClasses((rows) =>
+                      rows.map((item) =>
+                        item.key === row.key ? { ...item, class_teacher_id: ids[0] ?? null } : item,
+                      ),
+                    )
+                  }
+                />
+              )}
+            </div>
+          </RecordRow>
+        ))}
+      </ul>
+      <div className="page-actions">
+        <Button variant="secondary" disabled={m.classes.length >= 100} onClick={m.addClass}>
+          {m.t("allocation.addClass")}
+        </Button>
+      </div>
+      <p>{m.t("allocation.limits")}</p>
+    </div>
+  );
+}
+export function AllocationStudents({ m }: { m: AllocationModel }) {
+  const selected = new Set(m.students.map((row) => row.student_id));
+  const editing = m.students.find((row) => row.student_id === m.editing);
+  const student = m.candidates.data?.find((row) => row.id === m.editing);
+  if (editing)
+    return (
+      <DetailSection title={student?.name ?? m.t("allocation.student")}>
+        <p>{m.t("allocation.rulesHint")}</p>
+        <ChoiceGroup
+          label={m.t("allocation.allowed")}
+          value={editing.allowed_class_keys == null ? "all" : "some"}
+          onChange={(value) =>
+            m.updateStudent(editing.student_id, {
+              allowed_class_keys: value === "all" ? null : m.classes.map((row) => row.key),
+            })
+          }
+          options={[
+            { value: "all", label: m.t("allocation.allClasses") },
+            { value: "some", label: m.t("allocation.selectedClasses") },
+          ]}
+        />
+        {editing.allowed_class_keys != null && (
+          <div className="ui-stack">
+            {m.classes.map((row) => (
+              <Checkbox
+                key={row.key}
+                label={row.name}
+                checked={editing.allowed_class_keys?.includes(row.key)}
+                onChange={(event) =>
+                  m.updateStudent(editing.student_id, {
+                    allowed_class_keys: event.target.checked
+                      ? [...(editing.allowed_class_keys ?? []), row.key]
+                      : (editing.allowed_class_keys ?? []).filter((key) => key !== row.key),
+                    selected_class_key:
+                      !event.target.checked && editing.selected_class_key === row.key
+                        ? null
+                        : editing.selected_class_key,
+                  })
+                }
+              />
+            ))}
+          </div>
+        )}
+      </DetailSection>
+    );
+  const offset = Math.min(m.offset, Math.max(0, Math.floor((m.visible.length - 1) / 30) * 30));
+  const all = m.visible.length > 0 && m.visible.every((row) => selected.has(row.id));
+  return (
+    <div className="ui-stack">
+      <p>{m.t("allocation.studentHint")}</p>
+      <Input
+        label={m.t("allocation.search")}
+        value={m.search}
+        onChange={(event) => {
+          m.setSearch(event.target.value);
+          m.setOffset(0);
+        }}
+      />
+      <ValueGroup>
+        <ValueText>{m.t("allocation.selected", { count: m.students.length })}</ValueText>
+        <ValueText>{m.t("allocation.limits")}</ValueText>
+      </ValueGroup>
+      <Checkbox
+        label={m.t("allocation.selectAll")}
+        disabled={!all && new Set([...selected, ...m.visible.map((row) => row.id)]).size > 500}
+        checked={all}
+        onChange={(event) =>
+          m.setStudents((rows) =>
+            event.target.checked
+              ? [
+                  ...rows,
+                  ...m.visible
+                    .filter((row) => !selected.has(row.id))
+                    .map((row) => ({
+                      student_id: row.id,
+                      allowed_class_keys: null,
+                      selected_class_key: null,
+                    })),
+                ]
+              : rows.filter((row) => !m.visible.some((item) => item.id === row.student_id)),
+          )
+        }
+      />
+      {m.candidates.error ? (
+        <ErrorState error={m.candidates.error} onRetry={() => m.candidates.refetch()} />
+      ) : (
+        <DataTable
+          label={m.t("allocation.studentsStep")}
+          rows={m.visible.slice(offset, offset + 30)}
+          pending={m.candidates.isPending}
+          getKey={(row) => row.id}
+          columns={[
+            {
+              key: "student",
+              label: m.t("allocation.student"),
+              render: (row) => (
+                <Checkbox
+                  label={row.name}
+                  checked={selected.has(row.id)}
+                  disabled={!selected.has(row.id) && selected.size >= 500}
+                  onChange={(event) => m.select(row.id, event.target.checked)}
+                />
+              ),
+            },
+            {
+              key: "class",
+              label: m.t("allocation.destination"),
+              render: (row) => {
+                const rule = m.students.find((item) => item.student_id === row.id);
+                return (
+                  <Select
+                    aria-label={m.t("allocation.destinationFor", { name: row.name })}
+                    value={rule?.selected_class_key ?? ""}
+                    disabled={!rule}
+                    onValueChange={(value) =>
+                      m.updateStudent(row.id, { selected_class_key: value || null })
+                    }
+                  >
+                    <option value="">{m.t("allocation.automatic")}</option>
+                    {m.classes
+                      .filter(
+                        (item) =>
+                          rule?.allowed_class_keys == null ||
+                          rule.allowed_class_keys.includes(item.key),
+                      )
+                      .map((item) => (
+                        <option key={item.key} value={item.key}>
+                          {item.name}
+                        </option>
+                      ))}
+                  </Select>
+                );
+              },
+            },
+          ]}
+          actions={(row) => (
+            <Button
+              variant="secondary"
+              aria-label={m.t("allocation.rulesFor", { name: row.name })}
+              disabled={!selected.has(row.id)}
+              onClick={() => m.setEditing(row.id)}
+            >
+              {m.t("allocation.rules")}
+            </Button>
+          )}
+        />
+      )}
+      {!m.candidates.isPending && !m.candidates.isError && !m.visible.length && (
+        <EmptyState title={m.t("allocation.empty")} />
+      )}
+      <Pagination
+        offset={offset}
+        pageSize={30}
+        count={m.visible.slice(offset, offset + 30).length}
+        total={m.visible.length}
+        onChange={m.setOffset}
+      />
+    </div>
+  );
+}

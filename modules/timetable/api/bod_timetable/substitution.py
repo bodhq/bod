@@ -2,10 +2,10 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from bod_core.access.services import AccessContext
-from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import authorize, require
-from bod_core.media.router import permitted
+from bod_core.access.service import AccessContext
+from bod_core.domain.schemas import DomainInput, DomainRead
+from bod_core.domain.service import authorize, require
+from bod_core.media.service import permitted
 from bod_core.modules import hook_results, run_hooks
 from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
@@ -24,7 +24,7 @@ from .planning_schemas import PlanningCommand
 from .repository import PlanningSnapshot, resolved_lessons
 from .resources import RESOURCES
 from .schemas import LessonChangesCreate, LessonChangesRead
-from .services import TimetableService
+from .service import TimetableService
 
 UNVERIFIED_RULES = {
     "teacher_qualification_unknown": "unrecorded_teacher_qualifications",
@@ -37,6 +37,10 @@ class BatchLessonChanges(PlanningCommand):
 
 
 class AgendaImpact(DomainRead):
+    source_occurrence_id: UUID | None = None
+    source_title: str | None = None
+    source_starts_at: datetime | None = None
+    source_ends_at: datetime | None = None
     occurrence_id: UUID
     source_type: str | None = None
     source_id: UUID | None = None
@@ -327,8 +331,8 @@ def propose(
         require(len(lessons) == len(ids), "Výuka nebyla nalezena.")
         authorize(
             all(
-                r["teacher_id"] == fresh.user.id
-                or r["original_teacher_id"] == fresh.user.id
+                r["teacher_id"] == fresh.person_id
+                or r["original_teacher_id"] == fresh.person_id
                 for r in lessons
             ),
             "Navrhnout lze změnu vlastní výuky.",
@@ -437,3 +441,94 @@ def decide_proposal(
         if payload.decision == "withdraw"
         else "timetable.substitute",
     )
+
+
+class SubstitutionPreviewRequest(DomainInput):
+    changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
+
+
+class OwnTeachingLesson(DomainRead):
+    lesson_occurrence_id: UUID | None
+    timetable_entry_id: UUID
+    teacher_id: UUID
+    original_teacher_id: UUID
+    timetable_version_id: UUID
+    scheduled_date: date
+    subject_id: UUID
+    subject_name: str
+    group_id: UUID
+    group_name: str
+    teacher_name: str
+    original_teacher_name: str
+    historical_teacher_ids: list[UUID]
+    historical_teacher_names: list[str]
+    assignment_status: Literal["current", "replaced", "cancelled"]
+    is_retired: bool = False
+    room_id: UUID | None
+    room_name: str | None
+    original_room_id: UUID | None
+    original_room_name: str | None
+    starts_at: datetime
+    ends_at: datetime
+    original_starts_at: datetime
+    original_ends_at: datetime
+    change_type: str | None
+
+
+class OwnTeachingContext(DomainRead):
+    revision: str
+    lessons: list[OwnTeachingLesson]
+    total: int
+    offset: int
+    limit: int
+
+
+class ChangeRequestContext(DomainRead):
+    request: ChangeRequestRead
+    current_revision: str
+    stale: bool
+    allowed_decisions: list[Literal["apply", "reject", "withdraw"]]
+    before: list["RequestLessonView"]
+    after: list["RequestLessonView"]
+
+
+class RequestLessonView(DomainRead):
+    lesson_occurrence_id: UUID
+    timetable_version_id: UUID
+    scheduled_date: date
+    group_id: UUID
+    group_name: str
+    subject_id: UUID
+    subject_name: str
+    teacher_id: UUID
+    teacher_name: str
+    room_id: UUID | None
+    room_name: str | None
+    starts_at: datetime
+    ends_at: datetime
+    change_type: Literal["modified", "cancelled"] | None
+
+
+class SubstituteRecommendation(DomainRead):
+    change: LessonChangesCreate
+    teacher_name: str | None = None
+    room_code: str | None = None
+    room_name: str | None = None
+    score: float
+    reasons: list[str]
+    unverified_conditions: list[str]
+    preview: SubstitutionPreview
+
+
+class SubstituteRecommendations(DomainRead):
+    revision: str
+    candidates: list[SubstituteRecommendation]
+    evaluated_candidates: int
+    search_complete: bool
+
+
+class SubstituteRequest(DomainInput):
+    lesson_occurrence_id: UUID
+    replace: Literal["teacher", "room"]
+    limit: int = Field(default=10, ge=1, le=50, strict=True)
+    max_evaluations: int = Field(default=100, ge=1, le=500, strict=True)

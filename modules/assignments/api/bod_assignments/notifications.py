@@ -1,9 +1,9 @@
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_core.operations.configuration import school_zone
 from bod_school.audiences import record_recipient_allowed, record_students
 from bod_school.parent_access import ParentAccessSnapshot
@@ -36,7 +36,7 @@ def authorize(
             rows
             and rows[0]["status"] == "published"
             and actor.context_type == "student"
-            and str(actor.user.id) in rows[0]["recipient_ids"]
+            and str(actor.person_id) in rows[0]["recipient_ids"]
         )
     if not (
         {

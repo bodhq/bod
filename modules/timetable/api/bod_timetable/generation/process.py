@@ -32,8 +32,7 @@ def _solve_job(
     import_module("bod_core.database")
     from ..comparison import frozen_snapshot
     from ..models import TimetableRuns
-    from ..planning import placement_state
-    from ..planning_router import service
+    from ..planning import placement_state, service
     from .progress import record_quality_progress
     from .schemas import GenerationRequest, GenerationResult, GenerationSearchProgress
     from .service import result_replacements

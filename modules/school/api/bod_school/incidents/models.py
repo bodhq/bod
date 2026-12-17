@@ -10,7 +10,7 @@ from sqlmodel import Field, SQLModel
 class IncidentRecord(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "incident_records"
     __table_args__ = (
-        ForeignKeyConstraint(["person_id"], ["users.id"]),
+        ForeignKeyConstraint(["person_id"], ["persons.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
         ForeignKeyConstraint(["assessed_by"], ["users.id"]),
         CheckConstraint(

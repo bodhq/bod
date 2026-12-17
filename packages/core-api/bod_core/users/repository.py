@@ -1,8 +1,9 @@
 from uuid import UUID
 
+from sqlmodel import Session, select
+
 from bod_core.users.models import User
 from bod_core.validation import canonical_username
-from sqlmodel import Session, select
 
 
 class UserRepository:

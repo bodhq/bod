@@ -21,7 +21,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { usePlanningCommand } from "../../../workspace/usePlanningCommand";
+import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { versionApi } from "../api";
 
 export function PlacementHistory({

@@ -17,7 +17,17 @@ export function ExcuseDetails({ id }: { id: string }) {
         <ExcuseHourList items={query.data.items} status={query.data.status} />
       </DetailSection>
       {!query.data.items.length && (
-        <p>{t(query.data.announced_to ? "notice.noRecordedHours" : "excuses.noAccessibleHours")}</p>
+        <p>
+          {t(
+            query.data.announced_to
+              ? query.data.status === "withdrawn"
+                ? "notice.withdrawn"
+                : query.data.status === "closed"
+                  ? "notice.noAbsences"
+                  : "notice.noRecordedHours"
+              : "excuses.noAccessibleHours",
+          )}
+        </p>
       )}
     </div>
   );

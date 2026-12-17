@@ -8,7 +8,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { chooseOption, render } from "../render";
 
-vi.mock("@core/auth/store", () => ({ useAuthUser: () => ({ permissions: [] }) }));
+vi.mock("@core/auth/store", async (original) => ({
+  ...(await original<typeof import("@core/auth/store")>()),
+  useAuthUser: () => ({ id: "teacher", permissions: [] }),
+}));
 vi.mock("@core/records/catalog", () => ({
   useRecordCatalog: () => ({ resources: [{ id: "subjects", permission: "school.manage" }] }),
 }));

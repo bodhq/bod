@@ -2,9 +2,9 @@ from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID, uuid5
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import require
+from bod_core.domain.service import require
 from bod_core.users.models import utcnow
 from pydantic import Field
 
@@ -22,7 +22,7 @@ from .publication import PublicationIssue, publication_findings, reject_publicat
 from .repository import PlanningSnapshot, content_hash, resolved_lessons
 from .resources import RESOURCES
 from .schemas import TimetableVersionsRead
-from .services import TimetableService
+from .service import TimetableService
 
 
 class ReplacedLesson(DomainRead):

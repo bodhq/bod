@@ -9,11 +9,21 @@ interface AuthState {
   setSessionUser: (user: User | null) => void;
 }
 
+type Account = Pick<User, "id" | "person_id">;
+
+// skolni vazby pouzivaji osobu, prihlaseni a autorstvi pouzivaji ucet
+export function personIdFor(account: Account): string;
+export function personIdFor(account: Account | null | undefined): string | undefined;
+export function personIdFor(account: Account | null | undefined) {
+  return account?.person_id ?? account?.id;
+}
+
 export function hasSameAuthContext(previous: User | null, next: User | null): boolean {
   const previousPermissions = previous?.permissions ?? [];
   const nextPermissions = next?.permissions ?? [];
   return (
     previous?.id === next?.id &&
+    personIdFor(previous) === personIdFor(next) &&
     previous?.active_role === next?.active_role &&
     previous?.active_context === next?.active_context &&
     previousPermissions.length === nextPermissions.length &&

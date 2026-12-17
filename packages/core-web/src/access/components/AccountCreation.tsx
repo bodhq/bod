@@ -49,7 +49,7 @@ function AccountCreationForm({
     setBatchUsernames,
     selectedRole,
     setSelectedRole,
-    rolesQuery,
+    accountRolesQuery: rolesQuery,
     createAccount,
     createAccounts,
   } = model;

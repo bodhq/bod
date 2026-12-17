@@ -1,67 +1,57 @@
-import { type MessageShape, registerTranslations } from "@bod/core";
+import { mergeMessages, registerTranslations } from "@bod/core";
 
-import { accessCs, accessEn } from "../access/messages";
-import { exportsCs, exportsEn } from "../exports/messages";
-import { analysisCs, analysisEn } from "../planning/analysis/messages";
-import { editorCs, editorEn } from "../planning/editor/messages";
-import { generationCs, generationEn } from "../planning/generation/messages";
-import { preferenceCs, preferenceEn } from "../planning/preferences/messages";
-import { versionCs, versionEn } from "../planning/versions/messages";
-import {
-  assignmentRequestsCs,
-  assignmentRequestsEn,
-} from "../preparation/assignment-requests/messages";
-import { cycleCs, cycleEn } from "../preparation/cycles/messages";
-import { teachingLoadsCs, teachingLoadsEn } from "../preparation/teaching-loads/messages";
-import { historyCs, historyEn } from "../schedule/history/messages";
-import { extraCs, extraEn } from "../substitution/extra/messages";
-import { substitutionCs, substitutionEn } from "../substitution/messages";
-import { requestCs, requestEn } from "../substitution/requests/messages";
-import { workCs, workEn } from "../substitution/work/messages";
-import { workspaceCs, workspaceEn } from "../workspace/messages";
-import { commonCs, commonEn } from "./common";
+import * as access from "./access";
+import * as commands from "./commands";
+import * as copy from "./copy";
+import * as exports from "./exports";
+import * as planningAnalysis from "./planning/analysis";
+import * as planningEditor from "./planning/editor";
+import * as planningGeneration from "./planning/generation";
+import * as planningPreferences from "./planning/preferences";
+import * as planningReview from "./planning/review";
+import * as planningVersions from "./planning/versions";
+import * as preparationAssignmentRequests from "./preparation/assignment-requests";
+import * as preparationBlocks from "./preparation/blocks";
+import * as preparationCycles from "./preparation/cycles";
+import * as preparationTeachingLoads from "./preparation/teaching-loads";
+import * as scheduleCommon from "./schedule/common";
+import * as scheduleHistory from "./schedule/history";
+import * as substitutionCalendar from "./substitution/calendar";
+import * as substitutionCommon from "./substitution/common";
+import * as substitutionExtra from "./substitution/extra";
+import * as substitutionRequests from "./substitution/requests";
+import * as substitutionWork from "./substitution/work";
+import * as workspace from "./workspace";
 
-const cs = {
-  ...assignmentRequestsCs,
-  ...accessCs,
-  ...historyCs,
-  ...workCs,
-  ...extraCs,
-  ...analysisCs,
-  ...generationCs,
-  ...editorCs,
-  ...requestCs,
-  ...commonCs,
-  ...workspaceCs,
-  ...teachingLoadsCs,
-  ...substitutionCs,
-  ...preferenceCs,
-  ...exportsCs,
-  ...versionCs,
-  ...cycleCs,
-} as const;
-const en = {
-  ...assignmentRequestsEn,
-  ...accessEn,
-  ...historyEn,
-  ...workEn,
-  ...extraEn,
-  ...analysisEn,
-  ...generationEn,
-  ...editorEn,
-  ...requestEn,
-  ...commonEn,
-  ...workspaceEn,
-  ...teachingLoadsEn,
-  ...substitutionEn,
-  ...preferenceEn,
-  ...exportsEn,
-  ...versionEn,
-  ...cycleEn,
-} satisfies MessageShape<typeof cs>;
+const messagesCatalog = mergeMessages(
+  access,
+  commands,
+  copy,
+  exports,
+  planningAnalysis,
+  planningEditor,
+  planningGeneration,
+  planningPreferences,
+  planningReview,
+  planningVersions,
+  preparationAssignmentRequests,
+  preparationBlocks,
+  preparationCycles,
+  preparationTeachingLoads,
+  scheduleCommon,
+  scheduleHistory,
+  substitutionCalendar,
+  substitutionCommon,
+  substitutionExtra,
+  substitutionRequests,
+  substitutionWork,
+  workspace,
+);
+
 declare module "@bod/core" {
   interface TranslationCatalogs {
-    timetable: typeof cs;
+    timetable: typeof messagesCatalog.cs;
   }
 }
-registerTranslations("timetable", { cs, en });
+
+registerTranslations("timetable", messagesCatalog);

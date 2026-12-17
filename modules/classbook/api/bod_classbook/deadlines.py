@@ -3,76 +3,13 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.router import ERROR_RESPONSES
 from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import instant, require
-from bod_core.domain.workflows import audit, service
+from bod_core.domain.service import instant
 from bod_core.operations.configuration import configuration
-from bod_core.operations.service import RevisionCommand, digest, execute, reject
-from bod_school.parent_access import school_today
-from fastapi import APIRouter, Depends
+from bod_core.operations.schemas import RevisionCommand
+from bod_core.operations.service import digest
 from pydantic import Field, StrictBool, StrictInt, model_validator
-
-from .models import AbsenceDeadlinePolicy
-
-router = APIRouter(
-    prefix="/classbook",
-    tags=["absence deadlines"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
-
-
-class CreateDeadlinePolicy(RevisionCommand):
-    effective_from: date
-    enabled: StrictBool
-    submission_days: StrictInt = Field(
-        ge=0,
-        le=365,
-        description="Kalendářní dny od konce hodiny v časovém pásmu pravidla.",
-    )
-    reminder_days_before: StrictInt | None = Field(
-        default=None, ge=0, le=365, description="Null vypíná podklad pro připomenutí."
-    )
-    escalation_days_after: StrictInt | None = Field(
-        default=None, ge=0, le=365, description="Null vypíná podklad pro eskalaci."
-    )
-
-    @model_validator(mode="after")
-    def valid_reminder(self) -> "CreateDeadlinePolicy":
-        if (
-            self.reminder_days_before is not None
-            and self.reminder_days_before > self.submission_days
-        ):
-            raise ValueError("reminder_outside_deadline")
-        return self
-
-
-class DeadlinePolicyRead(DomainRead):
-    id: UUID
-    effective_from: date
-    version: int
-    enabled: bool
-    timezone: str
-    submission_days: int
-    reminder_days_before: int | None
-    escalation_days_after: int | None
-    created_by: UUID
-    created_at: datetime
-
-
-class DeadlinePoliciesRead(DomainRead):
-    revision: str
-    current_timezone: str
-    policies: list[DeadlinePolicyRead]
 
 
 def policy_rows(repo: DomainRepository) -> list[dict[str, Any]]:
@@ -84,92 +21,6 @@ def policy_rows(repo: DomainRepository) -> list[dict[str, Any]]:
 
 def policy_revision(repo: DomainRepository, rows: list[dict[str, Any]]) -> str:
     return digest({"policies": rows, "timezone": configuration(repo)["timezone"]})
-
-
-@router.get("/absence-deadline-policies", response_model=DeadlinePoliciesRead)
-def policies(actor: CurrentContextDep, session: SessionDep) -> object:
-    """Vrátí časovou osu pravidel a revizi pro vložení nové verze."""
-    current = service(
-        session,
-        "classbook_absence_deadline_policies",
-        AbsenceDeadlinePolicy,
-        "classbook.manage",
-    )
-    permission = (
-        "classbook.manage"
-        if "classbook.manage" in actor.permissions
-        else "attendance.excuse"
-    )
-
-    def read(_fresh: AccessContext) -> DeadlinePoliciesRead:
-        rows = policy_rows(current.repo)
-        return DeadlinePoliciesRead(
-            revision=policy_revision(current.repo, rows),
-            current_timezone=configuration(current.repo)["timezone"],
-            policies=[DeadlinePolicyRead.model_validate(row) for row in rows],
-        )
-
-    return current.transaction(actor, permission, read)
-
-
-@router.post(
-    "/absence-deadline-policies", response_model=DeadlinePolicyRead, status_code=201
-)
-def create_policy(
-    payload: CreateDeadlinePolicy, actor: CurrentContextDep, session: SessionDep
-) -> object:
-    """Vloží pravidlo od zvoleného dne; předání ani rozhodnutí tím nevzniká."""
-    current = service(
-        session,
-        "classbook_absence_deadline_policies",
-        AbsenceDeadlinePolicy,
-        "classbook.manage",
-    )
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        def apply() -> dict[str, Any]:
-            rows = policy_rows(current.repo)
-            revision = policy_revision(current.repo, rows)
-            if payload.expected_revision != revision:
-                reject(
-                    "stale_revision",
-                    "Pravidla omlouvání se změnila.",
-                    current_revision=revision,
-                )
-            today = school_today(current.repo)
-            require(
-                payload.effective_from >= today,
-                "Pravidlo nelze zavést zpětně.",
-                reason="absence_policy_retroactive",
-            )
-            same_day = [
-                row for row in rows if row["effective_from"] == payload.effective_from
-            ]
-            require(
-                not same_day or payload.effective_from > today,
-                "Již účinné pravidlo nelze přepsat pro stejný den.",
-                reason="absence_policy_date_conflict",
-            )
-            entity = AbsenceDeadlinePolicy(
-                effective_from=payload.effective_from,
-                version=max((row["version"] for row in same_day), default=0) + 1,
-                enabled=payload.enabled,
-                timezone=configuration(current.repo)["timezone"],
-                submission_days=payload.submission_days,
-                reminder_days_before=payload.reminder_days_before,
-                escalation_days_after=payload.escalation_days_after,
-                created_by=fresh.user.id,
-            )
-            current.repo.add(entity)
-            current.repo.flush()
-            audit(current, fresh, "classbook.absence_policy_created", entity)
-            return DeadlinePolicyRead.model_validate(entity).model_dump(mode="json")
-
-        return execute(
-            current.repo, fresh, payload, "classbook.absence_policy_create", None, apply
-        )
-
-    return current.transaction(actor, "classbook.manage", action)
 
 
 def deadline_projection(
@@ -252,3 +103,47 @@ def deadline_projection(
         and now >= escalation,
     )
     return result
+
+
+class CreateDeadlinePolicy(RevisionCommand):
+    effective_from: date
+    enabled: StrictBool
+    submission_days: StrictInt = Field(
+        ge=0,
+        le=365,
+        description="Kalendářní dny od konce hodiny v časovém pásmu pravidla.",
+    )
+    reminder_days_before: StrictInt | None = Field(
+        default=None, ge=0, le=365, description="Null vypíná podklad pro připomenutí."
+    )
+    escalation_days_after: StrictInt | None = Field(
+        default=None, ge=0, le=365, description="Null vypíná podklad pro eskalaci."
+    )
+
+    @model_validator(mode="after")
+    def valid_reminder(self) -> "CreateDeadlinePolicy":
+        if (
+            self.reminder_days_before is not None
+            and self.reminder_days_before > self.submission_days
+        ):
+            raise ValueError("reminder_outside_deadline")
+        return self
+
+
+class DeadlinePolicyRead(DomainRead):
+    id: UUID
+    effective_from: date
+    version: int
+    enabled: bool
+    timezone: str
+    submission_days: int
+    reminder_days_before: int | None
+    escalation_days_after: int | None
+    created_by: UUID
+    created_at: datetime
+
+
+class DeadlinePoliciesRead(DomainRead):
+    revision: str
+    current_timezone: str
+    policies: list[DeadlinePolicyRead]

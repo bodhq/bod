@@ -1,0 +1,175 @@
+import type { ApplyTeachingImpact, EventRead, TeachingImpactDecision } from "@bod/api-client";
+
+import {
+  Button,
+  CommandForm,
+  DateText,
+  ErrorState,
+  Pagination,
+  RecordRow,
+  Textarea,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
+import { useState } from "react";
+
+import { impactReason, useEventImpactActions, useSelectionPreview } from "../api";
+
+export type ImpactSelection = Omit<ApplyTeachingImpact, "command_id" | "reason">;
+export interface SelectedImpactSummary {
+  key: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export function ApplyImpactForm({
+  event,
+  selection,
+  items,
+  onClose,
+  onSaved,
+}: {
+  event: EventRead;
+  selection: ImpactSelection;
+  items: SelectedImpactSummary[];
+  onClose: () => void;
+  onSaved: (result: TeachingImpactDecision) => void;
+}) {
+  const { t } = useTranslation("timetable");
+  const actions = useEventImpactActions();
+  const [reason, setReason] = useState("");
+  const [offset, setOffset] = useState(0);
+  const review = useSelectionPreview(event.id);
+  const checked = review.data;
+  const revision =
+    checked?.selection_checked &&
+    checked.confirmation_available &&
+    checked.impact_revision === selection.expected_impact_revision &&
+    (checked.occurrence_id ?? null) === (selection.occurrence_id ?? null) &&
+    review.variables?.reason === reason.trim()
+      ? checked.selection_revision
+      : null;
+  return (
+    <CommandForm
+      recoverable
+      title={t("eventImpact.confirm")}
+      values={reason}
+      onClose={onClose}
+      onSaved={(result) => onSaved(result as TeachingImpactDecision)}
+      submitLabel={t("eventImpact.cancelSelected")}
+      submitTone="warning"
+      disabled={!revision}
+      onSubmit={async () => {
+        if (!revision) throw new Error(t("eventImpact.invalidSelection"));
+        try {
+          return await actions.apply(event.id, {
+            ...selection,
+            reason: reason.trim(),
+            expected_selection_revision: revision,
+          });
+        } catch (error) {
+          review.reset();
+          throw error;
+        }
+      }}
+    >
+      <p>
+        {event.title}, <DateText value={event.starts_at} includeTime />
+      </p>
+      <p>
+        {t("eventImpact.confirmHint", {
+          count: (selection.lessons?.length ?? 0) + (selection.extra_lesson_ids?.length ?? 0),
+        })}
+      </p>
+      <p>{t("eventImpact.permanentUnaffected")}</p>
+      <ul className="ui-plain-list">
+        {items.slice(offset, offset + 30).map((row) => (
+          <RecordRow key={row.key} title={row.title}>
+            <p>
+              <DateText value={row.startsAt} includeTime />
+              {" – "}
+              <DateText value={row.endsAt} includeTime />
+            </p>
+          </RecordRow>
+        ))}
+      </ul>
+      <Pagination
+        offset={offset}
+        pageSize={30}
+        count={items.slice(offset, offset + 30).length}
+        total={items.length}
+        onChange={setOffset}
+      />
+      <Textarea
+        required
+        maxLength={1000}
+        label={t("eventImpact.reason")}
+        value={reason}
+        onChange={(e) => {
+          review.reset();
+          setReason(e.target.value);
+        }}
+      />
+      {review.isError && <ErrorState error={review.error} />}
+      {checked && (
+        <ValueText tone={revision ? "success" : "warning"}>
+          {t(
+            revision
+              ? "eventImpact.verified"
+              : (impactReason(checked.confirmation_blockers?.[0]) ??
+                  "eventImpact.invalidSelection"),
+          )}
+        </ValueText>
+      )}
+      {!revision && (
+        <div className="page-actions">
+          <Button
+            type="button"
+            disabled={!reason.trim() || review.isPending}
+            onClick={() => review.mutate({ ...selection, reason: reason.trim() })}
+          >
+            {t("eventImpact.check")}
+          </Button>
+        </div>
+      )}
+    </CommandForm>
+  );
+}
+
+export function RevertImpactForm({
+  event,
+  decision,
+  onClose,
+}: {
+  event: string;
+  decision: TeachingImpactDecision;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("timetable");
+  const actions = useEventImpactActions();
+  const [reason, setReason] = useState("");
+  return (
+    <CommandForm
+      recoverable
+      title={t("eventImpact.revert")}
+      values={reason}
+      onClose={onClose}
+      disabled={!reason.trim()}
+      onSubmit={() => actions.revert(event, decision.id, { reason: reason.trim() })}
+    >
+      <p>
+        <DateText value={decision.created_at} includeTime />
+      </p>
+      <p>{decision.reason}</p>
+      <p>{t("eventImpact.revertHint")}</p>
+      <Textarea
+        required
+        maxLength={1000}
+        label={t("eventImpact.reason")}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+    </CommandForm>
+  );
+}

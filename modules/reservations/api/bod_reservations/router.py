@@ -1,66 +1,44 @@
 from collections import defaultdict
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.repository import DomainRepository
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import authorize, instant, overlaps, require
+from bod_core.access.service import AccessContext
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.router import domain_router
+from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, record_revision, service
-from bod_core.modules import definitions, hook_results
-from bod_core.operations.service import (
-    IdempotentCommand,
-    RevisionCommand,
-    execute,
-    reject,
-)
+from bod_core.operations.schemas import RevisionCommand
+from bod_core.operations.service import execute, reject
 from bod_core.users.models import utcnow
-from fastapi import APIRouter, Depends, Query
-from pydantic import Field
+from fastapi import Query
 from sqlalchemy import select
 
 from .models import ReservableResource, ResourceReservation
-
-router = APIRouter(
-    prefix="/reservations",
-    tags=["reservations"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
+from .schemas import (
+    AvailabilityRead,
+    AvailableResource,
+    ReservationImpact,
+    ReservationOccupancyInterval,
+    ReservationOccupancyRead,
+    ReservationRead,
+    Reserve,
+    ResourceCreate,
+    ResourceRead,
+    UpdateReservation,
+    UpdateResource,
+)
+from .service import (
+    access_permission,
+    availability_details,
+    availability_inputs,
+    check_availability,
+    event_access,
+    persist_reservation,
+    reservation_moves,
 )
 
-
-def access_permission(actor: AccessContext) -> str:
-    return (
-        "reservations.use"
-        if "reservations.use" in actor.permissions
-        else "reservations.manage"
-    )
-
-
-class ResourceCreate(IdempotentCommand):
-    name: str = Field(min_length=1, max_length=200)
-    kind: Literal["room", "equipment"]
-    room_id: UUID | None = None
-    capacity: int = Field(default=1, ge=1, le=10000, strict=True)
-
-
-class ResourceRead(DomainRead):
-    id: UUID
-    name: str
-    kind: Literal["room", "equipment"]
-    room_id: UUID | None
-    capacity: int
-    is_active: bool
-    revision: str | None = None
+router = domain_router("/reservations", "reservations")
 
 
 @router.post("/resources", response_model=ResourceRead, status_code=201)
@@ -120,12 +98,6 @@ def resources(
             )[offset : offset + limit]
         ],
     )
-
-
-class UpdateResource(RevisionCommand):
-    name: str = Field(min_length=1, max_length=200)
-    capacity: int = Field(ge=1, le=10000, strict=True)
-    is_active: bool
 
 
 @router.patch("/resources/{resource_id}", response_model=ResourceRead)
@@ -198,283 +170,6 @@ def update_resource(
     return current.transaction(actor, "reservations.manage", action)
 
 
-class Reserve(IdempotentCommand):
-    resource_id: UUID
-    starts_at: datetime
-    ends_at: datetime
-    quantity: int = Field(default=1, ge=1, le=10000, strict=True)
-    purpose: str = Field(min_length=1, max_length=1000)
-
-
-class ReservationRead(DomainRead):
-    id: UUID
-    resource_id: UUID
-    reserved_by: UUID
-    starts_at: datetime
-    ends_at: datetime
-    quantity: int
-    purpose: str
-    status: Literal["active", "cancelled"]
-    availability_verified: bool
-    created_at: datetime
-    cancelled_at: datetime | None
-    revision: str
-    resource_name: str | None = None
-    reserved_by_name: str | None = None
-
-
-def availability(
-    repo: DomainRepository, resource: dict[str, Any], start: datetime, end: datetime
-) -> tuple[int, bool]:
-    available, verified, _reasons = availability_details(repo, resource, start, end)
-    return available, verified
-
-
-def room_search_occupancy(
-    repo: DomainRepository, room_ids: set[UUID], start: datetime, end: datetime
-) -> dict[str, Any]:
-    resources = repo.table("reservable_resources")
-    reservations = repo.table("resource_reservations")
-    occupied = set(
-        repo.db.execute(
-            select(resources.c.room_id)
-            .select_from(
-                resources.join(
-                    reservations, reservations.c.resource_id == resources.c.id
-                )
-            )
-            .where(
-                resources.c.room_id.in_(room_ids),
-                reservations.c.status == "active",
-                reservations.c.starts_at < end,
-                reservations.c.ends_at > start,
-            )
-        ).scalars()
-    )
-    return {
-        "source": "reservations",
-        "rooms": {
-            room_id: {"occupied": room_id in occupied, "coverage_complete": True}
-            for room_id in room_ids
-        },
-    }
-
-
-def room_change_impact(
-    repo: DomainRepository,
-    old: dict[str, Any],
-    proposed: dict[str, Any],
-    starts_at: datetime,
-    ends_at: datetime,
-) -> list[dict[str, Any]]:
-    reasons = []
-    if not proposed["is_active"]:
-        reasons.append("room_inactive")
-    elif not old["is_active"]:
-        reasons.append("room_reactivated")
-    if proposed["capacity"] != old["capacity"]:
-        reasons.append("capacity_review")
-    if proposed["room_type_code"] != old["room_type_code"]:
-        reasons.append("room_type_review")
-    if any(
-        old.get(key) != proposed.get(key)
-        for key in ("floor_id", "x", "y", "width", "height")
-    ):
-        reasons.append("location_review")
-    if not reasons:
-        return []
-    resource_ids = {
-        row["id"] for row in repo.rows("reservable_resources", room_id=old["id"])
-    }
-    reservations = repo.table("resource_reservations")
-    rows = repo.db.execute(
-        select(reservations).where(
-            reservations.c.resource_id.in_(resource_ids),
-            reservations.c.status == "active",
-            reservations.c.starts_at < ends_at,
-            reservations.c.ends_at > starts_at,
-        )
-    ).mappings()
-    return [
-        {
-            "source": "reservations",
-            "kind": "reservation",
-            "object_id": row["id"],
-            "occurrence_id": None,
-            "starts_at": row["starts_at"],
-            "ends_at": row["ends_at"],
-            "student_count": None,
-            "required_room_type_code": None,
-            "reasons": reasons,
-        }
-        for row in rows
-    ]
-
-
-@dataclass
-class AvailabilityInputs:
-    reservations: dict[UUID, list[dict[str, Any]]]
-    rooms: dict[UUID, dict[str, Any]]
-    unavailable_rooms: set[UUID]
-    occupancy: dict[UUID, list[dict[str, Any]]] | None
-
-
-def availability_details(
-    repo: DomainRepository,
-    resource: dict[str, Any],
-    start: datetime,
-    end: datetime,
-    *,
-    exclude_reservation_id: UUID | None = None,
-    inputs: AvailabilityInputs | None = None,
-) -> tuple[int, bool, list[str]]:
-    points = [(start, 0), (end, 0)]
-    reservations = (
-        inputs.reservations.get(resource["id"], [])
-        if inputs is not None
-        else repo.rows("resource_reservations", resource_id=resource["id"])
-    )
-    for row in reservations:
-        if (
-            row["id"] != exclude_reservation_id
-            and row["status"] == "active"
-            and overlaps(start, end, instant(row["starts_at"]), instant(row["ends_at"]))
-        ):
-            points.extend(
-                [
-                    (max(start, instant(row["starts_at"])), row["quantity"]),
-                    (min(end, instant(row["ends_at"])), -row["quantity"]),
-                ]
-            )
-    occupied = maximum = 0
-    for _time, delta in sorted(points, key=lambda p: (p[0], p[1])):
-        occupied += delta
-        maximum = max(maximum, occupied)
-    reasons = ["reservation_occupancy"] if maximum else []
-    if resource["room_id"]:
-        room = (
-            inputs.rooms[resource["room_id"]]
-            if inputs is not None
-            else repo.one("rooms", id=resource["room_id"])
-        )
-        require(room["is_active"], "Místnost není aktivní.")
-        unavailable = (
-            resource["room_id"] in inputs.unavailable_rooms
-            if inputs is not None
-            else any(
-                overlaps(start, end, instant(a["starts_at"]), instant(a["ends_at"]))
-                for a in repo.rows("room_unavailability", room_id=resource["room_id"])
-            )
-        )
-        if unavailable:
-            return 0, True, [*reasons, "room_unavailable"]
-        sources = (
-            inputs.occupancy.get(resource["room_id"], [])
-            if inputs is not None and inputs.occupancy is not None
-            else hook_results(
-                "reservations.room_occupancy", repo, resource["room_id"], start, end
-            )
-        )
-        if any(source.get("occupied", False) for source in sources):
-            return 0, True, [*reasons, "teaching_occupancy"]
-        verified = bool(sources) and all(
-            source.get("coverage_complete", False) for source in sources
-        )
-    else:
-        verified = True
-    if not verified:
-        reasons.append("occupancy_unverified")
-    return max(0, resource["capacity"] - maximum), verified, reasons
-
-
-def availability_inputs(
-    repo: DomainRepository,
-    resources: list[dict[str, Any]],
-    start: datetime,
-    end: datetime,
-) -> AvailabilityInputs:
-    resource_ids = {row["id"] for row in resources}
-    room_ids = {row["room_id"] for row in resources if row["room_id"] is not None}
-    reservations_table = repo.table("resource_reservations")
-    reservations: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
-    for row in repo.db.execute(
-        select(reservations_table).where(
-            reservations_table.c.resource_id.in_(resource_ids),
-            reservations_table.c.status == "active",
-            reservations_table.c.starts_at < end,
-            reservations_table.c.ends_at > start,
-        )
-    ).mappings():
-        reservations[row["resource_id"]].append(dict(row))
-    rooms_table = repo.table("rooms")
-    rooms = {
-        row["id"]: dict(row)
-        for row in repo.db.execute(
-            select(rooms_table).where(rooms_table.c.id.in_(room_ids))
-        ).mappings()
-    }
-    unavailability = repo.table("room_unavailability")
-    unavailable_rooms = set(
-        repo.db.execute(
-            select(unavailability.c.room_id).where(
-                unavailability.c.room_id.in_(room_ids),
-                unavailability.c.starts_at < end,
-                unavailability.c.ends_at > start,
-            )
-        ).scalars()
-    )
-    hooks = [
-        manifest.get("api", {}).get("hooks", {}) for manifest in definitions.values()
-    ]
-    can_batch = all(
-        ("reservations.room_occupancy" in item)
-        == ("reservations.rooms_occupancy" in item)
-        for item in hooks
-    )
-    occupancy: dict[UUID, list[dict[str, Any]]] | None = None
-    if can_batch:
-        occupancy = {room_id: [] for room_id in room_ids}
-        if room_ids:
-            for source in hook_results(
-                "reservations.rooms_occupancy", repo, room_ids, start, end
-            ):
-                for room_id in room_ids:
-                    occupancy[room_id].append(source.get("rooms", {}).get(room_id, {}))
-    return AvailabilityInputs(reservations, rooms, unavailable_rooms, occupancy)
-
-
-class AvailabilityRead(DomainRead):
-    resource_id: UUID
-    starts_at: datetime
-    ends_at: datetime
-    requested_quantity: int
-    available_quantity: int
-    available: bool
-    verified: bool
-    reasons: list[str]
-
-
-class ReservationOccupancyInterval(DomainRead):
-    starts_at: datetime
-    ends_at: datetime
-    reserved_quantity: int
-
-
-class ReservationOccupancyRead(DomainRead):
-    resource_id: UUID
-    starts_at: datetime
-    ends_at: datetime
-    capacity: int
-    intervals: list[ReservationOccupancyInterval]
-    scope: Literal["active_reservations"] = Field(
-        default="active_reservations",
-        description=(
-            "Pouze aktivní rezervace; výuka a nedostupnost místnosti se posuzují "
-            "v náhledu dostupnosti zdroje."
-        ),
-    )
-
-
 @router.get(
     "/resources/{resource_id}/occupancy", response_model=ReservationOccupancyRead
 )
@@ -544,16 +239,6 @@ def resource_occupancy(
         )
 
     return current.transaction(actor, access_permission(actor), read)
-
-
-class AvailableResource(DomainRead):
-    id: UUID
-    name: str
-    kind: Literal["room", "equipment"]
-    room_id: UUID | None
-    available_quantity: int
-    verified: bool
-    reasons: list[str]
 
 
 @router.get("/resources/available", response_model=list[AvailableResource])
@@ -690,35 +375,11 @@ def reserve(payload: Reserve, actor: CurrentContextDep, session: SessionDep) -> 
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
+        if payload.event_occurrence_id:
+            event_access(current.repo, fresh, payload.event_occurrence_id)
+
         def apply() -> dict[str, Any]:
-            require(
-                payload.starts_at.tzinfo is not None
-                and payload.ends_at.tzinfo is not None
-                and payload.starts_at
-                < payload.ends_at
-                <= payload.starts_at + timedelta(days=31),
-                "Rezervace musí mít časové pásmo a délku nejvýše 31 dnů.",
-                reason="reservation_interval_invalid",
-            )
-            resource = current.repo.one("reservable_resources", id=payload.resource_id)
-            require(resource["is_active"], "Zdroj není aktivní.")
-            available, verified = availability(
-                current.repo, resource, payload.starts_at, payload.ends_at
-            )
-            if available < payload.quantity:
-                reject(
-                    "reservation_capacity_exceeded",
-                    "Zdroj není v požadovaném intervalu dostupný.",
-                    available_quantity=available,
-                    requested_quantity=payload.quantity,
-                )
-            entity = ResourceReservation(
-                **payload.model_dump(exclude={"command_id"}),
-                reserved_by=fresh.user.id,
-                availability_verified=verified,
-            )
-            current.repo.add(entity)
-            current.repo.flush()
+            entity = persist_reservation(current.repo, fresh, payload)
             audit(current, fresh, "reservations.created", entity)
             row = entity.model_dump()
             return ReservationRead.model_validate(
@@ -820,13 +481,6 @@ def reservations(
     return current.transaction(actor, access_permission(actor), read)
 
 
-class UpdateReservation(RevisionCommand):
-    starts_at: datetime
-    ends_at: datetime
-    quantity: int = Field(default=1, ge=1, le=10000, strict=True)
-    purpose: str = Field(min_length=1, max_length=1000)
-
-
 @router.patch("/{reservation_id}", response_model=ReservationRead)
 def update_reservation(
     reservation_id: UUID,
@@ -839,6 +493,8 @@ def update_reservation(
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
+        if payload.event_occurrence_id:
+            event_access(current.repo, fresh, payload.event_occurrence_id)
         existing = current.repo.one("resource_reservations", id=reservation_id)
         authorize(
             existing["reserved_by"] == fresh.user.id
@@ -870,25 +526,16 @@ def update_reservation(
                 reason="reservation_interval_invalid",
             )
             resource = current.repo.one("reservable_resources", id=entity.resource_id)
-            require(
-                resource["is_active"],
-                "Zdroj není aktivní.",
-                reason="reservation_resource_inactive",
-            )
-            available, verified, _reasons = availability_details(
+            verified = check_availability(
                 current.repo,
                 resource,
                 payload.starts_at,
                 payload.ends_at,
+                payload.quantity,
                 exclude_reservation_id=entity.id,
             )
-            if available < payload.quantity:
-                reject(
-                    "reservation_capacity_exceeded",
-                    "Zdroj není v požadovaném intervalu dostupný.",
-                    available_quantity=available,
-                    requested_quantity=payload.quantity,
-                )
+            if "event_occurrence_id" in payload.model_fields_set:
+                entity.event_occurrence_id = payload.event_occurrence_id
             entity.starts_at = payload.starts_at
             entity.ends_at = payload.ends_at
             entity.quantity = payload.quantity
@@ -959,94 +606,21 @@ def cancel(
     return current.transaction(actor, access_permission(actor), action)
 
 
-def timetable_additional_issues(
-    repo: DomainRepository, lessons: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
-    resources = {
-        r["id"]: r["room_id"] for r in repo.rows("reservable_resources") if r["room_id"]
-    }
-    result = []
-    for reservation in repo.rows("resource_reservations"):
-        if (
-            reservation["status"] != "active"
-            or reservation["resource_id"] not in resources
-        ):
-            continue
-        for lesson in lessons:
-            if lesson["room_id"] == resources[reservation["resource_id"]] and overlaps(
-                lesson["starts_at"],
-                lesson["ends_at"],
-                instant(reservation["starts_at"]),
-                instant(reservation["ends_at"]),
-            ):
-                result.append(
-                    {
-                        "code": "reservation_collision",
-                        "message": "Učebna je obsazena rezervací.",
-                        "entry_ids": [lesson["timetable_entry_id"]],
-                        "room_id": lesson["room_id"],
-                        "first_date": lesson["starts_at"].date(),
-                    }
-                )
-    return result
-
-
-def timetable_change_impacts(
-    repo: DomainRepository,
-    before: list[dict[str, Any]],
-    after: list[dict[str, Any]],
-    actor: AccessContext | None,
-) -> list[dict[str, Any]]:
-    resources = {
-        row["id"]: row["room_id"]
-        for row in repo.rows("reservable_resources")
-        if row["room_id"] is not None
-    }
-    result: dict[tuple[UUID, UUID], dict[str, Any]] = {}
-    for lesson, proposed in [(row, False) for row in before] + [
-        (row, True) for row in after
-    ]:
-        if lesson["room_id"] is None:
-            continue
-        for reservation in repo.rows("resource_reservations", status="active"):
-            if resources.get(reservation["resource_id"]) != lesson[
-                "room_id"
-            ] or not overlaps(
-                lesson["starts_at"],
-                lesson["ends_at"],
-                reservation["starts_at"],
-                reservation["ends_at"],
-            ):
-                continue
-            key = (lesson["lesson_occurrence_id"], reservation["id"])
-            blocking = proposed and lesson["change_type"] != "cancelled"
-            result[key] = {
-                "occurrence_id": key[0],
-                "source_type": "resource_reservations",
-                "source_id": key[1],
-                "disposition": "conflict"
-                if blocking or result.get(key, {}).get("blocking")
-                else "review",
-                "blocking": blocking or result.get(key, {}).get("blocking", False),
-            }
-    return list(result.values())
-
-
-def media_authorize(
-    repo: DomainRepository,
-    actor: AccessContext,
-    source_type: str,
-    source_id: UUID,
-    write: bool,
-) -> bool | None:
-    if source_type != "resource_reservations":
-        return None
-    rows = repo.rows(source_type, id=source_id)
-    return bool(
-        rows
-        and (
-            "reservations.manage" in actor.permissions
-            or "reservations.use" in actor.permissions
-            and rows[0]["reserved_by"] == actor.user.id
-        )
+@router.get(
+    "/event-occurrences/{occurrence_id}/impact", response_model=list[ReservationImpact]
+)
+def event_impact(
+    occurrence_id: UUID,
+    starts_at: datetime,
+    ends_at: datetime,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = service(
+        session, "resource_reservations", ResourceReservation, "reservations.use"
     )
+
+    def read(fresh: AccessContext) -> list[ReservationImpact]:
+        return reservation_moves(current.repo, fresh, occurrence_id, starts_at, ends_at)
+
+    return current.transaction(actor, access_permission(actor), read)

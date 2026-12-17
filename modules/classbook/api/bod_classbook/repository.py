@@ -4,7 +4,7 @@ from datetime import UTC, date
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.users.models import utcnow
 from bod_school.audiences import own_students
@@ -54,7 +54,7 @@ class ClassbookRepository(DomainRepository):
         if "classbook.manage" in actor.permissions:
             return entries.c.id.is_not(None)
         if actor.context_type == "teacher":
-            return entries.c.actual_teacher_id == actor.user.id
+            return entries.c.actual_teacher_id == actor.person_id
         participants = self.table("classbook_participants")
         return and_(
             entries.c.status == "signed",
@@ -203,12 +203,12 @@ class ClassbookRepository(DomainRepository):
             else delegations.c.can_view_reason
         )
         return or_(
-            classes.c.class_teacher_id == actor.user.id,
+            classes.c.class_teacher_id == actor.person_id,
             exists(
                 select(1)
                 .where(
                     delegations.c.class_id == classes.c.id,
-                    delegations.c.delegate_id == actor.user.id,
+                    delegations.c.delegate_id == actor.person_id,
                     delegations.c.starts_at <= now,
                     now < delegations.c.ends_at,
                     delegations.c.revoked_at.is_(None),
@@ -280,7 +280,7 @@ class ClassbookRepository(DomainRepository):
     def can_view_request_reason(self, actor: AccessContext, request_id: UUID) -> bool:
         from datetime import timedelta
 
-        from bod_core.domain.services import instant
+        from bod_core.domain.service import instant
         from bod_core.operations.configuration import school_zone
         from bod_school.repository import active_on
 
@@ -317,7 +317,7 @@ class ClassbookRepository(DomainRepository):
         delegated = {
             row["class_id"]
             for row in self.rows(
-                "classbook_teacher_delegations", delegate_id=actor.user.id
+                "classbook_teacher_delegations", delegate_id=actor.person_id
             )
             if row["revoked_at"] is None
             and row["can_view_reason"]
@@ -329,7 +329,7 @@ class ClassbookRepository(DomainRepository):
             if not any(
                 active_on(row, day)
                 and (
-                    classes[row["class_id"]]["class_teacher_id"] == actor.user.id
+                    classes[row["class_id"]]["class_teacher_id"] == actor.person_id
                     or row["class_id"] in delegated
                 )
                 and years[classes[row["class_id"]]["school_year_id"]]["starts_on"]
@@ -353,7 +353,7 @@ class ClassbookRepository(DomainRepository):
             self.table("classbook_entries"),
         )
         subjects, groups = self.table("subjects"), self.table("teaching_groups")
-        users = self.table("users")
+        users = self.table("people")
         items, requests = (
             self.table("absence_excuse_items"),
             self.table("absence_excuse_requests"),
@@ -595,8 +595,8 @@ class ClassbookRepository(DomainRepository):
         if status is not None:
             query = query.where(requests.c.status == status)
         if not inbox and actor.context_type == "parent":
-            from .domain_service import ClassbookDomainService
             from .resources import RESOURCES
+            from .service import ClassbookDomainService
 
             current = ClassbookDomainService(self.db, RESOURCES[0])
             visible = []

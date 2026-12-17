@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import type { ButtonProps } from "../ui/actions/Button";
 
 export type ReferenceLabels = Record<string, Record<string, string>>;
@@ -8,7 +9,13 @@ export interface RecordValue {
   description?: string;
   tone?: ButtonProps["tone"] | "neutral";
 }
+export interface RecordControlProps {
+  label: string;
+  value: unknown;
+  onChange?: (value: unknown) => void;
+}
 export interface FieldDefinition {
+  control?: ComponentType<RecordControlProps>;
   name: string;
   label: string;
   type: string;
@@ -21,6 +28,7 @@ export interface FieldDefinition {
   optionLabels?: Record<string, string>;
   optionTones?: Partial<Record<string, ButtonProps["tone"]>>;
   reference?: string;
+  referenceKey?: "person_id";
   maxLength?: number;
   min?: number;
   max?: number;
@@ -39,6 +47,7 @@ export interface ResourceDefinition {
   emptyTitle?: string;
   path: string;
   itemPath: string;
+  detailFromList?: boolean;
   permission: string;
   keys: string[];
   fields: FieldDefinition[];

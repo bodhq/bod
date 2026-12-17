@@ -1,34 +1,37 @@
 import hashlib
-from datetime import datetime, timedelta
-from io import BytesIO
+from datetime import timedelta
 from typing import Annotated, Any
 from urllib.parse import quote, unquote
 from uuid import UUID
-from zipfile import BadZipFile, ZipFile
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.config import settings
-from bod_core.domain.resource import Resource
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import DomainService, authorize, instant, require
-from bod_core.exceptions import AppException, ErrorCode
-from bod_core.modules import hook_results
-from bod_core.operations.service import IdempotentCommand, execute
-from bod_core.users.models import utcnow
-from defusedxml import ElementTree
-from defusedxml.common import DefusedXmlException
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import Header, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from pydantic import Field
+
+from bod_core.access.service import AccessContext
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.config import settings
+from bod_core.domain.router import domain_router
+from bod_core.domain.service import authorize, instant, require
+from bod_core.exceptions import AppException, ErrorCode
+from bod_core.operations.schemas import IdempotentCommand
+from bod_core.operations.service import execute
+from bod_core.users.models import utcnow
 
 from .models import MediaFile, MediaLink
+from .schemas import (
+    AttachFile,
+    MediaAttachmentRead,
+    MediaFileRead,
+    MediaLinkRead,
+    MediaPreview,
+)
+from .service import (
+    authorized_file,
+    permitted,
+    preview_office,
+    service,
+    upload_permission,
+)
 from .storage import (
     ALLOWED_TYPES,
     MAX_FILE_BYTES,
@@ -37,65 +40,7 @@ from .storage import (
     validate_file,
 )
 
-router = APIRouter(
-    prefix="/media",
-    tags=["media"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
-
-
-class MediaFileRead(DomainRead):
-    id: UUID
-    uploaded_by: UUID
-    filename: str
-    content_type: str
-    size_bytes: int
-    sha256: str
-    created_at: datetime
-    expires_at: datetime
-
-
-class AttachFile(IdempotentCommand):
-    file_id: UUID
-    source_type: str = Field(min_length=1, max_length=100)
-    source_id: UUID
-
-
-class MediaLinkRead(DomainRead):
-    id: UUID
-    file_id: UUID
-    source_type: str
-    source_id: UUID
-    created_at: datetime
-
-
-def service(session: SessionDep) -> DomainService:
-    return DomainService(
-        session,
-        Resource(
-            "media_files",
-            MediaFile,
-            DomainInput,
-            DomainInput,
-            MediaFileRead,
-            "profile.self.read",
-            lock_namespace="media",
-        ),
-    )
-
-
-def permitted(
-    current: DomainService,
-    actor: AccessContext,
-    source_type: str,
-    source_id: UUID,
-    write: bool,
-) -> bool:
-    checks = hook_results(
-        "media.authorize", current.repo, actor, source_type, source_id, write
-    )
-    return any(c is True for c in checks) and not any(c is False for c in checks)
+router = domain_router("/media", "media")
 
 
 @router.post(
@@ -196,7 +141,7 @@ async def upload(
 
             return execute(current.repo, fresh, command, "media.upload", None, apply)
 
-        return current.transaction(actor, "profile.self.update", action)
+        return current.transaction(actor, upload_permission(actor), action)
 
     return await run_in_threadpool(store)
 
@@ -258,25 +203,7 @@ def attach(
 
         return execute(current.repo, fresh, payload, "media.attach", None, apply)
 
-    return current.transaction(actor, "profile.self.update", action)
-
-
-def authorized_file(
-    current: DomainService, actor: AccessContext, file_id: UUID
-) -> dict[str, Any]:
-    file = current.repo.one("media_files", id=file_id)
-    links = current.repo.rows("media_links", file_id=file_id)
-    authorize(
-        any(
-            permitted(current, actor, link["source_type"], link["source_id"], False)
-            for link in links
-        )
-        if links
-        else file["uploaded_by"] == actor.user.id
-        and instant(file["expires_at"]) > utcnow(),
-        "K příloze nemáš přístup.",
-    )
-    return file
+    return current.transaction(actor, upload_permission(actor), action)
 
 
 @router.get(
@@ -309,88 +236,11 @@ def download(file_id: UUID, actor: CurrentContextDep, session: SessionDep) -> Re
             },
         )
 
-    return current.transaction(actor, "profile.self.read", read)
-
-
-class MediaPreview(DomainRead):
-    id: UUID
-    filename: str
-    content_type: str
-    kind: str
-    text: str | None = None
-    truncated: bool = False
-    inline_url: str | None = None
-
-
-def preview_office(data: bytes, content_type: str) -> str:
-    try:
-        with ZipFile(BytesIO(data)) as archive:
-            if content_type.endswith("wordprocessingml.document"):
-                names = ["word/document.xml"]
-            elif content_type.endswith("spreadsheetml.sheet"):
-                strings: list[str] = []
-                try:
-                    member = archive.getinfo("xl/sharedStrings.xml")
-                    if member.file_size <= 2 * 1024 * 1024:
-                        root = ElementTree.fromstring(
-                            archive.read(member), forbid_dtd=True
-                        )
-                        strings = [
-                            "".join(item.itertext())
-                            for item in root
-                            if item.tag.endswith("}si")
-                        ]
-                except KeyError:
-                    pass
-                try:
-                    sheet = archive.getinfo("xl/worksheets/sheet1.xml")
-                except KeyError:
-                    return ""
-                if sheet.file_size > 2 * 1024 * 1024:
-                    return ""
-                root = ElementTree.fromstring(archive.read(sheet), forbid_dtd=True)
-                rows = []
-                for row in root.iter():
-                    if not row.tag.endswith("}row"):
-                        continue
-                    cells = []
-                    for cell in row:
-                        if not cell.tag.endswith("}c"):
-                            continue
-                        value = "".join(cell.itertext()).strip()
-                        if cell.get("t") == "s" and value.isdigit():
-                            index = int(value)
-                            value = strings[index] if index < len(strings) else ""
-                        cells.append(value)
-                    rows.append("\t".join(cells))
-                    if len(rows) >= 100:
-                        break
-                return "\n".join(rows)
-            else:
-                names = ["ppt/slides/slide1.xml"]
-            parts: list[str] = []
-            for name in names:
-                try:
-                    member = archive.getinfo(name)
-                except KeyError:
-                    continue
-                if member.file_size > 2 * 1024 * 1024:
-                    continue
-                root = ElementTree.fromstring(archive.read(member), forbid_dtd=True)
-                parts.extend(
-                    value.strip() for value in root.itertext() if value.strip()
-                )
-            return " ".join(parts)
-    except (
-        BadZipFile,
-        ElementTree.ParseError,
-        DefusedXmlException,
-        ValueError,
-        RuntimeError,
-    ) as error:
-        raise AppException(
-            422, ErrorCode.VALIDATION_ERROR, "Soubor nelze zobrazit."
-        ) from error
+    return current.transaction(
+        actor,
+        "media.upload" if "media.upload" in actor.permissions else "profile.self.read",
+        read,
+    )
 
 
 @router.get("/files/{file_id}/preview", response_model=MediaPreview)
@@ -431,7 +281,11 @@ def preview_file(
             truncated=len(contents) > 8000,
         )
 
-    return current.transaction(actor, "profile.self.read", read)
+    return current.transaction(
+        actor,
+        "media.upload" if "media.upload" in actor.permissions else "profile.self.read",
+        read,
+    )
 
 
 @router.get("/files/{file_id}/inline", response_class=Response)
@@ -457,7 +311,11 @@ def inline_file(
             },
         )
 
-    return current.transaction(actor, "profile.self.read", read)
+    return current.transaction(
+        actor,
+        "media.upload" if "media.upload" in actor.permissions else "profile.self.read",
+        read,
+    )
 
 
 @router.delete("/links/{link_id}", status_code=204)
@@ -480,13 +338,7 @@ def detach(link_id: UUID, actor: CurrentContextDep, session: SessionDep) -> None
         )
         current.repo.remove(link)
 
-    current.transaction(actor, "profile.self.update", action)
-
-
-class MediaAttachmentRead(MediaLinkRead):
-    filename: str
-    content_type: str
-    size_bytes: int
+    current.transaction(actor, upload_permission(actor), action)
 
 
 @router.get("/links", response_model=list[MediaAttachmentRead])
@@ -521,4 +373,8 @@ def attachments(
         )
         return [dict(row) for row in session.execute(query).mappings()]
 
-    return current.transaction(actor, "profile.self.read", read)
+    return current.transaction(
+        actor,
+        "media.upload" if "media.upload" in actor.permissions else "profile.self.read",
+        read,
+    )

@@ -1,6 +1,8 @@
 # Sprint 3
 
-**Stav při review:** 11. 12. 2026
+**Termín review:** 18. 12. 2026
+
+**Podklady aktualizovány:** 17. 12. 2026
 
 **Předchozí review:** [Sprint 2](sprint-2.md), ukončený 13. 11. 2026
 
@@ -28,7 +30,17 @@ výkon na celé velké škole zatím doložený není.
 | Společné rozhraní | Základní vizuální identita a responzivní komponenty. | Sjednocené ovládací prvky, navigace, dialogy, formuláře, načítání a lokalizace. Změny mají společná vizuální pravidla. |
 | Provoz a modularita | Příprava nasazení, aktualizací, záloh a obnovy. | Samostatné verzované balíky agend, správa jejich životního cyklu a dokumentovaný instalační postup. Sdílené závislosti dodává jádro. |
 
-## Eliáš Jan Procházka — frontend, UX a společná analytická část
+## Co přibylo od původního termínu 11. prosince
+
+| Oblast | Co lze předvést | Co ještě ověřit |
+| --- | --- | --- |
+| Rozvrh | Generátor zohledňuje vybavení učeben, skládá bloky a přiděluje místnosti společně. | Složitější souběhy na zadání celé školy a srozumitelnost výsledku pro rozvrháře. |
+| Evidence | Záznam osoby lze vést i bez účtu. Při zařazování žáků lze před zápisem zkontrolovat dopady. | Převod dat existující školy včetně rodin a duplicitních jmen. |
+| Komunikace | Týmové kanály, přímé zprávy, společné přílohy a náhled příjemců skupinových zmínek. | Rozlišení citace a samostatného vlákna ve všech částech webu. |
+| Další agendy | Ve vývojové verzi mají hodnocení, úkoly, formuláře, kalendář i rezervace vlastní webové rozhraní. | Dokončení jednotlivých postupů pro různé role a ověření všech návazností. |
+| Zpětná vazba | Interaktivní ukázka rozvrhu, návody podle rolí a vstup do komunity. | První samostatné průchody lidí, kteří se na vývoji nepodíleli. |
+
+## Eliáš Jan Procházka a práce na rozhraní
 
 - Zjednodušení přípravy rozvrhu a propojení existujících API do pracovního postupu.
 - Ruční editor, ovládání generátoru, přehled výsledku a náhled změn před uložením.
@@ -36,16 +48,26 @@ výkon na celé velké škole zatím doložený není.
   dalším zlepšováním, průběžné ukládání a oddělení přípustnosti od preferenčního skóre.
 - Sjednocení společných komponent, přístupnosti, lokalizace a mobilního ovládání.
 - Modularita instalace, provozní nástroje, automatizace kontrol a webová dokumentace.
+- Propojení nových agend se společným API klientem, práce s přílohami a náhled příjemců zpráv.
 
-## Filip Nagy — backend a databáze
+## Filip Nagy a práce na serveru a databázi
 
 - Rozšíření kontraktů plánování, školních skupin, učeben a práce se školním rokem.
 - API pro změny výuky, schvalování požadavků, přístupy a související školní postupy.
 - Analytické kontrakty pro kontroly, porovnávání variant a dopady změn.
-- Rozšíření API dalších agend; jejich dostupnost v API sama o sobě neznamená
-  dokončené uživatelské rozhraní.
+- Oddělení osoby od přihlašovacího účtu, příprava importních profilů,
+  vazby rodin a kontroly školní evidence.
+- Oddělení citace od cíle zprávy, kontroly příjemců a náhled dopadu přesunu události.
 
-## Týmové review
+## Ukázka pro review
+
+1. Připravit dělenou třídu, vybrat odbornou učebnu a zamknout jednu hodinu.
+2. Sestavit rozvrh, vysvětlit zbývající preference a převzít ověřený návrh.
+3. Zveřejnit variantu a ověřit, co vidí konkrétní žák a učitel.
+4. Navrhnout jednorázovou změnu, schválit ji a ověřit dopad ve třídnici.
+5. Ukázat, kde se hlásí nejasnosti a jak je reprodukovat bez osobních údajů.
+
+## Podklady k týmovému hodnocení
 
 ### Co bylo ověřeno
 
@@ -58,26 +80,26 @@ výkon na celé velké škole zatím doložený není.
 - Pohledy žáka, rodiče a učitele, tisk do PDF, CSV, vytvoření a zrušení
   kalendářového odběru.
 - Rozvrhové obrazovky na desktopu a při šířce 320 px včetně 200% zvětšení textu.
-- Celá funkční sada bez kontroly pokrytí: 635 API testů, 27 PostgreSQL/Redis
-  testů a 263 frontendových testů. Generátor má také samostatný regresní test
-  výpočtu, převzetí a publikace.
+- Při přípravě podkladů prošlo 263 testů webu a 25 vybraných testů
+  se samostatnou databází PostgreSQL. Generátor má samostatný regresní test
+  výpočtu, převzetí a publikace. Výsledek platí pro testované scénáře.
 
 ### Co zbývá a proč
 
-- Celkové měřené pokrytí API je 58,16 %, pod cílovými 80 %. Pro pilotní
+- Při dřívějším měření dosáhlo pokrytí API 58,16 % oproti cíli 80 %. Pro pilotní
   řadu 0.2.x je dočasně povolen práh 50 % při zachování povinných testů
   a měření. Doplnění regresních testů a návrat k 80 % zůstávají otevřené
   v úkolu #26; výjimka neznamená úplné ověření produkční připravenosti.
-- Dokončit vynucení požadavků na vybavení v generátoru a zobrazování všech
-  kapacitních konfliktů už v náhledu hromadného zařazení žáků.
+- Ověřit shodu náhledu a výsledného zápisu při souběžných změnách
+  kapacit a vybavení učeben.
 - Ověřit více reálných zadání včetně celé školy přibližně se 40 třídami,
   složitých dělení, odborných učeben a různých týdenních cyklů.
 - Nechat rozvrhářku projít celý postup bez vedení autora a zaznamenat místa,
   kde neví, jak pokračovat. Technický průchod nenahrazuje uživatelské ověření.
 - Rozlišovat přípustný výsledek, splnění preferencí a prokázané optimum.
   Dokončený výpočet ani nízká penalizace samy nezaručují nejlepší možný rozvrh.
-- Pokračovat v napojování zbývajících API do dalších agend. Rozvrhový modul
-  není totéž co plnohodnotná náhrada všech funkcí Bakalářů.
+- Pokračovat v napojování zbývajících API do dalších agend. Samostatně
+  ověřit, které každodenní postupy školy už aplikace pokrývá.
 
 ### Změna oproti minulému výhledu
 

@@ -14,9 +14,8 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
-import "../permanent-print.css";
-import { usePermanentExport } from "../usePermanentExport";
-import { useTimetablePrint } from "../useTimetablePrint";
+import { usePermanentExport } from "../hooks/usePermanentExport";
+import { useTimetablePrint } from "../hooks/useTimetablePrint";
 import { PermanentTimetableSheet } from "./PermanentTimetableSheet";
 
 type Props = {
@@ -63,6 +62,7 @@ function ExportDialog({
     >
       <div className="ui-stack">
         <ChoiceGroup
+          variant="filter"
           label={t("permanent.scope")}
           value={model.scope}
           onChange={(value) => model.setScope(value as PermanentScope)}
@@ -88,6 +88,7 @@ function ExportDialog({
           {overview.cycle_weeks.length > 1 &&
             (overview.cycle_weeks.length <= 3 ? (
               <ChoiceGroup
+                variant="filter"
                 label={t("permanent.weeks")}
                 value={model.week}
                 onChange={model.setWeek}
@@ -119,28 +120,21 @@ function ExportDialog({
               </Select>
             ))}
         </div>
-        <p>{t("permanent.format")}</p>
+
         {model.groupLimited && <p role="status">{t("permanent.groupLimited")}</p>}
         {model.ready && model.selected ? (
-          <section
-            className="permanent-print-preview"
-            aria-label={t("permanent.preview")}
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: posouvatelny tiskovy nahled musi byt pristupny klavesnici
-            tabIndex={0}
-          >
-            <div className="permanent-print-pages" ref={content}>
-              <PermanentTimetableSheet
-                sheet={model.sheet}
-                scope={model.scope}
-                name={model.selected.label}
-                plan={overview.plan.name}
-                version={overview.version.name}
-                status={model.status}
-                validity={model.validity}
-                note={model.groupLimited ? t("permanent.groupLimited") : undefined}
-              />
-            </div>
-          </section>
+          <PermanentTimetableSheet
+            content={content}
+            sheet={model.sheet}
+            scope={model.scope}
+            name={model.selected.label}
+            plan={overview.plan.name}
+            version={overview.version.name}
+            status={model.status}
+            validFrom={overview.version.valid_from}
+            validTo={overview.version.valid_to}
+            note={model.groupLimited ? t("permanent.groupLimited") : undefined}
+          />
         ) : (
           <EmptyState title={t("permanent.empty")} />
         )}

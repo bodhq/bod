@@ -2,9 +2,10 @@ import {
   confirmPreviewApiV1TimetableChangePreviewsPreviewIdApplyPost,
   createPreviewApiV1TimetableTimetableVersionsVersionIdChangePreviewsPost,
   placementRecommendationsApiV1TimetableTimetableVersionsVersionIdPlacementRecommendationsPost,
+  roomsForAssignmentApiV1TimetableTimetableVersionsVersionIdTeachingAssignmentsAssignmentIdSuitableRoomsGet,
   writePlacementsApiV1TimetableTimetableVersionsVersionIdPlacementsPost,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData } from "@bod/core";
+import { apiClient, apiData, collectPages } from "@bod/core";
 
 export const placementApi = {
   recommend: async (
@@ -67,3 +68,19 @@ export const placementApi = {
       }),
     ),
 };
+
+export const getSuitableRooms = (versionId: string, assignmentId: string, signal?: AbortSignal) =>
+  collectPages(
+    async (offset, limit) =>
+      apiData(
+        await roomsForAssignmentApiV1TimetableTimetableVersionsVersionIdTeachingAssignmentsAssignmentIdSuitableRoomsGet(
+          {
+            client: apiClient,
+            path: { version_id: versionId, assignment_id: assignmentId },
+            query: { offset, limit },
+            signal,
+          },
+        ),
+      ),
+    signal,
+  );

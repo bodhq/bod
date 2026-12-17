@@ -1,18 +1,17 @@
+import type { applyAppearance } from "../../../packages/core-web/src/appearance/attributes";
+
 // bezi v head pred prvnim vykreslenim, bez cekani na aplikacni baliky
-export function prepareAppearance() {
+export function prepareAppearance(apply: typeof applyAppearance) {
   const root = document.documentElement;
+  let dark = matchMedia("(prefers-color-scheme: dark)").matches;
   try {
     const theme = localStorage.getItem("theme");
-    root.classList.toggle(
-      "dark",
-      theme === "dark" ||
-        ((!theme || theme === "system") && matchMedia("(prefers-color-scheme: dark)").matches),
-    );
+    if (theme === "light" || theme === "dark") dark = theme === "dark";
     const appearance = JSON.parse(localStorage.getItem("bod-appearance-storage") ?? "null")?.state;
-    if (appearance?.reduceMotion) root.dataset.reduceMotion = "true";
-    if (appearance?.sidebarCollapsed) root.dataset.sidebarCollapsed = "true";
+    if (appearance && typeof appearance === "object") apply(appearance);
   } catch {
-    root.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
+    // bez ulozenych predvoleb zustava dostupny motiv prohlizece
   }
-  root.style.colorScheme = root.classList.contains("dark") ? "dark" : "light";
+  root.classList.toggle("dark", dark);
+  root.style.colorScheme = dark ? "dark" : "light";
 }

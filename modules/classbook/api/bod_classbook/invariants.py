@@ -2,9 +2,9 @@
 
 from typing import Any
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import conflict, instant, overlaps, require
+from bod_core.domain.service import conflict, instant, overlaps, require
 from bod_core.users.models import utcnow
 from bod_school.validation import validate_group_source
 
@@ -51,7 +51,7 @@ def timetable_change_impacts(
                 or (
                     {"classbook.read", "classbook.write"} <= actor.permissions
                     and actor.context_type == "teacher"
-                    and row["actual_teacher_id"] == actor.user.id
+                    and row["actual_teacher_id"] == actor.person_id
                 )
             )
             unchanged = (

@@ -1,0 +1,63 @@
+import type { FormField } from "@bod/api-client";
+
+import { useTranslation } from "@bod/core";
+import {
+  AlignLeft,
+  CalendarDays,
+  CircleDot,
+  Hash,
+  ListChecks,
+  Paperclip,
+  Star,
+  TextCursorInput,
+  ToggleRight,
+} from "lucide-react";
+
+export const fieldIcons = {
+  text: AlignLeft,
+  short_text: TextCursorInput,
+  long_text: AlignLeft,
+  date: CalendarDays,
+  file: Paperclip,
+  number: Hash,
+  rating: Star,
+  choice: CircleDot,
+  multiple_choice: ListChecks,
+  boolean: ToggleRight,
+};
+
+export function FieldSummary({ field, compact = false }: { field: FormField; compact?: boolean }) {
+  const { t } = useTranslation("forms");
+  const Icon = fieldIcons[field.type];
+  const options = field.type === "boolean" ? [t("yes"), t("no")] : field.options;
+  return (
+    <span className="form-field-copy" data-compact={compact || undefined}>
+      <Icon size={17} aria-hidden="true" />
+      <span>
+        <span className="sr-only">{t(field.type)} </span>
+        <span className="form-field-label">{field.label || t("library.blank")}</span>
+        {!compact && (
+          <span className="form-field-description">
+            {options?.length ? options.join(", ") : t(field.type)}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
+export function QuestionPreview({ fields }: { fields: FormField[] }) {
+  const { t } = useTranslation("forms");
+  return (
+    <ol className="form-question-preview">
+      {fields.map((field) => (
+        <li key={field.id}>
+          <FieldSummary field={field} />
+          <span className="form-field-description">
+            {t(field.required !== false ? "library.required" : "library.optional")}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}

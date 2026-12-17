@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlmodel import SQLModel
@@ -121,7 +123,7 @@ def school_record_references(connection: Connection) -> None:
     )
 
 
-UPGRADES = (
+UPGRADES: tuple[Callable[[Connection], None], ...] = (
     message_reactions,
     message_threads,
     message_editing,
@@ -135,3 +137,183 @@ UPGRADES = (
     channel_permissions,
     school_record_references,
 )
+
+
+def ordered_change_cursor(connection: Connection) -> None:
+    connection.execute(
+        text("""
+        CREATE OR REPLACE FUNCTION bod_order_communication_change()
+        RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            PERFORM pg_advisory_xact_lock(7463812051);
+            NEW.sequence := nextval(pg_get_serial_sequence(
+                format('%I.%I', TG_TABLE_SCHEMA, TG_TABLE_NAME), 'sequence'
+            )::regclass);
+            RETURN NEW;
+        END
+        $$
+    """)
+    )
+    connection.execute(
+        text(
+            "DROP TRIGGER IF EXISTS bod_order_communication_change "
+            "ON communication_changes"
+        )
+    )
+    connection.execute(
+        text("""
+        CREATE TRIGGER bod_order_communication_change
+        BEFORE INSERT ON communication_changes
+        FOR EACH ROW EXECUTE FUNCTION bod_order_communication_change()
+    """)
+    )
+
+
+UPGRADES = UPGRADES + (ordered_change_cursor,)
+
+
+def channel_modes(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE communication_channels ADD COLUMN IF NOT EXISTS "
+            "mode varchar(20) NOT NULL DEFAULT 'discussion'"
+        )
+    )
+
+
+UPGRADES = UPGRADES + (channel_modes,)
+
+
+def team_identity(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE communication_teams ADD COLUMN IF NOT EXISTS "
+            "description varchar(500), ADD COLUMN IF NOT EXISTS avatar_key varchar(64)"
+        )
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE communication_channels ADD COLUMN IF NOT EXISTS "
+            "description varchar(500)"
+        )
+    )
+
+
+UPGRADES = UPGRADES + (team_identity,)
+
+
+def ordered_attachments(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE messages ADD COLUMN IF NOT EXISTS attachment_items "
+            "jsonb NOT NULL DEFAULT '[]'::jsonb"
+        )
+    )
+
+
+UPGRADES = UPGRADES + (ordered_attachments,)
+
+
+def thread_preferences(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE conversation_reads ADD COLUMN IF NOT EXISTS "
+            "reply_through_sequence integer, ADD COLUMN IF NOT EXISTS "
+            "muted boolean NOT NULL DEFAULT false"
+        )
+    )
+    SQLModel.metadata.tables["communication_thread_preferences"].create(
+        connection, checkfirst=True
+    )
+
+
+UPGRADES = UPGRADES + (thread_preferences,)
+
+
+def membership_history(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE conversation_members ADD COLUMN IF NOT EXISTS "
+            "hidden_through bigint NOT NULL DEFAULT 0"
+        )
+    )
+
+
+UPGRADES += (membership_history,)
+
+
+def channel_lifecycle(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE communication_channels ADD COLUMN IF NOT EXISTS "
+            "archived_at timestamptz, ADD COLUMN IF NOT EXISTS "
+            "position integer NOT NULL DEFAULT 0"
+        )
+    )
+
+
+UPGRADES += (channel_lifecycle,)
+
+
+def ownership_revision(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE communication_teams ADD COLUMN IF NOT EXISTS "
+            "ownership_version integer NOT NULL DEFAULT 0"
+        )
+    )
+
+
+UPGRADES += (ownership_revision,)
+
+
+def inherited_permissions(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE communication_channels ADD COLUMN IF NOT EXISTS "
+            "inherited_rules jsonb NOT NULL DEFAULT '[]'::jsonb"
+        )
+    )
+    connection.execute(
+        text(
+            "ALTER TABLE communication_channel_permissions ADD COLUMN IF NOT EXISTS "
+            "origin varchar(16) NOT NULL DEFAULT 'explicit'"
+        )
+    )
+
+
+UPGRADES += (inherited_permissions,)
+
+
+def post_receipts(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE communication_system_posts ADD COLUMN IF NOT EXISTS "
+            "acknowledgement jsonb NOT NULL DEFAULT '{}'::jsonb"
+        )
+    )
+
+
+UPGRADES += (post_receipts,)
+
+
+def independent_pinning(connection: Connection) -> None:
+    from sqlalchemy import inspect
+
+    table = "communication_channel_permissions"
+    if "can_pin" not in {c["name"] for c in inspect(connection).get_columns(table)}:
+        connection.execute(
+            text(
+                "ALTER TABLE communication_channel_permissions "
+                "ADD COLUMN can_pin boolean NOT NULL DEFAULT false"
+            )
+        )
+        connection.execute(
+            text(
+                "UPDATE communication_channel_permissions SET can_pin = true "
+                "WHERE can_moderate AND can_read"
+            )
+        )
+
+
+UPGRADES += (independent_pinning,)

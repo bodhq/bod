@@ -18,7 +18,7 @@ export function StepProgress({
   // volna navigace vyzaduje skutecne dokonceni; samotna navsteva kroku nestaci
   completed?: readonly boolean[];
   onChange?: (index: number) => void;
-  disabled?: boolean;
+  disabled?: boolean | ((index: number) => boolean);
   label?: string;
   compactOnNarrow?: boolean;
 }) {
@@ -76,7 +76,7 @@ export function StepProgress({
                   className="step-progress-link"
                   aria-label={title}
                   aria-describedby={statusId}
-                  disabled={disabled}
+                  disabled={typeof disabled === "function" ? disabled(index) : disabled}
                   onClick={() => onChange(index)}
                 >
                   {content}

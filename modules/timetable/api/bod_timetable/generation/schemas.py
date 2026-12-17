@@ -165,6 +165,8 @@ class GenerationQuality(DomainRead):
     late_end_penalty: float
     gaps: GenerationAffectedPeople | None = None
     late_ends: GenerationAffectedPeople | None = None
+    room_transfers: GenerationAffectedPeople | None = None
+    room_transfer_pairs: int | None = Field(default=None, ge=0)
 
 
 class GenerationPreviewGroup(DomainRead):

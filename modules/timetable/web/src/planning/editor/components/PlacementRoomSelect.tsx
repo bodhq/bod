@@ -1,7 +1,7 @@
 import type { Row } from "@bod/core";
 import type { PlanningContext } from "../validation";
 
-import { Input, Select, useTranslation } from "@bod/core";
+import { ErrorState, Input, Select, useTranslation } from "@bod/core";
 
 import { usePlacementRooms } from "../hooks/usePlacementRooms";
 
@@ -25,23 +25,37 @@ export function PlacementRoomSelect({
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation("timetable");
-  const options = usePlacementRooms(entry, entries, assignments, context);
-  return available ? (
-    <Select
-      searchable
-      label={label ?? t("studio.room")}
-      description={t("placement.roomOrderHint")}
-      value={String(entry.room_id ?? "")}
-      disabled={disabled}
-      onValueChange={onChange}
-    >
-      <option value="">{t("studio.noRoom")}</option>
-      {options.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.label}
-        </option>
-      ))}
-    </Select>
+  const { options, query, requested } = usePlacementRooms(entry, entries, assignments, context);
+  return available || context.versionId ? (
+    <div className="ui-stack">
+      <Select
+        searchable
+        label={label ?? t("studio.room")}
+        description={t(
+          requested
+            ? query.isPending
+              ? "placement.loadingSuitableRooms"
+              : "placement.serverRoomHint"
+            : "placement.roomOrderHint",
+        )}
+        value={String(entry.room_id ?? "")}
+        disabled={disabled || (requested && (query.isPending || query.isError))}
+        onValueChange={onChange}
+      >
+        <option value="">{t("studio.noRoom")}</option>
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </Select>
+      {requested && query.error && (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      )}
+      {requested && query.isSuccess && !query.data.length && (
+        <p role="status">{t("placement.noSuitableRooms")}</p>
+      )}
+    </div>
   ) : (
     <Input
       label={label ?? t("studio.room")}

@@ -3,12 +3,24 @@
   "id": "communication",
   "title": "Komunikace",
   "requires": ["school"],
-  "routers": ["router", "changes", "teams", "references", "system_posts"],
+  "routers": [
+    "router",
+    "routes.changes",
+    "routes.teams",
+    "routes.batches",
+    "routes.identity",
+    "routes.threads",
+    "routes.shared",
+    "routes.channel_work",
+    "routes.references",
+    "routes.system_posts"
+  ],
   "tables": [
     "conversations",
     "conversation_members",
     "messages",
     "conversation_reads",
+    "communication_thread_preferences",
     "message_reactions",
     "message_revisions",
     "message_pins",
@@ -29,9 +41,18 @@
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize",
+      "users.avatar_read_permission": "profiles.avatar_read_permission",
+      "school.rollover_teams": "rollover.copy_teams",
+      "school.rollover_team_inputs": "rollover.inputs",
+      "school.roster_changed": "teams.refresh_roster_permissions",
+      "access.before_role_change": "teams.before_role_change",
+      "access.before_permission_change": "teams.before_permission_change",
+      "access.before_deactivation": "teams.before_deactivation",
+      "media.authorize": "service.media_authorize",
+      "media.file_access": "attachments.file_access",
       "activities.validate_channel_link": "teams.validate_activity_channel",
       "activities.can_view_channel": "teams.can_view_activity_channel",
+      "communication.channel_projection": "teams.channel_projection",
       "forms.validate_channel_link": "teams.validate_form_channel",
       "communication.context_published": "system_posts.context_published",
       "communication.lesson_changed": "system_posts.lesson_changed",
@@ -39,8 +60,5 @@
       "notification.types": "notifications.event_types",
       "notification.authorize": "notifications.authorize"
     }
-  },
-  "web": {
-    "enabled": false
   }
 }

@@ -33,11 +33,9 @@ describe("workspace navigation", () => {
     expect(trail("/app/rooms", "evidence=unknown")).toEqual([]);
   });
   it("keeps timetable views, preparation steps and subsections in their actual order", () => {
-    expect(trail("/app/timetable", "view=schedule").map((item) => item.title)).toEqual([
-      "Týdenní rozvrh",
-    ]);
+    expect(trail("/app/timetable", "view=schedule").map((item) => item.title)).toEqual(["Rozvrh"]);
     expect(trail("/app/timetable", "view=manage&step=cycle").map((item) => item.title)).toEqual([
-      "Stálý rozvrh",
+      "Tvorba rozvrhu",
       "Podklady",
       "Týdny výuky",
     ]);
@@ -50,7 +48,7 @@ describe("workspace navigation", () => {
   });
   it("starts with preparation and keeps review distinct from editing", () => {
     expect(trail("/app/timetable", "view=manage").map((item) => item.title)).toEqual([
-      "Stálý rozvrh",
+      "Tvorba rozvrhu",
       "Podklady",
       "Týdny výuky",
     ]);

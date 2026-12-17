@@ -1,0 +1,135 @@
+@layer components {
+  .assignment-group-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--bod-space-3);
+  }
+  .assignment-group-form > :first-child {
+    flex: 3 1 16rem;
+  }
+  .assignment-group-form > :nth-child(2) {
+    flex: 1 1 9rem;
+  }
+  .assignment-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--bod-space-2) var(--bod-space-4);
+    font-size: var(--bod-type-small);
+    color: var(--color-text-secondary);
+  }
+  .assignment-facts progress {
+    flex: 1 1 11rem;
+    min-width: 0;
+    align-self: center;
+  }
+  .assignment-facts strong {
+    color: var(--color-text-primary);
+  }
+  .assignment-roster {
+    overflow-wrap: anywhere;
+    color: var(--color-text-secondary);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    padding: 0;
+    margin: 0;
+    gap: var(--bod-space-2) var(--bod-space-5);
+    list-style: none;
+  }
+  .assignment-students {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--bod-space-3);
+  }
+  .assignment-students > :last-child {
+    flex: 1 1 13rem;
+    max-width: 22rem;
+  }
+  .assignment-students > * {
+    min-width: 0;
+  }
+  .assignment-lane {
+    container-type: inline-size;
+  }
+  .assignment-cards {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .assignment-card {
+    display: grid;
+    min-width: 0;
+    gap: var(--bod-space-3) var(--bod-space-5);
+    align-items: center;
+    padding-block: var(--bod-space-4);
+    overflow-wrap: anywhere;
+  }
+  .assignment-card:last-child {
+    padding-bottom: 0;
+  }
+  .assignment-card + .assignment-card {
+    border-top: 1px solid var(--color-border);
+  }
+  .assignment-copy {
+    display: grid;
+    gap: var(--bod-space-1);
+    min-width: 0;
+  }
+  .assignment-copy h4 {
+    font-size: var(--bod-type-section);
+    font-weight: var(--bod-type-semibold);
+    line-height: 1.3;
+  }
+  .assignment-excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .assignment-excerpt,
+  .assignment-byline,
+  .assignment-deadline {
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+  }
+  .assignment-deadline {
+    display: flex;
+    align-items: baseline;
+    gap: var(--bod-space-1) var(--bod-space-2);
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .assignment-deadline strong {
+    color: var(--color-text-primary);
+    font-size: var(--bod-type-body);
+    font-weight: var(--bod-type-semibold);
+  }
+  .assignment-deadline[data-overdue] strong {
+    color: var(--status-warning);
+  }
+  @container (min-width: 33rem) {
+    .assignment-card {
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+    }
+    .assignment-card .page-actions {
+      grid-column: 2;
+      justify-content: start;
+    }
+    .assignment-deadline {
+      flex-direction: column;
+      align-self: start;
+    }
+  }
+  @container (min-width: 52rem) {
+    .assignment-card {
+      grid-template-columns: 7.5rem minmax(0, 1fr) minmax(auto, 32%);
+    }
+    .assignment-card .page-actions {
+      grid-column: 3;
+      justify-content: end;
+    }
+  }
+}

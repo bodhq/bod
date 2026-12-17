@@ -1,9 +1,21 @@
 ---
-title: Instalace a provoz
-description: Připravte školní server, vyberte agendy a spravujte instalaci pomocí bod CLI.
+title: Správa školního serveru
+description: Kontrola běžící instalace, zálohování, obnova a práce s místními balíčky.
 ---
 
-# Nasazení
+# Správa školního serveru
+
+**Veřejná vydání a online instalátor teď nejsou dostupné.** Novou verzi
+si můžete [spustit ze zdrojů](../development/setup.md) na testovacích datech.
+Tento návod je pro správce, kteří už mají instalaci nebo uložené vydání.
+
+Provoz existující instalace zkontrolujte pomocí `bod status`. Před změnami
+[uložte zálohu](#záloha-a-obnova) a ověřte, že máte také balíčky své verze.
+Příkazy stahující katalog z GitHubu, včetně online aktualizace a přidání agendy,
+vyžadují zveřejněné vydání. Pokud máte úplný export, postupujte podle
+[offline instalace](#offline-instalace).
+
+## Požadavky na server
 
 Školní server potřebuje Linux amd64 nebo arm64, Docker Engine s Compose
 pluginem, přístup k internetu a `curl` nebo `wget`. Správce nepotřebuje Git,
@@ -11,35 +23,35 @@ Python, Node ani sestavování aplikace. Podporované jsou glibc distribuce
 s glibc 2.28+ a Alpine/musl. Automatické HTTPS vyžaduje doménu směřující na
 server a přístupné porty 80/443.
 
-## Online instalace
+## Prostředky serveru
 
-Z nového vydání stáhni instalátor a spusť průvodce:
+Instalátor před změnou vyžaduje alespoň 3 GiB volného místa. Potřebná RAM
+závisí také na instalovaných agendách a velikosti zadání generátoru.
+Započítejte limity virtuálního serveru nebo kontejneru, nikoli jen paměť
+fyzického hostitele.
 
-```sh
-curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh -o install.sh
-sh install.sh
-~/.local/bin/bod install
-```
+Při aktualizaci se nový runtime připravuje a ověřuje vedle běžící aplikace.
+Server s 512 MiB může při tomto souběhu ukončit proces kvůli nedostatku paměti.
+`bod doctor` kontroluje nástroje a disk; jeho úspěch nepotvrzuje dostatečnou
+RAM pro generování. Před nasazením ověřte paměť pro API, databázi a samostatný
+výpočet. Při hlášení nedostatku paměti nejprve upravte prostředky serveru;
+neobcházejte ověření připravovaného runtime.
 
-Průvodce nabídne agendy a zeptá se na doménu a způsob HTTPS. Enter vybere všechny
-agendy. Například samotné jádro: `bod install --modules none`; rozvrh včetně
-jeho závislostí: `bod install --modules timetable`.
+## Správa existující instalace
 
-Pokud adresář `~/.local/bin` není v PATH, používej úplnou cestu k `bod`.
+Pokud adresář `~/.local/bin` není v PATH, používejte úplnou cestu k `bod`.
 Konfigurace a data správce jsou v `~/.local/share/bod`; vlastní umístění určuje
 `BOD_ROOT` nebo `bod --root /cesta`. První přihlašovací údaje předá instalační příkaz podle zvoleného režimu výstupu.
 Dočasné heslo správce se mění při prvním přihlášení. Potom pokračujte
 [prvním nastavením školy](../getting-started/school-setup.md).
 
-Za školní HTTPS proxy použij `--proxy`; proxy předává požadavky na
+Za školní HTTPS proxy použijte `--proxy`; proxy předává požadavky na
 `127.0.0.1:8080`. Předává celou cestu včetně `/api` a `/modules`.
 
 ```sh
 bod doctor
 bod status
 bod modules list
-bod modules add classbook
-bod update
 bod logs api --tail 100
 ```
 
@@ -48,7 +60,7 @@ bod logs api --tail 100
 Od `v0.1.5` používají instalační a aktualizační kroky společný stručný výstup.
 Příprava obrazů, balíčků, ověření aplikace, záloha a start služeb mají vlastní
 pojmenované stavy. Běžně se nevypisují úspěšné výstupy Dockeru, ORAS a pipu.
-Při potřebě diagnostiky přidej `--verbose` před příkaz nebo za něj:
+Pro podrobný výpis přidejte `--verbose` před příkaz nebo za něj.
 
 ```sh
 bod install --verbose
@@ -99,13 +111,13 @@ a jejich adresář `0700`. Nejde o aplikační logy zobrazované přes `bod logs
 
 První přihlašovací údaje se ukládají do soukromého `.first-admin.txt` v adresáři
 instalace s právy `0600`. V interaktivním terminálu se také vypíšou při prvním
-spuštění; v JSON a při přesměrovaném stdout dostaneš pouze cestu k souboru.
-Po prvním přihlášení změň heslo a tento soubor odstraň. Úplná odinstalace
+spuštění; v JSON a při přesměrovaném stdout dostanete pouze cestu k souboru.
+Po prvním přihlášení změňte heslo a tento soubor odstraňte. Úplná odinstalace
 `--purge` soubor s úvodními údaji smaže; diagnostiku a zálohy zachová.
 
 ## Správa instalace
 
-Příkazy níže jsou dostupné od správce `v0.1.5`. Verzi zjistíš přes
+Příkazy níže jsou dostupné od správce `v0.1.5`. Verzi zjistíte přes
 `bod --version`, správce aktualizuje `bod update`. `bod --help` a například
 `bod modules remove --help` vypíšou dostupné příkazy a volby.
 
@@ -209,7 +221,7 @@ Před každou změnou verze vzniká místní záloha automaticky. Přidání age
 restartuje API a Caddy. Compose při novém vydání přepne také pomocné služby,
 pokud se změnil jejich schválený digest; samotné přidání agendy databázi
 nerestartuje. Po neúspěšné
-aktualizaci použij vypsaný příkaz obnovy; neměň ručně obrazy proti novému schématu.
+aktualizaci použijte vypsaný příkaz obnovy; neměňte ručně obrazy proti novému schématu.
 
 Automatická záloha a aktualizace sdílí jedno odstavení aplikace: po snapshotu
 se už nepřijímají další zápisy před přepnutím. Samostatný `bod backup` obnoví
@@ -224,32 +236,32 @@ souboru: opakované `bod update` také ověří běh a healthchecky služeb.
 Na novém serveru stejné architektury obnova chybějící obrazy stáhne podle
 přesných digestů z katalogu zálohy. Lokální Docker ID z offline instalace
 použije pouze tehdy, když obraz skutečně existuje. Bez internetu před obnovou
-načti `images.tar` stejného vydání přes `docker image load --input images.tar`.
-Samotná datová záloha obrazy nekopíruje; odpovídající offline vydání uchovej
+načtěte `images.tar` stejného vydání přes `docker image load --input images.tar`.
+Samotná datová záloha obrazy nekopíruje; odpovídající offline vydání uchovejte
 společně s ní. Vydané OCI artefakty se během jejich podpory nemažou.
 Certifikáty Caddy se v novém projektu vydají znovu; pro obnovu bez internetu
-použij školní HTTPS proxy.
+použijte školní HTTPS proxy.
 
-Pro provoz nastav pravidelné spouštění `bod backup` přes školní plánovač,
+Pro provoz nastavte pravidelné spouštění `bod backup` přes školní plánovač,
 kopii mimo server a pravidelnou zkušební obnovu. Místní záloha před aktualizací
 nenahrazuje pravidelnou zálohu školních dat.
 
 ## Offline instalace
 
-Na připojeném Linux stroji stejné architektury s Dockerem a instalátorem:
+Na počítači s Linuxem stejné architektury, Dockerem a připojením k internetu připravte instalační balíček.
 
 ```sh
 bod export ./bod-offline --modules timetable
 ```
 
-Přenes adresář, příslušný instalační binární soubor a jeho kontrolní součet
-na školní server. Ověř součet a spusť:
+Přeneste adresář, příslušný instalační binární soubor a jeho kontrolní součet
+na školní server. Ověřte součet a spusťte:
 
 ```sh
 ./bod-linux-amd64 install --bundle ./bod-offline --proxy
 ```
 
-Na Alpine použij variantu `-musl`. Bez internetu HTTPS ukončuje školní proxy;
+Na Alpine použijte variantu `-musl`. Bez internetu HTTPS ukončuje školní proxy;
 automatické vydání veřejného certifikátu vyžaduje internet. Export obsahuje stejné OCI artefakty jako
 online instalace v jednom OCI layoutu a jednou exportované Docker runtime
 obrazy. Závislosti nemají samostatné kopie celého systému. Offline aktualizace
@@ -304,7 +316,7 @@ ověřuje aktuální sestavu včetně běhu agend; samotný rozsah verzí toto o
 nenahrazuje.
 
 Aktualizace neodebírá instalované agendy a odmítne snížení verze jádra nebo
-agendy ještě před přípravou runtime. Návrat prováděj pomocí `bod restore`
+agendy ještě před přípravou runtime. Návrat provádějte pomocí `bod restore`
 z odpovídající zálohy: obnoví zároveň aplikaci i databázi. Přechod mezi minor
 verzemi před 1.0 nebo mezi major verzemi vyžaduje postup uvedený v poznámkách
 k vydání. Automatický převod původní instalace 0.1.0 není podporovaný.
@@ -318,11 +330,14 @@ wheels. SBOM obrazu API vytváří BuildKit. Soubory jsou přiložené k vydán�
 `sbom.tar.gz`. Kontrolní součty ověřují stažená data; ověření
 attestace navíc ověřuje identitu repozitáře, workflow a tag sestavení.
 
-Pro nezávislé ověření před spuštěním může správce s GitHub CLI použít:
+Pro ověření dříve staženého souboru nastavte proměnnou `tag`
+na přesný tag odpovídající jeho verzi. Příklad pro Linux amd64 použijte
+jen s binárním souborem z uvedené verze.
 
 ```sh
+tag=v0.2.1
 gh attestation verify ./bod-linux-amd64 --repo bodhq/bod \
-  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref refs/tags/v0.1.5
+  --signer-workflow bodhq/bod/.github/workflows/ci.yml --source-ref "refs/tags/$tag"
 ```
 
 GitHub CLI není nutný pro běžnou instalaci. Podpisy vznikají při skutečném
@@ -334,11 +349,72 @@ release běhu v GitHub Actions; lokální sestavení je nevytváří.
 Instalátor jednou vytvoří `CREDENTIAL_ENCRYPTION_KEY` v `config.env`. Při aktualizaci
 ho zachovává a doplní ho i starší instalaci. Klíč chrání nastavení ověřovacích aplikací
 a uložené doručovací tokeny. Je součástí konfigurační zálohy: uchovávej ho společně
-s databází a při běžné aktualizaci ho neměň.
+s databází a při běžné aktualizaci ho neměňte.
 
-Pro obnovu hesla a ověření e-mailové adresy nastav v `config.env` `SMTP_HOST`,
+Pro obnovu hesla, aktivaci nového účtu a ověření e-mailové adresy nastavte v `config.env` `SMTP_HOST`,
 `SMTP_PORT` (výchozí 587), `SMTP_SENDER` a případně `SMTP_USERNAME` a `SMTP_PASSWORD`.
-Po změně spusť `bod restart`. Server používá SMTP se STARTTLS. Bez nastaveného
+Po změně spusťte `bod restart`. Server používá SMTP se STARTTLS. Bez nastaveného
 odesílatele a serveru tyto operace vracejí chybu nedostupné služby; samotné zapnutí
-ověřovací aplikace SMTP nepotřebuje. `REQUIRE_PRIVILEGED_MFA=true` zapínej až po
+ověřovací aplikace SMTP nepotřebuje. `REQUIRE_PRIVILEGED_MFA=true` zapínejte až po
 nastavení druhého faktoru u správců a ověření obnovy přístupu.
+
+
+## Push oznámení
+
+V `config.env` nastav `PUSH_ENABLED=true`, `PUSH_VAPID_SUBJECT` na kontaktní
+`mailto:` adresu nebo HTTPS adresu provozovatele a `PUSH_VAPID_PRIVATE_KEY` na
+base64url kódovaný DER soukromý klíč P-256. Klíč vytvoř jednou v chráněném
+prostředí pomocí `cryptography`: `ec.generate_private_key(ec.SECP256R1())`,
+export `Encoding.DER`, `PrivateFormat.PKCS8`, `NoEncryption()`, pak
+`base64.urlsafe_b64encode(...).rstrip(b"=")`. Výsledek vlož do neveřejného
+`config.env`, nezapisuj jej do repozitáře. Ulož jej do konfigurační zálohy spolu
+s `CREDENTIAL_ENCRYPTION_KEY`. Běžná aktualizace nesmí tyto klíče měnit.
+Po změně spusť `bod restart`. Neplatná zapnutá konfigurace zastaví start API.
+
+`GET /api/v1/notifications/push-config` je veřejný a vrací pouze dostupnost,
+veřejný odvozený VAPID klíč, způsob registrace a formát. Web má použít
+`PushManager.subscribe({userVisibleOnly: true, applicationServerKey: ...})`
+a hodnoty `endpoint`, `p256dh`, `auth` z `PushSubscription` odeslat přihlášeným
+idempotentním příkazem na uvedenou registrační cestu s vlastním názvem
+zařízení. Registrace používá `profile.self.update`; inbox, seznam zařízení a
+historie jeho doručení používají `profile.self.read`. Soukromé klíče zařízení
+ani URL odběru se nevracejí, jsou šifrované v databázi.
+
+Výchozí `PUSH_ALLOWED_HOSTS` dovoluje přesné hosty `fcm.googleapis.com`,
+`updates.push.services.mozilla.com`, `web.push.apple.com`. Pokud je potřeba
+jiná push služba, nastav úplný JSON seznam důvěryhodných veřejných hostů.
+Server připouští HTTPS na portu 443, kontroluje veřejné DNS adresy a odmítá
+přesměrování; nepoužívá proxy z prostředí. Provozní síť musí umožnit DNS a
+odchozí HTTPS k těmto službám. Toto není obecná proxy na libovolné adresy.
+
+Každý nový inbox záznam vytvoří pro právě registrovaná zařízení transakční
+frontu. Registrace nedoručuje starou historii. Pracovník API obnoví nedokončené
+položky po pádu a před každým odesláním znovu ověří účet, aktuální přiřazené
+role, oprávnění ke zdroji, předvolbu i odběr. Odesílá šifrovaný signál
+`inbox_signal` s identifikátorem inbox položky; neobsahuje jména, texty zpráv,
+známky ani identifikátor zdrojového školního záznamu. Obsah web načte ze
+schránky s aktuálním oprávněním. Service worker, viditelné obecné oznámení,
+souhlas uživatele a obsluha kliknutí jsou navazující frontendová práce.
+
+Odpovědi služby 404/410 odvolají odběr a odstraní jeho tajná data. Chyby 429,
+5xx a síťové výpadky se opakují nejvýše pětkrát s prodlevou, nejvýše do
+24 hodin od vytvoření oznámení; poskytovatelská TTL je 60 sekund. Ostatní
+odmítnutí jsou konečná pro dané doručení. Stav `accepted` v
+`GET /notifications/push-devices/{id}/deliveries` potvrzuje převzetí push
+službou, nikoli přečtení nebo zobrazení v prohlížeči. Doručení je alespoň
+jednou: při pádu po převzetí služby může dorazit stejný identifikátor znovu,
+proto jej service worker musí sloučit. Odvolání či obnovení odběru ruší jeho
+staré čekající položky. Po výměně VAPID klíče je potřeba nová registrace
+prohlížečů. Koncové ověření proveď s registrovaným prohlížečem a skutečnou
+push službou; izolovaný test protokolu toto provozní ověření nenahrazuje.
+
+SMTP používá existující trvalou šifrovanou frontu se třemi pokusy. Bez SMTP
+nelze doručit obnovu hesla či ověření adresy; tato instalace nemá předstírané
+e-mailové doručení. Nové účty lze bezpečně vydat s `delivery_method=handoff`:
+oprávněný vydávající předá krátkodobý jednorázový token mimo aplikaci a účet
+aktivuje teprve jeho spotřebování. Tento postup neoznačí e-mail za ověřený.
+Při ztrátě přístupu už existujícího účtu použij oprávněnou administrátorskou
+obnovu přístupu podle stávajících postupů; nikdy nesdílej hesla v auditu.
+
+Protokol a registrace vycházejí z [PushSubscription](https://developer.mozilla.org/en-US/docs/Web/API/PushSubscription)
+a použitého [pywebpush](https://github.com/web-push-libs/pywebpush).

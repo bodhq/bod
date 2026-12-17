@@ -188,6 +188,8 @@ class ExcuseItemDetail(DomainRead):
 
 
 class ExcuseDetail(AbsenceExcuseRequestsRead):
+    can_close_notice: bool
+    close_notice_blockers: list[str]
     student_name: str
     items: list[ExcuseItemDetail]
     can_view_reason: bool = True
@@ -251,6 +253,7 @@ class AttendanceResolutionRecord(DomainInput):
 
 
 class AttendanceResolutionBatch(DomainInput):
+    command_id: UUID | None = None
     records: list[AttendanceResolutionRecord] = Field(min_length=1, max_length=100)
     resolution: Literal["excused", "unexcused", "unresolved"]
     reason: str = Field(min_length=1, max_length=10000)

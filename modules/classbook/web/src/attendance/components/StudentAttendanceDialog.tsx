@@ -3,17 +3,20 @@ import type { AttendanceResolutionBatch, AttendanceReviewRead } from "@bod/api-c
 import {
   Button,
   ButtonLink,
+  CancelButton,
   Checkbox,
   ChoiceGroup,
   DataTable,
   DateText,
   DetailSection,
   Dialog,
+  DialogActions,
   dateLabel,
   ErrorState,
   FormActions,
   Pagination,
   Textarea,
+  usePermissions,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -21,7 +24,9 @@ import {
 import { useRef, useState } from "react";
 
 import { reviewStatus } from "../attendance-review";
-import { useAttendanceResolution } from "../hooks/useAttendanceReview";
+import { useAttendanceResolution } from "../hooks/useAttendanceResolution";
+import { AttendanceDeadline } from "./AttendanceDeadline";
+import { AttendanceReminders } from "./AttendanceReminders";
 
 export function StudentAttendanceDialog({
   name,
@@ -35,6 +40,8 @@ export function StudentAttendanceDialog({
   busy: boolean;
 }) {
   const { t } = useTranslation("classbook");
+  const can = usePermissions();
+  const [reminder, setReminder] = useState<string>();
   const model = useAttendanceResolution(records, onClose, busy);
   const {
     selection,
@@ -52,13 +59,24 @@ export function StudentAttendanceDialog({
   } = model;
   const [offset, setOffset] = useState(0);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const displayed = model.records;
   const pageSize = 10;
   const pageOffset = Math.min(
     offset,
-    Math.max(0, Math.floor((records.length - 1) / pageSize) * pageSize),
+    Math.max(0, Math.floor((displayed.length - 1) / pageSize) * pageSize),
   );
-  const page = records.slice(pageOffset, pageOffset + pageSize);
-  const unresolved = records.filter((row) => ["unresolved", "rejected"].includes(row.excuse_state));
+  const page = displayed.slice(pageOffset, pageOffset + pageSize);
+  const remindFor = page.find(
+    (row) =>
+      row.id === reminder &&
+      row.can_decide &&
+      ["unresolved", "rejected"].includes(row.excuse_state),
+  );
+  const unresolved = displayed.filter(
+    (row) => row.can_decide && ["unresolved", "rejected"].includes(row.excuse_state),
+  );
+  const onlyRequests =
+    displayed.length > 0 && displayed.every((row) => row.excuse_state === "pending");
   const labels = {
     excused: t("review.markExcused"),
     unexcused: t("review.markUnexcused"),
@@ -68,17 +86,17 @@ export function StudentAttendanceDialog({
     <Dialog
       open
       title={name}
-      description={t("review.studentDescription")}
+      description={t(onlyRequests ? "review.pendingHint" : "review.studentDescription")}
       size="wide"
-      busy={mutation.isPending}
+      busy={model.pending}
       onClose={close}
     >
-      <div className="ui-stack">
+      <div className="ui-stack" data-compact="true">
         {unresolved.length > 100 && <p>{t("excuses.tooManyHoursDescription")}</p>}
-        {!!unresolved.length && (
+        {unresolved.length > 1 && (
           <Checkbox
             label={t("review.selectUnresolved")}
-            disabled={mutation.isPending || unresolved.length > 100}
+            disabled={model.locked || unresolved.length > 100}
             checked={unresolved.every((row) => selection.includes(row.id))}
             onChange={(event) =>
               setSelection(event.target.checked ? unresolved.map((row) => row.id) : [])
@@ -94,23 +112,25 @@ export function StudentAttendanceDialog({
               key: "lesson",
               label: t("review.lesson"),
               render: (row) => (
-                <div className="ui-stack">
-                  <Checkbox
-                    checked={selection.includes(row.id)}
-                    disabled={
-                      mutation.isPending ||
-                      row.excuse_state === "pending" ||
-                      (!selection.includes(row.id) && selection.length >= 100)
-                    }
-                    label={row.subject_name}
-                    onChange={(event) =>
-                      setSelection(
-                        event.target.checked
-                          ? [...selection, row.id]
-                          : selection.filter((id) => id !== row.id),
-                      )
-                    }
-                  />
+                <div className="ui-stack" data-compact="true">
+                  {!row.can_decide || row.excuse_state === "pending" ? (
+                    <strong>{row.subject_name}</strong>
+                  ) : (
+                    <Checkbox
+                      checked={selection.includes(row.id)}
+                      disabled={
+                        model.locked || (!selection.includes(row.id) && selection.length >= 100)
+                      }
+                      label={row.subject_name}
+                      onChange={(event) =>
+                        setSelection(
+                          event.target.checked
+                            ? [...selection, row.id]
+                            : selection.filter((id) => id !== row.id),
+                        )
+                      }
+                    />
+                  )}
                   <ValueGroup>
                     <ValueText>{dateLabel(row.starts_at, true)}</ValueText>
                     <ValueText>{row.group_name}</ValueText>
@@ -123,6 +143,7 @@ export function StudentAttendanceDialog({
                       </ValueText>
                     )}
                   </ValueGroup>
+                  {(row.deadline_at || row.submission_at) && <AttendanceDeadline record={row} />}
                 </div>
               ),
             },
@@ -132,7 +153,7 @@ export function StudentAttendanceDialog({
               render: (row) => {
                 const decidedAt = row.unexcused_at || row.excused_at;
                 return (
-                  <div className="ui-stack">
+                  <div className="ui-stack" data-compact="true">
                     <ValueGroup>
                       <ValueText tone={reviewStatus[row.excuse_state].tone}>
                         {t(reviewStatus[row.excuse_state].key)}
@@ -148,46 +169,82 @@ export function StudentAttendanceDialog({
             },
           ]}
           actions={(row) =>
-            row.request_id ? (
-              <ButtonLink size="sm" href={`/app/classbook?view=decide&request=${row.request_id}`}>
-                {t(row.excuse_state === "pending" ? "review.decideRequest" : "review.viewRequest")}
-              </ButtonLink>
-            ) : null
+            row.can_decide && (
+              <div className="ui-stack" data-compact="true">
+                {row.request_id && (
+                  <ButtonLink
+                    size="sm"
+                    href={`/app/classbook?view=decide&request=${row.request_id}`}
+                  >
+                    {t(
+                      row.excuse_state === "pending"
+                        ? "review.decideRequest"
+                        : "review.viewRequest",
+                    )}
+                  </ButtonLink>
+                )}
+                {can("attendance.excuse") &&
+                  ["unresolved", "rejected"].includes(row.excuse_state) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={model.locked}
+                      aria-expanded={remindFor?.id === row.id}
+                      onClick={() => setReminder(reminder === row.id ? undefined : row.id)}
+                    >
+                      {t("deadline.remind")}
+                    </Button>
+                  )}
+              </div>
+            )
           }
         />
-        {records.length > pageSize && (
+        {can("attendance.excuse") && remindFor && (
+          <AttendanceReminders
+            key={remindFor.id}
+            record={remindFor}
+            student={name}
+            locked={model.locked}
+          />
+        )}
+        {displayed.length > pageSize && (
           <Pagination
             offset={pageOffset}
             count={page.length}
-            total={records.length}
+            total={displayed.length}
             pageSize={pageSize}
             onChange={setOffset}
           />
         )}
-        <DetailSection title={t("review.resolution")}>
-          <ChoiceGroup
-            label={t("review.resolution")}
-            value={resolution}
-            onChange={(value) => setResolution(value as AttendanceResolutionBatch["resolution"])}
-            disabled={mutation.isPending}
-            options={[
-              { value: "excused", label: t("attendance.excused") },
-              { value: "unexcused", label: t("attendance.unexcused") },
-              { value: "unresolved", label: t("review.reopen") },
-            ]}
-          />
-          <Textarea
-            ref={reasonRef}
-            label={t("review.reason")}
-            description={t("review.reasonDescription")}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            disabled={mutation.isPending}
-            maxLength={10000}
-            required
-          />
-        </DetailSection>
-        {invalid && (
+        {model.canDecide && (
+          <DetailSection title={t("review.resolution")}>
+            <ChoiceGroup
+              label={t("review.resolution")}
+              value={resolution}
+              onChange={(value) => setResolution(value as AttendanceResolutionBatch["resolution"])}
+              disabled={model.locked}
+              options={[
+                { value: "excused", label: t("attendance.excused") },
+                { value: "unexcused", label: t("attendance.unexcused") },
+                { value: "unresolved", label: t("review.reopen") },
+              ]}
+            />
+            <Textarea
+              ref={reasonRef}
+              label={t("review.reason")}
+              description={t("review.reasonDescription")}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              disabled={model.locked}
+              maxLength={10000}
+              required
+            />
+            {resolution === "unexcused" && <p>{t("deadline.unexcusedHint")}</p>}
+          </DetailSection>
+        )}
+        {!model.canDecide && !onlyRequests && !model.uncertain && <p>{t("deadline.readOnly")}</p>}
+        {invalid && !model.uncertain && (
           <ErrorState
             title={t("excuses.selectionChanged")}
             message={t("review.selectionChanged")}
@@ -198,23 +255,54 @@ export function StudentAttendanceDialog({
             }
           />
         )}
-        {mutation.isError && <ErrorState title={t("excuses.saveError")} error={mutation.error} />}
-        <FormActions
-          status={<ValueText>{t("review.selected", { count: chosen.length })}</ValueText>}
-          onCancel={close}
-          onSubmit={() => {
-            if (reason.trim()) submit();
-            else {
-              reasonRef.current?.scrollIntoView({ block: "center" });
-              reasonRef.current?.focus({ preventScroll: true });
+        {model.uncertain && <p role="alert">{t("deadline.uncertain")}</p>}
+        {model.verification.error && <ErrorState error={model.verification.error} />}
+        {mutation.isError && !model.uncertain && (
+          <ErrorState title={t("excuses.saveError")} error={mutation.error} />
+        )}
+        {model.canDecide || model.uncertain ? (
+          <FormActions
+            status={
+              model.canDecide && (
+                <ValueText>
+                  {t("review.selected", {
+                    count: model.uncertain
+                      ? (mutation.variables?.records.length ?? 0)
+                      : chosen.length,
+                  })}
+                </ValueText>
+              )
             }
-          }}
-          submitLabel={reason.trim() ? labels[resolution] : t("review.continueDecision")}
-          submitTone={reason.trim() && resolution === "unexcused" ? "danger" : undefined}
-          disabled={!chosen.length || chosen.length > 100 || busy || invalid}
-          pending={mutation.isPending}
-          dirty={dirty}
-        />
+            onCancel={close}
+            cancelLabel={model.uncertain ? t("copy.close") : undefined}
+            onSubmit={() => {
+              if (model.uncertain || reason.trim()) submit();
+              else {
+                reasonRef.current?.scrollIntoView({ block: "center" });
+                reasonRef.current?.focus({ preventScroll: true });
+              }
+            }}
+            submitLabel={
+              model.uncertain
+                ? t("excuseCommand.verify")
+                : reason.trim()
+                  ? labels[resolution]
+                  : t("review.continueDecision")
+            }
+            submitTone={reason.trim() && resolution === "unexcused" ? "danger" : undefined}
+            disabled={
+              !model.uncertain && (!chosen.length || chosen.length > 100 || busy || invalid)
+            }
+            pending={model.pending}
+            dirty={dirty && !model.uncertain}
+          />
+        ) : (
+          <DialogActions>
+            <CancelButton onClick={close} dirty={dirty}>
+              {dirty ? undefined : t("copy.close")}
+            </CancelButton>
+          </DialogActions>
+        )}
       </div>
     </Dialog>
   );

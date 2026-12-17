@@ -430,7 +430,7 @@ it("does not load another user's local layout", async () => {
   const { result } = await setupWizard(true);
   await waitFor(() => expect(result.current.localReady).toBe(true));
   expect(result.current.edits).toHaveLength(0);
-  expect(result.current.applyExisting).toBe(false);
+  expect(result.current.recalculation).toBe("protected");
 });
 
 it("keeps export available if the API saves but browser storage fails", async () => {

@@ -1,59 +1,92 @@
-import type { GenerationResult, GenerationRunRead } from "@bod/api-client/types.gen";
+import type { GenerationQualityPoint } from "@bod/api-client/types.gen";
 
-import { DateText, DetailSection, useTranslation } from "@bod/core";
+import { schoolDay, schoolTimeZone, useSchoolClock, useTranslation, ValueText } from "@bod/core";
 import { useId } from "react";
 
 export function QualityHistory({
-  run,
-  result,
+  points,
   now,
+  active,
 }: {
-  run: GenerationRunRead;
-  result: GenerationResult;
+  points: GenerationQualityPoint[];
   now: number;
+  active: boolean;
 }) {
-  const { t, i18n } = useTranslation("timetable");
-  const titleId = useId();
-  const history = (result.quality_history ?? []).filter((point) => point.attempt === run.attempt);
-  const latest = history.at(-1);
-  // ruzne urovne uplnosti nebo prideleni uceben nemaji srovnatelne skore
-  const points = history.filter(
-    (point) =>
-      point.complete === latest?.complete &&
-      point.missing_rooms === latest?.missing_rooms &&
-      point.required_periods === latest?.required_periods &&
-      point.placed_periods === latest?.placed_periods,
-  );
-  const first = points[0];
-  const last = points.at(-1);
+  const { t } = useTranslation("timetable");
+  const first = points[0],
+    last = points.at(-1);
   if (!first || !last) return null;
-  const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 });
-  const startsAt = Date.parse(first.recorded_at);
-  const endsAt = Math.max(startsAt + 1000, now, Date.parse(last.recorded_at));
-  const high = Math.max(...points.map((point) => point.soft_penalty));
-  const low = Math.min(...points.map((point) => point.soft_penalty));
-  const x = (instant: string) => 4 + ((Date.parse(instant) - startsAt) / (endsAt - startsAt)) * 632;
-  const y = (score: number) => (high === low ? 80 : 12 + ((high - score) / (high - low)) * 136);
+  if (first.soft_penalty <= last.soft_penalty) {
+    return (
+      <div className="ui-stack gap-2">
+        <strong>{t("generator.trendTitle")}</strong>
+        <p>{t(active ? "generator.awaitingGain" : "generator.unchanged")}</p>
+      </div>
+    );
+  }
+  return active ? (
+    <LiveQualityHistory points={points} />
+  ) : (
+    <QualityPlot points={points} now={now} />
+  );
+}
+
+function LiveQualityHistory({ points }: { points: GenerationQualityPoint[] }) {
+  const clock = useSchoolClock(5000);
+  return <QualityPlot points={points} now={clock?.now ?? 0} />;
+}
+
+function QualityPlot({ points, now }: { points: GenerationQualityPoint[]; now: number }) {
+  const { t, i18n } = useTranslation("timetable");
+  const id = useId();
+  const first = points[0],
+    last = points.at(-1);
+  if (!first || !last || first.soft_penalty <= last.soft_penalty || first.soft_penalty <= 0)
+    return null;
+  const percentage = new Intl.NumberFormat(i18n.resolvedLanguage, {
+    style: "percent",
+    maximumSignificantDigits: 3,
+  });
+  const gain = (score: number) =>
+    percentage.format((first.soft_penalty - score) / first.soft_penalty);
+  const start = Date.parse(first.recorded_at);
+  const end = Math.max(start + 1, now, Date.parse(last.recorded_at));
+  const x = (stamp: string) => 4 + (632 * (Date.parse(stamp) - start)) / (end - start);
+  const y = (score: number) =>
+    90 - (80 * (first.soft_penalty - score)) / (first.soft_penalty - last.soft_penalty);
   const path = [
-    `M ${x(first.recorded_at)} ${y(first.soft_penalty)}`,
+    "M 4 90",
     ...points.slice(1).map((point) => `H ${x(point.recorded_at)} V ${y(point.soft_penalty)}`),
     "H 636",
   ].join(" ");
+  const formatTime = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+    timeZone: schoolTimeZone(),
+    ...(schoolDay(first.recorded_at) === schoolDay(new Date(end).toISOString())
+      ? { second: "2-digit" }
+      : { day: "numeric", month: "short" }),
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const summary = t("generator.gain", { percent: gain(last.soft_penalty) });
+
   return (
-    <DetailSection title={t("generator.qualityHistory")}>
-      <figure className="generation-quality-history">
-        <div className="generation-quality-axis" aria-hidden="true">
-          <span>{t("generator.historyInitial", { score: number.format(first.soft_penalty) })}</span>
-          <span>{t("generator.historyBest", { score: number.format(last.soft_penalty) })}</span>
+    <figure className="generation-quality-history">
+      <figcaption>
+        <strong>{t("generator.trendTitle")}</strong>
+        <ValueText tone="success">{summary}</ValueText>
+      </figcaption>
+      <div className="generation-quality-plot">
+        <div className="generation-quality-scale" aria-hidden="true">
+          <span>{gain(last.soft_penalty)}</span>
+          <span>{percentage.format(0)}</span>
         </div>
-        <svg viewBox="0 0 640 160" preserveAspectRatio="none" role="img" aria-labelledby={titleId}>
-          <title id={titleId}>
-            {t("generator.qualityHistoryDescription", {
-              first: number.format(first.soft_penalty),
-              last: number.format(last.soft_penalty),
-              count: points.length,
-            })}
-          </title>
+        <svg viewBox="0 0 640 100" preserveAspectRatio="none" role="img" aria-labelledby={id}>
+          <title id={id}>{summary}</title>
+          <path
+            d="M4 10H636 M4 50H636 M4 90H636"
+            stroke="var(--theme-border-subtle)"
+            vectorEffect="non-scaling-stroke"
+          />
           <path
             d={path}
             fill="none"
@@ -63,11 +96,10 @@ export function QualityHistory({
           />
         </svg>
         <div className="generation-quality-axis">
-          <DateText value={first.recorded_at} includeTime />
-          <DateText value={new Date(endsAt).toISOString()} includeTime />
+          <span>{formatTime.format(start)}</span>
+          <span>{formatTime.format(end)}</span>
         </div>
-        <figcaption>{t("generator.qualityHistoryHint")}</figcaption>
-      </figure>
-    </DetailSection>
+      </div>
+    </figure>
   );
 }

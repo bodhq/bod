@@ -3,16 +3,14 @@ import type { ReactNode } from "react";
 import type { ResourceDefinition } from "../types";
 
 import { List } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
-import { usePathname, useRouter, useSearchParams } from "../../routing";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { useModuleNavigation } from "../../ui/layout/Page";
 import { NavList } from "../../ui/navigation/NavList";
 import { SubNavigation } from "../../ui/navigation/SubNavigation";
-import { useRecordCatalog } from "../catalog";
-import { usePermissions } from "../hooks";
+import { useResourceSelection } from "../hooks/useResourceSelection";
 import { ResourceManager } from "./ResourceManager";
 
 export function ResourceWorkspace({
@@ -35,31 +33,13 @@ export function ResourceWorkspace({
   renderResource?: (resource: ResourceDefinition) => ReactNode | undefined;
 }) {
   const { t } = useTranslation();
-  const { resources } = useRecordCatalog();
-  const can = usePermissions();
-  const available = resources.filter(
-    (resource) =>
-      resource.module === module &&
-      can(resource.permission) &&
-      (!resourceIds || resourceIds.includes(resource.id)),
-  );
-  if (resourceIds) available.sort((a, b) => resourceIds.indexOf(a.id) - resourceIds.indexOf(b.id));
-  const pathname = usePathname();
-  const router = useRouter();
-  const params = useSearchParams();
-  const search = params.toString();
-  const requested = params.get("evidence") ?? "";
-  const selected = aliases[requested] ?? requested;
-  const resource = available.find((item) => item.id === selected) ?? available[0];
+  const { available, resource, resourceHref } = useResourceSelection({
+    module,
+    resourceIds,
+    aliases,
+  });
   const activeId = resource?.id;
   const activeGroup = navigationGroups.find((group) => group.resources.includes(activeId ?? ""));
-  const resourceHref = (id: string) => {
-    const query = new URLSearchParams(search);
-    query.set("evidence", id);
-    query.delete("record");
-    query.delete("section");
-    return `${pathname}?${query}`;
-  };
   const registerNavigation = useModuleNavigation();
   const navigationId = useId();
   const availableSignature = available.map((item) => `${item.id}:${item.title}`).join("|");
@@ -77,12 +57,6 @@ export function ResourceWorkspace({
     groups: navigationGroups,
     signature: navigationSignature,
   };
-  useEffect(() => {
-    if (!activeId || requested === activeId) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("evidence", activeId);
-    router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
-  }, [activeId, requested, router]);
   useLayoutEffect(() => {
     if (navigationPlacement === "content" || available.length < 2) {
       registerNavigation(navigationId, null);
@@ -113,14 +87,10 @@ export function ResourceWorkspace({
     const navigationItem = (
       item: Pick<ResourceDefinition, "id" | "title" | "icon"> & { active: boolean },
     ) => {
-      const query = new URLSearchParams(search);
-      query.set("evidence", item.id);
-      query.delete("record");
-      query.delete("section");
       return {
         title: item.title,
         icon: item.icon ?? List,
-        href: `${pathname}?${query}`,
+        href: resourceHref(item.id),
         isActive: () => item.active,
       };
     };
@@ -139,9 +109,8 @@ export function ResourceWorkspace({
     navigationId,
     navigationPlacement,
     navigationSignature,
-    pathname,
     registerNavigation,
-    search,
+    resourceHref,
     t,
   ]);
   if (!resource)

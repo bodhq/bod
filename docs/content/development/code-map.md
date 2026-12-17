@@ -4,7 +4,9 @@ description: Kde začít číst zdrojové soubory a jak sledovat skutečný prů
 ---
 
 Mapa uvádí hlavní vstupní soubory jednotlivých oblastí a jejich spolupráci.
-Odkazy vedou na zdroje vydání v0.1.5.
+Odkazy na zdrojové soubory vedou do větve `main`.
+Pro konkrétní obrazovku, dotaz nebo překlad použijte
+[členění zdrojů frontendu](architecture.md#organizace-zdrojů-agendy).
 
 ## Hostitelské aplikace
 
@@ -23,6 +25,7 @@ Odkazy vedou na zdroje vydání v0.1.5.
 | [Migrace](../../../packages/core-api/bod_core/migrations.py) | Evidují vytvořená schémata a spouštějí změny pouze jejich vlastníka. |
 | [Veřejné webové SDK](../../../packages/core-web/src/index.ts) | Definuje veřejný vstup do společných komponent a modulových kontraktů. |
 | [Překladový runtime](../../../packages/core-web/src/i18n/runtime.ts) | Vlastní společnou instanci překladů a registraci slovníků agend. |
+| [Sestavení slovníků](../../../packages/core-web/src/i18n/catalog.ts) | Skládá české a anglické texty oblastí a při vývoji hlídá duplicitní klíče. |
 | [Vizuální tokeny](../../../packages/core-web/src/ui/styles/tokens.css) | Jsou jediným zdrojem společných barev, typografie a dalších vizuálních hodnot. |
 
 ## Instalátor

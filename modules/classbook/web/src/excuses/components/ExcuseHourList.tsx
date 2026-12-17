@@ -36,14 +36,10 @@ export function ExcuseHourList({
           <div className="excuse-hour-selection">
             {onSelectionChange && detail.can_decide && (
               <Checkbox
-                label={
-                  <span className="sr-only">
-                    {moduleI18n.t("classbook:copy.select2")}
-                    {detail.subject_name}
-                    {", "}
-                    {dateLabel(detail.starts_at, true)}
-                  </span>
-                }
+                aria-label={t("copy.selectExcuseHour", {
+                  subject: detail.subject_name,
+                  date: dateLabel(detail.starts_at, true),
+                })}
                 checked={selected.includes(detail.item.attendance_record_id)}
                 disabled={disabled}
                 onChange={(event) =>

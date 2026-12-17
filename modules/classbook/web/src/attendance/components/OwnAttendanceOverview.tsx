@@ -23,6 +23,7 @@ export function OwnAttendanceOverview() {
         <div className="classbook-filter-bar">
           <AttendancePeriodFields attendance={attendance} />
           <ChoiceGroup
+            variant="filter"
             label={t("overview.grouping")}
             value={grouping}
             onChange={setGrouping}
@@ -38,6 +39,8 @@ export function OwnAttendanceOverview() {
               <AttendanceOverview
                 summary={value.status === "ready" ? value.data : undefined}
                 grouping={grouping}
+                dayActions={attendance.actions}
+                requestStudent={attendance.can("attendance.request") ? student : undefined}
               />
             )}
           </AsyncContent>
@@ -46,6 +49,7 @@ export function OwnAttendanceOverview() {
           <Pagination
             offset={attendance.offset}
             pageSize={20}
+            total={query.data?.total_groups}
             count={query.data?.groups.length ?? 0}
             pending={query.isFetching}
             onChange={attendance.setOffset}

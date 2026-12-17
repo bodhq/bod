@@ -6,6 +6,7 @@ import {
   availableTimetableItem,
   dailySection,
   dailySections,
+  personalRequests,
   timetableMode,
   timetableViews,
 } from "./navigation";
@@ -16,19 +17,23 @@ export function timetableBreadcrumbs(
   params: URLSearchParams,
   resources: ResourceDefinition[],
   can: (permission: string) => boolean,
+  activeRole?: string | null,
 ): BreadcrumbItem[] {
   const result: BreadcrumbItem[] = [];
   {
-    const mode = timetableMode(params.get("view") ?? "", can, params);
+    const ownRequests = activeRole === "teacher" && can("timetable.read");
+    const mode = timetableMode(params.get("view") ?? "", can, params, ownRequests);
     const item = timetableViews.find((row) => row.id === mode);
-    if (!item || !availableTimetableItem(item, can)) return [];
+    if (!item || !availableTimetableItem(item, can, ownRequests)) return [];
     result.push({
-      title: moduleI18n.t(`timetable:${item.titleKey}`),
+      title: moduleI18n.t(
+        `timetable:${mode === "changes" && personalRequests(can, ownRequests) ? "requests.title" : item.titleKey}`,
+      ),
       href: `${pathname}?view=${mode}`,
     });
     if (mode === "changes") {
       const section = dailySections.find(
-        (row) => row.id === dailySection(params.get("changesTab") ?? "", can),
+        (row) => row.id === dailySection(params.get("changesTab") ?? "", can, ownRequests),
       );
       if (section)
         result.push({

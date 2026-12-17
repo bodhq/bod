@@ -17,6 +17,7 @@ export function DatePicker({
   required,
   label,
   selection = "day",
+  emptyMonth,
   "aria-label": ariaLabel,
   ...field
 }: FieldProps & {
@@ -26,6 +27,7 @@ export function DatePicker({
   max?: string;
   disabled?: boolean;
   required?: boolean;
+  emptyMonth?: string;
   selection?: "day" | "week" | "month";
   className?: string;
   "aria-label"?: string;
@@ -47,8 +49,10 @@ export function DatePicker({
   const selectedWeekEnd = draft
     ? calendarDate(addDays(monday(calendarValue(draft)), 6))
     : undefined;
+  const fallback = emptyMonth ? calendarDate(emptyMonth) : undefined;
   const summary = !value
-    ? t("date.chooseDay")
+    ? (fallback?.toLocaleDateString(locale, { month: "long", year: "numeric" }) ??
+      t("date.chooseDay"))
     : selection === "week"
       ? calendarRangeLabel(
           calendarDate(monday(value)),
@@ -69,7 +73,7 @@ export function DatePicker({
         const initial = calendarDate(value);
         setDraft(initial);
         setCleared(false);
-        const visible = initial ?? calendarDate(today()) ?? new Date();
+        const visible = initial ?? fallback ?? calendarDate(today()) ?? new Date();
         setMonth(new Date(visible.getFullYear(), visible.getMonth(), 1));
       }}
       onApply={

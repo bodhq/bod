@@ -88,14 +88,14 @@
     --bod-density-compact-control: 2.5rem;
     --bod-density-compact-control-padding: 0.3125em;
     --bod-density-compact-navigation: 40px;
-    --bod-density-compact-navigation-gap: 2px;
+    --bod-density-compact-navigation-gap: var(--bod-space-1);
     --bod-density-standard-page: 28px;
     --bod-density-standard-section: 24px;
     --bod-density-standard-field: 6px;
     --bod-density-standard-control: 2.75rem;
     --bod-density-standard-control-padding: 0.5em;
     --bod-density-standard-navigation: 44px;
-    --bod-density-standard-navigation-gap: 4px;
+    --bod-density-standard-navigation-gap: var(--bod-space-1);
     --bod-density-relaxed-page: 36px;
     --bod-density-relaxed-section: 32px;
     --bod-density-relaxed-field: 8px;
@@ -103,13 +103,14 @@
     --bod-density-relaxed-control-padding: 0.6875em;
     --bod-density-relaxed-navigation: 48px;
     --bod-density-relaxed-navigation-gap: 6px;
-    --bod-layout-sidebar: 232px;
+    --bod-layout-sidebar: clamp(232px, 14.5rem, 36vw);
     --bod-layout-sidebar-collapsed: 76px;
     --bod-layout-content: 1440px;
     --bod-layout-focused: 1120px;
     --bod-layout-column-min: 25rem;
     --bod-layout-choice-min: 16rem;
     --bod-layout-touch: 44px;
+    --bod-layout-inline-action: var(--bod-layout-touch);
     --bod-shape-subtle: 0px;
     --bod-shape-soft: 16px;
     --bod-shape-round: 24px;
@@ -120,9 +121,11 @@
     --bod-type-hero: 6rem;
     --bod-type-display: 4rem;
     --bod-type-page: 2rem;
-    --bod-type-section: 1.125rem;
+    --bod-type-section: 1.25rem;
+    --bod-type-emphasis: 1.125rem;
     --bod-type-body: 1rem;
     --bod-type-control: 1rem;
+    --bod-type-navigation: 0.9375rem;
     --bod-type-small: 0.875rem;
     --bod-type-caption: 0.875rem;
     --bod-type-regular: 400;
@@ -131,10 +134,24 @@
     --bod-type-strong: 650;
     --bod-type-bold: 700;
     --bod-type-leading: 1.55;
-    --bod-tracking-heading: -0.035em;
+    --bod-tracking-heading: -0.025em;
     --bod-tracking-display: -0.055em;
+    --bod-motion-instant: 85ms;
     --bod-motion-fast: 140ms;
+    --bod-motion-control: 180ms;
     --bod-motion-surface: 220ms;
+    --bod-motion-sidebar: 260ms;
+    --bod-motion-spatial: 320ms;
+    --bod-easing-enter: cubic-bezier(0.22, 1, 0.36, 1);
+    --bod-easing-exit: cubic-bezier(0.4, 0, 1, 1);
+    --bod-easing-settle: cubic-bezier(0.2, 0.9, 0.3, 1.06);
+    --bod-easing-press: cubic-bezier(0.2, 0.9, 0.3, 1.15);
+    --bod-easing-sidebar: var(--bod-easing-enter);
+    --layer-sticky: 20;
+    --layer-popup: 50;
+    --layer-tooltip: 60;
+    --layer-feedback: 100;
+    --layer-skip: 110;
     --bod-action-edge-mix: 70%;
     --bod-action-depth: 0.1875em;
     --bod-action-lift: 0.0625em;
@@ -155,7 +172,7 @@
 @theme {
   --text-xs: var(--bod-type-caption);
   --text-xs--line-height: 1.5;
-  --text-sm: 0.9375rem;
+  --text-sm: var(--bod-type-navigation);
   --text-sm--line-height: 1.5;
   --color-background: var(--theme-surface-0);
   --color-foreground: var(--color-text-primary);
@@ -223,6 +240,10 @@
     --theme-border-transparent: rgb(0 0 0 / 6%);
     --theme-overlay: rgb(0 0 0 / 40%);
     --theme-shadow: rgb(0 0 0 / 6%);
+    --surface-elevated: var(--theme-surface-100);
+    --surface-disabled: var(--theme-surface-200);
+    --opacity-disabled: 0.55;
+    --shadow-switch: 0 0.0625em 0.1875em rgb(0 0 0 / 24%);
     --shadow-panel: none;
     --shadow-overlay: 0 16px 64px rgb(0 0 0 / 14%);
     --color-brand-base: var(--bod-brand-lime);
@@ -268,6 +289,11 @@
     --sidebar-width: var(--bod-layout-sidebar);
     --content-width: var(--bod-layout-content);
     color-scheme: light;
+  }
+  @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+    :root {
+      --bod-layout-inline-action: clamp(var(--bod-space-8), 2rem, var(--bod-layout-touch));
+    }
   }
   :root.dark,
   :root[data-theme="dark"] {

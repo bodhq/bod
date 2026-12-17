@@ -1,0 +1,36 @@
+{
+  "header": {
+    "contact_name": "Testovací škola & správce",
+    "contact_email": "matrika@example.test",
+    "contact_phone": "+420 000 000 000",
+    "filename": "S123456789_01.xml"
+  },
+  "attributes": {
+    "RODC": "0901010000",
+    "POHLAVI": "1",
+    "DAT_NAROZ": "2009aa",
+    "KSTPR": "3",
+    "STPR": "203",
+    "OBECB": "500011",
+    "OKRESB": "CZ0724",
+    "ODHL": "109",
+    "IZOZ": "000000203",
+    "STUPEN": "3",
+    "ZAHDAT": "2026-09-01",
+    "KOD_ZAH": "A",
+    "LET_PSD": "9",
+    "ROCNIK": "1",
+    "PRIZN_ST": "1",
+    "PRERUS": "0",
+    "TRIDA": "1.A",
+    "OBOR": "7941K401",
+    "DRST": "41",
+    "DELST": "40",
+    "FST": "10",
+    "JAZYK_O": "10",
+    "JAZ1": "01",
+    "FIN": "1",
+    "KOD_ZMEN": "0",
+    "KOD_VETY": "1"
+  }
+}

@@ -1,0 +1,93 @@
+import { Input, i18n, useTranslation, ValueText } from "@bod/core";
+import { Weight } from "lucide-react";
+
+export const standardScale = ["1", "2", "3", "4", "5"];
+export const standardValues = Object.fromEntries(standardScale.map((mark) => [mark, Number(mark)]));
+
+export function isStandardScale(scale: string[]) {
+  return (
+    scale.length === standardScale.length && scale.every((mark, i) => mark === standardScale[i])
+  );
+}
+
+export function weightValue(input: string) {
+  const decimal = input.trim().replace(",", ".").replace(/^\./, "0.");
+  return /^\d{1,8}(?:\.\d{0,4})?$/.test(decimal) && Number(decimal) > 0
+    ? decimal.replace(/\.$/, "")
+    : "";
+}
+
+const formats = new Map<string, Intl.NumberFormat>();
+export function formatWeight(weight: string | number) {
+  const locale = i18n.language;
+  let format = formats.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 4 });
+    formats.set(locale, format);
+  }
+  return format.format(Number(weight));
+}
+
+export function useGradeLabel() {
+  const { t, i18n } = useTranslation("grading");
+  const format = new Intl.NumberFormat(i18n.language, { maximumSignificantDigits: 15 });
+  return (mark: string, numeric?: number) => {
+    if (numeric == null) return t("uncountedMark", { mark });
+    const number = format.format(numeric);
+    return mark === number ? mark : t("numericMark", { mark, number });
+  };
+}
+
+export function GradeWeightIcon({ unmapped }: { unmapped?: boolean }) {
+  return <Weight aria-hidden="true">{unmapped && <path d="M2 2l20 20" />}</Weight>;
+}
+
+export function GradeWeightValue({
+  weight,
+  unmapped,
+}: {
+  weight: string | number;
+  unmapped?: boolean;
+}) {
+  const { t } = useTranslation("grading");
+  const formatted = formatWeight(weight);
+  const label = t("weightValue", { weight: formatted });
+  const description = unmapped ? t("uncountedMark", { mark: label }) : label;
+  return (
+    <ValueText
+      className="grading-weight"
+      icon={<GradeWeightIcon unmapped={unmapped} />}
+      title={description}
+    >
+      <span className="sr-only">{description}</span>
+      <bdi aria-hidden="true">{formatted}</bdi>
+    </ValueText>
+  );
+}
+
+export function GradeWeight({
+  label,
+  value,
+  onChange,
+  disabled,
+}: {
+  label?: string;
+  value: string;
+  onChange: (weight: string) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation("grading");
+  return (
+    <Input
+      label={label ?? t("weight")}
+      inputMode="decimal"
+      autoComplete="off"
+      required
+      disabled={disabled}
+      value={value}
+      error={value && !weightValue(value) ? t("invalidWeight") : undefined}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}

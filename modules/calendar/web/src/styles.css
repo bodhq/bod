@@ -1,0 +1,42 @@
+.calendar-program {
+  container: program / inline-size;
+}
+.calendar-program > .ui-panel-toolbar {
+  align-items: end;
+}
+.calendar-range {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) auto auto;
+  align-items: end;
+  gap: var(--bod-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.calendar-direction {
+  display: none;
+}
+@container program (width < 22rem) {
+  .calendar-range {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .calendar-range > :first-child {
+    grid-column: 1 / -1;
+  }
+  .calendar-direction {
+    display: inline;
+  }
+}
+.calendar-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--bod-space-1) var(--bod-space-3);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  font-size: var(--bod-type-small);
+}
+.calendar-time strong {
+  font-weight: var(--bod-type-medium);
+  color: var(--color-text-primary);
+}

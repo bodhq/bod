@@ -1,0 +1,160 @@
+@layer components {
+  /* presouva se pouze podklad vyberu, text i fokus zustavaji na miste */
+  @keyframes bod-selection {
+    from {
+      transform: var(--selection-from);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes bod-placeholder {
+    from {
+      opacity: 0.18;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @media (forced-colors: active) {
+    .nav-list .nav-link:is([aria-current="page"], [aria-pressed="true"]),
+    .ui-selection[aria-pressed="true"] > span,
+    .ui-choice > input:checked + span {
+      outline: var(--focus-ring-width) solid Highlight;
+      outline-offset: calc(-1 * var(--focus-ring-width));
+      text-decoration: underline;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :root:not([data-reduce-motion="true"]) {
+      .nav-list,
+      .ui-choice-group[data-variant="filter"] {
+        isolation: isolate;
+      }
+      .nav-list .nav-link:is([aria-current="page"], [aria-pressed="true"]),
+      .ui-choice-group[data-variant="filter"] > .ui-choice > input:checked + span {
+        transition-property: color;
+      }
+      .nav-list .nav-link[data-moving-selection]:is([aria-current="page"], [aria-pressed="true"]),
+      .ui-choice > input:checked + [data-moving-selection] {
+        position: relative;
+        background: transparent;
+        box-shadow: none;
+        &::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: -1;
+          pointer-events: none;
+          border-radius: inherit;
+          background: var(--choice-background, var(--selection-background));
+          box-shadow: inset 0 0 0 1px var(--choice-border, var(--selection-border));
+          transform-origin: left center;
+          animation: bod-selection var(--bod-motion-control) var(--bod-easing-enter);
+        }
+      }
+      .ui-skeleton,
+      [data-skeleton-group] {
+        animation: bod-placeholder var(--bod-motion-control) ease-in;
+      }
+      .ui-skeleton .react-loading-skeleton::after {
+        animation-delay: var(--bod-motion-control);
+      }
+      [data-skeleton-group] .ui-skeleton,
+      [data-skeleton-group] .react-loading-skeleton::after {
+        animation: none;
+      }
+      [data-skeleton-group] .react-loading-skeleton::after {
+        display: none;
+      }
+    }
+  }
+  :where(.nav-link, .ui-choice > span) {
+    transition-property: background-color, color, box-shadow;
+    transition-duration: var(--bod-motion-instant);
+    transition-timing-function: var(--bod-easing-enter);
+  }
+  :where(
+    .nav-link:is([aria-current="page"], [aria-pressed="true"]),
+    .ui-choice > input:checked + span,
+    .ui-selection[aria-pressed="true"] > span
+  ) {
+    transition-duration: var(--bod-motion-fast);
+  }
+  :is(.nav-list, .ui-action-menu) .nav-link:focus-visible,
+  .ui-choice-group[data-layout="scroll"] > .ui-choice > input:focus-visible + span {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+
+  .step-progress-link,
+  .step-progress-number,
+  .ui-record-row[data-interactive],
+  .ui-select-option,
+  .ui-command-item,
+  .ui-menu-action {
+    transition:
+      color var(--bod-motion-fast),
+      background-color var(--bod-motion-instant),
+      box-shadow var(--bod-motion-fast);
+  }
+  .ui-menu-action:enabled:active {
+    background-color: var(--theme-surface-hover);
+  }
+  .app-dialog,
+  .ui-popover {
+    --overlay-offset: translateY(var(--bod-space-2)) scale(0.985);
+    --overlay-duration: var(--bod-motion-surface);
+    --overlay-easing: var(--bod-easing-enter);
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--bod-motion-fast),
+      transform var(--overlay-duration) var(--overlay-easing),
+      display var(--overlay-duration) allow-discrete,
+      overlay var(--overlay-duration) allow-discrete;
+  }
+  .app-dialog[data-presentation="drawer"] {
+    --overlay-offset: translateX(-100%);
+    --overlay-duration: var(--bod-motion-spatial);
+  }
+  .ui-popover {
+    --overlay-offset: scale(0.975);
+    --overlay-duration: var(--bod-motion-control);
+    transform-origin: var(--popup-origin, center);
+  }
+  .ui-popover[data-size="compact"] {
+    --popup-travel: calc(-1 * var(--bod-space-1));
+    --overlay-offset: translateY(var(--popup-travel)) scale(0.985);
+  }
+  .ui-popover[data-size="compact"][data-side="top"] {
+    --popup-travel: var(--bod-space-1);
+  }
+  .app-dialog:not([open]),
+  .ui-popover:not(:popover-open) {
+    --overlay-duration: var(--bod-motion-fast);
+    --overlay-easing: var(--bod-easing-exit);
+    pointer-events: none;
+    opacity: 0;
+    transform: var(--overlay-offset);
+  }
+  .app-dialog::backdrop {
+    transition:
+      opacity var(--bod-motion-fast),
+      display var(--bod-motion-fast) allow-discrete,
+      overlay var(--bod-motion-fast) allow-discrete;
+  }
+  .app-dialog:not([open])::backdrop {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @starting-style {
+    .app-dialog[open],
+    .ui-popover:popover-open {
+      transform: var(--overlay-offset);
+      opacity: 0;
+    }
+    .app-dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}

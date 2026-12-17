@@ -31,7 +31,7 @@ def planning_lunch(
         if group["school_year_id"] != year["id"]:
             fail("invalid_lunch_scope", "invalid_lunch_scope")
     if teacher_id:
-        snapshot.one("users", id=teacher_id)
+        snapshot.one("people", id=teacher_id)
     start = max(
         date_from, version["valid_from"] or year["starts_on"], year["starts_on"]
     )

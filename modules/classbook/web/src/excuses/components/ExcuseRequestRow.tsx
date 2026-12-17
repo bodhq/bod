@@ -41,7 +41,11 @@ export function ExcuseRequestRow({
       : undefined);
   return (
     <ExcuseRequestFrame
-      heading={reasonAsTitle ? request.reason : studentName}
+      heading={
+        reasonAsTitle
+          ? request.reason || t(request.announced_to ? "notice.label" : "excuses.detailsTitle")
+          : studentName
+      }
       metadata={
         <>
           <DateBadge value={request.created_at} label={moduleI18n.t("classbook:copy.submitted")} />
@@ -52,6 +56,7 @@ export function ExcuseRequestRow({
       details={
         (pendingHours != null || displayedPeriod) && (
           <ValueGroup>
+            {request.announced_to && <ValueText>{t("notice.label")}</ValueText>}
             {displayedPeriod && (
               <ValueText>
                 {schoolDay(displayedPeriod.to) === schoolDay(displayedPeriod.from)

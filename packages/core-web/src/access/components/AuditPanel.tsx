@@ -7,15 +7,12 @@ import { queryContent } from "../../api/query-content";
 import { useRoleLabel } from "../../auth/roles";
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
-import { DateBadge } from "../../time/DateBadge";
-import { Button } from "../../ui/actions/Button";
+import { DateText } from "../../time/components/DateText";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
-import { Badge } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
-import { Skeleton } from "../../ui/feedback/Skeleton";
-import { DetailHeader } from "../../ui/layout/Detail";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
+import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
 import { Link } from "../../ui/navigation/Link";
 import { Pagination } from "../../ui/navigation/Pagination";
 import { Dialog } from "../../ui/overlays/Dialog";
@@ -25,26 +22,13 @@ import { AuditChanges } from "./AuditChanges";
 export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManagement> }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<AuditEventRead | null>(null);
-  const operations: Record<string, string> = {
-    created: t("access.created"),
-    create: t("access.created"),
-    insert: t("access.created"),
-    updated: t("access.updated"),
-    update: t("access.updated"),
-    patch: t("access.updated"),
-    deleted: t("access.deleted"),
-    delete: t("access.deleted"),
-    login: t("access.login"),
-    logout: t("access.logout"),
-  };
-  const entities: Record<string, string> = {
-    users: t("access.account"),
-    roles: t("access.role"),
-    sessions: t("access.login"),
-  };
   const roleLabel = useRoleLabel();
   const { auditQuery, auditOffset, setAuditOffset, auditActors, auditScope } = model;
-  const { present, format } = useAuditPresentation(auditActors.data, model.permissionsQuery.data);
+  const { present, format, eventTitle } = useAuditPresentation(
+    auditActors.data,
+    model.permissionsQuery.data,
+  );
+  const selectedDetails = selected && present(selected);
   const user = useAuthUser();
   const actorLabel = (event: AuditEventRead) =>
     event.actor_user_id === user?.id && user
@@ -52,8 +36,17 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
       : event.actor_user_id
         ? (auditActors.data?.[event.actor_user_id] ?? t("access.user"))
         : t("access.system");
+  function eventInfo(event: AuditEventRead) {
+    return (
+      <ValueGroup className="panel-description">
+        <ValueText>{actorLabel(event)}</ValueText>
+        {event.actor_role_code && <ValueText>{roleLabel(event.actor_role_code)}</ValueText>}
+        <DateText value={event.created_at} includeTime />
+      </ValueGroup>
+    );
+  }
   return (
-    <Panel className="ui-stack">
+    <Panel className="ui-stack gap-3">
       <PanelHeader title={t("access.audit")} description={t("access.auditDescription")} />
       {(auditScope.entity || auditScope.record) && (
         <p>
@@ -65,52 +58,20 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
         state={queryContent(auditQuery)}
         onRetry={() => auditQuery.refetch()}
         label={t("access.audit")}
-        className="record-list ui-plain-list"
+        className="ui-plain-list"
         empty={<EmptyState title={t("access.noAudit")} />}
         getKey={(event) => event.id}
       >
         {(value) => {
-          const event = value.status === "ready" ? value.data : null;
-          const presentation = event ? present(event) : null;
-          const resource = presentation?.resource;
+          if (value.status === "loading") return <RecordRow pending />;
+          const event = value.data;
           return (
             <RecordRow
-              title={
-                event ? (
-                  <>
-                    {operations[event.operation.toLowerCase()] ?? t("access.change")}
-                    {", "}
-                    {resource?.title ?? entities[event.entity_type] ?? t("access.record")}
-                  </>
-                ) : (
-                  <Skeleton variant="title" />
-                )
-              }
-              metadata={
-                event ? (
-                  <>
-                    <Badge kind="person">{actorLabel(event)}</Badge>
-                    {event.actor_role_code && (
-                      <Badge kind="role">{roleLabel(event.actor_role_code)}</Badge>
-                    )}
-                    <DateBadge value={event.created_at} />
-                  </>
-                ) : (
-                  <>
-                    <Skeleton variant="badge" />
-                    <Skeleton variant="badge" />
-                    <Skeleton variant="badge" />
-                  </>
-                )
-              }
-              actions={
-                event && (
-                  <Button variant="secondary" size="sm" onClick={() => setSelected(event)}>
-                    {t("access.showChange")}
-                  </Button>
-                )
-              }
-            />
+              title={eventTitle(event)}
+              open={{ label: t("access.showChange"), onClick: () => setSelected(event) }}
+            >
+              {eventInfo(event)}
+            </RecordRow>
           );
         }}
       </AsyncList>
@@ -121,28 +82,17 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
         pending={auditQuery.isFetching}
         onChange={setAuditOffset}
       />
-      {selected && (
+      {selected && selectedDetails && (
         <Dialog
           open
-          title={t("access.changeDetail")}
+          title={eventTitle(selected)}
           onClose={() => setSelected(null)}
           showCancel
-          size="wide"
+          size={selectedDetails.visible.length ? "wide" : "standard"}
         >
           <div className="ui-stack">
-            <DetailHeader
-              title={operations[selected.operation.toLowerCase()] ?? t("access.change")}
-              metadata={
-                <>
-                  <Badge kind="person">{actorLabel(selected)}</Badge>
-                  {selected.actor_role_code && (
-                    <Badge kind="role">{roleLabel(selected.actor_role_code)}</Badge>
-                  )}
-                  <DateBadge value={selected.created_at} />
-                </>
-              }
-            />
-            <AuditChanges event={selected} presentation={present(selected)} format={format} />
+            {eventInfo(selected)}
+            <AuditChanges event={selected} presentation={selectedDetails} format={format} />
           </div>
         </Dialog>
       )}

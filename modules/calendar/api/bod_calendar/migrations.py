@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from sqlalchemy.engine import Connection
 from sqlmodel import SQLModel
 
@@ -88,4 +90,18 @@ def event_registration_waiting(connection: Connection) -> None:
     )
 
 
-UPGRADES = (event_registration, event_occurrences, event_registration_waiting)
+UPGRADES: tuple[Callable[[Connection], None], ...] = (
+    event_registration,
+    event_occurrences,
+    event_registration_waiting,
+)
+
+
+def stable_person_references(connection: Connection) -> None:
+    from bod_core.modules import definitions
+    from bod_core.people.migrations import person_references
+
+    person_references(connection, definitions["calendar"]["tables"])
+
+
+UPGRADES = UPGRADES + (stable_person_references,)

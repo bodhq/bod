@@ -11,22 +11,50 @@ import {
   ValueText,
 } from "@bod/core";
 
+import { GroupCandidatesButton } from "../inspection/components/CandidateRoster";
+import { DivisionCompleteness } from "../inspection/components/DivisionCompleteness";
 import { groupMembers, sharedStudents } from "../membership";
+import { EditMembership } from "./EditMembership";
 
 type Model = Pick<
   ReturnType<typeof usePlanningGroups>,
-  "selected" | "memberIds" | "groups" | "context" | "accounts"
+  "selected" | "memberIds" | "groups" | "context" | "students"
 >;
 export function GroupRelations({ model }: { model: Model }) {
   const { t } = useTranslation("school");
-  const { selected, memberIds, groups, context, accounts } = model;
+  const { selected, memberIds, groups, context, students } = model;
   if (!selected) return null;
   return (
     <Panel className="ui-stack">
-      <PanelHeader title={rowLabel(selected)} description={t("relations.description")} />
+      <PanelHeader
+        title={rowLabel(selected)}
+        description={t("relations.description")}
+        actions={
+          <>
+            {selected.membership_mode === "explicit" &&
+              students.allowed &&
+              context.membershipAvailable && (
+                <EditMembership
+                  key={String(selected.id)}
+                  group={String(selected.id)}
+                  name={rowLabel(selected)}
+                  context={context}
+                  students={students}
+                />
+              )}
+            <GroupCandidatesButton group={selected} />
+          </>
+        }
+      />
       <ValueGroup>
         <ValueText>{t("roster.count", { count: memberIds.length })}</ValueText>
       </ValueGroup>
+      {!!selected.division_id && (
+        <DivisionCompleteness
+          key={String(selected.division_id)}
+          division={String(selected.division_id)}
+        />
+      )}
       <DetailSection title={t("relations.concurrent")}>
         <p>{t("relations.hint")}</p>
         <ul className="ui-plain-list">
@@ -102,11 +130,7 @@ export function GroupRelations({ model }: { model: Model }) {
           {memberIds.map((id) => (
             <RecordRow
               key={id}
-              title={
-                accounts.data?.find((row) => row.id === id)
-                  ? rowLabel(accounts.data.find((row) => row.id === id) ?? { id })
-                  : t("relations.student", { id: id.slice(0, 8) })
-              }
+              title={students.roster.get(id)?.name ?? t("selection.unavailable")}
             />
           ))}
         </ul>

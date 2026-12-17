@@ -1,0 +1,181 @@
+import type { ChannelRead, ScheduleLesson } from "@bod/api-client";
+import type { ChannelChoiceProps, LessonChoiceProps } from "@bod/school";
+import type { ComponentType } from "react";
+
+import {
+  Button,
+  Checkbox,
+  ChoiceGroup,
+  DateText,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Pagination,
+  Panel,
+  PanelHeader,
+  RecordRow,
+  useExtension,
+  usePermissions,
+  useQueryValue,
+  useTranslation,
+} from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { activityQueries } from "../../api";
+import { LiveHost } from "../components/LiveHost";
+
+export function HostWorkspace() {
+  const { t } = useTranslation("assignments");
+  const can = usePermissions();
+  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
+  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const [id, select] = useQueryValue("liveSession");
+  const [requestedKind, setKind] = useState("catalog");
+  const [lesson, setLesson] = useState<ScheduleLesson | null>(null);
+  const [channel, setChannel] = useState<ChannelRead | null>(null);
+  const [school, setSchool] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const manager = can("activities.manage");
+  const choices = [
+    { value: "catalog", label: t("host.catalog") },
+    ...(LessonChoice && can("timetable.read")
+      ? [{ value: "lesson", label: t("host.lesson") }]
+      : []),
+    ...(ChannelChoice && can("communication.use")
+      ? [{ value: "channel", label: t("host.channel") }]
+      : []),
+  ];
+  const kind = choices.some((row) => row.value === requestedKind)
+    ? requestedKind
+    : choices[0]?.value;
+  const context =
+    kind === "lesson" && lesson?.lesson_occurrence_id
+      ? { lesson_occurrence_id: lesson.lesson_occurrence_id }
+      : kind === "channel" && channel
+        ? { channel_id: channel.id }
+        : null;
+  const contextual = useQuery({ ...activityQueries.contexts(context), enabled: !!context && !id });
+  const catalog = useQuery({
+    ...activityQueries.liveCatalog(!manager || !school, completed),
+    enabled: kind === "catalog" && !id,
+  });
+  const query = kind === "catalog" ? catalog : contextual;
+  const [offset, setOffset] = useState(0);
+  const rows = [...(query.data ?? [])].sort(
+    (a, b) =>
+      Number(a.status === "completed") - Number(b.status === "completed") ||
+      b.created_at.localeCompare(a.created_at),
+  );
+  const page = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 10) * 10));
+  if (id) return <LiveHost key={id} id={id} onClose={() => select("")} />;
+  return (
+    <Panel className="ui-stack">
+      <PanelHeader title={t("host.title")} />
+      {choices.length > 1 && (
+        <ChoiceGroup
+          variant="filter"
+          label={t("host.findBy")}
+          value={kind ?? ""}
+          options={choices}
+          onChange={(value) => {
+            setKind(value);
+            setOffset(0);
+          }}
+        />
+      )}
+      {kind === "lesson" && LessonChoice && (
+        <LessonChoice
+          value={lesson}
+          onChange={(value) => {
+            setLesson(value);
+            setOffset(0);
+          }}
+        />
+      )}
+      {kind === "channel" && ChannelChoice && (
+        <ChannelChoice
+          writable={false}
+          value={channel}
+          onChange={(value) => {
+            setChannel(value);
+            setOffset(0);
+          }}
+        />
+      )}
+      {kind === "catalog" && (
+        <div className="page-actions">
+          <Checkbox
+            checked={completed}
+            label={t("host.withCompleted")}
+            onChange={(e) => {
+              setCompleted(e.target.checked);
+              setOffset(0);
+            }}
+          />
+          {manager && (
+            <Checkbox
+              checked={school}
+              label={t("author.school")}
+              onChange={(e) => {
+                setSchool(e.target.checked);
+                setOffset(0);
+              }}
+            />
+          )}
+        </div>
+      )}
+      {kind !== "catalog" && !context ? (
+        <EmptyState
+          title={t(lesson && kind === "lesson" ? "host.noSessions" : "host.selectContext")}
+        />
+      ) : query.isPending ? (
+        <LoadingState />
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : (
+        <>
+          <div className="page-actions">
+            <Button
+              variant="secondary"
+              isLoading={query.isFetching}
+              onClick={() => query.refetch()}
+            >
+              {t("host.refresh")}
+            </Button>
+          </div>
+          {!rows.length ? (
+            <EmptyState title={t("host.noSessions")} />
+          ) : (
+            <ul className="ui-plain-list">
+              {rows.slice(page, page + 10).map((row) => (
+                <RecordRow
+                  key={row.id}
+                  title={row.title}
+                  actions={
+                    <Button variant="secondary" onClick={() => select(row.id)}>
+                      {t("open")}
+                    </Button>
+                  }
+                >
+                  <div className="assignment-facts">
+                    <span>{t(`activity.live.${row.status}`)}</span>
+                    <DateText value={row.created_at} includeTime />
+                  </div>
+                </RecordRow>
+              ))}
+            </ul>
+          )}
+          <Pagination
+            offset={page}
+            count={rows.slice(page, page + 10).length}
+            total={rows.length}
+            pageSize={10}
+            onChange={setOffset}
+            pending={query.isFetching}
+          />
+        </>
+      )}
+    </Panel>
+  );
+}

@@ -16,7 +16,10 @@ import {
   Users,
 } from "lucide-react";
 
+import { registryResource } from "../registry/resource";
+
 export const resources: ResourceDefinition[] = [
+  registryResource,
   defineResource({
     id: "study_fields",
     module: "school",
@@ -171,6 +174,7 @@ export const resources: ResourceDefinition[] = [
       field("class_teacher_id", { namespace: "school", key: "copy.classTeacher" }, "uuid", {
         nullable: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
       field("name", { namespace: "school", key: "copy.name" }, "string", {
         required: true,
@@ -218,6 +222,7 @@ export const resources: ResourceDefinition[] = [
       field("student_id", { namespace: "school", key: "copy.student" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
       field("valid_from", { namespace: "school", key: "copy.validFrom" }, "date", {
         required: true,
@@ -257,10 +262,12 @@ export const resources: ResourceDefinition[] = [
       field("parent_id", { namespace: "school", key: "copy.parent" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
       field("student_id", { namespace: "school", key: "copy.student" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
     ],
     readFields: ["parent_id", "student_id"],
@@ -420,6 +427,7 @@ export const resources: ResourceDefinition[] = [
       field("student_id", { namespace: "school", key: "copy.student" }, "uuid", {
         required: true,
         reference: "users",
+        referenceKey: "person_id",
       }),
       field("valid_from", { namespace: "school", key: "copy.validFrom" }, "date", {
         required: true,

@@ -1,8 +1,9 @@
 from datetime import datetime
 from uuid import UUID
 
-from bod_core.auth.models import AuthSession
 from sqlmodel import Session, desc, select
+
+from bod_core.auth.models import AuthSession
 
 
 class AuthSessionRepository:

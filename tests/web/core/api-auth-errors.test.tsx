@@ -2,8 +2,8 @@ import type { User } from "@core/auth/api";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { parseApiError } from "@core/api/api-errors";
+import { QueryProvider } from "@core/api/QueryProvider";
 import { useAuthStore } from "@core/auth/store";
-import { QueryProvider } from "@core/query";
 import { useQueryClient } from "@tanstack/react-query";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";

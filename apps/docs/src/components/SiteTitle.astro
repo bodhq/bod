@@ -1,12 +1,15 @@
 ---
 import blackLogo from "../../../web/public/brand/logo-black.svg?raw";
 import whiteLogo from "../../../web/public/brand/logo-white.svg?raw";
+import { isTechnical } from "../navigation";
+
+const technical = isTechnical(Astro.locals.starlightRoute.id);
 ---
 
-<a href="/" class="site-title" aria-label="bod dokumentace, úvodní stránka">
+<a href="/" class="site-title" aria-label="bod, úvod nápovědy">
   <span class="brand-symbol" aria-hidden="true">
     <span class="brand-logo-light" set:html={blackLogo} />
     <span class="brand-logo-dark" set:html={whiteLogo} />
   </span>
-  <span class="brand-label">Dokumentace</span>
+  <span class="brand-label">{technical ? "Dokumentace" : "Nápověda"}</span>
 </a>

@@ -1,5 +1,21 @@
 import sheetStyles from "./permanent-print.css?inline";
 
+// meritko se odvozuje od tiskove plochy, ne od velikosti okna nahledu
+export function fitPermanentSheet(pages: HTMLElement) {
+  const view = pages.ownerDocument.defaultView;
+  if (!view) return;
+  const page = view.getComputedStyle(pages);
+  const pageHeight =
+    pages.clientHeight - Number.parseFloat(page.paddingTop) - Number.parseFloat(page.paddingBottom);
+  if (pageHeight <= 0) return;
+  for (const sheet of pages.querySelectorAll<HTMLElement>(".permanent-sheet")) {
+    sheet.style.removeProperty("--sheet-scale");
+    const height = sheet.scrollHeight;
+    if (height > pageHeight + 1)
+      sheet.style.setProperty("--sheet-scale", String(pageHeight / (height + 2)));
+  }
+}
+
 // tiskove okno prebere pouze sazbu dokumentu a kanonicke svetle tokeny
 export async function printPermanentTimetable(content: HTMLElement, title: string) {
   const target = window.open("", "_blank");
@@ -7,6 +23,9 @@ export async function printPermanentTimetable(content: HTMLElement, title: strin
   target.opener = null;
   target.focus();
   const doc = target.document;
+  doc.open();
+  doc.write("<!doctype html><html><head></head><body></body></html>");
+  doc.close();
   doc.title = title;
   doc.documentElement.lang = document.documentElement.lang;
   const base = doc.createElement("base");
@@ -23,10 +42,11 @@ export async function printPermanentTimetable(content: HTMLElement, title: strin
   ])
     doc.documentElement.style.setProperty(name, tokens.getPropertyValue(name));
   const style = doc.createElement("style");
-  style.textContent = `body{margin:0;} ${sheetStyles}`;
+  // pravidlo pro vsechny stranky patri jen do samostatneho tiskoveho okna
+  style.textContent = `@page { size: A4 landscape; margin: 0; } body { margin: 0; } ${sheetStyles}`;
   doc.head.append(style);
-  doc.body.append(doc.importNode(content, true));
-  doc.close();
+  const pages = doc.importNode(content, true);
+  doc.body.append(pages);
   try {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 5000);
@@ -36,6 +56,7 @@ export async function printPermanentTimetable(content: HTMLElement, title: strin
         .trim()
         .replace(/^["']|["']$/g, "");
       if (family) {
+        // biome-ignore lint/style/noRestrictedGlobals: lokalni pismo pro vlozeni do tisku
         const response = await fetch("/fonts/plus-jakarta-sans.ttf", { signal: controller.signal });
         if (response.ok) {
           const font = await new FontFace(family, await response.arrayBuffer(), {
@@ -44,6 +65,7 @@ export async function printPermanentTimetable(content: HTMLElement, title: strin
           doc.fonts.add(font);
         }
       }
+      // biome-ignore lint/style/noRestrictedGlobals: lokalni logo pro vlozeni do tisku
       const logo = await fetch("/brand/logo-black.svg", { signal: controller.signal });
       if (logo.ok) {
         const source = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await logo.text())}`;
@@ -59,7 +81,7 @@ export async function printPermanentTimetable(content: HTMLElement, title: strin
     doc.body.getBoundingClientRect();
     await doc.fonts.ready;
     await Promise.all([...doc.images].map((image) => image.decode().catch(() => undefined)));
-    doc.body.getBoundingClientRect();
+    fitPermanentSheet(pages);
     if (!target.closed) {
       target.focus();
       target.print();

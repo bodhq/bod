@@ -1,0 +1,279 @@
+import {
+  ChoiceGroup,
+  DateRangePicker,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  NavigationButton,
+  Pagination,
+  Panel,
+  RecordAttachments,
+  useActiveNavigation,
+  useTranslation,
+  WorkspaceHeader,
+} from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, FilterX, Search, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+
+import { useConversationTitles } from "../../conversations/api";
+import { ReferenceCardsError, useReferenceCards } from "../../references/components/ReferenceCards";
+import { messageApi } from "../api";
+import { type SearchResultOrigin, useChatSession } from "./ChatSession";
+import { MessageResult } from "./MessageResult";
+
+export function MessageFinder({
+  filesOnly = false,
+  onOpen,
+  selectedId = "",
+  scope = "all",
+  initialQuery = "",
+  onClose,
+  showHeader = true,
+}: {
+  filesOnly?: boolean;
+  onOpen: (conversationId: string, messageId: string) => void;
+  selectedId?: string;
+  scope?: string;
+  initialQuery?: string;
+  onClose?: () => void;
+  showHeader?: boolean;
+}) {
+  const { t } = useTranslation("communication");
+  const authorId = scope.startsWith("author:") ? scope.slice("author:".length) : "";
+  const conversationId = !authorId && scope !== "all" ? scope : "";
+  const title = t(authorId ? "people.authorMessages" : "searchMessages");
+  const session = useChatSession();
+  const [origin, setOrigin] = useState(() => {
+    const last = session.lastResult;
+    return !last?.saved && last?.path === window.location.pathname + window.location.search
+      ? last
+      : undefined;
+  });
+  const [query, setQuery] = useState(origin?.term ?? initialQuery);
+  const [term, setTerm] = useState(query);
+  const [offset, setOffset] = useState(origin?.offset ?? 0);
+  const [expanded, setExpanded] = useState(origin?.expanded ?? false);
+  const [dates, setDates] = useState(origin?.dates ?? { from: "", to: "" });
+  const [attachments, setAttachments] = useState<SearchResultOrigin["attachments"]>(
+    origin?.attachments ?? "all",
+  );
+  const hasAttachments = filesOnly
+    ? true
+    : attachments === "all"
+      ? undefined
+      : attachments === "with";
+  const filtered = !!dates.from || !!dates.to || attachments !== "all";
+  const ready = !!term || !!authorId || filesOnly || filtered;
+  const source = useQuery({
+    queryKey: [
+      "communication",
+      "search",
+      term,
+      conversationId,
+      authorId,
+      offset,
+      hasAttachments,
+      dates,
+    ],
+    queryFn: ({ signal }) =>
+      messageApi.search({
+        q: term,
+        conversationId,
+        authorId,
+        offset,
+        hasAttachments,
+        dates,
+        signal,
+      }),
+    enabled: ready,
+  });
+  const items = source.data ?? [];
+  const references = useReferenceCards(items);
+  const titleFor = useConversationTitles(!conversationId && items.length > 0);
+  const active = selectedId || origin?.message;
+  const results = useActiveNavigation<HTMLUListElement>(
+    items.length ? active : undefined,
+    '[aria-pressed="true"]',
+    "vertical",
+  );
+  const runSearch = () => {
+    session.lastResult = undefined;
+    setOrigin(undefined);
+    setTerm(query.trim());
+    setOffset(0);
+  };
+  return (
+    <Panel surface="plain" padded={false} className="communication-directory">
+      {showHeader ? (
+        <WorkspaceHeader
+          title={title}
+          actions={
+            onClose && (
+              <NavigationButton aria-label={t("workspace.closeSearch")} onClick={onClose}>
+                <ArrowLeft size={18} />
+              </NavigationButton>
+            )
+          }
+        />
+      ) : (
+        <h2 className="sr-only">{title}</h2>
+      )}
+      <div className="communication-directory-body">
+        <form
+          className="communication-search-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            runSearch();
+          }}
+        >
+          <Input
+            autoFocus={!filesOnly}
+            aria-label={t("searchMessages")}
+            placeholder={t(
+              filesOnly
+                ? "chat.filterFiles"
+                : authorId
+                  ? "people.searchAuthor"
+                  : conversationId
+                    ? "workspace.searchInConversation"
+                    : "workspace.searchAll",
+            )}
+            type="search"
+            enterKeyHint="search"
+            value={query}
+            maxLength={200}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <NavigationButton
+            aria-label={t("chat.filters")}
+            title={t("chat.filters")}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <SlidersHorizontal size={18} />
+          </NavigationButton>
+          <NavigationButton
+            aria-label={t("searchMessages")}
+            disabled={!query.trim() && !term}
+            onClick={runSearch}
+          >
+            <Search size={18} />
+          </NavigationButton>
+        </form>
+        {expanded && (
+          <div className="ui-stack">
+            <DateRangePicker
+              presets
+              allowOpenEnd
+              value={dates}
+              onChange={(next) => {
+                setDates(next);
+                runSearch();
+              }}
+            />
+            {!filesOnly && (
+              <ChoiceGroup
+                variant="filter"
+                label={t("attachments")}
+                value={attachments}
+                options={[
+                  { value: "all", label: t("chat.all") },
+                  { value: "with", label: t("chat.withFiles") },
+                  { value: "without", label: t("chat.noAttachments") },
+                ]}
+                onChange={(next) => {
+                  setAttachments(next);
+                  runSearch();
+                }}
+              />
+            )}
+          </div>
+        )}
+        {filtered && (
+          <NavigationButton
+            size="default"
+            aria-label={t("chat.clearFilters")}
+            onClick={() => {
+              setDates({ from: "", to: "" });
+              setAttachments("all");
+              runSearch();
+            }}
+          >
+            <FilterX size={16} /> {t("chat.clearFilters")}
+          </NavigationButton>
+        )}
+        <ReferenceCardsError source={references} />
+        {!ready ? (
+          <EmptyState title={t("searchHint")} />
+        ) : source.isPending ? (
+          <LoadingState />
+        ) : source.isError ? (
+          <ErrorState error={source.error} onRetry={source.refetch} />
+        ) : !items.length ? (
+          <EmptyState
+            title={t(
+              filesOnly && !term && !filtered
+                ? "chat.noFiles"
+                : authorId && !term && !filtered
+                  ? "people.noAuthorMessages"
+                  : "chat.noMessages",
+            )}
+          />
+        ) : (
+          <ul
+            ref={results}
+            className="ui-plain-list ui-selection-list communication-directory-list"
+          >
+            {items.map((item) => {
+              const openMessage = () => {
+                session.lastResult = {
+                  path: window.location.pathname + window.location.search,
+                  message: item.id,
+                  term,
+                  dates,
+                  attachments,
+                  expanded,
+                  offset,
+                };
+                onOpen(item.conversation_id, item.id);
+              };
+              const chat = titleFor(item.conversation_id);
+              const sender = item.sender_name;
+              return (
+                <li key={item.id}>
+                  <MessageResult
+                    message={item}
+                    card={references.cards.get(item.id)}
+                    selected={active === item.id}
+                    onOpen={openMessage}
+                    heading={chat || sender || t("conversation")}
+                    sender={sender}
+                    date={item.created_at}
+                  />
+                  {item.has_attachments && (
+                    <RecordAttachments
+                      embedded
+                      expected
+                      sourceType="messages"
+                      sourceId={item.id}
+                      sourceLabel={chat || sender || t("workspace.attachmentOnly")}
+                      sourceAction={{ label: t("references.openMessage"), open: openMessage }}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Pagination
+          offset={offset}
+          count={items.length}
+          pending={source.isFetching}
+          onChange={setOffset}
+        />
+      </div>
+    </Panel>
+  );
+}

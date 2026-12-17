@@ -8,6 +8,7 @@ import {
   downloadCsv,
   downloadText,
   ErrorState,
+  schoolTimeZone,
   useAuthUser,
   useTranslation,
 } from "@bod/core";
@@ -46,12 +47,12 @@ export function ScheduleExports({
   });
   const date = (value: string) =>
     new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-      timeZone: "Europe/Prague",
+      timeZone: schoolTimeZone(),
       dateStyle: "medium",
     }).format(new Date(value));
   const time = (value: string) =>
     new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-      timeZone: "Europe/Prague",
+      timeZone: schoolTimeZone(),
       hour: "2-digit",
       minute: "2-digit",
     }).format(new Date(value));

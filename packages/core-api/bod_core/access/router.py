@@ -1,5 +1,7 @@
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
+
+from fastapi import Query
 
 from bod_core.access.dependencies import (
     AccessServiceDep,
@@ -9,11 +11,10 @@ from bod_core.access.dependencies import (
     UsersManager,
 )
 from bod_core.audit.models import AuditEvent
-from bod_core.auth.dependencies import CurrentContextDep, mutation_guard, no_store
-from bod_core.exceptions import ErrorResponse
+from bod_core.auth.dependencies import CurrentContextDep
+from bod_core.domain.router import domain_router
+from bod_core.domain.schemas import Pagination
 from bod_core.validation import RoleCode
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field
 
 from .models import Permission
 from .schemas import (
@@ -22,32 +23,20 @@ from .schemas import (
     IssuedAccount,
     PermissionRead,
     ProfilePatch,
+    RoleCatalogRead,
     RoleCreate,
     RoleRead,
     RoleWrite,
     UserCreate,
+    UserDirectoryQuery,
     UserDirectoryRead,
     UserPatch,
     UserRead,
 )
 
 ServiceDep = AccessServiceDep
-common_dependencies = [Depends(mutation_guard), Depends(no_store)]
-error_responses: dict[int | str, dict[str, Any]] = {
-    code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 422, 503)
-}
-admin_router = APIRouter(
-    prefix="/admin",
-    tags=["administration"],
-    dependencies=common_dependencies,
-    responses=error_responses,
-)
-profile_router = APIRouter(
-    prefix="/users",
-    tags=["users"],
-    dependencies=common_dependencies,
-    responses=error_responses,
-)
+admin_router = domain_router("/admin", "administration")
+profile_router = domain_router("/users", "users")
 
 
 @profile_router.patch("/me", response_model=UserRead)
@@ -55,18 +44,6 @@ def update_profile(
     payload: ProfilePatch, context: ProfileEditor, service: ServiceDep
 ) -> UserRead:
     return service.update_profile(context, payload)
-
-
-class Pagination(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    offset: int = Field(default=0, ge=0, le=2_147_483_647)
-    limit: int = Field(default=50, ge=1, le=100)
-
-
-class UserDirectoryQuery(Pagination):
-    search: str = Field(default="", max_length=500)
-    active: bool | None = None
-    role: RoleCode | None = None
 
 
 @admin_router.get("/user-directory", response_model=UserDirectoryRead)
@@ -166,12 +143,6 @@ def audit(
     context: Auditor, service: ServiceDep, page: Annotated[Pagination, Query()]
 ) -> list[AuditEvent]:
     return service.read_audit(context, page.offset, page.limit)
-
-
-class RoleCatalogRead(BaseModel):
-    code: str
-    name: str
-    school_role_code: str | None
 
 
 @admin_router.get("/role-catalog", response_model=list[RoleCatalogRead])

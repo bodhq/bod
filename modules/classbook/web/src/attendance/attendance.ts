@@ -1,9 +1,9 @@
-import type { AttendanceRecordsRead } from "@bod/api-client/types.gen";
+import type { OwnAttendanceRead } from "@bod/api-client/types.gen";
 import type { FieldDefinition, Row } from "@bod/core";
 
 import { i18n as moduleI18n } from "@bod/core";
 
-export interface AttendanceView extends AttendanceRecordsRead {
+export interface AttendanceView extends OwnAttendanceRead {
   subject_id?: string | null;
   starts_at: string | null;
   ends_at: string | null;
@@ -12,6 +12,7 @@ export interface AttendanceView extends AttendanceRecordsRead {
   absence_minutes: number | null;
   excuse_state: "not_required" | "unresolved" | "pending" | "excused" | "unexcused";
   can_request_excuse: boolean;
+  pending_request_id?: string;
 }
 
 import { addDays, isSchoolDate, today } from "@bod/core";

@@ -1,5 +1,14 @@
 import type { PublicationContext, TimetableIssue } from "@bod/api-client/types.gen";
 
+import { cs as analysisCs } from "../../i18n/planning/analysis";
+
+export function findingTitleKey(issue: TimetableIssue) {
+  const key = `analysis.${issue.code}`;
+  return Object.hasOwn(analysisCs, key)
+    ? (key as "analysis.otherFinding")
+    : "analysis.otherFinding";
+}
+
 const preferenceCodes = new Set([
   "gaps",
   "late_end",

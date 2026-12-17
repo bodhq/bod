@@ -1,11 +1,10 @@
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
+import type { GenerationFindingFilter } from "../review";
 
 import {
   Button,
-  DateBadge,
-  DetailHeader,
+  DateText,
   DetailList,
-  Dialog,
   DisclosureSummary,
   ErrorState,
   LoadingState,
@@ -14,15 +13,28 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useEffect, useRef, useState } from "react";
+import {
+  CalendarCheck2,
+  ChartNoAxesCombined,
+  CircleAlert,
+  LoaderCircle,
+  WandSparkles,
+} from "lucide-react";
+import { useRef, useState } from "react";
 
 import { PlanningRules } from "../../analysis/components/PlanningRules";
 import { GenerationHistory } from "../components/GenerationHistory";
+import { GenerationPreferenceImpact } from "../components/GenerationPreferenceImpact";
 import { GenerationPreview } from "../components/GenerationPreview";
 import { GenerationDiagnostics, GenerationProgress } from "../components/GenerationProgress";
 import { GenerationSetup } from "../components/GenerationSetup";
-import { generationFailureMessage } from "../status";
-import { useGeneration } from "../useGeneration";
+import { useGeneration } from "../hooks/useGeneration";
+import {
+  generationActive,
+  generationDescription,
+  generationFailureMessage,
+  generationStatus,
+} from "../status";
 
 export function TimetableGeneration({
   model,
@@ -30,18 +42,17 @@ export function TimetableGeneration({
   onPrepare,
   onReview,
   onCopy,
-  embedded = false,
 }: {
   model: ReturnType<typeof useTimetableStudio>;
   onClose: () => void;
-  embedded?: boolean;
   onPrepare?: (step: string, assignmentId?: string) => void;
   onCopy?: () => void;
   onReview?: () => void;
 }) {
   const { t } = useTranslation("timetable"),
     m = useGeneration(model);
-  const [editing, setEditing] = useState(!m.runId);
+  const editing = !m.runId;
+  const [inspecting, setInspecting] = useState<{ id: string; filter?: GenerationFindingFilter }>();
   const workspaceRef = useRef<HTMLElement>(null);
   const revealWorkspace = () =>
     requestAnimationFrame(() => {
@@ -50,47 +61,133 @@ export function TimetableGeneration({
     });
   const run = m.result.data?.run,
     result = m.result.data?.result;
-  const active = !!run && ["queued", "running"].includes(run.status);
+  const active = !!run && generationActive(run);
   const pending = m.start.isPending || m.control.isPending;
   const applied = !!run?.accepted_at;
-  useEffect(() => {
-    if (m.start.isSuccess) setEditing(false);
-  }, [m.start.isSuccess]);
+  const stale =
+    !!run &&
+    !applied &&
+    (!!result?.blocking_reasons?.includes("stale_revision") ||
+      (!!model.data.overview && run.revision !== model.data.overview.revision));
+  const resumable =
+    !!run &&
+    !stale &&
+    !applied &&
+    !active &&
+    model.writable &&
+    (["failed", "interrupted", "cancelled", "timed_out"].includes(run.status) ||
+      (run.status === "succeeded" && run.termination_reason === "improvement_budget"));
   const fresh = () => {
     m.newDraft();
-    setEditing(true);
+    setInspecting(undefined);
     revealWorkspace();
   };
+  const inspectionId = `${m.runId}:${run?.attempt}`;
   const failureKey = generationFailureMessage(run);
+  const showPreview = !applied && ((!active && !stale) || inspecting?.id === inspectionId);
+  const showImpact = active && !stale && !showPreview && result?.complete;
+  const description = generationDescription(run, result, stale, m.result.data?.total_differences);
   const content = (
     <div className="ui-stack">
-      {!editing && !embedded && <ValueText>{String(model.version.name ?? "")}</ValueText>}
-      {editing ? (
+      {editing && (m.latestRuns.isPending || (m.activeRun && !m.latestRuns.isError)) ? (
+        <LoadingState layout="inline">{t("generator.loadingRun")}</LoadingState>
+      ) : editing ? (
         <GenerationSetup
           model={model}
           m={m}
           pending={pending}
-          active={active}
           onPrepare={onPrepare}
           onCopy={onCopy}
-          onOpenRun={() => setEditing(false)}
         />
       ) : m.result.isPending ? (
-        <LoadingState>{t("review.loading")}</LoadingState>
+        <LoadingState>{t("generator.loadingRun")}</LoadingState>
       ) : m.result.isError ? (
         <ErrorState error={m.result.error} onRetry={m.result.refetch} />
       ) : (
         run && (
           <>
-            <DetailHeader
-              title={t(
-                applied
-                  ? "commands.applied"
-                  : active && result?.complete
-                    ? "generator.optimizing"
-                    : `generator.${run.status}`,
-              )}
-              metadata={<DateBadge value={run.created_at} />}
+            <PanelHeader
+              title={<span role="status">{t(generationStatus(run, result, stale))}</span>}
+              icon={
+                active ? (
+                  <LoaderCircle className="motion-safe:animate-spin" size={20} />
+                ) : stale || !result?.complete ? (
+                  <CircleAlert size={20} />
+                ) : (
+                  <CalendarCheck2 size={20} />
+                )
+              }
+              description={description && t(description)}
+              actions={
+                !applied && (
+                  <div className="generation-actions">
+                    {(active || stale) && result && (
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setInspecting(showPreview ? undefined : { id: inspectionId })
+                        }
+                      >
+                        {t(
+                          showPreview
+                            ? active
+                              ? "generator.viewProgress"
+                              : "generator.hidePreview"
+                            : "generator.previewLessons",
+                        )}
+                      </Button>
+                    )}
+                    {active ? (
+                      <Button
+                        variant={
+                          !stale && result?.complete && run.status === "running"
+                            ? "primary"
+                            : "secondary"
+                        }
+                        disabled={pending || run.cancel_requested}
+                        onClick={() => m.act("cancel")}
+                      >
+                        {t(
+                          !stale && result?.complete && run.status === "running"
+                            ? "generator.finish"
+                            : "generator.cancel",
+                        )}
+                      </Button>
+                    ) : (
+                      model.writable && (
+                        <>
+                          {!stale && result?.can_accept && (
+                            <Button
+                              disabled={pending || m.result.isFetching || !m.canAccept}
+                              onClick={() => m.act("accept")}
+                            >
+                              {t("generator.accept")}
+                            </Button>
+                          )}
+                          <Button
+                            variant={stale ? "primary" : "secondary"}
+                            disabled={pending}
+                            onClick={fresh}
+                          >
+                            {t("generator.new")}
+                          </Button>
+                          {resumable && !m.activeRun && (
+                            <Button
+                              variant={result?.can_accept ? "secondary" : "primary"}
+                              disabled={pending}
+                              onClick={() => m.act("restart")}
+                            >
+                              {t(
+                                result?.complete ? "generator.keepImproving" : "generator.restart",
+                              )}
+                            </Button>
+                          )}
+                        </>
+                      )
+                    )}
+                  </div>
+                )
+              }
             />
             {applied ? (
               <>
@@ -128,37 +225,10 @@ export function TimetableGeneration({
               </>
             ) : (
               <>
-                {active && (
-                  <>
-                    <p role="status">
-                      {t(
-                        run.cancel_requested
-                          ? "generator.cancelRequested"
-                          : run.status === "queued"
-                            ? "generator.queuedHint"
-                            : result?.complete
-                              ? m.result.data?.total_differences === 0
-                                ? "generator.existingBaseline"
-                                : "generator.improvingHint"
-                              : "generator.runningHint",
-                      )}
-                    </p>
-                    <div className="page-actions">
-                      <Button
-                        variant={
-                          result?.complete && run.status === "running" ? "primary" : "secondary"
-                        }
-                        disabled={pending || run.cancel_requested}
-                        onClick={() => m.act("cancel")}
-                      >
-                        {t(
-                          result?.complete && run.status === "running"
-                            ? "generator.finish"
-                            : "generator.cancel",
-                        )}
-                      </Button>
-                    </div>
-                  </>
+                {stale && (
+                  <ValueText tone="warning">
+                    {t(active ? "generator.runStale" : "generator.previewStale")}
+                  </ValueText>
                 )}
                 <GenerationProgress run={run} result={result} />
                 {run.status === "failed" && (
@@ -185,151 +255,42 @@ export function TimetableGeneration({
                     }
                   />
                 )}
-                {(["infeasible", "timed_out", "cancelled", "interrupted"] as string[]).includes(
-                  run.status,
-                ) && (
-                  <p>
-                    {t(
-                      run.status === "infeasible"
-                        ? "generator.infeasibleHint"
-                        : run.status === "timed_out"
-                          ? run.termination_reason === "node_limit"
-                            ? "generator.nodeLimitHint"
-                            : "generator.timedOutHint"
-                          : run.status === "cancelled"
-                            ? "generator.cancelledHint"
-                            : "generator.error.worker_stopped",
-                    )}
-                  </p>
-                )}
-                {run.status === "succeeded" && run.termination_reason === "improvement_budget" && (
-                  <p role="status">{t("generator.roundComplete")}</p>
-                )}
-                {!applied &&
-                  model.writable &&
-                  (["failed", "interrupted", "cancelled", "timed_out"].includes(run.status) ||
-                    (run.status === "succeeded" &&
-                      run.termination_reason === "improvement_budget")) && (
-                    <div className="page-actions">
-                      <Button
-                        variant="secondary"
-                        disabled={pending}
-                        onClick={() => m.act("restart")}
-                      >
-                        {t(
-                          run.termination_reason === "improvement_budget"
-                            ? "generator.keepImproving"
-                            : "generator.restart",
-                        )}
-                      </Button>
-                    </div>
+                {!stale &&
+                  !result?.complete &&
+                  (["infeasible", "timed_out", "cancelled", "interrupted"] as string[]).includes(
+                    run.status,
+                  ) && (
+                    <p>
+                      {t(
+                        run.status === "infeasible"
+                          ? "generator.infeasibleHint"
+                          : run.status === "timed_out"
+                            ? run.termination_reason === "node_limit"
+                              ? "generator.nodeLimitHint"
+                              : "generator.timedOutHint"
+                            : run.status === "cancelled"
+                              ? "generator.cancelledHint"
+                              : "generator.error.worker_stopped",
+                      )}
+                    </p>
                   )}
-                {result && (
+                {result && showPreview && (
                   <>
                     {!result.complete && <p>{t("generator.partialResult")}</p>}
-                    <GenerationPreview
-                      key={`${m.runId}:${run.attempt}`}
-                      model={model}
-                      runId={m.runId}
-                      attempt={run.attempt}
-                      onLoaded={m.setReviewedPreview}
-                      result={result}
-                      resultRevision={m.result.data?.result_revision ?? null}
-                      action={
-                        result.can_accept &&
-                        model.writable && (
-                          <div className="page-actions">
-                            <Button
-                              disabled={pending || m.result.isFetching || !m.canAccept}
-                              onClick={() => m.act("accept")}
-                            >
-                              {t("generator.accept")}
-                            </Button>
-                          </div>
-                        )
-                      }
-                    />
-                    {!!result.blocking_reasons?.some(
-                      (reason) => !["result_incomplete", "run_not_succeeded"].includes(reason),
-                    ) && (
-                      <ul>
-                        {result.blocking_reasons
-                          .filter(
-                            (reason) =>
-                              !["result_incomplete", "run_not_succeeded"].includes(reason),
-                          )
-                          .map((reason) => (
-                            <li key={reason}>
-                              {t(
-                                reason === "stale_revision"
-                                  ? "generator.blockedChanged"
-                                  : reason === "result_incomplete"
-                                    ? "generator.partialResult"
-                                    : reason === "run_already_accepted"
-                                      ? "generator.alreadyApplied"
-                                      : reason === "run_not_succeeded"
-                                        ? "generator.blockedRun"
-                                        : "generator.blockedInvalid",
-                              )}
-                            </li>
-                          ))}
-                      </ul>
-                    )}
+                    {result.blocking_reasons?.some(
+                      (reason) =>
+                        ![
+                          "result_incomplete",
+                          "run_not_succeeded",
+                          "stale_revision",
+                          "run_already_accepted",
+                        ].includes(reason),
+                    ) && <ValueText tone="danger">{t("generator.blockedInvalid")}</ValueText>}
                   </>
                 )}
               </>
             )}
             {applied && <GenerationProgress run={run} result={result} />}
-            <details>
-              <DisclosureSummary>{t("generator.diagnostics")}</DisclosureSummary>
-              <div className="ui-stack">
-                {result && (
-                  <GenerationDiagnostics
-                    run={run}
-                    result={result}
-                    comparison={
-                      m.reviewedResult === m.result.data?.result_revision ? m.reviewedPreview : null
-                    }
-                  />
-                )}
-                <DetailList
-                  items={[
-                    {
-                      key: "id",
-                      label: t("generator.runId"),
-                      value: <ValueText>{run.id}</ValueText>,
-                    },
-                    ...(run.error_reason
-                      ? [
-                          {
-                            key: "reason",
-                            label: t("generator.failureCode"),
-                            value: <ValueText>{run.error_reason}</ValueText>,
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-                {run.evaluated_nodes > 0 && (
-                  <p>{t("generator.progress", { count: run.evaluated_nodes })}</p>
-                )}
-                {run.status === "succeeded" && run.termination_reason === "node_limit" && (
-                  <p>{t("generator.nodeLimitHint")}</p>
-                )}
-                {run.status === "succeeded" && run.termination_reason === "time_limit" && (
-                  <p>{t("generator.timedOutHint")}</p>
-                )}
-                {result && (
-                  <>
-                    <p>{t("generator.penalty", { value: result.soft_penalty })}</p>
-                    <PlanningRules
-                      checked={result.checked_rules}
-                      unsupported={result.unsupported_rules}
-                    />
-                  </>
-                )}
-              </div>
-            </details>
           </>
         )
       )}
@@ -353,57 +314,120 @@ export function TimetableGeneration({
           }
         />
       )}
-      {!editing && !active && model.writable && !applied && (
-        <div className="page-actions">
-          <Button variant="secondary" disabled={pending} onClick={fresh}>
-            {t("generator.new")}
-          </Button>
-        </div>
-      )}
     </div>
   );
   const history = (
     <GenerationHistory
       model={m}
+      stale={stale}
       editing={editing}
       pending={pending}
       active={active}
       onOpen={(id) => {
         m.setRunId(id);
-        setEditing(false);
+        setInspecting(undefined);
         revealWorkspace();
       }}
     />
   );
-  return embedded ? (
+  return (
     <section
       className="ui-stack outline-none"
       ref={workspaceRef}
       aria-label={t("generator.open")}
       tabIndex={-1}
     >
-      {editing ? (
-        content
-      ) : (
+      {editing ? content : <Panel className="ui-stack">{content}</Panel>}
+      {showImpact && (
         <Panel className="ui-stack">
-          <PanelHeader title={t("generator.open")} />
-          {content}
+          <PanelHeader
+            title={t("generator.peopleTitle")}
+            icon={<ChartNoAxesCombined size={19} />}
+          />
+          <GenerationPreferenceImpact
+            issues={result.issues}
+            onFindings={(filter) => setInspecting({ id: inspectionId, filter })}
+          />
         </Panel>
       )}
-      {history}
+      {run && result && showPreview && (
+        <Panel className="ui-stack">
+          <PanelHeader
+            title={String(model.version.name ?? t("generator.proposal"))}
+            icon={<WandSparkles size={19} />}
+          />
+          <GenerationPreview
+            key={inspectionId}
+            initialFilter={inspecting?.id === inspectionId ? inspecting.filter : undefined}
+            active={active}
+            model={model}
+            runId={m.runId}
+            attempt={run.attempt}
+            onLoaded={m.setReviewedPreview}
+            result={result}
+            resultRevision={m.result.data?.result_revision ?? null}
+          />
+        </Panel>
+      )}
+      {run && (
+        <Panel>
+          <details>
+            <DisclosureSummary>{t("generator.diagnostics")}</DisclosureSummary>
+            <div className="ui-stack">
+              {result && (
+                <GenerationDiagnostics
+                  result={result}
+                  comparison={
+                    m.reviewedResult === m.result.data?.result_revision ? m.reviewedPreview : null
+                  }
+                />
+              )}
+              <DetailList
+                items={[
+                  {
+                    key: "started",
+                    label: t("generator.historyTime"),
+                    value: <DateText value={run.started_at ?? run.created_at} includeTime />,
+                  },
+                  {
+                    key: "id",
+                    label: t("generator.runId"),
+                    value: <ValueText>{run.id}</ValueText>,
+                  },
+                  ...(run.error_reason
+                    ? [
+                        {
+                          key: "reason",
+                          label: t("generator.failureCode"),
+                          value: <ValueText>{run.error_reason}</ValueText>,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+              {run.evaluated_nodes > 0 && (
+                <p>{t("generator.progress", { count: run.evaluated_nodes })}</p>
+              )}
+              {run.status === "succeeded" && run.termination_reason === "node_limit" && (
+                <p>{t("generator.nodeLimitHint")}</p>
+              )}
+              {run.status === "succeeded" && run.termination_reason === "time_limit" && (
+                <p>{t("generator.timedOutHint")}</p>
+              )}
+              {result && (
+                <>
+                  <p>{t("generator.penalty", { value: result.soft_penalty })}</p>
+                  <PlanningRules
+                    checked={result.checked_rules}
+                    unsupported={result.unsupported_rules}
+                  />
+                </>
+              )}
+            </div>
+          </details>
+        </Panel>
+      )}
+      {!active && history}
     </section>
-  ) : (
-    <Dialog
-      open
-      title={t("generator.open")}
-      description={editing ? t("generator.simpleHint") : undefined}
-      onClose={onClose}
-      busy={pending}
-      showCancel
-      size="wide"
-    >
-      {content}
-      {history}
-    </Dialog>
   );
 }
