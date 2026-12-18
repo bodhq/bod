@@ -354,13 +354,13 @@ export function GenerationPreview({
                   metadata={t(`generator.change.${change.kind}`)}
                   actions={
                     row && (
-                      <Button
-                        variant="secondary"
+                      <NavigationButton
+                        size="default"
                         data-preview-origin={row.id}
                         onClick={() => locate(row.id, change.after ? "after" : "before", row.id)}
                       >
                         {t("analysis.locate")}
-                      </Button>
+                      </NavigationButton>
                     )
                   }
                 >

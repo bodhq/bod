@@ -5,12 +5,12 @@ import {
   Badge,
   BadgeGroup,
   Button,
-  ButtonLink,
   EmptyState,
   ErrorState,
   LoadingState,
   MenuAction,
   NavigationButton,
+  NavigationLink,
   Panel,
   RecordDialog,
   ReferenceScopeProvider,
@@ -194,9 +194,9 @@ export function PlannerWorkspace({
         description={t(can("school.manage") ? "planner.needYearHint" : "planner.askForYear")}
         action={
           can("school.manage") && (
-            <ButtonLink href="/app/school?evidence=school_years">
+            <NavigationLink href="/app/school?evidence=school_years">
               {t("planner.openYears")}
-            </ButtonLink>
+            </NavigationLink>
           )
         }
       />

@@ -2,6 +2,35 @@ import { expect, test } from "@playwright/test";
 
 test.use({ colorScheme: "light" });
 
+test("account forms keep one raised submit and flat alternative routes", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/login");
+  for (const [path, count] of [
+    ["/login", 2],
+    ["/activate", 1],
+    ["/password-reset", 2],
+  ] as const) {
+    if (path !== "/login") await page.locator(`a[href="${path}"]`).click();
+    const panel = page.locator(".login-panel");
+    await expect(panel.locator(".ui-button")).toHaveCount(1);
+    await expect(panel.locator('button[type="submit"]')).toHaveAttribute("data-variant", "primary");
+    const alternatives = panel.locator(".login-recovery");
+    await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(count);
+    const width = (await alternatives.boundingBox())?.width;
+    for (const control of await alternatives.locator("a, button").all()) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBe(width);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    if (path === "/password-reset") {
+      await alternatives.getByRole("button").click();
+      await expect(panel.locator('input[autocomplete="new-password"]')).toHaveCount(2);
+      await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(1);
+    }
+    if (path !== "/login") await alternatives.locator('a[href="/login"]').click();
+  }
+});
+
 test("shared form styles survive stylesheet ordering and theme changes", async ({ page }) => {
   await page.goto("/login");
   const mark = page.getByRole("img", { name: "bod", exact: true });
@@ -40,9 +69,53 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
   await expect(username).toHaveCSS("background-color", palette.input);
 });
 
+test("login keeps its layout during validation, submission and recovery", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/auth/login", async (route) => {
+    await pending;
+    await route.abort("failed");
+  });
+  await page.goto("/login");
+  const form = page.locator("form");
+  const username = form.getByLabel("Uživatelské jméno");
+  const password = form.getByLabel("Heslo", { exact: true });
+  const submit = form.getByRole("button", { name: "Přihlásit se" });
+  await expect(username).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const layout = () =>
+    Promise.all(
+      [page.locator(".login-panel"), username, password, submit].map((el) => el.boundingBox()),
+    );
+  const initial = await layout();
+  await submit.click();
+  await expect(username).toHaveAttribute("aria-invalid", "true");
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByRole("alert")).toBeVisible();
+  expect(await layout()).toEqual(initial);
+  await username.fill("test.teacher");
+  await password.fill("test-password");
+  try {
+    await submit.click();
+    await expect(submit).toHaveAttribute("aria-busy", "true");
+    expect(await layout()).toEqual(initial);
+  } finally {
+    release();
+  }
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(submit).toBeEnabled();
+  expect(await layout()).toEqual(initial);
+  await password.fill("corrected-password");
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  expect(await layout()).toEqual(initial);
+});
+
 test("login assets are public while account pages stay protected", async ({ page }) => {
   await page.goto("/login");
-  for (const asset of ["/brand/logo-black.svg", "/brand/logo-white.svg", "/brand/login-tile.svg"]) {
+  for (const asset of ["/brand/logo-black.svg", "/brand/logo-white.svg"]) {
     const response = await page.request.get(asset);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("image/svg+xml");
@@ -66,39 +139,39 @@ test("login assets are public while account pages stay protected", async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
-test("login keeps its ambient tiles moving without moving the form and honors reduced motion", async ({
+test("login keeps the form stable as the glass background moves and honors reduced motion", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/login");
   await page.evaluate(() => document.fonts.ready);
-  const pattern = page.locator(".login-pattern");
-  const tiles = pattern.locator(".login-pattern__tiles");
-  await expect(pattern).toHaveAttribute("aria-hidden", "true");
-  expect(await pattern.locator("*").count()).toBeLessThan(20);
-  const movement = await tiles.evaluate(async (el) => {
-    const sample = () => {
-      const transform = getComputedStyle(el, "::before").transform;
-      return {
-        x: transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41,
-        formY: document.querySelector("form")?.getBoundingClientRect().top,
-      };
-    };
-    const before = sample();
-    for (let frame = 0; frame < 20; frame++) await new Promise(requestAnimationFrame);
-    return { before, after: sample(), mask: getComputedStyle(el, "::before").maskImage };
-  });
-  expect(Math.abs(movement.after.x - movement.before.x)).toBeGreaterThan(0.5);
-  expect(movement.after.formY).toBe(movement.before.formY);
-  const assetUrl = movement.mask.match(/^url\(["']?(.+?)["']?\)$/)?.[1];
-  if (!assetUrl) throw new Error("Missing login tile texture");
+  const glass = page.locator(".login-glass");
+  const canvas = glass.locator("canvas");
+  const form = page.locator("form");
+  await expect(glass).toHaveAttribute("aria-hidden", "true");
+  const before = await form.boundingBox();
+  const accelerated = await page.evaluate(() =>
+    Boolean(
+      document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }),
+    ),
+  );
+  if (accelerated) {
+    await expect(canvas).toBeVisible();
+    const first = await canvas.screenshot();
+    await page.mouse.move(1100, 300);
+    await expect.poll(async () => first.equals(await canvas.screenshot())).toBe(false);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(canvas).toHaveCount(0);
+  await expect(glass).toBeVisible();
+  expect(await form.boundingBox()).toEqual(before);
+  const image = await glass.evaluate((el) => getComputedStyle(el).backgroundImage);
+  const assetUrl = image.match(/^url\(["']?(.+?)["']?\)$/)?.[1];
+  if (!assetUrl) throw new Error("Missing static glass background");
   const texture = await page.request.get(assetUrl);
   expect(texture.status()).toBe(200);
-  expect(texture.headers()["content-type"]).toContain("image/svg+xml");
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(await tiles.evaluate((el) => getComputedStyle(el, "::before").animationName)).toBe("none");
-  expect(await tiles.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
+  expect(texture.headers()["content-type"]).toContain("image/webp");
 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
@@ -109,6 +182,19 @@ test("login keeps its ambient tiles moving without moving the form and honors re
   });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-reduce-motion", "true");
-  expect(await tiles.evaluate((el) => getComputedStyle(el, "::before").animationName)).toBe("none");
-  expect(await tiles.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
+  await expect(glass).toBeVisible();
+  await expect(canvas).toHaveCount(0);
+  await expect(glass).toHaveCSS("background-image", /glass-(dark|light)\.webp/);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(glass).toHaveCSS("background-image", /glass-light\.webp/);
+  await expect(glass).toHaveCSS("rotate", "180deg");
+  await expect(glass).toHaveCSS("right", "0px");
+  await expect(glass).toHaveCSS("top", "0px");
+  await page.getByRole("button", { name: "Přepnout motiv" }).click();
+  await expect(glass).toHaveCSS("background-image", /glass-dark\.webp/);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(glass).toHaveCSS("rotate", "none");
+  await expect(glass).toHaveCSS("bottom", "0px");
+  await expect(glass).toHaveCSS("left", "0px");
+  await expect(canvas).toHaveCount(0);
 });

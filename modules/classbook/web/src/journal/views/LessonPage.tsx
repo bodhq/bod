@@ -204,7 +204,7 @@ export function LessonPage({
             />
           )}
           {roster}
-          {save.isError && <ErrorState error={save.error} />}
+          {needsDraft && save.isError && <ErrorState error={save.error} />}
           <div className="lesson-save-bar">
             {needsDraft ? (
               <>
@@ -219,7 +219,7 @@ export function LessonPage({
                   pending={busy}
                   dirty={dirty}
                   saved={save.isSuccess}
-                  error={save.isError}
+                  error={save.error}
                 />
                 {signed && (
                   <CancelButton
@@ -306,13 +306,12 @@ export function LessonPage({
               }}
             >
               {roster}
-              {save.isError && <ErrorState error={save.error} />}
               <div className="lesson-save-bar">
                 <SaveStatus
                   pending={busy}
                   dirty={dirty}
                   saved={save.isSuccess}
-                  error={save.isError}
+                  error={save.error}
                   idle={t("copy.lessonAttendance")}
                 />
                 <Button type="submit" isLoading={busy} disabled={!attendanceQuery.isSuccess}>

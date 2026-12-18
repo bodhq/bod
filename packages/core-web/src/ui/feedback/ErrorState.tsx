@@ -31,6 +31,12 @@ export function RetryButton({
   );
 }
 
+export function errorDetail(error: unknown) {
+  return error instanceof Error && !(error instanceof TypeError || error instanceof SyntaxError)
+    ? error.message
+    : undefined;
+}
+
 export function ErrorState({
   title,
   error,
@@ -43,11 +49,7 @@ export function ErrorState({
   const { t } = useTranslation();
   const insidePanel = usePanelContext();
   const Heading = insidePanel ? "h3" : "h2";
-  const description =
-    message ??
-    (error instanceof Error && !(error instanceof TypeError || error instanceof SyntaxError)
-      ? error.message
-      : undefined);
+  const description = message ?? errorDetail(error);
   const detail = description || (!title && t(onRetry ? "common.errorDescription" : "common.error"));
   const recovery = action ?? (onRetry && <RetryButton secondary onRetry={onRetry} />);
   return (

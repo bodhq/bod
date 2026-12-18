@@ -2,11 +2,11 @@ import type { AssignmentRead } from "@bod/api-client";
 
 import {
   AsyncContent,
-  Button,
   EmptyState,
   FormNavigation,
   LoadingState,
   ModuleLayout,
+  NavigationButton,
   Panel,
   queryContent,
   useAuthUser,
@@ -147,9 +147,9 @@ function AssignmentAgenda() {
                   <EmptyState
                     title={t("unavailable")}
                     action={
-                      <Button variant="secondary" onClick={() => select("")}>
+                      <NavigationButton size="default" onClick={() => select("")}>
                         {t("back")}
-                      </Button>
+                      </NavigationButton>
                     }
                   />
                 )

@@ -2,7 +2,7 @@ import type { FieldProps } from "./Field";
 
 import { useState } from "react";
 
-import { useTranslation } from "../../i18n/runtime";
+import { formatLocale, useTranslation } from "../../i18n/runtime";
 import { addDays, dateLabel, monday, today } from "../../time/school";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
@@ -33,7 +33,7 @@ export function DatePicker({
   "aria-label"?: string;
 }) {
   const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ";
+  const locale = formatLocale(i18n.language);
   const [draft, setDraft] = useState<Date | undefined>();
   const [month, setMonth] = useState(
     () => calendarDate(value) ?? calendarDate(today()) ?? new Date(),

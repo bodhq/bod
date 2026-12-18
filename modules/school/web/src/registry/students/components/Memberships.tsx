@@ -3,13 +3,13 @@ import type { SchoolMembership } from "@bod/api-client";
 import {
   addDays,
   Button,
-  ButtonLink,
   DateText,
   DetailList,
   DetailSection,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationLink,
   PanelHeader,
   RecordRow,
   today,
@@ -49,9 +49,7 @@ export function Memberships({
             <>
               <StudentDetailsButton student={person} accountId={accountId} name={name} />
               {can("registry.manage") && (
-                <ButtonLink variant="secondary" href={familyHref(person)}>
-                  {t("families.edit")}
-                </ButtonLink>
+                <NavigationLink href={familyHref(person)}>{t("families.edit")}</NavigationLink>
               )}
             </>
           )

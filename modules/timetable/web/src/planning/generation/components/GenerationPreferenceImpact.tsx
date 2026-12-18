@@ -1,6 +1,6 @@
 import type { GenerationPreview, TimetableIssue } from "@bod/api-client/types.gen";
 
-import { Button, DataTable, useTranslation, ValueText } from "@bod/core";
+import { DataTable, NavigationButton, useTranslation, ValueText } from "@bod/core";
 
 import { comparisonIssue, type GenerationFindingFilter } from "../review";
 
@@ -118,14 +118,13 @@ export function GenerationPreferenceImpact({
         ]}
         actions={(row) =>
           row.findings.length ? (
-            <Button
-              size="sm"
-              variant="secondary"
+            <NavigationButton
+              size="default"
               aria-label={t(row.action)}
               onClick={() => onFindings(row.code)}
             >
               {t("generator.show")}
-            </Button>
+            </NavigationButton>
           ) : null
         }
       />

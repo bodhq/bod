@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 import {
   Badge,
   Button,
-  ButtonLink,
   EmptyState,
   ErrorState,
   Input,
   NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -94,9 +94,9 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
           />
           {!model.yearId ? (
             <EmptyState title={t("classes.needYear")}>
-              <ButtonLink href="/app/school?evidence=school_years">
+              <NavigationLink href="/app/school?evidence=school_years">
                 {t("classes.openYears")}
-              </ButtonLink>
+              </NavigationLink>
             </EmptyState>
           ) : (
             <>

@@ -11,6 +11,7 @@ import {
   EmptyState,
   FormNavigation,
   localInstant,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -84,9 +85,9 @@ function EventWorkspace({
           description={<EventTime event={event} />}
           actions={
             <>
-              <Button variant="secondary" onClick={() => navigate(onClose)}>
+              <NavigationButton size="default" onClick={() => navigate(onClose)}>
                 {t("events.back")}
-              </Button>
+              </NavigationButton>
               {editable && can("calendar.write") && !event.occurrence_id && (
                 <Button variant="secondary" onClick={() => navigate(onEdit)}>
                   {t("edit")}

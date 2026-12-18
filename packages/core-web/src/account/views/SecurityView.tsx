@@ -3,7 +3,7 @@ import { useId } from "react";
 
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
-import { Button, ButtonLink } from "../../ui/actions/Button";
+import { Button } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
@@ -11,6 +11,7 @@ import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
+import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import "../account.css";
 import { SessionRow } from "../components/SessionRow";
 import { useMfaStatus } from "../hooks/useMfaSettings";
@@ -57,9 +58,9 @@ export default function SecurityView() {
               <div className="account-mfa-status">
                 <p>{t(status.data.enabled ? "identity.enabled" : "identity.disabled")}</p>
                 {canManage && (
-                  <ButtonLink variant="secondary" href="/app/settings/security/mfa">
+                  <NavigationLink href="/app/settings/security/mfa">
                     {t(status.data.enabled ? "identity.manage" : "identity.enable")}
-                  </ButtonLink>
+                  </NavigationLink>
                 )}
               </div>
             )}
@@ -121,21 +122,17 @@ export default function SecurityView() {
                 disabled={changePassword.isPending}
               />
             </div>
-            {passwordError && (
-              <p id={errorId} className="field-error" role="alert">
-                {passwordError}
-              </p>
-            )}
             <FormActions
               dirty={!!(currentPassword || newPassword || confirmPassword)}
               pending={changePassword.isPending}
               submitLabel={t("security.changePassword")}
               status={
                 <SaveStatus
+                  id={errorId}
                   dirty={!!(currentPassword || newPassword || confirmPassword)}
                   pending={changePassword.isPending}
                   saved={changePassword.isSuccess}
-                  error={!!passwordError}
+                  error={passwordError}
                   idle={t("security.passwordIdle")}
                 />
               }

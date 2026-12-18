@@ -6,6 +6,7 @@ import {
   ChoiceGroup,
   EmptyState,
   Input,
+  NavigationButton,
   Panel,
   PanelHeader,
   queryContent,
@@ -119,14 +120,14 @@ export function AssignmentBoard({
                 title={model.query.data?.length ? t("noMatches") : t("empty")}
                 action={
                   model.query.data?.length ? (
-                    <Button
-                      variant="secondary"
+                    <NavigationButton
+                      size="default"
                       onClick={() =>
                         model.setFilter("all", { search: "", subject: "", assignmentGroup: "" })
                       }
                     >
                       {t("showAll")}
-                    </Button>
+                    </NavigationButton>
                   ) : undefined
                 }
               />

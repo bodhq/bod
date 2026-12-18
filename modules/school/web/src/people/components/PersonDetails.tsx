@@ -3,7 +3,6 @@ import type { PersonCreate, PersonRead } from "@bod/api-client";
 import {
   addDays,
   Button,
-  ButtonLink,
   Checkbox,
   CommandForm,
   DateText,
@@ -12,6 +11,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationLink,
   Panel,
   PanelHeader,
   ProfilePreview,
@@ -65,7 +65,9 @@ export function PersonDetails({
         ) : person?.redirected_to_id ? (
           <>
             <p>{t("people.redirected")}</p>
-            <ButtonLink href={personHref(person.redirected_to_id)}>{t("people.open")}</ButtonLink>
+            <NavigationLink href={personHref(person.redirected_to_id)}>
+              {t("people.open")}
+            </NavigationLink>
           </>
         ) : (
           <LoadingState />
@@ -149,14 +151,12 @@ export function PersonDetails({
           actions={
             <>
               {student && (
-                <ButtonLink variant="secondary" href={registryHref(student.id)}>
+                <NavigationLink href={registryHref(student.id)}>
                   {t("people.showRegistry")}
-                </ButtonLink>
+                </NavigationLink>
               )}
               {schoolRoles.includes("student") && can("school.manage") && (
-                <ButtonLink variant="secondary" href={familyHref(person.id)}>
-                  {t("families.edit")}
-                </ButtonLink>
+                <NavigationLink href={familyHref(person.id)}>{t("families.edit")}</NavigationLink>
               )}
               {can("school.manage") && (
                 <Button variant="secondary" onClick={() => onRoles(person)}>
@@ -233,12 +233,11 @@ export function PersonDetails({
         actions={
           <>
             {person.account_id && can("users.manage") && (
-              <ButtonLink
-                variant="secondary"
+              <NavigationLink
                 href={`/app/settings/access?section=accounts&account=${encodeURIComponent(person.account_id)}`}
               >
                 {t("people.showAccount")}
-              </ButtonLink>
+              </NavigationLink>
             )}
             {can("accounts.issue") &&
               person.account_id &&

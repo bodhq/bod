@@ -10,13 +10,12 @@ import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { useRouter } from "../../routing";
 import { DateText } from "../../time/components/DateText";
-import { ButtonLink } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { SelectionButton } from "../../ui/forms/SelectionButton";
 import { PanelHeader } from "../../ui/layout/Panel";
-import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { Popover } from "../../ui/overlays/Popover";
 import { notificationsApi } from "../api";
 
@@ -137,14 +136,9 @@ function InboxBell({ className }: { className?: string }) {
           )}
           {read.isError && <ErrorState error={read.error} />}
           <div className="page-actions">
-            <ButtonLink
-              variant="secondary"
-              className="w-full"
-              href="/app/notifications"
-              onClick={close}
-            >
+            <NavigationLink className="w-full" href="/app/notifications" onClick={close}>
               {t("notifications.all")}
-            </ButtonLink>
+            </NavigationLink>
           </div>
         </div>
       )}

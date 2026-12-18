@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 
 import {
   addDays,
-  Button,
   dateLabel,
   ErrorState,
   LoadingState,
   listRows,
   monday,
+  NavigationButton,
   PAGE_SIZE,
   Panel,
   PanelToolbar,
@@ -116,14 +116,13 @@ export function SchoolYearScope({
         </ValueText>
       )}
       {years.hasNextPage && (
-        <Button
-          variant="secondary"
-          size="sm"
+        <NavigationButton
+          size="default"
           disabled={years.isFetchingNextPage}
           onClick={() => years.fetchNextPage()}
         >
           {t("scope.loadMore")}
-        </Button>
+        </NavigationButton>
       )}
     </>
   );

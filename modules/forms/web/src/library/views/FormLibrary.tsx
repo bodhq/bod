@@ -80,9 +80,12 @@ export function FormLibrary({
                 title={query.data?.length ? t("noMatches") : t("empty")}
                 action={
                   query.data?.length ? (
-                    <Button variant="secondary" onClick={() => setFilter("all", { search: "" })}>
+                    <NavigationButton
+                      size="default"
+                      onClick={() => setFilter("all", { search: "" })}
+                    >
                       {t("showAll")}
-                    </Button>
+                    </NavigationButton>
                   ) : undefined
                 }
               />

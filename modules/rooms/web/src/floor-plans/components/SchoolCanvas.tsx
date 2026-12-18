@@ -4,7 +4,6 @@ import type { SchoolAreaTarget } from "./SchoolAreaDialog";
 
 import {
   ActionDropdown,
-  Button,
   MenuAction,
   NavigationButton,
   searchText,
@@ -481,9 +480,8 @@ export function SchoolCanvas({
                         })}
                       </div>
                       {!search && floor.roomIds.length > 12 && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
+                        <NavigationButton
+                          size="default"
                           onClick={() =>
                             setExpanded((previous) => {
                               const next = new Set(previous);
@@ -498,7 +496,7 @@ export function SchoolCanvas({
                             : t("copy.moreRooms", {
                                 value0: floor.roomIds.length - 12,
                               })}
-                        </Button>
+                        </NavigationButton>
                       )}
                       {!floor.roomIds.length && <p>{t("copy.dropRoomsHere")}</p>}
                     </section>

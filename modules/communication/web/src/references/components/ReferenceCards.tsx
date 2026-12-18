@@ -9,6 +9,7 @@ import {
   ErrorState,
   Link,
   LoadingState,
+  NavigationLink,
   RecordAttachments,
   useAuthUser,
   useExtension,
@@ -200,11 +201,11 @@ export function MessageReference({
       <div className="communication-record">
         <div className="communication-record-heading">
           {target ? (
-            <Link className="nav-link" href={target} title={t("references.openRecord")}>
+            <NavigationLink href={target} title={t("references.openRecord")}>
               {summary}
               <span className="sr-only"> {t("references.openRecord")}</span>
               <ArrowUpRight aria-hidden="true" size={17} />
-            </Link>
+            </NavigationLink>
           ) : (
             <div>{summary}</div>
           )}

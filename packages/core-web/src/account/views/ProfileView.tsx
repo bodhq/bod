@@ -7,12 +7,12 @@ import { LanguageChoice } from "../../i18n/components/LanguageChoice";
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
-import { ErrorState } from "../../ui/feedback/ErrorState";
 import { ProfileCard } from "../../ui/feedback/ProfilePreview";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { toast } from "../../ui/feedback/toast";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
+import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
@@ -162,9 +162,6 @@ export default function ProfileView() {
                 onChange={(event) => setField("phone", event.target.value)}
               />
             </fieldset>
-            {saveProfile.isError && (
-              <ErrorState title={t("profile.saveError")} error={saveProfile.error} />
-            )}
             {(!sources || sources.editable_fields.length > 0) && (
               <FormActions
                 dirty={model.dirty}
@@ -175,7 +172,7 @@ export default function ProfileView() {
                     dirty={model.dirty}
                     pending={saveProfile.isPending}
                     saved={saveProfile.isSuccess}
-                    error={saveProfile.isError}
+                    error={saveProfile.error}
                   />
                 }
               />
@@ -207,16 +204,18 @@ export default function ProfileView() {
             disabled={language.isPending}
             onChange={(locale) => language.mutate(locale)}
           />
-          {language.isError && (
-            <ErrorState title={t("language.saveError")} error={language.error} />
-          )}
-          <p role="status" aria-atomic="true" className="ui-save-status">
-            {language.isPending
-              ? t("language.saving")
-              : language.isSuccess
-                ? t("language.saved")
-                : ""}
-          </p>
+          <FormFeedback
+            status={
+              language.isPending
+                ? t("language.saving")
+                : language.isSuccess
+                  ? t("language.saved")
+                  : undefined
+            }
+            saved={language.isSuccess}
+            error={language.error}
+            fallback={t("language.saveError")}
+          />
         </Section>
         <ContactVerification />
       </section>

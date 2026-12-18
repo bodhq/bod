@@ -1,6 +1,5 @@
 import {
   Button,
-  ButtonLink,
   Checkbox,
   DataTable,
   DateText,
@@ -10,6 +9,7 @@ import {
   ErrorState,
   FormActions,
   LoadingState,
+  NavigationLink,
   Pagination,
   StepProgress,
   Textarea,
@@ -167,9 +167,9 @@ function StudentImportDialog({
               <div className="ui-stack">
                 <p>{t("import.credentialsHint")}</p>
                 <div>
-                  <ButtonLink variant="secondary" href="/app/settings/access?section=accounts">
+                  <NavigationLink href="/app/settings/access?section=accounts">
                     {t("import.manageAccess")}
-                  </ButtonLink>
+                  </NavigationLink>
                 </div>
               </div>
             )}

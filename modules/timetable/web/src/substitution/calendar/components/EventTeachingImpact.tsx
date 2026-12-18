@@ -14,6 +14,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -146,9 +147,9 @@ function ImpactPreview({
           description={t("eventImpact.hint")}
           actions={
             onClose && (
-              <Button variant="secondary" onClick={close}>
+              <NavigationButton size="default" onClick={close}>
                 {t("eventImpact.back")}
-              </Button>
+              </NavigationButton>
             )
           }
         />

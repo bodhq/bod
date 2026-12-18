@@ -1,4 +1,4 @@
-import { ButtonLink, DateText, queryContent, useTranslation } from "@bod/core";
+import { DateText, NavigationLink, queryContent, useTranslation } from "@bod/core";
 
 import { useExcuseTasks } from "../hooks/useExcuseTasks";
 import { OverviewRow } from "./OverviewList";
@@ -37,12 +37,11 @@ export function ExcuseTasks({ hideEmpty = false }: { hideEmpty?: boolean }) {
             </>
           }
           action={
-            <ButtonLink
-              variant="secondary"
+            <NavigationLink
               href={`/app/classbook?view=decide&request=${encodeURIComponent(item.id)}`}
             >
               {t("excuses.open")}
-            </ButtonLink>
+            </NavigationLink>
           }
         />
       )}

@@ -1,32 +1,42 @@
-import type { Locale } from "../runtime";
-
+import { Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
+import { Select } from "../../ui/forms/Select";
+import { isLocale, type Locale, languages, locales, resolveLocale } from "../languages";
 import { setGuestLocale } from "../preferences";
 
-/** nazvy jazyku zustavaji rozpoznatelne v obou jazycich rozhrani */
 export function LanguageChoice({
+  value,
+  label,
   onChange = setGuestLocale,
   disabled = false,
-  stretch = true,
+  compact = false,
 }: {
+  value?: Locale;
+  label?: string;
   onChange?: (locale: Locale) => void;
   disabled?: boolean;
-  stretch?: boolean;
+  compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const current = value ?? resolveLocale(i18n.language);
   return (
-    <ChoiceGroup
-      label={t("language.label")}
-      value={i18n.resolvedLanguage === "en" ? "en" : "cs"}
-      onChange={onChange}
+    <Select
+      variant={compact ? "navigation" : "field"}
+      icon={Languages}
+      label={label}
+      aria-label={label ?? t("language.label")}
+      value={current}
+      onValueChange={(next) => {
+        if (isLocale(next) && next !== current) onChange(next);
+      }}
       disabled={disabled}
-      stretch={stretch}
-      options={[
-        { value: "cs", label: t("copy.czech"), lang: "cs" },
-        { value: "en", label: t("copy.english"), lang: "en" },
-      ]}
-    />
+    >
+      {locales.map((locale) => (
+        <option key={locale} value={locale} lang={locale}>
+          {languages[locale].name}
+        </option>
+      ))}
+    </Select>
   );
 }

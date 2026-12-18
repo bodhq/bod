@@ -220,9 +220,9 @@ export function RoomStudio() {
                 title={t("overview.noMatch")}
                 description={t("overview.noMatchHint")}
                 action={
-                  <Button variant="secondary" onClick={studio.clearFilters}>
+                  <NavigationButton size="default" onClick={studio.clearFilters}>
                     {t("finder.clear")}
-                  </Button>
+                  </NavigationButton>
                 }
               />
             )}

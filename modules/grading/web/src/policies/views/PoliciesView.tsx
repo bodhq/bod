@@ -10,6 +10,7 @@ import {
   ErrorState,
   LoadingState,
   ModuleLayout,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -84,9 +85,9 @@ export function PoliciesView({ navigation }: { navigation: ReactNode }) {
             title={policy.title}
             actions={
               <>
-                <Button variant="secondary" onClick={() => select("")}>
+                <NavigationButton size="default" onClick={() => select("")}>
                   {t("back")}
-                </Button>
+                </NavigationButton>
                 {can("grading.policy.approve") && (
                   <Button onClick={() => setApproval(policy.id)}>{t("approvePolicy")}</Button>
                 )}
@@ -181,9 +182,9 @@ export function PoliciesView({ navigation }: { navigation: ReactNode }) {
                   key={row.id}
                   title={row.title}
                   actions={
-                    <Button variant="secondary" onClick={() => select(row.id)}>
+                    <NavigationButton size="default" onClick={() => select(row.id)}>
                       {t("open")}
-                    </Button>
+                    </NavigationButton>
                   }
                 >
                   <p>

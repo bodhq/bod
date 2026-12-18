@@ -11,6 +11,7 @@ import {
   DetailSection,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
@@ -114,9 +115,9 @@ export function GenerationSetup({
             <RecordRow
               title={t("generator.savedProposal")}
               actions={
-                <Button variant="secondary" onClick={() => m.setRunId(saved.id)}>
+                <NavigationButton size="default" onClick={() => m.setRunId(saved.id)}>
                   {t("generator.openRun")}
-                </Button>
+                </NavigationButton>
               }
             >
               <DateText value={saved.created_at} includeTime />

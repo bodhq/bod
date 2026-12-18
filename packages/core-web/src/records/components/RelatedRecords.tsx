@@ -11,6 +11,7 @@ import { Button } from "../../ui/actions/Button";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { patchRow } from "../api";
 import { useRecordCatalog } from "../catalog";
@@ -82,10 +83,10 @@ export function RelatedRecords({
       />
     );
   const back = (
-    <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>
+    <NavigationButton size="default" onClick={() => setSelected(null)}>
       {moduleI18n.t("core:copy.backTo")}
       {resource.title.toLocaleLowerCase(moduleI18n.language)}
-    </Button>
+    </NavigationButton>
   );
   if (!selected || current.isError)
     return (

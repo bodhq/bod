@@ -2,8 +2,6 @@ import type { ActivityResult, ConvertedGrade, GradeProposalRead } from "@bod/api
 
 import {
   addDays,
-  Button,
-  ButtonLink,
   CommandForm,
   DatePicker,
   DateRangePicker,
@@ -12,6 +10,8 @@ import {
   Input,
   isSchoolDate,
   LoadingState,
+  NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   Select,
@@ -69,9 +69,9 @@ export function ActivityGradeFlow({
           <LoadingState />
         )}
         <div className="page-actions">
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         </div>
       </Panel>
     );
@@ -86,12 +86,12 @@ export function ActivityGradeFlow({
         </p>
         <p>{t("author.gradeDraftHint")}</p>
         <div className="page-actions">
-          <ButtonLink href={`/app/grading?grade=${encodeURIComponent(gradeId)}`}>
+          <NavigationLink href={`/app/grading?grade=${encodeURIComponent(gradeId)}`}>
             {t("author.openGrade")}
-          </ButtonLink>
-          <Button variant="secondary" onClick={onClose}>
+          </NavigationLink>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         </div>
       </Panel>
     );

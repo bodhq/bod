@@ -1,4 +1,5 @@
-import { i18n, i18n as moduleI18n } from "../i18n/runtime";
+import { formatLocale } from "../i18n/languages";
+import { i18n } from "../i18n/runtime";
 
 let currentTimeZone = "Europe/Prague";
 
@@ -31,7 +32,7 @@ export function monday(day: string): string {
 }
 export function dateLabel(value: string, withTime = false) {
   return new Date(value.length === 10 ? `${value}T12:00:00Z` : value).toLocaleString(
-    i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ",
+    formatLocale(i18n.language),
     {
       timeZone: value.length === 10 ? "UTC" : schoolTimeZone(),
       dateStyle: "medium",
@@ -53,14 +54,14 @@ export function localInstant(value: string): string {
 }
 export function schoolInstant(value: string): string {
   const target = Date.parse(`${value}:00Z`);
-  if (!Number.isFinite(target)) throw new Error(moduleI18n.t("core:copy.enterAValidDateAndTime"));
+  if (!Number.isFinite(target)) throw new Error(i18n.t("core:copy.enterAValidDateAndTime"));
   let instant = target;
   for (let i = 0; i < 3; i++) {
     const rendered = Date.parse(`${localInstant(new Date(instant).toISOString())}:00Z`);
     instant += target - rendered;
   }
   if (localInstant(new Date(instant).toISOString()) !== value)
-    throw new Error(moduleI18n.t("core:copy.thisLocalTimeDoesNotExistBecause"));
+    throw new Error(i18n.t("core:copy.thisLocalTimeDoesNotExistBecause"));
   return new Date(instant).toISOString();
 }
 
@@ -69,7 +70,7 @@ export function schoolDay(instant: string): string {
 }
 
 export function timeLabel(instant: string): string {
-  return new Date(instant).toLocaleTimeString(i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ", {
+  return new Date(instant).toLocaleTimeString(formatLocale(i18n.language), {
     timeZone: schoolTimeZone(),
     hour: "2-digit",
     minute: "2-digit",

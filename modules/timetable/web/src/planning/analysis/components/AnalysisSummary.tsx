@@ -2,7 +2,6 @@ import type { TimetableMetric } from "@bod/api-client/types.gen";
 import type { useTimetableAnalysis } from "../hooks/useTimetableAnalysis";
 
 import {
-  Button,
   DataTable,
   DetailList,
   NavigationButton,
@@ -111,8 +110,8 @@ export function AnalysisSummary({
             actions={({ kind }) =>
               model.entity === "room" ||
               (model.entity !== "school" && model.metricEntity !== kind) ? null : (
-                <Button
-                  variant="secondary"
+                <NavigationButton
+                  size="default"
                   onClick={() => {
                     model.setAudience(kind);
                     model.setMetricView(
@@ -121,7 +120,7 @@ export function AnalysisSummary({
                   }}
                 >
                   {t("board.details")}
-                </Button>
+                </NavigationButton>
               )
             }
           />

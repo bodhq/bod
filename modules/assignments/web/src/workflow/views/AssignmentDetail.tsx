@@ -8,6 +8,7 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -137,9 +138,9 @@ export function AssignmentDetail({
                 .filter(Boolean)
                 .join(", ")}
               actions={
-                <Button variant="secondary" onClick={() => navigate(onClose)}>
+                <NavigationButton size="default" onClick={() => navigate(onClose)}>
                   {t("back")}
-                </Button>
+                </NavigationButton>
               }
             />
             {tabs.length > 1 && (

@@ -8,6 +8,7 @@ import { useAuthUser } from "../../auth/store";
 import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Select } from "../../ui/forms/Select";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { useRecordCatalog } from "../catalog";
 import { rowLabel } from "../format";
 import { referenceRows } from "../hooks/useRecordOptions";
@@ -136,25 +137,23 @@ export function ReferenceField({
       )}
       {!filter && (offset > 0 || rows.length === PAGE_SIZE) && (
         <div className="flex items-center gap-2 text-xs">
-          <Button
-            size="sm"
-            variant="secondary"
+          <NavigationButton
+            size="default"
             disabled={offset === 0 || query.isFetching}
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
           >
             {moduleI18n.t("core:copy.previous")}
-          </Button>
+          </NavigationButton>
           <span>
             {offset + 1}–{offset + rows.length}
           </span>
-          <Button
-            size="sm"
-            variant="secondary"
+          <NavigationButton
+            size="default"
             disabled={rows.length < PAGE_SIZE || query.isFetching}
             onClick={() => setOffset(offset + PAGE_SIZE)}
           >
             {moduleI18n.t("core:copy.next")}
-          </Button>
+          </NavigationButton>
         </div>
       )}
     </div>

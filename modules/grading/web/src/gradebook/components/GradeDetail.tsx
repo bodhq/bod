@@ -4,12 +4,13 @@ import {
   AsyncList,
   addDays,
   Button,
-  ButtonLink,
   DateText,
   DetailList,
   DetailSection,
   EmptyState,
   ErrorState,
+  NavigationButton,
+  NavigationLink,
   Pagination,
   Panel,
   PanelHeader,
@@ -186,17 +187,16 @@ export function GradeDetail({
         {((grade.assessment_id && !withinAssessment) || (!!timetable && can("timetable.read"))) && (
           <div className="page-actions">
             {grade.assessment_id && !withinAssessment && (
-              <ButtonLink
-                variant="secondary"
+              <NavigationLink
                 href={`/app/grading?area=assessments&assessment=${encodeURIComponent(grade.assessment_id)}`}
               >
                 {t("assessmentLink")}
-              </ButtonLink>
+              </NavigationLink>
             )}
             {!!timetable && can("timetable.read") && (
-              <ButtonLink variant="secondary" href={`/app/timetable?${schedule}`}>
+              <NavigationLink href={`/app/timetable?${schedule}`}>
                 {t("daySchedule")}
-              </ButtonLink>
+              </NavigationLink>
             )}
           </div>
         )}
@@ -212,9 +212,9 @@ export function GradeDetail({
         />
         <div className="page-actions">
           {academic && (
-            <Button variant="secondary" onClick={() => setTools("drafts")}>
+            <NavigationButton size="default" onClick={() => setTools("drafts")}>
               {t("academic.open")}
-            </Button>
+            </NavigationButton>
           )}
           <RecordShareButton
             sourceType="student_grades"

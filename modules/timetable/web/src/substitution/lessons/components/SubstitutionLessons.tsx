@@ -6,6 +6,7 @@ import {
   Checkbox,
   ChoiceGroup,
   EmptyState,
+  NavigationButton,
   Pagination,
   RecordRow,
   schoolTimeZone,
@@ -115,7 +116,9 @@ export function SubstitutionLessons({
       {!!chosen.length && (
         <div className="page-actions">
           {hidden ? (
-            <Button onClick={showSelected}>{t("substitute.showHidden", { count: hidden })}</Button>
+            <NavigationButton size="default" onClick={showSelected}>
+              {t("substitute.showHidden", { count: hidden })}
+            </NavigationButton>
           ) : (
             <Button disabled={chosen.length > 100} onClick={onEdit}>
               {t("substitute.changeSelected", { count: chosen.length })}
@@ -140,8 +143,8 @@ export function SubstitutionLessons({
           )}
           action={
             mode !== "all" || search ? (
-              <Button
-                variant="secondary"
+              <NavigationButton
+                size="default"
                 onClick={() => {
                   setMode("all");
                   clearSearch();
@@ -149,7 +152,7 @@ export function SubstitutionLessons({
                 }}
               >
                 {t("substitute.filter.all", { count: lessons.length })}
-              </Button>
+              </NavigationButton>
             ) : undefined
           }
         />

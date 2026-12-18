@@ -64,6 +64,7 @@ export function useAuth() {
     isPending: loginMutation.isPending || logoutMutation.isPending,
     error: error?.message ?? null,
     errorCode: (error as ApiError | null)?.code,
+    activationRequired: (error as ApiError | null)?.reason === "account_activation_required",
     clearLoginError: () => setError(null),
     loginAsync: (
       username: string,

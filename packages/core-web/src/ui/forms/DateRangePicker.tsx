@@ -3,7 +3,7 @@ import type { FieldProps } from "./Field";
 
 import { useState } from "react";
 
-import { useTranslation } from "../../i18n/runtime";
+import { formatLocale, useTranslation } from "../../i18n/runtime";
 import { addDays, dateLabel, monday, today } from "../../time/school";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
@@ -58,7 +58,7 @@ export function DateRangePicker({
   const title = label ?? t("date.range");
   const formatRange = (from?: Date, to?: Date) =>
     from && to
-      ? calendarRangeLabel(from, to, i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ")
+      ? calendarRangeLabel(from, to, formatLocale(i18n.language))
       : from && allowOpenEnd
         ? t("date.fromOnward", { date: dateLabel(calendarValue(from)) })
         : t("date.chooseRange");

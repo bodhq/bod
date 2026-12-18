@@ -9,6 +9,7 @@
 @import "./ui/styles/motion.css";
 @import "./ui/styles/commands.css";
 @import "./shell/shell.css";
+@import "./auth/login.css";
 @import "./records/records.css";
 @import "./media/media.css";
 @source "./";

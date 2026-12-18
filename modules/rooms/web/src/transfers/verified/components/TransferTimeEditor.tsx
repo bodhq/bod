@@ -10,6 +10,7 @@ import {
   FormNavigation,
   Input,
   LoadingState,
+  NavigationButton,
   Textarea,
   toast,
   useConfirm,
@@ -180,10 +181,10 @@ function TimeForm({
                 })}
               </span>
             )}
-            <Button variant="secondary" onClick={() => navigate(() => swap(target.id))}>
+            <NavigationButton size="default" onClick={() => navigate(() => swap(target.id))}>
               <ArrowRightLeft aria-hidden="true" />
               {t("routes.switch")}
-            </Button>
+            </NavigationButton>
           </div>
         </div>
       )}

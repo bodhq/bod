@@ -9,6 +9,7 @@ import {
   DetailSection,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordAttachments,
@@ -106,9 +107,9 @@ export function ActivityDetail({
           ].join(", ")}
           actions={
             <>
-              <Button variant="secondary" onClick={onClose}>
+              <NavigationButton size="default" onClick={onClose}>
                 {t("back")}
-              </Button>
+              </NavigationButton>
               {capabilities.can_edit && (
                 <Button variant="secondary" onClick={() => edit("revise")}>
                   {t("author.edit")}

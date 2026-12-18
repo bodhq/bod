@@ -1,1 +1,8 @@
 @import "@bod/core/styles.css";
+
+@layer components {
+  :root:not([data-auth-entry]) .auth-preview,
+  :root[data-auth-entry] .auth-preview + .shell-placeholder {
+    display: none;
+  }
+}

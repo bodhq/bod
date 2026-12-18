@@ -3,6 +3,7 @@ import type { useRoomStudio } from "../hooks/useRoomStudio";
 import {
   Button,
   ContentColumns,
+  NavigationButton,
   Panel,
   PanelHeader,
   patchRow,
@@ -85,9 +86,9 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
               >
                 {t("routes.jump")}
               </Button>
-              <Button variant="secondary" onClick={() => setLayoutOpen(true)}>
+              <NavigationButton size="default" onClick={() => setLayoutOpen(true)}>
                 {t("detail.location")}
-              </Button>
+              </NavigationButton>
               <RowActions
                 label={rowLabel(selected)}
                 primary={{ label: t("room.edit"), onClick: () => setEditor({ row: selected }) }}

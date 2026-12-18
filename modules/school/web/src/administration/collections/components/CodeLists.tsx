@@ -10,6 +10,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -41,15 +42,15 @@ export function CodeLists() {
         description={t("admin.codeListsHint")}
         actions={
           detail ? (
-            <Button
-              variant="secondary"
+            <NavigationButton
+              size="default"
               onClick={() => {
                 setDetail(null);
                 setOffset(0);
               }}
             >
               {t("admin.back")}
-            </Button>
+            </NavigationButton>
           ) : (
             <Button onClick={() => setForm(true)}>{t("admin.addCodeList")}</Button>
           )

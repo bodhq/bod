@@ -1,6 +1,4 @@
 import {
-  Button,
-  ButtonLink,
   ChoiceGroup,
   DataTable,
   DateRangePicker,
@@ -9,6 +7,7 @@ import {
   ErrorState,
   Input,
   NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   Select,
@@ -193,13 +192,13 @@ export function AttendanceReviewView() {
             ]}
             actions={(row) =>
               row.request ? (
-                <ButtonLink size="sm" href={`/app/classbook?view=decide&request=${row.request}`}>
+                <NavigationLink href={`/app/classbook?view=decide&request=${row.request}`}>
                   {t("review.openRequest")}
-                </ButtonLink>
+                </NavigationLink>
               ) : (
-                <Button variant="secondary" size="sm" onClick={() => setStudent(row.id)}>
+                <NavigationButton size="default" onClick={() => setStudent(row.id)}>
                   {t("review.open")}
-                </Button>
+                </NavigationButton>
               )
             }
           />

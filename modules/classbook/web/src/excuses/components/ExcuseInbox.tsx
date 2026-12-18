@@ -5,6 +5,7 @@ import {
   Input,
   LoadingState,
   i18n as moduleI18n,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -81,9 +82,9 @@ export function ExcuseInbox() {
           <EmptyState
             title={moduleI18n.t("classbook:copy.noExcuseRequestsMatchTheSearch")}
             action={
-              <Button variant="secondary" onClick={() => setSearch("")}>
+              <NavigationButton size="default" onClick={() => setSearch("")}>
                 {moduleI18n.t("classbook:copy.clearSearch")}
-              </Button>
+              </NavigationButton>
             }
           />
         ) : (

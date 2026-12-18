@@ -2,11 +2,11 @@ import type { ConversationView } from "@bod/api-client";
 
 import {
   Avatar,
-  Button,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   ProfilePreview,
   SelectionButton,
   searchText,
@@ -144,9 +144,9 @@ export function PeopleDirectory({
           {list(others.slice(0, limit))}
           {others.length > limit && (
             <div className="page-actions">
-              <Button variant="secondary" onClick={() => setLimit((value) => value + 20)}>
+              <NavigationButton size="default" onClick={() => setLimit((value) => value + 20)}>
                 {t("people.showMore")}
-              </Button>
+              </NavigationButton>
             </div>
           )}
         </section>

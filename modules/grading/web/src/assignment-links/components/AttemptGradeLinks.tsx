@@ -3,13 +3,13 @@ import type { AttemptGradingProps } from "@bod/assignments";
 
 import {
   Button,
-  ButtonLink,
   CommandForm,
   DateText,
   DetailList,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationLink,
   Pagination,
   Panel,
   PanelHeader,
@@ -63,9 +63,9 @@ export function AttemptGradeLinks(props: AttemptGradingProps) {
             <Button variant="secondary" disabled={!!removing} onClick={() => setAdding("existing")}>
               {t("attemptLinks.existing")}
             </Button>
-            <ButtonLink variant="secondary" href={attemptGradebookUrl(props)}>
+            <NavigationLink href={attemptGradebookUrl(props)}>
               {t("attemptLinks.openGradebook")}
-            </ButtonLink>
+            </NavigationLink>
           </>
         }
       />

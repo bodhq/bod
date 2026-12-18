@@ -9,6 +9,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -91,9 +92,9 @@ export function RoomFinder({
                       {t("finder.adjust")}
                     </Button>
                   )}
-                  <Button variant="secondary" onClick={onClose}>
+                  <NavigationButton size="default" onClick={onClose}>
                     {t("detail.back")}
-                  </Button>
+                  </NavigationButton>
                 </>
               }
             />
@@ -236,8 +237,8 @@ export function RoomFinder({
                   <EmptyState
                     title={t("finder.empty")}
                     action={
-                      <Button
-                        variant="secondary"
+                      <NavigationButton
+                        size="default"
                         onClick={() => {
                           set({
                             ...v,
@@ -252,7 +253,7 @@ export function RoomFinder({
                         }}
                       >
                         {t("finder.clear")}
-                      </Button>
+                      </NavigationButton>
                     }
                   />
                 ) : null}

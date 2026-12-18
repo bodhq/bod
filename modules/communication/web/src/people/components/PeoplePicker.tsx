@@ -1,5 +1,4 @@
 import {
-  Button,
   Checkbox,
   EmptyState,
   ErrorState,
@@ -264,9 +263,9 @@ export function PeoplePicker({
           ))}
           {matches.length > visible && (
             <li>
-              <Button variant="secondary" onClick={() => setVisible(visible + 40)}>
+              <NavigationButton size="default" onClick={() => setVisible(visible + 40)}>
                 {t("teamMorePeople")}
-              </Button>
+              </NavigationButton>
             </li>
           )}
         </ul>
@@ -275,9 +274,9 @@ export function PeoplePicker({
           title={group && !eligible ? t("teamNoEligible") : t("people.empty")}
           action={
             scope || review || query ? (
-              <Button variant="secondary" onClick={() => changeScope("")}>
+              <NavigationButton size="default" onClick={() => changeScope("")}>
                 {t("clearSearch")}
-              </Button>
+              </NavigationButton>
             ) : undefined
           }
         />

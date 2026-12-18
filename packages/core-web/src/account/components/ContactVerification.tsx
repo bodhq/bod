@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { identityApi } from "../../auth/identity-api";
 import { refreshAuthUser } from "../../auth/session";
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
-import { ErrorState } from "../../ui/feedback/ErrorState";
+import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 
@@ -15,6 +15,7 @@ export function ContactVerification() {
   const user = useAuthUser();
   const client = useQueryClient();
   const [token, setToken] = useState("");
+  const feedbackId = useId();
   const send = useMutation({ mutationFn: identityApi.requestContact, retry: false, gcTime: 0 });
   const verify = useMutation({
     mutationFn: () => identityApi.verifyContact(token.trim()),
@@ -39,12 +40,19 @@ export function ContactVerification() {
               variant="secondary"
               disabled={verify.isPending}
               isLoading={send.isPending}
-              onClick={() => send.mutate()}
+              onClick={() => {
+                verify.reset();
+                send.mutate();
+              }}
             >
               {t("identity.sendVerification")}
             </Button>
           </div>
-          {send.isSuccess && <p role="status">{t("identity.requestAccepted")}</p>}
+          <FormFeedback
+            id={feedbackId}
+            status={send.isSuccess && !verify.isPending ? t("identity.requestAccepted") : undefined}
+            error={verify.error ?? send.error}
+          />
           <form
             className="ui-stack"
             onSubmit={(event) => {
@@ -54,6 +62,7 @@ export function ContactVerification() {
           >
             <Input
               label={t("identity.token")}
+              aria-describedby={feedbackId}
               value={token}
               autoComplete="one-time-code"
               autoCapitalize="none"
@@ -61,7 +70,10 @@ export function ContactVerification() {
               maxLength={200}
               required
               disabled={verify.isPending}
-              onChange={(event) => setToken(event.target.value)}
+              onChange={(event) => {
+                if (verify.isError) verify.reset();
+                setToken(event.target.value);
+              }}
             />
             <div className="page-actions">
               <Button
@@ -73,9 +85,6 @@ export function ContactVerification() {
               </Button>
             </div>
           </form>
-          {(send.error != null || verify.error != null) && (
-            <ErrorState error={send.error ?? verify.error} />
-          )}
         </div>
       )}
     </Section>

@@ -143,7 +143,7 @@ async function main() {
         student: measure(".attendance-name"),
         attendance: measure(".ui-choice > span"),
         save: measure(".lesson-save-bar button"),
-        status: measure(".ui-save-status"),
+        status: measure(".lesson-save-bar .ui-form-feedback"),
       };
     });
     const lastNote = page.getByRole("button", {

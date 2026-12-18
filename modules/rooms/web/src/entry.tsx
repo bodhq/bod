@@ -1,6 +1,6 @@
 import type { FrontendModule } from "@bod/core";
 
-import { ButtonLink, usePermissions, useTranslation } from "@bod/core";
+import { NavigationLink, usePermissions, useTranslation } from "@bod/core";
 import { ExternalLink } from "lucide-react";
 
 import { EquipmentRequirements } from "./equipment/components/EquipmentRequirements";
@@ -15,10 +15,10 @@ function RoomTransferLink({ from, to }: { from: string; to?: string }) {
   const query = new URLSearchParams({ evidence: "room_distance_models", origin: from });
   if (to) query.set("destination", to);
   return (
-    <ButtonLink size="sm" href={`/app/rooms?${query}`} target="_blank" rel="noopener noreferrer">
+    <NavigationLink href={`/app/rooms?${query}`} target="_blank" rel="noopener noreferrer">
       {t(to ? "routes.openDirection" : "routes.openOrigin")}
       <ExternalLink aria-hidden="true" />
-    </ButtonLink>
+    </NavigationLink>
   );
 }
 

@@ -4,11 +4,12 @@ import type { useTeachingContext } from "../../teaching/hooks/useTeachingContext
 
 import {
   Button,
-  ButtonLink,
   DateText,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   RecordRow,
@@ -81,9 +82,9 @@ export function AssessmentDetail({
             .join(", ")}
           actions={
             <>
-              <Button variant="secondary" onClick={onClose}>
+              <NavigationButton size="default" onClick={onClose}>
                 {t("backToAssessments")}
-              </Button>
+              </NavigationButton>
               {editable && assessment.status === "draft" && (
                 <>
                   <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -157,12 +158,11 @@ export function AssessmentDetail({
                       key={grade.id}
                       title={grade.student_name ?? studentName(grade.student_id) ?? t("myGrades")}
                       actions={
-                        <ButtonLink
-                          variant="secondary"
+                        <NavigationLink
                           href={`/app/grading?grade=${encodeURIComponent(grade.id)}&student=${encodeURIComponent(grade.student_id)}&subject=${encodeURIComponent(grade.subject_id)}`}
                         >
                           {t("open")}
-                        </ButtonLink>
+                        </NavigationLink>
                       }
                     >
                       <strong>{t("gradeValue", { value: grade.value })}</strong>

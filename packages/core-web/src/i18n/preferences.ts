@@ -1,12 +1,13 @@
+import { defaultLocale, resolveLocale } from "./languages";
 import { i18n, type Locale } from "./runtime";
 
 const guestPreference = "bod-login-language";
 
 export function guestLocale(): Locale {
   try {
-    return localStorage.getItem(guestPreference) === "en" ? "en" : "cs";
+    return resolveLocale(localStorage.getItem(guestPreference));
   } catch {
-    return "cs";
+    return defaultLocale;
   }
 }
 

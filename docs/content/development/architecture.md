@@ -351,7 +351,7 @@ Každý balíček skládá překlady v `i18n/index.ts`. Jádro vlastní jmennou 
 oblast podle identifikátoru modulu.
 
 Při úpravě textu vyhledejte klíč v `i18n` vlastníka. V jednom souboru jsou
-oba jazyky. Texty sdílené napříč oblastmi balíčku patří do `i18n/common.ts`.
+překlady stejné části rozhraní. Texty sdílené napříč oblastmi balíčku patří do `i18n/common.ts`.
 
 ```ts
 import type { MessageShape } from "@bod/core";
@@ -366,7 +366,7 @@ export const en = {
 ```
 
 Při přidání slovníku ho importujte v `i18n/index.ts` a předejte do
-`mergeMessages`. Oba jazyky se složí ze stejného seznamu. TypeScript hlídá
+`mergeMessages`. Všechny jazyky se složí ze stejného seznamu. TypeScript hlídá
 shodu klíčů a při vývoji se ohlásí i duplicitní klíč mezi slovníky.
 Agenda rozšíří typ `TranslationCatalogs` a zavolá `registerTranslations`
 jednou pro celou jmennou oblast. Příklad najdete v
@@ -396,8 +396,26 @@ Přihlášení, shell, nastavení účtu, ovládání správy přístupů a navi
 se formátují podle jazyka rozhraní se zachováním školního časového pásma.
 Uživatelské názvy účtů a rolí se nepřekládají. Doménové obrazovky a popisy
 oprávnění ostatních agend používají texty dodané jejich vlastníkem.
-Známé obecné chyby API se zobrazují podle kódu; konkrétní doménové vysvětlení
+Známé obecné chyby API se zobrazují podle kódu. Konkrétní doménové vysvětlení
 vrácené serverem zůstává zachované.
+
+### Přidání jazyka
+
+1. Překlady připravte v souborech vlastníka vedle `cs` a `en`. Název exportu
+   odpovídá kódu jazyka, například `export const de = { "loans.return": "Buch zurückgeben" } satisfies Partial<MessageShape<typeof cs>>;`.
+   Čeština a angličtina zůstávají úplné. Chybějící klíče dalšího jazyka
+   doplní i18next z češtiny.
+2. Před zpřístupněním ověřte, že API podporuje kód v profilu i v nastavení
+   školy. Po změně kontraktu obnovte klienta přes `pnpm gen:client`.
+3. V [registru jazyků](../../../packages/core-web/src/i18n/languages.ts)
+   přidejte do `languages` kód, název v daném jazyce, značku pro `Intl`
+   a lokalizaci kalendáře. Například pro němčinu importujte `de` z
+   `@daypicker/react/locale/de` a doplňte
+   `de: { name: "Deutsch", format: "de-DE", calendar: de }`.
+   Výběry jazyka i registrace slovníků vycházejí z tohoto seznamu.
+4. Spusťte `pnpm --filter @bod/web typecheck`. Zkontrolujte přepnutí před
+   přihlášením, uložení do profilu a výchozí jazyk školy. Pro místní zápis
+   data a času používejte `formatLocale(i18n.language)` z `@bod/core`.
 
 Podrobný postup: [vývoj](setup.md), [nasazení](../operations/deployment.md),
 [vydávání a CI](releases.md).

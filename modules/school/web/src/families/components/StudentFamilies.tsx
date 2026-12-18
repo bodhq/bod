@@ -1,6 +1,5 @@
 import {
   Button,
-  ButtonLink,
   Checkbox,
   DataTable,
   Dialog,
@@ -10,6 +9,7 @@ import {
   Input,
   LoadingState,
   i18n as moduleI18n,
+  NavigationLink,
   Pagination,
   Panel,
   PanelHeader,
@@ -85,9 +85,9 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
               )}
               {!studentId && !model.focused && can("people.manage") && <StudentImport />}
               {can("users.manage") && (
-                <ButtonLink variant="secondary" href="/app/settings/access">
+                <NavigationLink href="/app/settings/access">
                   {t("families.accounts")}
-                </ButtonLink>
+                </NavigationLink>
               )}
             </>
           )
@@ -220,9 +220,9 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                           name={rowLabel(user)}
                         />
                         {user.registryId && can("registry.manage") && !studentId && (
-                          <ButtonLink variant="secondary" href={registryHref(user.registryId)}>
+                          <NavigationLink href={registryHref(user.registryId)}>
                             {t("registry.navigation")}
-                          </ButtonLink>
+                          </NavigationLink>
                         )}
                         <Button variant="secondary" onClick={() => setAccessId(user.id)}>
                           {t("familyAccess.open")}

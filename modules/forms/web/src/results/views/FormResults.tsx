@@ -2,10 +2,10 @@ import type { FormVersionRead } from "@bod/api-client";
 import type { FieldResults } from "../hooks/useFormResults";
 
 import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   ProgressMeter,
   TextContent,
   useTranslation,
@@ -24,9 +24,9 @@ function Comments({ items }: { items: FieldResults["comments"] }) {
       ))}
       {items.length > limit && (
         <div className="page-actions">
-          <Button variant="secondary" onClick={() => setLimit(limit + 10)}>
+          <NavigationButton size="default" onClick={() => setLimit(limit + 10)}>
             {t("library.showMore")}
-          </Button>
+          </NavigationButton>
         </div>
       )}
     </div>

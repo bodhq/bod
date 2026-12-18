@@ -123,9 +123,9 @@ export function TeamSidebar({
               title={t(term ? "noMatches" : "noTeams")}
               action={
                 term ? (
-                  <Button variant="secondary" onClick={() => search("")}>
+                  <NavigationButton size="default" onClick={() => search("")}>
                     {t("clearSearch")}
-                  </Button>
+                  </NavigationButton>
                 ) : (
                   <Button onClick={() => navigate("new")}>{t("newTeam")}</Button>
                 )

@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   usePermissions,
@@ -55,9 +56,9 @@ export function TeacherActivities({ onLive }: { onLive: (id: string) => void }) 
     return (
       <Panel className="ui-stack">
         <div className="page-actions">
-          <Button variant="secondary" onClick={close}>
+          <NavigationButton size="default" onClick={close}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         </div>
         {detail.error ? (
           <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
