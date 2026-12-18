@@ -3,7 +3,8 @@ title: První vlastní agenda
 description: Jak začít rozšíření, které respektuje vlastnictví jádra a jde samostatně distribuovat.
 ---
 
-Agenda se skládá z manifestu, Python balíčku a frontendového balíčku.
+Agenda obsahuje manifest a Python balíček. Pokud zatím poskytuje jen API,
+nastavte v manifestu `web.enabled` na `false`.
 Před distribucí se sestaví, ověří a zařadí do release katalogu.
 
 ## Nejdřív určete vlastníka
@@ -16,25 +17,50 @@ Závislost přidejte tehdy, když její data nebo veřejný kontrakt opravdu pot
 
 ```text
 modules/library/
+  README.md
   module.json
   api/
     pyproject.toml
     bod_library/
       __init__.py
+      migrations.py
       models.py
       router.py
+      schemas.py
+      service.py
+      loans.py
+      routes/
+        __init__.py
+        loans.py
   web/
     package.json
     src/
       entry.tsx
       module.ts
       public.ts
-      views/
+      styles.css
+      i18n/
+        index.ts
+        common.ts
+        loans.ts
+      workspace/views/
+        LibraryView.tsx
+        LibraryLoadingView.tsx
+      loans/
+        api.ts
+        hooks/useLoans.ts
+        views/LoansView.tsx
 ```
 
-Jde o orientační strukturu. Soubory přidávejte podle skutečné odpovědnosti,
-ne podle počtu adresářů v jiné agendě. Aktuálním menším příkladem jsou
-[prostory](../../../modules/rooms/).
+Při založení agendy začněte vstupními soubory, slovníkem a obrazovkami
+v `workspace/views`. Další oblasti přidávejte podle potřeby.
+[Pravidla členění zdrojů](architecture.md#organizace-zdrojů-agendy) ukazují,
+kam patří datové hooky, komponenty a překlady. Menším příkladem je
+[kalendář](../../../modules/calendar/web/src/).
+
+V `README.md` popište účel, dostupná rozhraní, přímé závislosti a oprávnění.
+Uveďte příklad dotazu včetně povinných parametrů a odkazy do zdrojového kódu.
+Příklady najdete v [přehledu agend](../../../modules/README.md).
 
 ## Manifest
 
@@ -52,14 +78,22 @@ library = "bod_library:plugin"
 ```
 
 Funkce vrací `Plugin` z `bod_module_kit` s namespace, verzí a manifestem.
+Vstupní funkce používá společné `load_plugin(__name__, "bod-library", __file__)`.
+V instalovaném balíčku čte přibalený manifest, při lokálním vývoji manifest
+v kořeni agendy. Seznam `routers` v manifestu pro uvedený příklad obsahuje
+`["router", "routes.loans"]`. Pořadí v seznamu určuje pořadí registrace
+ve FastAPI. Každý uvedený soubor exportuje objekt `router`.
+
 Podívejte se na [funkční vstup prostorů](../../../modules/rooms/api/bod_rooms/__init__.py).
 Migrace agendy patří do jejího balíčku; nemažou tabulky při pouhém odebrání
 modulu z runtime.
 
 ## Frontendový vstup
 
-`entry.tsx` exportuje objekt odpovídající `FrontendModule` z `@bod/core`.
-Definice obsahuje identitu, stránky, navigaci a pravidla přístupu.
+`module.ts` importuje `./i18n` a exportuje definici s identitou, navigací,
+načítací obrazovkou a pravidly přístupu. V `entry.tsx` importujte
+`./styles.css`, doplňte stránky a exportujte výsledný objekt typu
+`FrontendModule` z `@bod/core`.
 `public.ts` exportuje rozhraní, které smějí používat ostatní agendy.
 Veřejný export v `web/package.json` nastavte na `".": "./src/public.ts"`.
 Sestavení od něj odvodí umístění všech tří federovaných vstupů.
@@ -80,3 +114,43 @@ scripts/run uv run --all-packages python -m scripts.packages build library --arc
 Příkaz předpokládá, že je agenda zapojená do uv/pnpm workspace a má potřebné
 manifesty. Nevydávejte odlišný obsah pod stejnou verzí. Celý postup publikace,
 platformních variant a release katalogu popisuje [CI a vydávání](releases.md).
+
+## Komunitní datové profily
+
+### Implementovaný kontrakt 1
+
+Vestavěný [profil osob](../../../modules/school/api/bod_school/import_profiles.py)
+popisuje formát CSV, mapování hlaviček, stabilní zdroj, verzi kontraktu,
+identifikátor a revizi profilu. Vyžaduje jádro `0.2.1`, agendu `school`
+a oprávnění `school.manage` a `people.manage`. Žádná oprávnění nepřidává.
+Vlastníkem schématu a migrací zůstává agenda školy. Profil nemá SQL ani
+spustitelné výrazy. Server udržuje vlastní mapování, klient předává pouze
+výběr verze, schválený otisk a data.
+
+Před vytvořením náhledu se ověří oprávnění, známá verze kontraktu, kompatibilita
+jádra a otisk profilu včetně požadovaných práv. Nový otisk musí správce
+výslovně vybrat. Automatické převzetí nového otisku klientem by obešlo účel
+tohoto kroku. Kontrola otisku sama o sobě neověřuje původ balíčku.
+
+### Návrh pro externí pluginy
+
+Adaptéry jednotlivých systémů mají žít mimo tento repozitář. Před návrhem
+adaptéru potřebujeme anonymizovanou ukázku, verzi formátu, kódování a popis
+změn mezi dvěma exporty. Pro přijímací řízení musí obsahovat stabilní ID
+uchazeče, přihlášky, školy, oboru a kola. U školní evidence potřebujeme
+oddělené identifikátory osoby, rodičovské vazby, třídy, školního roku a období
+platnosti. Zahrňte shodná jména, sourozence, změnu třídy a zrušenou vazbu.
+
+Budoucí správce rozšíření má před aktivací ověřit podpis vydavatele vůči
+schválenému klíči školy, otisk obsahu a verzi kontraktu. Uloží rozhodnutí
+správce pro školu, vydavatele, verzi a přesný rozsah oprávnění. Přidání práva
+nebo změna vydavatele zastaví aktualizaci do nového schválení. Nepodporovaná
+verze či nevyřešená závislost zastaví instalaci před migrací.
+
+Nedůvěryhodný kód se nesmí importovat do procesu API. Případný převodník
+poběží v odděleném procesu bez přístupu k databázi, síti a klíčům školy.
+Dostane pouze schválený vstup, časový a paměťový limit. Jádro znovu ověří
+datový výstup a předá jej existujícímu náhledu agendy. Odebrání zakáže nový
+import, zruší oprávnění pluginu a odstraní jeho pracovní soubory. Importované
+osoby a historii agendy zachová. Instalátor, úložiště podpisů a izolované
+spouštění externího kódu jsou zatím návrh.

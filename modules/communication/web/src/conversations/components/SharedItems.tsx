@@ -1,0 +1,161 @@
+import type { ChannelWork, SharedItem } from "@bod/api-client";
+
+import {
+  Button,
+  ChoiceGroup,
+  DateText,
+  EmptyState,
+  ErrorState,
+  Input,
+  Link,
+  LoadingState,
+  SelectionButton,
+  useAuthUser,
+  useExtension,
+  useTranslation,
+} from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, File, Image, Link2, NotebookTabs } from "lucide-react";
+import { useState } from "react";
+
+import { channelWork, useSharedItems } from "../../messages/queries";
+
+export function SharedItems({
+  id,
+  open,
+  selected,
+}: {
+  id: string;
+  open: (id: string) => void;
+  selected?: string;
+}) {
+  const { t } = useTranslation("communication");
+  const [kind, choose] = useState<SharedItem["kind"] | "">("");
+  const [text, setText] = useState("");
+  const items = useSharedItems(id, kind, text.trim());
+  const rows = items.data?.pages.flatMap((page) => page.items) ?? [];
+  const icons = { image: Image, file: File, reference: NotebookTabs, link: Link2 };
+  return (
+    <div className="communication-directory-body">
+      <Input
+        type="search"
+        maxLength={200}
+        aria-label={t("shared.search")}
+        placeholder={t("shared.search")}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <ChoiceGroup<SharedItem["kind"] | "">
+        variant="filter"
+        label={t("chat.sharedFiles")}
+        value={kind}
+        onChange={choose}
+        options={[
+          { value: "", label: t("chat.all") },
+          ...(["image", "file", "link", "reference"] as const).map((value) => ({
+            value,
+            label: t(`shared.${value}` as const),
+          })),
+        ]}
+      />
+      {items.isError ? (
+        <ErrorState error={items.error} onRetry={items.refetch} />
+      ) : items.isPending ? (
+        <LoadingState />
+      ) : !rows.length ? (
+        <EmptyState title={t("shared.empty")} />
+      ) : (
+        <ul className="ui-plain-list ui-selection-list">
+          {rows.map((item) => {
+            const Icon = icons[item.kind];
+            const label =
+              item.attachment?.card?.display_title ||
+              item.filename ||
+              item.url ||
+              t(`shared.${item.kind}` as const);
+            return (
+              <li key={[item.message_id, item.attachment?.id ?? item.url].join(":")}>
+                <SelectionButton
+                  variant="list"
+                  selected={selected === item.message_id}
+                  onClick={() => open(item.message_id)}
+                >
+                  <Icon size={17} />
+                  <span className="communication-conversation-copy">
+                    <span className="communication-conversation-heading">
+                      <strong title={label}>{label}</strong>
+                    </span>
+                    <DateText value={item.created_at} includeTime />
+                  </span>
+                  <ArrowUpRight size={15} />
+                </SelectionButton>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {items.hasNextPage && (
+        <Button
+          variant="secondary"
+          isLoading={items.isFetchingNextPage}
+          onClick={() => void items.fetchNextPage()}
+        >
+          {t("notice.more")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function ChannelTasks({ id }: { id: string }) {
+  const { t } = useTranslation("communication");
+  const work = useQuery(channelWork(id));
+  return (
+    <div className="communication-directory-body">
+      {work.isPending ? (
+        <LoadingState />
+      ) : work.isError ? (
+        <ErrorState error={work.error} onRetry={work.refetch} />
+      ) : !work.data.length ? (
+        <EmptyState title={t("shared.noWork")} />
+      ) : (
+        <ul className="ui-plain-list ui-stack">
+          {work.data.map((row) => (
+            <li key={[row.source_type, row.source_id, row.live_session_id].join(":")}>
+              <WorkLink item={row} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+function WorkLink({ item }: { item: ChannelWork }) {
+  const { t } = useTranslation("communication");
+  const user = useAuthUser();
+  const resolve = useExtension<(id: string, role?: string | null) => string>(
+    `records.link.${item.source_type}`,
+  );
+  const target = resolve?.(item.source_id, user?.active_context ?? user?.active_role);
+  const href =
+    item.live_session_id && target?.startsWith("/app/assignments")
+      ? `/app/assignments?assignmentArea=live&liveSession=${encodeURIComponent(item.live_session_id)}`
+      : target;
+  return (
+    <div className="ui-stack">
+      <strong>{item.display_title}</strong>
+      {item.context?.due_at && <DateText value={item.context.due_at} includeTime />}
+      {href?.startsWith("/app/") && (
+        <Link className="ui-link" href={href}>
+          {t(
+            item.action === "join"
+              ? "shared.join"
+              : item.action === "continue"
+                ? "shared.continue"
+                : "shared.open",
+          )}
+        </Link>
+      )}
+    </div>
+  );
+}

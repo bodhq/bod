@@ -155,8 +155,8 @@ def test_audit_actor_delete_migration_preserves_history_and_allows_account_delet
     from fastapi.testclient import TestClient
     from server.main import app
 
-    from .conftest import HEADERS
-    from .test_access import complete_password, issue, sign_in
+    from tests.api.factories.accounts import complete_password, issue, sign_in
+    from tests.api.support.http import HEADERS
 
     issued = issue(admin)
     user_id = UUID(issued["user"]["id"])

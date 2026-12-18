@@ -4,12 +4,12 @@ from typing import Any, cast
 from uuid import UUID
 
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import conflict
+from bod_core.domain.service import conflict
 from bod_core.users.models import utcnow
 from bod_school.validation import validate_group_source
 
 from .repository import SCHOOL_ZONE
-from .services import validate_published
+from .validation import validate_published
 
 
 def roster_changed(repo: DomainRepository, rows: list[dict[str, Any]]) -> None:
@@ -75,7 +75,7 @@ def teaches_group(
     plans = {p["id"]: p for p in repo.rows("teaching_plans")}
     years = {y["id"]: y for y in repo.rows("school_years")}
     return any(
-        a["teacher_id"] == actor.user.id
+        a["teacher_id"] == actor.person_id
         and a["group_id"] == group_id
         and (subject_id is None or a["subject_id"] == subject_id)
         and years[plans[a["teaching_plan_id"]]["school_year_id"]]["starts_on"]
@@ -98,7 +98,7 @@ def teaching_choices(
             "subject_id": assignment["subject_id"],
             "school_year_id": plans[assignment["teaching_plan_id"]]["school_year_id"],
         }
-        for assignment in repo.rows("teaching_assignments", teacher_id=actor.user.id)
+        for assignment in repo.rows("teaching_assignments", teacher_id=actor.person_id)
         if years[plans[assignment["teaching_plan_id"]]["school_year_id"]]["starts_on"]
         <= day
         < years[plans[assignment["teaching_plan_id"]]["school_year_id"]]["ends_on"]
@@ -118,7 +118,7 @@ def room_search_occupancy(
     from datetime import UTC, datetime, time, timedelta
     from zoneinfo import ZoneInfo
 
-    from bod_core.domain.services import instant, overlaps
+    from bod_core.domain.service import instant, overlaps
 
     from .repository import resolved_lessons
 
@@ -187,7 +187,7 @@ def room_change_impact(
 ) -> list[dict[str, Any]]:
     from datetime import timedelta
 
-    from bod_core.domain.services import instant, overlaps
+    from bod_core.domain.service import instant, overlaps
     from bod_core.operations.configuration import school_zone
     from bod_school.repository import RosterSnapshot
 
@@ -282,4 +282,21 @@ def acknowledge_command(
 ) -> list[dict[str, Any]]:
     return repo.rows(
         "timetable_commands", actor_id=actor.user.id, command_id=command_id
+    )
+
+
+def roster_revision(repo: DomainRepository) -> str:
+    from bod_core.operations.configuration import school_zone
+    from bod_core.operations.service import digest
+
+    from .repository import PlanningSnapshot
+
+    snapshot = PlanningSnapshot(repo)
+    return digest(
+        {
+            "today": utcnow().astimezone(school_zone(repo)).date(),
+            "inputs": {
+                name: sorted(rows, key=digest) for name, rows in snapshot.data.items()
+            },
+        }
     )

@@ -107,6 +107,49 @@ def registry_external_test_results(connection: Connection) -> None:
     )
 
 
+def registry_report_snapshots(connection: Connection) -> None:
+    for name in (
+        "profile_id",
+        "school_part",
+        "contact_name",
+        "contact_email",
+        "contact_phone",
+    ):
+        connection.execute(
+            text(
+                f"ALTER TABLE registry_collection_preparations "
+                f"ADD COLUMN IF NOT EXISTS {name} varchar"
+            )
+        )
+    tables = (
+        "registry_reporting_records",
+        "registry_official_code_lists",
+        "registry_profile_confirmations",
+        "registry_collection_snapshots",
+    )
+    for name in tables:
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+    connection.execute(
+        text(
+            "CREATE OR REPLACE FUNCTION bod_guard_registry_report_evidence() "
+            "RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            "RAISE EXCEPTION 'Registry report evidence is immutable' "
+            "USING ERRCODE = '23514'; END $$"
+        )
+    )
+    for name in (*tables, "registry_external_test_results"):
+        connection.execute(
+            text(f"DROP TRIGGER IF EXISTS bod_guard_registry_report_evidence ON {name}")
+        )
+        connection.execute(
+            text(
+                f"CREATE TRIGGER bod_guard_registry_report_evidence "
+                f"BEFORE UPDATE OR DELETE ON {name} FOR EACH ROW "
+                "EXECUTE FUNCTION bod_guard_registry_report_evidence()"
+            )
+        )
+
+
 UPGRADES = (
     registry_students,
     registry_student_account_link,

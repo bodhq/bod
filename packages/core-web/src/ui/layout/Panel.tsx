@@ -3,6 +3,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { createContext, useContext } from "react";
 
 import { cn } from "../../utils";
+import { contextSurface } from "../overlays/context-menu";
 
 const PanelContext = createContext(false);
 
@@ -41,16 +42,23 @@ export function PanelToolbar({
 export function Panel({
   as: Element = "section",
   padded = true,
+  surface = "default",
   className,
   children,
   ...props
 }: ComponentPropsWithoutRef<"section"> & {
   as?: "section" | "article" | "aside" | "div" | "li" | "ul" | "ol" | "form" | "details";
   padded?: boolean;
+  surface?: "default" | "plain";
 }) {
   return (
     <PanelContent>
-      <Element {...props} data-padded={padded} className={cn("ui-panel", className)}>
+      <Element
+        {...props}
+        data-padded={padded}
+        data-surface={surface}
+        className={cn("ui-panel", className)}
+      >
         {children}
       </Element>
     </PanelContent>
@@ -66,6 +74,7 @@ export function PanelHeader({
   icon,
   context,
   actionLayout = "wrap",
+  truncateTitle = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -74,15 +83,21 @@ export function PanelHeader({
   level?: "h1" | "h2" | "h3";
   icon?: ReactNode;
   context?: ReactNode;
-  actionLayout?: "wrap" | "inline";
+  actionLayout?: "wrap" | "inline" | "fixed";
+  truncateTitle?: boolean;
 }) {
   const insidePanel = useContext(PanelContext);
   const header = (
-    <header className="panel-header" data-action-layout={actionLayout}>
+    <header
+      {...(actions ? contextSurface : {})}
+      className="panel-header"
+      data-action-layout={actionLayout}
+      data-truncate-title={truncateTitle || undefined}
+    >
       <div className="panel-header-copy">
         {eyebrow && <p className="ui-eyebrow">{eyebrow}</p>}
         {context && <div className="panel-header-context">{context}</div>}
-        <Heading>
+        <Heading title={truncateTitle && typeof title === "string" ? title : undefined}>
           {icon && (
             <span className="panel-heading-icon" aria-hidden="true">
               {icon}

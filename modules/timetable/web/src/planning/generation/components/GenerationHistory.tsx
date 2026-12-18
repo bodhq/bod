@@ -1,27 +1,30 @@
-import type { useGeneration } from "../useGeneration";
+import type { useGeneration } from "../hooks/useGeneration";
 
 import {
   Button,
+  DataTable,
   DateText,
   ErrorState,
   LoadingState,
   Pagination,
   Panel,
   PanelHeader,
-  RecordRow,
   useTranslation,
-  ValueText,
 } from "@bod/core";
+
+import { generationStatus } from "../status";
 
 export function GenerationHistory({
   model: m,
   editing,
+  stale,
   pending,
   active,
   onOpen,
 }: {
   model: ReturnType<typeof useGeneration>;
   editing: boolean;
+  stale: boolean;
   pending: boolean;
   active: boolean;
   onOpen: (id: string) => void;
@@ -35,43 +38,56 @@ export function GenerationHistory({
       <Panel className="ui-stack">
         <PanelHeader title={t("generator.historyTitle")} description={t("generator.historyHint")} />
         {m.runs.isPending ? (
-          <LoadingState>{t("review.loading")}</LoadingState>
+          <LoadingState>{t("generator.loadingRun")}</LoadingState>
         ) : m.runs.isError ? (
           <ErrorState error={m.runs.error} onRetry={m.runs.refetch} />
         ) : (
           <>
-            <ul className="ui-plain-list">
-              {m.runs.data?.map((row) => (
-                <RecordRow
-                  key={row.id}
-                  title={<DateText value={row.created_at} includeTime />}
-                  metadata={
-                    <ValueText>
-                      {t(
-                        row.accepted_at
-                          ? "commands.applied"
-                          : `generator.${row.id === run?.id ? run.status : row.status}`,
-                      )}
-                    </ValueText>
-                  }
-                  actions={
-                    <Button
-                      variant="secondary"
-                      disabled={pending || active || (!editing && row.id === m.runId)}
-                      onClick={() => {
-                        onOpen(row.id);
-                      }}
-                    >
-                      {t(
-                        !editing && row.id === m.runId
-                          ? "generator.currentRun"
-                          : "generator.openRun",
-                      )}
-                    </Button>
-                  }
-                />
-              ))}
-            </ul>
+            <DataTable
+              label={t("generator.historyTitle")}
+              rows={m.runs.data ?? []}
+              getKey={(row) => row.id}
+              columns={[
+                {
+                  key: "date",
+                  label: t("generator.historyTime"),
+                  render: (row) => <DateText value={row.created_at} includeTime />,
+                },
+                {
+                  key: "mode",
+                  label: t("generator.historyMode"),
+                  render: (row) =>
+                    row.request.mode === "full" ||
+                    row.request.mode === "fill" ||
+                    row.request.mode === "improve"
+                      ? t(`generator.${row.request.mode}`)
+                      : t("generator.open"),
+                },
+                {
+                  key: "state",
+                  label: t("generator.historyState"),
+                  render: (row) =>
+                    t(
+                      row.id === run?.id
+                        ? generationStatus(run, m.result.data?.result, stale)
+                        : generationStatus(row, null, !!m.revision && row.revision !== m.revision),
+                    ),
+                },
+              ]}
+              actions={(row) =>
+                !editing && row.id === m.runId ? (
+                  <span aria-current="true">{t("generator.currentRun")}</span>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={pending || active}
+                    onClick={() => onOpen(row.id)}
+                  >
+                    {t("generator.openRun")}
+                  </Button>
+                )
+              }
+            />
             <Pagination
               offset={m.runOffset}
               count={m.runs.data?.length ?? 0}

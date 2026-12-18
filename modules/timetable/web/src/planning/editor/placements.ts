@@ -161,6 +161,18 @@ export function movingBlockEntries(
     .map((row) => String(row.id));
 }
 
+export function placementBlock(
+  entries: Row[],
+  assignments: Row[],
+  members: Row[],
+  entry: Row,
+  slots: Row[],
+) {
+  const linked = new Set(movingBlockEntries(entries, assignments, members, entry, slots));
+  const locked = entries.some((row) => linked.has(String(row.id)) && row.is_locked);
+  return { linked, locked };
+}
+
 export function placementEdit(
   entries: Row[],
   assignments: Row[],
@@ -219,4 +231,34 @@ export function placementEdit(
     });
   }
   return { rows: rows.length ? rows : [after] };
+}
+
+export function placementSwap(
+  entries: Row[],
+  assignments: Row[],
+  members: Row[],
+  slots: Row[],
+  first: Row,
+  second: Row,
+) {
+  if (first.day_of_week === second.day_of_week && first.time_slot_id === second.time_slot_id)
+    return { error: "placement.samePosition" } as const;
+
+  // kazda hodina si ponechava vlastni tyden cyklu a ucebnu
+  const shift = (from: Row, to: Row) =>
+    placementEdit(
+      entries,
+      assignments,
+      members,
+      slots,
+      { ...from, day_of_week: to.day_of_week, time_slot_id: to.time_slot_id },
+      from,
+    );
+  const left = shift(first, second);
+  if (left.error) return { error: left.error };
+  const right = shift(second, first);
+  if (right.error) return { error: right.error };
+  const ids = new Set(left.rows.map((row) => row.id));
+  if (right.rows.some((row) => ids.has(row.id))) return { error: "placement.sameBlock" } as const;
+  return { rows: [...left.rows, ...right.rows] };
 }

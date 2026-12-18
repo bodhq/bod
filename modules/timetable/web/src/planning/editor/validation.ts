@@ -3,6 +3,7 @@ import type { Row } from "@bod/core";
 import { type GroupContext, groupMembers, sharedStudents } from "@bod/school";
 
 export interface PlanningContext extends GroupContext {
+  versionId?: string;
   slots: Row[];
   rooms: Row[];
 }
@@ -164,4 +165,17 @@ export function placementAdvice(
   )
     advice.push("same_subject");
   return advice;
+}
+
+export function placementBatch(
+  rows: Row[],
+  entries: Row[],
+  assignments: Row[],
+  context: PlanningContext,
+) {
+  const affected = new Set(rows.map((row) => row.id));
+  const otherEntries = entries.filter((row) => !affected.has(row.id));
+  const neighbors = (row: Row) => otherEntries.concat(rows.filter((other) => other.id !== row.id));
+  const issues = rows.flatMap((row) => placementIssues(row, neighbors(row), assignments, context));
+  return { otherEntries, neighbors, issues };
 }

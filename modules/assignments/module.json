@@ -5,12 +5,12 @@
   "requires": ["school"],
   "routers": [
     "router",
-    "lesson_links",
-    "work_groups",
+    "routes.lesson_links",
+    "routes.work_groups",
     "activities.router",
-    "activities.live",
-    "activities.grading",
-    "activities.context_links"
+    "activities.routes.live",
+    "activities.routes.grading",
+    "activities.routes.context_links"
   ],
   "tables": [
     "school_assignments",
@@ -43,15 +43,12 @@
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize",
+      "media.authorize": "service.media_authorize",
       "timetable.change_impacts": "lesson_links.timetable_change_impacts",
-      "grading.validate_assignment_attempt": "router.validate_grade_attempt",
+      "grading.validate_assignment_attempt": "service.validate_grade_attempt",
       "work.items": "work.work_items",
       "notification.types": "notifications.event_types",
       "notification.authorize": "notifications.authorize"
     }
-  },
-  "web": {
-    "enabled": false
   }
 }

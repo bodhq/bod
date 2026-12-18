@@ -5,21 +5,25 @@ import type {
 } from "@bod/api-client";
 
 import { roomAvailabilityApiV1RoomsAvailabilityGet } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, request, workspaceKey } from "@bod/core";
+import { apiClient, apiData, collectPages, request, workspaceKey } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 export type RoomSearch = RoomAvailabilityApiV1RoomsAvailabilityGetData["query"];
-export const useRoomAvailability = (query: RoomSearch | null, offset: number) =>
+export const useRoomAvailability = (query: RoomSearch | null, offset: number, allPages = false) =>
   useQuery({
-    queryKey: [...workspaceKey, "room-availability", query, offset],
+    queryKey: [...workspaceKey, "room-availability", query, allPages ? "all" : offset],
     enabled: !!query,
-    queryFn: async ({ signal }) =>
-      apiData(
-        await roomAvailabilityApiV1RoomsAvailabilityGet({
-          client: apiClient,
-          signal,
-          query: { ...(query as RoomSearch), offset, limit: 20 },
-        }),
-      ),
+    queryFn: async ({ signal }) => {
+      if (!query) return [];
+      const load = async (start: number, limit: number) =>
+        apiData(
+          await roomAvailabilityApiV1RoomsAvailabilityGet({
+            client: apiClient,
+            signal,
+            query: { ...query, offset: start, limit },
+          }),
+        );
+      return allPages ? collectPages(load, signal, { pageSize: 100 }) : load(offset, 20);
+    },
   });
 export const useRoomImpact = (roomId: string, body: RoomImpactRequest | null) =>
   useQuery({

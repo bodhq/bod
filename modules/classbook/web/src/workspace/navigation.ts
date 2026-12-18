@@ -17,17 +17,17 @@ export function classbookViews(can: (permission: string) => boolean, activeRole?
     ...(can("classbook.write") || can("classbook.manage") || can("attendance.mark")
       ? [{ id: "lessons", title: moduleI18n.t("classbook:copy.lessonJournal") }]
       : []),
+    ...(can("attendance.excuse") || can("classbook.manage")
+      ? [{ id: "students", title: moduleI18n.t("classbook:copy.studentAbsences") }]
+      : []),
     ...(can("attendance.excuse")
-      ? [
-          { id: "students", title: moduleI18n.t("classbook:copy.studentAbsences") },
-          { id: "decide", title: moduleI18n.t("classbook:copy.processExcuseRequest") },
-        ]
+      ? [{ id: "decide", title: moduleI18n.t("classbook:copy.processExcuseRequest") }]
+      : []),
+    ...(can("classbook.manage") || (activeRole === "teacher" && can("attendance.excuse"))
+      ? [{ id: "check", title: moduleI18n.t("classbook:completeness.title") }]
       : []),
     ...(can("classbook.manage")
-      ? [
-          { id: "check", title: moduleI18n.t("classbook:completeness.title") },
-          { id: "manage", title: moduleI18n.t("classbook:navigation.records") },
-        ]
+      ? [{ id: "manage", title: moduleI18n.t("classbook:administration.title") }]
       : []),
   ];
 }

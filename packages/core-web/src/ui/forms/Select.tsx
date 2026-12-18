@@ -117,7 +117,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                   />
                 </div>
                 <Combobox.Empty className="ui-select-empty">{t("select.empty")}</Combobox.Empty>
-                <Combobox.List className="ui-select-list">
+                <Combobox.List className="ui-selection-list ui-select-list">
                   {(item: (typeof options)[number]) => (
                     <Combobox.Item
                       key={item.value}
@@ -156,7 +156,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
               collisionPadding={12}
             >
               <ListSelect.Popup className="ui-panel ui-select-popup">
-                <ListSelect.List className="ui-select-list">
+                <ListSelect.List className="ui-selection-list ui-select-list">
                   {options.map((item) => (
                     <ListSelect.Item
                       key={item.value}

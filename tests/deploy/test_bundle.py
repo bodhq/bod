@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from deploy.release import Release
+from deploy.manager.release import Release
 
 
 class Bundle(unittest.TestCase):
@@ -40,8 +40,8 @@ class Bundle(unittest.TestCase):
                 return None
 
             with (
-                patch("deploy.release.subprocess.run", side_effect=run),
-                patch("deploy.release.Artifacts.export") as export,
+                patch("deploy.manager.release.subprocess.run", side_effect=run),
+                patch("deploy.manager.release.Artifacts.export") as export,
             ):
                 Release(lock).export(target, [], root / "cache")
             export.assert_called_once()

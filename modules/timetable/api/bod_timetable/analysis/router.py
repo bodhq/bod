@@ -3,11 +3,9 @@ from typing import Literal
 from uuid import UUID
 
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
-from fastapi import APIRouter, Query
+from fastapi import Query
 
-from ..planning import command
-from ..planning_router import router as base_router
-from ..planning_router import service
+from ..planning import command, service
 from ..planning_schemas import PlanningCommand
 from ..preference_defaults import (
     PreferenceDefaultsApplied,
@@ -16,6 +14,7 @@ from ..preference_defaults import (
     preference_profile,
 )
 from ..repository import PlanningSnapshot
+from ..routes._shared import planning_router
 from .lunch import planning_lunch
 from .schemas import (
     PlanningLunchOverview,
@@ -26,12 +25,7 @@ from .schemas import (
 )
 from .service import analyze, readiness
 
-router = APIRouter(
-    prefix=base_router.prefix,
-    tags=["timetable analysis"],
-    dependencies=base_router.dependencies,
-    responses=base_router.responses,
-)
+router = planning_router("timetable analysis")
 
 
 @router.get(

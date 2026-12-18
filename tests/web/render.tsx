@@ -18,6 +18,21 @@ export function render(ui: ReactNode, options?: RenderOptions) {
   });
 }
 
+// jsdom neotevre popover po kliknuti na prirazene tlacitko
+export function openActions(trigger: HTMLElement) {
+  const panel = document.getElementById(trigger.getAttribute("aria-controls") ?? "");
+  if (!panel?.hasAttribute("popover")) throw new Error("Missing action popover");
+  const toggle = (newState: string) =>
+    fireEvent(panel, Object.assign(new Event("toggle"), { newState }));
+  Object.defineProperty(panel, "hidePopover", {
+    value: () => toggle("closed"),
+    configurable: true,
+  });
+  fireEvent.click(trigger);
+  toggle("open");
+  return panel;
+}
+
 // ovlada skutecny seznam, ne skryte formularove pole knihovny
 export async function chooseOption(control: HTMLElement, name: string) {
   fireEvent.keyDown(control, { key: "ArrowDown" });

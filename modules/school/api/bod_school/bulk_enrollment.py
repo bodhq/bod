@@ -1,38 +1,27 @@
 from datetime import date, datetime
 from typing import Any, ClassVar, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.router import ERROR_RESPONSES
+from bod_core.access.service import AccessContext
 from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import require
-from bod_core.operations.service import RevisionCommand, digest, execute, reject
-from fastapi import APIRouter, Depends, Query
+from bod_core.domain.service import require
+from bod_core.modules import hook_results
+from bod_core.operations.schemas import RevisionCommand
+from bod_core.operations.service import digest, preview_validation, reject
 from pydantic import Field
 from sqlalchemy import select
+from sqlmodel import Session
 
-from .domain_service import SchoolDomainService
 from .models import (
     ClassEnrollments,
     RetiredClassEnrollment,
     RetiredGroupMembership,
     TeachingGroupMemberships,
 )
+from .people import role_filter
 from .repository import active_on
 from .resources import RESOURCES
-
-router = APIRouter(
-    prefix="/school",
-    tags=["school enrollment previews"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
+from .service import SchoolDomainService
 
 
 class EnrollmentTransfer(DomainInput):
@@ -41,6 +30,7 @@ class EnrollmentTransfer(DomainInput):
 
 
 class EnrollmentTransferPreviewRequest(DomainInput):
+    valid_to: date | None = None
     school_year_id: UUID
     effective_on: date
     transfers: list[EnrollmentTransfer] = Field(min_length=1, max_length=500)
@@ -54,6 +44,10 @@ class EnrollmentTransferPreviewRequest(DomainInput):
         max_length=500,
         description="Výslovně vybraná původní zařazení začínající v den přesunu.",
     )
+
+
+class EnrollmentImpactRequest(EnrollmentTransferPreviewRequest):
+    expected_preview_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class AffectedMembership(DomainRead):
@@ -85,6 +79,7 @@ class EnrollmentGroupImpact(DomainRead):
 class EnrollmentTransferPreviewRow(DomainRead):
     student_id: UUID
     student_name: str | None
+    student_record_code: str | None
     target_class_id: UUID
     target_class_name: str | None
     current_enrollment_id: UUID | None
@@ -106,6 +101,7 @@ class EnrollmentTransferPreviewRow(DomainRead):
             "membership_cannot_close",
             "study_field_inactive",
             "specialization_inactive",
+            "linked_validation_failed",
         ]
     ]
     affected_memberships: list[AffectedMembership]
@@ -113,11 +109,18 @@ class EnrollmentTransferPreviewRow(DomainRead):
     joining_groups: list[EnrollmentGroupImpact]
 
 
+class EnrollmentValidationIssue(DomainRead):
+    code: str
+    reason: str
+    context: dict[str, Any]
+
+
 class EnrollmentTransferPreview(DomainRead):
     school_year_id: UUID
     effective_on: date
     planned_until: date
     preview_revision: str
+    validation_issues: list[EnrollmentValidationIssue] = Field(default_factory=list)
     rows: list[EnrollmentTransferPreviewRow]
     conflict_count: int = Field(description="Počet řádků s alespoň jedním konfliktem.")
     published_audiences_change_automatically: Literal[False] = Field(
@@ -129,19 +132,44 @@ class EnrollmentTransferPreview(DomainRead):
     )
     confirmation_available: bool = Field(
         description=(
-            "Náhled neobsahuje zjištěný konflikt; při potvrzení se znovu "
-            "ověřují i pravidla školy a návazné agendy."
+            "Stejný plán prošel pravidly školy a návazných agend; "
+            "potvrzení vyžaduje nezměněné podklady náhledu."
         )
     )
 
 
-def calculate_preview(
-    current: SchoolDomainService, payload: EnrollmentTransferPreviewRequest
+def checked_enrollment_preview(
+    session: Session, actor: AccessContext, payload: EnrollmentImpactRequest
 ) -> EnrollmentTransferPreview:
+    request = EnrollmentTransferPreviewRequest.model_validate(
+        payload.model_dump(include=set(EnrollmentTransferPreviewRequest.model_fields))
+    )
+    school = SchoolDomainService(session, RESOURCES[0])
+    preview = calculate_preview(school, request, actor)
+    if preview.preview_revision != payload.expected_preview_revision:
+        reject(
+            "stale_preview",
+            "Podklady se změnily; zkontroluj nový náhled přesunů.",
+            expected_revision=payload.expected_preview_revision,
+            current_revision=preview.preview_revision,
+        )
+    return preview
+
+
+def calculate_preview(
+    current: SchoolDomainService,
+    payload: EnrollmentTransferPreviewRequest,
+    actor: AccessContext,
+) -> EnrollmentTransferPreview:
+    current = SchoolDomainService(
+        current.repo.db,
+        next(item for item in RESOURCES if item.name == "class_enrollments"),
+    )
     repo = current.repo
     year = repo.one("school_years", id=payload.school_year_id)
+    end = payload.valid_to or year["ends_on"]
     require(
-        year["starts_on"] <= payload.effective_on < year["ends_on"],
+        year["starts_on"] <= payload.effective_on < end <= year["ends_on"],
         "Datum musí patřit do zvoleného školního roku.",
         reason="school_bulk_enrollment_date_invalid",
     )
@@ -158,7 +186,7 @@ def calculate_preview(
         reason="school_bulk_enrollment_duplicate",
     )
     student_ids = {item.student_id for item in payload.transfers}
-    users_table = repo.table("users")
+    users_table = repo.table("people")
     students = {
         row["id"]: dict(row)
         for row in repo.db.execute(
@@ -169,6 +197,7 @@ def calculate_preview(
                 users_table.c.last_name,
                 users_table.c.display_name,
                 users_table.c.username,
+                users_table.c.record_code,
             ).where(users_table.c.id.in_(student_ids))
         ).mappings()
     }
@@ -183,12 +212,14 @@ def calculate_preview(
             select(roles_table).where(roles_table.c.user_id.in_(student_ids))
         ).mappings()
     ]
-    student_role_ids = {
-        row["user_id"]
-        for row in roles
-        if row["role_code"] == "student"
-        or role_scopes.get(row["role_code"]) == "student"
-    }
+    student_role_ids = set(
+        repo.db.execute(
+            select(users_table.c.id).where(
+                users_table.c.id.in_(student_ids),
+                role_filter(repo, users_table, "student"),
+            )
+        ).scalars()
+    )
     classes = {row["id"]: row for row in repo.rows("classes")}
     enrollments_table = repo.table("class_enrollments")
     enrollments = [
@@ -250,8 +281,7 @@ def calculate_preview(
             if specialization is None or not specialization["is_active"]:
                 conflicts.append("specialization_inactive")
         if any(
-            row["valid_from"] > payload.effective_on
-            and row["valid_from"] < year["ends_on"]
+            row["valid_from"] > payload.effective_on and row["valid_from"] < end
             for row in own
         ):
             conflicts.append("future_enrollment_overlap")
@@ -328,7 +358,7 @@ def calculate_preview(
                             group_name=group["name"],
                             membership_type="class_enrollment",
                             valid_from=payload.effective_on,
-                            valid_to=year["ends_on"],
+                            valid_to=end,
                         )
                     )
             for affected_membership in affected:
@@ -347,6 +377,7 @@ def calculate_preview(
             EnrollmentTransferPreviewRow(
                 student_id=item.student_id,
                 student_name=name,
+                student_record_code=student["record_code"] if student else None,
                 target_class_id=item.target_class_id,
                 target_class_name=target["name"] if target else None,
                 current_enrollment_id=source["id"] if source else None,
@@ -399,7 +430,8 @@ def calculate_preview(
     )
     revision = digest(
         {
-            "algorithm_version": "bulk_enrollment_4",
+            "algorithm_version": "bulk_enrollment_5",
+            "linked_inputs": hook_results("school.roster_revision", repo),
             "request": payload.model_dump(mode="json"),
             "year": year,
             "students": [
@@ -429,38 +461,34 @@ def calculate_preview(
             "specializations": sorted(specializations.values(), key=digest),
         }
     )
-    return EnrollmentTransferPreview(
+    preview = EnrollmentTransferPreview(
         school_year_id=payload.school_year_id,
         effective_on=payload.effective_on,
-        planned_until=year["ends_on"],
+        planned_until=end,
         preview_revision=revision,
         rows=results,
         conflict_count=sum(bool(row.conflicts) for row in results),
         confirmation_available=all(not row.conflicts for row in results),
     )
 
-
-@router.post(
-    "/class-enrollments/bulk-preview", response_model=EnrollmentTransferPreview
-)
-def preview_enrollment_transfers(
-    payload: EnrollmentTransferPreviewRequest,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-    return current.transaction(
-        actor, "school.manage", lambda _fresh: calculate_preview(current, payload)
-    )
-
-
-class EnrollmentTransferConfirm(EnrollmentTransferPreviewRequest, RevisionCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
-        {"retire_enrollment_ids"}
-    )
-    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
-        frozenset({"close_membership_ids", "retire_enrollment_ids"}),
-    )
+    if preview.confirmation_available:
+        error = preview_validation(
+            current.repo,
+            lambda: apply_transfer_plan(current, actor, payload, preview, uuid4()),
+        )
+        if error is not None:
+            preview.validation_issues.append(
+                EnrollmentValidationIssue(
+                    code=error.code.value,
+                    reason=error.reason or "school_bulk_linked_validation_failed",
+                    context=error.context or {},
+                )
+            )
+            for row in preview.rows:
+                row.conflicts.append("linked_validation_failed")
+            preview.conflict_count = len(preview.rows)
+            preview.confirmation_available = False
+    return preview
 
 
 class EnrollmentTransferResultRow(DomainRead):
@@ -477,6 +505,133 @@ class EnrollmentTransferResult(DomainRead):
     school_year_id: UUID
     effective_on: date
     rows: list[EnrollmentTransferResultRow]
+
+
+def apply_transfer_plan(
+    current: SchoolDomainService,
+    fresh: AccessContext,
+    request: EnrollmentTransferPreviewRequest,
+    preview: EnrollmentTransferPreview,
+    command_id: UUID,
+) -> dict[str, Any]:
+    changed_rows: list[dict[str, Any]] = []
+    result = []
+    memberships = SchoolDomainService(
+        current.repo.db,
+        next(item for item in RESOURCES if item.name == "teaching_group_memberships"),
+    )
+    for item in preview.rows:
+        closed_membership_ids = []
+        retired_membership_ids = []
+        for affected in item.affected_memberships:
+            membership = current.repo.entity(
+                TeachingGroupMemberships, {"id": affected.membership_id}
+            )
+            old_membership = membership.model_dump()
+            if affected.planned_action == "close":
+                updated_membership = old_membership | {"valid_to": request.effective_on}
+                memberships.validate(updated_membership, old_membership, fresh)
+                membership.valid_to = request.effective_on
+                current.repo.add(membership)
+                current.repo.flush()
+                memberships.audit(fresh, membership, "updated", old_membership)
+                changed_rows.extend([old_membership, membership.model_dump()])
+                closed_membership_ids.append(membership.id)
+            elif affected.planned_action == "retire":
+                memberships.validate_delete(old_membership, fresh)
+                retired = RetiredGroupMembership(
+                    membership_id=membership.id,
+                    student_id=membership.student_id,
+                    group_id=membership.group_id,
+                    effective_on=request.effective_on,
+                    command_id=command_id,
+                    retired_by=fresh.user.id,
+                    original_data=membership.model_dump(mode="json"),
+                )
+                current.repo.add(retired)
+                current.repo.flush()
+                memberships.audit(fresh, membership, "deleted", old_membership)
+                current.repo.remove(membership)
+                current.repo.flush()
+                changed_rows.append(old_membership)
+                retired_membership_ids.append(retired.membership_id)
+            else:
+                reject(
+                    "school_bulk_membership_unresolved",
+                    "Členství vyžaduje samostatné vyřešení.",
+                    membership_id=str(affected.membership_id),
+                )
+        source: dict[str, Any] | None = None
+        if item.current_enrollment_id is not None:
+            previous = current.repo.entity(
+                ClassEnrollments, {"id": item.current_enrollment_id}
+            )
+            source = previous.model_dump()
+            if item.current_enrollment_action == "retire":
+                current.validate_delete(source, fresh)
+                retired_enrollment = RetiredClassEnrollment(
+                    enrollment_id=previous.id,
+                    student_id=previous.student_id,
+                    class_id=previous.class_id,
+                    effective_on=request.effective_on,
+                    command_id=command_id,
+                    retired_by=fresh.user.id,
+                    original_data=previous.model_dump(mode="json"),
+                )
+                current.repo.add(retired_enrollment)
+                current.repo.flush()
+                current.audit(fresh, previous, "deleted", source)
+                current.repo.remove(previous)
+                current.repo.flush()
+                changed_rows.append(source)
+            else:
+                updated = source | {"valid_to": request.effective_on}
+                current.validate(updated, source, fresh)
+                previous.valid_to = request.effective_on
+                current.repo.add(previous)
+                current.repo.flush()
+                current.audit(fresh, previous, "updated", source)
+                changed_rows.extend([source, previous.model_dump()])
+        data = {
+            "student_id": item.student_id,
+            "class_id": item.target_class_id,
+            "study_field_id": source["study_field_id"] if source else None,
+            "specialization_id": source["specialization_id"] if source else None,
+            "valid_from": request.effective_on,
+            "valid_to": preview.planned_until,
+        }
+        current.validate(data, None, fresh)
+        entity = ClassEnrollments.model_validate(data)
+        current.repo.add(entity)
+        current.repo.flush()
+        current.audit(fresh, entity, "created", None)
+        changed_rows.append(entity.model_dump())
+        result.append(
+            EnrollmentTransferResultRow(
+                student_id=item.student_id,
+                previous_enrollment_id=item.current_enrollment_id,
+                previous_enrollment_retired=item.current_enrollment_action == "retire",
+                new_enrollment_id=entity.id,
+                target_class_id=item.target_class_id,
+                closed_membership_ids=closed_membership_ids,
+                retired_membership_ids=retired_membership_ids,
+            )
+        )
+    current.validate_school()
+    current.validate_roster_changes(changed_rows)
+    return EnrollmentTransferResult(
+        school_year_id=request.school_year_id,
+        effective_on=request.effective_on,
+        rows=result,
+    ).model_dump(mode="json")
+
+
+class EnrollmentTransferConfirm(EnrollmentTransferPreviewRequest, RevisionCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"valid_to"})
+    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
+        frozenset({"valid_to", "retire_enrollment_ids"}),
+        frozenset({"valid_to", "close_membership_ids", "retire_enrollment_ids"}),
+    )
 
 
 class RetiredMembershipRead(DomainRead):
@@ -501,224 +656,3 @@ class RetiredEnrollmentRead(DomainRead):
     retired_by: UUID
     original_data: dict[str, Any]
     retired_at: datetime
-
-
-@router.get(
-    "/students/{student_id}/retired-class-enrollments",
-    response_model=list[RetiredEnrollmentRead],
-)
-def retired_enrollment_history(
-    student_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def read(_fresh: AccessContext) -> list[RetiredEnrollmentRead]:
-        current.repo.one("users", id=student_id)
-        table = current.repo.table("retired_class_enrollments")
-        rows = current.repo.db.execute(
-            select(table)
-            .where(table.c.student_id == student_id)
-            .order_by(table.c.retired_at.desc(), table.c.id.desc())
-            .offset(offset)
-            .limit(limit)
-        ).mappings()
-        return [RetiredEnrollmentRead.model_validate(row) for row in rows]
-
-    return current.transaction(actor, "school.manage", read)
-
-
-@router.get(
-    "/students/{student_id}/retired-group-memberships",
-    response_model=list[RetiredMembershipRead],
-)
-def retired_membership_history(
-    student_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def read(_fresh: AccessContext) -> list[RetiredMembershipRead]:
-        current.repo.one("users", id=student_id)
-        table = current.repo.table("retired_group_memberships")
-        rows = current.repo.db.execute(
-            select(table)
-            .where(table.c.student_id == student_id)
-            .order_by(table.c.retired_at.desc(), table.c.id.desc())
-            .offset(offset)
-            .limit(limit)
-        ).mappings()
-        return [RetiredMembershipRead.model_validate(row) for row in rows]
-
-    return current.transaction(actor, "school.manage", read)
-
-
-@router.post("/class-enrollments/bulk-confirm", response_model=EnrollmentTransferResult)
-def confirm_enrollment_transfers(
-    payload: EnrollmentTransferConfirm,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = SchoolDomainService(
-        session, next(item for item in RESOURCES if item.name == "class_enrollments")
-    )
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        def apply() -> dict[str, Any]:
-            request = EnrollmentTransferPreviewRequest.model_validate(
-                payload.model_dump(exclude={"command_id", "expected_revision"})
-            )
-            preview = calculate_preview(current, request)
-            if payload.expected_revision != preview.preview_revision:
-                reject(
-                    "stale_preview",
-                    "Podklady se změnily; zkontroluj nový náhled.",
-                    expected_revision=payload.expected_revision,
-                    current_revision=preview.preview_revision,
-                )
-            if not preview.confirmation_available:
-                reject(
-                    "school_bulk_enrollment_conflict",
-                    "Před potvrzením vyřeš konflikty v náhledu.",
-                    conflicts=[
-                        {"student_id": str(row.student_id), "reasons": row.conflicts}
-                        for row in preview.rows
-                        if row.conflicts
-                    ],
-                )
-            changed_rows: list[dict[str, Any]] = []
-            result = []
-            memberships = SchoolDomainService(
-                session,
-                next(
-                    item
-                    for item in RESOURCES
-                    if item.name == "teaching_group_memberships"
-                ),
-            )
-            for item in preview.rows:
-                closed_membership_ids = []
-                retired_membership_ids = []
-                for affected in item.affected_memberships:
-                    membership = current.repo.entity(
-                        TeachingGroupMemberships, {"id": affected.membership_id}
-                    )
-                    old_membership = membership.model_dump()
-                    if affected.planned_action == "close":
-                        updated_membership = old_membership | {
-                            "valid_to": request.effective_on
-                        }
-                        memberships.validate(updated_membership, old_membership, fresh)
-                        membership.valid_to = request.effective_on
-                        current.repo.add(membership)
-                        current.repo.flush()
-                        memberships.audit(fresh, membership, "updated", old_membership)
-                        changed_rows.extend([old_membership, membership.model_dump()])
-                        closed_membership_ids.append(membership.id)
-                    elif affected.planned_action == "retire":
-                        memberships.validate_delete(old_membership, fresh)
-                        retired = RetiredGroupMembership(
-                            membership_id=membership.id,
-                            student_id=membership.student_id,
-                            group_id=membership.group_id,
-                            effective_on=request.effective_on,
-                            command_id=payload.command_id,
-                            retired_by=fresh.user.id,
-                            original_data=membership.model_dump(mode="json"),
-                        )
-                        current.repo.add(retired)
-                        current.repo.flush()
-                        memberships.audit(fresh, membership, "deleted", old_membership)
-                        current.repo.remove(membership)
-                        current.repo.flush()
-                        changed_rows.append(old_membership)
-                        retired_membership_ids.append(retired.membership_id)
-                    else:
-                        reject(
-                            "school_bulk_membership_unresolved",
-                            "Členství vyžaduje samostatné vyřešení.",
-                            membership_id=str(affected.membership_id),
-                        )
-                source: dict[str, Any] | None = None
-                if item.current_enrollment_id is not None:
-                    previous = current.repo.entity(
-                        ClassEnrollments, {"id": item.current_enrollment_id}
-                    )
-                    source = previous.model_dump()
-                    if item.current_enrollment_action == "retire":
-                        current.validate_delete(source, fresh)
-                        retired_enrollment = RetiredClassEnrollment(
-                            enrollment_id=previous.id,
-                            student_id=previous.student_id,
-                            class_id=previous.class_id,
-                            effective_on=request.effective_on,
-                            command_id=payload.command_id,
-                            retired_by=fresh.user.id,
-                            original_data=previous.model_dump(mode="json"),
-                        )
-                        current.repo.add(retired_enrollment)
-                        current.repo.flush()
-                        current.audit(fresh, previous, "deleted", source)
-                        current.repo.remove(previous)
-                        current.repo.flush()
-                        changed_rows.append(source)
-                    else:
-                        updated = source | {"valid_to": request.effective_on}
-                        current.validate(updated, source, fresh)
-                        previous.valid_to = request.effective_on
-                        current.repo.add(previous)
-                        current.repo.flush()
-                        current.audit(fresh, previous, "updated", source)
-                        changed_rows.extend([source, previous.model_dump()])
-                data = {
-                    "student_id": item.student_id,
-                    "class_id": item.target_class_id,
-                    "study_field_id": source["study_field_id"] if source else None,
-                    "specialization_id": source["specialization_id"]
-                    if source
-                    else None,
-                    "valid_from": request.effective_on,
-                    "valid_to": preview.planned_until,
-                }
-                current.validate(data, None, fresh)
-                entity = ClassEnrollments.model_validate(data)
-                current.repo.add(entity)
-                current.repo.flush()
-                current.audit(fresh, entity, "created", None)
-                changed_rows.append(entity.model_dump())
-                result.append(
-                    EnrollmentTransferResultRow(
-                        student_id=item.student_id,
-                        previous_enrollment_id=item.current_enrollment_id,
-                        previous_enrollment_retired=item.current_enrollment_action
-                        == "retire",
-                        new_enrollment_id=entity.id,
-                        target_class_id=item.target_class_id,
-                        closed_membership_ids=closed_membership_ids,
-                        retired_membership_ids=retired_membership_ids,
-                    )
-                )
-            current.validate_school()
-            current.validate_roster_changes(changed_rows)
-            return EnrollmentTransferResult(
-                school_year_id=request.school_year_id,
-                effective_on=request.effective_on,
-                rows=result,
-            ).model_dump(mode="json")
-
-        return execute(
-            current.repo,
-            fresh,
-            payload,
-            "school.bulk_enrollment",
-            payload.school_year_id,
-            apply,
-        )
-
-    return current.transaction(actor, "school.manage", action)

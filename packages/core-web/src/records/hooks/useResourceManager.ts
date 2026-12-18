@@ -4,11 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { keepPreviousPage } from "../../api/query-content";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useAuthUser } from "../../auth/store";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { listAllRows, listRows, workspaceKey } from "../api";
 import { useRecordCatalog } from "../catalog";
-import { usePermissions, useReferenceNames, useWorkspaceRefresh } from "../hooks";
+import { recordQueries } from "../queries";
+import { useReferenceNames } from "./useReferenceNames";
+import { useWorkspaceRefresh } from "./useWorkspaceRefresh";
 
 export function useResourceManager({
   resource,
@@ -27,6 +30,10 @@ export function useResourceManager({
   const [editor, setEditor] = useState<{ row?: Row } | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
   const [action, setAction] = useState<{ workflow: WorkflowDefinition; row: Row } | null>(null);
+  const selection = editor?.row ?? detail;
+  const current = useQuery(
+    recordQueries.item(resource, can(resource.permission) ? selection : null, !!editor?.row),
+  );
   const names = useReferenceNames(
     resource.readFields.flatMap((field) => (field.reference ? [field.reference] : [])),
   );
@@ -55,6 +62,8 @@ export function useResourceManager({
     editor,
     setEditor,
     detail,
+    current,
+    record: resource.detailFromList ? selection : current.data,
     setDetail,
     action,
     setAction,

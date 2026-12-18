@@ -1,5 +1,4 @@
 import type { GenerationResult, GenerationPreview as PreviewData } from "@bod/api-client/types.gen";
-import type { ReactNode } from "react";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 import type { GenerationFindingFilter } from "../review";
 
@@ -11,20 +10,31 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Pagination,
+  PanelHeader,
   RecordRow,
   Select,
   useQueryValue,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
-import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  CalendarRange,
+  ClipboardCheck,
+  GitCompareArrows,
+  ListChecks,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
-import { isPreferenceFinding } from "../../analysis/findings";
+import { findingTitleKey, isPreferenceFinding } from "../../analysis/findings";
 import { TimetableCanvas } from "../../editor/components/TimetableCanvas";
-import { useGenerationPreview } from "../useGenerationPreview";
+import { useGenerationPreview } from "../hooks/useGenerationPreview";
+import { transferPairs } from "../review";
 import { GenerationReadiness } from "./GenerationReadiness";
+import { TransferPairs } from "./TransferPairs";
 
 export function GenerationPreview({
   model,
@@ -33,7 +43,8 @@ export function GenerationPreview({
   attempt,
   result,
   resultRevision,
-  action,
+  initialFilter,
+  active,
 }: {
   model: ReturnType<typeof useTimetableStudio>;
   runId: string;
@@ -41,27 +52,62 @@ export function GenerationPreview({
   onLoaded: (preview: PreviewData) => void;
   result: GenerationResult;
   resultRevision: string | null;
-  action?: ReactNode;
+  active: boolean;
+  initialFilter?: GenerationFindingFilter;
 }) {
   const { t, i18n } = useTranslation("timetable");
-  const m = useGenerationPreview(model, runId, attempt);
+  const m = useGenerationPreview(model, runId, attempt, active ? null : resultRevision);
   useEffect(() => {
     if (m.query.data) onLoaded(m.query.data);
   }, [m.query.data, onLoaded]);
-  const [view, setView] = useState("timetable");
+  const [view, setView] = useState(initialFilter ? "findings" : active ? "timetable" : "summary");
   const [offset, setOffset] = useState(0);
-  const [findingCode, setFindingCode] = useState<GenerationFindingFilter>();
+  const [origin, setOrigin] = useState<{ view: string; key?: string }>();
+  const [findingCode, setFindingCode] = useState<GenerationFindingFilter | undefined>(
+    initialFilter,
+  );
+  const pairs = useMemo(
+    () => (findingCode === "room_transfer" && m.query.data ? transferPairs(m.query.data) : null),
+    [findingCode, m.query.data],
+  );
+  const heading = useRef<HTMLElement>(null);
+  const reveal = (key?: string) =>
+    requestAnimationFrame(() => {
+      const row = key
+        ? heading.current?.querySelector<HTMLElement>(`[data-preview-origin="${CSS.escape(key)}"]`)
+        : null;
+      const target = row ?? heading.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: row ? "center" : "start" });
+    });
+  const locate = (id: string, side: "before" | "after" = "after", key?: string) => {
+    setOrigin({ view, key });
+    m.locate(id, side);
+    setView("timetable");
+  };
+  const changeView = (value: string) => {
+    setView(value);
+    setOrigin(undefined);
+    if (value === origin?.view) {
+      reveal(origin.key);
+      return;
+    }
+    setOffset(0);
+    setFindingCode(undefined);
+  };
   const [, setRule] = useQueryValue("rule");
   if (m.query.isPending)
-    return <LoadingState layout="canvas">{t("generator.previewLoading")}</LoadingState>;
+    return <LoadingState layout="inline">{t("generator.previewLoading")}</LoadingState>;
   if (m.query.isError) return <ErrorState error={m.query.error} onRetry={m.query.refetch} />;
   const data = m.query.data;
+  const outdated = resultRevision !== data.result_revision;
   const assignment = m.assignments.find((row) => row.id === m.selected?.teaching_assignment_id);
   const slot = m.overview?.time_slots.find((row) => row.id === m.selected?.time_slot_id);
   const showFindings = (code?: GenerationFindingFilter) => {
     setFindingCode(code);
     setOffset(0);
     setView("findings");
+    reveal();
   };
   const findings =
     findingCode === "preferences"
@@ -72,46 +118,76 @@ export function GenerationPreview({
           ? data.issues.filter((issue) => issue.code === findingCode)
           : data.issues;
   const groupFindings = !findingCode || findingCode === "preferences";
+  const backLabel = t(
+    origin?.view === "changes"
+      ? "generator.backToChanges"
+      : findingCode === "room_transfer"
+        ? "generator.backToTransfers"
+        : "generator.backToFindings",
+  );
   return (
-    <div className="ui-stack">
-      <GenerationReadiness
-        preview={data}
-        result={result}
-        resultRevision={resultRevision}
-        currentRevision={model.data.overview?.revision}
-        onFindings={showFindings}
-      />
-      {action}
-      <div className="page-actions">
-        <Button
-          variant="secondary"
-          onClick={() => m.query.refetch()}
-          isLoading={m.query.isFetching}
-        >
-          {t("generator.refreshPreview")}
-        </Button>
-      </div>
+    <section
+      className="ui-stack"
+      ref={heading}
+      tabIndex={-1}
+      aria-label={t("generator.previewView")}
+    >
       <ViewSwitcher
         label={t("generator.previewView")}
         value={view}
-        onChange={(value) => {
-          setView(value);
-          setOffset(0);
-          if (value === "findings") setFindingCode(undefined);
-        }}
+        onChange={changeView}
         items={[
-          { id: "timetable", title: t("generator.previewTimetable") },
-          { id: "changes", title: t("generator.previewChanges", { count: m.changes.length }) },
-          { id: "findings", title: t("generator.reviewResult") },
+          { id: "summary", icon: ClipboardCheck, title: t("generator.summary") },
+          { id: "timetable", icon: CalendarRange, title: t("generator.previewTimetable") },
+          {
+            id: "changes",
+            icon: GitCompareArrows,
+            title: t("generator.previewChanges", { count: m.changes.length }),
+          },
+          { id: "findings", icon: ListChecks, title: t("generator.reviewResult") },
         ]}
       />
+      {outdated && (
+        <div className="page-actions">
+          <p role="status">{t("generator.newerPreview")}</p>
+          <Button
+            variant="secondary"
+            onClick={() => m.query.refetch()}
+            isLoading={m.query.isFetching}
+          >
+            {t("generator.refreshPreview")}
+          </Button>
+        </div>
+      )}
+      {view === "summary" && (
+        <GenerationReadiness
+          preview={data}
+          changes={m.changes}
+          result={result}
+          resultRevision={resultRevision}
+          currentRevision={model.data.overview?.revision}
+          onFindings={showFindings}
+          active={active}
+        />
+      )}
       {view === "timetable" && (
         <TimetableCanvas
           model={m.calendar}
           validateLocally={false}
           toolbar={
-            <div className="ui-stack">
+            <>
+              {origin && (
+                <NavigationButton
+                  size="default"
+                  aria-label={backLabel}
+                  onClick={() => changeView(origin.view)}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                  {backLabel}
+                </NavigationButton>
+              )}
               <ChoiceGroup
+                variant="filter"
                 label={t("generator.previewSide")}
                 value={m.side}
                 onChange={(value) => {
@@ -123,43 +199,43 @@ export function GenerationPreview({
                   { value: "after", label: t("generator.proposal") },
                 ]}
               />
-              <div className="ui-form-grid" data-layout="filters">
-                <Select
-                  label={t("studio.group")}
-                  searchable
-                  value={m.groupId}
-                  onValueChange={(value) => {
-                    m.setGroupId(value);
-                    m.setTeacherId("");
-                  }}
-                >
-                  <option value="">{t("workspace.allGroups")}</option>
-                  {m.groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  label={t("studio.teacher")}
-                  searchable
-                  value={m.teacherId}
-                  onValueChange={(value) => {
-                    m.setTeacherId(value);
-                    m.setGroupId("");
-                  }}
-                >
-                  <option value="">{t("generator.allTeachers")}</option>
-                  {[
-                    ...new Map(
-                      data.after.assignments.map((row) => [row.teacher_id, row.teacher_name]),
-                    ),
-                  ].map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </Select>
+              <Select
+                label={t("studio.group")}
+                searchable
+                value={m.groupId}
+                onValueChange={(value) => {
+                  m.setGroupId(value);
+                  m.setTeacherId("");
+                }}
+              >
+                <option value="">{t("workspace.allGroups")}</option>
+                {m.groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                label={t("studio.teacher")}
+                searchable
+                value={m.teacherId}
+                onValueChange={(value) => {
+                  m.setTeacherId(value);
+                  m.setGroupId("");
+                }}
+              >
+                <option value="">{t("generator.allTeachers")}</option>
+                {[
+                  ...new Map(
+                    data.after.assignments.map((row) => [row.teacher_id, row.teacher_name]),
+                  ),
+                ].map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+              {(m.overview?.cycle_weeks.length ?? 0) > 1 && (
                 <Select
                   label={t("studio.week")}
                   value={m.week?.id ?? ""}
@@ -171,35 +247,65 @@ export function GenerationPreview({
                     </option>
                   ))}
                 </Select>
-              </div>
-            </div>
+              )}
+            </>
           }
         />
       )}
       {view === "findings" && (
         <>
           {findingCode && (
-            <Button variant="secondary" onClick={() => showFindings()}>
-              {t("generator.allFindings")}
-            </Button>
+            <PanelHeader
+              level="h3"
+              title={
+                findingCode === "room_transfer"
+                  ? t("analysis.room_transfers")
+                  : findingCode === "preferences"
+                    ? t("generator.allPreferences")
+                    : findingCode === "errors"
+                      ? t("generator.blockers")
+                      : findings[0]
+                        ? t(findingTitleKey(findings[0]))
+                        : t("generator.reviewResult")
+              }
+              actions={
+                <Button variant="secondary" size="sm" onClick={() => showFindings()}>
+                  {t("generator.allFindings")}
+                </Button>
+              }
+            />
           )}
-          <PlanningIssues
-            issues={groupFindings ? findings : findings.slice(offset, offset + 10)}
-            grouped={groupFindings}
-            context={{ ...m.calendar, entries: data.after.entries }}
-            onLocate={(id) => {
-              m.locate(id);
-              setView("timetable");
-            }}
-            onRule={(id) => setRule(id, { step: "preferences", workspace: "" })}
-          />
-          {!groupFindings && (
+          {!findings.length && <EmptyState title={t("review.noFindings")} />}
+          {pairs?.length ? (
+            <TransferPairs
+              pairs={pairs}
+              weeks={data.after.cycle_weeks}
+              offset={offset}
+              setOffset={(next) => {
+                setOffset(next);
+                reveal();
+              }}
+              locate={(id, key) => locate(id, "after", key)}
+            />
+          ) : (
+            <PlanningIssues
+              issues={groupFindings ? findings : findings.slice(offset, offset + 10)}
+              grouped={groupFindings}
+              context={{ ...m.calendar, entries: data.after.entries }}
+              onLocate={(id) => locate(id)}
+              onRule={(id) => setRule(id, { step: "preferences", workspace: "" })}
+            />
+          )}
+          {!groupFindings && !pairs?.length && (
             <Pagination
               offset={offset}
               count={findings.slice(offset, offset + 10).length}
               total={findings.length}
               pageSize={10}
-              onChange={setOffset}
+              onChange={(next) => {
+                setOffset(next);
+                reveal();
+              }}
             />
           )}
         </>
@@ -250,10 +356,8 @@ export function GenerationPreview({
                     row && (
                       <Button
                         variant="secondary"
-                        onClick={() => {
-                          m.locate(String(row.id), change.after ? "after" : "before");
-                          setView("timetable");
-                        }}
+                        data-preview-origin={row.id}
+                        onClick={() => locate(row.id, change.after ? "after" : "before", row.id)}
                       >
                         {t("analysis.locate")}
                       </Button>
@@ -261,6 +365,7 @@ export function GenerationPreview({
                   }
                 >
                   <DetailList
+                    layout="columns"
                     items={[
                       { key: "before", label: t("generator.original"), value: term(change.before) },
                       { key: "after", label: t("generator.proposal"), value: term(change.after) },
@@ -275,7 +380,10 @@ export function GenerationPreview({
             count={m.changes.slice(offset, offset + 20).length}
             total={m.changes.length}
             pageSize={20}
-            onChange={setOffset}
+            onChange={(next) => {
+              setOffset(next);
+              reveal();
+            }}
           />
         </>
       )}
@@ -317,6 +425,6 @@ export function GenerationPreview({
           />
         </Dialog>
       )}
-    </div>
+    </section>
   );
 }

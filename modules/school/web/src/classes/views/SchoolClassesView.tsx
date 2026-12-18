@@ -1,13 +1,16 @@
+import type { ReactNode } from "react";
+
 import {
   Badge,
-  BadgeGroup,
   Button,
   ButtonLink,
   EmptyState,
   ErrorState,
   Input,
+  NavigationButton,
   Panel,
   PanelHeader,
+  PanelToolbar,
   RecordDialog,
   RecordRow,
   RowActions,
@@ -16,29 +19,42 @@ import {
   useTranslation,
 } from "@bod/core";
 
-import { StudentImport } from "../../student-import/StudentImport";
-import { BulkEnrollment } from "../BulkEnrollment";
-import { ClassRoster } from "../ClassRoster";
-import { useSchoolClasses } from "../useSchoolClasses";
+import { StudentImport } from "../../student-import/views/StudentImport";
+import { BulkEnrollment } from "../components/BulkEnrollment";
+import { ClassRoster } from "../components/ClassRoster";
+import { useSchoolClasses } from "../hooks/useSchoolClasses";
 
-export function SchoolClassesView() {
+export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   const { t } = useTranslation("school");
   const model = useSchoolClasses();
-  const pending = model.classes.isPending || model.enrollments.isPending;
+  const pending =
+    model.classes.isPending || model.enrollments.isPending || model.students?.isPending;
   const failed = model.classes.isError || model.enrollments.isError;
   return (
     <div className="ui-stack">
       {model.selected ? (
         <>
-          <Panel>
+          <Panel className="ui-stack">
             <PanelHeader
               title={rowLabel(model.selected)}
-              description={t("classes.classDescription")}
+              description={
+                model.selected.class_teacher_id
+                  ? t("classes.formTeacher", {
+                      name:
+                        model.teacherOptions[String(model.selected.class_teacher_id)] ??
+                        t("classes.teacherUnavailable"),
+                    })
+                  : t("classes.noTeacher")
+              }
               actions={
                 <>
-                  <Button variant="secondary" onClick={() => model.setRecord("")}>
+                  <NavigationButton
+                    size="default"
+                    aria-label={t("classes.back")}
+                    onClick={() => model.setRecord("")}
+                  >
                     {t("classes.back")}
-                  </Button>
+                  </NavigationButton>
                   <RowActions
                     label={rowLabel(model.selected)}
                     primary={{
@@ -52,17 +68,14 @@ export function SchoolClassesView() {
                 </>
               }
             />
-            <BadgeGroup>
-              <Badge kind="group">{model.scope?.interval.label}</Badge>
-              <Badge kind="person">
-                {model.selected.class_teacher_id
-                  ? (model.teacherOptions[String(model.selected.class_teacher_id)] ??
-                    t("classes.teacherUnavailable"))
-                  : t("classes.noTeacher")}
-              </Badge>
-            </BadgeGroup>
+            {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
           </Panel>
-          <ClassRoster key={String(model.selected.id)} classroom={model.selected} />
+          <ClassRoster
+            key={String(model.selected.id)}
+            classroom={model.selected}
+            initialSearch={model.rosterSearch}
+            initialDay={model.matchDay}
+          />
         </>
       ) : (
         <Panel className="ui-stack">
@@ -87,12 +100,18 @@ export function SchoolClassesView() {
             </EmptyState>
           ) : (
             <>
-              <Input
-                label={t("classes.search")}
-                value={model.search}
-                onChange={(event) => model.setSearch(event.target.value)}
-                fieldWidth="standard"
-              />
+              <PanelToolbar compact>
+                {filters}
+                <Input
+                  label={t(model.canFindStudent ? "classes.searchStudents" : "classes.search")}
+                  value={model.search}
+                  onChange={(event) => model.setSearch(event.target.value)}
+                  fieldWidth="standard"
+                />
+              </PanelToolbar>
+              {model.students?.isError && (
+                <ErrorState error={model.students.error} onRetry={model.students.refetch} />
+              )}
               {failed ? (
                 <ErrorState
                   error={model.classes.error ?? model.enrollments.error}
@@ -111,15 +130,18 @@ export function SchoolClassesView() {
                           title={rowLabel(row)}
                           metadata={
                             <>
-                              <Badge kind="group">
+                              <Badge kind="group" variant="plain">
                                 {t("classes.students", { count: model.studentCount(row.id) })}
                               </Badge>
                               <Badge
                                 kind="person"
+                                variant="plain"
                                 tone={row.class_teacher_id ? "neutral" : "warning"}
                               >
-                                {model.teacherOptions[String(row.class_teacher_id)] ??
-                                  t("classes.noTeacher")}
+                                {row.class_teacher_id
+                                  ? (model.teacherOptions[String(row.class_teacher_id)] ??
+                                    t("classes.teacherUnavailable"))
+                                  : t("classes.noTeacher")}
                               </Badge>
                               {row.grade_level != null && (
                                 <Badge>
@@ -128,15 +150,19 @@ export function SchoolClassesView() {
                               )}
                             </>
                           }
-                          actions={
-                            <Button
-                              variant="secondary"
-                              onClick={() => model.setRecord(String(row.id))}
-                            >
-                              {t("classes.open")}
-                            </Button>
-                          }
-                        />
+                          open={{
+                            label: t("classes.open"),
+                            onClick: () => model.setRecord(String(row.id)),
+                          }}
+                        >
+                          {model.rosterMatches(row).length > 0 && (
+                            <p>
+                              {[...new Set(model.rosterMatches(row).map((match) => match.name))]
+                                .slice(0, 3)
+                                .join(", ")}
+                            </p>
+                          )}
+                        </RecordRow>
                       ))}
                 </ul>
               )}
@@ -150,13 +176,16 @@ export function SchoolClassesView() {
         </Panel>
       )}
       {model.editor &&
-        (model.canManageUsers && model.accounts.isPending ? (
+        (model.canAssignTeachers && model.teachersQuery.isPending ? (
           <Panel>
             <Skeleton variant="control" />
           </Panel>
-        ) : model.accounts.isError ? (
+        ) : model.teachersQuery.isError ? (
           <Panel>
-            <ErrorState error={model.accounts.error} onRetry={() => model.accounts.refetch()} />
+            <ErrorState
+              error={model.teachersQuery.error}
+              onRetry={() => model.teachersQuery.refetch()}
+            />
             <Button variant="secondary" onClick={() => model.setEditor(null)}>
               {t("classes.cancel")}
             </Button>
@@ -172,7 +201,7 @@ export function SchoolClassesView() {
             onClose={() => model.setEditor(null)}
             label={t(model.editor.id ? "classes.save" : "classes.createAndContinue")}
           >
-            {model.canManageUsers && !Object.keys(model.teacherOptions).length && (
+            {model.canAssignTeachers && !Object.keys(model.teacherOptions).length && (
               <p className="text-sm text-(--color-muted-foreground)">{t("classes.teacherHint")}</p>
             )}
           </RecordDialog>

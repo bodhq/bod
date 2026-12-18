@@ -2,8 +2,18 @@ from datetime import UTC, datetime
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, Column, DateTime, event
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKeyConstraint,
+    Uuid,
+    event,
+    text,
+)
 from sqlmodel import Field, SQLModel
+
+from bod_core.people.models import Person
 
 
 def utcnow() -> datetime:
@@ -13,6 +23,7 @@ def utcnow() -> datetime:
 class User(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "users"
     __table_args__ = (
+        ForeignKeyConstraint(["person_id"], ["persons.id"], ondelete="RESTRICT"),
         CheckConstraint("locale IN ('cs', 'en')", name="ck_users_locale"),
         CheckConstraint(
             "gender IS NULL OR gender IN ('female', 'male', 'other')",
@@ -29,13 +40,19 @@ class User(SQLModel, table=True):
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
+    person_id: UUID | None = Field(
+        default=None, sa_column=Column(Uuid, nullable=False, unique=True)
+    )
     username: str = Field(unique=True, index=True, max_length=64)
     hashed_password: str
     is_active: bool = True
     must_change_password: bool = True
-    first_name: str | None = Field(default=None, max_length=100)
-    last_name: str | None = Field(default=None, max_length=100)
-    display_name: str | None = Field(default=None, max_length=100)
+    activation_pending: bool = Field(
+        default=False, sa_column_kwargs={"server_default": text("false")}
+    )
+    first_name: str | None = Field(default=None, max_length=150)
+    last_name: str | None = Field(default=None, max_length=150)
+    display_name: str | None = Field(default=None, max_length=150)
     locale: str = Field(
         default="cs", max_length=2, sa_column_kwargs={"server_default": "cs"}
     )
@@ -65,6 +82,32 @@ class User(SQLModel, table=True):
         return avatar_name(
             self.first_name, self.last_name, self.display_name, self.username
         )
+
+
+@event.listens_for(User, "before_insert")
+def ensure_person(mapper: Any, connection: Any, user: User) -> None:
+    from sqlalchemy import insert, select
+
+    if user.person_id is None:
+        user.person_id = user.id
+    table = SQLModel.metadata.tables["persons"]
+    if (
+        connection.execute(
+            select(table.c.id).where(table.c.id == user.person_id)
+        ).first()
+        is None
+    ):
+        person = Person(
+            id=user.person_id,
+            record_code="P-" + user.person_id.hex,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            display_name=user.display_name,
+            gender=user.gender,
+            email=user.email,
+            phone=user.phone,
+        )
+        connection.execute(insert(table).values(**person.model_dump()))
 
 
 @event.listens_for(User, "before_insert")
@@ -110,11 +153,19 @@ def invalidate_changed_contact(mapper: Any, connection: Any, user: User) -> None
     state = inspect(user)
     if state is None:
         return
+    person_changed = state.attrs.person_id.history.has_changes()
+    if person_changed:
+        from sqlalchemy import delete
+
+        sessions = SQLModel.metadata.tables.get("auth_sessions")
+        if sessions is not None:
+            connection.execute(delete(sessions).where(sessions.c.user_id == user.id))
     email_changed = state.attrs.email.history.has_changes()
     if email_changed:
         user.email_verified_at = None
     if (
         email_changed
+        or person_changed
         or state.attrs.hashed_password.history.has_changes()
         or state.attrs.is_active.history.has_changes()
         and not user.is_active

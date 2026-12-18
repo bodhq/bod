@@ -9,17 +9,21 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
 import { classbookQueries } from "../../workspace/queries";
-import { decideExcuse } from "../api";
+import { useExcuseActions } from "../commands";
 
 type Decision = "approved" | "rejected";
 
 export function useExcuseReview(id: string, onClose: () => void) {
   const { t } = useTranslation("classbook");
+  const actions = useExcuseActions();
   const [notes, setNotes] = useState({ approved: "", rejected: "" });
   const [decision, setDecision] = useState<Decision>("approved");
   const note = notes[decision];
-  const setNote = (value: string) => setNotes((previous) => ({ ...previous, [decision]: value }));
+  const setNote = (value: string) => {
+    if (!locked) setNotes((previous) => ({ ...previous, [decision]: value }));
+  };
   const [selection, setSelection] = useState<string[] | null>(null);
   const refresh = useWorkspaceRefresh();
   const confirm = useConfirm();
@@ -30,44 +34,50 @@ export function useExcuseReview(id: string, onClose: () => void) {
   const invalid = chosen.length !== selected.length || selected.length > 100;
   const alreadyExcused =
     decision === "approved" && chosen.some((item) => item.attendance.is_excused);
-  const dirty =
+  const baseDirty =
     Object.values(notes).some((value) => value.trim()) ||
     (selection !== null &&
       (selection.length !== available.length ||
         available.some((item) => !selection.includes(item.item.attendance_record_id))));
-  useUnsavedChanges(dirty);
   const decide = useMutation({
+    retry: false,
     onMutate: (payload: { ids: string[]; decision: Decision; note: string }) => {
       setSelection(payload.ids);
       return useAuthStore.getState().sessionVersion;
     },
     mutationFn: async (payload: { ids: string[]; decision: Decision; note: string }) => {
-      await decideExcuse(id, payload.ids, payload.decision, payload.note);
+      await actions.decide(id, payload.ids, payload.decision, payload.note);
       return payload.ids;
     },
-    onError: async (_error, _payload, version) => {
-      if (version === useAuthStore.getState().sessionVersion) await query.refetch();
+    onError: (_error, _payload, version) => {
+      if (version === useAuthStore.getState().sessionVersion) void query.refetch();
     },
-    onSuccess: async (result, _payload, version) => {
+    onSuccess: (result, _payload, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
       setNotes({ approved: "", rejected: "" });
-      await refresh();
+      void refresh();
       if (version !== useAuthStore.getState().sessionVersion) return;
       toast.success(t("excuses.saved", { count: result.length }));
       onClose();
     },
   });
+  const uncertain = decide.isError && isUncertainClassbookError(decide.error);
+  const locked = decide.isPending || uncertain;
+  const dirty = baseDirty || uncertain;
+  useUnsavedChanges(dirty);
   return {
+    uncertain,
+    locked,
     query,
     available,
     chosen,
     selected,
     setSelected: (ids: string[]) => {
-      if (!decide.isPending) setSelection([...new Set(ids)]);
+      if (!locked) setSelection([...new Set(ids)]);
     },
     decision,
     setDecision: (value: Decision) => {
-      if (!decide.isPending) setDecision(value);
+      if (!locked) setDecision(value);
     },
     note,
     setNote,
@@ -76,6 +86,10 @@ export function useExcuseReview(id: string, onClose: () => void) {
     alreadyExcused,
     decide,
     submit: () => {
+      if (uncertain && decide.variables && !decide.isPending) {
+        decide.mutate(decide.variables);
+        return;
+      }
       if (
         !query.isSuccess ||
         !selected.length ||
@@ -91,6 +105,13 @@ export function useExcuseReview(id: string, onClose: () => void) {
     },
     close: () => {
       if (decide.isPending) return;
+      if (uncertain)
+        return confirm({
+          title: t("excuseCommand.closeTitle"),
+          description: t("excuseCommand.closeDescription"),
+          confirmLabel: t("copy.close"),
+          onConfirm: onClose,
+        });
       if (!dirty) return onClose();
       confirm({
         title: t("excuses.closeDecision"),

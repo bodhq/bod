@@ -6,11 +6,10 @@ import { useRoleLabel } from "../../auth/roles";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { RowActions } from "../../ui/actions/RowActions";
-import { Avatar } from "../../ui/feedback/Avatar";
 import { Badge } from "../../ui/feedback/Badge";
 import { RecordRow } from "../../ui/layout/RecordRow";
-import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
+import { AccountPreview } from "./AccountPreview";
 
 export function AccountRow({
   account,
@@ -27,51 +26,25 @@ export function AccountRow({
   const confirm = useConfirm();
   const roleLabel = useRoleLabel();
   const Actions = useExtension<ComponentType<{ account: UserRead }>>("access.account-actions");
-  const { rolesQuery, canManageRoles, updateAccount, resetPassword, deleteAccount } = model;
+  const {
+    accountRolesQuery: rolesQuery,
+    canManageRoles,
+    canAssignRoles,
+    updateAccount,
+    resetPassword,
+    deleteAccount,
+  } = model;
   const busy = updateAccount.isPending || resetPassword.isPending || deleteAccount.isPending;
   if (!account) return <RecordRow pending />;
   const name =
     account.display_name ||
     [account.first_name, account.last_name].filter(Boolean).join(" ") ||
     account.username;
+  const roles = account.roles
+    ?.map((code) => rolesQuery.data?.find((role) => role.code === code)?.name ?? roleLabel(code))
+    .join(", ");
   return (
     <RecordRow
-      title={
-        <span className="flex items-center gap-3">
-          <Avatar name={name} src={account.avatar_url} />
-          <span className="ui-stack gap-1">
-            <span>{name}</span>
-            {name !== account.username && (
-              <ValueText className="text-sm font-normal text-(--color-muted-foreground)">
-                {account.username}
-              </ValueText>
-            )}
-          </span>
-        </span>
-      }
-      metadata={
-        <>
-          <Badge kind="status" tone={account.is_active ? "success" : "neutral"}>
-            {t(account.is_active ? "access.active" : "access.inactive")}
-          </Badge>
-          {account.must_change_password && (
-            <Badge kind="status" tone="warning">
-              {t("access.passwordRequired")}
-            </Badge>
-          )}
-          {account.roles?.length ? (
-            account.roles.map((code) => (
-              <Badge key={code} kind="role">
-                {rolesQuery.data?.find((role) => role.code === code)?.name ?? roleLabel(code)}
-              </Badge>
-            ))
-          ) : (
-            <Badge kind="status" tone="warning">
-              {t("access.noRole")}
-            </Badge>
-          )}
-        </>
-      }
       actions={
         <div className="page-actions">
           {Actions && <Actions account={account} />}
@@ -83,7 +56,7 @@ export function AccountRow({
               onClick: () => onEdit(account),
             }}
             actions={[
-              ...(canManageRoles
+              ...(canManageRoles || canAssignRoles
                 ? [
                     {
                       label: t("access.assignRoles"),
@@ -147,7 +120,34 @@ export function AccountRow({
         </div>
       }
     >
-      {account.email && <p>{account.email}</p>}
+      <div className="ui-identity-row">
+        <AccountPreview
+          account={account}
+          name={name}
+          roles={roles}
+          onRoles={canManageRoles || canAssignRoles ? () => onRoles(account) : undefined}
+          busy={busy}
+        />
+        <div className="page-actions">
+          {roles ? (
+            <span className="panel-description">{roles}</span>
+          ) : (
+            <Badge kind="status" tone="warning">
+              {t("access.noRole")}
+            </Badge>
+          )}
+          {!account.is_active && (
+            <Badge kind="status" tone="neutral">
+              {t("access.inactive")}
+            </Badge>
+          )}
+          {account.must_change_password && (
+            <Badge kind="status" tone="warning">
+              {t("access.passwordRequired")}
+            </Badge>
+          )}
+        </div>
+      </div>
     </RecordRow>
   );
 }

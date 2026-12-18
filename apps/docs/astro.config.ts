@@ -9,6 +9,7 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
 import { documentationMarkdown } from "./src/markdown";
+import { community, guides, schoolLinks, technicalGuides } from "./src/navigation";
 
 const workspace = fileURLToPath(new URL("../../", import.meta.url));
 const iconVersion = createHash("sha256")
@@ -24,11 +25,15 @@ const cache =
   );
 
 export default defineConfig({
-  site: process.env.DOCS_SITE ?? "http://localhost:4321",
+  site: process.env.DOCS_SITE ?? "https://docs.bodhq.cz",
   publicDir: "../web/public",
   cacheDir: resolve(cache, "astro/docs"),
   devToolbar: { enabled: false },
-  markdown: { processor: unified({ remarkPlugins: [documentationMarkdown] }) },
+  markdown: {
+    processor: unified({
+      remarkPlugins: [documentationMarkdown],
+    }),
+  },
   vite: {
     cacheDir: resolve(cache, "vite/docs"),
     css: {
@@ -55,22 +60,34 @@ export default defineConfig({
         ],
       },
     },
-    resolve: { alias: { "@docs": fileURLToPath(new URL("./src", import.meta.url)) } },
+    resolve: {
+      alias: { "@docs": fileURLToPath(new URL("./src", import.meta.url)) },
+    },
   },
   integrations: [
     starlight({
-      title: "bod dokumentace",
-      description: "Od první instalace školního systému bod po vývoj vlastní agendy.",
+      title: "Nápověda pro školy",
+      routeMiddleware: "./src/route-middleware.ts",
+      description: "Návody pro žáky, rodiče, učitele, správce škol a vývojáře.",
       defaultLocale: "root",
       locales: { root: { label: "Čeština", lang: "cs" } },
       customCss: ["./src/styles/docs.css"],
       components: {
         Head: "./src/components/Head.astro",
+        PageTitle: "./src/components/PageTitle.astro",
         Hero: "./src/components/Hero.astro",
         SiteTitle: "./src/components/SiteTitle.astro",
+        SocialIcons: "./src/components/SocialIcons.astro",
         Search: "./src/components/Search.astro",
       },
-      social: [{ icon: "github", label: "GitHub", href: "https://github.com/bodhq/bod" }],
+      social: [
+        { icon: "discord", label: "Discord", href: community },
+        {
+          icon: "github",
+          label: "GitHub",
+          href: "https://github.com/bodhq/bod",
+        },
+      ],
       credits: false,
       favicon: `/brand/favicon.svg?v=${iconVersion}`,
       head: [
@@ -83,7 +100,13 @@ export default defineConfig({
             href: `/brand/favicon.png?v=${iconVersion}`,
           },
         },
-        { tag: "link", attrs: { rel: "shortcut icon", href: `/favicon.ico?v=${iconVersion}` } },
+        {
+          tag: "link",
+          attrs: {
+            rel: "shortcut icon",
+            href: `/favicon.ico?v=${iconVersion}`,
+          },
+        },
         {
           tag: "link",
           attrs: {
@@ -93,32 +116,15 @@ export default defineConfig({
           },
         },
       ],
-      expressiveCode: { themes: ["github-light", "github-dark"] },
+      expressiveCode: {
+        themes: ["github-light", "github-dark"],
+        defaultProps: { wrap: true },
+      },
       sidebar: [
-        { label: "Dokumentace", link: "/" },
-        {
-          label: "Začínáme",
-          items: [
-            { label: "Co je bod", slug: "getting-started/introduction" },
-            { label: "Instalace a provoz", slug: "operations/deployment" },
-            { label: "Agendy a závislosti", slug: "getting-started/modules" },
-            { label: "První nastavení školy", slug: "getting-started/school-setup" },
-          ],
-        },
-        {
-          label: "Vývoj",
-          items: [
-            { label: "Lokální prostředí", slug: "development/setup" },
-            { label: "Architektura", slug: "development/architecture" },
-            { label: "Mapa kódu", slug: "development/code-map" },
-            { label: "První vlastní agenda", slug: "development/modules" },
-            { label: "HTTP API", slug: "development/api" },
-            { label: "Testování", slug: "development/testing" },
-            { label: "CI a vydávání", slug: "development/releases" },
-            { label: "Design systém", slug: "development/design-system" },
-            { label: "Jak psát dokumentaci", slug: "development/documentation" },
-          ],
-        },
+        { label: "Úvod nápovědy", link: "/" },
+        ...guides,
+        ...schoolLinks,
+        ...technicalGuides,
       ],
     }),
   ],

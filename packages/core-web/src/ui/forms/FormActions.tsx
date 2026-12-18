@@ -19,6 +19,7 @@ export function FormActions({
   cancelLabel,
   dirty = false,
   pending = false,
+  busy = false,
   disabled = false,
   backDisabled = false,
   className,
@@ -34,6 +35,7 @@ export function FormActions({
   cancelLabel?: string;
   dirty?: boolean;
   pending?: boolean;
+  busy?: boolean;
   disabled?: boolean;
   backDisabled?: boolean;
   className?: string;
@@ -46,12 +48,12 @@ export function FormActions({
       <div className={`form-actions${className ? ` ${className}` : ""}`}>
         {status && <div className="form-action-status">{status}</div>}
         {onCancel && (
-          <CancelButton dirty={dirty} disabled={pending} onClick={onCancel}>
+          <CancelButton dirty={dirty} disabled={pending || busy} onClick={onCancel}>
             {cancelLabel}
           </CancelButton>
         )}
         {onBack && (
-          <Button variant="secondary" disabled={pending || backDisabled} onClick={onBack}>
+          <Button variant="secondary" disabled={pending || busy || backDisabled} onClick={onBack}>
             <ArrowLeft size={16} aria-hidden="true" /> {backLabel ?? t("common.back")}
           </Button>
         )}
@@ -59,7 +61,7 @@ export function FormActions({
           type={onSubmit ? "button" : "submit"}
           form={form}
           onClick={onSubmit}
-          disabled={disabled}
+          disabled={busy || disabled}
           isLoading={pending}
           tone={submitTone}
         >

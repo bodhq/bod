@@ -3,11 +3,11 @@
 from typing import Any
 from uuid import UUID, uuid4
 
-from bod_core.access.services import AccessContext
-from bod_core.domain.services import require
+from bod_core.access.service import AccessContext
+from bod_core.domain.service import require
 
 from .resources import RESOURCES
-from .services import TimetableService
+from .service import TimetableService
 
 
 def clone_version(

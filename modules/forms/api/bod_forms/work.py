@@ -1,8 +1,8 @@
 from typing import Any
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_core.users.models import utcnow
 from sqlalchemy import and_, select
 
@@ -28,7 +28,7 @@ def work_items(
         )
         .where(
             versions.c.status == "published",
-            versions.c.recipient_ids.contains([str(actor.user.id)]),
+            versions.c.recipient_ids.contains([str(actor.person_id)]),
             responses.c.id.is_(None),
         )
         .order_by(versions.c.due_at, versions.c.id)

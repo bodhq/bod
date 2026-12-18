@@ -1,0 +1,363 @@
+import type { GradeRead } from "@bod/api-client";
+
+import {
+  Button,
+  ChoiceGroup,
+  DataTable,
+  DatePicker,
+  dateLabel,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  NavigationButton,
+  Panel,
+  PanelHeader,
+  SelectionButton,
+  toast,
+  usePermissions,
+  useQueryValue,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
+import { Plus } from "lucide-react";
+import { type CSSProperties, useRef, useState } from "react";
+
+import { AssessmentForm } from "../../assessments/components/AssessmentForm";
+import {
+  formatWeight,
+  GradeWeightIcon,
+  GradeWeightValue,
+  useGradeLabel,
+} from "../../assessments/components/GradeWeight";
+import { BookCourse } from "../../teaching/components/BookCourse";
+import { type GradePeriod, useTeachingBook } from "../../teaching/hooks/useTeachingBook";
+import { GradeEntry } from "../components/GradeEntry";
+import { GradeForm } from "../components/GradeForms";
+
+type Entry = { student: string; weight: string; initialMark?: string; period?: GradePeriod };
+
+export function TeacherBook({
+  grades,
+  search,
+  setSearch,
+}: {
+  grades: GradeRead[];
+  search: string;
+  setSearch: (value: string) => void;
+}) {
+  const { t } = useTranslation("grading");
+  const can = usePermissions();
+  const label = useGradeLabel();
+  const model = useTeachingBook(grades, search, setSearch);
+  const {
+    selectedGroup: group,
+    selectedSubject: subject,
+    day,
+    view,
+    rows,
+    visible,
+    studentLabel,
+    choice,
+    teacher,
+    period,
+  } = model;
+  const [create, setCreate] = useState<"single" | "shared" | null>(null);
+  const [entry, setEntry] = useState<Entry | null>(null);
+  const [savedFor, setSavedFor] = useState("");
+  const book = useRef<HTMLElement>(null);
+  const [, setArea] = useQueryValue("area");
+  const [, select] = useQueryValue("grade");
+  const enabled = can("grading.write") && model.ready;
+  const busy = !!entry;
+  const dates = model.dates;
+  const graded = new Set(
+    model.courseGrades
+      .filter((g) => g.graded_on === day && g.status !== "withdrawn")
+      .map((g) => g.student_id),
+  );
+  const eligible = (id: string) => enabled && model.members.has(id);
+  const index = entry ? rows.indexOf(entry.student) : -1;
+  const next =
+    index >= 0 ? rows.slice(index + 1).find((id) => eligible(id) && !graded.has(id)) : undefined;
+  function openEntry(student: string, initialMark = "") {
+    if (busy || !eligible(student)) return;
+    model.pinCourse();
+    setSavedFor("");
+    setEntry({ student, weight: "1", initialMark, period });
+  }
+  function closeEntry() {
+    setEntry(null);
+    requestAnimationFrame(() =>
+      book.current
+        ?.querySelector<HTMLButtonElement>(`button[data-student="${entry?.student}"]`)
+        ?.focus(),
+    );
+  }
+  if (create === "shared")
+    return (
+      <AssessmentForm
+        initial={{ group, subject, date: day, period }}
+        onClose={() => setCreate(null)}
+        onSaved={(assessment) =>
+          setArea("assessments", {
+            assessment: assessment.id,
+            group: assessment.group_id,
+            subject: assessment.subject_id,
+            grade: "",
+            gradeTools: "",
+          })
+        }
+      />
+    );
+  if (create === "single")
+    return (
+      <GradeForm
+        initialGroup={group}
+        initialSubject={subject}
+        initialDate={day}
+        initialPeriod={period}
+        initialStudent={model.student || (model.search && rows.length === 1 ? rows[0] : "")}
+        onClose={() => setCreate(null)}
+      />
+    );
+  return (
+    <Panel className="grading-teacher">
+      <PanelHeader
+        title={t("gradebook")}
+        actionLayout="inline"
+        actions={
+          <>
+            {can("grading.write") && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={busy || !enabled}
+                title={t("detailedEntry")}
+                onClick={() => setCreate("single")}
+              >
+                {t("singleMark")}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              disabled={busy || (teacher && !choice)}
+              onClick={() => setCreate("shared")}
+            >
+              <Plus aria-hidden="true" />
+              {t("newAssessment")}
+            </Button>
+          </>
+        }
+      />
+      <div className="grading-scope" data-teacher={teacher}>
+        <BookCourse model={model} busy={busy} />
+        <DatePicker
+          disabled={busy}
+          label={t("entryDate")}
+          value={day}
+          onChange={(value) => {
+            if (value) {
+              model.setDay(value);
+            }
+          }}
+          required
+        />
+        <Input
+          label={t("findStudent")}
+          disabled={busy}
+          type="search"
+          value={model.search}
+          onChange={(e) => model.setSearch(e.target.value)}
+        />
+      </div>
+      <div className="grading-toolbar">
+        <ChoiceGroup
+          variant="filter"
+          layout="grid"
+          className="grading-filters"
+          label={t("status")}
+          disabled={busy}
+          value={view}
+          onChange={(value) => model.setView(value, { grade: "" })}
+          options={[
+            { value: "all", label: t("allGrades") },
+            { value: "current", label: t("currentGrades") },
+            { value: "draft", label: t("draft") },
+            { value: "withdrawn", label: t("withdrawnGrades") },
+          ]}
+        />
+        {model.student ? (
+          <Button size="sm" disabled={busy} variant="secondary" onClick={model.clearStudent}>
+            {t("resetStudents")}
+          </Button>
+        ) : (
+          enabled && <span className="grading-caption">{t("quickKeys")}</span>
+        )}
+      </div>
+      {teacher && model.choices.isError ? (
+        <ErrorState error={model.choices.error} onRetry={model.choices.refetch} />
+      ) : model.loading ? (
+        <LoadingState layout="list" />
+      ) : !rows.length ? (
+        <EmptyState
+          title={model.search ? t("noStudent") : t("empty")}
+          description={
+            !model.search ? t(teacher && !choice ? "noTeaching" : "emptyBookHint") : undefined
+          }
+          action={
+            model.search ? (
+              <Button variant="secondary" onClick={() => model.setSearch("")}>
+                {t("resetStudents")}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <>
+          {teacher && !choice && <p role="status">{t("historicalTeaching")}</p>}
+          <section
+            aria-label={t("gradebook")}
+            className="grading-book"
+            ref={book}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: posuvna tabulka musi jit ovladat klavesnici
+            tabIndex={0}
+            style={{ "--grading-columns": dates.length } as CSSProperties}
+          >
+            <DataTable
+              compact
+              label={t("gradebook")}
+              rows={rows.map((id) => ({ id }))}
+              getKey={(row) => row.id}
+              rowDetail={(row) =>
+                entry?.student === row.id ? (
+                  <div className="grading-row-entry">
+                    {savedFor && <p role="status">{t("savedFor", { name: savedFor })}</p>}
+                    <GradeEntry
+                      key={row.id}
+                      group={group}
+                      subject={subject}
+                      student={row.id}
+                      name={studentLabel(row.id)}
+                      date={day}
+                      initialWeight={entry.weight}
+                      initialMark={entry.initialMark}
+                      initialPeriod={entry.period}
+                      nextStudent={next ? studentLabel(next) : undefined}
+                      onClose={closeEntry}
+                      onSaved={(advance, weight, range) => {
+                        if (!advance || !next) {
+                          toast.success(t("savedFor", { name: studentLabel(row.id) }));
+                          closeEntry();
+                          return;
+                        }
+                        setSavedFor(studentLabel(row.id));
+                        setEntry({ student: next, weight, period: range });
+                      }}
+                    />
+                  </div>
+                ) : null
+              }
+              columns={[
+                {
+                  key: "student",
+                  label: t("rosterCount", { count: rows.length }),
+                  render: (row) => (
+                    <div className="grading-student">
+                      <span className="grading-identity">
+                        <strong>{model.studentName(row.id)}</strong>
+                        {model.handle(row.id) != null && (
+                          <small>{String(model.handle(row.id))}</small>
+                        )}
+                      </span>{" "}
+                      {eligible(row.id) && (
+                        <NavigationButton
+                          disabled={busy}
+                          data-student={row.id}
+                          aria-label={t("newGradeOnDate", {
+                            name: studentLabel(row.id),
+                            date: dateLabel(day),
+                          })}
+                          title={t("newGradeForStudent", { name: studentLabel(row.id) })}
+                          onKeyDown={(event) => {
+                            if (
+                              /^[1-5]$/.test(event.key) &&
+                              !event.altKey &&
+                              !event.ctrlKey &&
+                              !event.metaKey
+                            ) {
+                              event.preventDefault();
+                              openEntry(row.id, event.key);
+                            }
+                          }}
+                          onClick={() => openEntry(row.id)}
+                        >
+                          <Plus size={17} aria-hidden="true" />
+                        </NavigationButton>
+                      )}
+                    </div>
+                  ),
+                },
+                ...dates.map((date) => ({
+                  key: date,
+                  label: dateLabel(date),
+                  render: (row: { id: string }) => {
+                    const values = model.cells.get([row.id, date].join(":")) ?? [];
+                    return (
+                      <div className="grading-date-cell" data-empty={!values.length}>
+                        {values.map((grade) => {
+                          const description = [
+                            grade.assessment_title,
+                            t("gradeAccessible", {
+                              value: label(grade.value, grade.scale_values?.[grade.value]),
+                              date: dateLabel(date),
+                            }),
+                            t("weightValue", { weight: formatWeight(grade.weight) }),
+                            t(grade.status),
+                          ]
+                            .filter(Boolean)
+                            .join(", ");
+                          return (
+                            <SelectionButton
+                              variant="quiet"
+                              selected={false}
+                              disabled={busy}
+                              key={grade.id}
+                              aria-label={[studentLabel(row.id), description].join(", ")}
+                              title={[description, grade.comment].filter(Boolean).join(", ")}
+                              onClick={() => select(grade.id, { group, subject })}
+                              contentClassName="grading-mark"
+                            >
+                              <span className="grading-score">
+                                <strong>{grade.value}</strong>
+                                <small>
+                                  <GradeWeightValue
+                                    weight={grade.weight}
+                                    unmapped={grade.scale_values?.[grade.value] == null}
+                                  />
+                                </small>
+                              </span>
+                              {grade.status !== "published" && <small>{t(grade.status)}</small>}
+                            </SelectionButton>
+                          );
+                        })}
+                      </div>
+                    );
+                  },
+                })),
+              ]}
+            />
+          </section>
+          {!!model.courseGrades.length && !visible.length && (
+            <p role="status">{t("noGradesForFilter")}</p>
+          )}
+          {visible.some((g) => g.scale_values?.[g.value] == null) && (
+            <small>
+              <ValueText icon={<GradeWeightIcon unmapped />}>{t("unmappedLegend")}</ValueText>
+            </small>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}

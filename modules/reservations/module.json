@@ -3,8 +3,8 @@
   "id": "reservations",
   "title": "Rezervace",
   "requires": ["school", "rooms"],
-  "routers": ["series", "router"],
-  "tables": ["reservable_resources", "resource_reservations"],
+  "routers": ["routes.series", "routes.series_changes", "router"],
+  "tables": ["reservable_resources", "resource_reservations", "reservation_series"],
   "permissions": {
     "reservations.use": "Rezervovat školní zdroje",
     "reservations.manage": "Spravovat rezervace a zdroje"
@@ -12,14 +12,12 @@
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize",
-      "rooms.occupancy": "router.room_search_occupancy",
-      "rooms.change_impact": "router.room_change_impact",
-      "timetable.additional_issues": "router.timetable_additional_issues",
-      "timetable.change_impacts": "router.timetable_change_impacts"
+      "media.authorize": "service.media_authorize",
+      "calendar.reservation_moves": "service.reservation_moves",
+      "rooms.occupancy": "service.room_search_occupancy",
+      "rooms.change_impact": "service.room_change_impact",
+      "timetable.additional_issues": "service.timetable_additional_issues",
+      "timetable.change_impacts": "service.timetable_change_impacts"
     }
-  },
-  "web": {
-    "enabled": false
   }
 }

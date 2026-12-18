@@ -3,6 +3,7 @@ profiles."""
 
 import json
 import os
+from collections.abc import Callable, Iterator
 from importlib import import_module
 from importlib.metadata import entry_points, version
 from pathlib import Path
@@ -62,7 +63,9 @@ def permission_available(code: str) -> bool:
 def table_available(name: str) -> bool:
     from sqlmodel import SQLModel
 
-    return name in SQLModel.metadata.tables
+    return name in SQLModel.metadata.tables or (
+        name == "people" and "persons" in SQLModel.metadata.tables
+    )
 
 
 def register_models() -> None:
@@ -100,27 +103,18 @@ def role_scopes() -> list[Any]:
     ]
 
 
-def run_hooks(event: str, *args: Any) -> None:
-    """Run installed agenda invariants inside the caller's transaction."""
+def _callbacks(event: str) -> Iterator[Callable[..., Any]]:
     for identifier, manifest in definitions.items():
         target = manifest.get("api", {}).get("hooks", {}).get(event)
         if target:
             module, _, function = target.rpartition(".")
-            callback = getattr(
-                import_module(f"{namespace(identifier)}.{module}"), function
-            )
-            callback(*args)
+            yield getattr(import_module(f"{namespace(identifier)}.{module}"), function)
+
+
+def run_hooks(event: str, *args: Any) -> None:
+    for callback in _callbacks(event):
+        callback(*args)
 
 
 def hook_results(event: str, *args: Any) -> list[Any]:
-    results = []
-    for identifier, manifest in definitions.items():
-        target = manifest.get("api", {}).get("hooks", {}).get(event)
-        if target:
-            module, _, function = target.rpartition(".")
-            results.append(
-                getattr(import_module(f"{namespace(identifier)}.{module}"), function)(
-                    *args
-                )
-            )
-    return results
+    return [callback(*args) for callback in _callbacks(event)]

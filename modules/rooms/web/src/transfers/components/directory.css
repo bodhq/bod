@@ -1,0 +1,116 @@
+@layer components {
+  .route-directory {
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .route-browser {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-4);
+    align-items: start;
+  }
+  .route-browser .route-pick-origin {
+    display: none;
+  }
+  .route-destinations {
+    min-width: 0;
+  }
+  .route-identity {
+    display: grid;
+    width: 100%;
+    text-align: start;
+    gap: var(--bod-space-1);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .route-identity small {
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+    font-weight: var(--bod-type-regular);
+  }
+  .route-origins {
+    display: grid;
+    gap: var(--bod-space-1);
+    overflow-y: auto;
+    max-height: clamp(19rem, 60dvh, 48rem);
+    scrollbar-gutter: stable;
+    align-content: start;
+    padding: var(--bod-space-1);
+  }
+  .route-search {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: var(--bod-space-2);
+  }
+  .route-search > :first-child {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .route-line {
+    display: flex;
+    gap: var(--bod-space-3);
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+  }
+  .route-line > .route-identity {
+    flex: 1;
+  }
+  .route-duration {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .route-value {
+    display: grid;
+    justify-items: end;
+    min-width: 3rem;
+    max-width: 5rem;
+    overflow-wrap: anywhere;
+    gap: var(--bod-space-1);
+    font-variant-numeric: tabular-nums;
+  }
+  .route-pencil {
+    width: 15px;
+  }
+  .route-columns {
+    padding-inline: var(--bod-space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+  }
+  .route-stops {
+    display: grid;
+    gap: var(--bod-space-1);
+    min-width: 0;
+  }
+  .route-stops > li {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height);
+  }
+  @container (min-width: 47rem) {
+    .route-browser {
+      grid-template-columns: minmax(14rem, 29%) minmax(0, 1fr);
+      gap: var(--bod-space-5);
+    }
+    .route-mobile-origin {
+      display: none;
+    }
+    .route-browser .route-pick-origin {
+      display: flex;
+      min-width: 0;
+      position: sticky;
+      top: var(--bod-space-3);
+      border-inline-end: 1px solid var(--color-border);
+      padding-inline-end: var(--bod-space-4);
+    }
+  }
+  @container (max-width: 28rem) {
+    .route-line {
+      gap: var(--bod-space-2);
+    }
+  }
+}

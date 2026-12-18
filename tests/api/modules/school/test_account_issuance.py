@@ -1,0 +1,469 @@
+import json
+from types import SimpleNamespace
+from uuid import UUID, uuid4
+
+from bod_core.auth.models import IdentityToken
+from bod_core.operations.models import CommandRecord
+from bod_core.users.models import User
+from sqlalchemy import func, select
+from sqlmodel import Session, SQLModel
+
+from tests.api.factories.registry import issue_and_activate, preview_and_import
+from tests.api.factories.timetable import publish, setup_plan
+from tests.api.support.http import post
+
+
+def test_school_without_accounts_then_activation_keeps_roster_and_history(
+    api, clerk, engine, anonymous_client
+):
+    request = {
+        "mode": "records",
+        "source": "school-offline",
+        "records": [
+            {
+                "external_id": external,
+                "role": role,
+                "first_name": first,
+                "last_name": "Novák",
+            }
+            for external, role, first in [
+                ("student", "student", "Žák"),
+                ("teacher", "teacher", "Učitel"),
+                ("parent", "parent", "Rodič"),
+            ]
+        ],
+        "parent_links": [
+            {
+                "parent_external_id": "parent",
+                "student_external_id": "student",
+                "relationship": "parent",
+                "access_from": "2026-09-01",
+                "can_read": True,
+                "can_request_excuse": False,
+                "adult_consent": False,
+                "grant_source": "school-offline",
+            }
+        ],
+    }
+    with Session(engine) as db:
+        initial_accounts = db.scalar(select(func.count()).select_from(User))
+    imported, preview = preview_and_import(clerk, request)
+    people = {row["external_id"]: row for row in imported["records"]}
+    assert preview["create_account_count"] == 0
+    assert preview["create_person_count"] == 3
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(User)) == initial_accounts
+        matrix = (
+            db.execute(select(SQLModel.metadata.tables["registry_students"]))
+            .mappings()
+            .all()
+        )
+        assert len(matrix) == 1
+        assert matrix[0]["person_id"] == UUID(people["student"]["person_id"])
+        assert matrix[0]["linked_user_id"] is None
+    plan = setup_plan(
+        api,
+        SimpleNamespace(actor_id=people["teacher"]["person_id"]),
+        SimpleNamespace(actor_id=people["student"]["person_id"]),
+    )
+    publish(api, plan)
+    enrollment_before = api.get("/api/v1/school/class-enrollments").json()
+    assert (
+        enrollment_before[0]["registry_student_id"]
+        == people["student"]["registry_student_id"]
+    )
+    assert clerk.get("/api/v1/admin/users").status_code == 403
+    choice = {
+        "people": [
+            {
+                "person_id": people["student"]["person_id"],
+                "username": "issued-student",
+                "role_codes": ["student"],
+                "delivery_method": "handoff",
+            }
+        ]
+    }
+    response = clerk.post("/api/v1/accounts/issue-preview", json=choice)
+    assert response.status_code == 200, response.text
+    snapshot = response.json()
+    assert snapshot["confirmation_available"] is True, snapshot
+    command = choice | {
+        "command_id": str(uuid4()),
+        "expected_revision": snapshot["revision"],
+    }
+    response = clerk.post("/api/v1/accounts/issue", json=command)
+    assert response.status_code == 200, response.text
+    issued = response.json()["people"][0]
+    assert issued["created_account"] is True
+    assert issued["person_id"] == people["student"]["person_id"]
+    assert issued["account_id"] != issued["person_id"]
+    assert clerk.post("/api/v1/accounts/issue", json=command).json() == response.json()
+    invitations = clerk.get(
+        "/api/v1/accounts/invitations", params={"person_id": issued["person_id"]}
+    ).json()
+    assert [item["id"] for item in invitations] == [issued["invitation_id"]]
+    assert "token" not in invitations[0]
+    matches = clerk.get(
+        "/api/v1/accounts/invitations",
+        params={"q": "issued-student", "status": "pending"},
+    )
+    assert matches.headers["X-Total-Count"] == "1"
+    assert matches.json() == invitations
+    assert (
+        clerk.get(
+            "/api/v1/accounts/invitations", params={"q": "%", "status": "pending"}
+        ).json()
+        == []
+    )
+    assert clerk.get("/api/v1/accounts/invitations?status=used").json() == []
+    pending = api.get(
+        "/api/v1/registry/students?account_status=pending&metadata_only=true"
+    )
+    assert pending.headers["X-Total-Count"] == "1"
+    assert pending.json()[0]["account_id"] == issued["account_id"]
+    invitation_path = "/api/v1/accounts/invitations/" + issued["invitation_id"]
+    token = clerk.get(invitation_path + "/handoff").json()["token"]
+    with Session(engine) as db:
+        responses = db.scalars(select(CommandRecord.response)).all()
+        assert token not in json.dumps(responses)
+        registry = (
+            db.execute(select(SQLModel.metadata.tables["registry_students"]))
+            .mappings()
+            .one()
+        )
+        assert str(registry["linked_user_id"]) == issued["account_id"]
+    password = "NewStudentPassword2026!"
+    denied = anonymous_client.post(
+        "/api/v1/auth/login", json={"username": "issued-student", "password": password}
+    )
+    assert denied.status_code == 401
+    activated = anonymous_client.post(
+        "/api/v1/auth/activation/complete",
+        json={"token": token, "new_password": password},
+    )
+    assert activated.status_code == 204, activated.text
+    assert (
+        anonymous_client.post(
+            "/api/v1/auth/activation/complete",
+            json={"token": token, "new_password": password},
+        ).status_code
+        == 401
+    )
+    signed = anonymous_client.post(
+        "/api/v1/auth/login", json={"username": "issued-student", "password": password}
+    )
+    assert signed.status_code == 200, signed.text
+    schedule = anonymous_client.get(
+        "/api/v1/timetable/schedule",
+        params={"date_from": "2026-09-01", "date_to": "2026-09-02"},
+    )
+    assert schedule.status_code == 200, schedule.text
+    assert schedule.json()[0]["group_id"] == plan["group"]["id"]
+    assert api.get("/api/v1/school/class-enrollments").json() == enrollment_before
+    assert clerk.get(invitation_path + "/handoff").status_code == 422
+    assert clerk.get(invitation_path).json()["status"] == "used"
+    assert (
+        api.patch(
+            "/api/v1/admin/users/" + issued["account_id"], json={"is_active": False}
+        ).status_code
+        == 200
+    )
+    assert api.get("/api/v1/school/class-enrollments").json() == enrollment_before
+    still_student = clerk.get(
+        "/api/v1/school/students/" + people["student"]["person_id"] + "/context",
+        params={"school_year_id": plan["year"]["id"], "on_date": "2026-10-01"},
+    )
+    assert still_student.status_code == 200, still_student.text
+    parent_account = issue_and_activate(
+        clerk,
+        anonymous_client,
+        people["parent"]["person_id"],
+        "issued-parent",
+        ["parent"],
+    )
+    assert parent_account["account_id"] != people["parent"]["person_id"]
+    children = anonymous_client.get("/api/v1/classbook/my-children")
+    assert children.status_code == 200, children.text
+    assert children.json()[0]["student_id"] == people["student"]["person_id"]
+    schedule = anonymous_client.get(
+        "/api/v1/timetable/schedule",
+        params={"date_from": "2026-09-01", "date_to": "2026-09-02"},
+    )
+    assert schedule.status_code == 200, schedule.text
+    assert schedule.json()[0]["group_id"] == plan["group"]["id"]
+
+
+def test_issue_requires_separate_role_permission_and_invitation_is_revocable(
+    api, clients, clerk, engine, anonymous_client
+):
+    imported, _ = preview_and_import(
+        clerk,
+        {
+            "mode": "records",
+            "source": "safe-access",
+            "records": [
+                {
+                    "external_id": "child",
+                    "role": "student",
+                    "first_name": "Žák",
+                    "last_name": "Novák",
+                }
+            ],
+        },
+    )
+    identity = imported["records"][0]["person_id"]
+    issuer = clients("issuer_only", {"accounts.issue"})
+    choice = {
+        "people": [
+            {
+                "person_id": identity,
+                "username": "another-student",
+                "role_codes": ["student"],
+            }
+        ]
+    }
+    preview = issuer.post("/api/v1/accounts/issue-preview", json=choice).json()
+    assert preview["confirmation_available"] is False
+    assert "role_assignment_forbidden" in preview["rows"][0]["conflicts"]
+    dangerous = choice | {"people": [choice["people"][0] | {"role_codes": ["admin"]}]}
+    assert (
+        "role_not_delegable"
+        in clerk.post("/api/v1/accounts/issue-preview", json=dangerous).json()["rows"][
+            0
+        ]["conflicts"]
+    )
+    preview = clerk.post("/api/v1/accounts/issue-preview", json=choice).json()
+    result = clerk.post(
+        "/api/v1/accounts/issue",
+        json=choice
+        | {"command_id": str(uuid4()), "expected_revision": preview["revision"]},
+    )
+    assert result.status_code == 200, result.text
+    invitation = result.json()["people"][0]["invitation_id"]
+    path = "/api/v1/accounts/invitations/" + invitation
+    assert issuer.get(path + "/handoff").status_code == 403
+    secret = clerk.get(path + "/handoff").json()["token"]
+    status = clerk.get(path).json()
+    revoked = clerk.post(
+        path + "/revoke",
+        json={"command_id": str(uuid4()), "expected_revision": status["revision"]},
+    )
+    assert revoked.status_code == 200, revoked.text
+    assert revoked.json()["status"] == "revoked"
+    assert (
+        anonymous_client.post(
+            "/api/v1/auth/activation/complete",
+            json={"token": secret, "new_password": "RevokedPassword2026!"},
+        ).status_code
+        == 401
+    )
+
+
+def test_issuance_cannot_reactivate_an_existing_disabled_account(
+    clerk, clients, engine
+):
+    existing = clients("student")
+    with Session(engine) as db:
+        user = db.get(User, existing.actor_id)
+        user.is_active = False
+        user.must_change_password = True
+        username = user.username
+        identity = str(user.person_id)
+        db.add(user)
+        db.commit()
+    choice = {
+        "people": [
+            {"person_id": identity, "username": username, "role_codes": ["student"]}
+        ]
+    }
+    preview = clerk.post("/api/v1/accounts/issue-preview", json=choice).json()
+    assert preview["confirmation_available"] is True
+    response = clerk.post(
+        "/api/v1/accounts/issue",
+        json=choice
+        | {"command_id": str(uuid4()), "expected_revision": preview["revision"]},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()["people"][0]
+    assert result["status"] == "already_issued"
+    assert result["invitation_id"] is None
+    assert result["created_account"] is False
+    with Session(engine) as db:
+        assert db.get(User, existing.actor_id).is_active is False
+        assert db.scalar(select(func.count()).select_from(IdentityToken)) == 0
+
+
+def test_issued_teacher_and_student_use_person_scope_for_activities(api, clerk, engine):
+    from datetime import UTC, datetime, timedelta
+
+    from bod_core.access.models import RolePermission
+    from fastapi.testclient import TestClient
+    from server.main import app
+
+    imported, _ = preview_and_import(
+        clerk,
+        {
+            "mode": "records",
+            "source": "activities-offline",
+            "records": [
+                {
+                    "external_id": role,
+                    "role": role,
+                    "first_name": role,
+                    "last_name": "Novák",
+                }
+                for role in ["student", "teacher"]
+            ],
+        },
+    )
+    people = {row["role"]: row["person_id"] for row in imported["records"]}
+    plan = setup_plan(
+        api,
+        SimpleNamespace(actor_id=people["teacher"]),
+        SimpleNamespace(actor_id=people["student"]),
+    )
+    with Session(engine) as db:
+        for role, codes in {
+            "teacher": ["activities.write", "grading.write"],
+            "student": ["activities.read", "activities.respond"],
+        }.items():
+            for code in codes:
+                db.add(RolePermission(role_code=role, permission_code=code))
+        db.commit()
+    with (
+        TestClient(app, headers={"X-Requested-With": "bod"}) as teacher_client,
+        TestClient(app, headers={"X-Requested-With": "bod"}) as student_client,
+    ):
+        teacher_account = issue_and_activate(
+            clerk, teacher_client, people["teacher"], "teacher-live", ["teacher"]
+        )
+        student_account = issue_and_activate(
+            clerk, student_client, people["student"], "student-live", ["student"]
+        )
+        assert teacher_account["account_id"] != people["teacher"]
+        assert student_account["account_id"] != people["student"]
+        draft = post(
+            teacher_client,
+            "activities/versions",
+            {
+                "command_id": str(uuid4()),
+                "group_id": plan["group"]["id"],
+                "subject_id": plan["subject"]["id"],
+                "title": "Test identity",
+                "due_at": (datetime.now(UTC) + timedelta(days=1)).isoformat(),
+                "questions": [
+                    {
+                        "id": "answer",
+                        "prompt": "1 + 1",
+                        "options": ["2", "3"],
+                        "correct_option": "2",
+                    }
+                ],
+            },
+        )
+        path = "/api/v1/activities/versions/" + draft["id"]
+        published = teacher_client.post(
+            path + "/publish",
+            json={"command_id": str(uuid4()), "expected_revision": draft["revision"]},
+        )
+        assert published.status_code == 200, published.text
+        attempt = post(
+            student_client,
+            "activities/versions/" + draft["id"] + "/attempts",
+            {"command_id": str(uuid4())},
+        )
+        assert attempt["student_id"] == people["student"]
+        grade = post(
+            teacher_client,
+            "grading/grades",
+            {
+                "command_id": str(uuid4()),
+                "group_id": plan["group"]["id"],
+                "subject_id": plan["subject"]["id"],
+                "student_id": people["student"],
+                "period_from": "2026-09-01",
+                "period_to": "2027-02-01",
+                "graded_on": "2026-12-01",
+                "scale": ["1", "2"],
+                "value": "1",
+            },
+        )
+        assert grade["student_id"] == people["student"]
+        assert grade["created_by"] == teacher_account["account_id"]
+
+
+def test_account_roles_are_separate_from_record_classification(
+    api, clerk, clients, engine
+):
+    imported, _ = preview_and_import(
+        clerk,
+        {
+            "mode": "records",
+            "source": "role-separation",
+            "records": [
+                {
+                    "external_id": "pupil",
+                    "role": "student",
+                    "first_name": "Žák",
+                    "last_name": "Novák",
+                }
+            ],
+        },
+    )
+    identity = imported["records"][0]["person_id"]
+    issuer = clients("issue_without_roles", {"accounts.issue"})
+    choice = {"people": [{"person_id": identity, "username": "no-default-roles"}]}
+    preview = issuer.post("/api/v1/accounts/issue-preview", json=choice).json()
+    response = issuer.post(
+        "/api/v1/accounts/issue",
+        json=choice
+        | {"command_id": str(uuid4()), "expected_revision": preview["revision"]},
+    )
+    assert response.status_code == 200, response.text
+    account = response.json()["people"][0]["account_id"]
+    path = "/api/v1/accounts/" + account + "/roles"
+    assert issuer.get(path).status_code == 403
+    roles = clerk.get(path).json()
+    assert roles["role_codes"] == []
+    body = {
+        "command_id": str(uuid4()),
+        "expected_revision": roles["revision"],
+        "role_codes": ["student"],
+    }
+    assigned = clerk.put(path, json=body)
+    assert assigned.status_code == 200, assigned.text
+    assert assigned.json()["role_codes"] == ["student"]
+    assert clerk.put(path, json=body).json() == assigned.json()
+    assert (
+        clerk.put(
+            path, json=body | {"command_id": str(uuid4()), "role_codes": []}
+        ).status_code
+        == 409
+    )
+    assert clerk.get("/api/v1/school/people/" + identity + "/roles").json()[
+        "roles"
+    ] == ["student"]
+
+    batch = "/api/v1/school/people/roles/"
+    changes = [
+        dict(person_id=identity, add=["employee"]),
+        dict(account_id=account, add=["nonexistent"]),
+    ]
+    blocked = clerk.post(batch + "preview", json={"changes": changes}).json()
+    assert blocked["blocked_row"] == 2
+    assert clerk.get("/api/v1/school/people/" + identity + "/roles").json()[
+        "roles"
+    ] == ["student"]
+    changes[1]["add"] = ["student"]
+    plan = clerk.post(batch + "preview", json={"changes": changes}).json()
+    assert plan["confirmation_available"]
+    cmd = dict(
+        changes=changes,
+        command_id=str(uuid4()),
+        expected_revision=plan["preview_revision"],
+    )
+    for _ in range(2):
+        assert clerk.post(batch + "confirm", json=cmd).json() == plan
+    assert clerk.get("/api/v1/school/people/" + identity + "/roles").json()[
+        "roles"
+    ] == ["employee", "student"]

@@ -1,6 +1,6 @@
 import type { ResourceDefinition, WorkflowDefinition } from "./types";
 
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 
 import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../i18n/runtime";
 
@@ -8,7 +8,7 @@ interface RecordCatalog {
   resources: ResourceDefinition[];
   workflows: WorkflowDefinition[];
 }
-const CatalogContext = createContext<RecordCatalog | null>(null);
+const CatalogContext = createContext<ReturnType<typeof indexCatalog> | null>(null);
 
 export function RecordCatalogProvider({
   catalog,
@@ -17,21 +17,28 @@ export function RecordCatalogProvider({
   catalog: RecordCatalog;
   children: ReactNode;
 }) {
-  return <CatalogContext.Provider value={catalog}>{children}</CatalogContext.Provider>;
+  const value = useMemo(() => indexCatalog(catalog), [catalog]);
+  return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
 export function useRecordCatalog() {
   useModuleTranslation("core");
   const catalog = useContext(CatalogContext);
   if (!catalog) throw new Error(moduleI18n.t("core:copy.applicationModuleRegistrationIsMissing"));
+  return catalog;
+}
+
+function indexCatalog(catalog: RecordCatalog) {
+  const workflows = new Map(catalog.workflows.map((item) => [item.id, item] as const).reverse());
+  const resources = new Map(catalog.resources.map((item) => [item.id, item] as const).reverse());
   return {
     ...catalog,
     getWorkflow: (id: string) => {
-      const workflow = catalog.workflows.find((item) => item.id === id);
+      const workflow = workflows.get(id);
       if (!workflow) throw new Error(moduleI18n.t("core:copy.unknownOperation", { value0: id }));
       return workflow;
     },
     getResource: (id: string) => {
-      const resource = catalog.resources.find((item) => item.id === id);
+      const resource = resources.get(id);
       if (!resource) throw new Error(moduleI18n.t("core:copy.unknownResource", { value0: id }));
       return resource;
     },

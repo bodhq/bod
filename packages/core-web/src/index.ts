@@ -2,34 +2,62 @@ export type { ApiError } from "./api/api-errors";
 export type { User } from "./auth/api";
 export type { FrontendModule, ModuleDefinition } from "./modules/contracts";
 export type { RecordScope } from "./records/scope";
-export type { FieldDefinition, ResourceDefinition, Row, WorkflowDefinition } from "./records/types";
+export type {
+  FieldDefinition,
+  RecordControlProps,
+  ResourceDefinition,
+  Row,
+  WorkflowDefinition,
+} from "./records/types";
 export type { BreadcrumbItem } from "./shell/navigation";
 export type { BadgeKind } from "./ui/feedback/Badge";
 
+export { AppProviders } from "./AppProviders";
 export { createAccount } from "./access/api";
 export { IssuedCredentials } from "./access/components/IssuedCredentials";
+export { useAccountIdentity } from "./access/hooks/useAccountIdentity";
 export { default as AccessView } from "./access/views/AccessView";
+export {
+  AccountMessageAction,
+  type AccountMessageProps,
+} from "./account/components/AccountMessageAction";
+export { AvatarCropDialog } from "./account/components/AvatarCropDialog";
 export { default as AppearanceView } from "./account/views/AppearanceView";
 export { default as ProfileView } from "./account/views/ProfileView";
 export { default as SecurityView } from "./account/views/SecurityView";
-export { isUnauthenticated } from "./api/api-errors";
+export { isUnauthenticated, isUncertainCommandError } from "./api/api-errors";
 export { apiClient } from "./api/client";
+export { getCommandStatus, useDomainCommand } from "./api/hooks/useDomainCommand";
+export { usePagedCollection } from "./api/hooks/usePagedCollection";
 export { collectPages, PAGE_SIZE } from "./api/pagination";
-export { apiData, apiVoid } from "./api/result";
-export { useDomainCommand } from "./api/useDomainCommand";
-export { usePagedCollection } from "./api/usePagedCollection";
+export { QueryProvider } from "./api/QueryProvider";
+export { apiData, apiNullableData, apiVoid } from "./api/result";
 export { getMe } from "./auth/api";
 export { AuthProvider } from "./auth/components/AuthProvider";
+export { usePermissions } from "./auth/hooks/usePermissions";
+export { useRoleLabel } from "./auth/roles";
 export { refreshAuthUser } from "./auth/session";
-export { useAuthStore, useAuthUser } from "./auth/store";
+export { personIdFor, useAuthStore, useAuthUser } from "./auth/store";
 export { default as LoginView } from "./auth/views/LoginView";
 export { useDiscardChanges } from "./hooks/useDiscardChanges";
 export { useQueryValue } from "./hooks/useQueryValue";
 export { useUnsavedChanges } from "./hooks/useUnsavedChanges";
-export { AttachmentButton, Attachments } from "./media/Attachments";
+export { AttachmentPreview } from "./media/components/AttachmentPreview";
+export {
+  AttachmentPicker,
+  AttachmentQueue,
+  useMediaSelection,
+} from "./media/components/AttachmentQueue";
+export {
+  AttachmentButton,
+  AttachmentDialog,
+  Attachments,
+  RecordAttachments,
+} from "./media/components/Attachments";
+export { readDelimited } from "./media/delimited";
+export { useAttachmentList } from "./media/hooks/useAttachments";
+export { type PluginCatalog, pluginCatalogQuery } from "./modules/catalog";
 export { ExtensionProvider, useExtension } from "./modules/extensions";
-export { AppProviders } from "./providers";
-export { QueryProvider } from "./query";
 export {
   listAllRows,
   listRows,
@@ -42,22 +70,30 @@ export {
 export { RecordCatalogProvider, useRecordCatalog } from "./records/catalog";
 export { CommandDialog } from "./records/components/CommandDialog";
 export { CommandForm } from "./records/components/CommandForm";
+export { FormNavigation, useFormNavigation } from "./records/components/FormNavigation";
 export { RecordDialog } from "./records/components/RecordDialog";
 export { RecordPicker } from "./records/components/RecordPicker";
+export {
+  RecordShareButton,
+  type RecordShareProps,
+  type RecordSourceChoiceProps,
+  type RecordSourceOption,
+} from "./records/components/RecordShareButton";
+export { RecordSourceSelect } from "./records/components/RecordSourceSelect";
 export { RelatedRecords } from "./records/components/RelatedRecords";
 export { ResourceManager } from "./records/components/ResourceManager";
 export { ResourceWorkspace } from "./records/components/ResourceWorkspace";
 export { WorkflowDialog } from "./records/components/WorkflowDialog";
 export { field } from "./records/fields";
 export { rowLabel, shortId, valueLabels } from "./records/format";
-export {
-  usePermissions,
-  useRecordOptions,
-  useReferenceNames,
-  useWorkspaceRefresh,
-} from "./records/hooks";
 export { useRecordData, useRecordQuery } from "./records/hooks/useRecordData";
+export { useRecordOptions } from "./records/hooks/useRecordOptions";
+export { useReferenceNames } from "./records/hooks/useReferenceNames";
+export { useRemoveRecord } from "./records/hooks/useRemoveRecord";
+export { useResourceSelection } from "./records/hooks/useResourceSelection";
+export { useWorkspaceRefresh } from "./records/hooks/useWorkspaceRefresh";
 export { recordQueries } from "./records/queries";
+export { requireValue } from "./records/require-value";
 export { defineResource } from "./records/resource";
 export {
   RecordScopeProvider,
@@ -66,12 +102,15 @@ export {
   useRecordScope,
 } from "./records/scope";
 export { BrowserRouter, Link, usePathname, useRouter, useSearchParams } from "./routing";
-export { searchText } from "./search";
-export { AppShell } from "./shell/AppShell";
+export { AppShell } from "./shell/components/AppShell";
 export { HOME_NAVIGATION, navigationTitle } from "./shell/navigation";
-export { DateBadge } from "./time/DateBadge";
-export { DateText } from "./time/DateText";
-export { DayNavigator } from "./time/DayNavigator";
+export { SchoolConfigurationProvider } from "./system/components/SchoolConfigurationProvider";
+export { schoolTimeZone } from "./system/runtime";
+export { default as SystemView } from "./system/views/SystemView";
+export { DateBadge } from "./time/components/DateBadge";
+export { DateText } from "./time/components/DateText";
+export { DayNavigator } from "./time/components/DayNavigator";
+export { useSchoolClock, useSchoolDay } from "./time/hooks/useSchoolClock";
 export {
   addDays,
   dateLabel,
@@ -83,16 +122,18 @@ export {
   timeLabel,
   today,
 } from "./time/school";
-export { useSchoolClock, useSchoolDay } from "./time/useSchoolClock";
 export { Button, ButtonLink } from "./ui/actions/Button";
 export { bindButtonInteractions } from "./ui/actions/button-interactions";
 export { CancelButton } from "./ui/actions/CancelButton";
-export { type RowAction, RowActions } from "./ui/actions/RowActions";
+export { type RowAction, RowActionItems, RowActions } from "./ui/actions/RowActions";
 export { Avatar } from "./ui/feedback/Avatar";
 export { Badge, BadgeGroup } from "./ui/feedback/Badge";
 export { EmptyState } from "./ui/feedback/EmptyState";
 export { ErrorState } from "./ui/feedback/ErrorState";
 export { LoadingState } from "./ui/feedback/LoadingState";
+export { ProfileCard, ProfilePreview } from "./ui/feedback/ProfilePreview";
+export { ProgressMeter } from "./ui/feedback/ProgressMeter";
+export { RecoveryPage } from "./ui/feedback/RecoveryPage";
 export { SaveStatus } from "./ui/feedback/SaveStatus";
 export { Skeleton } from "./ui/feedback/Skeleton";
 export { toast } from "./ui/feedback/toast";
@@ -101,37 +142,50 @@ export { Checkbox } from "./ui/forms/Checkbox";
 export { ChoiceGroup } from "./ui/forms/ChoiceGroup";
 export { FormActions } from "./ui/forms/FormActions";
 export { Input } from "./ui/forms/Input";
+export { AnswerOptions, QuestionWorkspace } from "./ui/forms/QuestionWorkspace";
 export { Select } from "./ui/forms/Select";
 export { SelectionButton } from "./ui/forms/SelectionButton";
 export { Slider } from "./ui/forms/Slider";
 export { Switch, SwitchField } from "./ui/forms/Switch";
 export { Textarea } from "./ui/forms/Textarea";
 export { ContentColumns } from "./ui/layout/ContentColumns";
-export { MasterDetail } from "./ui/layout/MasterDetail";
+export { MasterDetail, WorkspaceDocument, WorkspaceHeader } from "./ui/layout/MasterDetail";
 export { ModuleLayout, Page, PageHeader } from "./ui/layout/Page";
-export { Panel, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
+export { Panel, PanelBoundary, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
 export { ValueGroup, ValueText } from "./ui/layout/ValueText";
+export { playMotion } from "./ui/motion";
+export { type PageCommand, usePageCommands } from "./ui/navigation/commands";
 export { StepProgress } from "./ui/navigation/StepProgress";
+export { useActiveNavigation } from "./ui/navigation/useActiveNavigation";
 export { ViewSwitcher } from "./ui/navigation/ViewSwitcher";
 export { useConfirm } from "./ui/overlays/ConfirmProvider";
+export { contextSurface } from "./ui/overlays/context-menu";
 export { Dialog } from "./ui/overlays/Dialog";
 export { DialogActions } from "./ui/overlays/DialogActions";
 export { Popover } from "./ui/overlays/Popover";
+export { Tooltip } from "./ui/overlays/Tooltip";
+export { useOverlayPresence } from "./ui/overlays/useOverlayPresence";
+export { searchText } from "./ui/search";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
 
 export interface TranslationCatalogs {
-  core: typeof import("./i18n/messages").cs;
+  core: typeof import("./i18n").cs;
 }
-export type { MessageShape } from "./i18n/messages";
 export type { Locale, MessageReference } from "./i18n/runtime";
 export type { NotificationPresentation } from "./notifications/presentation";
 
-export { MfaView } from "./account/views/MfaView";
-export { queryContent } from "./api/query-content";
+export { MfaRecoveryView, MfaView } from "./account/views/MfaView";
+export { queryContent, recentListOptions } from "./api/query-content";
 export { PasswordResetView } from "./auth/views/PasswordResetView";
 export { downloadCsv, downloadText } from "./files/export";
+export { type MessageShape, mergeMessages } from "./i18n/catalog";
 export { i18n, registerTranslations, useTranslation } from "./i18n/runtime";
-export { mediaAccept, uploadMediaFile, validMediaFile } from "./media/upload";
+export {
+  appendMediaFiles,
+  mediaAccept,
+  uploadMediaFile,
+  validMediaFile,
+} from "./media/upload";
 export { NotificationsView } from "./notifications/views/NotificationsView";
 export { ResourceLoading } from "./records/components/ResourceLoading";
 export {
@@ -140,17 +194,24 @@ export {
   type ContentState,
   type ContentValue,
 } from "./ui/feedback/AsyncContent";
+export { AgendaMonth, daysInPeriod, monthRange } from "./ui/forms/AgendaMonth";
 export { ChoicePicker, type PickerChoice } from "./ui/forms/ChoicePicker";
 export { DatePicker } from "./ui/forms/DatePicker";
 export { DateRangePicker, type DateRangeValue } from "./ui/forms/DateRangePicker";
-export { DateTimePicker } from "./ui/forms/DateTimePicker";
+export { DateTimePicker, TimePicker } from "./ui/forms/DateTimePicker";
+export { EmojiPicker } from "./ui/forms/EmojiPicker";
+export { ReactionButton } from "./ui/forms/ReactionButton";
+export { SelectionPicker } from "./ui/forms/SelectionPicker";
 export { DataTable, type DataTableColumn } from "./ui/layout/DataTable";
 export { DetailHeader, DetailList, DetailSection } from "./ui/layout/Detail";
 export { DisclosureSummary } from "./ui/layout/DisclosureSummary";
+export { MessageBubble } from "./ui/layout/MessageBubble";
 export { DataRow, RecordRow } from "./ui/layout/RecordRow";
-export { TextContent } from "./ui/layout/TextContent";
+export { InlineText, TextContent } from "./ui/layout/TextContent";
 export { WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
+export { SectionLink } from "./ui/navigation/Link";
 export { NavigationButton } from "./ui/navigation/NavigationButton";
 export { type NavItem, NavList } from "./ui/navigation/NavList";
 export { Pagination } from "./ui/navigation/Pagination";
 export { SubNavigation } from "./ui/navigation/SubNavigation";
+export { ActionDropdown, ActionMenu, CopyMenuAction, MenuAction } from "./ui/overlays/ActionMenu";

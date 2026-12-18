@@ -1,11 +1,21 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { PanelContent } from "../layout/Panel";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActionsContext } from "./DialogActions";
+import { firstControl, tabStops } from "./focus";
+import { useOverlayPresence } from "./useOverlayPresence";
 
 // nativni navrat fokusu po odpojeni dialogu nemusi zachovat puvodni ovladac
 function restoreFocus(previous: Element | null) {
@@ -24,6 +34,7 @@ export function Dialog({
   open,
   onClose,
   title,
+  headerActions,
   description,
   children,
   className,
@@ -33,10 +44,12 @@ export function Dialog({
   cancelLabel,
   initialFocus = showCancel ? "title" : "first-control",
   size = "standard",
+  contentKey,
 }: {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title: string | ReactElement;
+  headerActions?: ReactNode;
   description?: string;
   children: ReactNode;
   className?: string;
@@ -46,115 +59,54 @@ export function Dialog({
   cancelLabel?: string;
   initialFocus?: "first-control" | "title";
   size?: "compact" | "standard" | "wide" | "workspace";
+  contentKey?: string | number;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
-  const animationRef = useRef<Animation | null>(null);
   const previousFocus = useRef<Element | null>(null);
-  const [present, setPresent] = useState(open);
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const previousContentKey = useRef(contentKey);
   const titleId = useId();
   const descriptionId = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    const style = getComputedStyle(dialog);
-    const duration = (token: string) => {
-      const value = style.getPropertyValue(token).trim();
-      return (Number.parseFloat(value) || 0) * (value.endsWith("ms") ? 1 : 1000);
-    };
-    const transform = style.transform;
-    const opacity = style.opacity;
-    animationRef.current?.cancel();
-    const reduced =
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      document.documentElement.dataset.reduceMotion === "true" ||
-      typeof dialog.animate !== "function";
-    const close = () => {
-      dialog.close();
-      setPresent(false);
-      restoreFocus(previousFocus.current);
-      previousFocus.current = null;
-    };
     if (open) {
-      const entering = !dialog.open;
-      if (entering) {
+      if (!dialog.open) {
         previousFocus.current = document.activeElement;
         dialog.showModal();
-      }
-      setPresent(true);
-      dialog.dataset.state = "open";
-      if (presentation === "dialog" && entering && !reduced) {
-        animationRef.current = dialog.animate(
-          [
-            { opacity: 0, transform: "translateY(8px) scale(0.985)" },
-            { opacity: 1, transform: "translateY(0) scale(1)" },
-          ],
-          { duration: duration("--bod-motion-surface"), easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-        );
-      }
-      if (presentation === "drawer" && !reduced) {
-        animationRef.current = dialog.animate(
-          [
-            {
-              transform: entering ? "translateX(-100%)" : transform,
-              opacity: entering ? 0.8 : opacity,
-            },
-            { transform: "translateX(0)", opacity: 1 },
-          ],
-          {
-            duration: duration("--bod-motion-surface"),
-            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-            fill: "both",
-          },
-        );
-      }
-      if (entering) {
-        const controls = Array.from(
-          dialog.querySelectorAll<HTMLElement>(
-            "button, a[href], input, select, textarea, [tabindex]",
-          ),
-        ).filter(
-          (element) =>
-            !element.classList.contains("dialog-content") &&
-            element.tabIndex >= 0 &&
-            !element.matches(":disabled") &&
-            !element.closest('[inert], [aria-hidden="true"]') &&
-            element.getClientRects().length > 0,
-        );
         const target =
-          initialFocus === "title"
-            ? titleRef.current
-            : (controls.find((element) => element.hasAttribute("autofocus")) ??
-              controls[0] ??
-              titleRef.current);
+          initialFocus === "title" ? titleRef.current : (firstControl(dialog) ?? titleRef.current);
         target?.focus({ preventScroll: true });
         dialog.scrollTop = 0;
       }
     } else if (dialog.open) {
-      dialog.dataset.state = "closing";
-      if (presentation === "drawer" && !reduced) {
-        const animation = dialog.animate(
-          [
-            { transform, opacity },
-            { transform: "translateX(-100%)", opacity: 0.8 },
-          ],
-          {
-            duration: duration("--bod-motion-fast"),
-            easing: "cubic-bezier(0.4, 0, 1, 1)",
-            fill: "both",
-          },
-        );
-        animationRef.current = animation;
-        void animation.finished
-          .then(() => {
-            if (animationRef.current === animation) close();
-          })
-          .catch(() => {});
-      } else close();
+      dialog.close();
+      restoreFocus(previousFocus.current);
+      previousFocus.current = null;
     }
-  }, [open, initialFocus, presentation]);
+  }, [open, initialFocus]);
+  const present = useOverlayPresence(ref, open);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const dialog = ref.current;
+    if (!open || !viewport || !dialog || presentation === "drawer") return;
+    const resize = () => {
+      const keyboard = viewport.scale === 1 && viewport.height < window.innerHeight - 1;
+      dialog.toggleAttribute("data-constrained", keyboard);
+      if (!keyboard) return;
+      dialog.style.setProperty("--dialog-top", `${viewport.offsetTop}px`);
+      dialog.style.setProperty("--dialog-height", `${viewport.height}px`);
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [open, presentation]);
   useEffect(() => {
     const dialog = ref.current;
     if (!open || initialFocus !== "first-control" || !footer || !dialog?.open) return;
@@ -163,15 +115,21 @@ export function Dialog({
       document.activeElement === titleRef.current ||
       !dialog.contains(document.activeElement)
     ) {
-      footer
-        .querySelector<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled)")
-        ?.focus({ preventScroll: true });
+      firstControl(footer)?.focus({ preventScroll: true });
     }
   }, [footer, open, initialFocus]);
   useEffect(() => {
+    if (previousContentKey.current === contentKey) return;
+    previousContentKey.current = contentKey;
+    if (!open || !ref.current?.open) return;
+    // novy krok zacina nadpisem; fokus nesmi zustat na odstranene nebo zakazane akci
+    titleRef.current?.focus({ preventScroll: true });
+    ref.current.querySelector<HTMLElement>(".dialog-content")?.scrollTo({ top: 0 });
+    footer?.scrollTo({ top: 0 });
+  }, [contentKey, open, footer]);
+  useEffect(() => {
     const dialog = ref.current;
     return () => {
-      animationRef.current?.cancel();
       if (dialog?.open) dialog.close();
       if (previousFocus.current) {
         restoreFocus(previousFocus.current);
@@ -184,24 +142,15 @@ export function Dialog({
       ref={ref}
       data-presentation={presentation}
       data-size={size}
-      style={open || present ? undefined : { display: "none" }}
+      inert={!open}
+      aria-busy={busy || undefined}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onKeyDown={(event) => {
         if (event.defaultPrevented) return;
         if (event.key === "Tab" || event.key === "Escape") event.stopPropagation();
         if (event.key === "Tab") {
-          const controls = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>(
-              'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-            ),
-          ).filter(
-            (element) =>
-              element.tabIndex >= 0 &&
-              !element.matches(":disabled") &&
-              !element.closest('[inert], [aria-hidden="true"]') &&
-              element.getClientRects().length > 0,
-          );
+          const controls = tabStops(event.currentTarget);
           const first = controls[0];
           const last = controls.at(-1);
           if (!first) {
@@ -210,7 +159,9 @@ export function Dialog({
           }
           if (
             event.shiftKey &&
-            (document.activeElement === first || document.activeElement === event.currentTarget)
+            (document.activeElement === first ||
+              document.activeElement === event.currentTarget ||
+              document.activeElement === titleRef.current)
           ) {
             event.preventDefault();
             last?.focus();
@@ -235,7 +186,7 @@ export function Dialog({
       }}
       className={cn("app-dialog", className)}
     >
-      {(open || present) && (
+      {present && (
         <>
           {presentation === "drawer" ? (
             <h2 id={titleId} ref={titleRef} tabIndex={-1} className="sr-only">
@@ -247,6 +198,7 @@ export function Dialog({
                 <h2 id={titleId} ref={titleRef} tabIndex={-1} className="dialog-title">
                   {title}
                 </h2>
+                {headerActions}
                 {showCancel && (
                   <NavigationButton
                     aria-label={cancelLabel ?? t("common.close")}

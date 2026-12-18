@@ -1,8 +1,8 @@
 from typing import Any
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_core.users.models import utcnow
 from sqlalchemy import and_, or_, select
 
@@ -30,13 +30,13 @@ def work_items(
                 submissions,
                 and_(
                     submissions.c.assignment_id == assignments.c.id,
-                    submissions.c.student_id == actor.user.id,
+                    submissions.c.student_id == actor.person_id,
                 ),
             )
         )
         .where(
             assignments.c.status == "published",
-            assignments.c.recipient_ids.contains([str(actor.user.id)]),
+            assignments.c.recipient_ids.contains([str(actor.person_id)]),
             or_(
                 submissions.c.id.is_(None), submissions.c.workflow_status == "returned"
             ),

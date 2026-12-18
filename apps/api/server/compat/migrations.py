@@ -1,7 +1,7 @@
 """Frozen historical conversions; new schema changes belong to owned upgrades."""
 
 from bod_core.access.repository import AccessRepository
-from bod_core.access.services import AccessService
+from bod_core.access.service import AccessService
 from sqlalchemy import Connection, Engine, inspect, text
 from sqlmodel import Session, SQLModel
 
@@ -20,6 +20,10 @@ VERSION = "20261022_01_access"
 def migrate(engine: Engine) -> None:
     """Historical fixture entry point; application startup uses core.migrations."""
     with engine.begin() as connection:
+        if "users" in inspect(connection).get_table_names():
+            from bod_core.people.migrations import prepare_legacy_people
+
+            prepare_legacy_people(connection)
         upgrade_legacy(connection)
 
 

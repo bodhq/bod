@@ -14,6 +14,7 @@ import {
 } from "@bod/core";
 
 import { excuseStates } from "../attendance";
+import { AttendanceDeadline } from "./AttendanceDeadline";
 import { AttendanceLessonSummary } from "./AttendanceLessonSummary";
 
 export function AttendanceRecordRow({
@@ -44,7 +45,6 @@ export function AttendanceRecordRow({
           : moduleI18n.t("classbook:copy.thisLessonCannotBeAddedToThe");
   const showReason = selectionEnabled && !!reason && !checked;
   const reasonId = `attendance-selection-${record.id}`;
-  const lesson = `${record.subject_name}, ${record.starts_at ? dateLabel(record.starts_at, true) : moduleI18n.t("classbook:copy.dateNotSpecified")}`;
   return (
     <AttendanceRecordFrame
       selection={
@@ -59,12 +59,12 @@ export function AttendanceRecordRow({
                 ? moduleI18n.t("classbook:copy.oneRequestCanContainNoMoreThan")
                 : undefined)
             }
-            label={
-              <span className="sr-only">
-                {moduleI18n.t("classbook:copy.select")}
-                {lesson}
-              </span>
-            }
+            aria-label={t("copy.selectAbsence", {
+              subject: record.subject_name,
+              date: record.starts_at
+                ? dateLabel(record.starts_at, true)
+                : t("copy.dateNotSpecified"),
+            })}
             onChange={(event) => onCheckedChange(event.target.checked)}
           />
         )
@@ -96,6 +96,7 @@ export function AttendanceRecordRow({
             {reason}
           </p>
         )}
+        {(record.deadline_at || record.submission_at) && <AttendanceDeadline record={record} />}
         {record.excuse_reason && (
           <details>
             <DisclosureSummary tabIndex={0}>{t("review.reason")}</DisclosureSummary>

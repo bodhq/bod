@@ -1,60 +1,44 @@
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, ClassVar, Literal
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import authorize, require
-from bod_core.domain.workflows import audit, check_revision, record_revision, service
-from bod_core.operations.service import (
-    IdempotentCommand,
-    RevisionCommand,
-    digest,
-    execute,
-)
+from bod_core.domain.schemas import DomainInput, DomainRead
+from bod_core.domain.service import DomainService, authorize, require
+from bod_core.domain.workflows import audit, record_revision, service
+from bod_core.operations.schemas import IdempotentCommand, RevisionCommand
+from bod_core.operations.service import digest, execute
+from bod_core.people.cards import IdentityCard
+from bod_core.people.repository import account_ids
 from bod_school.audiences import teaches_group
 from bod_school.repository import group_students
-from fastapi import APIRouter, Depends, Query
 from pydantic import Field
-from sqlalchemy import and_, select
+from sqlalchemy import select
+from sqlmodel import Session
 
+from .history import admit
 from .models import (
     CommunicationChange,
     CommunicationChannel,
     CommunicationChannelPermission,
     CommunicationTeam,
     CommunicationTeamMember,
-    Conversation,
     ConversationMember,
 )
 
-router = APIRouter(
-    prefix="/communication/teams",
-    tags=["communication teams"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
 
-
-class TeamCreate(IdempotentCommand):
-    name: str = Field(min_length=1, max_length=200)
-    kind: Literal["teaching", "project"]
-    school_year_id: UUID | None = None
-    group_id: UUID | None = None
-    subject_id: UUID | None = None
-    context_date: date | None = None
-    member_ids: list[UUID] = Field(default_factory=list, max_length=100)
+def teaching_accounts(
+    repo: DomainRepository, group_id: UUID, on_date: date
+) -> set[UUID]:
+    return account_ids(repo, group_students(repo, group_id, on_date))
 
 
 class TeamRead(DomainRead):
+    description: str | None = None
+    avatar_url: str | None = None
+    avatar_kind: Literal["default", "custom"] = "default"
     id: UUID
     name: str
     kind: Literal["teaching", "project"]
@@ -71,11 +55,16 @@ class TeamRead(DomainRead):
     revision: str = ""
 
 
-class ChannelCreate(IdempotentCommand):
-    name: str = Field(min_length=1, max_length=200)
+ChannelMode = Literal["discussion", "announcement", "private"]
 
 
 class ChannelRead(DomainRead):
+    archived_at: datetime | None = None
+    position: int = 0
+    description: str | None = None
+    revision: str = ""
+    team: TeamRead | None = None
+    mode: ChannelMode = "discussion"
     id: UUID
     team_id: UUID
     conversation_id: UUID
@@ -85,15 +74,17 @@ class ChannelRead(DomainRead):
     can_read: bool = True
     can_write: bool = True
     can_moderate: bool = False
+    can_pin: bool = False
     can_manage: bool = False
 
 
-class SetChannelPermission(IdempotentCommand):
+class ChannelRule(DomainInput):
     user_id: UUID
     can_read: bool
     can_write: bool
     can_moderate: bool = False
-    history_access: Literal["all"] | None = None
+    can_pin: bool | None = None
+    history_access: Literal["all", "since_join"] | None = None
 
 
 class ChannelPermissionRead(DomainRead):
@@ -102,16 +93,9 @@ class ChannelPermissionRead(DomainRead):
     can_read: bool
     can_write: bool
     can_moderate: bool
+    can_pin: bool
     updated_by: UUID
     updated_at: datetime
-
-
-class ChannelMemberCapabilities(DomainRead):
-    user_id: UUID
-    role: Literal["owner", "member"]
-    can_read: bool
-    can_write: bool
-    can_moderate: bool
 
 
 def team_member(
@@ -153,6 +137,7 @@ def validate_activity_channel(
         members
         and members[0]["removed_at"] is None
         and team["archived_at"] is None
+        and channel["archived_at"] is None
         and (not permissions or permissions[0]["can_write"])
         and (team["group_id"] is None or team["group_id"] == activity["group_id"])
         and (team["subject_id"] is None or team["subject_id"] == activity["subject_id"])
@@ -185,7 +170,8 @@ def validate_form_channel(
         return False
     channel = repo.one("communication_channels", id=channel_id)
     if (
-        repo.one("communication_teams", id=channel["team_id"])["archived_at"]
+        channel["archived_at"] is not None
+        or repo.one("communication_teams", id=channel["team_id"])["archived_at"]
         is not None
     ):
         return False
@@ -199,19 +185,29 @@ def validate_form_channel(
     members = repo.rows(
         "conversation_members", conversation_id=channel["conversation_id"]
     )
+    recipients = account_ids(
+        repo, {UUID(identity) for identity in version["recipient_ids"]}
+    )
     return all(
         row["removed_at"] is not None
         or row["user_id"] == actor.user.id
-        or str(row["user_id"]) in version["recipient_ids"]
+        or row["user_id"] in recipients
         for row in members
     )
 
 
 def team_view(row: dict[str, Any], role: str) -> dict[str, Any]:
+    avatar_path = f"/api/v1/communication/teams/{row['id']}/avatar/"
     return row | {
         "my_role": role,
+        "avatar_kind": "custom" if row.get("avatar_key") else "default",
+        "avatar_url": avatar_path + row["avatar_key"]
+        if row.get("avatar_key")
+        else None,
         "can_manage": role == "owner" and row.get("archived_at") is None,
-        "revision": record_revision(row),
+        "revision": record_revision(
+            {key: value for key, value in row.items() if key != "my_role"}
+        ),
     }
 
 
@@ -236,636 +232,404 @@ def channel_view(
         channel_id=channel["id"],
         user_id=actor.user.id,
     )
-    active = team["archived_at"] is None
+    active = team["archived_at"] is None and channel["archived_at"] is None
     return channel | {
+        "team": team_view(team, membership["role"]),
+        "revision": record_revision(channel),
         "can_read": not settings or settings[0]["can_read"],
         "can_write": active and (not settings or settings[0]["can_write"]),
         "can_moderate": active
         and (owner or bool(settings and settings[0]["can_moderate"])),
+        "can_pin": active and (owner or bool(settings and settings[0]["can_pin"])),
         "can_manage": active and owner,
     }
 
 
-def channel_read_allowed(
-    repo: DomainRepository, channel_id: UUID, user_id: UUID
+def channel_admission(
+    repo: DomainRepository,
+    channel: dict[str, Any],
+    user_id: UUID,
+    actor: AccessContext,
+    role: str,
+    targets: list[set[UUID] | None] | None = None,
 ) -> bool:
     rows = repo.rows(
-        "communication_channel_permissions", channel_id=channel_id, user_id=user_id
+        "communication_channel_permissions", channel_id=channel["id"], user_id=user_id
     )
-    return bool(not rows or rows[0]["can_read"])
-
-
-class TeachingTeamPreviewStudent(DomainRead):
-    user_id: UUID
-    name: str
-    account_active: bool
-    suggested: bool
-
-
-class TeachingTeamPreview(DomainRead):
-    school_year_id: UUID
-    school_year_name: str
-    group_id: UUID
-    group_name: str
-    subject_id: UUID
-    subject_name: str
-    context_date: date
-    owner_user_id: UUID
-    proposed_member_count: int
-    inactive_student_count: int
-    member_limit: Literal[100] = 100
-    selection_required: bool
-    parents_included: Literal[False] = False
-    channels_created: Literal[False] = False
-    preview_revision: str = Field(
-        description="Otisk náhledu; stávající příkaz založení jej neověřuje."
+    if role == "owner":
+        return True
+    if rows and rows[0]["origin"] == "explicit":
+        return bool(rows[0]["can_read"])
+    read, write, source = inherited_access(
+        channel,
+        user_id,
+        targets
+        if targets is not None
+        else rule_targets(repo, channel["inherited_rules"]),
     )
-    total: int
-    offset: int
-    limit: int
-    students: list[TeachingTeamPreviewStudent]
+    if rows or source != "channel" or channel["mode"] == "announcement":
+        key = {"channel_id": channel["id"], "user_id": user_id}
+        setting = repo.db.get(
+            CommunicationChannelPermission, key
+        ) or CommunicationChannelPermission(**key, updated_by=actor.user.id)
+        setting.origin = source
+        setting.can_read = read
+        setting.can_write = write
+        setting.can_moderate = False
+        setting.can_pin = False
+        repo.add(setting)
+    return read
 
 
-@router.get("/teaching-preview", response_model=TeachingTeamPreview)
-def teaching_team_preview(
-    school_year_id: UUID,
-    group_id: UUID,
-    subject_id: UUID,
-    context_date: date,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
-    )
+class InheritedRule(DomainInput):
+    role: Literal["member"] | None = None
+    group_id: UUID | None = None
+    on_date: date | None = None
+    can_read: bool
+    can_write: bool
 
-    def read(fresh: AccessContext) -> TeachingTeamPreview:
-        year = current.repo.one("school_years", id=school_year_id)
-        group = current.repo.one("teaching_groups", id=group_id)
-        subject = current.repo.one("subjects", id=subject_id)
+
+def rule_targets(
+    repo: DomainRepository,
+    rules: list[dict[str, Any]],
+    actor: AccessContext | None = None,
+) -> list[set[UUID] | None]:
+    from bod_school.directory import DirectoryFilters, roster_ids
+
+    result: list[set[UUID] | None] = []
+    for raw in rules:
+        rule = InheritedRule.model_validate(raw)
         require(
-            group["school_year_id"] == school_year_id
-            and year["starts_on"] <= context_date < year["ends_on"],
-            "Skupina a datum musí patřit do zvoleného školního roku.",
-            reason="communication_team_context_invalid",
+            not rule.can_write or rule.can_read,
+            "Zápis vyžaduje čtení.",
+            reason="communication_channel_permissions_invalid",
         )
-        authorize(
-            "communication.manage" in fresh.permissions
-            or teaches_group(current.repo, fresh, group_id, context_date, subject_id),
-            "Tým lze připravit pouze pro vlastní výuku.",
-        )
-        identities = group_students(current.repo, group_id, context_date)
-        users = current.repo.table("users")
-        rows = current.repo.db.execute(
-            select(
-                users.c.id,
-                users.c.display_name,
-                users.c.first_name,
-                users.c.last_name,
-                users.c.username,
-                users.c.is_active,
-            ).where(users.c.id.in_(identities))
-        ).mappings()
-        students = [
-            TeachingTeamPreviewStudent(
-                user_id=row["id"],
-                name=row["display_name"]
-                or " ".join(
-                    part for part in (row["first_name"], row["last_name"]) if part
-                )
-                or row["username"],
-                account_active=row["is_active"],
-                suggested=row["is_active"] and row["id"] != fresh.user.id,
-            )
-            for row in rows
-        ]
-        students.sort(
-            key=lambda student: (student.name.casefold(), str(student.user_id))
-        )
-        member_count = sum(student.suggested for student in students)
-        revision = digest(
-            {
-                "school_year_id": school_year_id,
-                "group_id": group_id,
-                "subject_id": subject_id,
-                "context_date": context_date,
-                "owner_user_id": fresh.user.id,
-                "students": [student.model_dump(mode="json") for student in students],
-            }
-        )
-        return TeachingTeamPreview(
-            school_year_id=school_year_id,
-            school_year_name=year["name"],
-            group_id=group_id,
-            group_name=group["name"],
-            subject_id=subject_id,
-            subject_name=subject["name"],
-            context_date=context_date,
-            owner_user_id=fresh.user.id,
-            proposed_member_count=member_count,
-            inactive_student_count=sum(
-                not student.account_active for student in students
-            ),
-            selection_required=member_count > 100,
-            preview_revision=revision,
-            total=len(students),
-            offset=offset,
-            limit=limit,
-            students=students[offset : offset + limit],
-        )
-
-    return current.transaction(actor, "communication.use", read)
-
-
-@router.post("", response_model=TeamRead, status_code=201)
-def create_team(
-    payload: TeamCreate, actor: CurrentContextDep, session: SessionDep
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
-    )
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        def apply() -> dict[str, Any]:
-            require(
-                len(payload.member_ids) == len(set(payload.member_ids)),
-                "Člen je zadán vícekrát.",
-            )
-            teaching_students: set[UUID] = set()
-            if payload.kind == "teaching":
-                require(
-                    payload.school_year_id is not None
-                    and payload.group_id is not None
-                    and payload.subject_id is not None
-                    and payload.context_date is not None,
-                    "Výukový tým vyžaduje rok, skupinu, předmět a datum.",
-                    reason="communication_team_context_missing",
-                )
-                assert (
-                    payload.school_year_id
-                    and payload.group_id
-                    and payload.subject_id
-                    and payload.context_date
-                )
-                year = current.repo.one("school_years", id=payload.school_year_id)
-                group = current.repo.one("teaching_groups", id=payload.group_id)
-                current.repo.one("subjects", id=payload.subject_id)
-                require(
-                    group["school_year_id"] == payload.school_year_id
-                    and year["starts_on"] <= payload.context_date < year["ends_on"],
-                    "Skupina a datum musí patřit do zvoleného školního roku.",
-                    reason="communication_team_context_invalid",
-                )
-                authorize(
-                    "communication.manage" in fresh.permissions
-                    or teaches_group(
-                        current.repo,
-                        fresh,
-                        payload.group_id,
-                        payload.context_date,
-                        payload.subject_id,
+        if rule.group_id and rule.on_date and not rule.role:
+            if actor:
+                people = roster_ids(
+                    repo,
+                    actor,
+                    DirectoryFilters.model_validate(
+                        {"group_id": rule.group_id, "on_date": rule.on_date}
                     ),
-                    "Tým lze založit pouze pro vlastní výuku.",
                 )
-                teaching_students = group_students(
-                    current.repo, payload.group_id, payload.context_date
-                )
+                result.append(account_ids(repo, people or set()))
             else:
-                require(
-                    payload.group_id is None
-                    and payload.subject_id is None
-                    and payload.context_date is None,
-                    "Projektový tým nemá výukový kontext.",
-                    reason="communication_team_context_invalid",
-                )
-                if payload.school_year_id is not None:
-                    current.repo.one("school_years", id=payload.school_year_id)
-            identities = set(payload.member_ids) | {fresh.user.id}
-            for identity in identities:
-                require(
-                    current.repo.one("users", id=identity)["is_active"],
-                    "Člen musí mít aktivní účet.",
-                )
-            entity = CommunicationTeam(
-                **payload.model_dump(exclude={"command_id", "member_ids"}),
-                created_by=fresh.user.id,
-            )
-            current.repo.add(entity)
-            current.repo.flush()
-            for identity in identities:
-                current.repo.add(
-                    CommunicationTeamMember(
-                        team_id=entity.id,
-                        user_id=identity,
-                        role="owner" if identity == fresh.user.id else "member",
-                        membership_source="teaching"
-                        if identity in teaching_students and identity != fresh.user.id
-                        else "manual",
-                    )
-                )
-            current.repo.flush()
-            audit(current, fresh, "communication.team_created", entity)
-            return TeamRead.model_validate(
-                team_view(entity.model_dump(), "owner")
-            ).model_dump(mode="json")
-
-        return execute(
-            current.repo, fresh, payload, "communication.team_create", None, apply
-        )
-
-    return current.transaction(actor, "communication.use", action)
-
-
-@router.get("", response_model=list[TeamRead])
-def list_teams(
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
-    )
-
-    def read(fresh: AccessContext) -> list[TeamRead]:
-        teams = current.repo.table("communication_teams")
-        members = current.repo.table("communication_team_members")
-        rows = current.repo.db.execute(
-            select(*teams.c, members.c.role.label("my_role"))
-            .join(members, members.c.team_id == teams.c.id)
-            .where(members.c.user_id == fresh.user.id, members.c.removed_at.is_(None))
-            .order_by(teams.c.name, teams.c.id)
-            .offset(offset)
-            .limit(limit)
-        ).mappings()
-        return [
-            TeamRead.model_validate(team_view(dict(row), row["my_role"]))
-            for row in rows
-        ]
-
-    return current.transaction(actor, "communication.use", read)
-
-
-@router.post("/{team_id}/archive", response_model=TeamRead)
-def archive_team(
-    team_id: UUID,
-    payload: RevisionCommand,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
-    )
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        authorize(
-            team_member(current.repo, fresh, team_id)["role"] == "owner",
-            "Tým archivuje vlastník.",
-        )
-
-        def apply() -> dict[str, Any]:
-            from bod_core.users.models import utcnow
-
-            entity = current.repo.entity(CommunicationTeam, {"id": team_id})
-            before = entity.model_dump()
-            check_revision(payload, before)
+                result.append(teaching_accounts(repo, rule.group_id, rule.on_date))
+        else:
             require(
-                entity.archived_at is None,
-                "Tým je již archivovaný.",
-                reason="communication_team_archived",
+                rule.role == "member" and not rule.group_id and not rule.on_date,
+                "Vyberte roli nebo skupinu k datu.",
+                reason="channel_rule_target_invalid",
             )
-            entity.archived_at, entity.archived_by = utcnow(), fresh.user.id
-            current.repo.add(entity)
-            current.repo.flush()
-            audit(current, fresh, "communication.team_archived", entity, before)
-            return TeamRead.model_validate(
-                team_view(entity.model_dump(), "owner")
-            ).model_dump(mode="json")
-
-        return execute(
-            current.repo, fresh, payload, "communication.team_archive", team_id, apply
-        )
-
-    return current.transaction(actor, "communication.use", action)
+            result.append(None)
+    return result
 
 
-@router.post("/{team_id}/channels", response_model=ChannelRead, status_code=201)
-def create_channel(
-    team_id: UUID,
-    payload: ChannelCreate,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
+def inherited_access(
+    channel: dict[str, Any], uid: UUID, targets: list[set[UUID] | None]
+) -> tuple[bool, bool, str]:
+    matches = [
+        (r, t)
+        for r, t in zip(channel["inherited_rules"], targets, strict=True)
+        if t is None or uid in t
+    ]
+    if not matches:
+        return channel["mode"] != "private", channel["mode"] == "discussion", "channel"
+    groups = [rule for rule, target in matches if target is not None]
+    rules = groups or [rule for rule, _ in matches]
+    return (
+        all(r["can_read"] for r in rules),
+        all(r["can_write"] for r in rules),
+        "group" if groups else "role",
     )
 
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        authorize(
-            team_member(current.repo, fresh, team_id)["role"] == "owner",
-            "Kanály spravuje vlastník týmu.",
+
+def reconcile(
+    current: DomainService,
+    actor: AccessContext,
+    channel: dict[str, Any],
+    targets: list[set[UUID] | None],
+) -> None:
+    repo = current.repo
+    permissions = {
+        r["user_id"]: r
+        for r in repo.rows(
+            "communication_channel_permissions", channel_id=channel["id"]
+        )
+    }
+    for member in repo.rows("communication_team_members", team_id=channel["team_id"]):
+        uid = member["user_id"]
+        old = permissions.get(uid)
+        if (
+            member["role"] == "owner"
+            or member["removed_at"]
+            or old
+            and old["origin"] == "explicit"
+        ):
+            continue
+        read, write, source = inherited_access(channel, uid, targets)
+        if old and (old["can_read"], old["can_write"], old["origin"]) == (
+            read,
+            write,
+            source,
+        ):
+            continue
+        apply_channel_rule(
+            current,
+            actor,
+            channel["team_id"],
+            channel["id"],
+            ChannelRule(
+                user_id=uid,
+                can_read=read,
+                can_write=write,
+                history_access="since_join" if read else None,
+            ),
+            origin=source,
         )
 
-        def apply() -> dict[str, Any]:
-            authorize(
-                team_member(current.repo, fresh, team_id)["role"] == "owner",
-                "Kanály spravuje vlastník týmu.",
-            )
-            require_active_team(current.repo, team_id)
-            conversation = Conversation(
-                kind="group", title=payload.name, created_by=fresh.user.id
-            )
-            current.repo.add(conversation)
-            current.repo.flush()
-            for row in current.repo.rows("communication_team_members", team_id=team_id):
-                if row["removed_at"] is None:
-                    current.repo.add(
-                        ConversationMember(
-                            conversation_id=conversation.id, user_id=row["user_id"]
-                        )
-                    )
-            channel = CommunicationChannel(
-                team_id=team_id,
-                conversation_id=conversation.id,
-                name=payload.name,
-                created_by=fresh.user.id,
-            )
-            current.repo.add(channel)
-            current.repo.flush()
-            audit(current, fresh, "communication.channel_created", channel)
-            return ChannelRead.model_validate(
-                channel_view(current.repo, fresh, channel.model_dump())
-            ).model_dump(mode="json")
 
-        return execute(
-            current.repo, fresh, payload, "communication.channel_create", team_id, apply
-        )
-
-    return current.transaction(actor, "communication.use", action)
-
-
-@router.get("/{team_id}/channels", response_model=list[ChannelRead])
-def list_channels(
-    team_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
+def refresh_roster_permissions(
+    repo: DomainRepository, rows: list[dict[str, Any]]
+) -> None:
+    actor = repo.db.info.get("domain_actor")
+    if not actor:
+        return
     current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
+        repo.db, "communication_teams", CommunicationTeam, "communication.use"
     )
-
-    def read(fresh: AccessContext) -> list[ChannelRead]:
-        team_member(current.repo, fresh, team_id)
-        channels = current.repo.table("communication_channels")
-        members = current.repo.table("conversation_members")
-        rows = current.repo.db.execute(
-            select(channels)
-            .join(
-                members,
-                and_(
-                    members.c.conversation_id == channels.c.conversation_id,
-                    members.c.user_id == fresh.user.id,
-                    members.c.removed_at.is_(None),
-                ),
+    table = repo.table("communication_channels")
+    for row in (
+        repo.db.execute(select(table).where(table.c.inherited_rules != []))
+        .mappings()
+        .all()
+    ):
+        if any(rule.get("group_id") for rule in row["inherited_rules"]):
+            reconcile(
+                current, actor, dict(row), rule_targets(repo, row["inherited_rules"])
             )
-            .where(channels.c.team_id == team_id)
-            .order_by(channels.c.name, channels.c.id)
-            .offset(offset)
-            .limit(limit)
-        ).mappings()
-        return [
-            ChannelRead.model_validate(channel_view(current.repo, fresh, dict(row)))
-            for row in rows
+
+
+def teaching_revision(
+    repo: DomainRepository,
+    actor: AccessContext,
+    year: UUID,
+    group: UUID,
+    subject: UUID,
+    day: date,
+    people: set[UUID],
+) -> str:
+    users = repo.table("users")
+    rows = repo.db.execute(
+        select(
+            users.c.person_id, users.c.id, users.c.is_active, users.c.activation_pending
+        )
+        .where(users.c.person_id.in_(people))
+        .order_by(users.c.id)
+    ).mappings()
+    return digest(
+        [
+            year,
+            group,
+            subject,
+            day,
+            actor.user.id,
+            sorted(people),
+            [dict(row) for row in rows],
         ]
+    )
 
-    return current.transaction(actor, "communication.use", read)
 
-
-@router.get(
-    "/{team_id}/channels/{channel_id}/permissions",
-    response_model=list[ChannelMemberCapabilities],
-)
-def list_channel_permissions(
+def apply_channel_rule(
+    current: DomainService,
+    fresh: AccessContext,
     team_id: UUID,
     channel_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
+    payload: ChannelRule,
+    origin: str = "explicit",
+) -> dict[str, Any]:
+    from bod_core.users.models import utcnow
+
+    if origin == "explicit":
+        require_active_team(current.repo, team_id)
+    channel = current.repo.one("communication_channels", id=channel_id)
+    require(channel["team_id"] == team_id, "Kanál nepatří k týmu.")
+    target = current.repo.rows(
+        "communication_team_members", team_id=team_id, user_id=payload.user_id
     )
-
-    def read(fresh: AccessContext) -> list[ChannelMemberCapabilities]:
-        authorize(
-            team_member(current.repo, fresh, team_id)["role"] == "owner",
-            "Oprávnění kanálu spravuje vlastník týmu.",
-        )
-        channel = current.repo.one("communication_channels", id=channel_id)
-        require(channel["team_id"] == team_id, "Kanál nepatří k týmu.")
-        writable = (
-            current.repo.one("communication_teams", id=team_id)["archived_at"] is None
-        )
-        members = current.repo.table("communication_team_members")
-        rows = list(
-            current.repo.db.execute(
-                select(members)
-                .where(members.c.team_id == team_id, members.c.removed_at.is_(None))
-                .order_by(members.c.joined_at, members.c.user_id)
-                .offset(offset)
-                .limit(limit)
-            ).mappings()
-        )
-        permissions = {
-            row["user_id"]: row
-            for row in current.repo.rows(
-                "communication_channel_permissions", channel_id=channel_id
-            )
-        }
-        return [
-            ChannelMemberCapabilities(
-                user_id=row["user_id"],
-                role=row["role"],
-                can_read=permissions[row["user_id"]]["can_read"]
-                if row["user_id"] in permissions
-                else True,
-                can_write=writable
-                and (
-                    permissions[row["user_id"]]["can_write"]
-                    if row["user_id"] in permissions
-                    else True
-                ),
-                can_moderate=writable
-                and (
-                    row["role"] == "owner"
-                    or bool(permissions.get(row["user_id"], {}).get("can_moderate"))
-                ),
-            )
-            for row in rows
-        ]
-
-    return current.transaction(actor, "communication.use", read)
-
-
-@router.post(
-    "/{team_id}/channels/{channel_id}/permissions", response_model=ChannelPermissionRead
-)
-def set_channel_permission(
-    team_id: UUID,
-    channel_id: UUID,
-    payload: SetChannelPermission,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
+    require(
+        bool(target) and target[0]["removed_at"] is None,
+        "Člen týmu není dostupný.",
     )
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        authorize(
-            team_member(current.repo, fresh, team_id)["role"] == "owner",
-            "Oprávnění kanálu spravuje vlastník týmu.",
+    require(
+        target[0]["role"] != "owner",
+        "Přístup vlastníka nelze odebrat.",
+        reason="communication_channel_owner_required",
+    )
+    require(
+        payload.can_read
+        or not (payload.can_write or payload.can_moderate or payload.can_pin),
+        "Zápis, připínání i moderování vyžadují právo číst.",
+        reason="communication_channel_permissions_invalid",
+    )
+    cid = channel["conversation_id"]
+    memberships = current.repo.rows(
+        "conversation_members", conversation_id=cid, user_id=payload.user_id
+    )
+    was_active = bool(memberships and memberships[0]["removed_at"] is None)
+    require(
+        not payload.can_read or was_active or payload.history_access is not None,
+        "Přístup ke kanálu vyžaduje volbu rozsahu historie.",
+        reason="communication_channel_history_access_required",
+    )
+    require(
+        payload.can_read or payload.history_access is None,
+        "Přístup k historii lze potvrdit pouze při povolení čtení.",
+    )
+    rows = current.repo.rows(
+        "communication_channel_permissions",
+        channel_id=channel_id,
+        user_id=payload.user_id,
+    )
+    entity = (
+        current.repo.entity(
+            CommunicationChannelPermission,
+            {"channel_id": channel_id, "user_id": payload.user_id},
         )
-
-        def apply() -> dict[str, Any]:
-            from bod_core.users.models import utcnow
-
-            require_active_team(current.repo, team_id)
-            channel = current.repo.one("communication_channels", id=channel_id)
-            require(channel["team_id"] == team_id, "Kanál nepatří k týmu.")
-            target = current.repo.rows(
-                "communication_team_members", team_id=team_id, user_id=payload.user_id
-            )
-            require(
-                bool(target) and target[0]["removed_at"] is None,
-                "Člen týmu není dostupný.",
-            )
-            require(
-                target[0]["role"] != "owner",
-                "Přístup vlastníka nelze odebrat.",
-                reason="communication_channel_owner_required",
-            )
-            require(
-                payload.can_read or not (payload.can_write or payload.can_moderate),
-                "Zápis i moderování vyžadují právo číst.",
-                reason="communication_channel_permissions_invalid",
-            )
-            cid = channel["conversation_id"]
-            memberships = current.repo.rows(
-                "conversation_members", conversation_id=cid, user_id=payload.user_id
-            )
-            was_active = bool(memberships and memberships[0]["removed_at"] is None)
-            require(
-                not payload.can_read or was_active or payload.history_access == "all",
-                "Přístup ke kanálu vyžaduje potvrzení celé historie.",
-                reason="communication_channel_history_access_required",
-            )
-            require(
-                payload.can_read or payload.history_access is None,
-                "Přístup k historii lze potvrdit pouze při povolení čtení.",
-            )
-            rows = current.repo.rows(
-                "communication_channel_permissions",
-                channel_id=channel_id,
-                user_id=payload.user_id,
-            )
-            entity = (
-                current.repo.entity(
-                    CommunicationChannelPermission,
-                    {"channel_id": channel_id, "user_id": payload.user_id},
-                )
-                if rows
-                else CommunicationChannelPermission(
-                    channel_id=channel_id,
-                    user_id=payload.user_id,
-                    updated_by=fresh.user.id,
-                )
-            )
-            before = entity.model_dump(mode="json") if rows else None
-            now = utcnow()
-            entity.can_read, entity.can_write, entity.can_moderate = (
-                payload.can_read,
-                payload.can_write,
-                payload.can_moderate,
-            )
-            entity.updated_by, entity.updated_at = fresh.user.id, now
-            current.repo.add(entity)
-            if memberships or payload.can_read:
-                member_row = (
-                    current.repo.entity(
-                        ConversationMember,
-                        {"conversation_id": cid, "user_id": payload.user_id},
-                    )
-                    if memberships
-                    else ConversationMember(
-                        conversation_id=cid, user_id=payload.user_id
-                    )
-                )
-                member_row.removed_at = None if payload.can_read else now
-                if payload.can_read and not was_active:
-                    member_row.joined_at = now
-                current.repo.add(member_row)
-                if was_active != payload.can_read:
-                    current.repo.add(
-                        CommunicationChange(
-                            conversation_id=cid,
-                            event_type="membership_added"
-                            if payload.can_read
-                            else "membership_removed",
-                            actor_id=fresh.user.id,
-                            target_user_id=payload.user_id,
-                        )
-                    )
-            current.repo.flush()
-            audit(
-                current,
-                fresh,
-                "communication.channel_permission_changed",
-                entity,
-                before,
-            )
-            return ChannelPermissionRead.model_validate(entity).model_dump(mode="json")
-
-        return execute(
-            current.repo,
-            fresh,
-            payload,
-            "communication.channel_permission",
-            channel_id,
-            apply,
+        if rows
+        else CommunicationChannelPermission(
+            channel_id=channel_id,
+            user_id=payload.user_id,
+            updated_by=fresh.user.id,
         )
-
-    return current.transaction(actor, "communication.use", action)
-
-
-class TeamMemberRead(DomainRead):
-    user_id: UUID
-    name: str
-    role: Literal["owner", "member"]
-    joined_at: datetime
+    )
+    before = entity.model_dump(mode="json") if rows else None
+    now = utcnow()
+    entity.can_read, entity.can_write, entity.can_moderate = (
+        payload.can_read,
+        payload.can_write,
+        payload.can_moderate,
+    )
+    entity.can_pin = (
+        payload.can_moderate if payload.can_pin is None else payload.can_pin
+    )
+    entity.origin = origin
+    entity.updated_by, entity.updated_at = fresh.user.id, now
+    current.repo.add(entity)
+    if memberships or payload.can_read:
+        member_row = (
+            current.repo.entity(
+                ConversationMember,
+                {"conversation_id": cid, "user_id": payload.user_id},
+            )
+            if memberships
+            else ConversationMember(conversation_id=cid, user_id=payload.user_id)
+        )
+        member_row.removed_at = None if payload.can_read else now
+        if payload.can_read and not was_active:
+            member_row.joined_at = now
+            admit(current.repo, member_row, payload.history_access)
+        current.repo.add(member_row)
+        if was_active and payload.can_read:
+            current.repo.add(
+                CommunicationChange(
+                    conversation_id=cid,
+                    event_type="permissions_changed",
+                    actor_id=fresh.user.id,
+                    target_user_id=payload.user_id,
+                    private_to=payload.user_id,
+                )
+            )
+        if was_active != payload.can_read:
+            current.repo.add(
+                CommunicationChange(
+                    conversation_id=cid,
+                    event_type="membership_added"
+                    if payload.can_read
+                    else "membership_removed",
+                    actor_id=fresh.user.id,
+                    target_user_id=payload.user_id,
+                )
+            )
+    current.repo.flush()
+    audit(
+        current,
+        fresh,
+        "communication.channel_permission_changed",
+        entity,
+        before,
+    )
+    return ChannelPermissionRead.model_validate(entity).model_dump(mode="json")
 
 
 class ChangeTeamMember(IdempotentCommand):
     user_id: UUID
     active: bool
-    history_access: Literal["all"] | None = Field(
+    history_access: Literal["all", "since_join"] | None = Field(
         default=None,
-        description="Při přidání potvrzuje přístup k celé dosavadní historii kanálů.",
+        description="Zpřístupnit celou historii nebo jen nové příspěvky.",
     )
 
 
 class TeamMembershipResult(DomainRead):
     user_id: UUID
     active: bool
-    history_access: Literal["all"] | None
+    history_access: Literal["all", "since_join"] | None
+
+
+@dataclass
+class ChannelSnapshot:
+    channel: dict[str, Any]
+    rules: list[dict[str, Any]]
+    members: list[dict[str, Any]]
+    targets: list[set[UUID] | None]
+
+    def admission_count(self, additions: set[UUID]) -> int:
+        explicit = {
+            r["user_id"]: r["can_read"] for r in self.rules if r["origin"] == "explicit"
+        }
+        return sum(
+            explicit[uid]
+            if uid in explicit
+            else inherited_access(self.channel, uid, self.targets)[0]
+            for uid in additions
+        )
+
+    def evidence(self) -> list[Any]:
+        return [self.channel, self.rules, self.members, self.targets]
+
+
+def channel_snapshots(
+    repo: DomainRepository, channels: list[dict[str, Any]]
+) -> list[ChannelSnapshot]:
+    return [
+        ChannelSnapshot(
+            channel=channel,
+            rules=sorted(
+                repo.rows(
+                    "communication_channel_permissions", channel_id=channel["id"]
+                ),
+                key=lambda row: row["user_id"],
+            ),
+            members=sorted(
+                repo.rows(
+                    "conversation_members", conversation_id=channel["conversation_id"]
+                ),
+                key=lambda row: row["user_id"],
+            ),
+            targets=rule_targets(repo, channel["inherited_rules"]),
+        )
+        for channel in sorted(channels, key=lambda row: row["id"])
+    ]
 
 
 class TeamSyncPreview(DomainRead):
+    channel_additions: dict[str, int] = Field(default_factory=dict)
+    member_limit: int = 501
+    pending_activation_count: int = 0
+    without_account_count: int = 0
+    resulting_member_count: int = 0
     team_id: UUID
     on_date: date
     add_user_ids: list[UUID]
@@ -875,21 +639,19 @@ class TeamSyncPreview(DomainRead):
     legacy_member_candidates: list[UUID]
     legacy_candidates_to_remove: list[UUID]
     channel_count: int
-    history_access: Literal["all"] = "all"
+    history_access: Literal["all", "since_join"] = "all"
     preview_revision: str
     can_apply: bool
 
 
-class TeamSyncCommand(IdempotentCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"adopt_user_ids"})
-    on_date: date
-    expected_preview_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
-    history_access: Literal["all"]
-    adopt_user_ids: list[UUID] = Field(default_factory=list, max_length=100)
-
-
 def calculate_team_sync(
-    repo: DomainRepository, actor: AccessContext, team_id: UUID, on_date: date
+    repo: DomainRepository,
+    actor: AccessContext,
+    team_id: UUID,
+    on_date: date,
+    history_access: Literal["all", "since_join"] = "all",
+    *,
+    snapshots: list[ChannelSnapshot] | None = None,
 ) -> TeamSyncPreview:
     authorize(
         team_member(repo, actor, team_id)["role"] == "owner",
@@ -907,12 +669,24 @@ def calculate_team_sync(
         or teaches_group(repo, actor, team["group_id"], on_date, team["subject_id"]),
         "Synchronizace vyžaduje oprávnění k výuce.",
     )
-    roster = group_students(repo, team["group_id"], on_date)
-    accounts = {row["id"]: row for row in repo.rows("users") if row["id"] in roster}
+    people = group_students(repo, team["group_id"], on_date)
+    users = repo.table("users")
+    accounts = [
+        dict(row)
+        for row in repo.db.execute(
+            select(
+                users.c.id,
+                users.c.person_id,
+                users.c.is_active,
+                users.c.activation_pending,
+            )
+            .where(users.c.person_id.in_(people))
+            .order_by(users.c.id)
+        ).mappings()
+    ]
+    roster = {r["id"] for r in accounts}
     active_roster = {
-        identity
-        for identity in roster
-        if identity in accounts and accounts[identity]["is_active"]
+        r["id"] for r in accounts if r["is_active"] and not r["activation_pending"]
     }
     members = repo.rows("communication_team_members", team_id=team_id)
     active = {row["user_id"]: row for row in members if row["removed_at"] is None}
@@ -926,46 +700,41 @@ def calculate_team_sync(
     manual = {
         identity
         for identity, row in active.items()
-        if row["membership_source"] == "manual"
+        if row["membership_source"] == "manual" and row["role"] != "owner"
     }
     inactive = roster - active_roster
-    original_roster = group_students(repo, team["group_id"], team["context_date"])
+    original_roster = teaching_accounts(repo, team["group_id"], team["context_date"])
     candidates = (manual & original_roster) - {actor.user.id}
     channels = repo.rows("communication_channels", team_id=team_id)
-    channel_permissions = [
-        row
-        for channel in channels
-        for row in repo.rows(
-            "communication_channel_permissions", channel_id=channel["id"]
-        )
-    ]
-    channel_members = [
-        row
-        for channel in channels
-        for row in repo.rows(
-            "conversation_members", conversation_id=channel["conversation_id"]
-        )
-    ]
+    states = channel_snapshots(repo, channels)
+    if snapshots is not None:
+        snapshots.extend(states)
     revision = digest(
         {
             "team": team,
+            "history_access": history_access,
             "on_date": on_date,
             "members": sorted(members, key=lambda row: str(row["user_id"])),
+            "people": sorted(people),
             "roster": sorted(roster, key=str),
             "active_roster": sorted(active_roster, key=str),
             "original_roster": sorted(original_roster, key=str),
-            "channels": sorted((row["id"] for row in channels), key=str),
-            "channel_permissions": sorted(
-                channel_permissions,
-                key=lambda row: (str(row["channel_id"]), str(row["user_id"])),
-            ),
-            "channel_members": sorted(
-                channel_members,
-                key=lambda row: (str(row["conversation_id"]), str(row["user_id"])),
-            ),
+            "channels": [state.evidence() for state in states],
+            "accounts": accounts,
+            "actor_id": actor.user.id,
         }
     )
     return TeamSyncPreview(
+        channel_additions={
+            str(state.channel["id"]): state.admission_count(additions)
+            for state in states
+        },
+        pending_activation_count=sum(
+            account["activation_pending"] for account in accounts
+        ),
+        history_access=history_access,
+        without_account_count=len(people) - len(roster),
+        resulting_member_count=len(active) - len(removals) + len(additions),
         team_id=team_id,
         on_date=on_date,
         add_user_ids=sorted(additions, key=str),
@@ -976,320 +745,500 @@ def calculate_team_sync(
         legacy_candidates_to_remove=sorted(candidates - active_roster, key=str),
         channel_count=len(channels),
         preview_revision=revision,
-        can_apply=len(active) - len(removals) + len(additions) <= 101,
+        can_apply=len(active) - len(removals) + len(additions) <= 501,
     )
 
 
-@router.get("/{team_id}/sync-preview", response_model=TeamSyncPreview)
-def team_sync_preview(
-    team_id: UUID, on_date: date, actor: CurrentContextDep, session: SessionDep
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
-    )
-    return current.transaction(
-        actor,
-        "communication.use",
-        lambda fresh: calculate_team_sync(current.repo, fresh, team_id, on_date),
-    )
-
-
-@router.post("/{team_id}/sync", response_model=TeamSyncPreview)
-def sync_team(
-    team_id: UUID,
-    payload: TeamSyncCommand,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
-    )
-
-    def action(fresh: AccessContext) -> dict[str, Any]:
-        calculate_team_sync(current.repo, fresh, team_id, payload.on_date)
-
-        def apply() -> dict[str, Any]:
-            from bod_core.operations.service import reject
-            from bod_core.users.models import utcnow
-
-            preview = calculate_team_sync(current.repo, fresh, team_id, payload.on_date)
-            if preview.preview_revision != payload.expected_preview_revision:
-                reject("stale_preview", "Členství nebo podklady výuky se změnily.")
-            require(
-                preview.can_apply,
-                "Tým by překročil limit členů.",
-                reason="communication_team_member_limit",
-            )
-            requested_adoptions = set(payload.adopt_user_ids)
-            require(
-                len(requested_adoptions) == len(payload.adopt_user_ids)
-                and requested_adoptions <= set(preview.legacy_member_candidates),
-                "Převzít lze pouze nabídnuté členy původní výuky.",
-                reason="communication_team_adoption_invalid",
-            )
-            for identity in requested_adoptions:
-                entity = current.repo.entity(
-                    CommunicationTeamMember, {"team_id": team_id, "user_id": identity}
-                )
-                adoption_before = entity.model_dump(mode="json")
-                entity.membership_source = "teaching"
-                current.repo.add(entity)
-                current.repo.flush()
-                audit(
-                    current,
-                    fresh,
-                    "communication.team_membership_adopted",
-                    entity,
-                    adoption_before,
-                )
-            now = utcnow()
-            channels = current.repo.rows("communication_channels", team_id=team_id)
-            for identity, adding in [(i, True) for i in preview.add_user_ids] + [
-                (i, False)
-                for i in sorted(
-                    set(preview.remove_user_ids)
-                    | (requested_adoptions & set(preview.legacy_candidates_to_remove)),
-                    key=str,
-                )
-            ]:
-                existing = current.repo.rows(
-                    "communication_team_members", team_id=team_id, user_id=identity
-                )
-                entity = (
-                    current.repo.entity(
-                        CommunicationTeamMember,
-                        {"team_id": team_id, "user_id": identity},
-                    )
-                    if existing
-                    else CommunicationTeamMember(team_id=team_id, user_id=identity)
-                )
-                before = entity.model_dump(mode="json") if existing else None
-                entity.membership_source = "teaching"
-                entity.removed_at = None if adding else now
-                if adding:
-                    entity.joined_at = now
-                current.repo.add(entity)
-                for channel in channels:
-                    cid = channel["conversation_id"]
-                    channel_active = adding and channel_read_allowed(
-                        current.repo, channel["id"], identity
-                    )
-                    rows = current.repo.rows(
-                        "conversation_members", conversation_id=cid, user_id=identity
-                    )
-                    if not rows and not channel_active:
-                        continue
-                    channel_member = (
-                        current.repo.entity(
-                            ConversationMember,
-                            {"conversation_id": cid, "user_id": identity},
-                        )
-                        if rows
-                        else ConversationMember(conversation_id=cid, user_id=identity)
-                    )
-                    channel_member.removed_at = None if channel_active else now
-                    if channel_active:
-                        channel_member.joined_at = now
-                    current.repo.add(channel_member)
-                    if not rows or (rows[0]["removed_at"] is None) != channel_active:
-                        current.repo.add(
-                            CommunicationChange(
-                                conversation_id=cid,
-                                event_type="membership_added"
-                                if channel_active
-                                else "membership_removed",
-                                actor_id=fresh.user.id,
-                                target_user_id=identity,
-                            )
-                        )
-                current.repo.flush()
-                audit(
-                    current,
-                    fresh,
-                    "communication.team_membership_synced",
-                    entity,
-                    before,
-                )
-            return preview.model_dump(mode="json")
-
-        return execute(
-            current.repo, fresh, payload, "communication.team_sync", team_id, apply
-        )
-
-    return current.transaction(actor, "communication.use", action)
-
-
-@router.get("/{team_id}/members", response_model=list[TeamMemberRead])
-def list_team_members(
-    team_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = service(
-        session, "communication_teams", CommunicationTeam, "communication.use"
-    )
-
-    def read(fresh: AccessContext) -> list[TeamMemberRead]:
-        team_member(current.repo, fresh, team_id)
-        members = current.repo.table("communication_team_members")
-        users = current.repo.table("users")
-        rows = current.repo.db.execute(
-            select(
-                members.c.user_id,
-                members.c.role,
-                members.c.joined_at,
-                users.c.display_name,
-                users.c.first_name,
-                users.c.last_name,
-                users.c.username,
-            )
-            .join(users, users.c.id == members.c.user_id)
-            .where(members.c.team_id == team_id, members.c.removed_at.is_(None))
-            .order_by(members.c.joined_at, members.c.user_id)
-            .offset(offset)
-            .limit(limit)
-        ).mappings()
-        return [
-            TeamMemberRead(
-                user_id=row["user_id"],
-                name=row["display_name"]
-                or " ".join(
-                    part for part in (row["first_name"], row["last_name"]) if part
-                )
-                or row["username"],
-                role=row["role"],
-                joined_at=row["joined_at"],
-            )
-            for row in rows
-        ]
-
-    return current.transaction(actor, "communication.use", read)
-
-
-@router.post("/{team_id}/members", response_model=TeamMembershipResult)
-def change_team_member(
+def apply_change_team_member(
+    current: DomainService,
+    fresh: AccessContext,
     team_id: UUID,
     payload: ChangeTeamMember,
-    actor: CurrentContextDep,
-    session: SessionDep,
+    snapshots: list[ChannelSnapshot] | None = None,
+) -> dict[str, Any]:
+    if payload.active:
+        active_ids = {
+            row["user_id"]
+            for row in current.repo.rows("communication_team_members", team_id=team_id)
+            if row["removed_at"] is None
+        }
+        require(
+            payload.user_id in active_ids or len(active_ids) < 501,
+            "Skupina překračuje limit členů.",
+            reason="communication_member_limit",
+            context={"limit": 501},
+        )
+    from bod_core.users.models import utcnow
+
+    require_active_team(current.repo, team_id)
+    require(
+        not payload.active or payload.history_access is not None,
+        "Zvolte, odkdy člen uvidí historii kanálů.",
+        reason="communication_team_history_access_required",
+    )
+    require(
+        payload.active or payload.history_access is None,
+        "Přístup k historii se zadává pouze při přidání člena.",
+    )
+    if payload.active:
+        require(
+            current.repo.one("users", id=payload.user_id)["is_active"],
+            "Člen musí mít aktivní účet.",
+        )
+    rows = current.repo.rows(
+        "communication_team_members", team_id=team_id, user_id=payload.user_id
+    )
+    require(bool(rows) or payload.active, "Člen týmu neexistuje.")
+    require(
+        not rows or rows[0]["role"] != "owner" or payload.active,
+        "Vlastníka týmu nelze odebrat.",
+        reason="communication_team_owner_required",
+    )
+    entity = (
+        current.repo.entity(
+            CommunicationTeamMember,
+            {"team_id": team_id, "user_id": payload.user_id},
+        )
+        if rows
+        else CommunicationTeamMember(team_id=team_id, user_id=payload.user_id)
+    )
+    before = entity.model_dump(mode="json") if rows else None
+    now = utcnow()
+    if payload.active and rows and entity.removed_at is not None:
+        entity.joined_at = now
+    entity.removed_at = None if payload.active else now
+    current.repo.add(entity)
+    channels = (
+        current.repo.rows("communication_channels", team_id=team_id)
+        if snapshots is None
+        else [state.channel for state in snapshots]
+    )
+    targets = {state.channel["id"]: state.targets for state in snapshots or []}
+    for channel in channels:
+        conversation_id = channel["conversation_id"]
+        channel_active = payload.active and channel_admission(
+            current.repo,
+            channel,
+            payload.user_id,
+            fresh,
+            entity.role,
+            targets.get(channel["id"]),
+        )
+        membership = current.repo.rows(
+            "conversation_members",
+            conversation_id=conversation_id,
+            user_id=payload.user_id,
+        )
+        if not membership and not channel_active:
+            continue
+        channel_member = (
+            current.repo.entity(
+                ConversationMember,
+                {
+                    "conversation_id": conversation_id,
+                    "user_id": payload.user_id,
+                },
+            )
+            if membership
+            else ConversationMember(
+                conversation_id=conversation_id, user_id=payload.user_id
+            )
+        )
+        if channel_active and (not membership or channel_member.removed_at is not None):
+            admit(current.repo, channel_member, payload.history_access)
+            channel_member.joined_at = now
+        channel_member.removed_at = None if channel_active else now
+        current.repo.add(channel_member)
+        if (
+            not membership
+            or bool(membership[0]["removed_at"] is None) != channel_active
+        ):
+            current.repo.add(
+                CommunicationChange(
+                    conversation_id=conversation_id,
+                    event_type="membership_added"
+                    if channel_active
+                    else "membership_removed",
+                    actor_id=fresh.user.id,
+                    target_user_id=payload.user_id,
+                )
+            )
+    current.repo.flush()
+    audit(current, fresh, "communication.team_membership_changed", entity, before)
+    return TeamMembershipResult(
+        user_id=payload.user_id,
+        active=payload.active,
+        history_access=payload.history_access if payload.active else None,
+    ).model_dump(mode="json")
+
+
+def channel_projection(
+    repo: DomainRepository, actor: AccessContext, channel_id: UUID
+) -> dict[str, Any] | None:
+    if not can_view_activity_channel(repo, actor, channel_id):
+        return None
+    channel = repo.one("communication_channels", id=channel_id)
+    team = repo.one("communication_teams", id=channel["team_id"])
+    return {
+        "channel_id": channel_id,
+        "conversation_id": channel["conversation_id"],
+        "channel_name": channel["name"],
+        "team_name": team["name"],
+        "archived": team["archived_at"] is not None
+        or channel["archived_at"] is not None,
+        "open_target": {
+            "module": "communication",
+            "resource": "conversations",
+            "record_id": channel["conversation_id"],
+            "api_path": "/api/v1/communication/conversations/"
+            + str(channel["conversation_id"])
+            + "/messages",
+        },
+    }
+
+
+class PermissionSelection(DomainInput):
+    rules: list[ChannelRule] = Field(default_factory=list, max_length=500)
+    inherited_rules: list[InheritedRule] | None = Field(default=None, max_length=50)
+
+
+class PermissionConfirmation(RevisionCommand):
+    selection: PermissionSelection
+
+
+class PermissionPlan(DomainRead):
+    preview_revision: str
+    confirmation_available: bool
+    blocker: str | None = None
+    count: int
+
+
+def permission_batch(
+    team_id: UUID,
+    channel_id: UUID,
+    selection: PermissionSelection,
+    actor: AccessContext,
+    session: Session,
+    command: PermissionConfirmation | None = None,
 ) -> object:
+    from bod_core.operations.service import preview_validation, reject
+
     current = service(
         session, "communication_teams", CommunicationTeam, "communication.use"
     )
+    repo = current.repo
 
     def action(fresh: AccessContext) -> dict[str, Any]:
         authorize(
-            team_member(current.repo, fresh, team_id)["role"] == "owner",
-            "Členy spravuje vlastník týmu.",
+            team_member(repo, fresh, team_id)["role"] == "owner",
+            "Oprávnění spravuje vlastník.",
         )
+        channel = repo.one("communication_channels", id=channel_id)
+        authorize(channel["team_id"] == team_id, "Kanál není dostupný.")
 
         def apply() -> dict[str, Any]:
-            from bod_core.users.models import utcnow
+            inherited = (
+                [r.model_dump(mode="json") for r in selection.inherited_rules]
+                if selection.inherited_rules is not None
+                else None
+            )
+            targets = rule_targets(repo, inherited or [], fresh)
+            require(
+                bool(selection.rules) or inherited is not None,
+                "Vyberte oprávnění.",
+                reason="channel_selection_empty",
+            )
+            revision = digest(
+                [
+                    channel,
+                    targets,
+                    require_active_team(repo, team_id),
+                    selection.model_dump(),
+                    fresh.user.id,
+                    sorted(
+                        repo.rows("communication_team_members", team_id=team_id),
+                        key=digest,
+                    ),
+                    sorted(
+                        repo.rows(
+                            "communication_channel_permissions", channel_id=channel_id
+                        ),
+                        key=digest,
+                    ),
+                    sorted(
+                        repo.rows(
+                            "conversation_members",
+                            conversation_id=channel["conversation_id"],
+                        ),
+                        key=digest,
+                    ),
+                ]
+            )
 
-            require_active_team(current.repo, team_id)
-            require(
-                not payload.active or payload.history_access == "all",
-                "Přidání člena vyžaduje potvrzení přístupu k celé historii kanálů.",
-                reason="communication_team_history_access_required",
-            )
-            require(
-                payload.active or payload.history_access is None,
-                "Přístup k historii se zadává pouze při přidání člena.",
-            )
-            if payload.active:
+            def write() -> None:
                 require(
-                    current.repo.one("users", id=payload.user_id)["is_active"],
-                    "Člen musí mít aktivní účet.",
+                    len({rule.user_id for rule in selection.rules})
+                    == len(selection.rules),
+                    "Člen se opakuje.",
+                    reason="channel_member_duplicate",
                 )
-            rows = current.repo.rows(
-                "communication_team_members", team_id=team_id, user_id=payload.user_id
-            )
-            require(bool(rows) or payload.active, "Člen týmu neexistuje.")
-            require(
-                not rows or rows[0]["role"] != "owner" or payload.active,
-                "Vlastníka týmu nelze odebrat.",
-                reason="communication_team_owner_required",
-            )
-            entity = (
-                current.repo.entity(
-                    CommunicationTeamMember,
-                    {"team_id": team_id, "user_id": payload.user_id},
-                )
-                if rows
-                else CommunicationTeamMember(team_id=team_id, user_id=payload.user_id)
-            )
-            before = entity.model_dump(mode="json") if rows else None
-            now = utcnow()
-            if payload.active and rows and entity.removed_at is not None:
-                entity.joined_at = now
-            entity.removed_at = None if payload.active else now
-            current.repo.add(entity)
-            for channel in current.repo.rows("communication_channels", team_id=team_id):
-                conversation_id = channel["conversation_id"]
-                channel_active = payload.active and channel_read_allowed(
-                    current.repo, channel["id"], payload.user_id
-                )
-                membership = current.repo.rows(
-                    "conversation_members",
-                    conversation_id=conversation_id,
-                    user_id=payload.user_id,
-                )
-                if not membership and not channel_active:
-                    continue
-                channel_member = (
-                    current.repo.entity(
-                        ConversationMember,
-                        {
-                            "conversation_id": conversation_id,
-                            "user_id": payload.user_id,
-                        },
-                    )
-                    if membership
-                    else ConversationMember(
-                        conversation_id=conversation_id, user_id=payload.user_id
-                    )
-                )
-                if (
-                    channel_active
-                    and membership
-                    and channel_member.removed_at is not None
-                ):
-                    channel_member.joined_at = now
-                channel_member.removed_at = None if channel_active else now
-                current.repo.add(channel_member)
-                if (
-                    not membership
-                    or bool(membership[0]["removed_at"] is None) != channel_active
-                ):
-                    current.repo.add(
-                        CommunicationChange(
-                            conversation_id=conversation_id,
-                            event_type="membership_added"
-                            if channel_active
-                            else "membership_removed",
-                            actor_id=fresh.user.id,
-                            target_user_id=payload.user_id,
-                        )
-                    )
-            current.repo.flush()
-            audit(
-                current, fresh, "communication.team_membership_changed", entity, before
-            )
-            return TeamMembershipResult(
-                user_id=payload.user_id,
-                active=payload.active,
-                history_access="all" if payload.active else None,
+                for rule in selection.rules:
+                    apply_channel_rule(current, fresh, team_id, channel_id, rule)
+
+                if inherited is not None:
+                    entity = repo.entity(CommunicationChannel, {"id": channel_id})
+                    entity.inherited_rules = inherited
+                    repo.add(entity)
+                    repo.flush()
+                    reconcile(current, fresh, entity.model_dump(), targets)
+
+            blocker = None
+            if command:
+                if command.expected_revision != revision:
+                    reject("stale_preview", "Obnovte náhled oprávnění.")
+                write()
+            else:
+                error = preview_validation(repo, write)
+                if error:
+                    blocker = error.reason or error.code.value
+            return PermissionPlan(
+                preview_revision=revision,
+                confirmation_available=not blocker,
+                blocker=blocker,
+                count=len(selection.rules) + len(inherited or []),
             ).model_dump(mode="json")
 
-        return execute(
-            current.repo,
-            fresh,
-            payload,
-            "communication.team_membership",
-            team_id,
-            apply,
-        )
+        if command:
+            return execute(
+                repo,
+                fresh,
+                command,
+                "communication.channel_permissions",
+                channel_id,
+                apply,
+            )
+        return apply()
 
     return current.transaction(actor, "communication.use", action)
+
+
+def effective_accounts(
+    repo: DomainRepository, excluded_role: str | None = None
+) -> set[UUID]:
+    roles = repo.table("user_roles")
+    permissions = repo.table("role_permissions")
+    users = repo.table("users")
+    query = (
+        select(roles.c.user_id)
+        .join(permissions, roles.c.role_code == permissions.c.role_code)
+        .join(users, users.c.id == roles.c.user_id)
+        .where(
+            users.c.is_active.is_(True),
+            permissions.c.permission_code == "communication.use",
+        )
+    )
+    if excluded_role is not None:
+        query = query.where(roles.c.role_code != excluded_role)
+    return set(repo.db.scalars(query))
+
+
+def uncovered_teams(repo: DomainRepository, excluded: set[UUID]) -> set[UUID]:
+    members = repo.table("communication_team_members")
+    owners = select(members.c.team_id, members.c.user_id).where(
+        members.c.role == "owner", members.c.removed_at.is_(None)
+    )
+    active = effective_accounts(repo) - excluded
+    rows = repo.db.execute(owners).all()
+    return {team for team, uid in rows if uid in excluded} - {
+        team for team, uid in rows if uid in active
+    }
+
+
+def protect_owners(repo: DomainRepository, excluded: set[UUID]) -> None:
+    from bod_core.operations.service import reject
+
+    if excluded and uncovered_teams(repo, excluded):
+        reject(
+            "communication_successor_required",
+            "Před deaktivací předejte vlastnictví týmů.",
+        )
+
+
+def before_deactivation(session: Session, user_id: UUID) -> None:
+    protect_owners(DomainRepository(session), {user_id})
+
+
+def before_role_change(session: Session, user_id: UUID, roles: set[str]) -> None:
+    repo = DomainRepository(session)
+    permissions = repo.table("role_permissions")
+    if user_id in effective_accounts(repo) and not session.scalar(
+        select(permissions.c.role_code)
+        .where(
+            permissions.c.role_code.in_(roles),
+            permissions.c.permission_code == "communication.use",
+        )
+        .limit(1)
+    ):
+        protect_owners(repo, {user_id})
+
+
+def before_permission_change(
+    session: Session, code: str, permissions: set[str]
+) -> None:
+    if "communication.use" not in permissions:
+        repo = DomainRepository(session)
+        protect_owners(repo, effective_accounts(repo) - effective_accounts(repo, code))
+
+
+class OwnershipImpact(DomainRead):
+    team_id: UUID
+    name: str
+    revision: str
+    candidates: list[UUID]
+
+
+class TeamCreate(IdempotentCommand):
+    expected_preview_revision: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$"
+    )
+    manual_user_ids: list[UUID] = Field(default_factory=list, max_length=500)
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
+        {"expected_preview_revision", "manual_user_ids"}
+    )
+    name: str = Field(min_length=1, max_length=200)
+    kind: Literal["teaching", "project"]
+    school_year_id: UUID | None = None
+    group_id: UUID | None = None
+    subject_id: UUID | None = None
+    context_date: date | None = None
+    member_ids: list[UUID] = Field(default_factory=list, max_length=500)
+
+
+class ChannelCreate(IdempotentCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"mode", "member_ids"})
+    mode: ChannelMode = "discussion"
+    member_ids: list[UUID] = Field(default_factory=list, max_length=500)
+
+    name: str = Field(min_length=1, max_length=200)
+
+
+class SetChannelPermission(ChannelRule, IdempotentCommand):
+    pass
+
+
+class ChannelMemberCapabilities(DomainRead):
+    origin: Literal["owner", "channel", "explicit", "group", "role"]
+    user_id: UUID
+    role: Literal["owner", "member"]
+    can_read: bool
+    can_write: bool
+    can_moderate: bool
+    can_pin: bool
+
+
+class TeachingTeamPreviewStudent(IdentityCard):
+    user_id: UUID
+    activation_pending: bool
+    account_active: bool
+    suggested: bool
+
+
+class TeachingTeamPreview(DomainRead):
+    school_year_id: UUID
+    school_year_name: str
+    group_id: UUID
+    group_name: str
+    subject_id: UUID
+    subject_name: str
+    context_date: date
+    owner_user_id: UUID
+    proposed_member_count: int
+    inactive_student_count: int
+    pending_activation_count: int
+    without_account_count: int
+    member_limit: Literal[500] = 500
+    selection_required: bool
+    parents_included: Literal[False] = False
+    channels_created: Literal[False] = False
+    preview_revision: str
+    total: int
+    offset: int
+    limit: int
+    students: list[TeachingTeamPreviewStudent]
+
+
+OwnerAction = Literal["add_owner", "transfer"]
+
+
+class OwnerOptions(DomainRead):
+    allowed_owner_actions: list[OwnerAction] = Field(default_factory=list)
+    owner_action_reason: str | None = None
+
+
+def owner_options(
+    current: DomainService, actor: AccessContext, user_id: UUID, role: str
+) -> OwnerOptions:
+    if user_id == actor.user.id:
+        return OwnerOptions(owner_action_reason="communication_owner_self")
+    user = current.repo.one("users", id=user_id)
+    roles = current.access.repo.role_codes(user_id)
+    if not (
+        user["is_active"]
+        and any(
+            "communication.use" in current.access.repo.permission_codes(code)
+            for code in roles
+        )
+        and (
+            "teacher" in roles
+            or (
+                user["person_id"]
+                and current.repo.rows(
+                    "school_person_roles", person_id=user["person_id"], role="teacher"
+                )
+            )
+        )
+    ):
+        return OwnerOptions(owner_action_reason="communication_owner_unavailable")
+    if role == "owner":
+        return OwnerOptions(
+            allowed_owner_actions=["transfer"],
+            owner_action_reason="communication_already_owner",
+        )
+    return OwnerOptions(allowed_owner_actions=["add_owner", "transfer"])
+
+
+class TeamMemberRead(IdentityCard, OwnerOptions):
+    user_id: UUID
+    role: Literal["owner", "member"]
+    joined_at: datetime
+
+
+class TeamSyncCommand(IdempotentCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"adopt_user_ids"})
+    on_date: date
+    expected_preview_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    history_access: Literal["all", "since_join"]
+    adopt_user_ids: list[UUID] = Field(default_factory=list, max_length=500)
+
+
+class OwnershipChange(RevisionCommand):
+    user_id: UUID
+    operation: Literal["transfer", "add_owner"]
+    history_access: Literal["all", "since_join"]
+
+
+class TeamEvent(DomainRead):
+    id: UUID
+    change: Literal["added", "removed", "changed"]
+    actor_label: str | None
+    target_label: str | None
+    event_code: str
+    actor_user_id: UUID | None
+    created_at: datetime
+    user_id: UUID | None
+    channel_id: UUID | None
+    role: str | None
+    can_read: bool | None
+    can_write: bool | None
+    can_moderate: bool | None
+    can_pin: bool | None

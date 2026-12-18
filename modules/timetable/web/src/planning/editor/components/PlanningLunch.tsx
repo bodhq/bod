@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   useQueryValue,
   useTranslation,
   ValueText,
@@ -16,7 +17,7 @@ import {
 import { Utensils } from "lucide-react";
 import { useState } from "react";
 
-import { usePlanningLunch } from "../../analysis/usePlanningLunch";
+import { usePlanningLunch } from "../../analysis/hooks/usePlanningLunch";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 
@@ -25,10 +26,15 @@ export function PlanningLunch({ model, onRules }: { model: Model; onRules?: () =
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
+      <NavigationButton
+        size="default"
+        aria-label={t("lunch.open")}
+        title={t("lunch.open")}
+        onClick={() => setOpen(true)}
+      >
         <Utensils size={18} aria-hidden="true" />
-        {t("lunch.open")}
-      </Button>
+        <span className="planner-tool-label">{t("lunch.open")}</span>
+      </NavigationButton>
       {open && <LunchDialog model={model} onClose={() => setOpen(false)} onRules={onRules} />}
     </>
   );

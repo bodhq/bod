@@ -1,12 +1,12 @@
 from uuid import UUID
 
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
-from fastapi import APIRouter, Query
+from fastapi import Query
 
-from ..planning_router import router as base_router
-from ..planning_router import service
+from ..planning import service
 from ..planning_schemas import PlacementResult, PlanningCommand
 from ..repository import PlanningSnapshot
+from ..routes._shared import planning_router
 from .progress import placement_result_revision
 from .schemas import (
     GenerationAccept,
@@ -19,12 +19,7 @@ from .schemas import (
 )
 from .service import accept_run, assess_acceptance, control_run, start_run
 
-router = APIRouter(
-    prefix=base_router.prefix,
-    tags=["timetable generation"],
-    dependencies=base_router.dependencies,
-    responses=base_router.responses,
-)
+router = planning_router("timetable generation")
 
 
 @router.get("/generation-capabilities", response_model=GenerationCapabilities)

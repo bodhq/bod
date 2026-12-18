@@ -1,19 +1,25 @@
 import type { AbsenceSummary } from "@bod/api-client";
 import type { AttendanceGrouping } from "../attendance-overview";
+import type { useAttendanceOverview } from "../hooks/useAttendanceOverview";
 
-import { DataTable, DateText, EmptyState, useTranslation } from "@bod/core";
+import { ButtonLink, DataTable, DateText, EmptyState, useTranslation } from "@bod/core";
 export function AttendanceOverview({
   summary,
   grouping,
+  requestStudent,
+  dayActions,
 }: {
   summary?: AbsenceSummary;
   grouping: AttendanceGrouping;
+  requestStudent?: string;
+  dayActions?: ReturnType<typeof useAttendanceOverview>["actions"];
 }) {
   const { t, i18n } = useTranslation("classbook");
   const number = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 });
+  const minutes = (count: number | undefined) =>
+    count === undefined ? t("overview.incomplete") : t("summary.minutes", { count });
   return (
     <div className="ui-stack">
-      <p>{t("summary.scope")}</p>
       {summary && !summary.recorded_scope_complete && (
         <p role="status">{t("summary.missing", { count: summary.missing_attendance_count })}</p>
       )}
@@ -25,6 +31,29 @@ export function AttendanceOverview({
           pending={!summary}
           rows={summary?.groups ?? []}
           getKey={(row) => row.day ?? row.subject_id ?? "unknown"}
+          actions={
+            requestStudent && grouping === "days" && dayActions?.size
+              ? (row) => {
+                  const action = row.day ? dayActions.get(row.day) : null;
+                  if (!action || !row.day) return null;
+                  const request = action.requests.size === 1 ? [...action.requests][0] : undefined;
+                  if (!action.eligible && !request) return t("attendance.pending");
+                  const query = new URLSearchParams({ student: requestStudent });
+                  if (action.eligible) {
+                    query.set("view", "attendance");
+                    query.set("absenceDay", row.day);
+                  } else if (request) {
+                    query.set("view", "excuses");
+                    query.set("request", request);
+                  }
+                  return (
+                    <ButtonLink size="sm" variant="secondary" href={`/app/classbook?${query}`}>
+                      {t(action.eligible ? "excuses.checkDay" : "attendance.pending")}
+                    </ButtonLink>
+                  );
+                }
+              : undefined
+          }
           columns={[
             {
               key: "group",
@@ -52,25 +81,28 @@ export function AttendanceOverview({
             {
               key: "absence",
               label: t("summary.absentTime"),
-              render: (row) => t("summary.minutes", { count: row.absent_minutes }),
+              render: (row) => minutes(row.absent_minutes),
             },
             {
               key: "excused",
               label: t("overview.excused"),
-              render: (row) => t("summary.minutes", { count: row.excused_minutes }),
+              render: (row) => minutes(row.excused_minutes),
             },
             {
               key: "unexcused",
               label: t("attendance.unexcused"),
-              render: (row) => t("summary.minutes", { count: row.unexcused_minutes }),
+              render: (row) => minutes(row.unexcused_minutes),
             },
             {
               key: "unresolved",
               label: t("overview.unresolved"),
-              render: (row) => t("summary.minutes", { count: row.unresolved_minutes }),
+              render: (row) => minutes(row.unresolved_minutes),
             },
           ]}
         />
+      )}
+      {summary && !!summary.groups.length && (
+        <p className="attendance-hint">{t("summary.scope")}</p>
       )}
     </div>
   );

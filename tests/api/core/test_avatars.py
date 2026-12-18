@@ -24,8 +24,8 @@ from server.main import app
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
-from .conftest import HEADERS
-from .test_access import complete_password, issue, sign_in
+from tests.api.factories.accounts import complete_password, issue, sign_in
+from tests.api.support.http import HEADERS
 
 
 def picture(format="PNG", size=(1000, 600)):

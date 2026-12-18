@@ -76,7 +76,7 @@ export function groupAttendance(
               ? new Date(`${day}T12:00:00Z`).toLocaleDateString(
                   moduleI18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ",
                   {
-                    timeZone: "Europe/Prague",
+                    timeZone: "UTC",
                     weekday: "long",
                   },
                 )

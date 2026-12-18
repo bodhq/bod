@@ -2,6 +2,9 @@ import type { ContentState } from "../ui/feedback/AsyncContent";
 
 import { hashKey } from "@tanstack/react-query";
 
+// kratky navrat ke stejnemu seznamu v ramci relace, nikdy k jinemu filtru
+export const recentListOptions = { staleTime: 10_000, gcTime: 45_000 } as const;
+
 type QueryContent<T> = {
   data: T | undefined;
   error: unknown;

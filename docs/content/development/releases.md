@@ -7,7 +7,10 @@ description: Od kontroly změny po platformní balíčky, attestace a nové vyd�
 
 GitHub zajišťuje kontroly a vydání, GitLab je školní mirror a sestavuje PDF.
 Workflow volá stejné příkazy `pnpm` jako vývojář. Závislosti zamykají uv a pnpm.
-`scripts/ci.py` řeší pouze metadata PR a výběr ovlivněných jobů.
+`scripts/ci.py` řeší metadata PR a výběr ovlivněných jobů. Formát nových
+commitů kontroluje `scripts/commit_conventions.py`, společný pro lokální
+hooky a krátký PR job. Pravidla a zapnutí hooků popisuje
+kořenový `CONTRIBUTING.md`.
 
 Pull request spouští jen části ovlivněné změnou. Python a web se kontrolují
 paralelně, každý pouze se svým toolchainem. Změna npm locku nespouští backendové
@@ -21,13 +24,18 @@ PostgreSQL a Redis scénáře mají vlastní integrační job a neopakují se v 
 jobu. Lokální `pnpm test` zůstává standardně sériové; stejný paralelní režim
 lze zvolit pomocí `PYTEST_ADDOPTS="-n 2 -m 'not postgres and not redis'"`.
 
-Pro pilotní řadu 0.2.x je minimální celkové pokrytí API dočasně 50 % místo
+Pro pilotní řadu 0.2.x sleduje pytest-cov host API, jádro a agendy Škola,
+Učebny, Rozvrh a Třídnice. Testy ostatních agend se spouštějí také, ale do
+procenta pokrytí se zatím nezapočítávají. Rozsah určuje
+[`pyproject.toml`](../../../pyproject.toml).
+
+Minimální pokrytí sledovaných balíčků je dočasně 50 % místo
 cílových 80 %. Výjimka umožňuje pilotní vydávání při doplňování regresních
 testů nově rozšířeného API; platí pro celou testovanou sadu v repozitáři,
 nejen pro studentské nasazení. Testy i měření pokrytí zůstávají povinné.
 Naměřených 58,16 % není dokladem úplného ověření ani produkční připravenosti.
-Návrat k 80 % sleduje [úkol #26](https://gitlab.spseplzen.cz/studentske-projekty/projekty-2026-2027/mtp1/navrh-a-implementace-modularniho-skolniho-informacniho-systemu/-/work_items/26);
-před vydáním mimo pilotní řadu je nutné výjimku znovu posoudit.
+Cílem zůstává 80 %; před vydáním mimo pilotní řadu je nutné výjimku
+znovu posoudit a doložit aktuální pokrytí.
 
 Při vydání se navíc prověří uzamčené Python runtime závislosti přes pip-audit
 a npm závislosti přes `pnpm audit --audit-level high`. Audit exportuje hashované

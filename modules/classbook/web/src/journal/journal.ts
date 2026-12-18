@@ -1,6 +1,6 @@
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { schoolDay } from "@bod/core";
+import { addDays, schoolDay } from "@bod/core";
 
 export interface JournalPage {
   key: string;
@@ -9,8 +9,6 @@ export interface JournalPage {
   lesson?: ScheduleLesson;
 }
 
-// A materialized lesson and its journal entry are one hour, including when the
-// schedule response has not yet acquired its occurrence ID after a mutation.
 export function buildJournalDay(
   entries: ClassbookEntriesRead[],
   planned: ScheduleLesson[],
@@ -19,23 +17,21 @@ export function buildJournalDay(
 ) {
   const matches = (item: { starts_at: string; group_id: string }) =>
     schoolDay(item.starts_at) === day && (!group || item.group_id === group);
-  const written = entries.filter(matches);
-  const pending = planned
-    .filter(matches)
-    .filter(
-      (lesson) =>
-        !written.some(
-          (entry) =>
-            (lesson.lesson_occurrence_id &&
-              entry.lesson_occurrence_id === lesson.lesson_occurrence_id) ||
-            (Date.parse(entry.starts_at) === Date.parse(lesson.starts_at) &&
-              entry.group_id === lesson.group_id &&
-              entry.subject_id === lesson.subject_id &&
-              entry.actual_teacher_id === lesson.teacher_id),
-        ),
-    );
+  return journalPages(entries.filter(matches), planned.filter(matches));
+}
+
+function journalPages(written: ClassbookEntriesRead[], planned: ScheduleLesson[]) {
+  // po zapisu jeste nemusi mit hodina v rozvrhu identifikator vyskytu
+  const recorded = written.map((entry) => ({ key: entry.id, starts: entry.starts_at, entry }));
+  const occurrences = new Set(written.map((entry) => entry.lesson_occurrence_id));
+  const identities = new Set(recorded.map(journalIdentity));
+  const pending = planned.filter(
+    (lesson) =>
+      !(lesson.lesson_occurrence_id && occurrences.has(lesson.lesson_occurrence_id)) &&
+      !identities.has(journalIdentity({ starts: lesson.starts_at, lesson })),
+  );
   const pages: JournalPage[] = [
-    ...written.map((entry) => ({ key: entry.id, starts: entry.starts_at, entry })),
+    ...recorded,
     ...pending.map((lesson) => ({
       key: `${lesson.timetable_entry_id}:${lesson.scheduled_date}`,
       starts: lesson.starts_at,
@@ -45,7 +41,7 @@ export function buildJournalDay(
   return { pages, completed: written.filter((entry) => entry.status === "signed").length };
 }
 
-export function journalIdentity(page: JournalPage) {
+export function journalIdentity(page: Omit<JournalPage, "key">) {
   return [
     Date.parse(page.starts),
     page.entry?.group_id ?? page.lesson?.group_id,
@@ -70,6 +66,28 @@ export function chooseJournalPage(pages: JournalPage[], selected = "", now = Dat
     pages[0]
   );
 }
+export function nextUnfinishedLesson(
+  entries: ClassbookEntriesRead[],
+  lessons: ScheduleLesson[],
+  week: string,
+  chosen: JournalPage | undefined,
+  now = Date.now(),
+) {
+  const end = addDays(week, 7);
+  const withinWeek = (item: { starts_at: string }) => {
+    const day = schoolDay(item.starts_at);
+    return day >= week && day < end;
+  };
+  const { pages } = journalPages(entries.filter(withinWeek), lessons.filter(withinWeek));
+  const current = pages.findIndex((item) => item.key === chosen?.key);
+  return [...pages.slice(current + 1), ...pages.slice(0, Math.max(current, 0))].find(
+    (item) =>
+      item.entry?.status !== "signed" &&
+      item.lesson?.change_type !== "cancelled" &&
+      Date.parse(item.starts) <= now,
+  );
+}
+
 export function matchesJournalSelection(page: JournalPage, selected: string) {
   return [
     journalIdentity(page),

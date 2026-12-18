@@ -3,12 +3,13 @@
 import sys
 
 from bod_core.access.repository import AccessRepository
-from bod_core.access.services import AccessService
+from bod_core.access.service import AccessService
 from bod_core.database import engine
-from bod_core.users.avatar_service import AvatarService
-from server.database import init_db
+from bod_core.users.service import AvatarService
 from sqlalchemy.exc import OperationalError
 from sqlmodel import Session
+
+from server.database import init_db
 
 
 def main() -> None:

@@ -1,3 +1,4 @@
+import type { Row } from "@bod/core";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
@@ -11,20 +12,25 @@ import {
   NavigationButton,
   patchRow,
   RowActions,
-  rowLabel,
-  Select,
   useTranslation,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 
-import { movingBlockEntries } from "../placements";
+import { placementBlock } from "../placements";
 import { placementIssues } from "../validation";
 import { PlacementIssues } from "./PlacementIssues";
+import { PlacementRoomSelect } from "./PlacementRoomSelect";
 import { PlacementTerms } from "./PlacementTerms";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 
-export function PlacementInspector({ model }: { model: Model }) {
+export function PlacementInspector({
+  model,
+  onSwap,
+}: {
+  model: Model;
+  onSwap?: (row: Row) => void;
+}) {
   const { t } = useTranslation("timetable");
   const { inspected, inspectedAssignment, subject, group, name, writable } = model;
   const toggleLock = useMutation({
@@ -35,16 +41,13 @@ export function PlacementInspector({ model }: { model: Model }) {
     },
   });
   if (!inspected || !inspectedAssignment) return null;
-  const linked = new Set(
-    movingBlockEntries(
-      model.entries,
-      model.assignments,
-      model.planning.rows("teaching_block_members"),
-      inspected,
-      model.slots,
-    ),
+  const { linked, locked: linkedLocked } = placementBlock(
+    model.entries,
+    model.assignments,
+    model.planning.rows("teaching_block_members"),
+    inspected,
+    model.slots,
   );
-  const linkedLocked = model.entries.some((row) => linked.has(String(row.id)) && row.is_locked);
   const close = () => model.setInspectedId("");
   return (
     <Dialog
@@ -148,15 +151,29 @@ export function PlacementInspector({ model }: { model: Model }) {
                       ]
                 }
               />
-              <Button
-                disabled={linkedLocked || toggleLock.isPending}
-                onClick={() => {
-                  model.setMoving(inspected);
-                  close();
-                }}
-              >
-                {t("studio.move")}
-              </Button>
+              {onSwap && !inspected.is_locked && (
+                <Button
+                  variant="secondary"
+                  disabled={linkedLocked || toggleLock.isPending}
+                  onClick={() => {
+                    close();
+                    onSwap(inspected);
+                  }}
+                >
+                  {t("swap.action")}
+                </Button>
+              )}
+              {!inspected.is_locked && (
+                <Button
+                  disabled={linkedLocked || toggleLock.isPending}
+                  onClick={() => {
+                    model.setMoving(inspected);
+                    close();
+                  }}
+                >
+                  {t("studio.move")}
+                </Button>
+              )}
             </div>
           </DialogActions>
         )}
@@ -175,29 +192,22 @@ export function PlacementTools({ model }: { model: Model }) {
       aria-label={t("studio.options")}
       disabled={!selected}
     >
-      <Select
-        searchable
-        label={t("studio.roomChoice")}
-        value={roomId}
+      <PlacementRoomSelect
+        entry={{
+          teaching_assignment_id: selected?.id,
+          timetable_version_id: model.version.id,
+          room_id: roomId,
+        }}
+        entries={model.entries}
+        assignments={model.assignments}
+        context={model.context}
+        available={model.planning.available("rooms")}
         disabled={!selected || !!moving}
-        onValueChange={model.setRoomId}
-      >
-        <option value="">{t("studio.chooseRoomLater")}</option>
-        {model.planning
-          .rows("rooms")
-          .filter(
-            (room) =>
-              room.is_active !== false &&
-              (!selected?.required_room_type_code ||
-                room.room_type_code === selected.required_room_type_code),
-          )
-          .map((room) => (
-            <option key={String(room.id)} value={String(room.id)}>
-              {t("studio.roomOption", { name: rowLabel(room), capacity: String(room.capacity) })}
-            </option>
-          ))}
-      </Select>
+        label={t("studio.roomChoice")}
+        onChange={model.setRoomId}
+      />
       <ChoiceGroup
+        layout="list"
         label={t("studio.timeGuide")}
         value={model.preferredTime}
         onChange={model.setPreferredTime}

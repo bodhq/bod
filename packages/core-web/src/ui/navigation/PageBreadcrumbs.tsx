@@ -11,30 +11,21 @@ export interface PageBreadcrumbItem {
   href?: string;
 }
 
-const PageHeaderContext = createContext<{
-  breadcrumbs: PageBreadcrumbItem[];
-  actions: ReactNode;
-}>({ breadcrumbs: [], actions: null });
+const Breadcrumbs = createContext<PageBreadcrumbItem[]>([]);
 
 export function BreadcrumbsProvider({
   items,
-  actions,
   children,
 }: {
   items: PageBreadcrumbItem[];
-  actions?: ReactNode;
   children: ReactNode;
 }) {
-  return (
-    <PageHeaderContext.Provider value={{ breadcrumbs: items, actions: actions ?? null }}>
-      {children}
-    </PageHeaderContext.Provider>
-  );
+  return <Breadcrumbs.Provider value={items}>{children}</Breadcrumbs.Provider>;
 }
 
 export function PageBreadcrumbs({ currentTitle }: { currentTitle: string }) {
   const { t } = useTranslation();
-  const { breadcrumbs: items } = useContext(PageHeaderContext);
+  const items = useContext(Breadcrumbs);
   const hasCurrentCrumb = items.at(-1)?.title !== currentTitle;
   const trail = hasCurrentCrumb ? items : items.slice(0, -1);
   if (!trail.length) return null;
@@ -57,8 +48,4 @@ export function PageBreadcrumbs({ currentTitle }: { currentTitle: string }) {
       ))}
     </nav>
   );
-}
-
-export function PageHeaderActions() {
-  return useContext(PageHeaderContext).actions;
 }

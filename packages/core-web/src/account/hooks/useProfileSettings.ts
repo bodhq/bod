@@ -47,7 +47,22 @@ export function useProfileSettings() {
     const current = useAuthStore.getState().user;
     if (current && current.id === user?.id && current.active_role === user?.active_role) {
       // odpoved upravy profilu nesmi prepsat samostatne ulozeny jazyk
-      const updated = { ...current, ...next, locale: current.locale };
+      const updated = {
+        ...current,
+        ...next,
+        profile_sources:
+          next.profile_sources ??
+          (current.profile_sources
+            ? {
+                ...current.profile_sources,
+                login_email_verified:
+                  next.email === undefined || next.email === current.email
+                    ? current.profile_sources.login_email_verified
+                    : !!next.email_verified_at,
+              }
+            : undefined),
+        locale: current.locale,
+      };
       if (!hasSameAuthContext(current, updated)) queryClient.clear();
       useAuthStore.getState().setUser(updated);
     }
@@ -62,6 +77,10 @@ export function useProfileSettings() {
         email: values.email?.trim() || null,
         phone: values.phone?.trim() || null,
       };
+      const sources = user?.profile_sources;
+      if (sources)
+        for (const key of Object.keys(body) as (keyof ProfilePatch)[])
+          if (!sources.editable_fields.includes(key)) delete body[key];
       const result = await updateProfileApiV1UsersMePatch({ client: apiClient, body });
       return apiData(result);
     },

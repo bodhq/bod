@@ -17,7 +17,7 @@ export function PlacementTerms({
   const { t } = useTranslation("timetable");
   if (!rows.length) return <span>{t("compare.absent")}</span>;
   return (
-    <div className="ui-stack">
+    <span className="ui-stack">
       {rows.map((row) => {
         const slot = model.slots.find((item) => item.id === row.time_slot_id);
         return (
@@ -37,11 +37,15 @@ export function PlacementTerms({
               </ValueText>
             )}
             {includeRoom && (
-              <ValueText>{model.name(row.room_id, "rooms", t("studio.noRoom"))}</ValueText>
+              <ValueText>
+                {row.room_id
+                  ? model.name(row.room_id, "rooms", t("studio.room"))
+                  : t("studio.noRoom")}
+              </ValueText>
             )}
           </ValueGroup>
         );
       })}
-    </div>
+    </span>
   );
 }

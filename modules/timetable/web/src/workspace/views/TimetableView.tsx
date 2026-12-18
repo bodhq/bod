@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ScheduleWorkspace } from "../../schedule/views/ScheduleWorkspace";
 import { SubstitutionWorkspace } from "../../substitution/views/SubstitutionWorkspace";
 import { workspaceApi } from "../api";
-import { useTimetableNavigation } from "../useTimetableNavigation";
+import { useTimetableNavigation } from "../hooks/useTimetableNavigation";
 import "../visuals.css";
 import { PlannerWorkspace } from "./PlannerWorkspace";
 
@@ -30,6 +30,7 @@ export function TimetableView() {
   const { can, read, manage, selected } = navigation;
   return (
     <ModuleLayout
+      variant={selected === "schedule" ? "workspace" : "wide"}
       title={t("navigation.title")}
       navigation={
         manage ? (
@@ -41,7 +42,6 @@ export function TimetableView() {
           />
         ) : undefined
       }
-      className={selected === "manage" ? "timetable-planning-page" : undefined}
     >
       {!read && !manage ? (
         <EmptyState title={t("view.noAccess")}>{t("view.accessHint")}</EmptyState>

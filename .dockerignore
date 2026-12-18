@@ -28,7 +28,17 @@
 **/blob-report
 
 .local-notes/
+.vercel/
+var/
+docs/
+tests/
+apps/docs/
+apps/web/
+packages/core-web/
+packages/api-client/
+modules/*/web/
 deploy/config.env
+deploy/images.env
 deploy/.initialized
 deploy/.lock
 deploy/.pending-update

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 import { Popover } from "@base-ui/react/popover";
-import { CalendarDays, ChevronDown, X } from "lucide-react";
-import { useCallback, useId, useRef, useState } from "react";
+import { CalendarDays, ChevronDown, Clock3, X } from "lucide-react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
@@ -14,13 +14,18 @@ export function DatePickerField({
   title,
   summary,
   description,
-  error,
+  error: fieldError,
   disabled,
   fieldWidth,
   className,
   onOpen,
   onApply,
   applyLabel,
+  onClear,
+  step,
+  timeOnly,
+  requiredValue,
+  actions,
   children,
 }: FieldProps & {
   title: string;
@@ -30,16 +35,42 @@ export function DatePickerField({
   onOpen: () => void;
   onApply?: () => void;
   applyLabel?: string;
+  onClear?: () => void;
+  step?: "calendar" | "clock";
+  timeOnly?: boolean;
+  requiredValue?: string;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const popup = useRef<HTMLDivElement>(null);
+  const applyButton = useRef<HTMLButtonElement>(null);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const bindTrigger = useCallback((element: HTMLButtonElement | null) => {
     setContainer(element?.closest("dialog") ?? null);
   }, []);
   const [open, setOpen] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const error =
+    fieldError ??
+    (missing && requiredValue === "" && t("copy.completeTheField", { value0: title }));
+  const Icon = timeOnly ? Clock3 : CalendarDays;
+  const focusTarget = useCallback(
+    () =>
+      popup.current?.querySelector<HTMLElement>(
+        '.ui-calendar-day[tabindex="0"], .ui-clock input[type="radio"][tabindex="0"]',
+      ),
+    [],
+  );
+  const previousStep = useRef(step);
+  useLayoutEffect(() => {
+    if (open && step !== previousStep.current && popup.current) {
+      popup.current.scrollTop = 0;
+      focusTarget()?.focus({ preventScroll: true });
+    }
+    previousStep.current = step;
+  }, [open, step, focusTarget]);
   return (
     <Field
       id={id}
@@ -49,6 +80,22 @@ export function DatePickerField({
       fieldWidth={fieldWidth}
       className={className}
     >
+      {requiredValue === "" && (
+        <input
+          hidden
+          tabIndex={-1}
+          aria-label={title}
+          required
+          disabled={disabled}
+          autoComplete="off"
+          onInvalid={(event) => {
+            event.preventDefault();
+            setMissing(true);
+            if (event.currentTarget.form?.querySelector(":invalid") === event.currentTarget)
+              document.getElementById(id)?.focus();
+          }}
+        />
+      )}
       <Popover.Root
         open={open}
         modal="trap-focus"
@@ -68,7 +115,7 @@ export function DatePickerField({
           aria-invalid={Boolean(error)}
           aria-describedby={fieldDescription(id, description, error)}
         >
-          <CalendarDays size={18} aria-hidden="true" />
+          <Icon size={18} aria-hidden="true" />
           <span className="ui-select-value">{summary}</span>
           <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
         </Popover.Trigger>
@@ -85,28 +132,57 @@ export function DatePickerField({
               ref={popup}
               className="ui-panel ui-select-popup ui-date-range-popup"
               aria-label={title}
-              initialFocus={() =>
-                popup.current?.querySelector<HTMLElement>('.ui-calendar-day[tabindex="0"]') ?? true
-              }
+              initialFocus={() => focusTarget() ?? true}
+              onKeyDown={(event) => {
+                if (
+                  step === "clock" &&
+                  event.key === "Enter" &&
+                  !event.defaultPrevented &&
+                  event.target instanceof HTMLInputElement &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  applyButton.current?.click();
+                }
+              }}
             >
               <div className="ui-date-range-heading">
                 <Popover.Title>{title}</Popover.Title>
-                <NavigationButton aria-label={t("date.close")} onClick={() => setOpen(false)}>
+                <NavigationButton
+                  aria-label={t(step ? "common.close" : "date.close")}
+                  onClick={() => setOpen(false)}
+                >
                   <X size={16} aria-hidden="true" />
                 </NavigationButton>
               </div>
               {children}
               <div className="ui-date-range-footer">
-                <Button
-                  disabled={!onApply}
-                  onClick={() => {
-                    if (!onApply) return;
-                    onApply();
-                    setOpen(false);
-                  }}
-                >
-                  {applyLabel ?? t("date.apply")}
-                </Button>
+                {onClear && (
+                  <NavigationButton
+                    size="default"
+                    aria-label={t("date.clearValue")}
+                    onClick={() => {
+                      onClear();
+                      setOpen(false);
+                    }}
+                  >
+                    {t("date.clearValue")}
+                  </NavigationButton>
+                )}
+                {actions ?? (
+                  <Button
+                    ref={applyButton}
+                    disabled={!onApply}
+                    onClick={() => {
+                      if (!onApply) return;
+                      setMissing(false);
+                      onApply();
+                      setOpen(false);
+                    }}
+                  >
+                    {applyLabel ?? t("date.apply")}
+                  </Button>
+                )}
               </div>
             </Popover.Popup>
           </Popover.Positioner>

@@ -7,7 +7,7 @@ export interface ApiRequestOptions {
 }
 
 export const apiClient = createClient({
-  // Browser requests use the same origin; explicit options stay scoped to one request.
+  // prohlizec pouziva stejny puvod, volby pozadavku se nesdileji mezi volanimi
   baseUrl: "",
   fetch: (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : undefined;

@@ -1,34 +1,19 @@
-import asyncio
-import json
 import time
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from bod_core.access.repository import AccessError, AccessRepository
-from bod_core.access.services import AccessContext, AccessService
+from bod_core.access.service import AccessContext
 from bod_core.audit.models import AuditEvent
-from bod_core.auth.dependencies import CurrentContextDep, SessionDep, no_store
-from bod_core.database import engine
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.router import ERROR_RESPONSES
 from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import require
-from bod_core.domain.workflows import service
-from fastapi import APIRouter, Depends, Header, Query, Request
-from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import StreamingResponse
-from sqlalchemy import and_, exists, or_, select
+from pydantic import Field
+from sqlalchemy import and_, exists, func, or_, select
 from sqlmodel import Session
 
-from .models import CommunicationChange, Conversation
-
-router = APIRouter(
-    prefix="/communication",
-    tags=["communication changes"],
-    dependencies=[Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
+from .change_order import lock_change_sequence
+from .history import visible_messages
+from .models import CommunicationChange
 
 
 class ChangeRead(DomainRead):
@@ -46,6 +31,8 @@ class ChangeRead(DomainRead):
         "membership_added",
         "membership_removed",
         "conversation_created",
+        "identity_changed",
+        "permissions_changed",
         "read_changed",
     ]
     actor_id: UUID | None
@@ -58,16 +45,46 @@ class ChangePage(DomainRead):
     next_cursor: int
 
 
+ChangeAfter = Annotated[int, Field(ge=0, le=9223372036854775807)] | Literal["now"]
+
+
+def stream_deadline() -> float:
+    return time.monotonic() + 55
+
+
+def stream_open(deadline: float) -> bool:
+    return time.monotonic() < deadline
+
+
+def current_cursor(repo: DomainRepository) -> int:
+    lock_change_sequence(repo.db.connection())
+    table = repo.table("communication_changes")
+    return int(
+        repo.db.execute(
+            select(func.coalesce(func.max(table.c.sequence), 0))
+        ).scalar_one()
+    )
+
+
 def change_page(
     repo: DomainRepository, actor: AccessContext, after: int, limit: int
 ) -> ChangePage:
     changes = repo.table("communication_changes")
     members = repo.table("conversation_members")
+    allowed = visible_messages(repo, actor.user.id)
     active = exists(
         select(1).where(
             members.c.conversation_id == changes.c.conversation_id,
             members.c.user_id == actor.user.id,
             members.c.removed_at.is_(None),
+            or_(
+                members.c.hidden_through == 0,
+                changes.c.created_at >= members.c.joined_at,
+            ),
+            or_(
+                changes.c.message_id.is_(None),
+                changes.c.message_id.in_(select(allowed.c.id)),
+            ),
         )
     )
     removal = and_(
@@ -89,84 +106,6 @@ def change_page(
         for row in repo.db.execute(query).mappings()
     ]
     return ChangePage(changes=rows, next_cursor=rows[-1].sequence if rows else after)
-
-
-@router.get("/changes", response_model=ChangePage)
-def changes(
-    actor: CurrentContextDep,
-    session: SessionDep,
-    after: int = Query(0, ge=0, le=9223372036854775807),
-    limit: int = Query(100, ge=1, le=100),
-) -> object:
-    current = service(session, "conversations", Conversation, "communication.use")
-    return current.transaction(
-        actor,
-        "communication.use",
-        lambda fresh: change_page(current.repo, fresh, after, limit),
-    )
-
-
-@router.get(
-    "/changes/stream",
-    response_class=StreamingResponse,
-    responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}},
-)
-def stream_changes(
-    request: Request,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    after: int = Query(0, ge=0, le=9223372036854775807),
-    last_event_id: str | None = Header(
-        default=None, alias="Last-Event-ID", max_length=20
-    ),
-) -> StreamingResponse:
-    require(
-        last_event_id is None or last_event_id.isascii() and last_event_id.isdigit(),
-        "Neplatný kurzor změn.",
-        reason="communication_cursor_invalid",
-    )
-    require(
-        last_event_id is None or int(last_event_id) <= 9223372036854775807,
-        "Neplatný kurzor změn.",
-        reason="communication_cursor_invalid",
-    )
-    cursor = max(after, int(last_event_id)) if last_event_id else after
-    session_id = actor.session.id
-    session.close()
-
-    def fetch(position: int) -> ChangePage:
-        with Session(engine) as db:
-            access = AccessService(AccessRepository(db))
-            fresh = access.refresh_actor(actor, domain=True)
-            require(fresh.session.id == session_id, "Přihlášení se změnilo.")
-            access.require(fresh, "communication.use")
-            return change_page(DomainRepository(db), fresh, position, 100)
-
-    async def events() -> Any:
-        nonlocal cursor
-        deadline = time.monotonic() + 55
-        while time.monotonic() < deadline and not await request.is_disconnected():
-            try:
-                page = await run_in_threadpool(fetch, cursor)
-            except AccessError:
-                yield "event: access_revoked\ndata: {}\n\n"
-                return
-            if page.changes:
-                for item in page.changes:
-                    cursor = item.sequence
-                    data = json.dumps(
-                        item.model_dump(mode="json"), separators=(",", ":")
-                    )
-                    yield f"id: {item.sequence}\nevent: change\ndata: {data}\n\n"
-            else:
-                yield ": keepalive\n\n"
-            await asyncio.sleep(2)
-
-    return StreamingResponse(
-        events(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-    )
 
 
 MESSAGE_EVENTS = {

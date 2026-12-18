@@ -1,29 +1,34 @@
-import type { Row } from "../types";
+import type { FieldDefinition, Row } from "../types";
 
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { ChoicePicker } from "../../ui/forms/ChoicePicker";
 import { rowLabel } from "../format";
-import { useRecordOptions, useReferenceNames } from "../hooks";
+import { useRecordOptions } from "../hooks/useRecordOptions";
+import { useReferenceNames } from "../hooks/useReferenceNames";
 
 export function RecordPicker({
   resource,
+  referenceKey,
   label,
   value,
   onChange,
   multiple = false,
+  limit,
   filter,
 }: {
   resource: string;
+  referenceKey?: FieldDefinition["referenceKey"];
   label: string;
   value: string[];
   onChange: (value: string[]) => void;
   multiple?: boolean;
+  limit?: number;
   filter?: (row: Row) => boolean;
 }) {
   const { t } = useTranslation();
-  const options = useRecordOptions(resource);
+  const options = useRecordOptions(resource, referenceKey);
   const names = useReferenceNames([resource]);
   if (!options.allowed) return <p role="status">{t("records.pickerUnavailable", { label })}</p>;
   if (options.isPending) return <LoadingState layout="inline" />;
@@ -37,6 +42,7 @@ export function RecordPicker({
       value={value}
       onChange={onChange}
       multiple={multiple}
+      limit={limit}
       options={rows.map((row) => ({ value: String(row.id), label: name(row) }))}
       selectedLabels={names[resource]}
     />

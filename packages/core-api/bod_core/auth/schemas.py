@@ -1,8 +1,9 @@
 from datetime import datetime
 from uuid import UUID
 
-from bod_core.validation import Username
 from pydantic import BaseModel, ConfigDict, Field
+
+from bod_core.validation import Username
 
 
 class LoginRequest(BaseModel):

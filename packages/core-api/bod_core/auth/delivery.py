@@ -4,10 +4,11 @@ import threading
 from datetime import timedelta
 from uuid import UUID
 
-from bod_core.domain.services import instant
-from bod_core.users.models import User, utcnow
 from sqlalchemy import Engine, or_, select
 from sqlmodel import Session, col
+
+from bod_core.domain.service import instant
+from bod_core.users.models import User, utcnow
 
 from .mfa import cipher
 from .models import IdentityDelivery, IdentityToken
@@ -47,7 +48,7 @@ def _next(engine: Engine) -> UUID | None:
 
 
 def _send(engine: Engine, identity: UUID) -> None:
-    from .identity_router import deliver
+    from .identity import deliver
 
     try:
         with Session(engine) as session:
@@ -61,7 +62,14 @@ def _send(engine: Engine, identity: UUID) -> None:
                 or token.consumed_at is not None
                 or instant(token.expires_at) <= utcnow()
                 or user is None
-                or not user.is_active
+                or (
+                    not user.is_active
+                    and not (
+                        token.purpose == "account_activation"
+                        and user.must_change_password
+                        and user.activation_pending
+                    )
+                )
                 or user.email != token.address
             ):
                 item.status = "cancelled"

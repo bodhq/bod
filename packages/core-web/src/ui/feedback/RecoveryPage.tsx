@@ -1,0 +1,72 @@
+import { FileWarning, LayoutDashboard, LockKeyhole, Search, Unplug } from "lucide-react";
+import { useContext } from "react";
+
+import { useTranslation } from "../../i18n/runtime";
+import { Button, ButtonLink } from "../actions/Button";
+import { Page, useDocumentTitle } from "../layout/Page";
+import { Panel, PanelHeader } from "../layout/Panel";
+import { OpenCommands } from "../navigation/commands";
+import { RetryButton } from "./ErrorState";
+
+type RecoveryPageProps = {
+  title: string;
+  description: string;
+} & (
+  | { kind: "not-found" | "forbidden"; homeHref: string; onRetry?: never }
+  | { kind: "load" | "render"; homeHref?: string; onRetry: () => unknown }
+);
+
+function RecoveryMark({ kind }: Pick<RecoveryPageProps, "kind">) {
+  if (kind === "not-found") {
+    return (
+      <div className="ui-recovery-code" aria-hidden="true">
+        {4}
+        <Search strokeWidth={3} />
+        {4}
+      </div>
+    );
+  }
+  const Icon = { load: Unplug, render: FileWarning, forbidden: LockKeyhole }[kind];
+  return <Icon className="ui-recovery-icon" aria-hidden="true" />;
+}
+
+export function RecoveryPage({ kind, title, description, homeHref, onRetry }: RecoveryPageProps) {
+  const { t } = useTranslation();
+  const openCommands = useContext(OpenCommands);
+  const prefix = kind === "not-found" ? "404 " : "";
+  useDocumentTitle(prefix + title);
+  return (
+    <Page className="ui-recovery-page">
+      <Panel padded={false} className="ui-recovery-panel">
+        <RecoveryMark kind={kind} />
+        <div role={onRetry ? "alert" : "status"}>
+          <PanelHeader
+            level="h1"
+            title={
+              <>
+                {prefix && <span className="sr-only">{prefix}</span>}
+                {title}
+              </>
+            }
+            description={description}
+          />
+        </div>
+        <div className="page-actions">
+          {onRetry && <RetryButton onRetry={onRetry} />}
+          {homeHref && (
+            <ButtonLink href={homeHref} variant={onRetry ? "secondary" : "primary"} replace>
+              <LayoutDashboard aria-hidden="true" />
+              {t("nav.goToOverview")}
+            </ButtonLink>
+          )}
+          {!onRetry && openCommands && (
+            <Button variant="secondary" aria-haspopup="dialog" onClick={openCommands}>
+              <Search aria-hidden="true" />
+              {t("palette.open")}
+            </Button>
+          )}
+        </div>
+      </Panel>
+    </Page>
+  );
+}

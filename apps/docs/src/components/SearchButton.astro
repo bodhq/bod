@@ -1,0 +1,22 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+
+import { isTechnical } from "../navigation";
+
+const { prominent = false } = Astro.props;
+const technical = isTechnical(Astro.locals.starlightRoute.id);
+const label = technical ? Astro.locals.t("search.label") : "Hledat v nápovědě";
+---
+
+<button
+  type="button"
+  class:list={["help-trigger", { prominent }]}
+  aria-label={label}
+  aria-haspopup="dialog"
+  aria-keyshortcuts="Control+k Meta+k"
+  aria-controls="help-search"
+>
+  <Icon name="magnifier" />
+  <span>{label}</span>
+  <kbd aria-hidden="true">Ctrl K</kbd>
+</button>

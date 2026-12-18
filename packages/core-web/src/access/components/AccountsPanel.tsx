@@ -35,8 +35,9 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
     setAccountsFilter,
   } = model;
   const accounts = accountsQuery.data?.items ?? [];
+  const focused = !!model.focusedAccount;
   const filtering =
-    !!accountsSearch.trim() || accountsFilter.status !== "all" || !!accountsFilter.role;
+    focused || !!accountsSearch.trim() || accountsFilter.status !== "all" || !!accountsFilter.role;
   return (
     <div className="ui-stack">
       <IssuedCredentials
@@ -46,75 +47,91 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
         }))}
         onDismiss={dismissIssuedAccounts}
       />
-      <Panel as="div" className="ui-stack">
+      <Panel as="div" className="ui-stack gap-3">
         <PanelHeader
           title={t("access.searchTitle")}
-          description={t("access.searchDescription")}
-          actions={<AccountCreation model={model} />}
+          description={
+            accountsQuery.isSuccess ? (
+              <span role="status">
+                {filtering
+                  ? t("access.foundAccounts", {
+                      count: accountsQuery.data?.total ?? accounts.length,
+                    })
+                  : t("access.pageAccounts", { count: accounts.length })}
+              </span>
+            ) : undefined
+          }
+          actions={
+            focused ? (
+              <Button variant="secondary" onClick={model.showAllAccounts}>
+                {t("access.showAllAccounts")}
+              </Button>
+            ) : (
+              <AccountCreation model={model} />
+            )
+          }
         />
         {!!issuedAccounts.length && (
           <p className="text-sm text-(--color-muted-foreground)">{t("access.credentialsFirst")}</p>
         )}
-        <div className="ui-form-grid" data-layout="filters">
-          <Input
-            type="search"
-            label={t("access.search")}
-            value={accountsSearch}
-            onChange={(event) => setAccountsSearch(event.target.value)}
-            placeholder={t("access.searchPlaceholder")}
-          />
-          <div className="ui-field">
-            <p className="text-sm font-medium">{t("access.status")}</p>
-            <ChoiceGroup
-              label={t("access.status")}
-              value={accountsFilter.status}
-              onChange={(status) => setAccountsFilter({ ...accountsFilter, status })}
-              options={[
-                { value: "all", label: t("access.all") },
-                { value: "active", label: t("access.active") },
-                { value: "inactive", label: t("access.inactive") },
-              ]}
+        {!focused && (
+          <div className="ui-form-grid gap-2" data-layout="filters">
+            <Input
+              type="search"
+              aria-label={t("access.search")}
+              value={accountsSearch}
+              onChange={(event) => setAccountsSearch(event.target.value)}
+              placeholder={t("access.searchPlaceholder")}
             />
+            <div className="ui-field">
+              <ChoiceGroup
+                variant="filter"
+                label={t("access.status")}
+                value={accountsFilter.status}
+                onChange={(status) => setAccountsFilter({ ...accountsFilter, status })}
+                options={[
+                  { value: "all", label: t("access.all") },
+                  { value: "active", label: t("access.active") },
+                  { value: "inactive", label: t("access.inactive") },
+                ]}
+              />
+            </div>
+            <Select
+              aria-label={t("access.accountRole")}
+              value={accountsFilter.role}
+              onValueChange={(value) => setAccountsFilter({ ...accountsFilter, role: value })}
+            >
+              <option value="">{t("access.allRoles")}</option>
+              <option value="none">{t("access.noRole")}</option>
+              {[
+                ...new Set([
+                  ...(model.accountRolesQuery.data ?? []).map((role) => role.code),
+                  ...(accountsQuery.data?.items ?? []).flatMap((account) => account.roles ?? []),
+                ]),
+              ]
+                .sort()
+                .map((code) => (
+                  <option key={code} value={code}>
+                    {model.accountRolesQuery.data?.find((role) => role.code === code)?.name ?? code}
+                  </option>
+                ))}
+            </Select>
           </div>
-          <Select
-            label={t("access.accountRole")}
-            value={accountsFilter.role}
-            onValueChange={(value) => setAccountsFilter({ ...accountsFilter, role: value })}
-          >
-            <option value="">{t("access.allRoles")}</option>
-            <option value="none">{t("access.noRole")}</option>
-            {[
-              ...new Set([
-                ...(model.rolesQuery.data ?? []).map((role) => role.code),
-                ...(accountsQuery.data?.items ?? []).flatMap((account) => account.roles ?? []),
-              ]),
-            ]
-              .sort()
-              .map((code) => (
-                <option key={code} value={code}>
-                  {model.rolesQuery.data?.find((role) => role.code === code)?.name ?? code}
-                </option>
-              ))}
-          </Select>
-        </div>
-        {filtering && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setAccountsSearch("");
-              setAccountsFilter({ status: "all", role: "" });
-              setAccountsOffset(0);
-            }}
-          >
-            {t("access.clearFilters")}
-          </Button>
         )}
-        {accountsQuery.isSuccess && (
-          <p role="status" className="text-sm text-(--color-muted-foreground)">
-            {filtering
-              ? t("access.foundAccounts", { count: accountsQuery.data?.total ?? accounts.length })
-              : t("access.pageAccounts", { count: accounts.length })}
-          </p>
+        {!focused && filtering && (
+          <div className="page-actions">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setAccountsSearch("");
+                setAccountsFilter({ status: "all", role: "" });
+                setAccountsOffset(0);
+              }}
+            >
+              {t("access.clearFilters")}
+            </Button>
+          </div>
         )}
         <AsyncList
           state={queryContent(accountsQuery, () => accounts)}
@@ -137,14 +154,16 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
             />
           )}
         </AsyncList>
-        <Pagination
-          label={t("access.accountsPagination")}
-          offset={accountsOffset}
-          count={accounts.length}
-          total={accountsQuery.data?.total}
-          pending={accountsQuery.isFetching}
-          onChange={setAccountsOffset}
-        />
+        {!focused && (
+          <Pagination
+            label={t("access.accountsPagination")}
+            offset={accountsOffset}
+            count={accounts.length}
+            total={accountsQuery.data?.total}
+            pending={accountsQuery.isFetching}
+            onChange={setAccountsOffset}
+          />
+        )}
       </Panel>
       {assigning && (
         <AccountRolesDialog

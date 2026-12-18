@@ -1,4 +1,4 @@
-import { recordQueries, today, usePermissions, useRecordCatalog } from "@bod/core";
+import { personIdFor, recordQueries, today, usePermissions, useRecordCatalog } from "@bod/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 type SetupStep = {
@@ -47,12 +47,16 @@ export function useSchoolSetup() {
     (row) =>
       classes.some((item) => item.id === row.class_id) &&
       String(row.valid_from) < String(year?.ends_on) &&
-      String(row.valid_to) > String(year?.starts_on),
+      (row.valid_to == null || String(row.valid_to) > String(year?.starts_on)),
   );
   const unassigned = students.filter(
-    (user) => !activeEnrollments.some((row) => row.student_id === user.id),
+    (user) => !activeEnrollments.some((row) => row.student_id === personIdFor(user)),
   ).length;
   const noTeacher = classes.filter((row) => !row.class_teacher_id).length;
+  const canCheckAssignments =
+    !!year &&
+    can("users.manage") &&
+    allowed.some((resource) => resource.id === "class_enrollments");
   const plans = rows("teaching_plans").filter((row) => row.school_year_id === year?.id);
   const published = rows("timetable_versions").some(
     (row) => plans.some((plan) => plan.id === row.teaching_plan_id) && row.status === "published",
@@ -89,7 +93,10 @@ export function useSchoolSetup() {
       {
         id: "classes",
         permission: "school.manage",
-        done: classes.length > 0 && noTeacher === 0 && unassigned === 0 && students.length > 0,
+        done:
+          classes.length > 0 &&
+          noTeacher === 0 &&
+          (!canCheckAssignments || (unassigned === 0 && students.length > 0)),
         href: "/app/school?evidence=classes",
         count: classes.length,
       },
@@ -134,8 +141,9 @@ export function useSchoolSetup() {
     error,
     unassigned,
     noTeacher,
+    canCheckAssignments,
     retry: () => {
-      void accounts.refetch();
+      if (can("users.manage")) void accounts.refetch();
       for (const query of queries) void query.refetch();
     },
   };

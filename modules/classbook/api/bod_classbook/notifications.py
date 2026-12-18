@@ -2,12 +2,13 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.audit.models import AuditEvent
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_core.notifications.service import emit
 from bod_core.operations.configuration import school_zone
+from bod_core.people.repository import person_id
 from sqlalchemy import or_, select
 from sqlmodel import Session
 
@@ -31,7 +32,7 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
     repo = DomainRepository(session)
     request_id = UUID(str(data["id"] if submitted else data["request_id"]))
     request = repo.one("absence_excuse_requests", id=request_id)
-    recipients = {request["requested_by"], request["student_id"]}
+    recipients = {person_id(repo, request["requested_by"]), request["student_id"]}
     recipients.update(
         r["parent_id"]
         for r in repo.rows("parent_students", student_id=request["student_id"])
@@ -124,6 +125,7 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
     )
     emit(
         repo,
+        recipient_kind="person",
         key="audit:" + str(event.id),
         created_at=event.created_at,
         event_type="classbook.excuse_submitted"
@@ -145,6 +147,20 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
 def notification_authorize(
     repo: DomainRepository, actor: AccessContext, event: dict[str, Any]
 ) -> bool | None:
+    if event["event_type"] == "classbook.absence_reminder":
+        from .resources import RESOURCES
+        from .service import ClassbookDomainService
+
+        records = repo.rows("attendance_records", id=UUID(event["source_id"]))
+        if not records or "attendance.request" not in actor.permissions:
+            return False
+        record = records[0]
+        lesson = repo.one("classbook_entries", id=record["classbook_entry_id"])
+        current = ClassbookDomainService(repo.db, RESOURCES[0])
+        return lesson["status"] == "signed" and all(
+            current.owns_student_lesson(actor, record["student_id"], lesson, purpose)
+            for purpose in ("read", "request_excuse")
+        )
     if event["source_type"] != "absence_excuse_requests":
         return None
     rows = repo.rows("absence_excuse_requests", id=UUID(event["source_id"]))
@@ -153,8 +169,8 @@ def notification_authorize(
     request = rows[0]
     if "classbook.manage" in actor.permissions:
         return True
-    from .domain_service import ClassbookDomainService
     from .resources import RESOURCES
+    from .service import ClassbookDomainService
 
     current = ClassbookDomainService(repo.db, RESOURCES[0])
     own = actor.context_type in {"student", "parent"} and current.owns_request(
@@ -216,7 +232,7 @@ def media_authorize(
         if write:
             return (
                 actor.context_type == "teacher"
-                and row["actual_teacher_id"] == actor.user.id
+                and row["actual_teacher_id"] == actor.person_id
                 and "classbook.write" in actor.permissions
                 and (
                     row["status"] != "signed"
@@ -227,8 +243,8 @@ def media_authorize(
             actor, source_id
         )
     if write:
-        from .domain_service import ClassbookDomainService
         from .resources import RESOURCES
+        from .service import ClassbookDomainService
 
         current = ClassbookDomainService(repo.db, RESOURCES[0])
         return (
@@ -243,3 +259,7 @@ def media_authorize(
     return notification_authorize(
         repo, actor, {"source_type": source_type, "source_id": str(source_id)}
     )
+
+
+def reminder_types() -> set[str]:
+    return {"classbook.absence_reminder"}

@@ -1,5 +1,15 @@
 import { i18n, i18n as moduleI18n } from "../i18n/runtime";
 
+let currentTimeZone = "Europe/Prague";
+
+export function schoolTimeZone() {
+  return currentTimeZone;
+}
+
+export function setSchoolTimeZone(timezone: string) {
+  currentTimeZone = timezone;
+}
+
 export function today(): string {
   return schoolDay(new Date().toISOString());
 }
@@ -23,7 +33,7 @@ export function dateLabel(value: string, withTime = false) {
   return new Date(value.length === 10 ? `${value}T12:00:00Z` : value).toLocaleString(
     i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ",
     {
-      timeZone: "Europe/Prague",
+      timeZone: value.length === 10 ? "UTC" : schoolTimeZone(),
       dateStyle: "medium",
       ...(withTime ? { timeStyle: "short" as const } : {}),
     },
@@ -31,7 +41,7 @@ export function dateLabel(value: string, withTime = false) {
 }
 export function localInstant(value: string): string {
   const parts = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Prague",
+    timeZone: schoolTimeZone(),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -55,12 +65,12 @@ export function schoolInstant(value: string): string {
 }
 
 export function schoolDay(instant: string): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague" }).format(new Date(instant));
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: schoolTimeZone() }).format(new Date(instant));
 }
 
 export function timeLabel(instant: string): string {
   return new Date(instant).toLocaleTimeString(i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ", {
-    timeZone: "Europe/Prague",
+    timeZone: schoolTimeZone(),
     hour: "2-digit",
     minute: "2-digit",
   });

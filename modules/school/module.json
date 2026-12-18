@@ -4,28 +4,33 @@
   "title": "Evidence školy",
   "requires": [],
   "routers": [
-    "parent_access",
-    "teacher_qualifications",
-    "rollover",
-    "imports",
-    "group_preview",
-    "bulk_enrollment",
-    "class_context",
-    "class_planning",
-    "actions",
+    "routes.people",
+    "routes.parent_access",
+    "routes.identity",
+    "routes.teacher_qualifications",
+    "routes.rollover",
+    "routes.imports",
+    "routes.group_preview",
+    "routes.bulk_enrollment",
+    "routes.class_context",
+    "routes.class_planning",
+    "routes.actions",
     "router",
     "registry.router",
-    "registry.reconciliation",
-    "registry.profiles",
-    "registry.obligations",
-    "registry.study_events",
-    "registry.code_lists",
-    "registry.collections",
-    "registry.documents",
-    "registry.test_preflight",
-    "incidents.router"
+    "registry.routes.reconciliation",
+    "registry.routes.profiles",
+    "registry.routes.obligations",
+    "registry.routes.study_events",
+    "registry.routes.code_lists",
+    "registry.routes.collections",
+    "registry.routes.documents",
+    "registry.routes.test_preflight",
+    "incidents.router",
+    "registry.routes.reporting_profiles",
+    "registry.routes.collection_snapshots"
   ],
   "tables": [
+    "school_person_roles",
     "school_years",
     "study_fields",
     "specializations",
@@ -45,6 +50,9 @@
     "teacher_subject_qualifications",
     "student_access_contexts",
     "parent_access_grants",
+    "school_identity_fields",
+    "school_identity_authorities",
+    "school_identity_requests",
     "registry_students",
     "registry_organizations",
     "registry_institutions",
@@ -55,12 +63,21 @@
     "registry_document_versions",
     "registry_document_approvals",
     "registry_external_test_results",
-    "incident_records"
+    "incident_records",
+    "registry_reporting_records",
+    "registry_official_code_lists",
+    "registry_expert_assignments",
+    "registry_profile_confirmations",
+    "registry_collection_snapshots",
+    "registry_ministry_receipts"
   ],
   "permissions": {
+    "school.identity.verify": "Ověřovat identifikační údaje a zastoupení žáků",
+    "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
     "school.manage": "Spravovat evidenci školy, tříd a skupin",
     "registry.manage": "Spravovat matriční evidenci",
-    "incidents.manage": "Spravovat omezenou evidenci úrazů"
+    "incidents.manage": "Spravovat omezenou evidenci úrazů",
+    "registry.profile.approve": "Potvrzovat odborný rozsah matričního rozhraní"
   },
   "roles": {
     "student": {
@@ -85,6 +102,18 @@
     "teacher": "Učitel"
   },
   "api": {
-    "role_scope": "access"
+    "role_scope": "access",
+    "hooks": {
+      "access.role_added": "people.account_role_added",
+      "people.has_role": "people.has_role",
+      "people.account_roles": "people.account_roles",
+      "people.account_issued": "people.account_issued",
+      "people.identity_conflict": "people.identity_conflict",
+      "communication.direct": "people.check_direct",
+      "notification.types": "identity.service.notification_types",
+      "notification.authorize": "identity.service.notification_authorize",
+      "maintenance.cleanup": "identity.service.purge_expired",
+      "people.changed": "people.person_changed"
+    }
   }
 }

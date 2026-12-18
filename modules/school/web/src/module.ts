@@ -3,7 +3,7 @@ import type { ModuleDefinition } from "@bod/core";
 import { i18n as moduleI18n } from "@bod/core";
 import { GraduationCap } from "lucide-react";
 
-import "./i18n/index";
+import "./i18n";
 import { resources, workflows } from "./workspace/resources";
 import { schoolRole } from "./workspace/roles";
 import { SchoolLoadingView } from "./workspace/views/SchoolLoadingView";
@@ -22,5 +22,12 @@ export const definition: ModuleDefinition = {
   },
   resources,
   workflows,
-  canAccess: (can) => can("school.manage"),
+  canAccess: (can, role) =>
+    ((role === "parent" || role === "student") && can("profile.self.read")) ||
+    can("school.identity.verify") ||
+    can("school.manage") ||
+    can("registry.manage") ||
+    can("incidents.manage") ||
+    can("people.manage") ||
+    can("accounts.issue"),
 };

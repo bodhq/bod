@@ -18,6 +18,18 @@
 - Keep routes thin. Put screen composition in the owning area's `views`
   directory, data and derived state in hooks/API adapters, and reusable UI
   in `core/ui`.
+- Keep module source roots limited to `entry.tsx`, `module.ts`, `public.ts`,
+  `styles.css` and directories. Put the module view and loading view in
+  `workspace/views`. Other agendas may consume only the public entry.
+- In the host, core and modules, group code by area. Use `views/` for screens,
+  `components/` for their parts, `hooks/useName.ts` for screen state, `api.ts`
+  for adapters and `queries.ts` for shared query definitions. Create only
+  directories with content. Use PascalCase for components and kebab-case for
+  other filenames except hooks and established entry points.
+- Keep each area's paired `cs` and `en` dictionaries under the owning package's
+  `i18n/`. Use `MessageShape<typeof cs>` for English and compose dictionaries
+  in `i18n/index.ts` with `mergeMessages`. Register the module namespace there
+  and import `./i18n` from `module.ts`.
 - Reserve `modules` for extensible school agendas. Authentication, account,
   access management, and generic record infrastructure belong to `core`.
   Composition, module registration, and the cross-agenda overview belong to
@@ -42,8 +54,16 @@
   Do not leave action buttons beside unrelated text or floating between cards.
   Navigation tabs belong in navigation; drawing controls belong in a clearly
   surfaced canvas toolbar; empty-state actions stay inside the empty state.
+- Keep frequent navigation and context views directly visible when space
+  allows. Use explicit controls or a context sidebar; reserve overflow menus
+  for less frequent record management, not primary navigation.
 - Use a card when it groups a task, record, or related controls. Avoid nested
   cards and avoid turning every paragraph or statistic into its own card.
+- Continuous workspaces such as chat or editors use `ModuleLayout` and
+  `MasterDetail` with `variant="workspace"`, without an outer card or page
+  gutters. Use shared `WorkspaceHeader` and `WorkspaceDocument`; preserve
+  cards for bounded tasks and records. Adapt split panes to the available
+  content width, not only the viewport width.
 - Prefer shared `ui-*` primitives and semantic layout components over repeated
   utility-class bundles. Module CSS may arrange module content and draw its
   domain visualization; it must not restyle common controls.
@@ -63,6 +83,11 @@
   dropdown only for a genuinely long or familiar option list.
 - Keep one clear visible cancel/close action in dialogs; Escape may close when
   safe, and clicking outside must not discard edits.
+- Choose presentation by task: independent creation and multi-step work use
+  the main workspace, small edits stay inline, related information uses a
+  context panel, and dialogs serve short supporting operations or explicit
+  confirmations. Menus choose actions, not full workflows. Reuse the same
+  form and workflow for the same operation across all entry points.
 
 - Every `Badge` starts with its centrally assigned semantic icon. Use `kind`
   for known metadata types and `kind="status"` for statuses; do not supply
@@ -92,3 +117,21 @@
   not fix the same inconsistency separately in each screen.
 - Report what was changed and what was actually verified. Do not claim a visual
   review unless a browser or screenshots were inspected.
+
+## Contributing & Commit Conventions (Mandatory)
+
+These requirements apply to every AI agent and development tool:
+
+1. Before starting any work, read and follow `CONTRIBUTING.md`.
+2. Never create a commit outside its Conventional Commits rules. Use English,
+   the permitted types, an optional lowercase scope, an imperative description,
+   and a header of at most 72 characters. No `wip`, `tmp`, generic messages,
+   or unrelated changes in one commit. PR titles follow the same rules.
+3. Before every commit, inspect `git diff --staged`, run lint and typecheck,
+   and run the relevant project tests. Choose checks appropriate to the staged
+   change as described in `CONTRIBUTING.md`; report what actually ran and any
+   failures. This does not authorize unrelated tests or changes.
+4. When fixing a GitHub issue, add `Fixes #<issue>` to the commit body or PR
+   description, using the actual issue number.
+5. Keep the existing working tree intact and stage only the intended change.
+   Do not bypass commit checks or rewrite published history to satisfy them.

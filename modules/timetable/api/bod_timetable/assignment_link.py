@@ -2,9 +2,9 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import authorize, require
+from bod_core.domain.service import authorize, require
 from bod_school.audiences import teaches_group
 
 from .repository import effective_occurrence
@@ -21,7 +21,7 @@ def resolve_lesson_reference(
     from .models import LessonOccurrences
     from .repository import resolved_lessons
     from .resources import RESOURCES
-    from .services import TimetableService
+    from .service import TimetableService
 
     require(
         (occurrence_id is not None)
@@ -56,7 +56,9 @@ def resolve_lesson_reference(
     )
     authorize(
         "timetable.substitute" in actor.permissions
-        or (actor.context_type == "teacher" and lesson["teacher_id"] == actor.user.id),
+        or (
+            actor.context_type == "teacher" and lesson["teacher_id"] == actor.person_id
+        ),
         "Hodina patří jinému učiteli.",
     )
     if source.get("group_id") is not None:
@@ -119,15 +121,15 @@ def media_authorize(
         day = lesson["starts_at"].date()
         if {"timetable.edit", "timetable.substitute"} & actor.permissions:
             return True
-        if actor.context_type == "teacher" and lesson["teacher_id"] == actor.user.id:
+        if actor.context_type == "teacher" and lesson["teacher_id"] == actor.person_id:
             return True
-        if actor.context_type == "student" and actor.user.id in lesson["students"]:
+        if actor.context_type == "student" and actor.person_id in lesson["students"]:
             return True
         if actor.context_type == "parent":
             version = repo.one("timetable_versions", id=lesson["timetable_version_id"])
             plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
             if (
-                ParentAccessSnapshot(repo, actor.user.id).students(
+                ParentAccessSnapshot(repo, actor.person_id).students(
                     day=day, school_year_id=plan["school_year_id"]
                 )
                 & lesson["students"]
@@ -196,3 +198,80 @@ def validate_activity_lesson(
             )
         )
     )
+
+
+def lesson_projection(
+    repo: DomainRepository, actor: AccessContext, occurrence_id: UUID
+) -> dict[str, Any] | None:
+    from datetime import timedelta
+
+    from bod_core.operations.configuration import school_zone
+    from bod_school.parent_access import ParentAccessSnapshot
+
+    from .repository import resolved_lessons
+
+    lessons = [
+        row
+        for row in resolved_lessons(repo, include_cancelled=True)
+        if row["lesson_occurrence_id"] == occurrence_id
+    ]
+    if not lessons:
+        return None
+    lesson = lessons[0]
+    version = repo.one("timetable_versions", id=lesson["timetable_version_id"])
+    plan = repo.one("teaching_plans", id=version["teaching_plan_id"])
+    day = lesson["starts_at"].astimezone(school_zone(repo)).date()
+    can_open = media_authorize(repo, actor, "lesson_occurrences", occurrence_id, False)
+    context_permissions = {
+        "activities.write",
+        "activities.read",
+        "activities.respond",
+        "assignments.write",
+        "assignments.read",
+        "assignments.manage",
+        "forms.write",
+        "forms.read",
+        "forms.respond",
+        "forms.manage",
+    }
+    related = False
+    if context_permissions & actor.permissions:
+        if actor.context_type == "teacher":
+            related = lesson["teacher_id"] == actor.person_id
+        elif actor.context_type == "student":
+            related = actor.person_id in lesson["students"]
+        elif actor.context_type == "parent":
+            related = bool(
+                ParentAccessSnapshot(repo, actor.person_id).students(
+                    day=day, school_year_id=plan["school_year_id"]
+                )
+                & lesson["students"]
+            )
+    if not (can_open or related):
+        return None
+    return {
+        "lesson_occurrence_id": occurrence_id,
+        "timetable_entry_id": lesson["timetable_entry_id"],
+        "scheduled_date": lesson["scheduled_date"],
+        "starts_at": lesson["starts_at"],
+        "ends_at": lesson["ends_at"],
+        "group_id": lesson["group_id"],
+        "group_name": repo.one("teaching_groups", id=lesson["group_id"])["name"],
+        "subject_id": lesson["subject_id"],
+        "subject_name": repo.one("subjects", id=lesson["subject_id"])["name"],
+        "status": lesson["change_type"] or "scheduled",
+        "can_open": bool(can_open),
+        "open_target": {
+            "module": "timetable",
+            "resource": "lesson_occurrences",
+            "record_id": occurrence_id,
+            "api_path": "/api/v1/timetable/schedule",
+            "query": {
+                "date_from": day.isoformat(),
+                "date_to": (day + timedelta(days=1)).isoformat(),
+                "include_cancelled": "true",
+            },
+        }
+        if can_open
+        else None,
+    }

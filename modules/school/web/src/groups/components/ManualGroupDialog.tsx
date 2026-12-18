@@ -38,7 +38,7 @@ type Model = Pick<
   | "setFrom"
   | "to"
   | "setTo"
-  | "accounts"
+  | "selectionValid"
   | "classes"
   | "data"
   | "membershipContext"
@@ -50,7 +50,6 @@ type Model = Pick<
   | "setSourceGroup"
   | "groups"
   | "students"
-  | "savedIds"
   | "setReview"
 >;
 export function ManualGroupDialog({ model }: { model: Model }) {
@@ -68,7 +67,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
     setFrom,
     to,
     setTo,
-    accounts,
+    selectionValid,
     classes,
     data,
     membershipContext,
@@ -80,7 +79,6 @@ export function ManualGroupDialog({ model }: { model: Model }) {
     setSourceGroup,
     groups,
     students,
-    savedIds,
     setReview,
   } = model;
   const dirty =
@@ -140,7 +138,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
         {!review ? (
           <>
             <StudentSelectionTable
-              accounts={accounts.data ?? []}
+              students={Array.from(students.roster.values())}
               classes={classes}
               specializations={data.rows("specializations")}
               context={{ ...reviewContext, groups }}
@@ -172,7 +170,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
                         ...previous,
                         ...groupMembers(sourceGroup, reviewContext)
                           .map((row) => String(row.student_id))
-                          .filter((id) => students.some((student) => student.id === id)),
+                          .filter((id) => students.roster.get(id)?.active),
                       ]),
                     ])
                   }
@@ -191,10 +189,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
             <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
               {chosen.map((id) => (
                 <p key={id} className="text-sm">
-                  {rowLabel(students.find((row) => row.id === id) ?? { id })}
-                  {savedIds.includes(id) && (
-                    <ValueText tone="success">{t("manual.saved")}</ValueText>
-                  )}
+                  {students.roster.get(id)?.name ?? t("selection.unavailable")}
                 </p>
               ))}
             </div>
@@ -228,11 +223,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
         )}
         {save.isError && (
           <ErrorState
-            title={
-              created
-                ? t("manual.partialError", { saved: savedIds.length, count: chosen.length })
-                : t("manual.error")
-            }
+            title={created ? t("members.created") : t("manual.error")}
             error={save.error}
           />
         )}
@@ -243,7 +234,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
           backLabel={t("manual.back")}
           backDisabled={!!created}
           pending={save.isPending}
-          disabled={!name.trim() || !chosen.length || !validPeriod}
+          disabled={!name.trim() || !selectionValid || !validPeriod}
           onSubmit={() => (review ? save.mutate() : setReview(true))}
           submitLabel={
             review

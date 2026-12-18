@@ -8,68 +8,66 @@
   </p>
   <p><sub>#myslimenabudoucnost</sub></p>
   <p>
-    <a href="https://github.com/bodhq/bod/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/bodhq/bod/ci.yml?branch=main&amp;style=flat-square&amp;label=CI&amp;labelColor=202329" alt="CI — main"></a>
-    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-202329?style=flat-square" alt="Licence MIT"></a>
-  </p>
-  <p>
-    <a href="./apps/web/README.md"><img src="https://img.shields.io/badge/TypeScript-202329?style=flat-square&amp;logo=typescript&amp;logoColor=B9FF08" alt="TypeScript"></a>
-    <a href="./apps/web/README.md"><img src="https://img.shields.io/badge/React%20%2B%20Vite-202329?style=flat-square&amp;logo=vite&amp;logoColor=B9FF08" alt="React + Vite"></a>
-    <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/FastAPI-202329?style=flat-square&amp;logo=fastapi&amp;logoColor=B9FF08" alt="FastAPI"></a>
-    <a href="./apps/api/README.md"><img src="https://img.shields.io/badge/PostgreSQL-202329?style=flat-square&amp;logo=postgresql&amp;logoColor=B9FF08" alt="PostgreSQL"></a>
-    <a href="./docs/content/operations/deployment.md"><img src="https://img.shields.io/badge/Docker-202329?style=flat-square&amp;logo=docker&amp;logoColor=B9FF08" alt="Docker"></a>
-  </p>
-  <p>
-    <a href="./docs/content/development/setup.md">Spuštění</a> |
-    <a href="./docs/content/development/architecture.md">Architektura</a> |
-    <a href="./docs/content/operations/deployment.md">Nasazení</a> |
-    <a href="https://docs.bodhq.cz">Dokumentace</a>
+    <a href="https://www.bodhq.cz/">Ukázka</a> |
+    <a href="https://docs.bodhq.cz/">Nápověda</a> |
+    <a href="https://discord.gg/EVzeUAKp7c">Discord</a> |
+    <a href="CONTRIBUTING.md">Jak přispět</a>
   </p>
 </div>
 
-bod je modulární školní informační systém ve vývoji. Vzniká jako dlouhodobý
-maturitní projekt. Zaměřujeme se na rozvrh, učebny, skupiny a třídnici.
+**bod** je otevřený školní informační systém. Rozvrhář připraví výuku,
+učitel zapíše hodinu a žák nebo rodič vidí, kdy a kde se vyučuje.
+Škola si vybírá [agendy](modules/README.md) podle svých potřeb.
 
-## Instalace pro školu
+## Vyzkoušet bod
 
-Na Linux serveru s Dockerem a Compose:
+- [Projděte si ukázkový rozvrh](https://www.bodhq.cz/#rozvrh) přímo v prohlížeči.
+- [Sestavte první rozvrh](docs/content/guides/planning.md) nebo si otevřete [návod podle své role](https://docs.bodhq.cz/).
+- [Přidejte se na Discord](https://discord.gg/EVzeUAKp7c) a řekněte nám, kde se při práci zaseknete.
+
+Větev `main` obsahuje vývojovou verzi. Veřejný instalátor teď není dostupný.
+Pro zkoušení použijte fiktivní školní data. Správci existujících instalací
+najdou [postup zálohy a obnovy](docs/content/operations/deployment.md#záloha-a-obnova) v nápovědě.
+
+## Spustit ze zdrojů
+
+Připravte si Git, Docker s Compose, Node.js, pnpm, Python a uv.
+[Požadované verze a založení správce](docs/content/development/setup.md).
 
 ```sh
-curl -fsSL https://github.com/bodhq/bod/releases/latest/download/install.sh | sh
-~/.local/bin/bod install
+git clone https://github.com/bodhq/bod.git
+cd bod
+pnpm install --frozen-lockfile
+pnpm dev:setup
+cp -n .env.example .env
+pnpm db:dev
+pnpm dev
 ```
 
-Průvodce nabídne agendy, doménu a způsob HTTPS. Moduly lze zadat také přes `--modules`. Python, uv ani Node.js správce školy
-nepotřebuje. Aktualizace je `bod update`, přidání agendy `bod modules add classbook`.
-Požadavky, zálohy a offline provoz popisuje [nasazení](docs/content/operations/deployment.md).
+Otevřete [web na portu 3000](http://localhost:3000). Po startu API spusťte
+v druhém terminálu z kořene repozitáře příkaz pro prvního správce.
 
-## Vývoj
+```sh
+scripts/run uv run --all-packages python -m server.scripts.bootstrap_admin
+```
 
-Lokální prostředí, závislosti a vytvoření prvního správce popisuje
-[vývojový návod](docs/content/development/setup.md).
+## Kde začít v kódu
 
-## Architektura
+| Cíl | Výchozí místo |
+| --- | --- |
+| Najít obrazovku nebo operaci konkrétní agendy | [modules](modules/README.md) |
+| Porozumět webu a serveru | [apps/web](apps/web/README.md), [apps/api](apps/api/README.md) |
+| Upravit nápovědu | [Zdrojové články](docs/content/), [web dokumentace](apps/docs/), [návod](docs/content/development/documentation.md) |
+| Změnit společné chování | [Jádro webu](packages/core-web/src/), [jádro API](packages/core-api/bod_core/) |
+| Upravit rozhraní mezi klientem a serverem | [OpenAPI a generování klienta](docs/content/development/api.md) |
+| Spustit kontroly nebo přidat scénář | [Testy](docs/content/development/testing.md) |
+| Najít provozní příkazy a sestavení balíčků | [deploy](deploy/), [scripts](scripts/), [mapa kódu](docs/content/development/code-map.md) |
 
-Monorepo odděluje web, API a sdílený kontrakt. `core` obsahuje společné UI
-a infrastrukturu. `modules` obsahují rozšiřitelné školní agendy;
-`application` je zapojuje a skládá jejich společný přehled.
-TypeScript klient vzniká z OpenAPI; typy API se ručně nepřepisují.
+## Zpětná vazba
 
-[Struktura projektu a pravidla závislostí](docs/content/development/architecture.md).
+[Chybu nebo návrh](https://github.com/bodhq/bod/issues/new/choose) popište na
+fiktivním příkladu. [Bezpečnostní problém nahlaste soukromě](.github/SECURITY.md).
+S účtem, heslem nebo opravou osobních údajů pomůže správce vaší školy.
 
-## Dokumentace
-
-Dokumentaci najdeš na [docs.bodhq.cz](https://docs.bodhq.cz).
-Lokálně ji spustíš příkazem `pnpm docs:dev` na `http://localhost:4321`.
-Články mají jeden zdroj v `docs/content`; školní podklady zůstávají oddělené.
-
-- [Vývoj](docs/content/development/setup.md), [testování](docs/content/development/testing.md) a [CI/vydávání](docs/content/development/releases.md).
-- [Instalace na školní server](docs/content/operations/deployment.md), aktualizace a zálohy.
-- [Design system](docs/content/development/design-system.md).
-- [Pravidla spolupráce a přispívání](CONTRIBUTING.md).
-
-## Autoři
-
-Frontend a infrastruktura: [Eliáš Jan Procházka](https://github.com/prochazkaelias23).
-Backend: [Filip Nagy](https://github.com/nagyfilip23). Analýza a architektura jsou společné.
-Školní podklady jsou oddělené v [docs/project](docs/project/).
-Vedoucí práce: @haut. Oponent: @svitek1. Konzultace: @olsavska.
+Projekt vzniká jako maturitní práce Eliáše Jana Procházky a Filipa Nagye.
+Kód je dostupný pod [licencí MIT](LICENSE).

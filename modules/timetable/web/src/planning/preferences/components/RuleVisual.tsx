@@ -5,7 +5,7 @@ import type { PreferenceCode } from "../options";
 import { DetailList, useTranslation } from "@bod/core";
 
 import { dailyEnd, dailyEndOverrides, dayName } from "../daily-ends";
-import { RuleSummary } from "../RuleSummary";
+import { RuleSummary } from "./RuleSummary";
 
 export function RuleVisual({
   code,

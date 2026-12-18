@@ -1,6 +1,6 @@
 import { DisclosureSummary, useTranslation } from "@bod/core";
 
-import { analysisCs } from "../messages";
+import { cs as analysisCs } from "../../../i18n/planning/analysis";
 
 export function PlanningRules({
   checked = [],
@@ -16,7 +16,9 @@ export function PlanningRules({
       : t("commands.unknownRule", { code });
   return (
     <details>
-      <DisclosureSummary>{t("analysis.rules")}</DisclosureSummary>
+      <DisclosureSummary>
+        {t(checked.length || !unsupported.length ? "analysis.rules" : "analysis.unsupportedRules")}
+      </DisclosureSummary>
       <div className="ui-stack">
         {!!checked.length && (
           <>
@@ -30,7 +32,7 @@ export function PlanningRules({
         )}
         {!!unsupported.length && (
           <>
-            <p>{t("analysis.unsupportedRules")}</p>
+            {!!checked.length && <p>{t("analysis.unsupportedRules")}</p>}
             <ul>
               {unsupported.map((code) => (
                 <li key={code}>{label(code)}</li>

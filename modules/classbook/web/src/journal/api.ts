@@ -8,6 +8,7 @@ import {
   patchClassbookEntriesApiV1ClassbookClassbookEntriesIdPatch,
   patchLessonApiV1ClassbookLessonsEntryIdPatch,
   readLessonApiV1ClassbookLessonsEntryIdGet,
+  signApiV1ClassbookClassbookEntriesEntryIdSignPost,
 } from "@bod/api-client/sdk.gen";
 import { zClassbookEntriesCreate } from "@bod/api-client/zod.gen";
 import { apiClient, apiData, apiVoid, collectPages } from "@bod/core";
@@ -85,6 +86,15 @@ export async function updateLesson(entry: ClassbookEntriesRead, body: Row, manag
       client: apiClient,
       path: { entry_id: entry.id },
       body: patch,
+    }),
+  );
+}
+
+export async function signLesson(id: string) {
+  return apiData(
+    await signApiV1ClassbookClassbookEntriesEntryIdSignPost({
+      client: apiClient,
+      path: { entry_id: id },
     }),
   );
 }

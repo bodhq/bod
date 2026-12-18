@@ -1,0 +1,150 @@
+import type { MessageView } from "@bod/api-client";
+import type { useMessageActions } from "../api";
+
+import {
+  ActionMenu,
+  EmojiPicker,
+  NavigationButton,
+  Popover,
+  ReactionButton,
+  useTranslation,
+} from "@bod/core";
+import { Loader2, SmilePlus } from "lucide-react";
+import { useRef } from "react";
+
+const direct = ["👍", "❤️"];
+const shortcuts = [...direct, "😂", "🎉", "👀"];
+
+export function useMessageReactions(
+  message: MessageView,
+  actions: ReturnType<typeof useMessageActions>,
+) {
+  const { t } = useTranslation("communication");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const reactions = message.reactions ?? [];
+  const mine = reactions.filter((item) => item.mine).map((item) => item.emoji);
+  const requested = actions.variables?.body.emoji;
+  const pending = actions.isPending && typeof requested === "string" ? requested : undefined;
+  const select = (emoji: string) => {
+    if (actions.isPending) return;
+    void actions.react(message, { emoji, active: !mine.includes(emoji) }).catch(() => {});
+  };
+  return {
+    trigger,
+    reactions,
+    mine,
+    pending,
+    requested: actions.isError ? undefined : requested,
+    select,
+    button(emoji: string, count?: number) {
+      const active = mine.includes(emoji);
+      return {
+        emoji,
+        count,
+        active,
+        label: t(active ? "removeReaction" : "reactWith", { emoji }),
+        "aria-busy": pending === emoji,
+        "aria-disabled": actions.isPending || undefined,
+        onClick: () => {
+          if (actions.isPending) return;
+          if (active && count === 1) trigger.current?.focus({ preventScroll: true });
+          select(emoji);
+        },
+      };
+    },
+  };
+}
+
+type Controls = ReturnType<typeof useMessageReactions>;
+
+export function ReactionTools({ controls }: { controls: Controls }) {
+  const { t } = useTranslation("communication");
+  return (
+    <>
+      {direct.map((emoji) => (
+        <ReactionButton
+          key={emoji}
+          className="communication-reaction-shortcut"
+          {...controls.button(emoji)}
+        />
+      ))}
+      <Popover
+        lazy
+        size="compact"
+        align="end"
+        triggerRef={controls.trigger}
+        label={t("reactions")}
+        trigger={(props) => (
+          <NavigationButton
+            {...props}
+            aria-label={t("addReaction")}
+            title={t("addReaction")}
+            aria-busy={!!controls.pending}
+          >
+            {controls.pending ? (
+              <Loader2 className="animate-spin" size={18} aria-hidden="true" />
+            ) : (
+              <SmilePlus size={18} />
+            )}
+          </NavigationButton>
+        )}
+      >
+        {(close) => {
+          const choose = (emoji: string) => {
+            if (controls.pending) return;
+            close();
+            controls.select(emoji);
+          };
+          return (
+            <div className="ui-reaction-chooser">
+              <ActionMenu
+                className="ui-reaction-picker"
+                orientation="horizontal"
+                label={t("reactions")}
+              >
+                {shortcuts.map((emoji) => (
+                  <ReactionButton
+                    key={emoji}
+                    {...controls.button(emoji)}
+                    onClick={() => choose(emoji)}
+                  />
+                ))}
+              </ActionMenu>
+              <section className="ui-reaction-library" aria-label={t("allEmoji")}>
+                <EmojiPicker
+                  autoFocus={false}
+                  disabled={!!controls.pending}
+                  selected={controls.mine}
+                  onSelect={choose}
+                />
+              </section>
+            </div>
+          );
+        }}
+      </Popover>
+    </>
+  );
+}
+
+export function MessageReactions({
+  controls,
+  canWrite,
+}: {
+  controls: Controls;
+  canWrite: boolean;
+}) {
+  const { t } = useTranslation("communication");
+  if (!controls.reactions.length) return null;
+  return (
+    <ActionMenu className="communication-reactions" orientation="horizontal" label={t("reactions")}>
+      {controls.reactions.map(({ emoji, count }) => (
+        <ReactionButton
+          key={emoji}
+          {...controls.button(emoji, count)}
+          animateOnMount={controls.requested === emoji}
+          disabled={!canWrite}
+        />
+      ))}
+    </ActionMenu>
+  );
+}

@@ -6,7 +6,7 @@ from bod_core.auth.models import IdentityDelivery, IdentityRateBucket, IdentityT
 from bod_core.config import settings
 from bod_core.database import engine
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import instant
+from bod_core.domain.service import instant
 from bod_core.media.models import MediaFile
 from bod_core.media.storage import MediaStorage
 from bod_core.modules import run_hooks
@@ -42,6 +42,7 @@ def main() -> None:
             for event in events:
                 run_hooks("audit.recorded", session, event)
         recover(repo)
+        run_hooks("maintenance.cleanup", session)
         for file in repo.rows("media_files"):
             if instant(file["expires_at"]) < utcnow() and not repo.rows(
                 "media_links", file_id=file["id"]

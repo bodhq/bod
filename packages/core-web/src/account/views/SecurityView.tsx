@@ -6,18 +6,21 @@ import { useTranslation } from "../../i18n/runtime";
 import { Button, ButtonLink } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 import "../account.css";
-import { SessionCard } from "../components/SessionCard";
+import { SessionRow } from "../components/SessionRow";
+import { useMfaStatus } from "../hooks/useMfaSettings";
 import { useSecuritySettings } from "../hooks/useSecuritySettings";
 import { AccountPage } from "../layout/AccountPage";
 
 export default function SecurityView() {
   const { t } = useTranslation();
   const firstPassword = !!useAuthUser()?.must_change_password;
+  const { status, canRead, canManage } = useMfaStatus();
   const errorId = useId();
   const model = useSecuritySettings();
   const {
@@ -44,11 +47,22 @@ export default function SecurityView() {
   return (
     <AccountPage title={t("security.title")}>
       <section className="account-settings">
-        {!firstPassword && (
-          <Section title={t("identity.mfa")}>
-            <ButtonLink variant="secondary" href="/app/settings/security/mfa">
-              {t("identity.mfa")}
-            </ButtonLink>
+        {canRead && (
+          <Section title={t("identity.mfa")} description={t("identity.description")}>
+            {status.isPending ? (
+              <LoadingState layout="inline" />
+            ) : status.isError ? (
+              <ErrorState error={status.error} onRetry={status.refetch} />
+            ) : (
+              <div className="account-mfa-status">
+                <p>{t(status.data.enabled ? "identity.enabled" : "identity.disabled")}</p>
+                {canManage && (
+                  <ButtonLink variant="secondary" href="/app/settings/security/mfa">
+                    {t(status.data.enabled ? "identity.manage" : "identity.enable")}
+                  </ButtonLink>
+                )}
+              </div>
+            )}
           </Section>
         )}
         <Section
@@ -169,7 +183,7 @@ export default function SecurityView() {
               state={sessionContent}
               onRetry={() => refetchSessions()}
               label={t("security.devices")}
-              className="ui-stack ui-plain-list"
+              className="ui-plain-list"
               getKey={(session) => session.id}
               empty={
                 <ErrorState
@@ -184,7 +198,7 @@ export default function SecurityView() {
               }
             >
               {(value) => (
-                <SessionCard
+                <SessionRow
                   value={value}
                   currentId={currentSessionId}
                   onRevoke={handleRevoke}

@@ -3,7 +3,7 @@ import type { Row, WorkflowDefinition } from "@bod/core";
 import { RecordDialog, useWorkspaceRefresh } from "@bod/core";
 import { useState } from "react";
 
-import { usePlanningCommand } from "../../../workspace/usePlanningCommand";
+import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { versionApi } from "../api";
 
 export function CloneVersionDialog({

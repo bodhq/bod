@@ -1,6 +1,6 @@
 import type { FrontendModule } from "@bod/core";
 
-import { AccountActions } from "./families/AccountActions";
+import { AccountActions } from "./families/components/AccountActions";
 import { definition } from "./module";
 import "./styles.css";
 import { schoolRole } from "./workspace/roles";

@@ -12,8 +12,8 @@ import tarfile
 import tomllib
 from pathlib import Path
 
-from deploy.artifacts import linux_platform
-from deploy.images import INSTALLER_IMAGES, SERVICE_IMAGES
+from deploy.manager.artifacts import linux_platform
+from deploy.manager.images import INSTALLER_IMAGES, SERVICE_IMAGES
 from scripts.wheels import bundle
 
 ROOT = Path(__file__).resolve().parents[1]

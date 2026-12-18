@@ -12,7 +12,7 @@ from sqlalchemy import Connection, Engine, inspect, text
 from sqlmodel import Session, SQLModel
 
 from bod_core.access.repository import AccessRepository
-from bod_core.access.services import AccessService
+from bod_core.access.service import AccessService
 from bod_core.modules import installed, namespace
 
 
@@ -61,6 +61,10 @@ def migrate(
                 raise RuntimeError(
                     "Historické schéma vyžaduje převod dodaný hostitelskou aplikací."
                 )
+            if "users" in tables:
+                from .people.migrations import prepare_legacy_people
+
+                prepare_legacy_people(connection)
             legacy_upgrade(connection)
             record_modules(connection)
             previous = desired
@@ -252,6 +256,14 @@ def notification_push_devices(connection: Connection) -> None:
     )
 
 
+def notification_push_delivery(connection: Connection) -> None:
+    SQLModel.metadata.tables["notification_push_deliveries"].create(
+        connection, checkfirst=True
+    )
+
+
+from .people.migrations import person_identity  # noqa: E402
+
 CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     add_user_locale,
     operational_contracts,
@@ -262,16 +274,21 @@ CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     monogram_avatars,
     uniform_monogram_avatars,
     notification_push_devices,
+    person_identity,
+    notification_push_delivery,
 )
+
+
+def module_upgrades(module: str) -> tuple[Callable[[Connection], None], ...]:
+    if module == "core":
+        return CORE_UPGRADES
+    path = f"{namespace(module)}.migrations"
+    return tuple(import_module(path).UPGRADES) if find_spec(path) is not None else ()
 
 
 def upgrade_modules(connection: Connection) -> None:
     for module in ("core", *installed):
-        upgrades = CORE_UPGRADES if module == "core" else ()
-        if module != "core":
-            path = f"{namespace(module)}.migrations"
-            if find_spec(path) is not None:
-                upgrades = import_module(path).UPGRADES
+        upgrades = module_upgrades(module)
         revision = connection.execute(
             text("SELECT revision FROM bod_modules WHERE module = :module"),
             {"module": module},

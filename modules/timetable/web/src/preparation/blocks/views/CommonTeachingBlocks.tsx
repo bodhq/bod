@@ -19,7 +19,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
-import { useTeachingBlocks } from "../useTeachingBlocks";
+import { useTeachingBlocks } from "../hooks/useTeachingBlocks";
 
 export function CommonTeachingBlocks({
   planId,
@@ -69,18 +69,20 @@ export function CommonTeachingBlocks({
             )
           }
         />
-        <Select
-          label={t("planner.blocksWeek")}
-          value={String(m.week.id)}
-          fieldWidth="standard"
-          onValueChange={m.setWeekId}
-        >
-          {m.weeks.map((week) => (
-            <option key={String(week.id)} value={String(week.id)}>
-              {String(week.code)}
-            </option>
-          ))}
-        </Select>
+        {m.weeks.length > 1 && (
+          <Select
+            label={t("planner.blocksWeek")}
+            value={String(m.week.id)}
+            fieldWidth="standard"
+            onValueChange={m.setWeekId}
+          >
+            {m.weeks.map((week) => (
+              <option key={String(week.id)} value={String(week.id)}>
+                {String(week.code)}
+              </option>
+            ))}
+          </Select>
+        )}
         {m.open.isError && <ErrorState error={m.open.error} />}
         {m.remove.isError && <ErrorState error={m.remove.error} />}
         {!m.blocks.length ? (

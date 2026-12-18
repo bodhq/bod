@@ -21,22 +21,27 @@ import {
 import { planConnectionEdits } from "../connections";
 import { assignTransferCost, projectTransfers, transferCoverage } from "../transfer-draft";
 
+type Recalculation = "protected" | "changed" | "all";
+
 export function useTransferSetup(
   editor: ReturnType<typeof useRoomTransfers>,
   initial: RoomDistanceModelsRead | undefined,
   onComplete: () => void,
   startRoomId?: string,
+  bothDirections = true,
 ) {
   const { t } = useTranslation("rooms");
   const [step, setStep] = useState(0);
-  const [name, setName] = useState(() => t("setup.defaultName"));
+  const [name, setName] = useState<string>(() => t("setup.defaultName"));
   const originalName = useRef(name);
   const [originId, setOriginId] = useState(startRoomId ?? editor.rooms[0]?.id ?? "");
-  const [both, setBoth] = useState(true);
+  const [both, setBoth] = useState(bothDirections);
   const [edits, setEdits] = useState<ConnectionEdit[]>([]);
   const [plan, setPlan] = useState<SchoolPlan>(() => schoolPlanFromLayouts(editor.buildingLayouts));
   const [baseline, setBaseline] = useState<SchoolPlan>(emptySchoolPlan);
-  const [applyExisting, setApplyExisting] = useState(false);
+  const [recalculation, setRecalculation] = useState<Recalculation>("protected");
+  const [originalPlan, setOriginalPlan] = useState(plan);
+  const applyExisting = recalculation === "all";
   const [localReady, setLocalReady] = useState(false);
   const [localNotice, setLocalNotice] = useState("");
   const [storageFailed, setStorageFailed] = useState(false);
@@ -47,7 +52,7 @@ export function useTransferSetup(
       edits: ConnectionEdit[];
       originId: string;
       plan: SchoolPlan;
-      applyExisting: boolean;
+      recalculation: Recalculation;
       baseline: SchoolPlan;
     }[]
   >([]);
@@ -67,6 +72,7 @@ export function useTransferSetup(
       const userId = context.current.userId;
       const shared = schoolPlanFromLayouts(editor.buildingLayouts);
       setPlan(shared);
+      setOriginalPlan(shared);
       initialDocument.current = JSON.stringify({
         plan: shared,
         overrides: [],
@@ -81,8 +87,9 @@ export function useTransferSetup(
         const parsed = pruneSchoolPlan(loaded, new Set(editor.rooms.map((room) => room.id)));
         const mergedPlan = mergeSchoolPlans(shared, parsed.plan, parsed.sharedLayout !== true);
         setPlan(mergedPlan);
+        setOriginalPlan(mergedPlan);
         setEdits(parsed.overrides);
-        setApplyExisting(parsed.applyExisting);
+        setRecalculation(parsed.applyExisting ? "all" : "protected");
         const mergedBaseline = parsed.baseline
           ? mergeSchoolPlans(shared, parsed.baseline, parsed.sharedLayout !== true)
           : emptySchoolPlan();
@@ -108,8 +115,16 @@ export function useTransferSetup(
   const origin = editor.rooms.find((room) => room.id === originId) ?? editor.rooms[0];
   const source = isWriting ? writingSource.current : editor.connections;
   const compiled = useMemo(
-    () => compileSchoolPlan(plan, modelId, source, applyExisting, baseline),
-    [plan, modelId, source, applyExisting, baseline],
+    () =>
+      compileSchoolPlan(
+        plan,
+        modelId,
+        source,
+        applyExisting,
+        recalculation === "changed" ? originalPlan : baseline,
+        recalculation === "changed",
+      ),
+    [plan, modelId, source, applyExisting, baseline, originalPlan, recalculation],
   );
   const derived = useMemo(
     () => projectTransfers(modelId, source, compiled),
@@ -243,7 +258,7 @@ export function useTransferSetup(
     if (JSON.stringify(next) === JSON.stringify(edits)) return;
     setHistory((previous) => [
       ...previous.slice(-49),
-      { edits, originId: origin.id, plan, applyExisting, baseline },
+      { edits, originId: origin.id, plan, recalculation, baseline },
     ]);
     setEdits(next);
   };
@@ -270,7 +285,7 @@ export function useTransferSetup(
     localReady,
     localNotice,
     storageFailed,
-    applyExisting,
+    recalculation,
     hasBaseline: baseline.buildings.length > 0,
     unplaced: editor.rooms.filter((room) => !locations.has(room.id)),
     changePlan: (next: SchoolPlan) => {
@@ -278,17 +293,17 @@ export function useTransferSetup(
       const parsed = schoolPlanDocumentSchema.shape.plan.parse(next);
       setHistory((previous) => [
         ...previous.slice(-49),
-        { edits, originId, plan, applyExisting, baseline },
+        { edits, originId, plan, recalculation, baseline },
       ]);
       setPlan(parsed);
     },
-    changeApplyExisting: (value: boolean) => {
+    changeRecalculation: (value: Recalculation) => {
       if (save.submittedAt > 0) return;
       setHistory((previous) => [
         ...previous.slice(-49),
-        { edits, originId, plan, applyExisting, baseline },
+        { edits, originId, plan, recalculation, baseline },
       ]);
-      setApplyExisting(value);
+      setRecalculation(value);
     },
     exportPlan: () => {
       const blob = new Blob([JSON.stringify({ ...document, baseline }, null, 2)], {
@@ -316,11 +331,11 @@ export function useTransferSetup(
         throw new Error(moduleI18n.t("rooms:copy.theFileContainsRoomsThatAreNot"));
       setHistory((previous) => [
         ...previous.slice(-49),
-        { edits, originId, plan, applyExisting, baseline },
+        { edits, originId, plan, recalculation, baseline },
       ]);
       setPlan(parsed.plan);
       setEdits(parsed.overrides);
-      setApplyExisting(parsed.applyExisting);
+      setRecalculation(parsed.applyExisting ? "all" : "protected");
       setBaseline(parsed.baseline ?? emptySchoolPlan());
     },
     effective,
@@ -338,13 +353,18 @@ export function useTransferSetup(
       setEdits(previous.edits);
       setPlan(previous.plan);
       setBaseline(previous.baseline);
-      setApplyExisting(previous.applyExisting);
+      setRecalculation(previous.recalculation);
       setOriginId(previous.originId);
       setHistory((items) => items.slice(0, -1));
     },
     persisted: !initial && !!savedModel.current,
     canContinue:
       localReady &&
-      (stage === 0 ? !!name.trim() : operations.length > 0 || layoutChanged || save.isError),
+      (stage === 0
+        ? !!name.trim()
+        : (stage === 1 && !!initial && editor.connections.length > 0) ||
+          operations.length > 0 ||
+          layoutChanged ||
+          save.isError),
   };
 }

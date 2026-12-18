@@ -69,6 +69,44 @@
   },
   "overrides": [
     {
+      "includes": ["modules/school/api/bod_school/registry/data/ss_026_code_lists.json"],
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/**/*.{ts,tsx}",
+        "packages/core-web/src/**/*.{ts,tsx}",
+        "modules/*/web/src/**/*.{ts,tsx}",
+        "!packages/core-web/src/api/client.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "Use the shared apiClient and TanStack Query for API requests.",
+                  "XMLHttpRequest": "Use the shared apiClient for API requests."
+                }
+              }
+            },
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@bod/api-client/client.gen": "Use the configured apiClient from core.",
+                  "@bod/api-client/client/index": "Only core configures the API client."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.astro"],
       "linter": {
         "rules": {

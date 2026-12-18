@@ -5,7 +5,8 @@ import {
   preferenceDefaultsApiV1TimetablePreferenceDefaultsGet,
   prioritiesApiV1TimetableTimetableVersionsVersionIdPlanningPrioritiesGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData } from "@bod/core";
+import { apiClient, apiData, workspaceKey } from "@bod/core";
+import { queryOptions } from "@tanstack/react-query";
 
 export type { PreferenceDefault, PreferenceProfile } from "@bod/api-client/types.gen";
 
@@ -34,3 +35,9 @@ export async function applyPreferenceDefaults(versionId: string, body: PlanningC
     }),
   );
 }
+
+export const preferenceProfileQuery = queryOptions({
+  queryKey: [...workspaceKey, "preference-defaults"],
+  queryFn: ({ signal }) => getPreferenceProfile(signal),
+  staleTime: Infinity,
+});

@@ -1,36 +1,31 @@
-import type { FrontendModule, ModuleDefinition } from "@bod/core";
+import type { FrontendModule, ModuleDefinition, PluginCatalog } from "@bod/core";
 
-import { i18n as moduleI18n } from "@bod/core";
 import { loadRemote, preloadRemote, registerRemotes } from "@module-federation/enhanced/runtime";
 
 import { version } from "../../package.json";
 
+// jazyk uctu muze dorazit az po chybe katalogu, proto prekladame az pri vykresleni
+export class ModuleLoadError extends Error {
+  constructor(
+    readonly reason: "catalog" | "versionMismatch" | "updating" | { invalidModule: string },
+  ) {
+    super(typeof reason === "string" ? reason : "invalid");
+  }
+}
+
 export async function loadModules(
+  catalog: PluginCatalog,
   onDefinitions?: (definitions: ModuleDefinition[]) => void,
 ): Promise<FrontendModule[]> {
-  const response = await fetch("/api/v1/system/plugins", {
-    credentials: "same-origin",
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(moduleI18n.t("application:copy.couldNotLoadInstalledModules"));
-  const catalog: {
-    core_version: string;
-    modules: {
-      id: string;
-      entry: string;
-      roles: Record<string, { title: string }>;
-      role_contexts: Record<string, string>;
-    }[];
-  } = await response.json();
   const mismatchKey = "bod:core-version-mismatch";
   if (catalog.core_version !== version) {
     const mismatch = `${version}:${catalog.core_version}`;
     if (sessionStorage.getItem(mismatchKey) === mismatch) {
-      throw new Error(moduleI18n.t("application:copy.theWebAndApiVersionsDoNot"));
+      throw new ModuleLoadError("versionMismatch");
     }
     sessionStorage.setItem(mismatchKey, mismatch);
     window.location.reload();
-    throw new Error(moduleI18n.t("application:copy.loadingANewApplicationVersion"));
+    throw new ModuleLoadError("updating");
   }
   sessionStorage.removeItem(mismatchKey);
   registerRemotes(catalog.modules.map((item) => ({ name: item.id, entry: item.entry })));
@@ -50,9 +45,7 @@ export async function loadModules(
         const api = await loadRemote(`${item.id}/public`);
         const entry = await loadRemote<{ definition: ModuleDefinition }>(`${item.id}/definition`);
         if (!api || !entry || entry.definition.id !== item.id)
-          throw new Error(
-            moduleI18n.t("application:copy.invalidFrontendForModule", { value0: item.id }),
-          );
+          throw new ModuleLoadError({ invalidModule: item.id });
         definitions.push(entry.definition);
         onDefinitions?.([...definitions]);
       }
@@ -63,9 +56,7 @@ export async function loadModules(
   for (const item of catalog.modules) {
     const entry = await loadRemote<{ default: FrontendModule }>(`${item.id}/plugin`);
     if (!entry || entry.default.id !== item.id)
-      throw new Error(
-        moduleI18n.t("application:copy.invalidFrontendForModule", { value0: item.id }),
-      );
+      throw new ModuleLoadError({ invalidModule: item.id });
     modules.push({
       ...entry.default,
       extensions: {

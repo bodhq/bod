@@ -2,9 +2,10 @@ from datetime import datetime
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
-from bod_core.users.models import utcnow
 from sqlalchemy import Column, DateTime, ForeignKeyConstraint, UniqueConstraint
 from sqlmodel import Field, SQLModel
+
+from bod_core.users.models import utcnow
 
 
 class MediaFile(SQLModel, table=True):

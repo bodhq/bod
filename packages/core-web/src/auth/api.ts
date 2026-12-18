@@ -3,6 +3,7 @@ import type {
   LoginRequestWritable,
   UserPublic,
 } from "@bod/api-client/types.gen";
+import type { ApiError } from "../api/api-errors";
 import type { ApiRequestOptions } from "../api/client";
 
 import {
@@ -55,5 +56,12 @@ export async function revokeSession(sessionId: string): Promise<void> {
 export async function switchRole(roleCode: string): Promise<UserPublic> {
   return apiData(
     await switchRoleApiV1AuthActiveRolePut({ client: apiClient, body: { role_code: roleCode } }),
+  );
+}
+
+export function isSecondFactorRequired(error: unknown): boolean {
+  const failure = error as ApiError | null;
+  return (
+    failure?.code === "AUTH_INVALID_CREDENTIALS" && failure.reason === "auth_second_factor_required"
   );
 }

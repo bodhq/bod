@@ -1,0 +1,173 @@
+import type { ConversationView } from "@bod/api-client";
+
+import {
+  Button,
+  ErrorState,
+  Input,
+  NavigationButton,
+  Panel,
+  useAuthUser,
+  useTranslation,
+  WorkspaceHeader,
+} from "@bod/core";
+import { ArrowLeft, ArrowRight, UsersRound } from "lucide-react";
+import { useState } from "react";
+
+import { AccessReview } from "../../people/components/AccessReview";
+import { InvitePicker } from "../../people/components/PeoplePicker";
+import { useAccessBatch } from "../../people/hooks/useAccessBatch";
+import { maxSelectedMembers } from "../../people/selection";
+import { PeopleDirectory } from "../../people/views/PeopleDirectory";
+import { useConversationActions } from "../api";
+
+export function ConversationForm({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (record: ConversationView) => void;
+}) {
+  const { t } = useTranslation("communication");
+  const actions = useConversationActions();
+  const user = useAuthUser();
+  const [search, setSearch] = useState("");
+  const [mode, setMode] = useState<"direct" | "group">("direct");
+  const [title, setTitle] = useState("");
+  const [members, select] = useState<string[]>([]);
+  async function createGroup() {
+    if (!members.length || actions.isPending) return;
+    const origin = window.location.href;
+    try {
+      const record = await actions.create({
+        kind: "group",
+        title: title.trim() || null,
+        member_ids: members,
+      });
+      if (origin === window.location.href) onCreated(record as ConversationView);
+    } catch {
+      // chybu zobrazi formular, vyber zustane zachovany
+    }
+  }
+  return (
+    <Panel surface="plain" padded={false} className="communication-directory">
+      <WorkspaceHeader
+        title={t(mode === "group" ? "people.newGroup" : "chat.friends")}
+        actions={
+          mode === "direct" && (
+            <NavigationButton
+              aria-label={t("people.createGroup")}
+              title={t("people.createGroup")}
+              size="default"
+              onClick={() => setMode("group")}
+            >
+              <UsersRound size={17} />
+              <span className="communication-create-group-label">{t("people.multiple")}</span>
+            </NavigationButton>
+          )
+        }
+        leading={
+          <NavigationButton
+            aria-label={t(mode === "group" ? "chat.friends" : "backToConversations")}
+            onClick={mode === "group" ? () => setMode("direct") : onClose}
+          >
+            <ArrowLeft size={18} />
+          </NavigationButton>
+        }
+      />
+      <div className="communication-directory-body communication-start">
+        {mode === "direct" ? (
+          <PeopleDirectory search={search} onSearch={setSearch} />
+        ) : (
+          <>
+            <div className="communication-conversations">
+              <InvitePicker
+                exclude={user ? [user.id] : []}
+                autoFocus
+                initialQuery={search}
+                limit={maxSelectedMembers}
+                value={members}
+                disabled={actions.isPending}
+                onChange={(ids) => {
+                  actions.reset();
+                  select(ids);
+                }}
+              />
+            </div>
+            {actions.isError && <ErrorState error={actions.error} />}
+            <div className="communication-start-group">
+              <Input
+                aria-label={t("people.groupTitle")}
+                placeholder={t("people.groupTitle")}
+                maxLength={200}
+                value={title}
+                disabled={actions.isPending}
+                onChange={(event) => setTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) void createGroup();
+                }}
+              />
+              <Button
+                disabled={!members.length}
+                isLoading={actions.isPending}
+                onClick={createGroup}
+              >
+                {members.length
+                  ? t("people.startGroup", { count: members.length })
+                  : t("people.createGroup")}{" "}
+                <ArrowRight size={17} />
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+export function MemberForm({
+  id,
+  exclude,
+  onClose,
+}: {
+  id: string;
+  exclude: string[];
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("communication");
+  const [users, setUsers] = useState<string[]>([]);
+  const batch = useAccessBatch({ target: "conversations", id, operation: "add", users });
+  return (
+    <div className="communication-directory-body ui-stack">
+      <InvitePicker
+        exclude={exclude}
+        limit={maxSelectedMembers}
+        disabled={batch.pending}
+        value={users}
+        onChange={(ids) => {
+          batch.reset();
+          setUsers(ids);
+        }}
+      />
+      <AccessReview batch={batch} />
+      <div className="page-actions">
+        <Button variant="secondary" disabled={batch.pending} onClick={onClose}>
+          {t("cancel")}
+        </Button>
+        <Button
+          disabled={!batch.ready}
+          isLoading={batch.checking || batch.pending}
+          onClick={async () => {
+            try {
+              await batch.save();
+              onClose();
+            } catch {
+              // pri chybe nechame vyber v panelu
+            }
+          }}
+        >
+          {t("people.addMembers", { count: batch.count ?? users.length })}
+        </Button>
+      </div>
+    </div>
+  );
+}

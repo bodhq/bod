@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID, uuid5
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.schemas import DomainRead
 from fastapi.encoders import jsonable_encoder
 
@@ -9,7 +9,7 @@ from .preferences import PARAMETERS
 from .schemas import PreferenceCode
 
 if TYPE_CHECKING:
-    from .services import TimetableService
+    from .service import TimetableService
 
 PROFILE_ID = "school-defaults-2"
 WEIGHTS: dict[PreferenceCode, int] = {
@@ -81,7 +81,7 @@ def install_defaults(
     from .models import TimetablePreferences
     from .planning import fail
     from .resources import RESOURCES
-    from .services import TimetableService
+    from .service import TimetableService
 
     version = current.repo.one("timetable_versions", id=version_id)
     if version["status"] != "draft":

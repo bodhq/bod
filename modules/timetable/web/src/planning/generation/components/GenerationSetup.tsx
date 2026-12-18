@@ -1,11 +1,12 @@
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
-import type { useGeneration } from "../useGeneration";
+import type { useGeneration } from "../hooks/useGeneration";
 
 import {
   Badge,
   Button,
   ChoiceGroup,
   ContentColumns,
+  DateText,
   DetailList,
   DetailSection,
   ErrorState,
@@ -15,69 +16,43 @@ import {
   RecordRow,
   useTranslation,
 } from "@bod/core";
+import { CalendarPlus, CalendarSync, SlidersHorizontal, WandSparkles } from "lucide-react";
 
-import { analysisCs } from "../../analysis/messages";
+import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import { GenerationRuleSummary } from "./GenerationRuleSummary";
 
 export function GenerationSetup({
   model,
   m,
   pending,
-  active,
   onPrepare,
   onCopy,
-  onOpenRun,
 }: {
   model: ReturnType<typeof useTimetableStudio>;
   m: ReturnType<typeof useGeneration>;
   pending: boolean;
-  active: boolean;
   onPrepare?: (step: string, assignmentId?: string) => void;
   onCopy?: () => void;
-  onOpenRun: () => void;
 }) {
   const { t } = useTranslation("timetable");
   const limits = m.capabilities.data;
+  const placed = m.workloads.reduce((total, row) => total + row.scheduled_periods, 0);
+  const required = m.workloads.reduce((total, row) => total + (row.required_periods ?? 0), 0);
+  const noGaps = m.workloads.length > 0 && m.workloads.every((row) => row.remaining_periods === 0);
   const lockedInputs = model.data.overview?.plan_editable === false;
+  const saved = m.savedProposal;
   return (
     <fieldset disabled={pending || !model.writable} className="ui-stack">
-      {(m.capabilities.isPending ||
-        m.capabilities.isError ||
-        m.activeRun ||
+      {(m.capabilities.isError ||
         m.latestRuns.isError ||
-        m.readiness.isPending ||
         m.readiness.isError ||
         m.shortages.length > 0) && (
         <Panel className="ui-stack">
-          {m.capabilities.isPending && (
-            <LoadingState layout="inline">{t("generator.loadingLimits")}</LoadingState>
-          )}
           {m.capabilities.isError && (
             <ErrorState error={m.capabilities.error} onRetry={m.capabilities.refetch} />
           )}
-          {m.activeRun && (
-            <DetailSection
-              title={t("generator.activeTitle")}
-              actions={
-                <Button
-                  onClick={() => {
-                    if (!m.activeRun) return;
-                    m.setRunId(m.activeRun.id);
-                    onOpenRun();
-                  }}
-                >
-                  {t("generator.openActive")}
-                </Button>
-              }
-            >
-              <p>{t("generator.alreadyActive")}</p>
-            </DetailSection>
-          )}
           {m.latestRuns.isError && (
             <ErrorState error={m.latestRuns.error} onRetry={m.latestRuns.refetch} />
-          )}
-          {m.readiness.isPending && (
-            <LoadingState layout="inline">{t("generator.checkingInputs")}</LoadingState>
           )}
           {m.readiness.isError && (
             <ErrorState error={m.readiness.error} onRetry={m.readiness.refetch} />
@@ -122,11 +97,12 @@ export function GenerationSetup({
       <ContentColumns layout="paired">
         <Panel className="ui-stack">
           <PanelHeader
-            title={t("generator.open")}
-            description={t("generator.simpleHint")}
+            title={t("generator.mode")}
+            icon={<WandSparkles size={19} />}
+            description={String(model.version.name ?? "")}
             actions={
               <Button
-                disabled={!m.valid || active || !!m.inputProblems.length}
+                disabled={!m.valid || !!m.inputProblems.length || (noGaps && m.mode === "fill")}
                 isLoading={m.start.isPending}
                 onClick={() => m.start.mutate()}
               >
@@ -134,55 +110,97 @@ export function GenerationSetup({
               </Button>
             }
           />
-          <DetailSection title={t("generator.mode")}>
-            <ChoiceGroup
-              layout="list"
-              label={t("generator.mode")}
-              value={m.mode}
-              onChange={(value) => m.setMode(value as typeof m.mode)}
-              options={(limits?.modes ?? []).map((value) => ({
+          {saved && (
+            <RecordRow
+              title={t("generator.savedProposal")}
+              actions={
+                <Button variant="secondary" onClick={() => m.setRunId(saved.id)}>
+                  {t("generator.openRun")}
+                </Button>
+              }
+            >
+              <DateText value={saved.created_at} includeTime />
+            </RecordRow>
+          )}
+          <ChoiceGroup
+            layout="list"
+            label={t("generator.mode")}
+            value={m.mode}
+            onChange={(value) => m.setMode(value as typeof m.mode)}
+            options={(limits?.modes ?? [])
+              .filter((mode) => mode !== "fill" || !noGaps || m.mode === "fill")
+              .map((value) => ({
                 value,
+                icon:
+                  value === "fill" ? (
+                    <CalendarPlus size={19} />
+                  ) : value === "improve" ? (
+                    <SlidersHorizontal size={19} />
+                  ) : (
+                    <CalendarSync size={19} />
+                  ),
                 label: t(`generator.${value}`),
-                description: t(`generator.${value}Hint`),
+                description:
+                  value === "fill" && noGaps
+                    ? t("generator.allPlaced")
+                    : t(`generator.${value}Hint`),
               }))}
-            />
-          </DetailSection>
+          />
           <DetailSection title={t("generator.scope")}>
-            <ChoiceGroup
-              label={t("generator.scope")}
-              value={m.scope}
-              onChange={m.setScope}
-              options={[
-                { value: "all", label: t("generator.all") },
-                ...(m.inputs.filtered
+            {(m.inputs.filtered || m.inputs.assignment) && (
+              <ChoiceGroup
+                label={t("generator.scope")}
+                value={m.scope}
+                onChange={m.setScope}
+                options={[
+                  { value: "all", label: t("generator.all") },
+                  ...(m.inputs.filtered
+                    ? [
+                        {
+                          value: "view",
+                          label:
+                            m.inputs.group && !m.inputs.teacher
+                              ? t("workspace.groupGeneration", {
+                                  name: model.name(
+                                    m.inputs.group,
+                                    "teaching_groups",
+                                    t("studio.group"),
+                                  ),
+                                })
+                              : t("workspace.viewGeneration"),
+                        },
+                      ]
+                    : []),
+                  ...(m.inputs.assignment
+                    ? [{ value: "selected", label: t("generator.selected") }]
+                    : []),
+                ]}
+              />
+            )}
+            {m.scope !== "all" && <p>{t("generator.filteredHint")}</p>}
+            <DetailList
+              layout="columns"
+              items={[
+                { key: "selection", label: t("generator.assignments"), value: m.selectedCount },
+                ...(required && !m.workloads.some((row) => row.required_periods == null)
                   ? [
                       {
-                        value: "view",
-                        label:
-                          m.inputs.group && !m.inputs.teacher
-                            ? t("workspace.groupGeneration", {
-                                name: model.name(
-                                  m.inputs.group,
-                                  "teaching_groups",
-                                  t("studio.group"),
-                                ),
-                              })
-                            : t("workspace.viewGeneration"),
+                        key: "periods",
+                        label: t("generator.placedLabel"),
+                        value: t("generator.placedValue", { placed, required }),
                       },
                     ]
                   : []),
-                ...(m.inputs.assignment
-                  ? [{ value: "selected", label: t("generator.selected") }]
-                  : []),
-              ]}
-            />
-            {m.scope !== "all" && <p>{t("generator.filteredHint")}</p>}
-            <DetailList
-              items={[
-                { key: "selection", label: t("generator.assignments"), value: m.selectedCount },
               ]}
             />
           </DetailSection>
+          {m.readiness.isPending || m.capabilities.isPending ? (
+            <LoadingState layout="inline">
+              {t(m.capabilities.isPending ? "generator.loadingLimits" : "generator.checkingInputs")}
+            </LoadingState>
+          ) : (
+            <p className="text-sm text-(--color-muted-foreground)">{t("generator.simpleHint")}</p>
+          )}
           {limits?.max_selected_assignments != null &&
             m.selectedCount > limits.max_selected_assignments && (
               <p role="status">
@@ -213,9 +231,11 @@ export function GenerationSetup({
                     }
                     metadata={
                       <>
-                        <Badge kind="status" tone="warning">
-                          {t(`generator.input.${problem.kind}`)}
-                        </Badge>
+                        {problem.assignmentId && (
+                          <Badge kind="status" tone="warning">
+                            {t(`generator.input.${problem.kind}`)}
+                          </Badge>
+                        )}
                         {problem.weekIds?.map((id) => (
                           <Badge key={id} kind="week">
                             {model.weeks.find((row) => row.id === id)?.code}

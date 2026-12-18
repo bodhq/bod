@@ -1,6 +1,8 @@
 from typing import Annotated, Any
 from uuid import UUID
 
+from fastapi import APIRouter, Depends, Header, Request, Response, status
+
 from bod_core.access.dependencies import AccessServiceDep
 from bod_core.access.schemas import PasswordChange, RoleSwitch
 from bod_core.auth.dependencies import (
@@ -13,11 +15,9 @@ from bod_core.auth.dependencies import (
     no_store,
     set_session_cookie,
 )
-from bod_core.auth.rate_limit import (
-    LoginRateLimitExceeded,
-    LoginRateLimitUnavailable,
-)
+from bod_core.auth.rate_limit import LoginRateLimitExceeded, LoginRateLimitUnavailable
 from bod_core.auth.schemas import AuthSessionPublic, LoginRequest
+from bod_core.auth.service import SecondFactorRequired
 from bod_core.config import settings
 from bod_core.exceptions import (
     AccountLockedException,
@@ -27,7 +27,6 @@ from bod_core.exceptions import (
     SessionNotFoundException,
 )
 from bod_core.users.schemas import UserPublic
-from fastapi import APIRouter, Depends, Header, Request, Response, status
 
 LOGIN_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {
@@ -104,6 +103,10 @@ def login(
             payload.otp,
             payload.recovery_code,
         )
+    except SecondFactorRequired as error:
+        failure = InvalidCredentialsException()
+        failure.reason = "auth_second_factor_required"
+        raise failure from error
     except LoginRateLimitExceeded as error:
         raise AccountLockedException() from error
     except LoginRateLimitUnavailable as error:

@@ -1,25 +1,16 @@
-from datetime import datetime
 from typing import Any
-from uuid import UUID
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.resource import Resource
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainInput, DomainRead
-from bod_core.domain.services import DomainService, require
-from bod_core.domain.workflows import check_revision, record_revision
-from bod_core.operations.service import RevisionCommand, execute
+from bod_core.access.service import AccessContext
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.router import domain_router
+from bod_core.domain.service import require
+from bod_core.domain.workflows import check_revision
+from bod_core.operations.service import execute
 from bod_core.users.models import utcnow
-from fastapi import APIRouter, Depends
-from pydantic import Field
 
 from .models import DataPolicy
+from .schemas import PolicyRead, PolicyWrite
+from .service import policy_view, service
 
 DATASETS = {
     "users.identity",
@@ -46,60 +37,24 @@ DATASETS = {
     "core.import_plans",
 }
 
-router = APIRouter(
-    prefix="/admin/data-policies",
-    tags=["data policies"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
+router = domain_router("/admin/data-policies", "data policies")
+
+
+@router.get(
+    "",
+    response_model=list[PolicyRead],
+    description="Čtení pro audit.read, school.manage nebo roles.manage.",
 )
-
-
-class PolicyRead(DomainRead):
-    dataset: str
-    purpose: str | None = None
-    lawful_basis: str | None = None
-    source: str | None = None
-    recipients: list[str] = Field(default_factory=list)
-    retention_days: int | None = None
-    retention_rule: str | None = None
-    reviewed_at: datetime | None = None
-    reviewed_by: UUID | None = None
-    configured: bool
-    revision: str
-
-
-class PolicyWrite(RevisionCommand):
-    purpose: str = Field(min_length=1, max_length=2000)
-    lawful_basis: str = Field(min_length=1, max_length=2000)
-    source: str = Field(min_length=1, max_length=2000)
-    recipients: list[str] = Field(min_length=1, max_length=100)
-    retention_days: int | None = Field(default=None, ge=1, le=36500, strict=True)
-    retention_rule: str = Field(min_length=1, max_length=2000)
-
-
-def service(session: SessionDep) -> DomainService:
-    return DomainService(
-        session,
-        Resource(
-            "data_policies",
-            DataPolicy,
-            DomainInput,
-            DomainInput,
-            PolicyRead,
-            "audit.read",
-        ),
-    )
-
-
-def policy_view(dataset: str, row: dict[str, Any] | None) -> dict[str, Any]:
-    data = row or {"dataset": dataset}
-    return data | {"configured": row is not None, "revision": record_revision(data)}
-
-
-@router.get("", response_model=list[PolicyRead])
 def policies(actor: CurrentContextDep, session: SessionDep) -> object:
     current = service(session)
-    permission = "audit.read" if "audit.read" in actor.permissions else "school.manage"
+    permission = next(
+        (
+            code
+            for code in ("audit.read", "school.manage", "roles.manage")
+            if code in actor.permissions
+        ),
+        "audit.read",
+    )
     return current.transaction(
         actor,
         permission,

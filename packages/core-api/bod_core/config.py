@@ -32,6 +32,14 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     credential_encryption_key: SecretStr | None = None
     require_privileged_mfa: bool = False
+    push_enabled: bool = False
+    push_vapid_private_key: SecretStr | None = None
+    push_vapid_subject: str | None = None
+    push_allowed_hosts: list[str] = [
+        "fcm.googleapis.com",
+        "updates.push.services.mozilla.com",
+        "web.push.apple.com",
+    ]
 
     cookie_secure: bool = True
     cookie_samesite: str = "lax"

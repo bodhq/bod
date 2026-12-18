@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from datetime import date, time
 from math import hypot
 from typing import TYPE_CHECKING, Any
@@ -17,6 +18,34 @@ from .resource_slots import compile_slot_transfers, resource_slots
 
 if TYPE_CHECKING:
     from .model import Event, TimetableModel
+
+
+def preference_rules(
+    builder: "TimetableModel",
+) -> Iterator[tuple[str, int, dict[str, Any]]]:
+    rules = builder.snapshot.rows(
+        "timetable_preferences", timetable_version_id=builder.version["id"]
+    )
+    for rule in rules:
+        builder.checkpoint()
+        if rule["weight"] <= 0 or rule["code"] == "lunch_break":
+            continue
+        try:
+            params = parse_parameters(rule["code"], rule["parameters"]).model_dump()
+        except (ValidationError, AccessError):
+            continue
+        yield rule["code"], rule["weight"], params
+
+
+def matches_assignment(params: dict[str, Any], assignment: dict[str, Any]) -> bool:
+    return all(
+        params.get(key) is None or params[key] == value
+        for key, value in (
+            ("teaching_assignment_id", assignment["id"]),
+            ("subject_id", assignment["subject_id"]),
+            ("group_id", assignment["group_id"]),
+        )
+    )
 
 
 def compile_preferences(builder: "TimetableModel") -> None:
@@ -85,9 +114,6 @@ def compile_preferences(builder: "TimetableModel") -> None:
     def room_in(value: Any, indices: set[int]) -> cp_model_helper.Literal:
         return either([compare(value, "ne", i).Not() for i in indices])
 
-    rules = builder.snapshot.rows(
-        "timetable_preferences", timetable_version_id=builder.version["id"]
-    )
     homes: dict[Any, set[int]] = defaultdict(set)
     for home in builder.snapshot.rows("group_home_rooms"):
         homes[home["group_id"]].add(builder.room_index[home["room_id"]])
@@ -108,15 +134,7 @@ def compile_preferences(builder: "TimetableModel") -> None:
                 previous[1] if previous else event,
                 previous[2] + 1 if previous else 1,
             )
-    for rule in rules:
-        builder.checkpoint()
-        if rule["weight"] <= 0 or rule["code"] == "lunch_break":
-            continue
-        try:
-            params = parse_parameters(rule["code"], rule["parameters"]).model_dump()
-        except (ValidationError, AccessError):
-            continue
-        code, weight = rule["code"], rule["weight"]
+    for code, weight, params in preference_rules(builder):
         if code in {
             "teacher_time",
             "teaching_time",
@@ -130,13 +148,8 @@ def compile_preferences(builder: "TimetableModel") -> None:
                     and event.teacher_id != params["teacher_id"]
                 ):
                     continue
-                if code in {"teaching_time", "prefer_room"} and any(
-                    params.get(k) is not None and params[k] != v
-                    for k, v in (
-                        ("teaching_assignment_id", event.assignment["id"]),
-                        ("subject_id", event.assignment["subject_id"]),
-                        ("group_id", event.assignment["group_id"]),
-                    )
+                if code in {"teaching_time", "prefer_room"} and not matches_assignment(
+                    params, event.assignment
                 ):
                     continue
                 bad: cp_model_helper.Literal = false

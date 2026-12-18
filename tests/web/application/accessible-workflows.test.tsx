@@ -158,7 +158,7 @@ it("renders actual audit differences and paginates without account-directory per
     }),
   );
   render(<Audit />, { wrapper });
-  await screen.findAllByText("Upraveno, Zápisy třídnice");
+  await screen.findAllByText("Zápisy třídnice (Upraveno)");
   fireEvent.click(screen.getAllByText("Zobrazit změnu")[0]);
   expect(screen.getAllByText("Původní téma")[0]).toBeVisible();
   expect(screen.getAllByText("Nové téma")[0]).toBeVisible();
@@ -167,9 +167,9 @@ it("renders actual audit differences and paginates without account-directory per
   const nav = screen.getByRole("navigation", { name: "Stránkování historie" });
   fireEvent.click(within(nav).getByRole("button", { name: "Další" }));
   await waitFor(() =>
-    expect(screen.getAllByRole("button", { name: "Zobrazit změnu" })).toHaveLength(1),
+    expect(screen.getAllByRole("button", { name: /^Zobrazit změnu/ })).toHaveLength(1),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Zobrazit změnu" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Zobrazit změnu/ }));
   expect(
     within(screen.getByRole("table", { name: "Zobrazit změnu" })).getByText("Starší téma"),
   ).toBeVisible();
@@ -193,7 +193,7 @@ it("looks up the audit actor only when account management is authorized", async 
   render(<Audit />, { wrapper });
   fireEvent.click(screen.getByRole("button", { name: "Historie" }));
   expect(await screen.findByText("Jan Novák")).toBeVisible();
-  expect(screen.getByText("Učitel", { selector: ".ui-badge-label" })).toBeVisible();
+  expect(screen.getByText("Učitel")).toBeVisible();
   expect(names).toHaveLength(1);
 });
 
@@ -325,7 +325,7 @@ it("edits account fields through the original PATCH and exposes authorized photo
 });
 
 it("deletes only the teacher's empty draft through the existing delete endpoint", async () => {
-  const { LessonPage } = await import("@modules/classbook/journal/LessonPage");
+  const { LessonPage } = await import("@modules/classbook/journal/views/LessonPage");
   const deleted: string[] = [];
   useAuthStore.setState({
     user: {

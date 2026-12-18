@@ -1,7 +1,5 @@
 import type { ResourceDefinition, Row } from "./types";
 
-import { usersApiV1AdminUsersGet } from "@bod/api-client/sdk.gen";
-
 import { apiClient } from "../api/client";
 import { collectPages, PAGE_SIZE } from "../api/pagination";
 import { apiData, apiVoid } from "../api/result";
@@ -50,15 +48,6 @@ export function patchRow(resource: ResourceDefinition, row: Row, values: Row) {
   return request<Row>("PATCH", resourcePath(resource, row), {
     body: resource.parsePatch(resource.preparePatch?.(values, row) ?? values),
   });
-}
-export async function userOptions(offset: number, signal?: AbortSignal): Promise<Row[]> {
-  return apiData(
-    await usersApiV1AdminUsersGet({
-      client: apiClient,
-      query: { offset, limit: PAGE_SIZE },
-      signal,
-    }),
-  );
 }
 
 export async function listAllRows(

@@ -10,9 +10,10 @@ export const SelectionButton = forwardRef<
   Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "aria-pressed"> & {
     selected: boolean;
     contentClassName?: string;
+    variant?: "default" | "quiet" | "row" | "list";
   }
 >(function SelectionButton(
-  { selected, className, contentClassName, children, tabIndex = 0, ...props },
+  { selected, className, contentClassName, children, tabIndex = 0, variant = "default", ...props },
   ref,
 ) {
   return (
@@ -22,6 +23,7 @@ export const SelectionButton = forwardRef<
       type="button"
       tabIndex={tabIndex}
       aria-pressed={selected}
+      data-variant={variant}
       className={cn("ui-choice ui-selection", className)}
     >
       <span>

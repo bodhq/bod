@@ -124,7 +124,9 @@ beforeEach(() => {
               starts_at: row.starts_at,
               ends_at: row.ends_at,
               subject_id: `subject-${row.id}`,
+              subject_name: row.subject_name,
               group_id: "class",
+              group_name: row.group_name,
             })),
         );
       if (url.pathname.endsWith("/schedule"))
@@ -258,9 +260,10 @@ it("combines the original endpoints and does not invent another guardian's pendi
   rows = [record("pending", { excuse_state: "pending", can_request_excuse: false })];
   render(<OwnAttendance />, { wrapper });
   await showHours();
-  expect(await screen.findByText("Matematika")).toBeVisible();
-  expect(screen.getByText("17. 11. 2026", { selector: "time" })).toBeVisible();
-  expect(screen.getByText("08:00–08:45")).toBeVisible();
+  const lessons = within(await screen.findByRole("list", { name: "Hodiny v omluvence" }));
+  expect(lessons.getByText("Matematika")).toBeVisible();
+  expect(lessons.getByText("17. 11. 2026", { selector: "time" })).toBeVisible();
+  expect(lessons.getByText("08:00–08:45")).toBeVisible();
   expect(screen.queryByText("1.A")).toBeNull();
   expect(screen.getByText("Nepřítomen 45 min")).toBeVisible();
   expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).toBeEnabled();
@@ -286,13 +289,18 @@ it("sends the selected records together and refreshes their state", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Odeslat omluvenku" }));
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts).toEqual([
-    { student_id: "anna", reason: "Nemoc", attendance_record_ids: ["second", "absence"] },
+    {
+      command_id: expect.any(String),
+      student_id: "anna",
+      reason: "Nemoc",
+      attendance_record_ids: ["absence", "second"],
+    },
   ]);
   await waitFor(() => expect(screen.getByLabelText("Důvod omluvení")).toHaveValue(""));
   await waitFor(() => expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull());
 });
 
-it("preserves the selected absence and reason after failure and changing the period", async () => {
+it("preserves the submission and command identity when retrying an uncertain result", async () => {
   failure = 503;
   render(<OwnAttendance />, { wrapper });
   const form = await openRequest();
@@ -300,14 +308,15 @@ it("preserves the selected absence and reason after failure and changing the per
   await screen.findByText("Omluvenku se nepodařilo odeslat");
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   expect(screen.getByRole("checkbox", { name: /^Vybrat:/ })).toBeChecked();
-  await chooseRange(screen.getByLabelText("Období absence"), "2026-11-17", "2026-11-17");
+  expect(screen.getByLabelText("Období absence")).toBeDisabled();
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("Návštěva lékaře");
   failure = null;
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Odeslat omluvenku" })).toBeEnabled(),
+    expect(screen.getByRole("button", { name: "Ověřit výsledek" })).toBeEnabled(),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Odeslat omluvenku" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ověřit výsledek" }));
   await waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts[1]).toEqual(posts[0]);
 });
 
 it("refreshes a concurrent request conflict and blocks retry without silently changing the submission", async () => {
@@ -326,7 +335,8 @@ it("refreshes a concurrent request conflict and blocks retry without silently ch
   expect(box).not.toBeDisabled();
   fireEvent.click(box);
   expect(screen.queryByRole("checkbox", { name: /^Vybrat:/ })).toBeNull();
-  expect(screen.getByRole("button", { name: "Odeslat omluvenku" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Odeslat omluvenku" })).toBeNull();
+  expect(posts).toHaveLength(1);
 });
 
 it("confirms discarding a draft before switching children and never carries the selection across", async () => {
@@ -338,7 +348,8 @@ it("confirms discarding a draft before switching children and never carries the 
   const confirmation = screen.getByRole("dialog", { name: "Zahodit rozepsanou omluvenku?" });
   fireEvent.click(within(confirmation).getByRole("button", { name: "Zahodit změny" }));
   fireEvent.click(await screen.findByText("Zobrazit nebo upravit hodiny"));
-  expect(await screen.findByText("Fyzika")).toBeVisible();
+  const lessons = within(await screen.findByRole("list", { name: "Hodiny v omluvence" }));
+  expect(lessons.getByText("Fyzika")).toBeVisible();
   expect(screen.getByRole("checkbox", { name: /^Vybrat: Fyzika/ })).toBeChecked();
   expect(screen.getByLabelText("Důvod omluvení")).toHaveValue("");
   expect(screen.getByRole("button", { name: "Odeslat omluvenku" })).toBeDisabled();

@@ -1,43 +1,20 @@
-from datetime import datetime, timedelta
-from typing import Any
-from uuid import UUID, uuid4
+from datetime import date, datetime
+from typing import Any, Literal
+from uuid import UUID
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import authorize, instant, require
-from bod_core.operations.models import OperationPlan
-from bod_core.operations.service import RevisionCommand, digest, execute, reject
-from bod_core.users.models import utcnow
-from fastapi import APIRouter, Depends, Query
+from bod_core.access.service import AccessContext
+from bod_core.domain.schemas import DomainInput, DomainRead
+from bod_core.domain.service import require
+from bod_core.operations.schemas import RevisionCommand
+from bod_core.operations.service import digest, execute, preview_validation, reject
+from pydantic import Field
+from sqlmodel import Session
 
-from .domain_service import SchoolDomainService
-from .repository import group_candidates
+from .models import TeachingGroupMemberships
+from .repository import active_on, division_completeness
 from .resources import RESOURCES
-from .schemas import CreateGroupFromFilter, FilteredGroupResult, GroupCandidate
-
-router = APIRouter(
-    prefix="/school",
-    tags=["school group previews"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
-
-
-class GroupPreview(DomainRead):
-    id: UUID
-    revision: str
-    expires_at: datetime
-    total: int
-    candidates: list[GroupCandidate]
-    offset: int
-    limit: int
+from .schemas import GroupCandidate, GroupCandidateFilters, PopulateGroupFromFilter
+from .service import SchoolDomainService
 
 
 def selection_revision(current: SchoolDomainService) -> str:
@@ -46,6 +23,9 @@ def selection_revision(current: SchoolDomainService) -> str:
             name: sorted(current.repo.rows(name), key=digest)
             for name in (
                 "users",
+                "persons",
+                "registry_students",
+                "school_person_roles",
                 "user_roles",
                 "role_school_scopes",
                 "classes",
@@ -62,158 +42,196 @@ def selection_revision(current: SchoolDomainService) -> str:
     )
 
 
-@router.post(
-    "/teaching-groups/filter-previews", response_model=GroupPreview, status_code=201
-)
-def create_preview(
-    payload: CreateGroupFromFilter,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
+class MembershipSelection(DomainInput):
+    student_ids: list[UUID] = Field(min_length=1, max_length=2000)
+    operation: Literal["add", "remove", "replace"] = "add"
+    on_date: date
+    valid_to: date | None = None
+
+
+class MembershipConfirmation(RevisionCommand):
+    selection: MembershipSelection
+
+
+class MembershipPlan(DomainRead):
+    affected_lesson_ids: list[UUID] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    coverage: list[dict[str, Any]] = Field(default_factory=list)
+    overlap_student_ids: list[UUID] = Field(default_factory=list)
+
+    preview_revision: str
+    confirmation_available: bool
+    added: list[UUID]
+    removed: list[UUID]
+    retained: list[UUID]
+    blockers: list[str]
+
+
+def membership_selection(
+    group_id: UUID,
+    selection: MembershipSelection,
+    actor: AccessContext,
+    session: Session,
+    command: MembershipConfirmation | None = None,
 ) -> object:
     current = SchoolDomainService(
-        session, next(r for r in RESOURCES if r.name == "teaching_groups")
+        session, next(r for r in RESOURCES if r.name == "teaching_group_memberships")
     )
-
-    def action(fresh: AccessContext) -> GroupPreview:
-        data = payload.group.model_dump()
-        current.validate(data, None, fresh)
-        selection = group_candidates(
-            current.repo, data | {"id": uuid4()}, payload.filters
-        )
-        require(bool(selection), "Filtru neodpovídají žádní žáci.")
-        plan = OperationPlan(
-            kind="school.group_filter",
-            created_by=fresh.user.id,
-            revision=selection_revision(current),
-            data={
-                "request": payload.model_dump(mode="json"),
-                "student_ids": sorted(str(r["student_id"]) for r in selection),
-            },
-            expires_at=utcnow() + timedelta(minutes=15),
-        )
-        current.repo.add(plan)
-        current.repo.flush()
-        return GroupPreview(
-            id=plan.id,
-            revision=plan.revision,
-            expires_at=plan.expires_at,
-            total=len(selection),
-            candidates=[
-                GroupCandidate.model_validate(r)
-                for r in selection[offset : offset + limit]
-            ],
-            offset=offset,
-            limit=limit,
-        )
-
-    return current.transaction(actor, "school.manage", action)
-
-
-@router.get(
-    "/teaching-groups/filter-previews/{preview_id}", response_model=GroupPreview
-)
-def read_preview(
-    preview_id: UUID,
-    actor: CurrentContextDep,
-    session: SessionDep,
-    offset: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
-) -> object:
-    current = SchoolDomainService(session, RESOURCES[0])
-
-    def read(fresh: AccessContext) -> GroupPreview:
-        plan = current.repo.one("core_operation_plans", id=preview_id)
-        authorize(
-            plan["created_by"] == fresh.user.id
-            and plan["kind"] == "school.group_filter",
-            "Náhled není dostupný.",
-        )
-        if (
-            selection_revision(current) != plan["revision"]
-            or instant(plan["expires_at"]) <= utcnow()
-        ):
-            reject("stale_preview", "Výběr se změnil nebo vypršela platnost náhledu.")
-        payload = CreateGroupFromFilter.model_validate(plan["data"]["request"])
-        candidates = group_candidates(
-            current.repo, payload.group.model_dump() | {"id": uuid4()}, payload.filters
-        )
-        return GroupPreview(
-            id=preview_id,
-            revision=plan["revision"],
-            expires_at=plan["expires_at"],
-            total=len(candidates),
-            candidates=[
-                GroupCandidate.model_validate(r)
-                for r in candidates[offset : offset + limit]
-            ],
-            offset=offset,
-            limit=limit,
-        )
-
-    return current.transaction(actor, "school.manage", read)
-
-
-@router.post(
-    "/teaching-groups/filter-previews/{preview_id}/confirm",
-    response_model=FilteredGroupResult,
-    status_code=201,
-)
-def confirm(
-    preview_id: UUID,
-    payload: RevisionCommand,
-    actor: CurrentContextDep,
-    session: SessionDep,
-) -> object:
-    resource = next(r for r in RESOURCES if r.name == "teaching_group_memberships")
-    current = SchoolDomainService(session, resource)
+    repo = current.repo
 
     def action(fresh: AccessContext) -> dict[str, Any]:
         def apply() -> dict[str, Any]:
-            plan = current.repo.entity(OperationPlan, {"id": preview_id})
-            authorize(
-                plan.created_by == fresh.user.id and plan.kind == "school.group_filter",
-                "Náhled není dostupný.",
+            group = repo.one("teaching_groups", id=group_id)
+            desired = set(selection.student_ids)
+            existing = {
+                row["student_id"]: row
+                for row in repo.rows("teaching_group_memberships", group_id=group_id)
+                if active_on(row, selection.on_date)
+            }
+            added = (
+                desired - existing.keys() if selection.operation != "remove" else set()
             )
-            require(plan.status == "preview", "Náhled byl již potvrzen.")
-            revision = selection_revision(current)
-            if (
-                plan.revision != revision
-                or payload.expected_revision != revision
-                or instant(plan.expires_at) <= utcnow()
-            ):
-                reject(
-                    "stale_preview",
-                    "Před potvrzením proveď nový náhled.",
-                    current_revision=revision,
-                    expected_revision=payload.expected_revision,
+            removed = (
+                existing.keys() - desired
+                if selection.operation == "replace"
+                else existing.keys() & desired
+                if selection.operation == "remove"
+                else set()
+            )
+            from bod_core.modules import hook_results
+
+            year = repo.one("school_years", id=group["school_year_id"])
+            end = selection.valid_to or year["ends_on"]
+            lessons = sorted(
+                {
+                    identity
+                    for values in hook_results(
+                        "school.membership_lessons",
+                        repo,
+                        fresh,
+                        group_id,
+                        selection.on_date,
+                        end,
+                    )
+                    for identity in values
+                }
+            )
+            overlaps = sorted(
+                {
+                    row["student_id"]
+                    for row in repo.rows(
+                        "teaching_group_memberships", group_id=group_id
+                    )
+                    if row["student_id"] in added
+                    and row["valid_from"] < end
+                    and (not row["valid_to"] or selection.on_date < row["valid_to"])
+                }
+            )
+            coverage: list[dict[str, Any]] = []
+            revision = digest(
+                [group_id, selection.model_dump(), selection_revision(current), lessons]
+            )
+            if command and command.expected_revision != revision:
+                reject("stale_preview", "Obnovte náhled členství.")
+
+            def write() -> None:
+                require(
+                    not overlaps,
+                    "Členství se překrývá.",
+                    reason="group_membership_overlap",
                 )
-            request = CreateGroupFromFilter.model_validate(plan.data["request"])
-            # obe mutace probiha ji pod jedinou transakci a stejnym skolnim zamkem
-            from .models import TeachingGroups
+                require(
+                    group["membership_mode"] == "explicit",
+                    "Skupina nemá ruční členství.",
+                    reason="group_membership_derived",
+                )
+                require(
+                    len(desired) == len(selection.student_ids),
+                    "Výběr obsahuje duplicity.",
+                    reason="group_selection_duplicate",
+                )
+                require(
+                    selection.operation != "remove" or desired <= existing.keys(),
+                    "Žák není členem.",
+                    reason="group_membership_missing",
+                )
+                require(
+                    not removed or selection.valid_to is None,
+                    "Odebrání nemá datum konce.",
+                    reason="group_removal_interval_invalid",
+                )
+                year = repo.one("school_years", id=group["school_year_id"])
+                current.within_year(selection.on_date, selection.valid_to, year)
+                for uid in sorted(removed):
+                    row = existing[uid]
+                    require(
+                        row["valid_from"] < selection.on_date,
+                        "Členství nelze ukončit v den zahájení.",
+                        reason="group_membership_empty_interval",
+                    )
+                    entity = repo.entity(TeachingGroupMemberships, {"id": row["id"]})
+                    entity.valid_to = selection.on_date
+                    current.validate(entity.model_dump(), row, fresh)
+                    repo.add(entity)
+                    repo.flush()
+                    current.audit(fresh, entity, "updated", row)
+                if added:
+                    current._populate_filtered_group(
+                        group,
+                        PopulateGroupFromFilter(
+                            filters=GroupCandidateFilters(
+                                on_date=selection.on_date, student_ids=sorted(added)
+                            ),
+                            valid_to=selection.valid_to,
+                        ),
+                        fresh,
+                    )
+                if removed:
+                    current.validate_school()
+                    current.validate_roster_changes([existing[uid] for uid in removed])
 
-            groups = SchoolDomainService(
-                session, next(r for r in RESOURCES if r.name == "teaching_groups")
-            )
-            data = request.group.model_dump()
-            groups.validate(data, None, fresh)
-            group = TeachingGroups.model_validate(data)
-            current.repo.add(group)
-            current.repo.flush()
-            groups.after_write(group.model_dump(), None, fresh)
-            groups.audit(fresh, group, "created", None)
-            result = current._populate_filtered_group(
-                group.model_dump(), request, fresh
-            )
-            plan.status = "completed"
-            plan.completed_at = utcnow()
-            current.repo.add(plan)
-            current.repo.flush()
-            return FilteredGroupResult.model_validate(result).model_dump(mode="json")
+                if group["division_id"]:
+                    coverage.extend(
+                        division_completeness(
+                            repo, group["division_id"], selection.on_date, end
+                        )
+                    )
 
-        return execute(
-            current.repo, fresh, payload, "school.group_filter", preview_id, apply
-        )
+            blockers = []
+            if command:
+                write()
+            else:
+                error = preview_validation(repo, write)
+                if error:
+                    blockers.append(error.reason or error.code.value)
+            return MembershipPlan(
+                preview_revision=revision,
+                confirmation_available=not blockers,
+                added=sorted(added),
+                removed=sorted(removed),
+                retained=sorted(existing.keys() - removed),
+                affected_lesson_ids=lessons,
+                overlap_student_ids=overlaps,
+                coverage=coverage,
+                warnings=(["group_coverage_incomplete"] if coverage else [])
+                + (["group_lessons_affected"] if lessons else []),
+                blockers=blockers,
+            ).model_dump(mode="json")
+
+        if command:
+            return execute(
+                repo, fresh, command, "school.membership_selection", group_id, apply
+            )
+        return apply()
 
     return current.transaction(actor, "school.manage", action)
+
+
+class GroupPreview(DomainRead):
+    id: UUID
+    revision: str
+    expires_at: datetime
+    total: int
+    candidates: list[GroupCandidate]
+    offset: int
+    limit: int

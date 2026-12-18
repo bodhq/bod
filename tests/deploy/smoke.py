@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from deploy import installation as bod
+from deploy.manager import installation as bod
 
 ROOT = Path(__file__).resolve().parents[2]
 

@@ -2,9 +2,9 @@ from math import lcm
 from typing import Any
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.schemas import DomainRead
-from bod_core.domain.services import require
+from bod_core.domain.service import require
 from fastapi.encoders import jsonable_encoder
 from pydantic import Field
 
@@ -15,7 +15,7 @@ from .planning_schemas import PlanningCommand
 from .repository import PlanningSnapshot
 from .resources import RESOURCES
 from .schemas import TeachingBlockMembersRead, TeachingBlocksRead
-from .services import TimetableService
+from .service import TimetableService
 
 
 class BlockWrite(PlanningCommand):

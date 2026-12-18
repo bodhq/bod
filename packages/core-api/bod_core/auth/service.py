@@ -3,19 +3,12 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from bod_core.access.repository import AccessRepository
-from bod_core.access.services import AccessContext, AccessService
+from bod_core.access.service import AccessContext, AccessService
 from bod_core.auth.models import AuthSession
-from bod_core.auth.rate_limit import (
-    LoginAttemptLimiter,
-    LoginRateLimitExceeded,
-)
+from bod_core.auth.rate_limit import LoginAttemptLimiter, LoginRateLimitExceeded
 from bod_core.auth.repository import AuthSessionRepository
 from bod_core.config import settings
-from bod_core.security import (
-    DUMMY_PASSWORD_HASH,
-    hash_session_token,
-    verify_password,
-)
+from bod_core.security import DUMMY_PASSWORD_HASH, hash_session_token, verify_password
 from bod_core.users.models import User, utcnow
 from bod_core.users.repository import UserRepository
 from bod_core.validation import canonical_username
@@ -39,6 +32,10 @@ class LoginResult:
 class AuthenticatedUser:
     session_was_refreshed: bool
     context: AccessContext
+
+
+class SecondFactorRequired(Exception):
+    pass
 
 
 class AuthService:
@@ -71,7 +68,12 @@ class AuthService:
             password, user.hashed_password if user else DUMMY_PASSWORD_HASH
         )
 
-        if user is None or not user.is_active or not valid_password:
+        if (
+            user is None
+            or not user.is_active
+            or user.activation_pending
+            or not valid_password
+        ):
             if self.login_limiter.record_failed_attempt(
                 normalized_username,
                 client_ip,
@@ -82,6 +84,8 @@ class AuthService:
         from .mfa import verify_factor
 
         if not verify_factor(self.users.db, user.id, otp, recovery_code):
+            if otp is None and recovery_code is None:
+                raise SecondFactorRequired
             if self.login_limiter.record_failed_attempt(normalized_username, client_ip):
                 raise LoginRateLimitExceeded
             return None

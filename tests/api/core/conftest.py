@@ -5,88 +5,24 @@ from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
+import bod_core.database as database
 import pytest
+import server.main as main
+from bod_core.access.repository import AccessRepository
+from bod_core.access.services import AccessService
+from bod_core.auth.dependencies import get_login_attempt_limiter
+from bod_core.auth.rate_limit import LoginAttemptLimiter
+from bod_core.config import settings
 from fastapi.testclient import TestClient
 from redis import Redis
+from server.compat.migrations import migrate
 from sqlalchemy import Engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import Session, SQLModel, create_engine
 
-# Testy nepoužívají připojení aplikace z .env ani její data.
-os.environ["DATABASE_URL"] = "sqlite://"
-
-os.environ["DEBUG"] = "false"
-
-import bod_core.database as database  # noqa: E402
-import server.main as main  # noqa: E402
-from bod_core.access.repository import AccessRepository  # noqa: E402
-from bod_core.access.services import AccessService  # noqa: E402
-from bod_core.auth.dependencies import get_login_attempt_limiter  # noqa: E402
-from bod_core.auth.rate_limit import LoginAttemptLimiter  # noqa: E402
-from bod_core.config import settings  # noqa: E402
-from server.compat.migrations import migrate  # noqa: E402
-
-from .sqlite_support import sqlite_support  # noqa: E402
-
-HEADERS = {"X-Requested-With": "bod"}
-
-
-class FakeRedis:
-    def __init__(self) -> None:
-        self.values: dict[str, str] = {}
-
-    def ping(self) -> bool:
-        return True
-
-    def get(self, key: str) -> str | None:
-        return self.values.get(key)
-
-    def pipeline(self, *, transaction: bool):
-        assert transaction
-        return FakePipeline(self)
-
-    def incr(self, key: str) -> int:
-        value = int(self.values.get(key, "0")) + 1
-        self.values[key] = str(value)
-        return value
-
-    def expire(self, key: str, seconds: int) -> bool:
-        return True
-
-    def set(self, key: str, value: str, ex: int) -> bool:
-        self.values[key] = value
-        return True
-
-    def delete(self, *keys: str) -> int:
-        deleted_keys = 0
-
-        for key in keys:
-            if key in self.values:
-                del self.values[key]
-                deleted_keys += 1
-
-        return deleted_keys
-
-
-class FakePipeline:
-    def __init__(self, redis: FakeRedis):
-        self.redis = redis
-        self.commands = []
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        pass
-
-    def incr(self, key):
-        self.commands.append((self.redis.incr, (key,)))
-
-    def expire(self, key, seconds):
-        self.commands.append((self.redis.expire, (key, seconds)))
-
-    def execute(self):
-        return [command(*args) for command, args in self.commands]
+from tests.api.support.http import HEADERS
+from tests.api.support.redis import FakeRedis
+from tests.api.support.sqlite import sqlite_support
 
 
 @contextmanager

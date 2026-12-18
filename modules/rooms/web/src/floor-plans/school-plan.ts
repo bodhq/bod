@@ -135,7 +135,7 @@ export function schoolPlanFromLayouts(layouts: BuildingLayoutRead[]): SchoolPlan
             floor.name?.trim() ||
             (floor.number === 0
               ? moduleI18n.t("rooms:copy.groundFloor")
-              : `${floor.number}. patro`),
+              : moduleI18n.t("rooms:directory.floor", { number: floor.number })),
           number: floor.number,
           cost: "1",
           roomIds: floor.rooms.map((room) => room.id),
@@ -287,6 +287,7 @@ export function compileSchoolPlan(
   saved: RoomConnectionsRead[],
   applyExisting: boolean,
   previousPlan?: SchoolPlan,
+  changedOnly = false,
 ): ConnectionEdit[] {
   const validated = schoolPlanSchema.parse(plan);
   const locations = planLocations(validated);
@@ -320,18 +321,22 @@ export function compileSchoolPlan(
     for (const [to, end] of locations) {
       if (from === to) continue;
       const old = existing.get(`${from}/${to}`);
+      const value = costBetween(validated, start, end, links);
       if (!applyExisting && old !== undefined) {
         const oldStart = previousLocations.get(from),
           oldEnd = previousLocations.get(to);
+        const prior =
+          previous && oldStart && oldEnd
+            ? costBetween(previous, oldStart, oldEnd, previousLinks)
+            : undefined;
+        // pri cilenem prepoctu rozhoduje zmena pravidla, jinak chranime rucni hodnoty
         if (
-          !previous ||
-          !oldStart ||
-          !oldEnd ||
-          Number(old) !== Number(costBetween(previous, oldStart, oldEnd, previousLinks))
+          changedOnly
+            ? prior !== undefined && Number(value) === Number(prior)
+            : prior === undefined || Number(old) !== Number(prior)
         )
           continue;
       }
-      const value = costBetween(validated, start, end, links);
       if (old === undefined || Number(old) !== Number(value))
         result.push({
           from_room_id: from,

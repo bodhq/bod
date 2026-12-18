@@ -1,25 +1,16 @@
 from typing import Annotated
 from uuid import UUID
 
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.router import ERROR_RESPONSES, Pagination
-from fastapi import APIRouter, Depends, Query, Response
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.router import domain_router
+from bod_core.domain.schemas import Pagination
+from fastapi import Query, Response
 
 from . import schemas
-from .domain_service import ClassbookDomainService
 from .resources import RESOURCES
+from .service import ClassbookDomainService
 
-router = APIRouter(
-    prefix="/classbook",
-    tags=["classbook"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
+router = domain_router("/classbook", "classbook")
 
 
 @router.get("/classbook-entries", response_model=list[schemas.ClassbookEntriesRead])

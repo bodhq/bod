@@ -2,8 +2,6 @@ import {
   EmptyState,
   ModuleLayout,
   i18n as moduleI18n,
-  ResourceLoading,
-  ResourceWorkspace,
   useAuthUser,
   useConfirm,
   useTranslation as useModuleTranslation,
@@ -11,21 +9,20 @@ import {
   useQueryValue,
   useRouter,
 } from "@bod/core";
-import { SchoolYearScope, schoolRole } from "@bod/school";
+import { schoolRole } from "@bod/school";
 import { useState } from "react";
 
-import { AttendanceRecords } from "../../attendance/components/AttendanceRecords";
 import { OwnAttendance } from "../../attendance/components/OwnAttendance";
 import { OwnAttendanceOverview } from "../../attendance/components/OwnAttendanceOverview";
 import { AttendanceReviewView } from "../../attendance/views/AttendanceReviewView";
-import { CompletenessView } from "../../completeness/CompletenessView";
+import { CompletenessView } from "../../completeness/views/CompletenessView";
 import { ExcuseInbox } from "../../excuses/components/ExcuseInbox";
-import { ExcuseRecords } from "../../excuses/components/ExcuseRecords";
 import { OwnExcuses } from "../../excuses/components/OwnExcuses";
-import { LessonJournal } from "../../journal/LessonJournal";
-import { ClassbookNavigation } from "../ClassbookNavigation";
+import { LessonJournal } from "../../journal/components/LessonJournal";
+import { ClassbookNavigation } from "../components/ClassbookNavigation";
 import { classbookViews } from "../navigation";
 import "../styles.css";
+import { ClassbookManagement } from "./ClassbookManagement";
 
 export function ClassbookView() {
   useModuleTranslation("classbook");
@@ -114,27 +111,7 @@ export function ClassbookView() {
           {current === "attendance" && <OwnAttendance onDirtyChange={setDirty} />}
           {current === "excuses" && <OwnExcuses />}
           {current === "decide" && <ExcuseInbox />}
-          {current === "manage" && (
-            <ResourceWorkspace
-              module="classbook"
-              navigationPlacement="content"
-              resourceIds={["attendance_records", "absence_excuse_requests"]}
-              renderResource={(resource) => (
-                <SchoolYearScope fallback={<ResourceLoading resource={resource} />}>
-                  {(yearSelector) => (
-                    <div className="ui-stack">
-                      {yearSelector}
-                      {resource.id === "absence_excuse_requests" ? (
-                        <ExcuseRecords resource={resource} />
-                      ) : (
-                        <AttendanceRecords resource={resource} />
-                      )}
-                    </div>
-                  )}
-                </SchoolYearScope>
-              )}
-            />
-          )}
+          {current === "manage" && <ClassbookManagement />}
         </div>
       )}
     </ModuleLayout>

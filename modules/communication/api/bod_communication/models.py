@@ -13,6 +13,7 @@ from sqlalchemy import (
     Identity,
     Index,
     UniqueConstraint,
+    event,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -40,6 +41,9 @@ class ConversationMember(SQLModel, table=True):
     )
     conversation_id: UUID = Field(primary_key=True)
     user_id: UUID = Field(primary_key=True)
+    hidden_through: int = Field(
+        default=0, sa_column=Column(BigInteger, nullable=False, server_default="0")
+    )
     joined_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False),
         default_factory=utcnow,
@@ -70,6 +74,9 @@ class CommunicationTeam(SQLModel, table=True):
         ),
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
+    description: str | None = Field(default=None, max_length=500)
+    ownership_version: int = 0
+    avatar_key: str | None = Field(default=None, max_length=64)
     name: str = Field(max_length=200)
     kind: str
     school_year_id: UUID | None = None
@@ -119,6 +126,16 @@ class CommunicationChannel(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     team_id: UUID = Field(index=True)
     conversation_id: UUID = Field(unique=True)
+    description: str | None = Field(default=None, max_length=500)
+    archived_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    position: int = Field(default=0)
+    inherited_rules: list[dict[str, Any]] = Field(
+        default_factory=list,
+        sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    )
+    mode: str = Field(default="discussion", max_length=20)
     name: str = Field(max_length=200)
     created_by: UUID
     created_at: datetime = Field(
@@ -140,9 +157,14 @@ class CommunicationChannelPermission(SQLModel, table=True):
     )
     channel_id: UUID = Field(primary_key=True)
     user_id: UUID = Field(primary_key=True)
+    origin: str = Field(default="explicit", max_length=16)
     can_read: bool = True
     can_write: bool = True
     can_moderate: bool = False
+    can_pin: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default=text("false")),
+    )
     updated_by: UUID
     updated_at: datetime = Field(
         default_factory=utcnow,
@@ -165,6 +187,10 @@ class Message(SQLModel, table=True):
     conversation_id: UUID
     sent_by: UUID
     body: str
+    attachment_items: list[dict[str, Any]] = Field(
+        default_factory=list,
+        sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb")),
+    )
     content: list[dict[str, Any]] = Field(
         default_factory=list,
         sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb")),
@@ -206,6 +232,17 @@ class ConversationRead(SQLModel, table=True):
     conversation_id: UUID = Field(primary_key=True)
     user_id: UUID = Field(primary_key=True)
     through_sequence: int = 0
+    reply_through_sequence: int | None = None
+    muted: bool = False
+
+
+class ThreadPreference(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "communication_thread_preferences"
+    root_id: UUID = Field(primary_key=True, foreign_key="messages.id")
+    user_id: UUID = Field(primary_key=True, foreign_key="users.id")
+    through_sequence: int = 0
+    following: bool = False
+    muted: bool = False
 
 
 class MessageReaction(SQLModel, table=True):
@@ -321,8 +358,21 @@ class CommunicationSystemPost(SQLModel, table=True):
     source_type: str
     source_id: UUID
     event_type: str
+    acknowledgement: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    )
     created_by: UUID
     created_at: datetime = Field(
         default_factory=utcnow,
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
+
+
+@event.listens_for(CommunicationChange, "before_insert")
+def order_change_insert(
+    mapper: Any, connection: Any, change: CommunicationChange
+) -> None:
+    from .change_order import lock_change_sequence
+
+    lock_change_sequence(connection)

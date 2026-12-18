@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+
+import { moduleNames, webPackage } from "./config/modules";
 
 export default defineConfig({
   plugins: [react()],
@@ -27,11 +28,7 @@ export default defineConfig({
       "@core": path.resolve(import.meta.dirname, "../../packages/core-web/src"),
       "@application": path.resolve(import.meta.dirname, "./src/application"),
       ...Object.fromEntries(
-        ["school", "rooms", "timetable", "classbook"].map((name) => {
-          const root = path.resolve(import.meta.dirname, `../../modules/${name}/web`);
-          const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-          return [`@modules/${name}`, path.dirname(path.resolve(root, pkg.exports["."]))];
-        }),
+        moduleNames.map((name) => [`@modules/${name}`, webPackage(name).source]),
       ),
       "@bod/api-client": path.resolve(import.meta.dirname, "../../packages/api-client/src"),
       react: path.resolve(import.meta.dirname, "node_modules/react"),

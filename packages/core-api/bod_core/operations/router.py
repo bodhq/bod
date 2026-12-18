@@ -1,37 +1,16 @@
-from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from bod_core.access.services import AccessContext
-from bod_core.auth.dependencies import (
-    CurrentContextDep,
-    SessionDep,
-    mutation_guard,
-    no_store,
-)
-from bod_core.domain.router import ERROR_RESPONSES
-from bod_core.domain.schemas import DomainRead
+from bod_core.access.service import AccessContext
+from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.router import domain_router
 from bod_core.domain.workflows import service
 from bod_core.modules import hook_results
-from fastapi import APIRouter, Depends
 
 from .models import CommandRecord
+from .schemas import CommandAcknowledgement
 
-router = APIRouter(
-    prefix="/operations",
-    tags=["operation acknowledgements"],
-    dependencies=[Depends(mutation_guard), Depends(no_store)],
-    responses=ERROR_RESPONSES,
-)
-
-
-class CommandAcknowledgement(DomainRead):
-    command_id: UUID
-    namespace: Literal["core", "timetable"]
-    status: Literal["committed", "unknown"]
-    committed_at: datetime | None = None
-    operation: str | None = None
-    request_fingerprint: str | None = None
+router = domain_router("/operations", "operation acknowledgements")
 
 
 @router.get("/commands/{command_id}", response_model=CommandAcknowledgement)

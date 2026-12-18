@@ -1,10 +1,9 @@
 import type { TimetableMetric } from "@bod/api-client/types.gen";
-import type { AnalysisEntity } from "../useTimetableAnalysis";
+import type { AnalysisEntity } from "../hooks/useTimetableAnalysis";
 
 import {
   addDays,
   Badge,
-  BadgeGroup,
   Button,
   ChoiceGroup,
   DataTable,
@@ -28,10 +27,11 @@ import { ChartNoAxesCombined, ClipboardCheck } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 
 import { weekdays } from "../../../grid/names";
+import { cs as analysisCs } from "../../../i18n/planning/analysis";
+import { AnalysisSummary, MetricMeter } from "../components/AnalysisSummary";
 import { PlanningIssues } from "../components/PlanningIssues";
 import { PlanningRules } from "../components/PlanningRules";
-import { analysisCs } from "../messages";
-import { useTimetableAnalysis } from "../useTimetableAnalysis";
+import { useTimetableAnalysis } from "../hooks/useTimetableAnalysis";
 
 type Model = ReturnType<typeof useTimetableAnalysis>;
 type AnalysisLabel = {
@@ -93,6 +93,7 @@ export function TimetableAnalysis({
       {m.view === "metrics" ? (
         <>
           <ChoiceGroup
+            variant="filter"
             label={t("analysis.metricView")}
             value={m.metricView}
             onChange={m.setMetricView}
@@ -105,11 +106,13 @@ export function TimetableAnalysis({
                   ]
                 : []),
               { value: "cycle_workload_coverage", label: t("analysis.coverageView") },
+              { value: "room_utilization", label: t("analysis.room_utilization") },
               { value: "all", label: t("analysis.allMetrics") },
             ]}
           />
           {m.dailyMetric && m.entity === "school" && (
             <ChoiceGroup
+              variant="filter"
               label={t("analysis.audience")}
               value={m.metricEntity}
               onChange={m.setAudience}
@@ -176,27 +179,29 @@ export function TimetableAnalysis({
           ) : (
             m.analysis.data && (
               <>
-                <BadgeGroup>
-                  <Badge kind="status" tone={m.analysis.data.complete ? "info" : "warning"}>
-                    {t(m.analysis.data.complete ? "analysis.complete" : "analysis.incomplete")}
-                  </Badge>
-                  <ValueText>
-                    {t("analysis.penalty", { value: number(m.analysis.data.soft_penalty) })}
-                  </ValueText>
-                </BadgeGroup>
                 <div className="page-actions">
+                  <ValueText tone={m.analysis.data.complete ? "neutral" : "warning"}>
+                    {t(m.analysis.data.complete ? "analysis.complete" : "analysis.incomplete")}
+                  </ValueText>
                   <Button variant="secondary" onClick={() => setDetails("info")}>
                     {t("analysis.explain")}
                   </Button>
                   {!!m.analysis.data.total_issues && (
                     <Button variant="secondary" onClick={() => setDetails("issues")}>
-                      {t("commands.findingCount", { count: m.analysis.data.total_issues })}
+                      {t("analysis.openFindingList", { count: m.analysis.data.total_issues })}
                     </Button>
                   )}
                 </div>
                 {!m.analysis.data.metrics.length ? (
                   <EmptyState
                     title={t(m.metricView === "gaps" ? "analysis.noGaps" : "analysis.empty")}
+                  />
+                ) : m.metricView === "summary" ? (
+                  <AnalysisSummary
+                    model={m}
+                    metrics={m.analysis.data.metrics}
+                    format={value}
+                    onSources={setSelectedMetric}
                   />
                 ) : (
                   <DataTable
@@ -212,48 +217,45 @@ export function TimetableAnalysis({
                         label: t("analysis.metric"),
                         render: ({ metric }) => <strong>{title(metric.code)}</strong>,
                       },
-                      ...(m.metricView === "summary"
-                        ? []
-                        : [
-                            {
-                              key: "context",
-                              label: t("analysis.context"),
-                              render: ({ metric }: { metric: TimetableMetric }) => (
-                                <MetricContext metric={metric} model={m} />
-                              ),
-                            },
-                          ]),
+                      {
+                        key: "context",
+                        label: t("analysis.context"),
+                        render: ({ metric }) => <MetricContext metric={metric} model={m} />,
+                      },
                       {
                         key: "value",
                         label: t("analysis.result"),
                         render: ({ metric }) => (
-                          <ValueGroup>
-                            <ValueText>{value(metric)}</ValueText>
-                            {metric.status !== "verified" && (
-                              <ValueText>
-                                {t(
-                                  metric.status === "not_evaluated"
-                                    ? "analysis.not_evaluated"
-                                    : "analysis.incompleteMetric",
-                                )}
-                              </ValueText>
-                            )}
-                            {metric.denominator != null && (
-                              <ValueText>
-                                {t("analysis.denominator", { value: number(metric.denominator) })}
-                              </ValueText>
-                            )}
-                            {metric.weight != null && (
-                              <ValueText>
-                                {t("analysis.weight", { value: number(metric.weight) })}
-                              </ValueText>
-                            )}
-                            {metric.penalty != null && (
-                              <ValueText>
-                                {t("analysis.contribution", { value: number(metric.penalty) })}
-                              </ValueText>
-                            )}
-                          </ValueGroup>
+                          <div className="ui-stack gap-1">
+                            <ValueGroup>
+                              <ValueText>{value(metric)}</ValueText>
+                              {metric.status !== "verified" && (
+                                <ValueText>
+                                  {t(
+                                    metric.status === "not_evaluated"
+                                      ? "analysis.not_evaluated"
+                                      : "analysis.incompleteMetric",
+                                  )}
+                                </ValueText>
+                              )}
+                              {metric.denominator != null && (
+                                <ValueText>
+                                  {t("analysis.denominator", { value: number(metric.denominator) })}
+                                </ValueText>
+                              )}
+                              {metric.weight != null && (
+                                <ValueText>
+                                  {t("analysis.weight", { value: number(metric.weight) })}
+                                </ValueText>
+                              )}
+                              {metric.penalty != null && (
+                                <ValueText>
+                                  {t("analysis.contribution", { value: number(metric.penalty) })}
+                                </ValueText>
+                              )}
+                            </ValueGroup>
+                            <MetricMeter metric={metric} />
+                          </div>
                         ),
                       },
                     ]}
@@ -281,6 +283,7 @@ export function TimetableAnalysis({
         <>
           <p>{t("analysis.readinessHint")}</p>
           <ChoiceGroup
+            variant="filter"
             label={t("analysis.findingStatus")}
             value={m.readinessFilters.status ?? ""}
             onChange={(value) =>
@@ -424,6 +427,7 @@ export function TimetableAnalysis({
           <div className="ui-stack">
             {details === "info" ? (
               <>
+                <p>{t("analysis.penalty", { value: number(m.analysis.data.soft_penalty) })}</p>
                 <p>{t("analysis.scoreHint")}</p>
                 <PlanningRules
                   checked={m.analysis.data.scope.rules}
@@ -486,7 +490,7 @@ export function TimetableAnalysis({
   );
   return embedded ? (
     <Panel className="ui-stack">
-      <PanelHeader title={t("analysis.open")} description={t("analysis.description")} />
+      <PanelHeader title={t("analysis.open")} />
       {content}
     </Panel>
   ) : (

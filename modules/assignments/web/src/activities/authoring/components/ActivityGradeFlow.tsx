@@ -1,0 +1,213 @@
+import type { ActivityResult, ConvertedGrade, GradeProposalRead } from "@bod/api-client";
+
+import {
+  addDays,
+  Button,
+  ButtonLink,
+  CommandForm,
+  DatePicker,
+  DateRangePicker,
+  DetailList,
+  ErrorState,
+  Input,
+  isSchoolDate,
+  LoadingState,
+  Panel,
+  PanelHeader,
+  Select,
+  Textarea,
+  useTranslation,
+} from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { activityQueries, useActivityActions } from "../../api";
+
+export function ActivityGradeFlow({
+  result,
+  version,
+  offset,
+  name,
+  onClose,
+}: {
+  result: ActivityResult;
+  version: string;
+  offset: number;
+  name: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("assignments");
+  const actions = useActivityActions();
+  const [proposalId, setProposalId] = useState(result.grade_proposal_id ?? "");
+  const detail = useQuery(activityQueries.proposal(proposalId));
+  const proposal = detail.data;
+  const [converted, setConverted] = useState<ConvertedGrade | null>(null);
+  const [v, set] = useState({ scale: "1\n2\n3\n4\n5", value: "", weight: "1" });
+  const teaching = result.teaching_context;
+  const [period, setPeriod] = useState({
+    from: teaching.period_from,
+    to: addDays(teaching.period_to, -1),
+  });
+  const [day, setDay] = useState(teaching.graded_on);
+  const gradeId = converted?.grade_id ?? proposal?.grade_id;
+  const eligibility = useQuery({
+    ...activityQueries.results(version, offset, day),
+    enabled: !!proposal && !gradeId && isSchoolDate(day),
+  });
+  const current = eligibility.data?.find((row) => row.attempt_id === result.attempt_id);
+  const scale = v.scale
+    .split("\n")
+    .map((row) => row.trim())
+    .filter(Boolean);
+  const weightValid = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,4})?$/.test(v.weight) && Number(v.weight) > 0;
+  if (proposalId && !gradeId && (detail.isPending || detail.error))
+    return (
+      <Panel className="ui-stack">
+        {detail.error ? (
+          <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
+        ) : (
+          <LoadingState />
+        )}
+        <div className="page-actions">
+          <Button variant="secondary" onClick={onClose}>
+            {t("back")}
+          </Button>
+        </div>
+      </Panel>
+    );
+  if (gradeId)
+    return (
+      <Panel className="ui-stack">
+        <PanelHeader title={t("author.gradeCreated")} />
+        <p>
+          {name}
+          {": "}
+          {proposal?.value}
+        </p>
+        <p>{t("author.gradeDraftHint")}</p>
+        <div className="page-actions">
+          <ButtonLink href={`/app/grading?grade=${encodeURIComponent(gradeId)}`}>
+            {t("author.openGrade")}
+          </ButtonLink>
+          <Button variant="secondary" onClick={onClose}>
+            {t("back")}
+          </Button>
+        </div>
+      </Panel>
+    );
+  if (proposal)
+    return (
+      <CommandForm
+        recoverable
+        key={proposal.id}
+        title={t("author.convertGrade")}
+        submitLabel={t("author.convertGrade")}
+        values={{ period, day }}
+        onClose={onClose}
+        onSaved={(value) => setConverted(value as ConvertedGrade)}
+        disabled={
+          !!eligibility.error ||
+          eligibility.isFetching ||
+          !current?.can_convert_to_grade ||
+          current.grade_proposal_id !== proposal.id ||
+          !isSchoolDate(period.from) ||
+          !isSchoolDate(period.to) ||
+          !isSchoolDate(day) ||
+          period.from > period.to ||
+          day < period.from ||
+          day > period.to
+        }
+        onSubmit={() =>
+          actions.convertGrade(proposal.id, {
+            period_from: period.from,
+            period_to: addDays(period.to, 1),
+            graded_on: day,
+          })
+        }
+      >
+        <DetailList
+          items={[
+            { key: "student", label: t("author.student"), value: name },
+            { key: "grade", label: t("author.gradeValue"), value: proposal.value },
+            { key: "weight", label: t("author.weight"), value: String(proposal.weight) },
+          ]}
+        />
+        <p>{t("author.gradeDraftHint")}</p>
+        {eligibility.error ? (
+          <ErrorState error={eligibility.error} onRetry={() => eligibility.refetch()} />
+        ) : (
+          isSchoolDate(day) &&
+          !eligibility.isPending &&
+          !current?.can_convert_to_grade && <p role="status">{t("author.conversionBlocked")}</p>
+        )}
+        <DateRangePicker label={t("author.period")} value={period} onChange={setPeriod} />
+        <DatePicker label={t("author.gradedOn")} value={day} onChange={setDay} required />
+      </CommandForm>
+    );
+  return (
+    <CommandForm
+      recoverable
+      key="proposal"
+      title={t("author.proposeGrade")}
+      submitLabel={t("author.saveProposal")}
+      values={v}
+      onClose={onClose}
+      onSaved={(value) => {
+        setProposalId((value as GradeProposalRead).id);
+      }}
+      disabled={
+        !scale.includes(v.value) ||
+        scale.length < 1 ||
+        scale.length > 20 ||
+        new Set(scale).size !== scale.length ||
+        scale.some((value) => value.length > 100) ||
+        !weightValid
+      }
+      onSubmit={() =>
+        actions.proposeGrade({
+          attempt_id: result.attempt_id,
+          expected_attempt_revision: result.revision,
+          scale,
+          value: v.value,
+          weight: v.weight,
+        })
+      }
+    >
+      <p>
+        {name}
+        {", "}
+        {t("activity.points", { points: result.points, total: result.max_points })}
+      </p>
+      <p>{t("author.proposalHint")}</p>
+      <Textarea
+        required
+        label={t("author.scale")}
+        value={v.scale}
+        maxLength={2200}
+        onChange={(event) => set({ ...v, scale: event.target.value, value: "" })}
+      />
+      <Select
+        label={t("author.gradeValue")}
+        value={v.value}
+        onValueChange={(value) => set({ ...v, value })}
+      >
+        <option value="">{t("author.chooseGrade")}</option>
+        {[...new Set(scale)].map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </Select>
+      <Input
+        label={t("author.weight")}
+        required
+        type="number"
+        min="0.0001"
+        max="99999999.9999"
+        step="0.0001"
+        value={v.weight}
+        onChange={(event) => set({ ...v, weight: event.target.value })}
+      />
+    </CommandForm>
+  );
+}

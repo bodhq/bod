@@ -1,17 +1,18 @@
-import type { FieldDefinition } from "../types";
+import type { FieldDefinition, Row } from "../types";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { PAGE_SIZE } from "../../api/pagination";
 import { useAuthUser } from "../../auth/store";
 import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Select } from "../../ui/forms/Select";
-import { listAllRows, listRows, userOptions, workspaceKey } from "../api";
 import { useRecordCatalog } from "../catalog";
 import { rowLabel } from "../format";
-import { useReferenceNames } from "../hooks";
+import { referenceRows } from "../hooks/useRecordOptions";
+import { useReferenceNames } from "../hooks/useReferenceNames";
+import { recordQueries } from "../queries";
 import { useRecordScope, useReferenceOptions, useReferenceScope } from "../scope";
 
 export function ReferenceField({
@@ -40,16 +41,22 @@ export function ReferenceField({
   const source = resources.find((resource) => resource.id === field.reference);
   const labels = useReferenceNames(source?.labelReferences ?? []);
   const canRead = user?.permissions?.includes(source?.permission ?? "users.manage") ?? false;
-  const query = useQuery({
-    queryKey: [...workspaceKey, "reference", field.reference, offset, filter],
-    queryFn: ({ signal }) =>
-      source
-        ? filter
-          ? listAllRows(source, signal)
-          : listRows(source, offset, signal)
-        : userOptions(offset, signal),
+  const options = filter
+    ? source
+      ? recordQueries.all(source)
+      : recordQueries.directory()
+    : recordQueries.page(source, offset);
+  const query = useQuery<Row[]>({
+    queryKey: options.queryKey,
+    queryFn: options.queryFn,
     enabled: canRead,
   });
+  const choices = useMemo(() => {
+    const rows = referenceRows(query.data ?? [], field.referenceKey);
+    if (!filter) return rows;
+    const entries = Object.entries(filter);
+    return rows.filter((row) => entries.every(([key, expected]) => row[key] === expected));
+  }, [filter, query.data, field.referenceKey]);
   if (!canRead) {
     const options = referenceOptions[field.reference ?? ""] ?? {};
     return (
@@ -81,9 +88,6 @@ export function ReferenceField({
     );
   }
   const rows = query.data ?? [];
-  const choices = filter
-    ? rows.filter((row) => Object.entries(filter).every(([key, expected]) => row[key] === expected))
-    : rows;
   return (
     <div className="space-y-2">
       <Select

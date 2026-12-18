@@ -7,8 +7,9 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from ..lunch import LunchParameters, select_lunch
-from ..preferences import PARAMETERS, late_end_units
+from ..preferences import late_end_units
 from .model import Period, TimetableModel, seconds
+from .objective import preference_rules
 
 Resource = tuple[str, UUID]
 Family = tuple[UUID, tuple[UUID, ...]]
@@ -47,19 +48,11 @@ class Construction:
         self.busy: dict[tuple[UUID, int, Resource], int] = defaultdict(int)
         self.subjects: Counter[tuple[UUID, UUID, UUID, int]] = Counter()
         self.room_use: Counter[tuple[UUID, UUID, UUID | None]] = Counter()
+        self.preferences = list(preference_rules(builder))
         self.rules = [
-            (
-                r["code"],
-                r["weight"],
-                PARAMETERS[r["code"]]
-                .model_validate(r["parameters"] or {})
-                .model_dump(),
-            )
-            for r in builder.snapshot.rows(
-                "timetable_preferences", timetable_version_id=builder.version["id"]
-            )
-            if r["weight"] > 0
-            and r["code"]
+            rule
+            for rule in self.preferences
+            if rule[0]
             in {
                 "minimize_gaps",
                 "avoid_late_ends",
@@ -233,7 +226,10 @@ class Construction:
         free = ((1 << mask.bit_length()) - (1 << lower)) & ~mask
         # obed zaka vychazi ze spolecne pauzy tridy, ne z mezery jeho podskupiny
         for params, occupied in self.lunch_options(resource, week, day, added):
-            interval = self.lunch(occupied, params)
+            # pri presunu se u ucitele pocita uz nova obsazenost celeho dne
+            interval = self.lunch(
+                mask if resource[0] == "teacher" else occupied, params
+            )
             if interval is not None:
                 for i, (start, end) in enumerate(
                     zip(self.starts, self.ends, strict=True)
@@ -241,6 +237,31 @@ class Construction:
                     if start < interval[1] and interval[0] < end:
                         free &= ~(1 << i)
         return free.bit_count()
+
+    def day_cost(
+        self, resource: Resource, week: UUID, day: int, mask: int
+    ) -> int | None:
+        if not mask:
+            return 0
+        if any(
+            self.lunch(mask, rule) is None
+            for rule, _ in self.lunch_options(resource, week, day)
+        ):
+            return None
+        cost = 0
+        for code, weight, params in self.rules:
+            if params.get("scope", "both") not in {resource[0], "both"}:
+                continue
+            if code == "minimize_gaps":
+                gaps = self.gaps(mask, resource, week, day, mask)
+                factor = (
+                    params.get("student_weight", 1) if resource[0] == "student" else 1
+                )
+                cost += weight * factor * max(0, gaps - params["max_gaps"])
+            elif code == "avoid_late_ends":
+                end = self.builder.slots[mask.bit_length() - 1]["end_time"]
+                cost += weight * late_end_units(params, day, end)
+        return cost
 
     def rooms(
         self, block: Block, day: int, slot: int
@@ -389,6 +410,102 @@ class Construction:
                         distance += weight / (separation + 1)
         return preference, balance, distance
 
+    def _at(self, block: Block, day: int, slot: int) -> Placement | None:
+        mask = ((1 << block.length) - 1) << slot
+        if any(
+            (self.busy[block.week, day, r] | self.unavailable[block.week, day, r])
+            & mask
+            for r in block.resources
+        ):
+            return None
+        if any(
+            self.lunch(self.busy[block.week, day, r] | mask, rule) is None
+            for r in block.lunches
+            for rule in self.lunch_rules[r]
+        ):
+            return None
+        rooms = self.rooms(block, day, slot)
+        return Placement(day, slot, rooms) if rooms is not None else None
+
+    def _best(self, block: Block) -> Placement | None:
+        def rank(choice: Placement) -> tuple[int, float, int, float, int, int]:
+            mask = ((1 << block.length) - 1) << choice.slot
+            return (
+                sum(room is None for room in choice.rooms.values()),
+                *self.score(block, choice.day, mask),
+                choice.slot,
+                choice.day,
+            )
+
+        return min(
+            (
+                choice
+                for day in block.periods[0].weekdays
+                for slot in range(len(self.builder.slots) - block.length + 1)
+                if (choice := self._at(block, day, slot)) is not None
+            ),
+            key=rank,
+            default=None,
+        )
+
+    def mark(self, block: Block, choice: Placement, *, remove: bool = False) -> None:
+        mask = ((1 << block.length) - 1) << choice.slot
+        delta = -1 if remove else 1
+        for resource in block.resources:
+            key = block.week, choice.day, resource
+            if remove:
+                self.busy[key] &= ~mask
+            else:
+                self.busy[key] |= mask
+        # pri vymene zustava trida ve stejnem case obsazena. prestavku
+        # muze sdilet i dalsi skupina, proto ji pri odebrani bloku neuvolnime
+        if not remove:
+            for resource in block.lunches:
+                self.busy[block.week, choice.day, resource] |= mask
+        for period in block.periods:
+            offset = block.offsets[period.position.index]
+            a = period.assignment
+            room = choice.rooms[a["id"], offset]
+            if room is not None:
+                key = block.week, choice.day, ("room", room)
+                bit = 1 << (choice.slot + offset)
+                if remove:
+                    self.busy[key] &= ~bit
+                else:
+                    self.busy[key] |= bit
+            self.room_use[block.week, a["group_id"], room] += delta
+            self.subjects[block.week, a["group_id"], a["subject_id"], choice.day] += (
+                delta
+            )
+
+    def _insert(self, block: Block, placed: dict[int, Placement]) -> Placement | None:
+        # presuneme jeden sousedni blok na volny termin. stejne dlouhy blok
+        # se stejnym obedem zachova obsazeni puvodniho casu pro celou tridu
+        for other in self.blocks:
+            key = other.periods[0].day.index
+            if (
+                key not in placed
+                or other.week != block.week
+                or other.length != block.length
+                or other.lunches != block.lunches
+                or other.resources.isdisjoint(block.resources)
+            ):
+                continue
+            self.builder.checkpoint()
+            old = placed[key]
+            self.mark(other, old, remove=True)
+            incoming = self._at(block, old.day, old.slot)
+            if incoming and None not in incoming.rooms.values():
+                self.mark(block, incoming)
+                alternative = self._best(other)
+                if alternative and None not in alternative.rooms.values():
+                    placed[key] = alternative
+                    self.mark(other, alternative)
+                    return incoming
+                self.mark(block, incoming, remove=True)
+            self.mark(other, old)
+        return None
+
     def build(self, priorities: Counter[Family] | None = None) -> list[dict[str, Any]]:
         self.busy.clear()
         self.subjects.clear()
@@ -408,58 +525,29 @@ class Construction:
                 b.periods[0].day.index,
             ),
         )
-        placed: dict[tuple[UUID, tuple[UUID, ...]], list[Placement]] = defaultdict(list)
+        placements: dict[int, Placement] = {}
+        missing: list[Block] = []
         for block in ordered:
             self.builder.checkpoint()
-            best = None
-            for day in block.periods[0].weekdays:
-                for slot in range(len(self.builder.slots) - block.length + 1):
-                    mask = ((1 << block.length) - 1) << slot
-                    if any(
-                        (
-                            self.busy[(block.week, day, r)]
-                            | self.unavailable[(block.week, day, r)]
-                        )
-                        & mask
-                        for r in block.resources
-                    ):
-                        continue
-                    if any(
-                        self.lunch(self.busy[(block.week, day, r)] | mask, p) is None
-                        for r in block.lunches
-                        for p in self.lunch_rules[r]
-                    ):
-                        continue
-                    rooms = self.rooms(block, day, slot)
-                    if rooms is None:
-                        continue
-                    rank = (
-                        sum(room is None for room in rooms.values()),
-                        *self.score(block, day, mask),
-                        slot,
-                        day,
-                    )
-                    if best is None or rank < best[0]:
-                        best = rank, Placement(day, slot, rooms)
-            if best is None:
+            choice = self._best(block)
+            if choice is None:
+                missing.append(block)
                 continue
-            choice = best[1]
-            mask = ((1 << block.length) - 1) << choice.slot
-            for resource in block.resources | block.lunches:
-                self.busy[(block.week, choice.day, resource)] |= mask
-            for period in block.periods:
-                offset = block.offsets[period.position.index]
-                a = period.assignment
-                room = choice.rooms[(a["id"], offset)]
-                if room is not None:
-                    self.busy[(block.week, choice.day, ("room", room))] |= 1 << (
-                        choice.slot + offset
-                    )
-                self.room_use[(block.week, a["group_id"], room)] += 1
-                self.subjects[
-                    (block.week, a["group_id"], a["subject_id"], choice.day)
-                ] += 1
-            placed[block.family].append(choice)
+            self.mark(block, choice)
+            placements[block.periods[0].day.index] = choice
+        if len(missing) <= max(1, len(ordered) // 20):
+            for block in missing:
+                inserted = self._insert(block, placements)
+                if inserted:
+                    placements[block.periods[0].day.index] = inserted
+        return self.entries(placements)
+
+    def entries(self, placements: dict[int, Placement]) -> list[dict[str, Any]]:
+        placed: dict[Family, list[Placement]] = defaultdict(list)
+        for block in self.blocks:
+            choice = placements.get(block.periods[0].day.index)
+            if choice:
+                placed[block.family].append(choice)
         entries = []
         families: dict[tuple[UUID, tuple[UUID, ...]], list[Block]] = defaultdict(list)
         for block in self.blocks:

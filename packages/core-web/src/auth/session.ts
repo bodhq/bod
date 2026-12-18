@@ -27,13 +27,29 @@ export async function refreshAuthUser(
   const snapshot = useAuthStore.getState();
   const currentResult = () => ({ user: useAuthStore.getState().user, applied: false });
   try {
-    const user = await getMe(options);
+    options?.signal?.throwIfAborted();
+    const user = await queryClient.fetchQuery({
+      queryKey: ["auth", "me", snapshot.sessionVersion],
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      networkMode: "always",
+      queryFn: async ({ signal }) => {
+        try {
+          return await getMe({ signal });
+        } catch (error) {
+          // o ukonceni relace rozhoduje az kontrola verze po dokonceni dotazu
+          if (isUnauthenticated(error)) return null;
+          throw error;
+        }
+      },
+    });
     if (options?.signal?.aborted) throw options.signal.reason;
     const current = useAuthStore.getState();
     if (current.sessionVersion !== snapshot.sessionVersion || current.user !== snapshot.user) {
       return currentResult();
     }
-    if (!hasSameAuthContext(snapshot.user, user)) {
+    if (!user || !hasSameAuthContext(snapshot.user, user)) {
       const applied = await replaceAuthUser(queryClient, user, snapshot.sessionVersion);
       return { user: useAuthStore.getState().user, applied };
     }
@@ -42,9 +58,7 @@ export async function refreshAuthUser(
   } catch (error) {
     if (options?.signal?.aborted) throw error;
     if (useAuthStore.getState().sessionVersion !== snapshot.sessionVersion) return currentResult();
-    if (!isUnauthenticated(error)) throw error;
-    const applied = await replaceAuthUser(queryClient, null, snapshot.sessionVersion);
-    return { user: useAuthStore.getState().user, applied };
+    throw error;
   }
 }
 

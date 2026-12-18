@@ -1,4 +1,4 @@
-import type { ChangeRequestRead, LessonChangesCreate } from "@bod/api-client/types.gen";
+import type { ChangeRequestRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
   Badge,
@@ -7,11 +7,11 @@ import {
   DateRangePicker,
   EmptyState,
   ErrorState,
+  Input,
   LoadingState,
   Pagination,
   Panel,
   PanelHeader,
-  RecordDialog,
   RecordRow,
   ResourceManager,
   SubNavigation,
@@ -21,16 +21,23 @@ import {
 } from "@bod/core";
 import { useEffect, useState } from "react";
 
-import { availableTimetableItem, dailySections } from "../../workspace/navigation";
-import { ExtraWorkspace } from "../extra/ExtraWorkspace";
+import { AssignmentRequests } from "../../preparation/assignment-requests/views/AssignmentRequests";
+import {
+  availableTimetableItem,
+  dailySections,
+  personalRequests,
+} from "../../workspace/navigation";
+import { CalendarImpacts } from "../calendar/views/CalendarImpacts";
+import { ExtraWorkspace } from "../extra/views/ExtraWorkspace";
+import { useSubstitution } from "../hooks/useSubstitution";
+import { ChangeLessons } from "../lessons/components/ChangeLessons";
+import { SubstitutionCandidates } from "../lessons/components/SubstitutionCandidates";
+import { SubstitutionLessons } from "../lessons/components/SubstitutionLessons";
 import { substitutionLessonKey } from "../lessons/model";
-import { SubstitutionCandidates } from "../lessons/SubstitutionCandidates";
-import { SubstitutionLessons } from "../lessons/SubstitutionLessons";
-import { RequestChangeSummary } from "../requests/RequestChangeSummary";
-import { TeacherRequests } from "../requests/TeacherRequests";
-import { SubstitutionReview } from "../SubstitutionReview";
-import { useSubstitution } from "../useSubstitution";
-import { SubstitutionWork } from "../work/SubstitutionWork";
+import { RequestChangeSummary } from "../requests/components/RequestChangeSummary";
+import { TeacherRequests } from "../requests/views/TeacherRequests";
+import { SubstitutionWork } from "../work/components/SubstitutionWork";
+import { SubstitutionReview } from "./SubstitutionReview";
 
 export function SubstitutionWorkspace({
   onDirtyChange,
@@ -40,10 +47,12 @@ export function SubstitutionWorkspace({
   const { t } = useTranslation("timetable"),
     m = useSubstitution(),
     { getResource } = useRecordCatalog();
-  const [editing, setEditing] = useState(false),
+  const [editing, setEditing] = useState<ScheduleLesson[] | null>(null),
     [request, setRequest] = useState<ChangeRequestRead | null>(null);
-  const resource = getResource("lesson_changes");
-  const dirty = editing || !!m.draft || !!m.selected.length || !!request;
+  const [impactDirty, setImpactDirty] = useState(false);
+  const [search, setSearch] = useState("");
+  const personal = personalRequests(m.can, m.ownRequests);
+  const dirty = !!editing || !!m.draft || !!m.selected.length || !!request || impactDirty;
   useUnsavedChanges(dirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -53,24 +62,21 @@ export function SubstitutionWorkspace({
     selected = lessons.filter((row) => m.selected.includes(substitutionLessonKey(row)));
   return (
     <div className="ui-stack">
-      {dailySections.filter((item) => availableTimetableItem(item, m.can, m.ownRequests)).length >
-        1 && (
-        <Panel className="ui-stack">
-          <PanelHeader title={t("navigation.changes")} description={t("daily.description")} />
-          <SubNavigation
-            label={t("daily.navigation")}
-            items={dailySections
-              .filter((item) => availableTimetableItem(item, m.can, m.ownRequests))
-              .map((item) => ({
-                title: t(item.titleKey),
-                icon: item.icon,
-                href: `/app/timetable?view=changes&changesTab=${item.id}&changesFrom=${encodeURIComponent(m.period.from)}&changesTo=${encodeURIComponent(m.period.to)}`,
-                isActive: () => item.id === m.section,
-              }))}
-          />
-        </Panel>
-      )}
+      <SubNavigation
+        label={t(personal ? "requests.title" : "navigation.changes")}
+        description={personal ? undefined : t("daily.description")}
+        items={dailySections
+          .filter((item) => availableTimetableItem(item, m.can, m.ownRequests))
+          .map((item) => ({
+            title: t(item.titleKey),
+            icon: item.icon,
+            href: `/app/timetable?view=changes&changesTab=${item.id}&changesFrom=${encodeURIComponent(m.period.from)}&changesTo=${encodeURIComponent(m.period.to)}`,
+            isActive: () => item.id === m.section,
+          }))}
+      />
       {m.section === "extra" && <ExtraWorkspace />}
+      {m.section === "nextYear" && <AssignmentRequests />}
+      {m.section === "calendar" && <CalendarImpacts onDirtyChange={setImpactDirty} />}
       {m.section === "absences" &&
         (m.can("timetable.edit") || m.can("timetable.substitute") ? (
           <ResourceManager
@@ -87,18 +93,27 @@ export function SubstitutionWorkspace({
             />
           </Panel>
         ))}
-      {m.section === "lessons" && m.can("timetable.substitute") && m.validPeriod && (
-        <SubstitutionWork key={m.scopeKey} from={m.period.from} to={m.period.to} />
-      )}
       {m.section === "lessons" && m.can("timetable.substitute") && (
         <Panel className="ui-stack">
-          <PanelHeader title={t("daily.lessons")} description={t("substitute.hint")} />
-          <DateRangePicker
-            label={t("substitute.period")}
-            value={m.period}
-            onChange={m.setPeriod}
-            error={!m.validPeriod ? t("daily.invalidPeriod") : undefined}
-          />
+          <div className="ui-form-grid" data-layout="filters">
+            <DateRangePicker
+              label={t("substitute.period")}
+              value={m.period}
+              onChange={m.setPeriod}
+              error={!m.validPeriod ? t("daily.invalidPeriod") : undefined}
+            />
+            {m.can("timetable.read") && (
+              <Input
+                type="search"
+                label={t("substitute.search")}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            )}
+          </div>
+          {m.validPeriod && m.can("timetable.read") && (
+            <SubstitutionWork key={m.scopeKey} from={m.period.from} to={m.period.to} />
+          )}
           {!m.can("timetable.read") ? (
             <EmptyState title={t("daily.readRequired")} description={t("daily.readHint")} />
           ) : !m.validPeriod ? null : m.schedule.isPending ? (
@@ -111,16 +126,18 @@ export function SubstitutionWorkspace({
             <SubstitutionLessons
               key={m.scopeKey}
               lessons={lessons}
+              search={search}
+              clearSearch={() => setSearch("")}
               selected={m.selected}
               onSelect={m.setSelected}
-              onEdit={() => setEditing(true)}
+              onEdit={() => setEditing(selected)}
               onRecommend={m.recommend}
               pending={m.recommendations.isPending}
             />
           )}
         </Panel>
       )}
-      <SubstitutionCandidates model={m} />
+      <SubstitutionCandidates model={m} onEdit={(lesson) => setEditing([lesson])} />
       {m.section === "requests" && m.ownRequests && !m.can("timetable.substitute") && (
         <TeacherRequests
           period={m.period}
@@ -195,27 +212,7 @@ export function SubstitutionWorkspace({
           onSaved={() => setRequest(null)}
         />
       )}
-      {editing && (
-        <RecordDialog
-          title={t("view.changeLesson")}
-          fields={resource.fields.filter((field) => field.name !== "lesson_occurrence_id")}
-          initial={{ change_type: "modified", room_changed: false }}
-          label={t("commands.preview")}
-          onClose={() => setEditing(false)}
-          onSave={async (values) => {
-            const ids = await m.materialize(selected);
-            const changes = ids.map(
-              (id) =>
-                resource.parseCreate({
-                  ...values,
-                  lesson_occurrence_id: id,
-                }) as LessonChangesCreate,
-            );
-            m.setDraft(changes);
-            setEditing(false);
-          }}
-        />
-      )}
+      {editing && <ChangeLessons lessons={editing} model={m} onClose={() => setEditing(null)} />}
       {m.draft && (
         <SubstitutionReview
           changes={m.draft}
@@ -223,9 +220,14 @@ export function SubstitutionWorkspace({
           lessons={lessons}
           onClose={() => m.setDraft(null)}
           onSaved={() => {
+            const applied = new Set(m.draft?.map((row) => row.lesson_occurrence_id));
+            const changed = new Set(
+              lessons
+                .filter((row) => row.lesson_occurrence_id && applied.has(row.lesson_occurrence_id))
+                .map(substitutionLessonKey),
+            );
             m.setDraft(null);
-            m.setSelected([]);
-            m.recommendations.reset();
+            m.setSelected((current) => current.filter((key) => !changed.has(key)));
           }}
         />
       )}

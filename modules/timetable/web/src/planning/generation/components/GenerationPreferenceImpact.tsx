@@ -1,52 +1,138 @@
-import type { GenerationPreview } from "@bod/api-client/types.gen";
+import type { GenerationPreview, TimetableIssue } from "@bod/api-client/types.gen";
 
-import { DetailList, useTranslation } from "@bod/core";
+import { Button, DataTable, useTranslation, ValueText } from "@bod/core";
 
-import { generationRisks } from "../review";
+import { comparisonIssue, type GenerationFindingFilter } from "../review";
 
-export function GenerationPreferenceImpact({ preview }: { preview: GenerationPreview }) {
+const impactAreas = [
+  {
+    key: "room_transfers",
+    code: "room_transfer",
+    titleKey: "analysis.room_transfers",
+    action: "generator.showTransfers",
+  },
+  { key: "gaps", code: "gaps", titleKey: "generator.impactGaps", action: "generator.showGaps" },
+  {
+    key: "late_ends",
+    code: "late_end",
+    titleKey: "generator.impactLate",
+    action: "generator.showLate",
+  },
+] as const;
+
+export function GenerationPreferenceImpact({
+  preview,
+  issues,
+  onFindings,
+}: {
+  preview?: GenerationPreview;
+  issues: TimetableIssue[];
+  onFindings: (code: GenerationFindingFilter) => void;
+}) {
   const { t } = useTranslation("timetable");
-  const beforeComplete =
-    preview.before.workloads.length > 0 &&
-    preview.before.workloads.every((row) => row.remaining_periods === 0);
-  const afterComplete =
-    preview.after.workloads.length > 0 &&
-    preview.after.workloads.every((row) => row.remaining_periods === 0);
-  const comparable = beforeComplete && afterComplete;
-  const preferences = generationRisks(preview.issues).preferences;
-  const rows = (["gaps", "late_ends"] as const).flatMap((key) => {
-    const findings = preferences.filter(
-      (issue) => issue.code === (key === "gaps" ? "gaps" : "late_end"),
+  const unavailable = preview && comparisonIssue(preview);
+  const comparable = preview && !unavailable;
+  const rows = impactAreas
+    .map((area) => {
+      const findings = issues.filter((item) => item.code === area.code);
+      const after = preview?.after_quality[area.key] ?? {
+        teachers: new Set(findings.flatMap((issue) => (issue.teacher_id ? [issue.teacher_id] : [])))
+          .size,
+        students: new Set(findings.flatMap((issue) => issue.student_ids ?? [])).size,
+      };
+      return {
+        ...area,
+        after,
+        before: comparable ? preview.before_quality[area.key] : undefined,
+        findings,
+      };
+    })
+    .filter(
+      (row) =>
+        row.findings.length ||
+        row.before?.students ||
+        row.before?.teachers ||
+        row.after.students ||
+        row.after.teachers,
     );
-    const after = preview.after_quality[key] ?? {
-      teachers: new Set(findings.flatMap((issue) => (issue.teacher_id ? [issue.teacher_id] : [])))
-        .size,
-      students: new Set(findings.flatMap((issue) => issue.student_ids ?? [])).size,
-    };
-    const before = comparable ? preview.before_quality[key] : undefined;
-    return (["students", "teachers"] as const).flatMap((scope) => {
-      if (!after[scope] && !before?.[scope]) return [];
-      return [
-        {
-          key: `${key}:${scope}`,
-          label: t(`generator.people.${key}.${scope}`),
-          value: before
-            ? t("generator.peopleComparison", { before: before[scope], after: after[scope] })
-            : after[scope],
-        },
-      ];
-    });
-  });
-  if (!rows.length) return null;
+  const transfers = rows.find((row) => row.code === "room_transfer")?.findings ?? [];
+  const pairCount =
+    preview?.after_quality.room_transfer_pairs ??
+    new Set(
+      transfers.flatMap((issue) =>
+        issue.entry_ids?.length === 2 ? [[...issue.entry_ids].sort().join(":")] : [],
+      ),
+    ).size;
+  const compared = (after: number, before?: number | null) => {
+    if (before == null || before === after) return <strong>{after}</strong>;
+    return (
+      <ValueText tone={after < before ? "success" : "warning"}>
+        {t("generator.peopleComparison", { before, after })}
+      </ValueText>
+    );
+  };
+  if (!rows.length)
+    return (
+      <>
+        <p>{t("generator.emptyImpact")}</p>
+        {unavailable && <p>{t(unavailable)}</p>}
+      </>
+    );
   return (
-    <div className="ui-stack">
-      <DetailList items={rows} />
-      <p>{t("generator.peopleScope")}</p>
-      {!afterComplete ? (
-        <p>{t("generator.incompleteCandidate")}</p>
-      ) : !beforeComplete ? (
-        <p>{t("generator.incompleteBaseline")}</p>
-      ) : null}
+    <div className="ui-stack gap-2">
+      <DataTable
+        label={t("generator.peopleTitle")}
+        rows={rows}
+        getKey={(row) => row.key}
+        columns={[
+          {
+            key: "area",
+            label: t("generator.impactArea"),
+            render: (row) =>
+              row.code === "room_transfer" &&
+              (pairCount > 0 || (comparable && preview.before_quality.room_transfer_pairs)) ? (
+                <div className="ui-stack gap-1">
+                  <span>{t(row.titleKey)}</span>
+                  <span className="text-sm font-normal text-(--color-muted-foreground)">
+                    {t("generator.transferPairs")}{" "}
+                    {compared(
+                      pairCount,
+                      comparable ? preview.before_quality.room_transfer_pairs : null,
+                    )}
+                  </span>
+                </div>
+              ) : (
+                t(row.titleKey)
+              ),
+          },
+          {
+            key: "students",
+            label: t("generator.impactStudents"),
+            render: (row) => compared(row.after.students, row.before?.students),
+          },
+          {
+            key: "teachers",
+            label: t("generator.impactTeachersLabel"),
+            render: (row) => compared(row.after.teachers, row.before?.teachers),
+          },
+        ]}
+        actions={(row) =>
+          row.findings.length ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={t(row.action)}
+              onClick={() => onFindings(row.code)}
+            >
+              {t("generator.show")}
+            </Button>
+          ) : null
+        }
+      />
+      <p className="text-sm text-(--color-muted-foreground)">
+        {t(comparable ? "generator.peopleCompared" : "generator.peopleScope")}
+      </p>
+      {unavailable && <p>{t(unavailable)}</p>}
     </div>
   );
 }

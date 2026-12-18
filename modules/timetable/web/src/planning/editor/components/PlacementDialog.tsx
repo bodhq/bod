@@ -14,9 +14,10 @@ import { useId, useState } from "react";
 
 import { usePlacementMessages } from "../hooks/usePlacementMessages";
 import { placementEdit } from "../placements";
-import { type PlanningContext, placementAdvice, placementIssues } from "../validation";
+import { type PlanningContext, placementAdvice, placementBatch } from "../validation";
 import { PlacementIssues } from "./PlacementIssues";
 import { PlacementRoomSelect } from "./PlacementRoomSelect";
+import { PlacementTime } from "./PlacementTime";
 
 export function PlacementDialog({
   initial,
@@ -44,7 +45,7 @@ export function PlacementDialog({
   onSave: (values: Row, rows: Row[]) => Promise<void>;
 }) {
   const { adviceMessage } = usePlacementMessages();
-  const { t, i18n } = useTranslation("timetable");
+  const { t } = useTranslation("timetable");
   const formId = useId();
   const [assignmentId, setAssignmentId] = useState(String(initial.teaching_assignment_id ?? ""));
   const [roomId, setRoomId] = useState(String(initial.room_id ?? ""));
@@ -69,12 +70,9 @@ export function PlacementDialog({
         ? { ...row, room_id: linkedRooms[String(row.teaching_assignment_id)] || null }
         : row,
   );
-  const linkedIds = new Set(rows.map((row) => row.id));
-  const otherEntries = entries.filter((row) => !linkedIds.has(row.id));
-  const neighbors = (row: Row) => otherEntries.concat(rows.filter((other) => other.id !== row.id));
-  const issues = assignmentId
-    ? rows.flatMap((row) => placementIssues(row, neighbors(row), assignments, context))
-    : [];
+  const batch = placementBatch(rows, entries, assignments, context);
+  const { neighbors, otherEntries } = batch;
+  const issues = assignmentId ? batch.issues : [];
   const peers = !existing
     ? [
         ...new Map(
@@ -87,14 +85,8 @@ export function PlacementDialog({
   const advice = placementAdvice(values, otherEntries, assignments, context, preferredTime).map(
     adviceMessage,
   );
+  const assignment = existing && assignments.find((row) => row.id === assignmentId);
   const slot = context.slots.find((row) => row.id === slotId);
-  const days = Array.from({ length: 7 }, (_, index) => ({
-    value: String(index + 1),
-    label: new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-      weekday: "long",
-      timeZone: "UTC",
-    }).format(new Date(Date.UTC(2024, 0, index + 1))),
-  }));
   const save = useMutation({ mutationFn: () => onSave(values, rows) });
   const dirty =
     assignmentId !== String(initial.teaching_assignment_id ?? "") ||
@@ -104,6 +96,11 @@ export function PlacementDialog({
     locked !== Boolean(initial.is_locked) ||
     Object.values(linkedRooms).some(Boolean);
   const close = useDiscardChanges(dirty, save.isPending, onClose);
+  const changed = existing
+    ? day !== String(existing.day_of_week) ||
+      slotId !== String(existing.time_slot_id) ||
+      roomId !== String(existing.room_id ?? "")
+    : true;
   const canSave =
     !!assignmentId &&
     !!slot &&
@@ -111,13 +108,13 @@ export function PlacementDialog({
     !edit.error &&
     !locked &&
     !save.isPending &&
-    (!existing || dirty);
+    changed;
   return (
     <Dialog
       open
       busy={save.isPending}
       title={t(existing ? "studio.editLesson" : "placement.title")}
-      description={t("placement.description")}
+      description={assignment ? label(assignment) : t("placement.description")}
       onClose={close}
     >
       <form
@@ -136,55 +133,34 @@ export function PlacementDialog({
           </p>
         )}
         {edit.error && <p role="alert">{t(edit.error)}</p>}
-        <div className="ui-form-grid" data-layout="filters">
+        <PlacementTime
+          day={day}
+          slotId={slotId}
+          slots={context.slots}
+          disabled={save.isPending || locked}
+          onDay={setDay}
+          onSlot={setSlotId}
+        />
+        {!existing && (
           <Select
-            label={t("placement.day")}
-            value={day}
-            onValueChange={setDay}
-            disabled={save.isPending || locked}
+            searchable
+            label={t("placement.assignment")}
+            required
+            value={assignmentId}
+            disabled={save.isPending}
+            onValueChange={(value) => {
+              setAssignmentId(value);
+              setLinkedRooms({});
+            }}
           >
-            {days.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
+            <option value="">{t("placement.chooseAssignment")}</option>
+            {assignments.map((row) => (
+              <option key={String(row.id)} value={String(row.id)}>
+                {label(row)}
               </option>
             ))}
           </Select>
-          <Select
-            label={t("placement.period")}
-            value={slotId}
-            onValueChange={setSlotId}
-            disabled={save.isPending || locked}
-          >
-            {context.slots.map((item) => (
-              <option key={String(item.id)} value={String(item.id)}>
-                {t("placement.slot", {
-                  position: Number(item.position),
-                  from: String(item.start_time).slice(0, 5),
-                  to: String(item.end_time).slice(0, 5),
-                })}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <Select
-          searchable
-          label={t("placement.assignment")}
-          description={existing ? t("placement.assignmentFixed") : undefined}
-          required
-          value={assignmentId}
-          disabled={save.isPending || !!existing}
-          onValueChange={(value) => {
-            setAssignmentId(value);
-            setLinkedRooms({});
-          }}
-        >
-          <option value="">{t("placement.chooseAssignment")}</option>
-          {assignments.map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>
-              {label(row)}
-            </option>
-          ))}
-        </Select>
+        )}
         <PlacementRoomSelect
           entry={values}
           entries={neighbors(values)}
@@ -240,7 +216,6 @@ export function PlacementDialog({
             {item}
           </p>
         ))}
-        <p>{t("commands.lockAfter")}</p>
         {save.isError && <ErrorState error={save.error} />}
         <FormActions
           onCancel={close}

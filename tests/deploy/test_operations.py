@@ -12,8 +12,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from deploy import installation as bod
-from deploy.images import SERVICE_IMAGES
+from deploy.manager import installation as bod
+from deploy.manager.images import SERVICE_IMAGES
 
 
 class Operations(unittest.TestCase):

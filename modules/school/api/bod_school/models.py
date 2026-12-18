@@ -19,6 +19,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    event,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -93,7 +95,7 @@ class Classes(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "classes"
     __table_args__ = (
         ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
-        ForeignKeyConstraint(["class_teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["class_teacher_id"], ["persons.id"]),
         UniqueConstraint("school_year_id", "name"),
         CheckConstraint("grade_level BETWEEN 1 AND 13", name="classes_grade_valid"),
     )
@@ -117,7 +119,7 @@ class Classes(SQLModel, table=True):
 class ClassEnrollments(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "class_enrollments"
     __table_args__ = (
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(
             ["registry_student_id"], ["registry_students.id"], ondelete="RESTRICT"
         ),
@@ -158,7 +160,7 @@ class ClassEnrollments(SQLModel, table=True):
 class RetiredClassEnrollment(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "retired_class_enrollments"
     __table_args__ = (
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["class_id"], ["classes.id"]),
         ForeignKeyConstraint(["retired_by"], ["users.id"]),
         UniqueConstraint("enrollment_id"),
@@ -181,8 +183,8 @@ class RetiredClassEnrollment(SQLModel, table=True):
 class ParentStudents(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "parent_students"
     __table_args__ = (
-        ForeignKeyConstraint(["parent_id"], ["users.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["parent_id"], ["persons.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         PrimaryKeyConstraint("parent_id", "student_id"),
         Index("ix_parent_students_student_id", "student_id"),
         CheckConstraint(
@@ -300,7 +302,7 @@ class TeachingGroupMemberships(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "teaching_group_memberships"
     __table_args__ = (
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(
             ["registry_student_id"], ["registry_students.id"], ondelete="RESTRICT"
         ),
@@ -349,7 +351,7 @@ class TeachingGroupMemberships(SQLModel, table=True):
 class RetiredGroupMembership(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "retired_group_memberships"
     __table_args__ = (
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["group_id"], ["teaching_groups.id"]),
         ForeignKeyConstraint(["retired_by"], ["users.id"]),
         UniqueConstraint("membership_id"),
@@ -409,16 +411,20 @@ class RoleSchoolScope(SQLModel, table=True):
 
 class SchoolImportIdentity(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "school_import_identities"
-    __table_args__ = (ForeignKeyConstraint(["user_id"], ["users.id"]),)
+    __table_args__ = (
+        ForeignKeyConstraint(["user_id"], ["users.id"]),
+        ForeignKeyConstraint(["person_id"], ["persons.id"]),
+    )
     source: str = Field(primary_key=True, max_length=100)
     external_id: str = Field(primary_key=True, max_length=200)
-    user_id: UUID
+    user_id: UUID | None = None
+    person_id: UUID | None = Field(default=None, sa_column=Column(Uuid, nullable=False))
 
 
 class TeacherSubjectQualifications(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "teacher_subject_qualifications"
     __table_args__ = (
-        ForeignKeyConstraint(["teacher_id"], ["users.id"]),
+        ForeignKeyConstraint(["teacher_id"], ["persons.id"]),
         ForeignKeyConstraint(["subject_id"], ["subjects.id"]),
         ForeignKeyConstraint(["updated_by"], ["users.id"]),
         CheckConstraint(
@@ -446,7 +452,7 @@ class TeacherSubjectQualifications(SQLModel, table=True):
 class StudentAccessContexts(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "student_access_contexts"
     __table_args__ = (
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["updated_by"], ["users.id"]),
     )
     student_id: UUID = Field(primary_key=True)
@@ -464,8 +470,8 @@ class StudentAccessContexts(SQLModel, table=True):
 class ParentAccessGrants(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "parent_access_grants"
     __table_args__ = (
-        ForeignKeyConstraint(["parent_id"], ["users.id"]),
-        ForeignKeyConstraint(["student_id"], ["users.id"]),
+        ForeignKeyConstraint(["parent_id"], ["persons.id"]),
+        ForeignKeyConstraint(["student_id"], ["persons.id"]),
         ForeignKeyConstraint(["school_year_id"], ["school_years.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
         ForeignKeyConstraint(["revoked_by"], ["users.id"]),
@@ -515,3 +521,93 @@ class ParentAccessGrants(SQLModel, table=True):
 
 from .incidents import models as _incidents_models  # noqa: E402, F401
 from .registry import models as _registry_models  # noqa: E402, F401
+
+
+class SchoolPersonRole(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_person_roles"
+    __table_args__ = (
+        ForeignKeyConstraint(["person_id"], ["persons.id"], ondelete="RESTRICT"),
+        ForeignKeyConstraint(["created_by"], ["users.id"]),
+        CheckConstraint(
+            "role IN ('student', 'teacher', 'parent', 'employee', 'contact')",
+            name="school_person_role_valid",
+        ),
+    )
+    person_id: UUID = Field(primary_key=True)
+    role: str = Field(primary_key=True, max_length=32)
+    created_by: UUID | None = None
+
+
+@event.listens_for(SchoolImportIdentity, "before_insert")
+def fill_import_person(
+    mapper: Any, connection: Any, identity: SchoolImportIdentity
+) -> None:
+    if identity.person_id is None and identity.user_id is not None:
+        users = SQLModel.metadata.tables["users"]
+        identity.person_id = connection.execute(
+            select(users.c.person_id).where(users.c.id == identity.user_id)
+        ).scalar_one()
+
+
+@event.listens_for(RoleSchoolScope, "after_insert")
+@event.listens_for(RoleSchoolScope, "after_update")
+def preserve_scoped_person_role(
+    mapper: Any, connection: Any, scope: RoleSchoolScope
+) -> None:
+    from .people import account_role_added
+
+    assignments = SQLModel.metadata.tables["user_roles"]
+    for identity in connection.execute(
+        select(assignments.c.user_id).where(assignments.c.role_code == scope.role_code)
+    ).scalars():
+        account_role_added(connection, identity, scope.role_code)
+
+
+class IdentityField(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_identity_fields"
+    student_id: UUID = Field(primary_key=True, foreign_key="registry_students.id")
+    field: str = Field(primary_key=True)
+    encrypted_value: str
+    reviewed_reports: str
+    source: str
+    verified_by: UUID = Field(foreign_key="users.id")
+    verified_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    valid_from: date
+    valid_until: date | None = None
+    version: UUID = Field(default_factory=uuid4)
+
+
+class IdentityAuthority(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_identity_authorities"
+    grant_id: UUID = Field(primary_key=True, foreign_key="parent_access_grants.id")
+    field: str = Field(primary_key=True)
+    verified_by: UUID = Field(foreign_key="users.id")
+    verified_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    valid_until: date
+    can_propose: bool
+    version: UUID = Field(default_factory=uuid4)
+
+
+class IdentityRequest(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_identity_requests"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    student_id: UUID = Field(index=True, foreign_key="registry_students.id")
+    field: str
+    applicant_id: UUID = Field(index=True, foreign_key="users.id")
+    applicant_person_id: UUID = Field(foreign_key="persons.id")
+    authority_version: UUID | None = None
+    record_revision: str
+    encrypted_proposal: str | None = None
+    status: str = Field(index=True)
+    reason: str | None = None
+    submitted_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    expires_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False, index=True)
+    )
+    version: UUID = Field(default_factory=uuid4)

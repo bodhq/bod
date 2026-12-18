@@ -1,44 +1,46 @@
-import { ContentColumns, RecordRow } from "@bod/core";
+import { Panel, PanelHeader, useTranslation } from "@bod/core";
 
-import { ExcuseTasksPanel } from "../components/ExcuseTasks";
-import { AttendancePanel } from "../components/PersonalAttendance";
-import { SchedulePanel } from "../components/PersonalSchedule";
-import { SchoolSetup } from "../components/SchoolSetup";
-import { SchoolTasksLoading } from "../components/SchoolTasks";
+import { DaySchedule } from "../components/DaySchedule";
+import { OverviewList, PendingOverviewRow } from "../components/OverviewList";
 import { useOverview } from "../hooks/useOverview";
-import { OverviewLayout } from "./OverviewLayout";
+import { OverviewColumns, OverviewLayout } from "./OverviewLayout";
 
-function PendingSchedule() {
+export function OverviewLoading() {
+  const { t } = useTranslation("overview");
+  const model = useOverview();
+  const day = (model.personal || model.teacher) && (model.schedule || model.journal);
   return (
-    <SchedulePanel>
-      <ul className="dashboard-list">
-        <RecordRow pending />
-        <RecordRow pending />
-        <RecordRow pending />
-      </ul>
-    </SchedulePanel>
+    <OverviewLayout>
+      <div aria-busy="true">
+        <OverviewColumns
+          main={
+            day ? (
+              <DaySchedule title={t("day.title")} state={{ status: "loading" }} />
+            ) : (
+              <PendingPanel title={t("account.agendas")} />
+            )
+          }
+          side={
+            model.deadlines ? (
+              <PendingPanel title={t("work.title")} />
+            ) : model.canDecide ? (
+              <PendingPanel title={t("excuses.title")} />
+            ) : undefined
+          }
+        />
+      </div>
+    </OverviewLayout>
   );
 }
 
-export function OverviewLoading() {
-  const overview = useOverview();
+function PendingPanel({ title }: { title: string }) {
   return (
-    <div aria-busy="true">
-      <div aria-hidden="true" inert>
-        <OverviewLayout
-          overview={overview}
-          personal={
-            <ContentColumns>
-              <PendingSchedule />
-              <AttendancePanel />
-            </ContentColumns>
-          }
-          excuses={<ExcuseTasksPanel />}
-          teacher={<PendingSchedule />}
-          tasks={<SchoolTasksLoading />}
-          records={<SchoolSetup />}
-        />
-      </div>
-    </div>
+    <Panel className="ui-stack">
+      <PanelHeader title={title} />
+      <OverviewList aria-hidden="true">
+        <PendingOverviewRow />
+        <PendingOverviewRow />
+      </OverviewList>
+    </Panel>
   );
 }

@@ -1,7 +1,7 @@
 from datetime import datetime, time
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class DomainInput(BaseModel):
@@ -28,3 +28,9 @@ class DomainInput(BaseModel):
 
 class DomainRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+class Pagination(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    offset: int = Field(default=0, ge=0, le=2_147_483_647)
+    limit: int = Field(default=50, ge=1, le=100)

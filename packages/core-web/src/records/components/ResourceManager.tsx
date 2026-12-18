@@ -1,20 +1,24 @@
+import type { ReactNode } from "react";
 import type { FieldDefinition, ResourceDefinition, Row } from "../types";
 
 import { PAGE_SIZE } from "../../api/pagination";
 import { queryContent } from "../../api/query-content";
 import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
-import { searchText } from "../../search";
 import { addDays, dateLabel } from "../../time/school";
 import { type RowAction, RowActions } from "../../ui/actions/RowActions";
 import { AsyncContent } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
+import { ErrorState } from "../../ui/feedback/ErrorState";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { toast } from "../../ui/feedback/toast";
 import { Panel } from "../../ui/layout/Panel";
 import { Pagination } from "../../ui/navigation/Pagination";
 import { Dialog } from "../../ui/overlays/Dialog";
-import { patchRow, removeRow, request } from "../api";
+import { searchText } from "../../ui/search";
+import { patchRow, request } from "../api";
 import { resourceColumns } from "../columns";
 import { recordLabel, valueLabels } from "../format";
+import { useRemoveRecord } from "../hooks/useRemoveRecord";
 import { useResourceManager } from "../hooks/useResourceManager";
 import { RecordDialog } from "./RecordDialog";
 import { RecordSummary } from "./RecordSummary";
@@ -27,15 +31,20 @@ export function ResourceManager({
   bound = {},
   readOnly = false,
   onOpen,
+  detailContent,
+  filters,
   createLabel = resource.createLabel ?? moduleI18n.t("core:copy.add"),
 }: {
   resource: ResourceDefinition;
   bound?: Row;
   readOnly?: boolean;
   onOpen?: (row: Row) => void;
+  detailContent?: (row: Row) => ReactNode;
+  filters?: ReactNode;
   createLabel?: string;
 }) {
   const { t } = useTranslation();
+  const removeRecord = useRemoveRecord();
   const {
     workflows,
     can,
@@ -49,6 +58,8 @@ export function ResourceManager({
     editor,
     setEditor,
     detail,
+    current,
+    record,
     setDetail,
     action,
     setAction,
@@ -110,6 +121,14 @@ export function ResourceManager({
         (workflow.isAvailable?.(row) ?? true),
     );
   const locked = (row: Row) => readOnly || !!row.frozen_at || (resource.isLocked?.(row) ?? false);
+  const editing = editor?.row && record;
+  const placeholder = current.isError ? (
+    <ErrorState error={current.error} onRetry={() => current.refetch()} />
+  ) : !record ? (
+    <LoadingState layout="detail" />
+  ) : editor?.row && locked(record) ? (
+    <EmptyState title={t("copy.thisVersionIsLockedItsDataIs")} />
+  ) : null;
   const formFields = resource.fields.filter(
     (field) =>
       !Object.hasOwn(bound, field.name) &&
@@ -118,7 +137,7 @@ export function ResourceManager({
       !["requested_by", "origin"].includes(field.name) &&
       (field.name !== "status" ||
         (!editor?.row && field.required && field.defaultValue === undefined)) &&
-      (!editor?.row || (resource.canEditField?.(editor.row, field) ?? true)),
+      (!editing || (resource.canEditField?.(editing, field) ?? true)),
   );
   const renderActions = (row: Row) => {
     const label = recordLabel(resource, row, format) || resource.title;
@@ -144,8 +163,7 @@ export function ResourceManager({
             confirmLabel: moduleI18n.t("core:copy.delete"),
             destructive: true,
             onConfirm: async () => {
-              await removeRow(resource, row);
-              await refresh();
+              await removeRecord(resource, row);
               toast.success(moduleI18n.t("core:copy.recordDeleted"));
             },
           }),
@@ -175,6 +193,7 @@ export function ResourceManager({
           onCreate={() => setEditor({})}
           search={search}
           onSearch={setSearch}
+          filters={filters}
         />
         <AsyncContent state={queryContent(query)} onRetry={() => query.refetch()}>
           {(value) =>
@@ -220,14 +239,23 @@ export function ResourceManager({
       </Panel>
       {editor && (
         <RecordDialog
-          title={editor.row ? `Upravit: ${recordLabel(resource, editor.row, format)}` : createLabel}
+          title={
+            editor.row
+              ? t("copy.editResource", {
+                  title: recordLabel(resource, editing ?? editor.row, format),
+                })
+              : createLabel
+          }
+          placeholder={editor.row ? placeholder : undefined}
           fields={formFields}
-          initial={editor.row ?? { requested_by: user?.id, ...bound }}
+          initial={editing ?? { requested_by: user?.id, ...bound }}
           editing={!!editor.row}
           onClose={() => setEditor(null)}
           onSave={async (body) => {
-            if (editor.row && resource.parsePatch) await patchRow(resource, editor.row, body);
-            else
+            if (editor.row) {
+              if (!editing || locked(editing)) return;
+              await patchRow(resource, editing, body);
+            } else
               await request("POST", resource.path, {
                 body: resource.parseCreate({
                   ...body,
@@ -243,8 +271,21 @@ export function ResourceManager({
           }}
         />
       )}
-      <Dialog open={!!detail} onClose={() => setDetail(null)} title={resource.title} showCancel>
-        {detail && <RecordSummary resource={resource} row={detail} format={format} />}
+      <Dialog
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        title={resource.title}
+        showCancel
+        size={detailContent ? "wide" : undefined}
+      >
+        {detail &&
+          (placeholder ??
+            (record && (
+              <div className="ui-stack">
+                <RecordSummary resource={resource} row={record} format={format} />
+                {detailContent?.(record)}
+              </div>
+            )))}
       </Dialog>
       {action && (
         <WorkflowDialog

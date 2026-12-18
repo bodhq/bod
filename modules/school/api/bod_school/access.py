@@ -1,6 +1,6 @@
 """School-specific role semantics are an extension of core access management."""
 
-from sqlmodel import Session
+from sqlmodel import Session, col
 
 from .models import RoleSchoolScope
 
@@ -21,3 +21,13 @@ def set_scope(session: Session, code: str, context: str | None) -> None:
         session.flush()
     if context in CONTEXTS:
         session.add(RoleSchoolScope(role_code=code, school_role_code=context))
+        session.flush()
+        from bod_core.access.models import UserRole
+        from sqlalchemy import select
+
+        from .people import account_role_added
+
+        for account in session.execute(
+            select(col(UserRole.user_id)).where(col(UserRole.role_code) == code)
+        ).scalars():
+            account_role_added(session.connection(), account, code)

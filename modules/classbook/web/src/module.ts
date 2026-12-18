@@ -3,7 +3,7 @@ import type { ModuleDefinition } from "@bod/core";
 import { i18n as moduleI18n } from "@bod/core";
 import { BookOpen } from "lucide-react";
 
-import "./i18n/index";
+import "./i18n";
 import { classbookBreadcrumbs, classbookViews } from "./workspace/navigation";
 import { resources, workflows } from "./workspace/resources";
 import { ClassbookLoadingView } from "./workspace/views/ClassbookLoadingView";

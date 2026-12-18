@@ -9,6 +9,7 @@ import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
 import { DatePickerField } from "./DatePickerField";
 import { calendarDate, calendarRangeLabel, calendarValue } from "./date-values";
+import { SelectionButton } from "./SelectionButton";
 
 export interface DateRangeValue {
   from: string;
@@ -132,10 +133,8 @@ export function DateRangePicker({
       />
       {allowOpenEnd && (
         <div className="ui-date-range-presets">
-          <NavigationButton
-            size="default"
-            aria-label={t("date.noEnd")}
-            aria-pressed={openEnded}
+          <SelectionButton
+            selected={openEnded}
             disabled={!draft?.from}
             onClick={() => {
               setOpenEnded(true);
@@ -143,7 +142,7 @@ export function DateRangePicker({
             }}
           >
             {t("date.noEnd")}
-          </NavigationButton>
+          </SelectionButton>
         </div>
       )}
     </DatePickerField>

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from bod_core.domain.services import conflict
+from bod_core.domain.service import conflict
 
 
 def validate_group_source(data: dict[str, Any], old: dict[str, Any]) -> None:

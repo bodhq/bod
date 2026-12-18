@@ -1,4 +1,6 @@
 import {
+  BookUser,
+  CalendarCheck2,
   CalendarClock,
   CalendarDays,
   CalendarOff,
@@ -34,16 +36,16 @@ export const timetableViews = [
 
 export const dailySections = [
   {
-    id: "extra",
-    titleKey: "extra.title",
-    icon: CalendarDays,
-    permissions: ["timetable.extra.request", "timetable.extra.review"],
-  },
-  {
     id: "lessons",
     titleKey: "daily.lessons",
     icon: CalendarClock,
     permissions: ["timetable.substitute"],
+  },
+  {
+    id: "extra",
+    titleKey: "extra.title",
+    icon: CalendarDays,
+    permissions: ["timetable.extra.request", "timetable.extra.review"],
   },
   {
     id: "requests",
@@ -52,9 +54,21 @@ export const dailySections = [
     permissions: ["timetable.substitute"],
   },
   {
+    id: "nextYear",
+    titleKey: "assignmentRequests.nextYear",
+    icon: BookUser,
+    permissions: ["timetable.assignment.request"],
+  },
+  {
     id: "absences",
     titleKey: "daily.absences",
     icon: CalendarOff,
+    permissions: ["timetable.edit", "timetable.substitute"],
+  },
+  {
+    id: "calendar",
+    titleKey: "eventImpact.title",
+    icon: CalendarCheck2,
     permissions: ["timetable.edit", "timetable.substitute"],
   },
 ] as const;
@@ -64,7 +78,13 @@ export const availableTimetableItem = (
   can: (permission: string) => boolean,
   ownRequests = false,
 ) =>
-  item.permissions.some(can) || (ownRequests && (item.id === "changes" || item.id === "requests"));
+  (item.id !== "nextYear" || personalRequests(can, ownRequests)) &&
+  (item.id !== "calendar" || can("calendar.write") || can("calendar.manage")) &&
+  (item.permissions.some(can) ||
+    (ownRequests && (item.id === "changes" || item.id === "requests")));
+
+export const personalRequests = (can: (permission: string) => boolean, ownRequests: boolean) =>
+  ownRequests && !can("timetable.substitute") && !can("timetable.edit");
 
 export function dailySection(
   requested: string,

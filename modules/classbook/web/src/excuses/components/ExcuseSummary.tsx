@@ -7,9 +7,14 @@ import {
   DetailList,
   DetailSection,
   dateLabel,
+  RecordAttachments,
+  RecordShareButton,
+  useAuthUser,
+  usePermissions,
   useTranslation,
   ValueText,
 } from "@bod/core";
+import { schoolRole } from "@bod/school";
 
 import { ExcuseRequestStatus } from "./ExcuseStatus";
 
@@ -21,31 +26,41 @@ export function ExcuseSummary({
   children?: ReactNode;
 }) {
   const { t } = useTranslation("classbook");
+  const can = usePermissions();
+  const user = useAuthUser();
+  const owner =
+    user?.id === request.requested_by && ["student", "parent"].includes(schoolRole(user) ?? "");
+  const manager = can("classbook.manage");
   const first = request.items[0];
   const last = request.items.at(-1);
   return (
-    <div className="ui-stack">
+    <div className="ui-stack" data-compact="true">
       <DetailHeader
         title={request.student_name}
         status={<ExcuseRequestStatus status={request.status} />}
         metadata={children}
       />
       <DetailList
+        layout="columns"
         items={[
-          {
-            key: "period",
-            label: t("excuses.absencePeriod"),
-            value:
-              first && last ? (
-                <ValueText>
-                  {dateLabel(first.starts_at) === dateLabel(last.ends_at)
-                    ? dateLabel(first.starts_at)
-                    : `${dateLabel(first.starts_at)}–${dateLabel(last.ends_at)}`}
-                </ValueText>
-              ) : (
-                t("excuses.noAccessibleHours")
-              ),
-          },
+          ...((first && last) || !request.announced_to
+            ? [
+                {
+                  key: "period",
+                  label: t("excuses.absencePeriod"),
+                  value:
+                    first && last ? (
+                      <ValueText>
+                        {dateLabel(first.starts_at) === dateLabel(last.ends_at)
+                          ? dateLabel(first.starts_at)
+                          : `${dateLabel(first.starts_at)}–${dateLabel(last.ends_at)}`}
+                      </ValueText>
+                    ) : (
+                      t("excuses.noAccessibleHours")
+                    ),
+                },
+              ]
+            : []),
           ...(request.announced_from && request.announced_to
             ? [
                 {
@@ -69,8 +84,28 @@ export function ExcuseSummary({
         ]}
       />
       <DetailSection title={t("excuses.requestReason")}>
-        <p className="whitespace-pre-wrap wrap-anywhere">{request.reason}</p>
+        <p className="whitespace-pre-wrap wrap-anywhere">
+          {request.reason ?? t("notice.reasonUnavailable")}
+        </p>
       </DetailSection>
+      {(manager || owner || (can("attendance.excuse") && request.can_view_reason)) && (
+        <>
+          <RecordAttachments
+            sourceType="absence_excuse_requests"
+            sourceId={request.id}
+            sourceLabel={request.student_name}
+            editable={manager || (owner && can("attendance.request") && request.status === "open")}
+          />
+          <RecordShareButton
+            sourceType="absence_excuse_requests"
+            sourceId={request.id}
+            title={[request.student_name, dateLabel(request.created_at, true)]
+              .filter(Boolean)
+              .join(", ")}
+            status={request.status}
+          />
+        </>
+      )}
     </div>
   );
 }

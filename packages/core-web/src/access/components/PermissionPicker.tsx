@@ -5,7 +5,6 @@ import { useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
-import { searchText } from "../../search";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { BadgeGroup } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
@@ -14,6 +13,7 @@ import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { DetailSection } from "../../ui/layout/Detail";
 import { ValueText } from "../../ui/layout/ValueText";
+import { searchText } from "../../ui/search";
 import { usePermissionLabel } from "../hooks/usePermissionLabel";
 import { PermissionOption } from "./PermissionOption";
 

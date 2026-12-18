@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from math import ceil, isfinite, lcm
 from time import monotonic
@@ -6,6 +6,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from bod_core.access.repository import AccessError
+from bod_school.repository import RosterSnapshot
 from ortools.sat.python import cp_model
 
 from ..analysis.schemas import CALCULATION_VERSION
@@ -14,11 +15,19 @@ from ..diagnostics import version_issues
 from ..planning import fail, placement_issues, validation_service
 from ..planning_schemas import AssignmentWeekPlacement, PlacementTerm, ScoreComponent
 from ..repository import PlanningSnapshot
-from ..room_selection import assignment_rooms, room_type_matches
-from ..services import TimetableService
+from ..room_selection import (
+    requires_room,
+    room_equipment_matches,
+    room_type_matches,
+    roster_boundaries,
+    suitable_rooms,
+)
+from ..service import TimetableService
+from .bounds import weekly_lower_bound
 from .construction import construct
 from .effort import improvement_effort
 from .model import TimetableModel
+from .refinement import refine
 from .schemas import (
     MAX_ASSIGNMENTS,
     MAX_CYCLE_WEEKS,
@@ -27,7 +36,7 @@ from .schemas import (
     GenerationResult,
     GenerationSearchStatistics,
 )
-from .search import controlled_search, solver_workers
+from .search import controlled_search, improve_neighborhoods, solver_workers
 
 SearchPhase = Literal["feasibility", "seed", "optimization"]
 
@@ -231,23 +240,31 @@ def solve(
         key=lambda s: s["start_time"],
     )
     room_options: dict[UUID, list[dict[str, Any]]] = {}
-    rooms_by_id = {room["id"]: room for room in snapshot.rows("rooms")}
+    rooms = snapshot.rows("rooms")
+    selected_ids = {scope[0] for scope in scopes}
+    roster = RosterSnapshot(snapshot)
+    boundaries = roster_boundaries(snapshot, start, end)
+    sizes: dict[UUID, int] = {}
     for assignment in assignments:
-        if assignment["id"] not in {scope[0] for scope in scopes}:
+        if assignment["id"] not in selected_ids:
             continue
-        preferred = assignment_rooms(snapshot, version, assignment)
+        group = assignment["group_id"]
+        if group not in sizes:
+            sizes[group] = max(len(roster.students(group, day)) for day in boundaries)
+        preferred = suitable_rooms(assignment, rooms, sizes[group], repo=snapshot)
         preferred_ids = {room["id"] for room in preferred}
         # mensi mistnost muze vyhovet po zmene clenstvi, neodstranujeme ji z domeny
         room_options[assignment["id"]] = (
             preferred
             + [
                 room
-                for room in rooms_by_id.values()
+                for room in rooms
                 if room["id"] not in preferred_ids
                 and room["is_active"]
                 and room_type_matches(assignment, room)
+                and room_equipment_matches(snapshot, assignment, room)
             ]
-            + ([{"id": None}] if assignment["required_room_type_code"] is None else [])
+            + ([{"id": None}] if not requires_room(assignment) else [])
         )
     if not slots:
         fail(
@@ -289,29 +306,60 @@ def solve(
         nodes += additional
 
     def replacements_for(repo: PlanningSnapshot) -> list[AssignmentWeekPlacement]:
+        terms: dict[tuple[UUID, UUID], list[PlacementTerm]] = defaultdict(list)
+        for entry in repo.rows("timetable_entries", timetable_version_id=version_id):
+            scope = (entry["teaching_assignment_id"], entry["cycle_week_id"])
+            if scope in scopes:
+                terms[scope].append(
+                    PlacementTerm(
+                        entry_id=entry["id"],
+                        day_of_week=entry["day_of_week"],
+                        time_slot_id=entry["time_slot_id"],
+                        room_id=entry["room_id"],
+                    )
+                )
         return [
             AssignmentWeekPlacement(
-                teaching_assignment_id=a,
-                cycle_week_id=w,
-                terms=[
-                    PlacementTerm(
-                        entry_id=e["id"],
-                        day_of_week=e["day_of_week"],
-                        time_slot_id=e["time_slot_id"],
-                        room_id=e["room_id"],
-                    )
-                    for e in repo.rows(
-                        "timetable_entries", timetable_version_id=version_id
-                    )
-                    if (e["teaching_assignment_id"], e["cycle_week_id"]) == (a, w)
-                ],
+                teaching_assignment_id=a, cycle_week_id=w, terms=terms[(a, w)]
             )
             for a, w in sorted(scopes, key=str)
         ]
 
+    def same_placement(
+        previous: list[dict[str, Any]], candidate: list[dict[str, Any]]
+    ) -> bool:
+        # id novych hodin se pri prevodu z modelu meni, ulozena id musi souhlasit
+        persisted = {entry["id"] for entry in entries}
+
+        def key(entry: dict[str, Any]) -> tuple[Any, ...]:
+            return (
+                entry["id"] if entry["id"] in persisted else None,
+                entry["timetable_version_id"],
+                entry["teaching_assignment_id"],
+                entry["cycle_week_id"],
+                entry["day_of_week"],
+                entry["time_slot_id"],
+                entry["room_id"],
+                entry["is_locked"],
+            )
+
+        return Counter(map(key, previous)) == Counter(map(key, candidate))
+
+    def with_candidate(rows: list[dict[str, Any]]) -> PlanningSnapshot:
+        others = [
+            entry
+            for entry in snapshot.rows("timetable_entries")
+            if entry["timetable_version_id"] != version_id
+        ]
+        return snapshot.with_entries(others + rows)
+
+    verification_seconds = 0.0
+
     def validated_findings(
         repo: PlanningSnapshot,
     ) -> tuple[list[TimetableIssue], list[TimetableIssue]]:
+        nonlocal verification_seconds
+        verifying = monotonic()
         findings = version_issues(validation_service(current, repo), version)
         replacements = replacements_for(repo)
         affected = {
@@ -336,6 +384,7 @@ def solve(
                 and not set(i.teaching_assignment_ids) & {scope[0] for scope in scopes}
             )
         ]
+        verification_seconds = monotonic() - verifying
         return findings, hard
 
     def result(
@@ -438,11 +487,27 @@ def solve(
         if (e["teaching_assignment_id"], e["cycle_week_id"]) not in scopes
     )
 
+    weekly_bound = 0
+
     def fix_room_coverage(model: TimetableModel) -> None:
+        nonlocal weekly_bound
         if best_missing_rooms is not None:
             model.model.add(
                 sum(model.coverage_costs) == best_missing_rooms - fixed_missing_rooms
             )
+            objective = model.model.proto.objective
+            if (
+                best_missing_rooms == fixed_missing_rooms
+                and objective.scaling_factor == 1
+                and not objective.domain
+            ):
+                # domena plati pro soucet pred prictenim konstanty. samostatnou
+                # nerovnost muze presolve odstranit bez posileni meze cile
+                weekly_bound = weekly_lower_bound(model)
+                if weekly_bound:
+                    objective.domain.extend(
+                        [weekly_bound - int(objective.offset), cp_model.INT_MAX]
+                    )
 
     checkpoints = [(snapshot, snapshot.checkpoint)]
     if initial is not None and initial is not snapshot:
@@ -465,7 +530,6 @@ def solve(
             if best is None or best_missing_rooms != fixed_missing_rooms
             else "seed"
         )
-        excluded: list[list[int]] = []
         report_phase("modeling")
         compiled = TimetableModel(
             snapshot,
@@ -476,7 +540,7 @@ def solve(
             slots,
             room_options,
             check,
-            optimize=phase != "feasibility",
+            optimize=False,
         )
         hint_entries = (initial or snapshot).rows(
             "timetable_entries", timetable_version_id=version_id
@@ -491,14 +555,7 @@ def solve(
                     for e in constructed
                 )
                 if all(counts[scope] == loads[scope] for scope in scopes):
-                    proposed = snapshot.with_entries(
-                        [
-                            e
-                            for e in snapshot.rows("timetable_entries")
-                            if e["timetable_version_id"] != version_id
-                        ]
-                        + constructed
-                    )
+                    proposed = with_candidate(constructed)
                     findings, hard = validated_findings(proposed)
                     if not hard:
                         best = result(proposed, True, findings)
@@ -510,26 +567,48 @@ def solve(
                             on_solution(best, nodes)
                         if best_missing_rooms == fixed_missing_rooms:
                             phase = "seed"
-                            report_phase("modeling")
-                            compiled = TimetableModel(
-                                snapshot,
-                                version,
-                                tasks,
-                                scopes,
-                                fixed,
-                                slots,
-                                room_options,
-                                check,
-                            )
         if phase == "seed":
+            check()
+            deadline = (
+                started + payload.time_limit_seconds - 1.5 * verification_seconds
+                if payload.time_limit_seconds is not None
+                else None
+            )
+            if (
+                best is not None
+                and best.soft_penalty > 0
+                and best_entries
+                and len(compiled.fixed) < len(best_entries)
+                and all(
+                    (row["teaching_assignment_id"], row["cycle_week_id"]) in scopes
+                    for row in compiled.fixed
+                )
+                and compiled.regular_calendar
+                and (deadline is None or monotonic() < deadline)
+            ):
+                report_phase("local_search")
+                improved = refine(compiled, best_entries, deadline)
+                if improved and not same_placement(best_entries, improved):
+                    report_phase("validating")
+                    proposal = with_candidate(improved)
+                    findings, hard = validated_findings(proposal)
+                    if (
+                        not hard
+                        and sum(i.penalty for i in findings) < best.soft_penalty
+                    ):
+                        best = result(proposal, True, findings)
+                        best_entries = hint_entries = improved
+                        if on_solution is not None:
+                            on_solution(best, nodes)
+            report_phase("modeling")
+            compiled.enable_preferences()
             fix_room_coverage(compiled)
         compiled.hint(hint_entries)
         invalid = compiled.model.validate()
         if invalid:
             fail("solver_model_invalid", "solver_model_invalid", model_error=invalid)
-        search_round = 0
         proven_bound: float | None = None
-        last_bound_publication = monotonic()
+        last_bound_publication = float("-inf")
 
         def update_bound(
             bound: float, *, optimal: bool = False, publish: bool = True
@@ -537,9 +616,7 @@ def solve(
             nonlocal proven_bound, last_bound_publication
             if phase != "optimization" or not isfinite(bound):
                 return
-            proven_bound = (
-                max(proven_bound, bound) if proven_bound is not None else bound
-            )
+            proven_bound = max(weekly_bound, proven_bound or 0, bound)
             if best is None or best_native is None or proven_bound > best_native + 1e-6:
                 return
             statistics = GenerationSearchStatistics(
@@ -560,45 +637,75 @@ def solve(
                 last_bound_publication = monotonic()
                 on_solution(best, nodes)
 
+        cycle = 0
+        effort_left = 2 * improvement_effort(
+            len(compiled.periods), max(1, search_seed), first_round=initial is None
+        )
+
+        last_gain: float
+        incumbent: float | None
+        stalled: bool
+
+        def checkpoint() -> None:
+            nonlocal last_gain, incumbent, stalled
+            check()
+            if phase != "optimization" or cycle >= 3 or not compiled.regular_calendar:
+                return
+            if best_native is None or best_native <= (proven_bound or 0):
+                return
+            now = monotonic()
+            if incumbent != best_native:
+                last_gain, incumbent = now, best_native
+            patience = max(12.0, len(compiled.periods) / 25, verification_seconds * 4)
+            if now - last_gain < patience * (cycle + 1):
+                return
+            if (
+                payload.time_limit_seconds is not None
+                and payload.time_limit_seconds - (now - started) < patience
+            ):
+                return
+            stalled = True
+            solver.stop_search()
+
         while True:
             check()
-            search_model = compiled.model
             completed_hint: list[int] | None = None
-            if phase == "seed":
-                search_model = compiled.model.clone()
-                for index, value in zip(
-                    search_model.proto.solution_hint.vars,
-                    search_model.proto.solution_hint.values,
-                    strict=True,
-                ):
-                    search_model.add(
-                        search_model.get_int_var_from_proto_index(index) == value
-                    )
-                search_model.proto.clear_objective()
             solver = cp_model.CpSolver()
             if payload.time_limit_seconds is not None:
-                solver.parameters.max_time_in_seconds = max(
-                    0.001, payload.time_limit_seconds - (monotonic() - started)
-                )
+                remaining = payload.time_limit_seconds - (monotonic() - started)
+                if phase == "optimization":
+                    # nechame cas na domenovou kontrolu posledniho cekajiciho navrhu
+                    remaining -= min(remaining / 4, verification_seconds * 1.25)
+                solver.parameters.max_time_in_seconds = max(0.001, remaining)
             solver.parameters.num_workers = solver_workers()
-            solver.parameters.random_seed = (search_seed + search_round) % 2147483647
+            if phase == "seed":
+                # pouze doplnime pomocne promenne, dalsi hledani ma opet volne hodiny
+                solver.parameters.num_workers = 1
+                solver.parameters.fix_variables_to_their_hinted_value = True
+                solver.parameters.stop_after_first_solution = True
+            elif (
+                phase == "optimization"
+                and solver.parameters.num_workers >= 4
+                and len(compiled.model.proto.solution_hint.vars)
+                == len(compiled.model.proto.variables)
+                and compiled.costs
+            ):
+                # pri uplne napovede nechame jeden globalni vyhledavac pro meze
+                # a zbytek kapacity pro opravy okoli soucasneho rozvrhu
+                solver.parameters.num_full_subsolvers = 1
+                solver.parameters.cp_model_probing_level = 0
+                solver.parameters.max_presolve_iterations = 1
+                solver.parameters.symmetry_level = 0
+            solver.parameters.random_seed = (search_seed + cycle) % 2147483647
             if phase == "optimization" and payload.time_limit_seconds is None:
-                # jedno portfolio zachova naucene klauzule, meze i interni LNS
-                solver.parameters.max_deterministic_time = (
-                    improvement_effort(
-                        len(compiled.periods),
-                        max(1, search_seed),
-                        first_round=initial is None,
-                    )
-                    * 2
-                )
+                solver.parameters.max_deterministic_time = max(0.001, effort_left)
             report_phase(
                 "feasibility"
                 if phase == "feasibility"
                 else "seeding"
                 if phase == "seed"
                 else "global_search",
-                search_round // 2 + 1 if phase == "optimization" else 0,
+                cycle + 1 if phase == "optimization" else cycle,
             )
             attempt_nodes = nodes
             rejected: dict[int, int] | None = None
@@ -644,14 +751,18 @@ def solve(
                             if proven_bound is not None:
                                 update_bound(proven_bound, publish=False)
                         return True
-                    proposed = snapshot.with_entries(
-                        [
-                            e
-                            for e in snapshot.rows("timetable_entries")
-                            if e["timetable_version_id"] != version_id
-                        ]
-                        + candidate_entries
-                    )
+                    if (
+                        self.phase == "seed"
+                        and best is not None
+                        and best_entries is not None
+                        and same_placement(best_entries, candidate_entries)
+                    ):
+                        # stejny overeny navrh, pouze doplnene pomocne promenne
+                        verified_model = self.compiled
+                        verified_decisions = decision_values
+                        verified_is_best = True
+                        return True
+                    proposed = with_candidate(candidate_entries)
                     findings, hard = validated_findings(proposed)
                     if hard:
                         if self.phase != "seed":
@@ -738,20 +849,29 @@ def solve(
                         self.stop_search()
 
             candidate_handler = Candidate(attempt_nodes, phase, compiled)
-            with controlled_search(solver, check):
+            # pri stagnaci ponechame dost casu na presolve a overeni navrhu
+            stalled = False
+            last_gain = monotonic()
+            incumbent = best_native
+
+            with controlled_search(solver, checkpoint):
                 try:
-                    status = solver.solve(search_model, candidate_handler)
+                    status = solver.solve(compiled.model, candidate_handler)
                 finally:
                     nodes = max(nodes, attempt_nodes + solver.num_branches)
+            if phase == "optimization":
+                effort_left -= solver.response_proto.deterministic_time
             if callback_error is None and stopped is None:
                 if candidate_handler.pending is not None:
-                    report_phase("validating", search_round // 2 + 1)
+                    report_phase("validating", cycle + 1)
                 candidate_handler.flush()
             if callback_error is not None:
                 raise callback_error
             update_bound(
                 solver.best_objective_bound,
-                optimal=status == cp_model.OPTIMAL,
+                optimal=status == cp_model.OPTIMAL
+                and best_native is not None
+                and abs(solver.best_objective_bound - best_native) <= 1e-6,
             )
             if stopped is not None:
                 break
@@ -776,26 +896,75 @@ def solve(
                     # pomocne promenne doplnime z overeneho rozmisteni
                     # pro dalsi hledani zustavaji vsechny volby opet volne
                     compiled.hint_values(completed_hint)
+                    # cena napovedy je platna, mez z hledani s pevnymi casy ne
+                    best_native = solver.objective_value
+                    if weekly_bound:
+                        update_bound(weekly_bound)
+                    remaining_time = (
+                        payload.time_limit_seconds - (monotonic() - started)
+                        if payload.time_limit_seconds is not None
+                        else None
+                    )
+                    if (
+                        compiled.regular_calendar
+                        and best_native > weekly_bound
+                        and (
+                            remaining_time is None
+                            or remaining_time > 4 * verification_seconds
+                        )
+                    ):
+                        report_phase("local_search", cycle + 1)
+                        local = improve_neighborhoods(
+                            compiled,
+                            completed_hint,
+                            best_native,
+                            record_nodes,
+                            remaining_time * 0.4
+                            if remaining_time is not None
+                            else None,
+                            cycle,
+                        )
+                        if local is not None:
+                            check()
+                            report_phase("validating", cycle + 1)
+                            valid = candidate_handler.consider(
+                                compiled.entries(local),
+                                local.objective_value,
+                                {v.index: local.value(v) for v in compiled.decisions},
+                                nodes,
+                            )
+                            if valid and verified_is_best:
+                                compiled.hint_values(
+                                    list(local.response_proto.solution)
+                                )
                 continue
             if rejected is not None:
                 compiled.model.proto.clear_solution_hint()
                 values = [rejected[v.index] for v in compiled.decisions]
-                excluded.append(values)
                 compiled.model.add_forbidden_assignments(compiled.decisions, [values])
+                continue
+            if (
+                stalled
+                and status in {cp_model.FEASIBLE, cp_model.UNKNOWN}
+                and best_entries is not None
+                and (payload.time_limit_seconds is not None or effort_left > 0)
+            ):
+                # nove okoli vychazi pouze z overenych hodin. pevna napoveda
+                # opet dopocita pomocne promenne bez prenosu lokalnich mezi
+                cycle += 1
+                phase = "seed"
+                compiled.model.proto.clear_solution_hint()
+                compiled.hint(best_entries)
                 continue
             if phase == "feasibility" and best is not None:
                 # uplny navrh je ulozeny; dalsi hledani pouzije puvodni preference
                 phase = "seed"
                 best_native = None
                 report_phase("modeling")
-                compiled = TimetableModel(
-                    snapshot, version, tasks, scopes, fixed, slots, room_options, check
-                )
+                compiled.model.proto.clear_solution_hint()
+                compiled.enable_preferences()
                 fix_room_coverage(compiled)
-                for values in excluded:
-                    compiled.model.add_forbidden_assignments(
-                        compiled.decisions, [values]
-                    )
+                verified_model = None
                 if best_entries is not None:
                     compiled.hint(best_entries)
                 if compiled.costs:

@@ -1,14 +1,23 @@
 from typing import Any
 
+from fastapi import APIRouter, Depends
+
+from bod_core.auth.dependencies import mutation_guard, no_store
 from bod_core.exceptions import ErrorResponse
-from pydantic import BaseModel, ConfigDict, Field
+
+from .schemas import Pagination as Pagination
 
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 422, 503)
 }
 
 
-class Pagination(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    offset: int = Field(default=0, ge=0, le=2_147_483_647)
-    limit: int = Field(default=50, ge=1, le=100)
+def domain_router(
+    prefix: str, tag: str, *, responses: dict[int | str, dict[str, Any]] | None = None
+) -> APIRouter:
+    return APIRouter(
+        prefix=prefix,
+        tags=[tag],
+        dependencies=[Depends(mutation_guard), Depends(no_store)],
+        responses=ERROR_RESPONSES | (responses or {}),
+    )

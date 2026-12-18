@@ -19,6 +19,7 @@ import { refreshAuthUser } from "../../auth/session";
 import { useAuthStore, useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { RecordDialog } from "../../records/components/RecordDialog";
+import { recordQueries } from "../../records/queries";
 import { Button } from "../../ui/actions/Button";
 import { Avatar } from "../../ui/feedback/Avatar";
 import { ErrorState } from "../../ui/feedback/ErrorState";
@@ -110,7 +111,11 @@ export function AccountProfileDialog({
     onSuccess: async (data, _file, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
       setAvatar(data);
-      await client.invalidateQueries({ queryKey: ["access", "users"] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["access", "users"] }),
+        client.invalidateQueries({ queryKey: recordQueries.directory().queryKey }),
+        client.invalidateQueries({ queryKey: ["access", "audit"] }),
+      ]);
       if (useAuthStore.getState().user?.id === account.id) await refreshAuthUser(client);
     },
   });

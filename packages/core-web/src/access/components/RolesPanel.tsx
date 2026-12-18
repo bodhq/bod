@@ -6,7 +6,6 @@ import { useId, useState } from "react";
 import { queryContent } from "../../api/query-content";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
-import { searchText } from "../../search";
 import { Button } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
@@ -17,6 +16,7 @@ import { Input } from "../../ui/forms/Input";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
+import { searchText } from "../../ui/search";
 import { PermissionPicker } from "./PermissionPicker";
 import { RoleRow } from "./RoleRow";
 
@@ -76,7 +76,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     });
   }
   return (
-    <Panel className="ui-stack">
+    <Panel className="ui-stack gap-3">
       <PanelHeader
         title={t("access.roles")}
         description={t("access.rolesDescription")}
@@ -93,7 +93,8 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
       />
       <Input
         type="search"
-        label={t("access.searchRole")}
+        aria-label={t("access.searchRole")}
+        placeholder={t("access.searchRole")}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />

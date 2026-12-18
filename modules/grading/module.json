@@ -5,17 +5,19 @@
   "requires": ["school"],
   "routers": [
     "router",
-    "assessments",
-    "assessment_batch",
-    "assessment_outcomes",
-    "retakes",
-    "adjustments",
-    "management_coverage",
-    "gradebook",
-    "policy_drafts",
-    "policy_checks",
-    "classification_review",
-    "classification_drafts"
+    "routes.assessments",
+    "routes.assessment_batch",
+    "routes.assessment_outcomes",
+    "routes.retakes",
+    "routes.adjustments",
+    "routes.management_coverage",
+    "routes.gradebook",
+    "routes.policy_drafts",
+    "routes.policy_checks",
+    "routes.classification_review",
+    "routes.classification_drafts",
+    "routes.policies",
+    "routes.classification"
   ],
   "tables": [
     "student_grades",
@@ -28,23 +30,30 @@
     "grading_policy_drafts",
     "grading_policy_constraint_drafts",
     "grading_classification_review_drafts",
-    "grading_classification_drafts"
+    "grading_classification_drafts",
+    "approved_grading_policies",
+    "grading_policy_exceptions",
+    "grading_classification_closures",
+    "grading_classification_decisions"
   ],
   "permissions": {
     "grading.read": "Číst vlastní hodnocení",
     "grading.write": "Zapisovat hodnocení vlastní výuky",
     "grading.manage": "Spravovat hodnocení školy",
-    "grading.adjustments.manage": "Spravovat individuální pokyny k hodnocení"
+    "grading.adjustments.manage": "Spravovat individuální pokyny k hodnocení",
+    "grading.policy.approve": "Schvalovat závazná pravidla hodnocení",
+    "grading.policy.override": "Schvalovat odůvodněné výjimky hodnocení",
+    "grading.classification.decide": "Schvalovat pololetní klasifikaci vlastní výuky",
+    "grading.classification.close": "Uzavírat pololetní klasifikaci školy",
+    "grading.classification.correct": "Opravovat uzavřenou klasifikaci"
   },
   "roles": {},
   "api": {
     "hooks": {
-      "media.authorize": "router.media_authorize",
-      "assignments.attempt_grade_links": "router.assignment_attempt_grades",
-      "activities.create_grade": "router.create_activity_grade"
+      "media.authorize": "service.media_authorize",
+      "assignments.attempt_grade_links": "service.assignment_attempt_grades",
+      "activities.create_grade": "service.create_activity_grade",
+      "activities.grade_capability": "service.activity_grade_capability"
     }
-  },
-  "web": {
-    "enabled": false
   }
 }

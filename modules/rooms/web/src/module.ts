@@ -3,7 +3,7 @@ import type { ModuleDefinition } from "@bod/core";
 import { i18n as moduleI18n } from "@bod/core";
 import { DoorOpen } from "lucide-react";
 
-import "./i18n/index";
+import "./i18n";
 import { roomBreadcrumbs } from "./workspace/breadcrumbs";
 import { resources, workflows } from "./workspace/resources";
 import { RoomsLoadingView } from "./workspace/views/RoomsLoadingView";

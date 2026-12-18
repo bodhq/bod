@@ -3,10 +3,8 @@ import type { Plugin } from "unified";
 
 import path from "node:path";
 
-const repository = "https://github.com/bodhq/bod/blob/v0.1.5/";
-
-/** web pouziva stejny obsah jako github; meni jen nadpis a relativni odkazy */
 export const documentationMarkdown: Plugin<[], Root> = () => (tree, file) => {
+  const repository = "https://github.com/bodhq/bod/blob/main/";
   if (tree.children[0]?.type === "heading" && tree.children[0].depth === 1) {
     tree.children.shift();
   }

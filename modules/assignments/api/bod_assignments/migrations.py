@@ -198,3 +198,13 @@ UPGRADES: tuple[Callable[[Connection], None], ...] = (
 from .activities.migrations import UPGRADES as _ACTIVITIES_UPGRADES  # noqa: E402
 
 UPGRADES = UPGRADES + _ACTIVITIES_UPGRADES
+
+
+def stable_person_references(connection: Connection) -> None:
+    from bod_core.modules import definitions
+    from bod_core.people.migrations import person_references
+
+    person_references(connection, definitions["assignments"]["tables"])
+
+
+UPGRADES = UPGRADES + (stable_person_references,)

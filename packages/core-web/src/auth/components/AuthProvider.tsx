@@ -1,19 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
+import { useTranslation } from "../../i18n/runtime";
 import { usePathname, useRouter } from "../../routing";
-import { ErrorState } from "../../ui/feedback/ErrorState";
+import { RetryButton } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { refreshAuthUser } from "../session";
 import { useAuthStore, useAuthUser } from "../store";
+import { AuthFrame } from "./AuthFrame";
 
 export function AuthProvider({
   children,
   fallback = <LoadingState />,
+  layout = (content) => content,
+  onRetry,
 }: {
   children: ReactNode;
   fallback?: ReactNode;
+  layout?: (content: ReactNode) => ReactNode;
+  onRetry?: () => void;
 }) {
+  const { t } = useTranslation();
   const client = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
@@ -41,15 +48,18 @@ export function AuthProvider({
     else if (user.must_change_password && pathname !== "/app/settings/security")
       router.replace("/app/settings/security");
   }, [state, user, pathname, router]);
-  if (state === "loading") return fallback;
-  if (state === "error")
+  if (state === "error") {
+    function retrySession() {
+      setState("loading");
+      retry((value) => value + 1);
+    }
     return (
-      <ErrorState
-        onRetry={() => {
-          setState("loading");
-          retry((value) => value + 1);
-        }}
-      />
+      <AuthFrame title={t("auth.verifyFailed")} description={t("common.loadHelp")}>
+        <RetryButton onRetry={onRetry ?? retrySession} />
+      </AuthFrame>
     );
-  return <Fragment key={version}>{user ? children : null}</Fragment>;
+  }
+  return layout(
+    state === "loading" ? fallback : <Fragment key={version}>{user ? children : null}</Fragment>,
+  );
 }

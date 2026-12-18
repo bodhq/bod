@@ -1,13 +1,13 @@
 from typing import Any
 from uuid import UUID, uuid5
 
-from bod_core.access.services import AccessContext
+from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.services import require
+from bod_core.domain.service import require
 from bod_core.operations.service import digest
 
 from .resources import RESOURCES
-from .services import TimetableService
+from .service import TimetableService
 
 
 def inputs(repo: DomainRepository) -> dict[str, Any]:
@@ -39,7 +39,7 @@ def summary(repo: DomainRepository, school_year_id: UUID) -> dict[str, Any]:
     assignment_ids = {a["id"] for a in assignments}
     groups = {row["id"]: row for row in repo.rows("teaching_groups")}
     subjects = {row["id"]: row for row in repo.rows("subjects")}
-    teachers = {row["id"]: row for row in repo.rows("users")}
+    teachers = {row["id"]: row for row in repo.rows("people")}
     weeks = {row["id"]: row for row in repo.rows("teaching_cycle_weeks")}
 
     def teacher_name(identity: UUID) -> str:
@@ -120,10 +120,12 @@ def apply(
     actor: AccessContext,
     source: dict[str, Any],
     target: dict[str, Any],
-    group_map: dict[UUID, UUID],
+    group_map: dict[UUID, list[UUID]],
     operation_id: UUID,
     selected_assignments: list[UUID] | None = None,
     source_version_ids: list[UUID] | None = None,
+    block_actions: dict[UUID, str] | None = None,
+    preference_targets: dict[UUID, list[int]] | None = None,
 ) -> None:
     current = TimetableService(
         repo.db, next(r for r in RESOURCES if r.name == "teaching_plans")
@@ -150,7 +152,7 @@ def apply(
                 mapping[row["id"]] = uuid5(operation_id, table + ":" + str(row["id"]))
             for k, v in list(data.items()):
                 if isinstance(v, UUID):
-                    data[k] = mapping.get(v, group_map.get(v, v))
+                    data[k] = mapping.get(v, v)
             data.update(overrides)
             if "created_by" in resource.model.model_fields:
                 data["created_by"] = actor.user.id
@@ -180,17 +182,73 @@ def apply(
             if a["group_id"] in group_map
             and (selected_assignments is None or a["id"] in selected_assignments)
         ]
+        assignment_targets: dict[UUID, list[UUID]] = {}
         for assignment in assignments:
-            require(
-                assignment["group_id"] in group_map,
-                "Úvazek odkazuje na skupinu, která nepřechází do nového roku.",
-            )
             current.user_role(assignment["teacher_id"], "teacher")
-            copy("teaching_assignments", assignment)
-            for workload in repo.rows(
+            workloads = repo.rows(
                 "teaching_assignment_weeks", teaching_assignment_id=assignment["id"]
-            ):
-                copy("teaching_assignment_weeks", workload)
+            )
+            assignment_targets[assignment["id"]] = []
+            for group_id in group_map[assignment["group_id"]]:
+                existing = repo.rows(
+                    "teaching_assignments",
+                    teaching_plan_id=new_plan.id,
+                    group_id=group_id,
+                    subject_id=assignment["subject_id"],
+                    teacher_id=assignment["teacher_id"],
+                )
+                if existing:
+                    candidate = existing[0]
+                    require(
+                        all(
+                            candidate[key] == assignment[key]
+                            for key in (
+                                "consecutive_periods",
+                                "preferred_start_position",
+                                "required_room_type_code",
+                                "required_fixed_equipment",
+                            )
+                        ),
+                        "Slučované úvazky mají rozdílné podmínky.",
+                        reason="rollover_assignment_merge_conflict",
+                        context={
+                            "assignment_id": str(assignment["id"]),
+                            "group_id": str(group_id),
+                        },
+                    )
+                    actual = {
+                        r["cycle_week_id"]: r["periods"]
+                        for r in repo.rows(
+                            "teaching_assignment_weeks",
+                            teaching_assignment_id=candidate["id"],
+                        )
+                    }
+                    desired = {
+                        mapping[r["cycle_week_id"]]: r["periods"] for r in workloads
+                    }
+                    require(
+                        actual == desired,
+                        "Slučované úvazky mají rozdílnou dotaci.",
+                        reason="rollover_assignment_workload_conflict",
+                        context={
+                            "assignment_id": str(assignment["id"]),
+                            "group_id": str(group_id),
+                        },
+                    )
+                    new_id = candidate["id"]
+                else:
+                    new_id = uuid5(
+                        operation_id,
+                        "assignment:" + str(assignment["id"]) + ":" + str(group_id),
+                    )
+                    copy(
+                        "teaching_assignments", assignment, id=new_id, group_id=group_id
+                    )
+                    mapping[assignment["id"]] = new_id
+                    for workload in workloads:
+                        copy("teaching_assignment_weeks", workload)
+                mapping[assignment["id"]] = new_id
+                assignment_targets[assignment["id"]].append(new_id)
         weeks = {
             w["id"]
             for w in repo.rows("teaching_cycle_weeks", teaching_plan_id=plan["id"])
@@ -203,13 +261,58 @@ def apply(
                 ]
                 if not selected:
                     continue
+                action = (block_actions or {}).get(block["id"], "transfer")
+                if action == "skip":
+                    continue
                 require(
                     len(selected) == len(members),
                     "Nelze přenést neúplný souběžný blok.",
                 )
-                copy("teaching_blocks", block)
-                for member in members:
-                    copy("teaching_block_members", member)
+                choices = [
+                    assignment_targets[m["teaching_assignment_id"]] for m in members
+                ]
+                count = max(map(len, choices))
+                context = {
+                    "block_id": str(block["id"]),
+                    "assignment_ids": [
+                        str(m["teaching_assignment_id"]) for m in members
+                    ],
+                    "target_assignment_ids": [
+                        [str(uid) for uid in targets] for targets in choices
+                    ],
+                    "actions": ["transfer", "split", "merge", "skip"],
+                }
+                require(
+                    count == 1
+                    or action == "split"
+                    and all(len(items) == count for items in choices),
+                    "Rozdělený blok vyžaduje stejný počet cílových skupin.",
+                    reason="rollover_block_targets_required",
+                    context=context,
+                )
+                for index in range(count):
+                    destinations = {items[index] for items in choices}
+                    require(
+                        len(destinations) >= 2
+                        and (action == "merge" or len(destinations) == len(members)),
+                        "Sloučený blok vyžaduje alespoň dva různé úvazky.",
+                        reason="rollover_block_merge_conflict",
+                        context=context,
+                    )
+                    block_id = uuid5(operation_id, f"block:{block['id']}:{index}")
+                    name = (
+                        block["name"]
+                        if count == 1
+                        else f"{block['name'][:90]} {index + 1}"
+                    )
+                    copy("teaching_blocks", block, id=block_id, name=name)
+                    for destination in sorted(destinations):
+                        copy(
+                            "teaching_block_members",
+                            members[0],
+                            block_id=block_id,
+                            teaching_assignment_id=destination,
+                        )
         if repo.rows("teaching_cycle_steps", teaching_plan_id=new_plan.id):
             current.regenerate_calendar(new_plan.id)
         for version in repo.rows("timetable_versions", teaching_plan_id=plan["id"]):
@@ -227,20 +330,49 @@ def apply(
             for rule in repo.rows(
                 "timetable_preferences", timetable_version_id=version["id"]
             ):
+                indices = (preference_targets or {}).get(rule["id"])
+                if indices == []:
+                    continue
                 parameters = dict(rule["parameters"] or {})
-                for key, ids in (
+                options = {}
+                for key, targets in (
                     ("group_id", group_map),
-                    ("teaching_assignment_id", mapping),
+                    ("teaching_assignment_id", assignment_targets),
                 ):
                     if parameters.get(key):
                         old_id = UUID(str(parameters[key]))
                         require(
-                            old_id in ids, "Pravidlo odkazuje na nepřenesený záznam."
+                            old_id in targets,
+                            "Pravidlo odkazuje na nepřenesený záznam.",
                         )
-                        parameters[key] = str(ids[old_id])
-                copy(
-                    "timetable_preferences",
-                    rule,
-                    timetable_version_id=copied_version.id,
-                    parameters=parameters,
+                        options[key] = targets[old_id]
+                count = max((len(items) for items in options.values()), default=1)
+                selected_indices = [0] if indices is None else indices
+                require(
+                    (count == 1 or indices is not None)
+                    and len(set(selected_indices)) == len(selected_indices)
+                    and all(0 <= index < count for index in selected_indices)
+                    and all(len(items) in {1, count} for items in options.values()),
+                    "Vyberte cíle pravidla.",
+                    reason="rollover_preference_targets_required",
+                    context={
+                        "preference_id": str(rule["id"]),
+                        "target_indices": list(range(count)),
+                        "targets": {
+                            key: [str(uid) for uid in values]
+                            for key, values in options.items()
+                        },
+                    },
                 )
+                for index in selected_indices:
+                    values = {
+                        key: str(items[0 if len(items) == 1 else index])
+                        for key, items in options.items()
+                    }
+                    copy(
+                        "timetable_preferences",
+                        rule,
+                        id=uuid5(operation_id, f"preference:{rule['id']}:{index}"),
+                        timetable_version_id=copied_version.id,
+                        parameters=parameters | values,
+                    )

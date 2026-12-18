@@ -5,7 +5,8 @@ description: Spuštění API, webu, databáze a vývojových nástrojů v jednom
 
 # Lokální vývoj
 
-Příkazy spouštěj z kořene repozitáře. Potřebuješ běžící Docker a tyto nástroje:
+Pro vyzkoušení vývojové verze použijte fiktivní školní data.
+Připravte si Git, běžící Docker s Compose a následující nástroje.
 
 | Nástroj | Verze |
 | --- | --- |
@@ -16,6 +17,15 @@ Příkazy spouštěj z kořene repozitáře. Potřebuješ běžící Docker a ty
 
 ## První spuštění
 
+Pokud ještě nemáte zdrojové soubory, stáhněte repozitář.
+
+```sh
+git clone https://github.com/bodhq/bod.git
+cd bod
+```
+
+Následující příkazy spouštějte z kořene repozitáře.
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev:setup
@@ -24,9 +34,9 @@ pnpm db:dev
 pnpm dev
 ```
 
-Existující `.env` nepřepisuj. Pro lokální HTTP má obsahovat
+Existující `.env` nepřepisujte. Pro lokální HTTP má obsahovat
 `COOKIE_SECURE=false` a původ `http://localhost:3000`, stejně jako
-[`.env.example`](../../../.env.example). Lockfiles při běžné instalaci neměň.
+[`.env.example`](../../../.env.example). Ponechte soubory se zámky verzí beze změny.
 
 | Služba | Adresa |
 | --- | --- |
@@ -40,18 +50,18 @@ Podrobnosti jsou v [migracích API](../../../apps/api/README.md#migrace).
 
 ## První správce
 
-Po dokončení startu API spusť v druhém terminálu:
+Po spuštění API otevřete druhý terminál v kořeni repozitáře.
 
 ```sh
 scripts/run uv run --all-packages python -m server.scripts.bootstrap_admin
 ```
 
 Skript vypíše náhodné dočasné heslo. Při prvním přihlášení aplikace vyžádá
-jeho změnu. Přihlašovací údaje neukládej do repozitáře.
+jeho změnu. Přihlašovací údaje neukládejte do repozitáře.
 
 ## API klient
 
-Po změně backendového kontraktu spusť:
+Po změně rozhraní serveru obnovte schéma i klienta.
 
 ```sh
 pnpm gen:api
@@ -68,15 +78,15 @@ Kontroly změn popisuje [testování](testing.md), pravidla členění
 
 ## Editor a lokální potíže
 
-Ve VS Code otevři kořen repozitáře a jako Python interpreter vyber
+Ve VS Code otevřete kořen repozitáře a jako Python interpreter vyberte
 cestu, kterou vypíše `pnpm python:path`. Projekt používá kořenový `pyrightconfig.json`.
-Po změně prostředí restartuj Python language server.
+Po změně prostředí restartujte Python language server.
 
 | Problém | Ověření |
 | --- | --- |
-| Chybí Python balíčky | Zopakuj `pnpm dev:setup` |
+| Chybí Python balíčky | Zopakujte `pnpm dev:setup` |
 | Editor nenachází `server` | Spusť `scripts/run uv run --all-packages python -c 'import server; print(server.__file__)'` |
-| API se nepřipojí k databázi | Ověř Docker, `pnpm db:dev` a adresu v `.env` |
+| API se nepřipojí k databázi | Ověřte Docker, `pnpm db:dev` a adresu v `.env` |
 
 SQLite slouží testům; provozní databází je PostgreSQL.
 
@@ -94,7 +104,10 @@ Obraz samotného API jádra sestaví `pnpm build:api`.
 Ve vývoji API načítá všechny workspace wheels (`scripts/run uv run --all-packages`).
 Web načítá stejná MF rozhraní jako produkce; `pnpm dev` před spuštěním
 sestaví moduly a spustí jejich lokální statický server. Po úpravě frontendové
-agendy zopakuj `BOD_MODULE=school pnpm --filter @bod/web build`.
+agendy zopakujte `pnpm --filter @bod/school build --mode development`.
+Pro všechny agendy použijte `pnpm modules:build:dev`. Vývojové sestavení
+zachovává starší soubory s hashem pro již otevřené stránky. Produkční
+`pnpm modules:build` výstup čistí a vytváří samostatný aktuální balíček.
 
 Bez školních agend lze API spustit s `BOD_MODULES=none`. V produkci určuje
 skutečně nainstalované wheels a jejich verze `BOD_MODULES_FILE`; nejde o
@@ -108,7 +121,7 @@ bytecode, mypy, Ruff a reporty do `$XDG_CACHE_HOME/bod/<identita-checkoutu>`
 mimo checkout. Cestu k Pythonu vypíše `pnpm python:path`; `.venv` v projektu
 není potřeba. pnpm používá společný store v `~/.cache/pnpm/store`.
 
-Vlastní Python příkazy spouštěj přes `scripts/run uv run --all-packages …`.
+Vlastní Python příkazy spouštějte přes `scripts/run uv run --all-packages …`.
 Samostatné `uv sync` bez wrapperu používá standardní `.venv` uv a znovu ji
 vytvoří. `node_modules` zůstává u balíčků kvůli standardnímu rozlišení Node;
 `dist` a generovaný API klient vznikají při sestavení a neverzují se.
@@ -141,11 +154,18 @@ změněnou verzi odmítne přepsat.
 
 Module Federation využívá optimalizované závislosti Vite. Pokud po změně
 `packages/core-web` vidíš starou podobu komponenty i po obnovení stránky,
-zastav webový dev server a spusť ho jednou s obnovením optimalizace:
+zastavte vývojový server webu a spusťte ho jednou s obnovením optimalizace:
 
 ```sh
 pnpm --filter @bod/web dev --force
 ```
 
 Není potřeba mazat `node_modules` ani lockfiles. Samostatně sestavované agendy
-obnov příkazem `pnpm modules:build`. Produkční sestavení vzniká přímo ze zdrojů.
+obnovte příkazem `pnpm modules:build:dev`. Produkční sestavení vzniká přímo ze zdrojů.
+
+## Když se něco nedaří
+
+Na [Discordu](https://discord.gg/EVzeUAKp7c) uveďte operační systém,
+verze nástrojů a příkaz, u kterého jste se zastavili. Před sdílením chybové
+zprávy odstraňte hesla, přístupové adresy, tokeny a údaje o osobách.
+Soubor `.env` nesdílejte.

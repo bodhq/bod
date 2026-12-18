@@ -1,0 +1,111 @@
+import type { MessageShape } from "@bod/core";
+
+export const cs = {
+  "review.moreFilters": "Filtrovat podle třídy a lhůty",
+  "review.deadlineFilter": "Lhůta",
+  "review.noDeadlineFilter": "Všechny lhůty",
+  "review.openRequest": "Vyřídit žádost",
+  "review.title": "Absence žáků",
+  "review.previousReason": "Důvod předchozího rozhodnutí: {{reason}}",
+  "review.viewRequest": "Zobrazit omluvenku",
+  "review.continueDecision": "Pokračovat k rozhodnutí",
+  "review.pendingRequests": "K vyřízení",
+  "review.pendingHint":
+    "Tyto hodiny jsou součástí čekající žádosti. Otevřete žáka a vyřiďte jeho omluvenku.",
+  "review.actionableHint":
+    "Hodiny bez vyřízeného omluvení a bez čekající žádosti. U vybraného žáka je můžete přímo omluvit nebo označit jako neomluvené.",
+  "review.scopeHint":
+    "Přehled odpovídá zvolenému období, třídě a hledání. Detail žáka obsahuje všechny jeho absence v tomto výběru.",
+  "review.resultCount": "Počet žáků: {{students}}, záznamů: {{lessons}}",
+  "review.firstVisibleAbsence": "Nejstarší absence",
+  "review.selectionChanged":
+    "Některé vybrané hodiny se mezitím změnily nebo už nejsou dostupné. Zrušte výběr a zkontrolujte je znovu. Důvod rozhodnutí zůstal zachovaný.",
+  "review.description":
+    "Přehled absence vašich tříd, včetně hodin bez podané omluvenky. Nevyřešená absence se nestává automaticky neomluvenou.",
+  "review.period": "Období absence",
+  "review.group": "Třída / skupina",
+  "review.allGroups": "Všechny skupiny",
+  "review.search": "Hledat žáka",
+  "review.filter": "Stav absence",
+  "review.toResolve": "Bez omluvenky",
+  "review.unexcused": "Neomluvené",
+  "review.all": "Všechny",
+  "review.empty": "Výběru neodpovídá žádná absence",
+  "review.emptyDescription":
+    "Zkuste jiné období nebo filtr. Učitel vidí pouze žáky, jejichž absenci smí vyřizovat.",
+  "review.student": "Žák",
+  "review.status": "Stav omluvení",
+  "review.oldest": "Čeká od",
+  "review.open": "Hodiny",
+  "review.saved": "Rozhodnutí o absenci bylo uloženo.",
+  "review.discardTitle": "Zahodit rozepsané rozhodnutí?",
+  "review.studentDescription":
+    "Vyberte hodiny, rozhodnutí a důvod. Žádosti vyřiďte přímo v omluvence.",
+  "review.hours": "Hodiny absence",
+  "review.lesson": "Hodina",
+  "review.reason": "Důvod rozhodnutí",
+  "review.reasonDescription": "Vyjádření uvidí žák i rodič.",
+  "review.selectUnresolved": "Vybrat hodiny bez vyřízeného omluvení",
+  "review.resolution": "Rozhodnutí",
+  "review.reopen": "Vrátit k vyřešení",
+  "review.markExcused": "Omluvit vybrané hodiny",
+  "review.markUnexcused": "Označit jako neomluvené",
+  "review.markUnresolved": "Vrátit k vyřešení",
+  "review.decideRequest": "Vyřídit omluvenku",
+  "review.selected": "Vybráno záznamů: {{count}}",
+} as const;
+
+export const en = {
+  "review.moreFilters": "Filter by class and deadline",
+  "review.deadlineFilter": "Deadline",
+  "review.noDeadlineFilter": "All deadlines",
+  "review.openRequest": "Review request",
+  "review.title": "Student absences",
+  "review.previousReason": "Previous decision reason: {{reason}}",
+  "review.viewRequest": "View excuse note",
+  "review.continueDecision": "Continue to decision",
+  "review.pendingRequests": "Pending",
+  "review.pendingHint":
+    "These lessons belong to a pending request. Open the student and review their excuse note.",
+  "review.actionableHint":
+    "Unresolved lessons without a pending request. Open a student to excuse these lessons or mark them as unexcused.",
+  "review.scopeHint":
+    "The overview follows the selected period, group and search. Student details include all their absences in this scope.",
+  "review.resultCount": "Students: {{students}}, absence records: {{lessons}}",
+  "review.firstVisibleAbsence": "Oldest absence",
+  "review.selectionChanged":
+    "Some selected lessons have changed or are no longer available. Clear the selection and review them again. Your reason has been preserved.",
+  "review.description":
+    "Absences of your classes, including hours without an excuse request. Unresolved absences never become unexcused automatically.",
+  "review.period": "Absence period",
+  "review.group": "Class / group",
+  "review.allGroups": "All groups",
+  "review.search": "Find student",
+  "review.filter": "Absence status",
+  "review.toResolve": "To resolve",
+  "review.unexcused": "Unexcused",
+  "review.all": "All",
+  "review.empty": "No absences match your selection",
+  "review.emptyDescription":
+    "Try another period or filter. Teachers only see students whose absences they may resolve.",
+  "review.student": "Student",
+  "review.status": "Excuse status",
+  "review.oldest": "Oldest unresolved absence",
+  "review.open": "View lessons",
+  "review.saved": "Attendance decision saved.",
+  "review.discardTitle": "Discard the unfinished decision?",
+  "review.studentDescription":
+    "Select lessons, a decision and a reason. Open pending requests to decide them.",
+  "review.hours": "Absence records",
+  "review.lesson": "Lesson",
+  "review.reason": "Decision reason",
+  "review.reasonDescription": "The student and parent can read this explanation.",
+  "review.selectUnresolved": "Select hours without a final attendance decision",
+  "review.resolution": "Decision",
+  "review.reopen": "Reopen",
+  "review.markExcused": "Excuse selected hours",
+  "review.markUnexcused": "Mark as unexcused",
+  "review.markUnresolved": "Reopen selected hours",
+  "review.decideRequest": "Review excuse",
+  "review.selected": "Selected records: {{count}}",
+} satisfies MessageShape<typeof cs>;

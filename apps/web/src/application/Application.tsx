@@ -1,50 +1,50 @@
 import {
   AccessView,
   AppearanceView,
-  EmptyState,
-  ErrorState,
   LoginView,
+  MfaRecoveryView,
   MfaView,
-  ModuleLayout,
-  i18n as moduleI18n,
   NotificationsView,
   PasswordResetView,
   ProfileView,
+  RecoveryPage,
+  SchoolConfigurationProvider,
   SecurityView,
+  SystemView,
   useAuthUser,
-  useTranslation as useModuleTranslation,
   usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router";
 
 import { useModules } from "./catalog";
 import "./i18n";
-import ModuleOverview from "./ModuleOverview";
 import { ModuleProvider } from "./ModuleProvider";
-import { loadOverviewApis, OverviewApiProvider } from "./overview/api";
+import { loadOverviewApis, OverviewApiProvider, overviewModuleIds } from "./overview/api";
 import { OverviewLoading } from "./overview/views/OverviewLoading";
 import Overview from "./overview/views/OverviewView";
 
 function Home() {
   const { t } = useTranslation();
+  const { t: app } = useTranslation("application");
   const modules = useModules();
-  const available = ["school", "rooms", "timetable", "classbook"].every((id) =>
-    modules.some((module) => module.id === id),
-  );
+  const available = overviewModuleIds.filter((id) => modules.some((module) => module.id === id));
   const apis = useQuery({
-    queryKey: ["overview-apis"],
-    queryFn: loadOverviewApis,
-    enabled: available,
+    queryKey: ["overview-apis", available],
+    queryFn: () => loadOverviewApis(available),
+    initialData: available.length ? undefined : { school: null, timetable: null, classbook: null },
     staleTime: Infinity,
   });
-  if (!available) return <ModuleOverview />;
   if (!apis.data)
     return apis.isError ? (
-      <ModuleLayout title={t("nav.overview")}>
-        <ErrorState error={apis.error} onRetry={() => apis.refetch()} />
-      </ModuleLayout>
+      <RecoveryPage
+        kind="load"
+        title={app("copy.overviewUnavailable")}
+        description={t("common.loadHelp")}
+        onRetry={() => apis.refetch()}
+      />
     ) : (
       <OverviewLoading />
     );
@@ -55,14 +55,19 @@ function Home() {
   );
 }
 function Protected() {
+  // po aktivaci server ukonci relaci, na ulozeni kodu proto nechame jen tuto obrazovku
+  const [codes, setCodes] = useState<string[]>();
+  if (codes) return <MfaRecoveryView codes={codes} />;
   return (
     <ModuleProvider>
-      <AgendaRoutes />
+      <SchoolConfigurationProvider>
+        <AgendaRoutes onEnrollment={setCodes} />
+      </SchoolConfigurationProvider>
     </ModuleProvider>
   );
 }
-function AgendaRoutes() {
-  useModuleTranslation("application");
+function AgendaRoutes({ onEnrollment }: { onEnrollment: (codes: string[]) => void }) {
+  const { t } = useTranslation("application");
   const modules = useModules();
   const can = usePermissions();
   const user = useAuthUser();
@@ -74,9 +79,10 @@ function AgendaRoutes() {
       <Route path="/app/settings" element={<Navigate to="/app/settings/profile" replace />} />
       <Route path="/app/settings/profile" element={<ProfileView />} />
       <Route path="/app/settings/appearance" element={<AppearanceView />} />
-      <Route path="/app/settings/security/mfa" element={<MfaView />} />
+      <Route path="/app/settings/security/mfa" element={<MfaView onEnrollment={onEnrollment} />} />
       <Route path="/app/settings/security" element={<SecurityView />} />
       <Route path="/app/settings/access" element={<AccessView />} />
+      <Route path="/app/settings/system" element={<SystemView />} />
       {modules.flatMap((module) =>
         module.pages.map(({ path, component: View }) => (
           <Route
@@ -86,11 +92,12 @@ function AgendaRoutes() {
               module.canAccess(can, role) ? (
                 <View />
               ) : (
-                <ModuleLayout title={module.navigation.title}>
-                  <EmptyState
-                    title={moduleI18n.t("application:copy.youDoNotHavePermissionToAccess")}
-                  />
-                </ModuleLayout>
+                <RecoveryPage
+                  kind="forbidden"
+                  title={t("copy.youDoNotHavePermissionToAccess")}
+                  description={t("accessHelp")}
+                  homeHref="/app"
+                />
               )
             }
           />
@@ -99,9 +106,12 @@ function AgendaRoutes() {
       <Route
         path="*"
         element={
-          <ModuleLayout title={moduleI18n.t("application:copy.pageUnavailable")}>
-            <EmptyState title={moduleI18n.t("application:copy.thisPageDoesNotExistOrIts")} />
-          </ModuleLayout>
+          <RecoveryPage
+            kind="not-found"
+            title={t("pageNotFound")}
+            description={t("pageNotFoundHelp")}
+            homeHref="/app"
+          />
         }
       />
     </Routes>
@@ -111,6 +121,7 @@ export function Application() {
   return (
     <Routes>
       <Route path="/password-reset" element={<PasswordResetView />} />
+      <Route path="/activate" element={<PasswordResetView key="activate" activation />} />
       <Route path="/login" element={<LoginView />} />
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="*" element={<Protected />} />
