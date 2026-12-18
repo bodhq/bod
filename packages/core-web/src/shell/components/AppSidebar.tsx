@@ -60,8 +60,10 @@ export const AppSidebar = memo(function AppSidebar({
   const home = items.filter((item) => item.href === "/app");
   const modules = items.filter((item) => item.href !== "/app");
   const displayName = user?.display_name || user?.first_name || user?.username || t("nav.account");
-  const activeRole = roleLabel(user?.active_role);
-  const profileLabel = t("nav.profileLabel", { name: displayName, role: activeRole });
+  const activeRole = navigationPending ? undefined : roleLabel(user?.active_role);
+  const profileLabel = activeRole
+    ? t("nav.profileLabel", { name: displayName, role: activeRole })
+    : displayName;
   const identity = (
     <ProfilePreview
       name={displayName}
