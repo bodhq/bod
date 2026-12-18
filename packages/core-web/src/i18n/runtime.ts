@@ -1,34 +1,39 @@
 import type { TranslationCatalogs } from "..";
-import type { MessageShape } from "./catalog";
+import type { Catalog } from "./catalog";
 
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 
-import { cs, en } from "./index";
+import { coreMessages } from "./index";
+import { defaultLocale, locales } from "./languages";
 
-export type Locale = "cs" | "en";
-export const locales = ["cs", "en"] as const;
+export { formatLocale, getLanguage, type Locale, locales } from "./languages";
 export const i18n = createInstance();
 void i18n.use(initReactI18next).init({
-  lng: "cs",
-  fallbackLng: "cs",
+  lng: defaultLocale,
+  fallbackLng: defaultLocale,
   supportedLngs: locales,
   defaultNS: "core",
   ns: ["core"],
   keySeparator: false,
-  resources: { cs: { core: cs }, en: { core: en } },
+  resources: Object.fromEntries(
+    locales.map((locale) => [locale, { core: coreMessages[locale] ?? {} }]),
+  ),
   initAsync: false,
   returnEmptyString: false,
   interpolation: { escapeValue: false },
-  // modul registruje oba slovniky pred vykreslenim, shell potrebuje jen zmenu jazyka
+  // modul registruje slovniky pred vykreslenim, shell potrebuje jen zmenu jazyka
   react: { useSuspense: false },
 });
 
 export function registerTranslations<N extends keyof TranslationCatalogs>(
   namespace: N,
-  messages: Record<Locale, MessageShape<TranslationCatalogs[N]>>,
+  messages: Catalog<TranslationCatalogs[N]>,
 ) {
-  for (const locale of locales) i18n.addResourceBundle(locale, namespace, messages[locale]);
+  for (const locale of locales) {
+    const dictionary = messages[locale];
+    if (dictionary) i18n.addResourceBundle(locale, namespace, dictionary);
+  }
 }
 
 type LabelKey<T> = {

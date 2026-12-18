@@ -2,13 +2,13 @@ import type { EventRead } from "@bod/api-client";
 
 import {
   addDays,
-  Button,
   DateRangePicker,
   DateText,
   EmptyState,
   ErrorState,
   isSchoolDate,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -82,13 +82,13 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
               key={row.occurrence_id ?? row.id}
               title={row.title}
               actions={
-                <Button
-                  variant="secondary"
+                <NavigationButton
+                  size="default"
                   disabled={Date.parse(row.ends_at) - Date.parse(row.starts_at) > 31 * 86400000}
                   onClick={() => select(row)}
                 >
                   {t("eventImpact.open")}
-                </Button>
+                </NavigationButton>
               }
             >
               <p>

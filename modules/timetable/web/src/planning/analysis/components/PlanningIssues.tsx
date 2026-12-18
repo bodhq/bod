@@ -4,10 +4,10 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 import {
   Badge,
   BadgeGroup,
-  Button,
   DateBadge,
   DetailList,
   dateLabel,
+  NavigationButton,
   RecordRow,
   type Row,
   useTranslation,
@@ -94,9 +94,9 @@ export function PlanningIssues({
               status: status(first),
               action:
                 onRule && rule && findings.every((issue) => issue.preference_id === rule) ? (
-                  <Button variant="secondary" onClick={() => onRule(rule)}>
+                  <NavigationButton size="default" onClick={() => onRule(rule)}>
                     {t("analysis.openRule")}
-                  </Button>
+                  </NavigationButton>
                 ) : undefined,
             },
           ];
@@ -145,13 +145,12 @@ export function PlanningIssues({
             actions={
               onLocate &&
               localEntryId && (
-                <Button
-                  variant="secondary"
-                  size="sm"
+                <NavigationButton
+                  size="default"
                   onClick={() => onLocate(String(localEntryId), issue.cycle_week_id ?? "")}
                 >
                   {t("analysis.locate")}
-                </Button>
+                </NavigationButton>
               )
             }
             metadata={
@@ -246,9 +245,9 @@ export function PlanningIssues({
             )}
             {onRule && issue.preference_id && (
               <div className="page-actions">
-                <Button variant="secondary" onClick={() => onRule(issue.preference_id ?? "")}>
+                <NavigationButton size="default" onClick={() => onRule(issue.preference_id ?? "")}>
                   {t("analysis.openRule")}
-                </Button>
+                </NavigationButton>
               </div>
             )}
             {context && !!assignments.length && (

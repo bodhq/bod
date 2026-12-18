@@ -143,9 +143,9 @@ export function BuildingDirectory() {
           <EmptyState
             title={t("campus.noMatch")}
             action={
-              <Button variant="secondary" onClick={() => writeSearch("")}>
+              <NavigationButton size="default" onClick={() => writeSearch("")}>
                 {t("finder.clear")}
-              </Button>
+              </NavigationButton>
             }
           />
         )}

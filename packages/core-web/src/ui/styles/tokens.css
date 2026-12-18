@@ -377,9 +377,12 @@
   * {
     box-sizing: border-box;
   }
+  html,
+  body {
+    background: var(--theme-surface-0);
+  }
   body {
     margin: 0;
-    background: var(--theme-surface-0);
     color: var(--color-text-primary);
     font-family: var(--app-font-family);
     font-size: var(--bod-type-body);

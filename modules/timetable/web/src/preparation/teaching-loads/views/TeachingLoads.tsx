@@ -10,6 +10,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   RecordDialog,
@@ -141,17 +143,16 @@ export function TeachingLoads({
                 initialTeacher={teacher}
               />
               {focused && (
-                <Button variant="secondary" onClick={clearFocus}>
+                <NavigationButton size="default" onClick={clearFocus}>
                   {t("loads.showAll")}
-                </Button>
+                </NavigationButton>
               )}
               {readOnly ? (
-                <ButtonLink
-                  variant="secondary"
+                <NavigationLink
                   href={`/app/timetable?view=manage&step=versions&plan=${encodeURIComponent(planId)}`}
                 >
                   {t("loads.openCanvas")}
-                </ButtonLink>
+                </NavigationLink>
               ) : groupsAvailable ? (
                 <Button onClick={() => setEditor({})}>{t("loads.add")}</Button>
               ) : undefined}

@@ -1,10 +1,10 @@
 import type { AssignmentProgressStudent, AssignmentRead } from "@bod/api-client";
 
 import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   useTranslation,
@@ -67,9 +67,9 @@ export function SubmissionRoute({
         title={t("submissions")}
         description={assignment.title}
         actions={
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         }
       />
       {query.isPending ? (

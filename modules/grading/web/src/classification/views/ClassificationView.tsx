@@ -11,6 +11,7 @@ import {
   Input,
   LoadingState,
   ModuleLayout,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
@@ -176,9 +177,9 @@ function CourseResults({
           title={who}
           actions={
             <>
-              <Button variant="secondary" onClick={back}>
+              <NavigationButton size="default" onClick={back}>
                 {t("back")}
-              </Button>
+              </NavigationButton>
               {canEdit && (
                 <Button disabled={decisions.isFetching} onClick={() => edit(true)}>
                   {t(current || closureId ? "changeResult" : "recordResult")}

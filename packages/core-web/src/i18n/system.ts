@@ -15,8 +15,6 @@ export const cs = {
   "system.configurationHint":
     "Výchozí jazyk školy se použije, pokud uživatel nemá vlastní volbu jazyka.",
   "system.locale": "Výchozí jazyk",
-  "system.czech": "Čeština",
-  "system.english": "English",
   "system.timezone": "Časové pásmo školy",
   "system.timezoneHint":
     "Časové pásmo určuje převod místního času výuky na konkrétní okamžik. Již uložené okamžiky se změnou nepřepisují.",
@@ -79,8 +77,6 @@ export const en = {
   "system.configurationHint":
     "The school default is used when a user has no personal language preference.",
   "system.locale": "Default language",
-  "system.czech": "Čeština",
-  "system.english": "English",
   "system.timezone": "School time zone",
   "system.timezoneHint":
     "The time zone converts local teaching times to specific instants. Changing it does not rewrite previously stored instants.",

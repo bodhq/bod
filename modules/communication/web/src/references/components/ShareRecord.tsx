@@ -5,13 +5,13 @@ import type { ReactNode } from "react";
 import { zReferencePreviewInput } from "@bod/api-client/zod.gen";
 import {
   Button,
-  ButtonLink,
   ChoiceGroup,
   CommandForm,
   Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationLink,
   RecordSourceSelect,
   toast,
   useAuthUser,
@@ -144,12 +144,11 @@ export function ShareDialog({
         <div className="ui-stack">
           {(record || target) && <p>{record?.display_title ?? title}</p>}
           <div className="page-actions">
-            <ButtonLink
-              variant="secondary"
+            <NavigationLink
               href={`/app/communication?conversation=${encodeURIComponent(receipt.conversation_id)}&message=${encodeURIComponent(receipt.message_id)}`}
             >
               {t("references.openMessage")}
-            </ButtonLink>
+            </NavigationLink>
           </div>
         </div>
       </Dialog>

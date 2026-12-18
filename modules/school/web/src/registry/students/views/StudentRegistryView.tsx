@@ -2,7 +2,6 @@ import type { RegistryStudentRead } from "@bod/api-client";
 
 import {
   Button,
-  ButtonLink,
   Checkbox,
   ChoiceGroup,
   ContentColumns,
@@ -12,6 +11,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
+  NavigationLink,
   Pagination,
   Panel,
   PanelHeader,
@@ -167,9 +168,9 @@ export function StudentRegistryView() {
   if (record && (!selected || detail.isError))
     return (
       <Panel>
-        <Button variant="secondary" onClick={() => setRecord("")}>
+        <NavigationButton size="default" onClick={() => setRecord("")}>
           {t("registry.back")}
-        </Button>
+        </NavigationButton>
         {detail.isError ? (
           <ErrorState error={detail.error} onRetry={detail.refetch} />
         ) : (
@@ -188,13 +189,13 @@ export function StudentRegistryView() {
             }
             actions={
               <>
-                <Button variant="secondary" onClick={() => setRecord("")}>
+                <NavigationButton size="default" onClick={() => setRecord("")}>
                   {t("registry.back")}
-                </Button>
+                </NavigationButton>
                 {selected.person_id && can("people.manage") && (
-                  <ButtonLink variant="secondary" href={personHref(selected.person_id)}>
+                  <NavigationLink href={personHref(selected.person_id)}>
                     {t("people.open")}
-                  </ButtonLink>
+                  </NavigationLink>
                 )}
               </>
             }
@@ -319,12 +320,11 @@ export function StudentRegistryView() {
               <PanelHeader
                 title={t("registry.scope")}
                 actions={
-                  <ButtonLink
-                    variant="secondary"
+                  <NavigationLink
                     href={`/app/school?schoolArea=administration&adminSection=history&registryStudent=${encodeURIComponent(selected.id)}`}
                   >
                     {t("admin.studyHistory")}
-                  </ButtonLink>
+                  </NavigationLink>
                 }
               />
               <DetailList
@@ -477,9 +477,9 @@ export function StudentRegistryView() {
                       )
                     }
                     actions={
-                      <Button variant="secondary" onClick={() => setRecord(row.id)}>
+                      <NavigationButton size="default" onClick={() => setRecord(row.id)}>
                         {t("registry.open")}
-                      </Button>
+                      </NavigationButton>
                     }
                   >
                     <ValueGroup>

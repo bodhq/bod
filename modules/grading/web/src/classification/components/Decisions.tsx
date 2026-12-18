@@ -14,6 +14,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Select,
   Textarea,
   TextContent,
@@ -104,9 +105,12 @@ export function DecisionHistory({
           />
           {staff && <Evidence data={row.evidence} />}
           {row.closure_id && onClosure && (
-            <Button variant="secondary" onClick={() => row.closure_id && onClosure(row.closure_id)}>
+            <NavigationButton
+              size="default"
+              onClick={() => row.closure_id && onClosure(row.closure_id)}
+            >
               {t("showClosure")}
-            </Button>
+            </NavigationButton>
           )}
         </>
       )}

@@ -106,9 +106,9 @@ export function SavedMessages({
             description={term ? undefined : t("chat.savedHint")}
             action={
               term ? (
-                <Button variant="secondary" onClick={() => setQuery("")}>
+                <NavigationButton size="default" onClick={() => setQuery("")}>
                   {t("clearSearch")}
-                </Button>
+                </NavigationButton>
               ) : undefined
             }
           />

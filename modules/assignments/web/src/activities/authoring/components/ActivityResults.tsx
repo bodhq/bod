@@ -2,11 +2,11 @@ import type { ActivityRead, ActivityResult } from "@bod/api-client";
 
 import {
   Button,
-  ButtonLink,
   DateText,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationLink,
   Pagination,
   Panel,
   PanelHeader,
@@ -61,12 +61,11 @@ export function ActivityResults({
                     title={name || t("author.unknownStudent")}
                     actions={
                       row.grade_id ? (
-                        <ButtonLink
-                          variant="secondary"
+                        <NavigationLink
                           href={`/app/grading?grade=${encodeURIComponent(row.grade_id)}`}
                         >
                           {t("author.openGrade")}
-                        </ButtonLink>
+                        </NavigationLink>
                       ) : (
                         can("grading.write") &&
                         (row.grade_proposal_id || row.can_create_grade_proposal) && (

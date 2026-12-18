@@ -1,125 +1,173 @@
+import { zCompleteResetWritable, zRequestReset } from "@bod/api-client/zod.gen";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { useForm } from "react-hook-form";
 
 import { useTranslation } from "../../i18n/runtime";
-import { Button, ButtonLink } from "../../ui/actions/Button";
-import { ErrorState } from "../../ui/feedback/ErrorState";
+import { Button } from "../../ui/actions/Button";
+import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
+import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { AuthFrame } from "../components/AuthFrame";
 import { identityApi, secondFactor, validSecondFactor } from "../identity-api";
 
+type ResetFields = {
+  email: string;
+  token: string;
+  password: string;
+  confirm: string;
+  factor: string;
+};
+
 export function PasswordResetView({ activation = false }: { activation?: boolean }) {
   const { t } = useTranslation();
-  const [values, set] = useState({ email: "", token: "", password: "", confirm: "", factor: "" });
-  const [complete, setComplete] = useState(activation);
-  const request = useMutation({
-    mutationFn: () => identityApi.requestReset(values.email.trim()),
-    retry: false,
-    gcTime: 0,
-    onSuccess: () => setComplete(true),
-  });
-  const reset = useMutation({
-    mutationFn: () => {
-      const body = { token: values.token.trim(), new_password: values.password };
-      return activation
-        ? identityApi.activate(body)
-        : identityApi.reset({ ...body, ...secondFactor(values.factor.trim()) });
+  const feedbackId = useId();
+  const [step, setStep] = useState<"request" | "sent" | "code" | "done">(
+    activation ? "code" : "request",
+  );
+  const complete = step !== "request";
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setFocus,
+    clearErrors,
+    formState: { errors },
+  } = useForm<ResetFields>({ shouldUnregister: true });
+  const action = useMutation({
+    mutationFn: async (data: ResetFields): Promise<"sent" | "done"> => {
+      if (!complete) {
+        await identityApi.requestReset(data.email.trim());
+        return "sent";
+      }
+      const body = { token: data.token.trim(), new_password: data.password };
+      if (activation) await identityApi.activate(body);
+      else await identityApi.reset({ ...body, ...secondFactor(data.factor.trim()) });
+      return "done";
     },
     retry: false,
     gcTime: 0,
-    onSuccess: () => set({ email: "", token: "", password: "", confirm: "", factor: "" }),
+    onSuccess: (result) => {
+      setStep(result);
+      reset();
+      action.reset();
+    },
   });
-  const valid =
-    values.token.trim().length >= 50 &&
-    values.password.length >= 12 &&
-    values.password.trim().length > 0 &&
-    values.password === values.confirm &&
-    (!values.factor || validSecondFactor(values.factor.trim()));
+  const done = step === "done";
+
+  useEffect(() => {
+    if (complete && !activation && !done) setFocus("token");
+  }, [activation, complete, done, setFocus]);
+
+  function feedback() {
+    if (errors.email) return t("identity.invalidEmail");
+    if (errors.token) return t("identity.incompleteCode");
+    if (errors.password)
+      return t(
+        errors.password.type === "blank" ? "security.passwordBlank" : "identity.passwordLength",
+      );
+    if (errors.confirm) return t("security.passwordMismatch");
+    if (errors.factor) return t("identity.factorInvalid");
+    return action.error;
+  }
+
   return (
-    <AuthFrame
-      title={t(activation ? "identity.activate" : "identity.forgot")}
-      description={
-        reset.isSuccess
-          ? undefined
-          : t(activation ? "identity.activationHint" : "identity.resetHint")
-      }
-    >
-      {reset.isSuccess ? (
+    <AuthFrame title={t(activation ? "identity.activate" : "identity.forgot")}>
+      {done ? (
         <p role="status">{t(activation ? "identity.activated" : "identity.resetDone")}</p>
       ) : (
         <form
-          className="ui-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (complete ? valid : !!values.email.trim()) {
-              if (complete) reset.mutate();
-              else request.mutate();
-            }
-          }}
+          className="login-form"
+          noValidate
+          aria-describedby={feedbackId}
+          onInput={action.isError ? () => action.reset() : undefined}
+          onSubmit={handleSubmit((data) => action.mutate(data))}
         >
-          <fieldset disabled={request.isPending || reset.isPending} className="ui-stack">
+          <FormFeedback
+            id={feedbackId}
+            hint={t(
+              activation
+                ? "identity.activationHint"
+                : complete
+                  ? "identity.resetCodeHint"
+                  : "identity.resetHint",
+            )}
+            error={feedback()}
+            status={step === "sent" ? t("identity.resetSent") : undefined}
+          />
+          <fieldset disabled={action.isPending} className="login-fields">
             {!complete ? (
               <Input
                 label={t("identity.email")}
                 type="email"
                 autoComplete="email"
-                value={values.email}
-                onChange={(event) => set({ ...values, email: event.target.value })}
                 required
+                error={!!errors.email}
+                aria-describedby={feedbackId}
+                {...register("email", {
+                  validate: (value) => zRequestReset.shape.email.safeParse(value.trim()).success,
+                })}
               />
             ) : (
               <>
-                {request.isSuccess && <p role="status">{t("identity.requestAccepted")}</p>}
                 <Input
                   label={t(activation ? "identity.activationCode" : "identity.token")}
                   type={activation ? "password" : "text"}
-                  value={values.token}
                   autoComplete="one-time-code"
                   autoCapitalize="none"
                   spellCheck={false}
-                  maxLength={200}
                   required
-                  onChange={(event) => set({ ...values, token: event.target.value })}
+                  error={!!errors.token}
+                  aria-describedby={feedbackId}
+                  {...register("token", {
+                    validate: (value) =>
+                      zCompleteResetWritable.shape.token.safeParse(value.trim()).success,
+                  })}
                 />
                 <Input
                   label={t("security.newPassword")}
                   type="password"
                   autoComplete="new-password"
-                  value={values.password}
-                  minLength={12}
-                  maxLength={128}
                   required
-                  onChange={(event) => set({ ...values, password: event.target.value })}
+                  error={!!errors.password}
+                  aria-describedby={feedbackId}
+                  {...register("password", {
+                    deps: "confirm",
+                    validate: {
+                      blank: (value) => !value || Boolean(value.trim()),
+                      length: (value) =>
+                        zCompleteResetWritable.shape.new_password.safeParse(value).success,
+                    },
+                  })}
                 />
                 <Input
                   label={t("security.confirmPassword")}
                   type="password"
                   autoComplete="new-password"
-                  value={values.confirm}
                   required
-                  onChange={(event) => set({ ...values, confirm: event.target.value })}
+                  error={!!errors.confirm}
+                  aria-describedby={feedbackId}
+                  {...register("confirm", {
+                    validate: (value, fields) => !!value && value === fields.password,
+                  })}
                 />
                 {!activation && (
-                  <>
-                    <Input
-                      label={t("identity.factor")}
-                      value={values.factor}
-                      autoComplete="one-time-code"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      maxLength={100}
-                      onChange={(event) => set({ ...values, factor: event.target.value })}
-                    />
-                    <p>{t("identity.factorHint")}</p>
-                  </>
+                  <Input
+                    label={t("identity.factor")}
+                    description={t("identity.resetFactor")}
+                    autoComplete="one-time-code"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    error={!!errors.factor}
+                    aria-describedby={errors.factor ? feedbackId : undefined}
+                    {...register("factor", {
+                      validate: (value) => !value.trim() || validSecondFactor(value.trim()),
+                    })}
+                  />
                 )}
               </>
             )}
-            <Button
-              type="submit"
-              disabled={complete && !valid}
-              isLoading={request.isPending || reset.isPending}
-            >
+            <Button type="submit" isLoading={action.isPending}>
               {t(
                 activation
                   ? "identity.activate"
@@ -128,20 +176,25 @@ export function PasswordResetView({ activation = false }: { activation?: boolean
                     : "identity.requestReset",
               )}
             </Button>
-            {!complete && (
-              <Button variant="secondary" onClick={() => setComplete(true)}>
-                {t("identity.haveToken")}
-              </Button>
-            )}
           </fieldset>
-          {(request.error != null || reset.error != null) && (
-            <ErrorState error={request.error ?? reset.error} />
-          )}
         </form>
       )}
-      <ButtonLink variant="secondary" href="/login">
-        {t("auth.signIn")}
-      </ButtonLink>
+      <div className="login-recovery">
+        {!complete && (
+          <NavigationButton
+            size="default"
+            disabled={action.isPending}
+            onClick={() => {
+              clearErrors();
+              action.reset();
+              setStep("code");
+            }}
+          >
+            {t("identity.haveToken")}
+          </NavigationButton>
+        )}
+        <NavigationLink href="/login">{t("auth.signIn")}</NavigationLink>
+      </div>
     </AuthFrame>
   );
 }

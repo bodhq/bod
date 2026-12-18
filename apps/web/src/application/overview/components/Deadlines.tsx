@@ -2,8 +2,8 @@ import type { WorkOverview } from "@bod/api-client";
 import type { NotificationPresentation } from "@bod/core";
 
 import {
-  ButtonLink,
   DateText,
+  NavigationLink,
   queryContent,
   request,
   useExtension,
@@ -68,9 +68,9 @@ export function Deadlines({
             </>
           }
           action={
-            <ButtonLink variant="secondary" href={item.href}>
+            <NavigationLink href={item.href}>
               {t(item.action_available ? "work.respond" : "work.open")}
-            </ButtonLink>
+            </NavigationLink>
           }
         />
       )}

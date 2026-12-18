@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   ButtonLink,
   DateText,
+  NavigationLink,
   Panel,
   PanelHeader,
   SectionLink,
@@ -61,24 +62,21 @@ export function TeacherDay({ side }: { side?: ReactNode }) {
                   : entry
                     ? ("draft" as const)
                     : ("missing" as const);
-            const action = journalActions && journalHref && (entry || phase !== "upcoming") && (
-              <ButtonLink
-                href={journalHref(page, scheduleDay)}
-                variant={
-                  canWrite && phase === "current" && recordStatus !== "signed"
-                    ? "primary"
-                    : "secondary"
-                }
-              >
-                {t(
-                  recordStatus === "signed"
-                    ? "day.openRecord"
-                    : canWrite
-                      ? "day.writeRecord"
-                      : "attendance.title",
-                )}
-              </ButtonLink>
+            const actionLabel = t(
+              recordStatus === "signed"
+                ? "day.openRecord"
+                : canWrite
+                  ? "day.writeRecord"
+                  : "attendance.title",
             );
+            const canWriteRecord = canWrite && phase === "current" && recordStatus !== "signed";
+            const Action = canWriteRecord ? ButtonLink : NavigationLink;
+            const action =
+              journalActions && journalHref && (entry || phase !== "upcoming") ? (
+                <Action key={page.key} href={journalHref(page, scheduleDay)}>
+                  {actionLabel}
+                </Action>
+              ) : null;
             return {
               id: page.key,
               title:

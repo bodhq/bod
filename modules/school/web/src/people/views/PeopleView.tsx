@@ -9,6 +9,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -163,9 +164,9 @@ export function PeopleView() {
                   )
                 }
                 actions={
-                  <Button size="sm" variant="secondary" onClick={() => edit(row.person_id)}>
+                  <NavigationButton size="default" onClick={() => edit(row.person_id)}>
                     {t("people.open")}
-                  </Button>
+                  </NavigationButton>
                 }
               >
                 <ValueGroup>

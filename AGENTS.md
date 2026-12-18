@@ -50,6 +50,12 @@
 - Use `Page`, `ModuleLayout`, `Section`, `Panel`, and `PanelHeader` for page
   hierarchy. Use `Button`, `Input`, `Select`, `Textarea`, `Checkbox`, `Switch`,
   `ChoiceGroup`, `Badge`, `Dialog`, and shared feedback components for controls.
+- Select buttons by intent across every module. `Button` changes data,
+  `ButtonLink` is the single 3D call to action for starting a task,
+  `NavigationLink` is the flat route for a return, detail, related screen, or
+  optional route, and `NavigationButton` is a flat local action or view change.
+  Keep optional account links flat. Give only data-changing actions a status
+  tone; never restyle shared button types within a module.
 - Put page actions in the panel/card that describes the content they change.
   Do not leave action buttons beside unrelated text or floating between cards.
   Navigation tabs belong in navigation; drawing controls belong in a clearly

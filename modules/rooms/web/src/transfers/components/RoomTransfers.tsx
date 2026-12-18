@@ -1,8 +1,8 @@
 import {
   Button,
+  ButtonLink,
   EmptyState,
   ErrorState,
-  Link,
   LoadingState,
   i18n as moduleI18n,
   Panel,
@@ -59,10 +59,10 @@ export function RoomTransfers({
         title={moduleI18n.t("rooms:copy.addAtLeastTwoRoomsFirst")}
         description={moduleI18n.t("rooms:copy.weWillThenGuideYouThroughSetting")}
         action={
-          <Link href="/app/rooms?evidence=rooms" className="nav-link">
+          <ButtonLink variant="primary" href="/app/rooms?evidence=rooms">
             {moduleI18n.t("rooms:copy.openRooms")}
             <ArrowRight size={16} />
-          </Link>
+          </ButtonLink>
         }
       />
     );

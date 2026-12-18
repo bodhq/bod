@@ -2,9 +2,9 @@ import type { GradeRead } from "@bod/api-client";
 
 import {
   addDays,
-  Button,
   DateText,
   DetailList,
+  NavigationButton,
   Panel,
   PanelHeader,
   useAuthUser,
@@ -53,9 +53,9 @@ export function AcademicTools({
         <PanelHeader
           title={t("academic.title")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("academic.back")}
-            </Button>
+            </NavigationButton>
           }
         />
         <DetailList

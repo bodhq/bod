@@ -2,7 +2,6 @@ import type { TimetableIssue, VersionOverview } from "@bod/api-client/types.gen"
 
 import {
   addDays,
-  Button,
   Checkbox,
   DateText,
   DetailList,
@@ -10,6 +9,7 @@ import {
   Dialog,
   ErrorState,
   FormActions,
+  NavigationButton,
   useAuthStore,
   useTranslation,
   useWorkspaceRefresh,
@@ -143,9 +143,9 @@ export function PublishDialog({
           <ErrorState
             error={publish.error}
             action={
-              <Button variant="secondary" disabled={publish.isPending} onClick={onReview}>
+              <NavigationButton size="default" disabled={publish.isPending} onClick={onReview}>
                 {t("publication.returnToReview")}
-              </Button>
+              </NavigationButton>
             }
           />
         )}

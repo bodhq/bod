@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -153,9 +154,9 @@ export function HostWorkspace() {
                   key={row.id}
                   title={row.title}
                   actions={
-                    <Button variant="secondary" onClick={() => select(row.id)}>
+                    <NavigationButton size="default" onClick={() => select(row.id)}>
                       {t("open")}
-                    </Button>
+                    </NavigationButton>
                   }
                 >
                   <div className="assignment-facts">

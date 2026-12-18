@@ -13,6 +13,7 @@ import {
   ErrorState,
   FormActions,
   LoadingState,
+  NavigationButton,
   RecordRow,
   Textarea,
   timeLabel,
@@ -321,9 +322,9 @@ export function SubstitutionReview({
           />
         ) : (
           <div className="page-actions">
-            <Button variant="secondary" onClick={close}>
+            <NavigationButton size="default" onClick={close}>
               {t("daily.closeRequest")}
-            </Button>
+            </NavigationButton>
           </div>
         )}
       </div>

@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { Combobox } from "@base-ui/react/combobox";
 import { Select as ListSelect } from "@base-ui/react/select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { forwardRef, useCallback, useId, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
@@ -20,6 +20,8 @@ export interface SelectProps
   children: ReactNode;
   required?: boolean;
   searchable?: boolean;
+  variant?: "field" | "navigation";
+  icon?: LucideIcon;
   autoComplete?: string;
 }
 
@@ -37,6 +39,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     required,
     disabled,
     searchable,
+    variant = "field",
+    icon: Icon,
     name,
     form,
     autoComplete,
@@ -67,14 +71,19 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     tabIndex: triggerProps.tabIndex ?? 0,
     ref: bindTrigger,
     id: fieldId,
-    className: "ui-control ui-select-control",
+    className:
+      variant === "navigation"
+        ? "nav-link ui-navigation-button ui-select-control"
+        : "ui-control ui-select-control",
+    "data-size": variant === "navigation" ? "default" : undefined,
     "aria-invalid": invalid ?? Boolean(error),
     "aria-describedby": fieldDescription(fieldId, description, error, describedBy),
   };
   const root = { name, form, required, disabled, modal: false };
   const content = (
     <>
-      <span className="ui-select-value">
+      {Icon && <Icon size={18} aria-hidden="true" />}
+      <span className="ui-select-value" lang={current?.lang}>
         {current?.label ?? (value ? String(value) : (options[0]?.label ?? t("records.select")))}
       </span>
       <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
@@ -125,7 +134,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                       disabled={item.disabled}
                       className="nav-link ui-select-option"
                     >
-                      <span>{item.label}</span>
+                      <span lang={item.lang}>{item.label}</span>
                       <Combobox.ItemIndicator className="ui-select-indicator">
                         <Check size={16} />
                       </Combobox.ItemIndicator>
@@ -165,7 +174,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                       disabled={item.disabled}
                       className="nav-link ui-select-option"
                     >
-                      <ListSelect.ItemText>{item.label}</ListSelect.ItemText>
+                      <ListSelect.ItemText lang={item.lang}>{item.label}</ListSelect.ItemText>
                       <ListSelect.ItemIndicator className="ui-select-indicator">
                         <Check size={16} />
                       </ListSelect.ItemIndicator>

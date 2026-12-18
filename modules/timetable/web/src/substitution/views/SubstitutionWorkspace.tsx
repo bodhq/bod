@@ -2,13 +2,13 @@ import type { ChangeRequestRead, ScheduleLesson } from "@bod/api-client/types.ge
 
 import {
   Badge,
-  Button,
   DateBadge,
   DateRangePicker,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -179,9 +179,9 @@ export function SubstitutionWorkspace({
                       </>
                     }
                     actions={
-                      <Button variant="secondary" onClick={() => setRequest(row)}>
+                      <NavigationButton size="default" onClick={() => setRequest(row)}>
                         {t("daily.reviewRequest")}
-                      </Button>
+                      </NavigationButton>
                     }
                   >
                     <p>{row.decision_note}</p>

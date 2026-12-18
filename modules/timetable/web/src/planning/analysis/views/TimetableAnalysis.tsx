@@ -13,6 +13,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -187,9 +188,9 @@ export function TimetableAnalysis({
                     {t("analysis.explain")}
                   </Button>
                   {!!m.analysis.data.total_issues && (
-                    <Button variant="secondary" onClick={() => setDetails("issues")}>
+                    <NavigationButton size="default" onClick={() => setDetails("issues")}>
                       {t("analysis.openFindingList", { count: m.analysis.data.total_issues })}
-                    </Button>
+                    </NavigationButton>
                   )}
                 </div>
                 {!m.analysis.data.metrics.length ? (
@@ -261,9 +262,9 @@ export function TimetableAnalysis({
                     ]}
                     actions={({ metric }) =>
                       metric.sources?.some((source) => (source.entry_ids?.length ?? 0) > 0) ? (
-                        <Button variant="secondary" onClick={() => setSelectedMetric(metric)}>
+                        <NavigationButton size="default" onClick={() => setSelectedMetric(metric)}>
                           {t("analysis.openSources")}
-                        </Button>
+                        </NavigationButton>
                       ) : null
                     }
                   />
@@ -616,12 +617,12 @@ function MetricSources({
                     </>
                   }
                   actions={
-                    <Button
-                      variant="secondary"
+                    <NavigationButton
+                      size="default"
                       onClick={() => onLocate(String(entry.id), String(entry.cycle_week_id))}
                     >
                       {t("analysis.locate")}
-                    </Button>
+                    </NavigationButton>
                   }
                 />
               );

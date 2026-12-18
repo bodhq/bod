@@ -14,6 +14,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   Select,
@@ -41,9 +42,9 @@ export function ReportProfiles(props: Props) {
           title={t("report.profiles")}
           description={t("report.scope")}
           actions={
-            <Button variant="secondary" onClick={props.onClose}>
+            <NavigationButton size="default" onClick={props.onClose}>
               {t("admin.back")}
-            </Button>
+            </NavigationButton>
           }
         />
         {profiles.isError ? (

@@ -9,6 +9,7 @@ import {
   DetailList,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   Textarea,
@@ -43,9 +44,9 @@ export function Closure({
         <PanelHeader
           title={t("closePeriod")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
         {preview.error ? (
@@ -109,9 +110,9 @@ export function ClosureDetail({ id, onClose }: { id: string; onClose: () => void
       <PanelHeader
         title={t("closedPeriod")}
         actions={
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         }
       />
       {query.error ? (

@@ -246,12 +246,36 @@ stranách navíc k běžné mezeře. Krátký nadpis se značkou nech při běž
 velikosti textu na jednom řádku bez vynuceného zlomu; při zvětšení se může
 přizpůsobit šířce. Logo a slogan v zápatí sdílejí účaří. Ikony externích služeb v hlavičce
 používají neutrální barvu jako sousední navigace, nikoli značkový akcent.
-Pozadí přihlášení používá odvozenou dlaždici `login-tile.svg` se stejnou kresbou
-jako zdrojové logo. Při změně značky aktualizuj také tuto dlaždici.
+
 Favicon má společný SVG zdroj, PNG variantu, ICO a ikonu pro přidání na plochu.
 Adresy ikon obsahují hash SVG, aby změna zdroje obnovila cache prohlížeče;
 při změně SVG obnov i rastrové exporty. Dokumentace sdílí veřejné soubory aplikace,
 web je přebírá přes `brand:sync`.
+
+### Sklo při přihlášení
+
+`GlassBackdrop` v přihlášení, aktivaci účtu a obnově hesla vychází
+z úvodního průjezdu kamery mezi osmi skleněnými vrstvami v teaseru.
+Jeden čtvercový výřez skla vychází na šířku z levého dolního rohu.
+Na výšku se otočí do pravého horního rohu nad formulářem. Zbytek plochy
+zůstává volný. Tyrkysové a limetkové odlesky si zachovávají sytost.
+Směrem k okrajům se sklo plynule ztrácí v barvě pozadí. Karta je
+uprostřed obrazovky. Podpis ani umístění skla ji neposouvají.
+
+V mobilním Safari na výšku pokračuje sklo pod horní lištu. Dole navazuje
+barva stránky bez přidaného prostoru. Posouvá se jen obsah formuláře,
+pokud se nevejde na obrazovku. Při zvětšení nebo otevření klávesnice musí
+zůstat dostupná všechna pole. Stejné rozložení platí při načítání stránky.
+
+Kamera stojí. Při otevření se jednou pozvolna změní odlesk a vykreslování
+se zastaví. Pozadí nereaguje na kurzor ani dotyk. Při omezení
+pohybu a bez WebGL zůstává první snímek. Ve vynucených barvách pozadí skryj.
+
+Při úpravě [shaderu](../../../packages/core-web/src/ui/brand/glass-shader.ts)
+obnov [snímky skla](../../../apps/web/public/brand/) pro oba motivy.
+Vykresli je s `time = 0`. Obě orientace sdílejí stejný soubor.
+Po prvním vykreslení plátna musí statický snímek zmizet, aby se hrany
+při pohybu nezdvojovaly.
 
 ### Checkbox
 
@@ -268,14 +292,18 @@ barvy ani nevytvářej druhou implementaci.
 
 ### Přihlášení a obnova přístupu
 
-Jazyk a motiv tvoří kompaktní společnou řadu nad kartou přihlášení i obnovy
-přístupu. Karta obsahuje nadpis, formulář a související navigaci. Přihlášení
+Jazyk a motiv tvoří první řadu uvnitř karty přihlášení i obnovy přístupu.
+Použij `LanguageChoice compact` a vedle něj `ThemeToggle`. V profilu a nastavení
+školy použij běžný `LanguageChoice`. Ovladač zobrazuje jen aktuální jazyk,
+v nabídce má každý jazyk vlastní název a atribut `lang`. Delší seznamy
+automaticky přebírají hledání ze sdíleného `Select`.
+Následuje nadpis, formulář a související navigace. Přihlášení
 má jednu hlavní 3D akci; druhý faktor se nabídne automaticky až po serverovém ověření hesla,
 obnova hesla je textová navigace přes celou šířku formuláře s dotykovou plochou nejméně 44 px.
 Výzva ke kódu není chybou hesla. Fokus přejde do pole kódu; návrat
 k přihlašovacím údajům vymaže heslo a vrátí fokus na účet.
-Pod kartou zůstává podpis s logem zarovnaným na účaří. Na krátké obrazovce
-se posouvá celá stránka; formulář ani jazykové ovládání se neořezávají.
+Podpis s logem zarovnaným na účaří zůstává pod kartou. Na krátké obrazovce musí zůstat
+dostupný celý formulář včetně jazykového ovládání.
 Pozadí, paleta a vzhled ovládacích prvků vycházejí ze společných zdrojů.
 
 ### Společná identita webu, dokumentace a aplikace
@@ -620,7 +648,8 @@ nový vzhled tlačítka, pole, výběru, karty, fokusu nebo validace.
 | Účel | Komponenta | Vzhled a chování |
 | --- | --- | --- |
 | Provedení úkolu: vytvořit, uložit, odeslat, odstranit, obnovit výchozí nastavení | `Button` | 3D stisk; hlavní krok `primary`, ostatní `secondary` |
-| Vstup do úkolu z přehledu nebo prázdného stavu | `ButtonLink` | 3D CTA; zachovává sémantiku odkazu |
+| Zahájení úkolu z přehledu nebo prázdného stavu | `ButtonLink` | 3D výzva k akci se sémantikou odkazu |
+| Návrat, alternativní cesta, přechod na související záznam | `NavigationLink` pro adresu, `NavigationButton size="default"` pro místní změnu pohledu | Plochý ovladač s textem a shodnou plochou pro kliknutí |
 | Přechod z hlavičky přehledu do celé agendy | `SectionLink` | Textový odkaz se šipkou vpravo |
 | Otevření konkrétního záznamu | `RecordRow open` | Jeden cíl přes celý řádek, šipka a viditelný fokus |
 | Výběr jedné hodnoty nebo záznamu | `ChoiceGroup`, pro dlouhý seznam `Select` | Plochá volba s trvalým označením; nativní rádio a ovládání šipkami |
@@ -663,9 +692,21 @@ detail `info`, odstranění a zamítnutí `danger`.
 
 ### Akce
 
-`Button` provádí akci, `ButtonLink` naviguje na jinou stránku se stejným
-vzhledem ovládání. Oba používají společné styly `ui-button`; modul nevytváří
-vlastní tlačítkové odkazy.
+Na přihlášení je odeslání formuláře hlavní 3D akce. Odkazy na aktivaci,
+obnovu hesla a návrat k přihlášení jsou ploché. Stejně vypadá přechod
+na zadání kódu. Samotné potvrzení aktivace je opět hlavní 3D akce.
+Totéž platí pro návraty z detailu, stránkování a zrušení filtru v modulech.
+Zahození úprav patří do `CancelButton`, protože mění rozpracovaná data.
+
+`Button` a `ButtonLink` sdílejí styly `ui-button`. Pro plochou navigaci
+Používej `NavigationLink` a `NavigationButton` bez přímého nastavení tříd.
+Tlačítko `ButtonLink` použij pro jednu jasnou další činnost v kartě nebo
+prázdném stavu. Plochý `NavigationLink` použij pro alternativní cestu,
+detail záznamu, související obrazovku a nastavení účtu. Ve formuláři ponech
+jedno hlavní 3D tlačítko pro odeslání. Odkaz na aktivaci účtu, obnovu hesla
+nebo návrat k přihlášení zůstává plochý. `NavigationButton` otevírá místní
+pohled nebo maže filtr. `Button` provádí změnu dat. Destruktivní akci dej
+varovný tón a popiš její dopad.
 
 Styly obou komponent vlastní `packages/core-web/src/ui/styles/buttons.css`.
 Popisky všech velikostí používají jednotný token `--bod-type-control`.
@@ -779,6 +820,15 @@ hlavní barvu textu; akcent vyjadřuje číslo, podklad a obrys kroku.
   viditelný.
 
 ## Formuláře a validace
+
+U krátkého formuláře použij `FormFeedback` na místě úvodní nápovědy.
+Při chybě se změní sdělení a zvýrazní se příslušná pole. Připoj je ke
+sdělení přes `aria-describedby`. Nápověda drží místo i při zalomení,
+delší chybu nech celou přečíst. Při opravě hodnoty odstraň neplatnou chybu.
+
+U ukládání předávej konkrétní chybu do `SaveStatus` ve `FormActions`.
+Stejnou zprávu neopakuj v samostatné kartě. Text tlačítka během odesílání
+ponech stejný, aby při zobrazení indikátoru zůstaly jeho rozměry zachované.
 
 Rám dialogu se neposouvá; používá `overflow: clip`. Posuvný obsah vlastní
 `.dialog-content` a případná dlouhá patička vlastní samostatné posouvání.

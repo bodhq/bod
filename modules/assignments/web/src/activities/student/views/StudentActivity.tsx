@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   ProgressMeter,
@@ -37,9 +38,9 @@ export function StudentActivity({
       <PanelHeader
         title={activity.title}
         actions={
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         }
       />
       <EmptyState title={t("activity.respondRequired")} />
@@ -102,9 +103,9 @@ function ActivityAttempts({
       <PanelHeader
         title={activity.title}
         actions={
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         }
       />
       <p>
@@ -149,9 +150,9 @@ function ActivityAttempts({
                   key={row.id}
                   title={t("attempt", { number: row.number })}
                   actions={
-                    <Button variant="secondary" onClick={() => setRecord(row)}>
+                    <NavigationButton size="default" onClick={() => setRecord(row)}>
                       {t("open")}
-                    </Button>
+                    </NavigationButton>
                   }
                 >
                   <p>

@@ -10,6 +10,7 @@ import {
   Dialog,
   dateLabel,
   EmptyState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -90,9 +91,9 @@ function SnapshotList() {
                     to: dateLabel(addDays(item.data.date_to, -1)),
                   })}
                   actions={
-                    <Button variant="secondary" onClick={() => setSelected(item.data)}>
+                    <NavigationButton size="default" onClick={() => setSelected(item.data)}>
                       {t("snapshots.open")}
-                    </Button>
+                    </NavigationButton>
                   }
                 >
                   <DetailList

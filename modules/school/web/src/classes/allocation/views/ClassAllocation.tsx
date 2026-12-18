@@ -1,10 +1,10 @@
 import {
   Button,
-  ButtonLink,
   Dialog,
   DialogActions,
   ErrorState,
   FormActions,
+  NavigationLink,
   RecordRow,
   StepProgress,
   useDiscardChanges,
@@ -66,13 +66,9 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
                     key={row.class_id}
                     title={m.snapshot?.request.classes.find((item) => item.key === row.key)?.name}
                     actions={
-                      <ButtonLink
-                        variant="secondary"
-                        href={`/app/school?${query}`}
-                        onClick={onClose}
-                      >
+                      <NavigationLink href={`/app/school?${query}`} onClick={onClose}>
                         {m.t("allocation.openClass")}
-                      </ButtonLink>
+                      </NavigationLink>
                     }
                   />
                 );

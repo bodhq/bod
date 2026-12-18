@@ -2,7 +2,6 @@ import type { AttendanceResolutionBatch, AttendanceReviewRead } from "@bod/api-c
 
 import {
   Button,
-  ButtonLink,
   CancelButton,
   Checkbox,
   ChoiceGroup,
@@ -14,6 +13,7 @@ import {
   dateLabel,
   ErrorState,
   FormActions,
+  NavigationLink,
   Pagination,
   Textarea,
   usePermissions,
@@ -172,16 +172,13 @@ export function StudentAttendanceDialog({
             row.can_decide && (
               <div className="ui-stack" data-compact="true">
                 {row.request_id && (
-                  <ButtonLink
-                    size="sm"
-                    href={`/app/classbook?view=decide&request=${row.request_id}`}
-                  >
+                  <NavigationLink href={`/app/classbook?view=decide&request=${row.request_id}`}>
                     {t(
                       row.excuse_state === "pending"
                         ? "review.decideRequest"
                         : "review.viewRequest",
                     )}
-                  </ButtonLink>
+                  </NavigationLink>
                 )}
                 {can("attendance.excuse") &&
                   ["unresolved", "rejected"].includes(row.excuse_state) && (

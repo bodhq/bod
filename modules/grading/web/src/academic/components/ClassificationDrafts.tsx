@@ -11,6 +11,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -45,9 +46,9 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
         <PanelHeader
           title={t("academic.valueTitle", { value: selected.proposed_value })}
           actions={
-            <Button variant="secondary" onClick={() => setSelected(null)}>
+            <NavigationButton size="default" onClick={() => setSelected(null)}>
               {t("academic.backDrafts")}
-            </Button>
+            </NavigationButton>
           }
         />
         <p>{t("academic.draftHint")}</p>
@@ -95,9 +96,9 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
               key={row.id}
               title={t("academic.valueTitle", { value: row.proposed_value })}
               actions={
-                <Button variant="secondary" onClick={() => setSelected(row)}>
+                <NavigationButton size="default" onClick={() => setSelected(row)}>
                   {t("academic.showSources")}
-                </Button>
+                </NavigationButton>
               }
             >
               <DateText value={row.created_at} includeTime />

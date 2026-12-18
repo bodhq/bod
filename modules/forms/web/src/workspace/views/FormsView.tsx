@@ -1,12 +1,13 @@
 import type { ApiError } from "@bod/core";
 
 import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
   ModuleLayout,
+  NavigationButton,
   Panel,
+  PanelHeader,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -38,15 +39,16 @@ export function FormsView() {
           <FormDetail key={detail.data.id} form={detail.data} onClose={close} />
         ) : (
           <Panel>
+            <PanelHeader
+              title={t("pageTitle")}
+              actions={
+                <NavigationButton size="default" onClick={close}>
+                  {t("back")}
+                </NavigationButton>
+              }
+            />
             {unavailable ? (
-              <EmptyState
-                title={t("unavailable")}
-                action={
-                  <Button variant="secondary" onClick={close}>
-                    {t("back")}
-                  </Button>
-                }
-              />
+              <EmptyState title={t("unavailable")} />
             ) : detail.isError ? (
               <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
             ) : (

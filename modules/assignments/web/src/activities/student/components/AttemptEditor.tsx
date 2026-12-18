@@ -1,7 +1,6 @@
 import type { AttemptRead, StudentActivityRead } from "@bod/api-client";
 
 import {
-  Button,
   ChoiceGroup,
   CommandForm,
   DetailSection,
@@ -132,9 +131,9 @@ export function AttemptEditor({
         <PanelHeader
           title={activity.title}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
         <p>{t(attempt.status === "submitted" ? "activity.submitted" : "activity.expired")}</p>

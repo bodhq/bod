@@ -3,7 +3,6 @@ import type { CompletenessIssue } from "@bod/api-client";
 import {
   addDays,
   Button,
-  ButtonLink,
   ChoiceGroup,
   DataTable,
   DateText,
@@ -11,6 +10,7 @@ import {
   ErrorState,
   LoadingState,
   monday,
+  NavigationLink,
   Pagination,
   Select,
   schoolDay,
@@ -208,11 +208,11 @@ export function ClassFindings({
               actions={({ issue }) => {
                 const href = lessonHref(issue, canReadSchedule);
                 return href ? (
-                  <ButtonLink href={href} variant="secondary" size="sm">
+                  <NavigationLink href={href}>
                     {issue.classbook_entry_id
                       ? t("completeness.open")
                       : t("completeness.openLesson")}
-                  </ButtonLink>
+                  </NavigationLink>
                 ) : null;
               }}
             />

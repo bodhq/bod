@@ -2,10 +2,11 @@ import { FileWarning, LayoutDashboard, LockKeyhole, Search, Unplug } from "lucid
 import { useContext } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
-import { Button, ButtonLink } from "../actions/Button";
+import { ButtonLink } from "../actions/Button";
 import { Page, useDocumentTitle } from "../layout/Page";
 import { Panel, PanelHeader } from "../layout/Panel";
 import { OpenCommands } from "../navigation/commands";
+import { NavigationButton } from "../navigation/NavigationButton";
 import { RetryButton } from "./ErrorState";
 
 type RecoveryPageProps = {
@@ -60,10 +61,10 @@ export function RecoveryPage({ kind, title, description, homeHref, onRetry }: Re
             </ButtonLink>
           )}
           {!onRetry && openCommands && (
-            <Button variant="secondary" aria-haspopup="dialog" onClick={openCommands}>
+            <NavigationButton size="default" aria-haspopup="dialog" onClick={openCommands}>
               <Search aria-hidden="true" />
               {t("palette.open")}
-            </Button>
+            </NavigationButton>
           )}
         </div>
       </Panel>

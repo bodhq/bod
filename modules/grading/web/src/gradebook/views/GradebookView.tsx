@@ -1,9 +1,9 @@
 import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
   ModuleLayout,
+  NavigationButton,
   Panel,
   usePermissions,
   useQueryValue,
@@ -67,9 +67,9 @@ export function GradebookView({ navigation }: { navigation?: ReactNode }) {
             <EmptyState
               title={t("gradeUnavailable")}
               action={
-                <Button variant="secondary" onClick={close}>
+                <NavigationButton size="default" onClick={close}>
                   {t("backToBook")}
-                </Button>
+                </NavigationButton>
               }
             />
           </Panel>

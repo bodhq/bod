@@ -10,7 +10,7 @@ import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { DateText } from "../../time/components/DateText";
-import { Button, ButtonLink } from "../../ui/actions/Button";
+import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
@@ -18,6 +18,7 @@ import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { ModuleLayout } from "../../ui/layout/Page";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
+import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { notificationsApi } from "../api";
 import { NotificationPreferences } from "../components/NotificationPreferences";
@@ -87,9 +88,7 @@ export function NotificationsView() {
                         title={item.title}
                         actions={
                           item.action_available && href ? (
-                            <ButtonLink variant="secondary" href={href}>
-                              {t("notifications.open")}
-                            </ButtonLink>
+                            <NavigationLink href={href}>{t("notifications.open")}</NavigationLink>
                           ) : undefined
                         }
                       >
@@ -167,9 +166,7 @@ export function NotificationsView() {
                     actions={
                       <>
                         {href && (
-                          <ButtonLink variant="secondary" href={href}>
-                            {t("notifications.open")}
-                          </ButtonLink>
+                          <NavigationLink href={href}>{t("notifications.open")}</NavigationLink>
                         )}
                         {!item.read_at && (
                           <Button

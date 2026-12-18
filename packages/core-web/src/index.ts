@@ -141,6 +141,7 @@ export { Toaster } from "./ui/feedback/toast/Toaster";
 export { Checkbox } from "./ui/forms/Checkbox";
 export { ChoiceGroup } from "./ui/forms/ChoiceGroup";
 export { FormActions } from "./ui/forms/FormActions";
+export { FormFeedback } from "./ui/forms/FormFeedback";
 export { Input } from "./ui/forms/Input";
 export { AnswerOptions, QuestionWorkspace } from "./ui/forms/QuestionWorkspace";
 export { Select } from "./ui/forms/Select";
@@ -179,6 +180,7 @@ export { queryContent, recentListOptions } from "./api/query-content";
 export { PasswordResetView } from "./auth/views/PasswordResetView";
 export { downloadCsv, downloadText } from "./files/export";
 export { type MessageShape, mergeMessages } from "./i18n/catalog";
+export { formatLocale } from "./i18n/languages";
 export { i18n, registerTranslations, useTranslation } from "./i18n/runtime";
 export {
   appendMediaFiles,
@@ -210,7 +212,7 @@ export { DataRow, RecordRow } from "./ui/layout/RecordRow";
 export { InlineText, TextContent } from "./ui/layout/TextContent";
 export { WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
 export { SectionLink } from "./ui/navigation/Link";
-export { NavigationButton } from "./ui/navigation/NavigationButton";
+export { NavigationButton, NavigationLink } from "./ui/navigation/NavigationButton";
 export { type NavItem, NavList } from "./ui/navigation/NavList";
 export { Pagination } from "./ui/navigation/Pagination";
 export { SubNavigation } from "./ui/navigation/SubNavigation";

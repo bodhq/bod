@@ -132,7 +132,7 @@
     background-color: var(--color-surface-100);
     border-block-start: 1px solid var(--color-border);
   }
-  .lesson-save-bar > :is(.ui-save-status, .attendance-hint) {
+  .lesson-save-bar > :is(.ui-form-feedback, .attendance-hint) {
     flex: 1 1 11rem;
     margin-inline-end: auto;
   }

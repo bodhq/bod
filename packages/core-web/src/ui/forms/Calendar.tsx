@@ -1,10 +1,8 @@
 import { type DayButtonProps, DayPicker, type DayPickerProps } from "@daypicker/react";
-import { cs } from "@daypicker/react/locale/cs";
-import { enGB } from "@daypicker/react/locale/en-GB";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { useTranslation } from "../../i18n/runtime";
+import { getLanguage, useTranslation } from "../../i18n/runtime";
 import { today } from "../../time/school";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { calendarDate, calendarValue } from "./date-values";
@@ -41,7 +39,7 @@ export function Calendar({
   hideDays?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const english = i18n.resolvedLanguage === "en";
+  const language = getLanguage(i18n.language);
   const firstYear = minDate?.getFullYear() ?? Math.min(1900, month.getFullYear());
   const lastYear =
     maxDate?.getFullYear() ?? Math.max(new Date().getFullYear() + 20, month.getFullYear());
@@ -76,7 +74,7 @@ export function Calendar({
                 (!!maxDate && date > maxDate)
               }
             >
-              {date.toLocaleDateString(english ? "en-GB" : "cs-CZ", { month: "long" })}
+              {date.toLocaleDateString(language.format, { month: "long" })}
             </option>
           ))}
         </Select>
@@ -119,7 +117,7 @@ export function Calendar({
           {...props}
           month={month}
           onMonthChange={onMonthChange}
-          locale={english ? enGB : cs}
+          locale={language.calendar}
           weekStartsOn={1}
           today={calendarDate(today())}
           startMonth={minDate}

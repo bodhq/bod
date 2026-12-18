@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   useTranslation,
@@ -58,9 +59,9 @@ export function LiveStudent({
       <Panel className="ui-stack">
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
         <div className="page-actions">
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         </div>
       </Panel>
     );
@@ -71,9 +72,9 @@ export function LiveStudent({
         <PanelHeader
           title={t("activity.live")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
         <p role="status">{t(`activity.live.${state.status}`)}</p>

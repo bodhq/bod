@@ -13,6 +13,7 @@ import {
   ErrorState,
   LoadingState,
   i18n as moduleI18n,
+  NavigationLink,
   useTranslation as useModuleTranslation,
   ValueGroup,
   ValueText,
@@ -294,11 +295,11 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
             }
             actions={
               model.personal ? (
-                <ButtonLink
+                <NavigationLink
                   href={`/app/classbook?view=attendance${student ? `&student=${encodeURIComponent(student)}` : ""}`}
                 >
                   {moduleI18n.t("classbook:copy.attendanceAndExcuses")}
-                </ButtonLink>
+                </NavigationLink>
               ) : undefined
             }
           >

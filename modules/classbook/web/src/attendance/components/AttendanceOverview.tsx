@@ -2,7 +2,7 @@ import type { AbsenceSummary } from "@bod/api-client";
 import type { AttendanceGrouping } from "../attendance-overview";
 import type { useAttendanceOverview } from "../hooks/useAttendanceOverview";
 
-import { ButtonLink, DataTable, DateText, EmptyState, useTranslation } from "@bod/core";
+import { DataTable, DateText, EmptyState, NavigationLink, useTranslation } from "@bod/core";
 export function AttendanceOverview({
   summary,
   grouping,
@@ -47,9 +47,9 @@ export function AttendanceOverview({
                     query.set("request", request);
                   }
                   return (
-                    <ButtonLink size="sm" variant="secondary" href={`/app/classbook?${query}`}>
+                    <NavigationLink href={`/app/classbook?${query}`}>
                       {t(action.eligible ? "excuses.checkDay" : "attendance.pending")}
-                    </ButtonLink>
+                    </NavigationLink>
                   );
                 }
               : undefined

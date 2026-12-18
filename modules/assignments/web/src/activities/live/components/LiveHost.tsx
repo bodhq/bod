@@ -10,6 +10,7 @@ import {
   Input,
   isUncertainCommandError,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -52,9 +53,9 @@ export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
       <Panel className="ui-stack">
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
         <div className="page-actions">
-          <Button variant="secondary" onClick={onClose}>
+          <NavigationButton size="default" onClick={onClose}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         </div>
       </Panel>
     );
@@ -80,9 +81,9 @@ export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
         <PanelHeader
           title={known?.title ?? t("host.title")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
         <DetailList

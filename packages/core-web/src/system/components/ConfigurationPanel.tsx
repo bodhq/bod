@@ -3,11 +3,11 @@ import type { ConfigurationRead } from "@bod/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { LanguageChoice } from "../../i18n/components/LanguageChoice";
 import { useTranslation } from "../../i18n/runtime";
 import { CommandForm } from "../../records/components/CommandForm";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
-import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { Select } from "../../ui/forms/Select";
 import { Panel } from "../../ui/layout/Panel";
 import { systemQueries, useSystemActions } from "../api";
@@ -66,14 +66,10 @@ function ConfigurationForm({
       onSaved={(result) => onSaved(result as ConfigurationRead)}
     >
       <p>{t("system.configurationHint")}</p>
-      <ChoiceGroup
+      <LanguageChoice
         label={t("system.locale")}
         value={values.locale}
         onChange={(locale) => set({ ...values, locale })}
-        options={[
-          { value: "cs", label: t("system.czech") },
-          { value: "en", label: t("system.english") },
-        ]}
       />
       <Select
         searchable

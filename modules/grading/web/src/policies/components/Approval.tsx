@@ -2,7 +2,6 @@ import type { ApprovedPolicyRead, PolicyApprovalPreview } from "@bod/api-client"
 
 import {
   addDays,
-  Button,
   Checkbox,
   CommandForm,
   DateText,
@@ -11,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordRow,
@@ -73,9 +73,9 @@ export function Approval({
         <PanelHeader
           title={t("approvePolicy")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
         {query.error ? (
@@ -134,9 +134,9 @@ function ApprovalForm({
         <PanelHeader
           title={t("approvePolicy")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
         {summary}
@@ -212,9 +212,9 @@ export function ApprovedPolicies({ year, initial }: { year: string; initial: str
       <DetailSection
         title={fields.title || subject(current)}
         actions={
-          <Button variant="secondary" onClick={() => select("")}>
+          <NavigationButton size="default" onClick={() => select("")}>
             {t("back")}
-          </Button>
+          </NavigationButton>
         }
       >
         <p>
@@ -255,9 +255,9 @@ export function ApprovedPolicies({ year, initial }: { year: string; initial: str
           key={row.id}
           title={policyFields(row).title || subject(row)}
           actions={
-            <Button variant="secondary" onClick={() => select(row.id)}>
+            <NavigationButton size="default" onClick={() => select(row.id)}>
               {t("open")}
-            </Button>
+            </NavigationButton>
           }
         >
           <p>

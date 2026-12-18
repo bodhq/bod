@@ -5,13 +5,13 @@ import { useState } from "react";
 
 import { queryContent } from "../../api/query-content";
 import { useTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { Pagination } from "../../ui/navigation/Pagination";
 import { AccountCreation } from "./AccountCreation";
 import { AccountProfileDialog } from "./AccountProfileDialog";
@@ -63,9 +63,9 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
           }
           actions={
             focused ? (
-              <Button variant="secondary" onClick={model.showAllAccounts}>
+              <NavigationButton size="default" onClick={model.showAllAccounts}>
                 {t("access.showAllAccounts")}
-              </Button>
+              </NavigationButton>
             ) : (
               <AccountCreation model={model} />
             )
@@ -120,9 +120,8 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
         )}
         {!focused && filtering && (
           <div className="page-actions">
-            <Button
-              size="sm"
-              variant="secondary"
+            <NavigationButton
+              size="default"
               onClick={() => {
                 setAccountsSearch("");
                 setAccountsFilter({ status: "all", role: "" });
@@ -130,7 +129,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
               }}
             >
               {t("access.clearFilters")}
-            </Button>
+            </NavigationButton>
           </div>
         )}
         <AsyncList

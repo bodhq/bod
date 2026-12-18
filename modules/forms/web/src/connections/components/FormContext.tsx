@@ -4,13 +4,13 @@ import type { ComponentType } from "react";
 
 import {
   Button,
-  ButtonLink,
   CommandForm,
   DateText,
   DetailList,
   DetailSection,
   ErrorState,
   LoadingState,
+  NavigationLink,
   Panel,
   PanelHeader,
   useExtension,
@@ -65,9 +65,7 @@ export function FormContext({ form, onEdit }: { form: FormVersionRead; onEdit: (
           />
           {context.data.channel_id && (
             <div className="page-actions">
-              <ButtonLink variant="secondary" href="/app/communication">
-                {t("context.openMessages")}
-              </ButtonLink>
+              <NavigationLink href="/app/communication">{t("context.openMessages")}</NavigationLink>
             </div>
           )}
         </>

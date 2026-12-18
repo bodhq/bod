@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 
 import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { addDays, dateLabel } from "../../time/school";
-import { ErrorState } from "../../ui/feedback/ErrorState";
 import { SaveStatus } from "../../ui/feedback/SaveStatus";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { FormActions } from "../../ui/forms/FormActions";
@@ -164,24 +163,21 @@ export function RecordForm({
           </details>
         )}
       </fieldset>
-      {save.isError && <ErrorState title={t("records.saveError")} error={save.error} />}
       <FormActions
         form={formId}
         dirty={dirty}
         submitTone={typeof submitTone === "function" ? submitTone(values) : submitTone}
         status={
-          !save.isError && (
-            <SaveStatus
-              dirty={dirty}
-              pending={save.isPending}
-              saved={save.isSuccess}
-              error={save.isError}
-            />
-          )
+          <SaveStatus
+            dirty={dirty}
+            pending={save.isPending}
+            saved={save.isSuccess}
+            error={save.error}
+          />
         }
         onCancel={onCancel}
         pending={save.isPending}
-        submitLabel={save.isPending ? t("records.saving") : (label ?? t("common.save"))}
+        submitLabel={label ?? t("common.save")}
       />
     </form>
   );

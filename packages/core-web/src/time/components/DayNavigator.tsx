@@ -1,3 +1,4 @@
+import { formatLocale } from "../../i18n/languages";
 import { useTranslation } from "../../i18n/runtime";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { DatePicker } from "../../ui/forms/DatePicker";
@@ -15,7 +16,7 @@ export function DayNavigator({
   week?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage === "en" ? "en-GB" : "cs-CZ";
+  const locale = formatLocale(i18n.language);
   return (
     <div className="day-selector">
       <div className="day-navigator" data-compact={compact}>

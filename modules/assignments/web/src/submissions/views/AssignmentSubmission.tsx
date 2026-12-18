@@ -9,6 +9,7 @@ import {
   DateText,
   DetailSection,
   EmptyState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -74,9 +75,9 @@ export function SubmissionDetail({
           description={assignmentTitle}
           actions={
             <>
-              <Button variant="secondary" disabled={grading} onClick={() => navigate(onClose)}>
+              <NavigationButton size="default" disabled={grading} onClick={() => navigate(onClose)}>
                 {t("back")}
-              </Button>
+              </NavigationButton>
               {next && (
                 <Button
                   variant={editing ? "secondary" : "primary"}

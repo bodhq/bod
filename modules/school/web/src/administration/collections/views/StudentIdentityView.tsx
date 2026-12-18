@@ -14,6 +14,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -66,9 +67,9 @@ export function StudentIdentityView({ student, close }: Props) {
         title={name}
         description={t("identity.number")}
         actions={
-          <Button variant="secondary" onClick={close}>
+          <NavigationButton size="default" onClick={close}>
             {t("identity.back")}
-          </Button>
+          </NavigationButton>
         }
       />
       {schools.isError || profiles.isError ? (
@@ -115,9 +116,9 @@ function SetupSchool({ close }: Pick<Props, "close">) {
         title={t("identity.setup")}
         description={t("identity.setupHint")}
         actions={
-          <Button variant="secondary" onClick={close}>
+          <NavigationButton size="default" onClick={close}>
             {t("identity.back")}
-          </Button>
+          </NavigationButton>
         }
       />
       {organizations.isError ? (
@@ -172,7 +173,11 @@ function StudentRecords({ change, ...props }: Scope & { change?: () => void }) {
         <Panel>
           <EmptyState
             title={t("identity.unavailable")}
-            action={<Button onClick={close}>{t("identity.back")}</Button>}
+            action={
+              <NavigationButton size="default" onClick={close}>
+                {t("identity.back")}
+              </NavigationButton>
+            }
           />
         </Panel>
       );
@@ -192,9 +197,9 @@ function StudentRecords({ change, ...props }: Scope & { change?: () => void }) {
         title={t("identity.chooseRecord")}
         description={school.name}
         actions={
-          <Button variant="secondary" onClick={close}>
+          <NavigationButton size="default" onClick={close}>
             {t("identity.back")}
-          </Button>
+          </NavigationButton>
         }
       />
       {list.isError ? (
@@ -209,9 +214,9 @@ function StudentRecords({ change, ...props }: Scope & { change?: () => void }) {
                 key={row.id}
                 title={row.student_name}
                 actions={
-                  <Button variant="secondary" onClick={() => select(row)}>
+                  <NavigationButton size="default" onClick={() => select(row)}>
                     {t("registry.open")}
-                  </Button>
+                  </NavigationButton>
                 }
               >
                 {t("report.summary", { part: row.school_part, version: row.version })}{" "}

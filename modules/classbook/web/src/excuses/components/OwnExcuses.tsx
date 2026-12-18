@@ -6,6 +6,7 @@ import {
   ErrorState,
   LoadingState,
   i18n as moduleI18n,
+  NavigationButton,
   Panel,
   PanelHeader,
   RowActions,
@@ -110,9 +111,9 @@ export function OwnExcuses() {
             }
             action={
               query.data.length && status ? (
-                <Button variant="secondary" onClick={() => setStatus("")}>
+                <NavigationButton size="default" onClick={() => setStatus("")}>
                   {moduleI18n.t("classbook:copy.showAllStatuses")}
-                </Button>
+                </NavigationButton>
               ) : undefined
             }
           />

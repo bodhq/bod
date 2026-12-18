@@ -100,9 +100,9 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
           <PanelHeader
             title={form.title}
             actions={
-              <Button variant="secondary" onClick={onClose}>
+              <NavigationButton size="default" onClick={onClose}>
                 {t("back")}
-              </Button>
+              </NavigationButton>
             }
           />
           <p>

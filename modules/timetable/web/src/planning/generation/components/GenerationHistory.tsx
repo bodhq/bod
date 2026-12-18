@@ -1,11 +1,11 @@
 import type { useGeneration } from "../hooks/useGeneration";
 
 import {
-  Button,
   DataTable,
   DateText,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -78,13 +78,13 @@ export function GenerationHistory({
                 !editing && row.id === m.runId ? (
                   <span aria-current="true">{t("generator.currentRun")}</span>
                 ) : (
-                  <Button
-                    variant="secondary"
+                  <NavigationButton
+                    size="default"
                     disabled={pending || active}
                     onClick={() => onOpen(row.id)}
                   >
                     {t("generator.openRun")}
-                  </Button>
+                  </NavigationButton>
                 )
               }
             />

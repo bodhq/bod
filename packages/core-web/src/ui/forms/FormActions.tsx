@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { CancelButton } from "../actions/CancelButton";
+import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActions } from "../overlays/DialogActions";
 
 // spolecne akce formulare; validace a navigace zustavaji volajicimu
@@ -53,9 +54,13 @@ export function FormActions({
           </CancelButton>
         )}
         {onBack && (
-          <Button variant="secondary" disabled={pending || busy || backDisabled} onClick={onBack}>
+          <NavigationButton
+            size="default"
+            disabled={pending || busy || backDisabled}
+            onClick={onBack}
+          >
             <ArrowLeft size={16} aria-hidden="true" /> {backLabel ?? t("common.back")}
-          </Button>
+          </NavigationButton>
         )}
         <Button
           type={onSubmit ? "button" : "submit"}

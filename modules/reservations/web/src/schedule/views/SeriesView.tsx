@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -31,9 +32,9 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
   const list = useReservationSeries(!id);
   const detail = useSeriesDetail(id);
   const back = (
-    <Button variant="secondary" onClick={() => select("", { occurrence: "" })}>
+    <NavigationButton size="default" onClick={() => select("", { occurrence: "" })}>
       {t("booking.backToSeries")}
-    </Button>
+    </NavigationButton>
   );
   if (!id)
     return (

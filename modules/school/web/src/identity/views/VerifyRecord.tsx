@@ -13,6 +13,7 @@ import {
   DateText,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   Select,
@@ -50,9 +51,9 @@ export function VerifyRecord(props: Props) {
         title={props.name}
         description={t(`correction.${props.field}`)}
         actions={
-          <Button variant="secondary" onClick={props.close}>
+          <NavigationButton size="default" onClick={props.close}>
             {t("correction.back")}
-          </Button>
+          </NavigationButton>
         }
       />
       {query.isError ? (

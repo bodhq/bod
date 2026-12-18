@@ -1,26 +1,34 @@
+import { type Locale, locales } from "./languages";
+
 export type MessageShape<T> = { [K in keyof T]: string };
 
 type Dictionary = Record<string, string>;
-type Pair = { cs: Dictionary; en: Dictionary };
-type Combined<T extends readonly Pair[]> = T extends readonly [
-  infer First extends Pair,
-  ...infer Rest extends Pair[],
+export type Catalog<T> = {
+  cs: T;
+  en: MessageShape<T>;
+} & Partial<Record<Locale, Partial<MessageShape<T>>>>;
+
+type Part = Catalog<Dictionary>;
+type Combined<T extends readonly Part[]> = T extends readonly [
+  infer First extends Part,
+  ...infer Rest extends Part[],
 ]
   ? First["cs"] & Combined<Rest>
   : unknown;
 
 // doslovne typy ceskych textu umoznuji kontrolovat parametry prekladu
-export function mergeMessages<const T extends readonly Pair[]>(...parts: T) {
-  const cs: Dictionary = {};
-  const en: Dictionary = {};
+export function mergeMessages<const T extends readonly Part[]>(...parts: T) {
+  const messages = Object.fromEntries(locales.map((locale) => [locale, {}])) as Record<
+    Locale,
+    Dictionary
+  >;
   for (const part of parts) {
     if (import.meta.env?.DEV) {
       for (const key of Object.keys(part.cs)) {
-        if (Object.hasOwn(cs, key)) throw new Error(`Duplicate translation key: ${key}`);
+        if (Object.hasOwn(messages.cs, key)) throw new Error(`Duplicate translation key: ${key}`);
       }
     }
-    Object.assign(cs, part.cs);
-    Object.assign(en, part.en);
+    for (const locale of locales) Object.assign(messages[locale], part[locale]);
   }
-  return { cs: cs as Combined<T>, en: en as MessageShape<Combined<T>> };
+  return messages as Catalog<Combined<T>>;
 }

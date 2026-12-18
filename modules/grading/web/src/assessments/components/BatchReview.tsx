@@ -5,6 +5,7 @@ import {
   DataTable,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   request,
@@ -150,9 +151,9 @@ export function BatchReview({
               <ErrorState error={command.error} onRetry={() => void preview.refetch()} />
             )}
             <div className="page-actions">
-              <Button variant="secondary" disabled={command.isPending} onClick={onClose}>
+              <NavigationButton size="default" disabled={command.isPending} onClick={onClose}>
                 {t("batchBack")}
-              </Button>
+              </NavigationButton>
               <Button
                 disabled={!data.confirmation_available || preview.isFetching || changed}
                 isLoading={command.isPending}

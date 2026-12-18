@@ -11,6 +11,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -75,9 +76,9 @@ export function CollectionDetail({
           title={collection.collection_code}
           description={t("admin.collectionsHint")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {t("admin.back")}
-            </Button>
+            </NavigationButton>
           }
         />
         <DetailList

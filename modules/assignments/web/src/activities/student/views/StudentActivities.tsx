@@ -1,8 +1,8 @@
 import {
-  Button,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   useQueryValue,
@@ -40,9 +40,9 @@ export function StudentActivities() {
         <EmptyState
           title={t("activity.unavailable")}
           action={
-            <Button variant="secondary" onClick={() => select("")}>
+            <NavigationButton size="default" onClick={() => select("")}>
               {t("back")}
-            </Button>
+            </NavigationButton>
           }
         />
       </Panel>

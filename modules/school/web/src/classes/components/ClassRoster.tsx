@@ -4,7 +4,6 @@ import {
   addDays,
   Badge,
   Button,
-  ButtonLink,
   Checkbox,
   DatePicker,
   DateRangePicker,
@@ -16,6 +15,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationLink,
   Pagination,
   Panel,
   PanelHeader,
@@ -259,9 +259,9 @@ export function ClassRoster({
                       onDate={day}
                     />
                     {can("registry.manage") && row.registry_student_id && (
-                      <ButtonLink variant="secondary" href={registryHref(row.registry_student_id)}>
+                      <NavigationLink href={registryHref(row.registry_student_id)}>
                         {t("registry.navigation")}
-                      </ButtonLink>
+                      </NavigationLink>
                     )}
                     {can("school.manage") && (
                       <RowActions

@@ -8,6 +8,7 @@ import {
   ErrorState,
   LoadingState,
   ModuleLayout,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -63,9 +64,9 @@ export function AssessmentsView({ navigation }: { navigation: ReactNode }) {
           <PanelHeader
             title={t("assessments")}
             actions={
-              <Button variant="secondary" onClick={() => select("")}>
+              <NavigationButton size="default" onClick={() => select("")}>
                 {t("backToAssessments")}
-              </Button>
+              </NavigationButton>
             }
           />
           {detail.isPending ? (
@@ -96,9 +97,9 @@ export function AssessmentsView({ navigation }: { navigation: ReactNode }) {
                   key={row.id}
                   title={row.title}
                   actions={
-                    <Button variant="secondary" onClick={() => select(row.id)}>
+                    <NavigationButton size="default" onClick={() => select(row.id)}>
                       {t("open")}
-                    </Button>
+                    </NavigationButton>
                   }
                 >
                   <p>

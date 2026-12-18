@@ -4,6 +4,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Pagination,
   Panel,
   PanelHeader,
@@ -65,9 +66,9 @@ export function ExtraWorkspace() {
                   t("extra.title")
                 }
                 actions={
-                  <Button variant="secondary" onClick={() => setSelected(row.id)}>
+                  <NavigationButton size="default" onClick={() => setSelected(row.id)}>
                     {t("extra.open")}
-                  </Button>
+                  </NavigationButton>
                 }
               >
                 {(names.teaching_groups?.[row.group_id] || teaching.groups[row.group_id]) && (

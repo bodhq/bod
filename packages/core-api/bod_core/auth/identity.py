@@ -20,6 +20,9 @@ from bod_core.users.models import User, utcnow
 
 from .mfa import cipher
 from .models import IdentityDelivery, IdentityRateBucket, IdentityToken
+from .reset_email import compose_reset_email
+
+CODE_VALIDITY_MINUTES = 15
 
 
 def rate_limit(repo: DomainRepository, key: str, maximum: int) -> None:
@@ -62,18 +65,19 @@ def deliver(address: str, purpose: str, raw_token: str) -> None:
     message = EmailMessage()
     message["From"] = settings.smtp_sender
     message["To"] = address
-    message["Subject"] = (
-        "bod: aktivace účtu"
-        if purpose == "account_activation"
-        else "bod: obnova přístupu"
-        if purpose == "password_reset"
-        else "bod: ověření e-mailu"
-    )
-    message.set_content(
-        "Jednorázový ověřovací token pro bod:\n\n"
-        + raw_token
-        + "\n\nPlatnost je 15 minut. Pokud jsi o token nežádal/a, zprávu ignoruj."
-    )
+    if purpose == "password_reset":
+        compose_reset_email(message, raw_token, CODE_VALIDITY_MINUTES)
+    else:
+        message["Subject"] = (
+            "bod: aktivace účtu"
+            if purpose == "account_activation"
+            else "bod: ověření e-mailu"
+        )
+        message.set_content(
+            f"Jednorázový ověřovací token pro bod:\n\n{raw_token}\n\n"
+            f"Platnost je {CODE_VALIDITY_MINUTES} minut. "
+            "Pokud jsi o token nežádal/a, zprávu ignoruj."
+        )
     try:
         with smtplib.SMTP(
             settings.smtp_host or "", settings.smtp_port, timeout=10
@@ -117,7 +121,7 @@ def issue(
         delivery_method=delivery_method,
         address=user.email or "",
         token_hash=hashlib.sha256(token.encode()).hexdigest(),
-        expires_at=now + timedelta(minutes=15),
+        expires_at=now + timedelta(minutes=CODE_VALIDITY_MINUTES),
     )
     repo.add(entity)
     repo.flush()
