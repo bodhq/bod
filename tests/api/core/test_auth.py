@@ -1,6 +1,5 @@
 from datetime import UTC, datetime, timedelta
 
-from bod_core.access.models import UserRole
 from bod_core.auth.models import AuthSession
 from bod_core.auth.repository import AuthSessionRepository
 from bod_core.auth.service import SessionCleanupService, utcnow
@@ -10,38 +9,7 @@ from bod_core.users.models import User
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
-
-def create_user(
-    db: Session,
-    *,
-    username: str = "admin_bod",
-    password: str = "TestovaciHeslo123",
-    is_active: bool = True,
-) -> User:
-    user = User(
-        username=username,
-        hashed_password=get_password_hash(password),
-        must_change_password=False,
-        is_active=is_active,
-    )
-
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    db.add(UserRole(user_id=user.id, role_code="admin"))
-    db.commit()
-
-    return user
-
-
-def login(client: TestClient, username: str, password: str):
-    return client.post(
-        "/api/v1/auth/login",
-        json={
-            "username": username,
-            "password": password,
-        },
-    )
+from tests.api.factories.accounts import create_user, login
 
 
 def test_login_creates_hashed_database_session(
@@ -361,8 +329,8 @@ def test_own_sessions_are_available_before_and_after_password_change_without_rol
 ):
     from server.main import app
 
-    from .conftest import HEADERS
-    from .test_access import complete_password, issue, sign_in
+    from tests.api.factories.accounts import complete_password, issue, sign_in
+    from tests.api.support.http import HEADERS
 
     issued = issue(admin, roles=["student", "parent"])
     with TestClient(app, headers=HEADERS) as user:

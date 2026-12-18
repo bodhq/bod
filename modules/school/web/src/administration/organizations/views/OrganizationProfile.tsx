@@ -179,7 +179,7 @@ export function OrganizationForm({
   );
 }
 
-function InstitutionForm({
+export function InstitutionForm({
   organization,
   institution,
   onClose,

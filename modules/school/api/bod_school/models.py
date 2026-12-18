@@ -561,3 +561,53 @@ def preserve_scoped_person_role(
         select(assignments.c.user_id).where(assignments.c.role_code == scope.role_code)
     ).scalars():
         account_role_added(connection, identity, scope.role_code)
+
+
+class IdentityField(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_identity_fields"
+    student_id: UUID = Field(primary_key=True, foreign_key="registry_students.id")
+    field: str = Field(primary_key=True)
+    encrypted_value: str
+    reviewed_reports: str
+    source: str
+    verified_by: UUID = Field(foreign_key="users.id")
+    verified_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    valid_from: date
+    valid_until: date | None = None
+    version: UUID = Field(default_factory=uuid4)
+
+
+class IdentityAuthority(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_identity_authorities"
+    grant_id: UUID = Field(primary_key=True, foreign_key="parent_access_grants.id")
+    field: str = Field(primary_key=True)
+    verified_by: UUID = Field(foreign_key="users.id")
+    verified_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    valid_until: date
+    can_propose: bool
+    version: UUID = Field(default_factory=uuid4)
+
+
+class IdentityRequest(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "school_identity_requests"
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    student_id: UUID = Field(index=True, foreign_key="registry_students.id")
+    field: str
+    applicant_id: UUID = Field(index=True, foreign_key="users.id")
+    applicant_person_id: UUID = Field(foreign_key="persons.id")
+    authority_version: UUID | None = None
+    record_revision: str
+    encrypted_proposal: str | None = None
+    status: str = Field(index=True)
+    reason: str | None = None
+    submitted_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    expires_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False, index=True)
+    )
+    version: UUID = Field(default_factory=uuid4)

@@ -16,6 +16,21 @@ Připravte si uživatelské jméno a heslo od školy.
 Po přihlášení uvidíte přehled. V nabídce najdete například
 [rozvrh](timetable.md) nebo [docházku](attendance.md).
 
+## Jak požádám o opravu údajů žáka?
+
+1. Přepněte se do role žáka nebo rodiče a otevřete **Školu**.
+   Pokud máte přístup k více dětem, nejprve vyberte jméno.
+2. U úředního jména nebo rodného čísla zvolte **Nahlásit nesrovnalost**.
+   Stačí upozornit na chybu. Pokud máte oprávnění, můžete připojit návrh.
+3. Zvolte **Odeslat žádost**. Škola údaj ověří. Stav žádosti najdete
+   u stejného údaje. Otevřenou žádost můžete stáhnout.
+4. Pokud škola požádá o doplnění, přečtěte si důvod a použijte
+   **Doplnit žádost**. Doklady předložte osobně ve škole.
+
+Z bezpečnostních důvodů uvidíte jen část údaje. Pokud dítě nebo údaj
+v nabídce chybí, požádejte školu o kontrolu oprávnění. Přístup rodiče
+ke známkám sám o sobě nestačí. Změna jména v profilu upraví pouze účet.
+
 ## Jak obnovím zapomenuté heslo?
 
 1. Na přihlašovací stránce vyberte **Zapomenuté heslo**.

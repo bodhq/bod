@@ -24,7 +24,8 @@ class PersonCreate(PersonFields, IdempotentCommand):
 
 
 class PersonUpdate(PersonFields, RevisionCommand):
-    pass
+    legacy_default_fields = frozenset({"reason"})
+    reason: str | None = Field(default=None, min_length=1, max_length=1000)
 
 
 class PersonRead(DomainRead):

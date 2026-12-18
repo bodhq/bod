@@ -12,6 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { CorrectionQueue } from "../../identity/views/CorrectionQueue";
 import { PeopleView } from "../../people/views/PeopleView";
 import { IssuedAccess } from "../../registry/students/views/IssuedAccess";
 import {
@@ -34,6 +35,7 @@ export function SchoolAdministration({
   section: SchoolAdministrationSection;
   onProfile: () => void;
 }) {
+  if (section === "corrections") return <CorrectionQueue />;
   if (section === "incidents") return <IncidentsView />;
   if (section === "people") return <PeopleView />;
   if (section === "issuance") return <IssuedAccess />;

@@ -1,0 +1,322 @@
+from uuid import uuid4
+
+from tests.api.factories.timetable import setup_plan
+from tests.api.support.http import post
+
+
+def next_year(api):
+    return post(
+        api,
+        "school/school-years",
+        {
+            "name": "2027/2028",
+            "starts_on": "2027-09-01",
+            "ends_on": "2028-07-01",
+        },
+    )
+
+
+def request_for(data, target, **overrides):
+    return {
+        "source_school_year_id": data["year"]["id"],
+        "target_school_year_id": target["id"],
+        "classes": [{"source_class_id": data["cls"]["id"], "target_name": "2.A"}],
+    } | overrides
+
+
+def confirm(api, preview):
+    command = {"command_id": str(uuid4()), "expected_revision": preview["revision"]}
+    path = "/api/v1/school/year-rollovers/" + preview["id"] + "/confirm"
+    response = api.post(path, json=command)
+    assert response.status_code == 200, response.text
+    assert api.post(path, json=command).json() == response.json()
+    return response.json()
+
+
+def test_merge_uses_one_stable_target_and_preserves_history(
+    api, teacher, student, clients
+):
+    data = setup_plan(api, teacher, student)
+    other = clients("student")
+    source = post(
+        api,
+        "school/classes",
+        {
+            "school_year_id": data["year"]["id"],
+            "name": "1.B",
+        },
+    )
+    post(
+        api,
+        "school/class-enrollments",
+        {
+            "class_id": source["id"],
+            "student_id": str(other.actor_id),
+            "valid_from": "2026-09-01",
+        },
+    )
+    group = post(
+        api,
+        "school/teaching-groups",
+        {
+            "school_year_id": data["year"]["id"],
+            "name": "1.B",
+            "membership_mode": "class_enrollment",
+            "source_class_id": source["id"],
+        },
+    )
+    target = next_year(api)
+    target_id = str(uuid4())
+    request = request_for(
+        data,
+        target,
+        classes=[
+            {
+                "source_class_id": identity,
+                "target_name": "2.A",
+                "target_class_id": target_id,
+            }
+            for identity in (data["cls"]["id"], source["id"])
+        ],
+    )
+    blocked = post(api, "school/year-rollovers/previews", request)
+    assert blocked["can_confirm"] is False
+    assert {issue["code"] for issue in blocked["blocking_issues"]} == {
+        "rollover_group_targets_required"
+    }
+    request["group_destinations"] = [
+        {"source_group_id": identity, "target_class_id": target_id}
+        for identity in (data["group"]["id"], group["id"])
+    ]
+    preview = post(api, "school/year-rollovers/previews", request)
+    assert preview["can_confirm"] is True, preview
+    assert preview["group_count"] == 1
+    assert len(api.get("/api/v1/school/classes").json()) == 2
+    result = confirm(api, preview)
+    assert result["class_ids"] == [target_id]
+    assert result["student_count"] == 2
+    assert len(result["group_ids"]) == 1
+    enrollments = api.get("/api/v1/school/class-enrollments").json()
+    assert len(enrollments) == 4
+    assert {r["student_id"] for r in enrollments if r["class_id"] == target_id} == {
+        str(student.actor_id),
+        str(other.actor_id),
+    }
+
+
+def test_split_copies_teaching_to_all_explicit_targets(api, teacher, student, clients):
+    data = setup_plan(api, teacher, student)
+    other = clients("student")
+    post(
+        api,
+        "school/class-enrollments",
+        {
+            "class_id": data["cls"]["id"],
+            "student_id": str(other.actor_id),
+            "valid_from": "2026-09-01",
+        },
+    )
+    request = request_for(
+        data,
+        next_year(api),
+        classes=[
+            {
+                "source_class_id": data["cls"]["id"],
+                "target_name": name,
+                "default_for_source": index == 0,
+            }
+            for index, name in enumerate(("2.A", "2.B"))
+        ],
+        student_destinations=[
+            {"student_id": str(other.actor_id), "target_class_name": "2.B"}
+        ],
+    )
+    blocked = post(api, "school/year-rollovers/previews", request)
+    assert not blocked["can_confirm"]
+    assert blocked["blocking_issues"][0]["context"]["target_class_names"] == [
+        "2.A",
+        "2.B",
+    ]
+    request["group_destinations"] = [
+        {"source_group_id": data["group"]["id"], "target_class_name": name}
+        for name in ("2.A", "2.B")
+    ]
+    preview = post(api, "school/year-rollovers/previews", request)
+    assert preview["can_confirm"], preview
+    result = confirm(api, preview)
+    assert len(result["group_ids"]) == 2
+    assignments = api.get("/api/v1/timetable/teaching-assignments").json()
+    new = [r for r in assignments if r["group_id"] in result["group_ids"]]
+    assert len(new) == 2
+    weeks = api.get("/api/v1/timetable/teaching-assignment-weeks").json()
+    assert (
+        len([r for r in weeks if r["teaching_assignment_id"] in {a["id"] for a in new}])
+        == 4
+    )
+
+
+def test_individual_repeater_from_graduating_class_is_enrolled(
+    api, teacher, student, clients
+):
+    data = setup_plan(api, teacher, student)
+    repeater = clients("student")
+    graduate = clients("student")
+    final_class = post(
+        api,
+        "school/classes",
+        {
+            "school_year_id": data["year"]["id"],
+            "name": "4.A",
+        },
+    )
+    for child in (repeater, graduate):
+        post(
+            api,
+            "school/class-enrollments",
+            {
+                "class_id": final_class["id"],
+                "student_id": str(child.actor_id),
+                "valid_from": "2026-09-01",
+            },
+        )
+    target = next_year(api)
+    target_id = str(uuid4())
+    request = request_for(
+        data,
+        target,
+        classes=[
+            {
+                "source_class_id": data["cls"]["id"],
+                "target_name": "2.A",
+                "target_class_id": target_id,
+            }
+        ],
+        graduate_class_ids=[final_class["id"]],
+        student_destinations=[
+            {
+                "student_id": str(repeater.actor_id),
+                "target_class_id": target_id,
+            }
+        ],
+        copy_groups=False,
+        copy_teaching_assignments=False,
+    )
+    preview = post(api, "school/year-rollovers/previews", request)
+    assert preview["can_confirm"], preview
+    result = confirm(api, preview)
+    assert result["student_count"] == 2
+    assert result["graduated_student_ids"] == [str(graduate.actor_id)]
+    rows = api.get("/api/v1/school/class-enrollments").json()
+    assert len([r for r in rows if r["student_id"] == str(repeater.actor_id)]) == 2
+    assert any(
+        r["student_id"] == str(repeater.actor_id) and r["class_id"] == target_id
+        for r in rows
+    )
+
+
+def test_merge_reuses_identical_teaching_and_rejects_different_workload(
+    api, teacher, student, clients
+):
+    data = setup_plan(api, teacher, student)
+    second_class = post(
+        api, "school/classes", {"school_year_id": data["year"]["id"], "name": "1.B"}
+    )
+    second_group = post(
+        api,
+        "school/teaching-groups",
+        {
+            "school_year_id": data["year"]["id"],
+            "name": "1.B",
+            "membership_mode": "class_enrollment",
+            "source_class_id": second_class["id"],
+        },
+    )
+    second_assignment = post(
+        api,
+        "timetable/teaching-assignments",
+        {
+            "teaching_plan_id": data["plan"]["id"],
+            "group_id": second_group["id"],
+            "subject_id": data["subject"]["id"],
+            "teacher_id": str(teacher.actor_id),
+        },
+    )
+    for week in data["weeks"]:
+        post(
+            api,
+            "timetable/teaching-assignment-weeks",
+            {
+                "teaching_assignment_id": second_assignment["id"],
+                "cycle_week_id": week["id"],
+                "periods": 2,
+            },
+        )
+    request = request_for(
+        data,
+        next_year(api),
+        classes=[
+            {"source_class_id": identity, "target_name": "2.A"}
+            for identity in (data["cls"]["id"], second_class["id"])
+        ],
+        group_destinations=[
+            {"source_group_id": identity, "target_class_name": "2.A"}
+            for identity in (data["group"]["id"], second_group["id"])
+        ],
+    )
+    preview = post(api, "school/year-rollovers/previews", request)
+    assert not preview["can_confirm"]
+    assert (
+        preview["blocking_issues"][0]["code"] == "rollover_assignment_workload_conflict"
+    )
+    assert len(api.get("/api/v1/school/classes").json()) == 2
+    for week in data["weeks"]:
+        response = api.patch(
+            "/api/v1/timetable/teaching-assignment-weeks/"
+            + second_assignment["id"]
+            + "/"
+            + week["id"],
+            json={"periods": 1},
+        )
+        assert response.status_code == 200, response.text
+    preview = post(api, "school/year-rollovers/previews", request)
+    assert preview["can_confirm"], preview
+    result = confirm(api, preview)
+    new = [
+        a
+        for a in api.get("/api/v1/timetable/teaching-assignments").json()
+        if a["group_id"] in result["group_ids"]
+    ]
+    assert len(new) == 1
+
+
+def test_rollover_rejects_stale_preview_and_conflicting_target_specs(
+    api, teacher, student
+):
+    data = setup_plan(api, teacher, student)
+    target = next_year(api)
+    request = request_for(
+        data, target, copy_groups=False, copy_teaching_assignments=False
+    )
+    preview = post(api, "school/year-rollovers/previews", request)
+    post(api, "school/classes", {"school_year_id": target["id"], "name": "Changed"})
+    response = api.post(
+        "/api/v1/school/year-rollovers/" + preview["id"] + "/confirm",
+        json={
+            "command_id": str(uuid4()),
+            "expected_revision": preview["revision"],
+        },
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["reason"] == "stale_rollover_preview"
+    conflict = request | {
+        "classes": request["classes"]
+        + [
+            request["classes"][0]
+            | {
+                "class_teacher_id": str(teacher.actor_id),
+            }
+        ]
+    }
+    response = api.post("/api/v1/school/year-rollovers/previews", json=conflict)
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["reason"] == "rollover_target_conflict"

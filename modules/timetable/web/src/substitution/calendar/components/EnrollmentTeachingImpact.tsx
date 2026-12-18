@@ -12,6 +12,7 @@ import {
   Pagination,
   RecordRow,
   usePermissions,
+  useReferenceNames,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -26,9 +27,10 @@ export function EnrollmentTeachingImpact(props: EnrollmentImpactProps) {
 }
 
 EnrollmentTeachingImpact.canAccess = (can: ReturnType<typeof usePermissions>) =>
-  can("timetable.edit") || can("timetable.substitute");
+  can("school.manage") && (can("timetable.edit") || can("timetable.substitute"));
 function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
   const { t } = useTranslation("timetable");
+  const names = useReferenceNames(["users"]);
   const [offset, setOffset] = useState(0);
   const [period, setPeriod] = useState(() => ({
     from: preview.effective_on,
@@ -76,6 +78,22 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
             ) : (
               query.data && (
                 <>
+                  <p>
+                    {t("eventImpact.groupsAffected", {
+                      groups: query.data.affected_group_ids.length,
+                      lessons: query.data.total,
+                    })}
+                  </p>
+                  {query.data.blocking_reasons.length > 0 && (
+                    <p role="alert">
+                      {t("eventImpact.blockedMove", { count: query.data.blocking_reasons.length })}
+                    </p>
+                  )}
+                  {query.data.warnings.includes("existing_substitution") && (
+                    <p role="status">
+                      {t("eventImpact.substitutions", { count: query.data.substitution_count })}
+                    </p>
+                  )}
                   {!query.data.coverage_complete && (
                     <p role="alert">{t("eventImpact.incompleteEnrollment")}</p>
                   )}
@@ -99,6 +117,23 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
                             {" – "}
                             <DateText value={row.ends_at} includeTime />
                           </p>
+                          {row.replacement_teacher_id ? (
+                            <p>
+                              {t("eventImpact.substitution")}{" "}
+                              {names.users?.[row.original_teacher_id] &&
+                              names.users?.[row.replacement_teacher_id]
+                                ? t("eventImpact.teacherChange", {
+                                    from: names.users[row.original_teacher_id] ?? "",
+                                    to: names.users[row.replacement_teacher_id] ?? "",
+                                  })
+                                : names.users?.[row.replacement_teacher_id]}
+                            </p>
+                          ) : (
+                            <p>
+                              {row.change_type === "modified" && t("eventImpact.adjusted")}{" "}
+                              {names.users?.[row.teacher_id]}
+                            </p>
+                          )}
                           <p>
                             {t("eventImpact.membershipCounts", {
                               leaving: row.leaving_student_ids.length,

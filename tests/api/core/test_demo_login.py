@@ -5,7 +5,7 @@ from cryptography.fernet import Fernet
 from pydantic import SecretStr
 from sqlmodel import select
 
-from .test_auth import create_user, login
+from tests.api.factories.accounts import create_user, login
 
 
 def test_factor_challenge(client, db, monkeypatch):

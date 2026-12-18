@@ -7,6 +7,7 @@ import type {
 import type { ApiError } from "@bod/core";
 
 import {
+  addDays,
   recordQueries,
   useAuthStore,
   useRecordCatalog,
@@ -41,8 +42,13 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
   };
   const year = String(scope?.defaults.school_year_id ?? "");
   const [date, setDate] = useState(context.date ?? scope?.interval.start ?? "");
+  const [lastDay, setLastDay] = useState("");
   const validDate =
-    !!year && !!date && date >= (scope?.interval.start ?? "") && date < (scope?.interval.end ?? "");
+    (!lastDay || (lastDay >= date && lastDay < (scope?.interval.end ?? ""))) &&
+    !!year &&
+    !!date &&
+    date >= (scope?.interval.start ?? "") &&
+    date < (scope?.interval.end ?? "");
   const classes = useQuery(recordQueries.all(getResource("classes")));
   const candidates = useUnassignedStudents(year, validDate ? date : "", !context.student);
   const command = useEnrollmentCommand();
@@ -90,6 +96,7 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
         : {
             school_year_id: year,
             effective_on: date,
+            ...(lastDay ? { valid_to: addDays(lastDay, 1) } : {}),
             transfers: selected.map((student) => ({
               student_id: student,
               target_class_id: target,
@@ -160,9 +167,10 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
     setter((ids) => (checked ? [...new Set([...ids, id])] : ids.filter((value) => value !== id)));
   const dirty =
     !saved &&
-    (context.student
-      ? !!target || date !== (context.date ?? scope?.interval.start ?? "")
-      : selected.length > 0);
+    (!!lastDay ||
+      (context.student
+        ? !!target || date !== (context.date ?? scope?.interval.start ?? "")
+        : selected.length > 0));
   useUnsavedChanges(dirty);
   return {
     t,
@@ -171,6 +179,8 @@ export function useBulkEnrollment(context: EnrollmentContext = {}) {
     context,
     date,
     validDate,
+    lastDay,
+    setLastDay,
     setDate: (value: string) => {
       setDate(value);
       if (!context.student) setSelected([]);

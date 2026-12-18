@@ -1,10 +1,10 @@
 import {
   DisclosureSummary,
-  EmptyState,
   i18n as moduleI18n,
   Panel,
   RelatedRecords,
   ResourceManager,
+  useAuthStore,
   useTranslation as useModuleTranslation,
   usePermissions,
 } from "@bod/core";
@@ -14,13 +14,18 @@ import { SchoolClassesView } from "../../classes/views/SchoolClassesView";
 import { StudentFamilies } from "../../families/components/StudentFamilies";
 import { PlanningGroups } from "../../groups/components/PlanningGroups";
 import { DivisionCompleteness } from "../../groups/inspection/components/DivisionCompleteness";
+import { MyRecordsView } from "../../identity/views/MyRecordsView";
 import { StudentRegistryView } from "../../registry/students/views/StudentRegistryView";
 import { SchoolYearsView } from "../../years/views/SchoolYearsView";
+import { schoolRole } from "../roles";
 import { SchoolWorkspace } from "./SchoolWorkspace";
-
 export function SchoolView() {
   useModuleTranslation("school");
+  const role = useAuthStore((state) => schoolRole(state.user));
   const can = usePermissions();
+  if ((role === "student" || role === "parent") && can("profile.self.read"))
+    return <MyRecordsView />;
+
   return (
     <SchoolWorkspace
       renderAdministration={(section, onProfile) => (
@@ -28,16 +33,7 @@ export function SchoolView() {
       )}
       renderResource={(resource, filters) => {
         if (resource.id === "registry_students") return <StudentRegistryView />;
-        if (resource.id === "parent_students")
-          return can("users.manage") ? (
-            <StudentFamilies />
-          ) : (
-            <EmptyState
-              title={moduleI18n.t("school:copy.managingStudentsAndParentsRequiresAccessTo")}
-            >
-              {moduleI18n.t("school:copy.askAnAdministratorForAccountManagementPermission")}
-            </EmptyState>
-          );
+        if (resource.id === "parent_students") return <StudentFamilies />;
         if (resource.id === "school_years") return <SchoolYearsView />;
         if (resource.id === "classes") return <SchoolClassesView filters={filters} />;
         if (resource.id === "group_divisions")

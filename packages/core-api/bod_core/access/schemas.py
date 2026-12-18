@@ -169,7 +169,19 @@ class UserDirectoryRead(BaseModel):
     total: int
 
 
+class ProfileSources(BaseModel):
+    school_name_source: Literal["persons"] = "persons"
+    school_first_name: str | None
+    school_last_name: str | None
+    display_name_source: Literal["users"] = "users"
+    login_email_source: Literal["users"] = "users"
+    login_email_verified: bool
+    editable_fields: list[str]
+    can_edit_school_name: bool
+
+
 class MeRead(UserRead):
+    profile_sources: ProfileSources | None = None
     mfa_setup_required: bool = False
     active_role: str | None = None
     active_context: str | None = None

@@ -5,6 +5,7 @@ import {
   AsyncList,
   addDays,
   Button,
+  Checkbox,
   DateText,
   DetailList,
   DetailSection,
@@ -25,6 +26,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { AuthorityEditor } from "../../../identity/components/AuthorityEditor";
 import { familyAccessQueries } from "../api";
 import { GrantEditor, RevokeGrantForm, StudentAccessForm } from "../components/AccessForms";
 
@@ -43,7 +45,8 @@ export function FamilyAccessView({
   const [offset, setOffset] = useState(0);
   const studentId = String(student.id);
   const context = useQuery(familyAccessQueries.student(studentId));
-  const grants = useQuery(familyAccessQueries.grants(studentId, offset));
+  const [reviewOnly, filter] = useState(false);
+  const grants = useQuery(familyAccessQueries.grants(studentId, offset, reviewOnly));
   const [grantParent, setGrantParent] = useState<string | null>(null);
   const [revoke, setRevoke] = useState<AccessGrantRead | null>(null);
   const [editContext, setEditContext] = useState(false);
@@ -146,6 +149,14 @@ export function FamilyAccessView({
         </DetailSection>
         <DetailSection title={t("familyAccess.grants")}>
           <p>{t("familyAccess.statusHint")}</p>
+          <Checkbox
+            label={t("correction.reviewOnly")}
+            checked={reviewOnly}
+            onChange={(event) => {
+              filter(event.target.checked);
+              setOffset(0);
+            }}
+          />
           <AsyncList
             state={queryContent(grants)}
             onRetry={() => grants.refetch()}
@@ -172,6 +183,8 @@ export function FamilyAccessView({
                     )
                   }
                 >
+                  <AuthorityEditor grant={item.data} />
+                  {item.data.review_required && <p role="status">{t("families.review")}</p>}
                   {!parentIds.includes(item.data.parent_id) && <p>{t("familyAccess.unlinked")}</p>}
                   <DetailList
                     layout="columns"

@@ -285,9 +285,10 @@ spojení z Caddy. API běží bez Linux capabilities a nemůže získat další
 oprávnění. Prohlížeč dostává ochranu proti vložení aplikace do cizího rámce,
 MIME sniffingu a předávání celé URL při přechodu na jiný web.
 
-Zdrojový instalátor pro vývoj lze spustit jako `python -m deploy`.
-`deploy/cli.py` vlastní příkazy, `installation.py` konfiguraci a životní cyklus,
-`release.py` sestavení runtime a `artifacts.py` přenos přes ORAS.
+Z kořene repozitáře spustíte vývojovou verzi instalátoru včetně závislostí
+příkazem `scripts/run uv run --all-packages --frozen python -m deploy --help`.
+Rozdělení příkazů, aktualizací a přenosu balíčků popisuje
+[mapa instalátoru](../development/code-map.md#instalátor).
 
 Katalog vydání používá stabilní verze `X.Y.Z`; předběžná vydání
 instalátor nepřijímá. PostgreSQL, Redis i Caddy jsou připnuté na přesné digesty,
@@ -358,6 +359,28 @@ odesílatele a serveru tyto operace vracejí chybu nedostupné služby; samotné
 ověřovací aplikace SMTP nepotřebuje. `REQUIRE_PRIVILEGED_MFA=true` zapínejte až po
 nastavení druhého faktoru u správců a ověření obnovy přístupu.
 
+
+## Ověřování školních údajů
+
+Před aktualizací zazálohujte databázi, konfiguraci a média. Při obnově
+zachovejte původní `CREDENTIAL_ENCRYPTION_KEY`. Ověřování údajů vyžaduje
+důvěryhodné HTTPS. Do logů proxy a trasování neukládejte těla požadavků
+ani odpovědí. Šifrované návrhy oprav jsou dostupné nejdéle 30 dnů.
+
+V adresáři instalace nastavte každodenní údržbu pod účtem správce
+instalace, například přes plánovač úloh serveru. Příkaz také obnovuje
+doručení oznámení a odstraňuje nepřipojené přílohy po skončení platnosti.
+
+```sh
+docker compose --env-file config.env --env-file images.env -f compose.yml \
+  exec -T api python -m server.scripts.maintain_records
+```
+
+Kontrolujte návratový kód úlohy. Zálohy mají samostatnou dobu uchování.
+Právo ověřovat údaje (`school.identity.verify`) přidělte jen odpovědným
+pracovníkům. Pro zobrazení celé hodnoty je navíc nutné
+`school.identity.reveal`, opětovné ověření heslem a případně druhý faktor.
+Zobrazení se zaznamená do auditu.
 
 ## Push oznámení
 

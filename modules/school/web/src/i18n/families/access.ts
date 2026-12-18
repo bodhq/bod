@@ -8,7 +8,7 @@ export const cs = {
   "familyAccess.title": "Přístup k údajům žáka",
   "familyAccess.back": "Zpět na rodinné vazby",
   "familyAccess.hint":
-    "Rodinná vazba propojuje osoby. Rozsah přístupu k údajům a podávání omluvenek určují pověření níže. Zkontrolujte i výchozí pověření vytvořená z rodinné vazby.",
+    "Zde povolíte čtení školních záznamů a podávání omluvenek. Pověření nezpřístupňuje rodné číslo ani úpravu matriky.",
   "familyAccess.parents": "Přiřazené kontakty",
   "familyAccess.noParents": "Nejprve přiřaďte rodiče nebo kontakt v rodinných vazbách.",
   "familyAccess.create": "Udělit přístup",
@@ -84,7 +84,7 @@ export const en = {
   "familyAccess.title": "Access to student records",
   "familyAccess.back": "Back to family links",
   "familyAccess.hint":
-    "A family link connects people. The grants below determine access to records and excuse requests. Review any default grants created from a family link.",
+    "These grants cover school records and absence requests. They do not allow access to personal ID numbers or changes to the register.",
   "familyAccess.parents": "Linked contacts",
   "familyAccess.noParents": "First link a parent or contact in family links.",
   "familyAccess.create": "Grant access",

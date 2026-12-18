@@ -2,6 +2,7 @@ import type {
   ConfirmProfile,
   CreateSnapshot,
   FieldGuidance,
+  GuidanceRequest,
   ImportedCodeList,
   ImportOfficialCodes,
   ProfileConfirmationRead,
@@ -14,16 +15,54 @@ import type {
   SnapshotPreview,
 } from "@bod/api-client";
 
-import { exportSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdExportGet } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, collectPages, i18n, request, useDomainCommand } from "@bod/core";
-import { queryOptions } from "@tanstack/react-query";
+import {
+  exportSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdExportGet,
+  institutionChoicesApiV1RegistryReportProfilesInstitutionsGet,
+  previewGuidanceApiV1RegistryReportProfilesProfileIdRecordsGuidancePreviewPost,
+} from "@bod/api-client/sdk.gen";
+import {
+  apiClient,
+  apiData,
+  collectPages,
+  i18n,
+  request,
+  useDomainCommand,
+  workspaceKey,
+} from "@bod/core";
+import { queryOptions, useQueryClient } from "@tanstack/react-query";
 
 const scope = "school-administration";
 const profiles = "/api/v1/registry/report-profiles";
 const collections = "/api/v1/registry/collections";
 type Payload<T> = Omit<T, "command_id">;
 
+export async function previewFields(profile_id: string, body: GuidanceRequest) {
+  return apiData(
+    await previewGuidanceApiV1RegistryReportProfilesProfileIdRecordsGuidancePreviewPost({
+      client: apiClient,
+      path: { profile_id },
+      body,
+    }),
+  );
+}
+
 export const reporting = {
+  schools: () =>
+    queryOptions({
+      queryKey: [scope, "report-institutions"],
+      queryFn: ({ signal }) =>
+        collectPages(
+          async (offset, limit) =>
+            apiData(
+              await institutionChoicesApiV1RegistryReportProfilesInstitutionsGet({
+                client: apiClient,
+                signal,
+                query: { offset, limit },
+              }),
+            ),
+          signal,
+        ),
+    }),
   profiles: () =>
     queryOptions({
       queryKey: [scope, "report-profiles"],
@@ -125,6 +164,7 @@ export const reporting = {
 
 export function useReportingActions() {
   const command = useDomainCommand(scope);
+  const cache = useQueryClient();
   return {
     ...command,
     importCodes: (id: string, body: Payload<ImportOfficialCodes>) =>
@@ -133,11 +173,17 @@ export function useReportingActions() {
       >,
     confirm: (id: string, body: Payload<ConfirmProfile>) =>
       command.mutateAsync({ path: `${profiles}/${id}/confirmations`, body }),
-    record: (id: string, body: Payload<ReportingRecordCreate>) =>
-      command.mutateAsync({
+    record: async (id: string, body: Payload<ReportingRecordCreate>) => {
+      const result = (await command.mutateAsync({
         path: `${profiles}/${id}/records`,
         body,
-      }) as Promise<ReportingRecordRead>,
+      })) as ReportingRecordRead;
+      void cache.invalidateQueries({
+        queryKey: [...workspaceKey, "registry-student", body.student_id],
+      });
+      void cache.invalidateQueries({ queryKey: [...workspaceKey, "registry-students"] });
+      return result;
+    },
     snapshot: (id: string, body: Payload<CreateSnapshot>) =>
       command.mutateAsync({ path: `${collections}/${id}/snapshots`, body }) as Promise<Snapshot>,
     receipt: (id: string, snapshot: string, body: Payload<ReportReceipt>) =>

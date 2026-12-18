@@ -6,6 +6,7 @@
   "routers": [
     "routes.people",
     "routes.parent_access",
+    "routes.identity",
     "routes.teacher_qualifications",
     "routes.rollover",
     "routes.imports",
@@ -49,6 +50,9 @@
     "teacher_subject_qualifications",
     "student_access_contexts",
     "parent_access_grants",
+    "school_identity_fields",
+    "school_identity_authorities",
+    "school_identity_requests",
     "registry_students",
     "registry_organizations",
     "registry_institutions",
@@ -68,6 +72,8 @@
     "registry_ministry_receipts"
   ],
   "permissions": {
+    "school.identity.verify": "Ověřovat identifikační údaje a zastoupení žáků",
+    "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
     "school.manage": "Spravovat evidenci školy, tříd a skupin",
     "registry.manage": "Spravovat matriční evidenci",
     "incidents.manage": "Spravovat omezenou evidenci úrazů",
@@ -102,6 +108,11 @@
       "people.has_role": "people.has_role",
       "people.account_roles": "people.account_roles",
       "people.account_issued": "people.account_issued",
+      "people.identity_conflict": "people.identity_conflict",
+      "communication.direct": "people.check_direct",
+      "notification.types": "identity.service.notification_types",
+      "notification.authorize": "identity.service.notification_authorize",
+      "maintenance.cleanup": "identity.service.purge_expired",
       "people.changed": "people.person_changed"
     }
   }

@@ -131,6 +131,7 @@ def enrollment_teaching_impact(
             versions,
             date_from=payload.date_from,
             date_to=payload.date_to,
+            include_change_details=True,
         ):
             if row["group_id"] not in group_ids:
                 continue
@@ -155,6 +156,11 @@ def enrollment_teaching_impact(
                 continue
             lessons.append(
                 EnrollmentTeachingImpactItem(
+                    change_type=row["change_type"],
+                    change_id=row.get("change_id"),
+                    original_teacher_id=row["original_teacher_id"],
+                    teacher_id=row["teacher_id"],
+                    replacement_teacher_id=row.get("replacement_teacher_id"),
                     timetable_entry_id=row["timetable_entry_id"],
                     lesson_occurrence_id=row["lesson_occurrence_id"],
                     scheduled_date=row["scheduled_date"],
@@ -169,7 +175,20 @@ def enrollment_teaching_impact(
                 )
             )
         lessons.sort(key=lambda item: (item.starts_at, str(item.timetable_entry_id)))
+        substitutions = sum(item.replacement_teacher_id is not None for item in lessons)
+        warnings = []
+        if substitutions:
+            warnings.append("existing_substitution")
+        if covered_until < payload.date_to:
+            warnings.append("incomplete_timetable_coverage")
+        blocking = {
+            code for transfer in preview.rows for code in transfer.conflicts
+        } | {issue.reason for issue in preview.validation_issues}
         return EnrollmentTeachingImpactRead(
+            affected_group_ids=sorted(group_ids, key=str),
+            substitution_count=substitutions,
+            blocking_reasons=sorted(blocking),
+            warnings=warnings,
             preview_revision=preview.preview_revision,
             preview_confirmation_available=preview.confirmation_available,
             teaching_revision=digest([row.model_dump(mode="json") for row in lessons]),
@@ -895,22 +914,6 @@ def schedule(
     )
     manager = bool({"timetable.edit", "timetable.substitute"} & set(actor.permissions))
     grants = active_grants(current.repo, actor)
-    if student_id is not None and not manager:
-        authorize(
-            (actor.context_type == "student" and actor.person_id == student_id)
-            or (
-                actor.context_type == "parent"
-                and bool(
-                    current.repo.rows(
-                        "parent_students",
-                        parent_id=actor.person_id,
-                        student_id=student_id,
-                    )
-                )
-            )
-            or bool(grants),
-            "Nemáš přístup k rozvrhu žáka.",
-        )
     from bod_school.parent_access import ParentAccessSnapshot
 
     parent_access = (
@@ -918,6 +921,13 @@ def schedule(
         if actor.context_type == "parent"
         else None
     )
+    if student_id is not None and not manager:
+        authorize(
+            (actor.context_type == "student" and actor.person_id == student_id)
+            or (parent_access is not None and student_id in parent_access.students())
+            or bool(grants),
+            "Nemáš přístup k rozvrhu žáka.",
+        )
     plans = {p["id"]: p for p in current.repo.rows("teaching_plans")}
     versions = {v["id"]: v for v in current.repo.rows("timetable_versions")}
     result = []

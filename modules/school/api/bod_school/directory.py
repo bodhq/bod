@@ -150,6 +150,23 @@ def resolve_directory(
             .select_from(people.outerjoin(users, users.c.person_id == people.c.id))
             .where(people.c.is_active.is_(True))
         )
+        if communication:
+            registry = repo.table("registry_students")
+            query = query.where(
+                ~select(1)
+                .where(
+                    (
+                        (registry.c.person_id == people.c.id)
+                        & registry.c.linked_user_id.is_not(None)
+                        & (registry.c.linked_user_id != users.c.id)
+                    )
+                    | (
+                        (registry.c.linked_user_id == users.c.id)
+                        & (registry.c.person_id != people.c.id)
+                    )
+                )
+                .exists()
+            )
         if allowed is not None:
             query = query.where(people.c.id.in_(allowed))
         if filters.school_role:

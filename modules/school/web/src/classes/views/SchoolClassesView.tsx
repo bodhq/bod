@@ -28,7 +28,7 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   const { t } = useTranslation("school");
   const model = useSchoolClasses();
   const pending =
-    model.classes.isPending || model.enrollments.isPending || model.registry?.isPending;
+    model.classes.isPending || model.enrollments.isPending || model.students?.isPending;
   const failed = model.classes.isError || model.enrollments.isError;
   return (
     <div className="ui-stack">
@@ -109,8 +109,8 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
                   fieldWidth="standard"
                 />
               </PanelToolbar>
-              {model.registry?.isError && (
-                <ErrorState error={model.registry.error} onRetry={model.registry.refetch} />
+              {model.students?.isError && (
+                <ErrorState error={model.students.error} onRetry={model.students.refetch} />
               )}
               {failed ? (
                 <ErrorState
@@ -176,13 +176,16 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
         </Panel>
       )}
       {model.editor &&
-        (model.canManageUsers && model.accounts.isPending ? (
+        (model.canAssignTeachers && model.teachersQuery.isPending ? (
           <Panel>
             <Skeleton variant="control" />
           </Panel>
-        ) : model.accounts.isError ? (
+        ) : model.teachersQuery.isError ? (
           <Panel>
-            <ErrorState error={model.accounts.error} onRetry={() => model.accounts.refetch()} />
+            <ErrorState
+              error={model.teachersQuery.error}
+              onRetry={() => model.teachersQuery.refetch()}
+            />
             <Button variant="secondary" onClick={() => model.setEditor(null)}>
               {t("classes.cancel")}
             </Button>
@@ -198,7 +201,7 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
             onClose={() => model.setEditor(null)}
             label={t(model.editor.id ? "classes.save" : "classes.createAndContinue")}
           >
-            {model.canManageUsers && !Object.keys(model.teacherOptions).length && (
+            {model.canAssignTeachers && !Object.keys(model.teacherOptions).length && (
               <p className="text-sm text-(--color-muted-foreground)">{t("classes.teacherHint")}</p>
             )}
           </RecordDialog>

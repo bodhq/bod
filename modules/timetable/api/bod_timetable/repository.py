@@ -230,6 +230,7 @@ def resolved_lessons(
     date_from: date | None = None,
     date_to: date | None = None,
     include_cancelled: bool = False,
+    include_change_details: bool = False,
 ) -> list[dict[str, Any]]:
     if versions is None:
         versions = [
@@ -375,6 +376,16 @@ def resolved_lessons(
                         or assignment["teacher_id"],
                         "room_id": room_id,
                         "change_type": change["change_type"] if change else None,
+                        **(
+                            {
+                                "change_id": change["id"],
+                                "replacement_teacher_id": change[
+                                    "replacement_teacher_id"
+                                ],
+                            }
+                            if change and include_change_details
+                            else {}
+                        ),
                         "original_teacher_id": assignment["teacher_id"],
                         "historical_teacher_ids": sorted(
                             historical_teachers.get(occurrence["id"], set()), key=str

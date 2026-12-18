@@ -88,8 +88,7 @@ export function ClassRoster({
     saved,
     setSaved,
     resource,
-    accounts,
-    registry,
+    directoryQuery,
     years,
     enrollments,
     year,
@@ -183,12 +182,11 @@ export function ClassRoster({
         )}
       </div>
       {context.data && <p role="status">{t("roster.count", { count: matched })}</p>}
-      {((can("users.manage") && accounts.isError) || enrollments.isError || registry?.isError) && (
+      {(directoryQuery.isError || enrollments.isError) && (
         <ErrorState
-          error={accounts.error ?? enrollments.error ?? registry?.error}
+          error={directoryQuery.error ?? enrollments.error}
           onRetry={() => {
-            if (can("users.manage")) void accounts.refetch();
-            if (registry?.isError) void registry.refetch();
+            if (directoryQuery.isError) void directoryQuery.refetch();
             void enrollments.refetch();
           }}
         />
@@ -253,11 +251,7 @@ export function ClassRoster({
                   <>
                     <StudentDetailsButton
                       student={String(row.student_id)}
-                      accountId={
-                        registry && row.registry_student_id && !student?.registryId
-                          ? null
-                          : (student?.messageAccountId ?? null)
-                      }
+                      accountId={student?.messageAccountId ?? null}
                       username={student?.username}
                       avatarUrl={student?.avatar_url}
                       active={student?.is_active}
@@ -286,14 +280,10 @@ export function ClassRoster({
                             label: t("roster.editEnrollment"),
                             onClick: () => setEditingRange(row),
                           },
-                          ...(can("users.manage")
-                            ? [
-                                {
-                                  label: t("roster.family"),
-                                  onClick: () => setFamilyStudent(String(row.student_id)),
-                                },
-                              ]
-                            : []),
+                          {
+                            label: t("roster.family"),
+                            onClick: () => setFamilyStudent(String(row.student_id)),
+                          },
                         ]}
                       />
                     )}

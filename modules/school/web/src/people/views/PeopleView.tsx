@@ -1,4 +1,4 @@
-import type { PersonRead, PersonRoleRead, RoleChanges } from "@bod/api-client";
+import type { PersonChoice, PersonRead, PersonRoleRead, RoleChanges } from "@bod/api-client";
 
 import {
   Button,
@@ -28,27 +28,29 @@ import { PersonDetails } from "../components/PersonDetails";
 
 type Role = PersonRoleRead["roles"][number];
 const roles: Role[] = ["student", "teacher", "parent", "employee", "contact"];
-function name(person: PersonRead) {
+function name(person: PersonRead | PersonChoice) {
   return (
     [person.first_name, person.last_name].filter(Boolean).join(" ") ||
-    person.display_name ||
+    ("display_name" in person ? person.display_name : null) ||
     person.record_code
   );
 }
 const selectionLimit = 500;
 export function PeopleView() {
   const { t } = useTranslation("school");
-  const manage = usePermissions()("school.manage");
+  const can = usePermissions();
+  const manage = can("school.manage");
+  const canCreate = can("people.manage");
   const [term, search] = useState("");
   const [offset, page] = useState(0);
-  const [selected, select] = useState<PersonRead[]>([]);
+  const [selected, select] = useState<PersonChoice[]>([]);
   const [editing, edit] = useQueryValue("person");
   const [single, open] = useState<PersonRead>();
   const [review, setReview] = useState(false);
   const query = useQuery({ ...peopleQueries.list(term.trim(), offset), enabled: !editing });
-  const ids = new Set(selected.map((row) => row.id));
-  const visible = query.data ?? [];
-  const remaining = visible.filter((row) => !ids.has(row.id));
+  const ids = new Set(selected.map((row) => row.person_id));
+  const visible = query.data?.items ?? [];
+  const remaining = visible.filter((row) => !ids.has(row.person_id));
   const pageSelected = visible.length > 0 && remaining.length === 0;
   if (editing)
     return (
@@ -58,8 +60,8 @@ export function PeopleView() {
           id={editing}
           onRoles={open}
           close={() => edit("")}
-          saved={(row) => {
-            edit(row.id, {}, { replace: true });
+          saved={(personId) => {
+            edit(personId, {}, { replace: true });
             select([]);
           }}
         />
@@ -84,7 +86,9 @@ export function PeopleView() {
       <PanelHeader
         title={t("people.title")}
         description={t("people.intro")}
-        actions={<Button onClick={() => edit("new")}>{t("people.new")}</Button>}
+        actions={
+          canCreate ? <Button onClick={() => edit("new")}>{t("people.new")}</Button> : undefined
+        }
       />
       <Input
         type="search"
@@ -106,7 +110,10 @@ export function PeopleView() {
               onChange={() =>
                 select(
                   pageSelected
-                    ? selected.filter((row) => !visible.some((v) => v.id === row.id))
+                    ? selected.filter(
+                        (row) =>
+                          !visible.some((visibleRow) => visibleRow.person_id === row.person_id),
+                      )
                     : [...selected, ...remaining],
                 )
               }
@@ -128,15 +135,15 @@ export function PeopleView() {
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : query.isPending ? (
         <LoadingState />
-      ) : !query.data.length ? (
+      ) : !query.data?.items.length ? (
         <EmptyState title={t("people.empty")} />
       ) : (
         <ul className="ui-plain-list">
-          {query.data.map((row) => {
-            const checked = ids.has(row.id);
+          {query.data.items.map((row) => {
+            const checked = ids.has(row.person_id);
             return (
               <RecordRow
-                key={row.id}
+                key={row.person_id}
                 title={
                   manage ? (
                     <Checkbox
@@ -146,7 +153,7 @@ export function PeopleView() {
                       onChange={() =>
                         select(
                           checked
-                            ? selected.filter((item) => item.id !== row.id)
+                            ? selected.filter((item) => item.person_id !== row.person_id)
                             : [...selected, row],
                         )
                       }
@@ -156,21 +163,30 @@ export function PeopleView() {
                   )
                 }
                 actions={
-                  <Button size="sm" variant="secondary" onClick={() => edit(row.id)}>
+                  <Button size="sm" variant="secondary" onClick={() => edit(row.person_id)}>
                     {t("people.open")}
                   </Button>
                 }
               >
                 <ValueGroup>
-                  <ValueText>
-                    {t(
-                      !row.is_active
-                        ? "people.inactive"
-                        : row.account_id
-                          ? "people.account"
-                          : "people.noAccount",
-                    )}
-                  </ValueText>
+                  {roles
+                    .filter((role) => row.school_roles.includes(role))
+                    .map((role) => (
+                      <ValueText key={role}>{t(`people.${role}` as const)}</ValueText>
+                    ))}
+                  {(!row.is_active || row.account_status) && (
+                    <ValueText>
+                      {t(
+                        !row.is_active || row.account_status === "inactive"
+                          ? "people.inactive"
+                          : row.account_status === "pending"
+                            ? "people.pending"
+                            : row.account_status === "missing"
+                              ? "people.noAccount"
+                              : "people.account",
+                      )}
+                    </ValueText>
+                  )}
                   <PersonCode code={row.record_code} />
                 </ValueGroup>
               </RecordRow>
@@ -179,7 +195,8 @@ export function PeopleView() {
         </ul>
       )}
       <Pagination
-        count={query.data?.length ?? 0}
+        count={query.data?.items.length ?? 0}
+        total={query.data?.total}
         offset={offset}
         pageSize={30}
         pending={query.isFetching}
@@ -245,7 +262,7 @@ function RoleBatch({
   close,
   saved,
 }: {
-  rows: PersonRead[];
+  rows: PersonChoice[];
   close: () => void;
   saved: () => void;
 }) {
@@ -253,12 +270,15 @@ function RoleBatch({
   const [operation, change] = useState<"add" | "remove">("add");
   const [role, choose] = useState<Role | "">("");
   const body: RoleChanges = {
-    changes: rows.map((row) => ({ person_id: row.id, [operation]: role ? [role] : [] })),
+    changes: rows.map((row) => ({ person_id: row.person_id, [operation]: role ? [role] : [] })),
   };
   const query = useQuery(peopleQueries.preview(body, !!role));
   const actions = usePeopleActions();
   const plan = query.data;
   const blocked = plan?.blocked_row ? rows[plan.blocked_row - 1] : undefined;
+  const impacts = new Map(
+    plan?.impacts.map((item) => [item.person_id, t("people.impact", { ...item })]),
+  );
   const results = new Map(
     plan?.results.flatMap((item) =>
       "person_id" in item && "roles" in item ? [[item.person_id, item.roles] as const] : [],
@@ -306,16 +326,17 @@ function RoleBatch({
       {plan?.confirmation_available && <strong>{t("people.after")}</strong>}
       <ul className="ui-plain-list">
         {rows.map((row) => (
-          <RecordRow key={row.id} title={name(row)}>
+          <RecordRow key={row.person_id} title={name(row)}>
             <ValueGroup>
               <ValueText>
                 {results
-                  .get(row.id)
+                  .get(row.person_id)
                   ?.map((item) => t(`people.${item}` as const))
                   .join(", ")}
               </ValueText>
               <PersonCode code={row.record_code} />
             </ValueGroup>
+            {impacts.has(row.person_id) && <p>{impacts.get(row.person_id)}</p>}
           </RecordRow>
         ))}
       </ul>

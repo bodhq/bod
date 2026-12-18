@@ -197,7 +197,10 @@ def grant_revision(
 
 
 def view(row: dict[str, Any]) -> dict[str, Any]:
-    return row | {"revision": record_revision(row)}
+    return row | {
+        "revision": record_revision(row),
+        "review_required": bool(row.get("legacy") and not row.get("revoked_at")),
+    }
 
 
 def validate_grant(repo: DomainRepository, data: Any, field_prefix: str = "") -> None:
@@ -262,7 +265,17 @@ class ConfirmFamilyLinks(FamilyLinks, RevisionCommand):
     pass
 
 
+class FamilyImpact(DomainRead):
+    parent_id: UUID
+    student_id: UUID
+    revoked_grants: int
+    retained_grants: int
+    review_required: bool
+    created_grants: Literal[0] = 0
+
+
 class FamilyPlan(DomainRead):
+    impacts: list[FamilyImpact]
     preview_revision: str
     confirmation_available: bool
     blocked_row: int | None = None
@@ -281,6 +294,7 @@ def change_family_links(
 
     def action(fresh: AccessContext) -> dict[str, Any]:
         def plan() -> dict[str, Any]:
+            impacts = []
             changed = []
             evidence: list[Any] = []
             revoked = 0
@@ -299,6 +313,16 @@ def change_family_links(
                 grants = sorted(
                     repo.rows("parent_access_grants", **key),
                     key=lambda grant: grant["id"],
+                )
+                active = [g for g in grants if g["revoked_at"] is None]
+                remove = bool(links) and item.operation == "unlink"
+                impacts.append(
+                    FamilyImpact(
+                        **key,
+                        revoked_grants=len(active) if remove else 0,
+                        retained_grants=0 if remove else len(active),
+                        review_required=any(g["legacy"] for g in active),
+                    )
                 )
                 evidence.append([item.model_dump(), links, grants])
                 if bool(links) != (item.operation == "link"):
@@ -342,6 +366,7 @@ def change_family_links(
                 reason=(error.reason or "family_link_invalid") if error else None,
                 changes=changed,
                 revoked_grants=revoked,
+                impacts=impacts,
             ).model_dump(mode="json")
 
         if isinstance(payload, ConfirmFamilyLinks):
@@ -390,6 +415,7 @@ class AccessGrantRead(DomainRead):
     can_request_excuse: bool
     adult_consent: bool
     source: str
+    review_required: bool = False
     legacy: bool
     created_by: UUID | None
     created_at: datetime

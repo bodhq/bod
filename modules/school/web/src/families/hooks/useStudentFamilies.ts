@@ -34,7 +34,7 @@ export function useStudentFamilies(initialStudentId?: string) {
   const [editing, setEditing] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [originalIds, setOriginalIds] = useState<string[]>([]);
-  const { accounts, registry, byPerson } = useSchoolDirectory();
+  const { directory, byPerson } = useSchoolDirectory();
   const links = useQuery(recordQueries.all(resource));
   const users = useMemo(
     () => [...byPerson.values()].sort((a, b) => rowLabel(a).localeCompare(rowLabel(b))),
@@ -64,7 +64,11 @@ export function useStudentFamilies(initialStudentId?: string) {
     (originalIds.length !== selectedIds.length ||
       originalIds.some((id) => !selectedIds.includes(id)));
   const parents = users.filter(
-    (user) => user.roles?.includes("parent") && (user.is_active || currentIds.includes(user.id)),
+    (user) =>
+      currentIds.includes(user.id) ||
+      (user.id !== editing &&
+        user.is_active &&
+        (user.roles.includes("parent") || user.roles.includes("contact"))),
   );
   const matches = (user: (typeof users)[number], query: string) =>
     searchText(
@@ -148,10 +152,10 @@ export function useStudentFamilies(initialStudentId?: string) {
     setEditing(id);
   }
   return {
-    accounts,
+    directory,
     links,
     byPerson,
-    registry,
+
     focused: !!focus && !initialStudentId,
     showAll: () => {
       setFocus("", { familyAccess: "" });
@@ -175,6 +179,6 @@ export function useStudentFamilies(initialStudentId?: string) {
     save,
     edit,
     close,
-    canManage: can("school.manage") && can("users.manage"),
+    canManage: can("school.manage"),
   };
 }

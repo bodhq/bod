@@ -6,6 +6,7 @@ import type {
   ChangeStudentAccount,
   ConfirmInput,
   CorrectStudentName,
+  ExistingStudentCreate,
   InvitationHandoff,
   InvitationRead,
   IssuedBatch,
@@ -13,6 +14,9 @@ import type {
   RegistryMembershipContext,
   RegistryStudentCreate,
   RegistryStudentRead,
+  RepairConfirm,
+  RepairPlan,
+  RepairRequest,
   Result,
   RevisionCommand,
   SchoolContext,
@@ -20,7 +24,11 @@ import type {
 } from "@bod/api-client";
 import type { ApiError } from "@bod/core";
 
-import { listStudentsApiV1RegistryStudentsGet } from "@bod/api-client/sdk.gen";
+import {
+  listStudentsApiV1RegistryStudentsGet,
+  previewRepairApiV1RegistryStudentsStudentIdAccountRepairPreviewPost,
+  readStudentApiV1RegistryStudentsStudentIdGet,
+} from "@bod/api-client/sdk.gen";
 import {
   apiClient,
   apiData,
@@ -40,7 +48,63 @@ export const previewStudentAccounts = (body: AccountIssuePreviewRequest) =>
   request<AccountIssuePreview>("POST", "/api/v1/accounts/issue-preview", { body });
 export const invitationHandoff = (id: string) =>
   request<InvitationHandoff>("GET", `/api/v1/accounts/invitations/${id}/handoff`);
+export const previewRepair = async (student_id: string, body: RepairRequest) =>
+  apiData(
+    await previewRepairApiV1RegistryStudentsStudentIdAccountRepairPreviewPost({
+      client: apiClient,
+      path: { student_id },
+      body,
+    }),
+  );
+export const linkStates = ["missing", "unconfirmed", "confirmed", "conflict"] as const;
 export const registryQueries = {
+  links: (q: string, filter: string, page: number) =>
+    queryOptions({
+      queryKey: [...workspaceKey, "registry-links", q, filter, page],
+      gcTime: 0,
+      queryFn: async ({ signal }) => {
+        const link_state = linkStates.find((value) => value === filter);
+        const totals = new Map<string, number>();
+        const load = async (offset: number, limit: number) => {
+          const response = await listStudentsApiV1RegistryStudentsGet({
+            client: apiClient,
+            signal,
+            query: { metadata_only: true, q, offset, limit, link_state },
+          });
+          const items = apiData(response);
+          if (offset === page)
+            for (const state of linkStates) {
+              const count = response.response?.headers.get(`X-Link-${state}`);
+              if (count != null) totals.set(state, Number(count));
+            }
+          return items;
+        };
+        // souhrnna kontrola jmen a hromadny vyber bez uctu pracuji napric strankami
+        const local = filter === "different" || filter === "missing";
+        const rows = local ? await collectPages(load, signal) : await load(page, 30);
+        const total = link_state
+          ? totals.get(link_state)
+          : totals.size
+            ? [...totals.values()].reduce((sum, n) => sum + n, 0)
+            : undefined;
+        return { rows, totals, total };
+      },
+    }),
+
+  student: (student_id: string) =>
+    queryOptions({
+      queryKey: [...workspaceKey, "registry-student", student_id],
+      enabled: !!student_id,
+      gcTime: 0,
+      queryFn: async ({ signal }) =>
+        apiData(
+          await readStudentApiV1RegistryStudentsStudentIdGet({
+            client: apiClient,
+            path: { student_id },
+            signal,
+          }),
+        ),
+    }),
   invitations: (q: string, status: InvitationRead["status"], offset: number) =>
     queryOptions({
       queryKey: [...workspaceKey, "invitations", q, status, offset],
@@ -166,8 +230,11 @@ export function useRegistryActions() {
       send<AccountIssueResult>("POST", "/api/v1/accounts/issue", body),
     revoke: (id: string, body: Omit<RevisionCommand, "command_id">) =>
       send<InvitationRead>("POST", `/api/v1/accounts/invitations/${id}/revoke`, body),
-    create: (body: Omit<RegistryStudentCreate, "command_id">) =>
-      send<RegistryStudentRead>("POST", `${path}/students`, body),
+    repair: (id: string, body: Omit<RepairConfirm, "command_id">) =>
+      send<RepairPlan>("POST", `${path}/students/${id}/account-repair/confirm`, body),
+    create: (
+      body: Omit<RegistryStudentCreate, "command_id"> | Omit<ExistingStudentCreate, "command_id">,
+    ) => send<RegistryStudentRead>("POST", `${path}/students`, body),
     correct: (id: string, body: Omit<CorrectStudentName, "command_id">) =>
       send<RegistryStudentRead>("PATCH", `${path}/students/${id}`, body),
     link: (id: string, body: Omit<ChangeStudentAccount, "command_id">) =>

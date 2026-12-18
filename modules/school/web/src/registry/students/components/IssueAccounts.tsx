@@ -3,6 +3,7 @@ import type { AccountChoice, AccountIssued } from "@bod/api-client";
 import { zAccountChoice } from "@bod/api-client/zod.gen";
 import {
   Button,
+  Checkbox,
   ChoiceGroup,
   DateText,
   ErrorState,
@@ -12,6 +13,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
+  Select,
   StepProgress,
   useConfirm,
   useDiscardChanges,
@@ -28,8 +30,8 @@ import {
   useRegistryActions,
 } from "../../api";
 
-type Recipient = { person_id: string; first_name: string; last_name: string };
-export type IssueRole = "student" | "teacher" | "parent";
+type Recipient = { username?: string; person_id: string; first_name: string; last_name: string };
+export type IssueRole = string;
 function suggestedUsername(row: Recipient) {
   return [row.first_name, row.last_name]
     .join(".")
@@ -52,6 +54,10 @@ function conflictKey(code: string) {
       return "registry.noStudentRole";
     case "credential_encryption_unavailable":
       return "registry.noEncryption";
+    case "account_invitation_contact_changed":
+      return "correction.addressChanged";
+    case "account_username_mismatch":
+      return "correction.username";
     case "email_delivery_unavailable":
       return "registry.noEmail";
     default:
@@ -61,29 +67,43 @@ function conflictKey(code: string) {
 
 export function IssueAccounts({
   recipients,
+  reactivate = false,
   roles = ["student"],
   onClose,
 }: {
   recipients: Recipient[];
+  reactivate?: boolean;
   roles?: IssueRole[];
   onClose: () => void;
 }) {
   const { t } = useTranslation("school");
   const actions = useRegistryActions();
+  const roleName = (value: string) =>
+    value === "student" ||
+    value === "teacher" ||
+    value === "parent" ||
+    value === "employee" ||
+    value === "contact"
+      ? t(`people.${value}` as const)
+      : value;
   const [role, chooseRole] = useState<IssueRole | "">(roles.length === 1 ? (roles[0] ?? "") : "");
   const [delivery, setDelivery] = useState<"handoff" | "email">("handoff");
-  const [names, setNames] = useState(() => recipients.map(suggestedUsername));
+  const [names, setNames] = useState(() =>
+    recipients.map((row) => row.username ?? (reactivate ? "" : suggestedUsername(row))),
+  );
+  const [checked, verify] = useState(false);
   const [changed, setChanged] = useState(false);
   const review = useMutation({
     retry: false,
     gcTime: 0,
     mutationFn: async () => {
       actions.checkSession();
-      if (!role || !roles.includes(role)) throw new Error(t("registry.noStudentRole"));
+      if (!reactivate && (!role || !roles.includes(role)))
+        throw new Error(t("registry.noStudentRole"));
       const people: AccountChoice[] = recipients.map((row, index) => ({
         person_id: row.person_id,
         username: names[index]?.trim().toLowerCase() ?? "",
-        role_codes: [role],
+        role_codes: reactivate ? [] : [role],
         delivery_method: delivery,
       }));
       const preview = await previewStudentAccounts({ people });
@@ -98,7 +118,8 @@ export function IssueAccounts({
       const current = review.data;
       if (
         !current?.preview.confirmation_available ||
-        current.preview.rows.some((row) => row.existing_account)
+        (reactivate && !checked) ||
+        current.preview.rows.some((row) => row.existing_account !== reactivate)
       )
         throw new Error(t("registry.stale"));
       return actions.issue({ people: current.people, expected_revision: current.preview.revision });
@@ -108,11 +129,12 @@ export function IssueAccounts({
   const close = useDiscardChanges(changed && !issue.data, busy, onClose);
   const preview = review.data?.preview;
   const ready =
-    preview?.confirmation_available && !preview.rows.some((row) => row.existing_account);
+    preview?.confirmation_available &&
+    !preview.rows.some((row) => row.existing_account !== reactivate);
   const [detail, setDetail] = useState<AccountIssued>();
   return (
     <Panel className="ui-stack">
-      <PanelHeader title={t("registry.issue")} />
+      <PanelHeader title={t(reactivate ? "correction.reissue" : "registry.issue")} />
       <StepProgress
         label={t("registry.issue")}
         current={issue.data ? 2 : preview ? 1 : 0}
@@ -157,43 +179,53 @@ export function IssueAccounts({
         </>
       ) : (
         <>
-          {roles.length > 1 ? (
+          {reactivate ? null : roles.length > 1 ? (
             <>
               <p>{t("people.issueHint")}</p>
-              <ChoiceGroup<IssueRole | "">
+              <Select
+                searchable
                 label={t("people.accountRole")}
-                showLabel
                 disabled={busy || !!ready}
                 value={role}
-                options={roles.map((value) => ({ value, label: t(`people.${value}` as const) }))}
-                onChange={(value) => {
+                onValueChange={(value) => {
                   chooseRole(value);
                   setChanged(true);
                   review.reset();
                   issue.reset();
                 }}
-              />
+              >
+                <option value="">{t("people.accountRole")}</option>
+                {roles.map((code) => (
+                  <option key={code} value={code}>
+                    {roleName(code)}
+                  </option>
+                ))}
+              </Select>
             </>
           ) : role === "student" ? (
             <p>{t("registry.issueHint")}</p>
           ) : (
-            role && <p>{t("people.issueAs", { role: t(`people.${role}` as const) })}</p>
+            role && <p>{t("people.issueAs", { role: roleName(role) })}</p>
           )}
-          <ChoiceGroup
-            label={t("registry.delivery")}
-            value={delivery}
-            disabled={busy || !!ready}
-            options={[
-              { value: "handoff", label: t("registry.handoff") },
-              { value: "email", label: t("registry.email") },
-            ]}
-            onChange={(value) => {
-              setDelivery(value);
-              setChanged(true);
-              review.reset();
-              issue.reset();
-            }}
-          />
+          {reactivate ? (
+            <p>{t("correction.activation")}</p>
+          ) : (
+            <ChoiceGroup
+              label={t("registry.delivery")}
+              value={delivery}
+              disabled={busy || !!ready}
+              options={[
+                { value: "handoff", label: t("registry.handoff") },
+                { value: "email", label: t("registry.email") },
+              ]}
+              onChange={(value) => {
+                setDelivery(value);
+                setChanged(true);
+                review.reset();
+                issue.reset();
+              }}
+            />
+          )}
           <div className="ui-form-grid">
             {recipients.map((row, index) => {
               const result = preview?.rows.find((item) => item.person_id === row.person_id);
@@ -203,6 +235,18 @@ export function IssueAccounts({
                   key={row.person_id}
                   label={[row.first_name, row.last_name].join(" ")}
                   value={names[index] ?? ""}
+                  description={
+                    result?.masked_target
+                      ? t(
+                          result.address_source === "request"
+                            ? "correction.overrideAddress"
+                            : "correction.address",
+                          { address: result.masked_target },
+                        )
+                      : reactivate
+                        ? t("correction.username")
+                        : undefined
+                  }
                   maxLength={64}
                   minLength={3}
                   autoComplete="off"
@@ -210,7 +254,7 @@ export function IssueAccounts({
                   disabled={busy || !!ready}
                   required
                   error={
-                    result?.existing_account
+                    result && result.existing_account !== reactivate
                       ? t("registry.already_linked")
                       : conflict
                         ? t(conflictKey(conflict))
@@ -220,6 +264,7 @@ export function IssueAccounts({
                     const value = e.target.value;
                     setNames((old) => old.map((entry, i) => (i === index ? value : entry)));
                     setChanged(true);
+                    verify(false);
                     review.reset();
                     issue.reset();
                   }}
@@ -227,6 +272,13 @@ export function IssueAccounts({
               );
             })}
           </div>
+          {reactivate && ready && (
+            <Checkbox
+              label={t("correction.recipient")}
+              checked={checked}
+              onChange={(event) => verify(event.target.checked)}
+            />
+          )}
           {ready && <p role="status">{t("registry.issueReady", { count: recipients.length })}</p>}
           {(issue.error || review.error) && <ErrorState error={issue.error ?? review.error} />}
           <FormActions
@@ -242,7 +294,8 @@ export function IssueAccounts({
                 : undefined
             }
             disabled={
-              !role ||
+              (reactivate && !!ready && !checked) ||
+              (!role && !reactivate) ||
               !names.length ||
               names.some(
                 (name) =>

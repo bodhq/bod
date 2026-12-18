@@ -32,6 +32,10 @@ export default function ProfileView() {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const confirm = useConfirm();
   const model = useProfileSettings();
+  const sources = model.user?.profile_sources;
+  const schoolName = [sources?.school_first_name, sources?.school_last_name]
+    .filter(Boolean)
+    .join(" ");
   useUnsavedChanges(model.dirty);
   const { user, values, saveProfile, uploadAvatar, deleteAvatar, switchRole, setField } = model;
   return (
@@ -98,6 +102,11 @@ export default function ProfileView() {
         </Panel>
 
         <Section title={t("profile.information")} description={t("profile.description")}>
+          {schoolName && (
+            <p>
+              <strong>{t("profile.schoolName")}</strong> {schoolName}
+            </p>
+          )}
           <form
             className="account-form"
             onSubmit={(event) => {
@@ -109,25 +118,38 @@ export default function ProfileView() {
               <Input
                 label={t("profile.firstName")}
                 autoComplete="given-name"
+                readOnly={sources ? !sources.editable_fields.includes("first_name") : false}
                 value={values.first_name ?? ""}
                 onChange={(event) => setField("first_name", event.target.value)}
               />
               <Input
                 label={t("profile.lastName")}
                 autoComplete="family-name"
+                readOnly={sources ? !sources.editable_fields.includes("last_name") : false}
                 value={values.last_name ?? ""}
                 onChange={(event) => setField("last_name", event.target.value)}
               />
               <Input
                 label={t("profile.displayName")}
                 autoComplete="nickname"
+                readOnly={sources ? !sources.editable_fields.includes("display_name") : false}
                 value={values.display_name ?? ""}
                 onChange={(event) => setField("display_name", event.target.value)}
               />
               <Input
                 label={t("profile.email")}
                 type="email"
+                description={
+                  sources && user?.email && values.email === user.email
+                    ? t(
+                        sources.login_email_verified
+                          ? "profile.verifiedAddress"
+                          : "profile.unverifiedAddress",
+                      )
+                    : undefined
+                }
                 autoComplete="email"
+                readOnly={sources ? !sources.editable_fields.includes("email") : false}
                 value={values.email ?? ""}
                 onChange={(event) => setField("email", event.target.value)}
               />
@@ -135,6 +157,7 @@ export default function ProfileView() {
                 label={t("profile.phone")}
                 type="tel"
                 autoComplete="tel"
+                readOnly={sources ? !sources.editable_fields.includes("phone") : false}
                 value={values.phone ?? ""}
                 onChange={(event) => setField("phone", event.target.value)}
               />
@@ -142,19 +165,21 @@ export default function ProfileView() {
             {saveProfile.isError && (
               <ErrorState title={t("profile.saveError")} error={saveProfile.error} />
             )}
-            <FormActions
-              dirty={model.dirty}
-              pending={saveProfile.isPending}
-              submitLabel={t("common.saveChanges")}
-              status={
-                <SaveStatus
-                  dirty={model.dirty}
-                  pending={saveProfile.isPending}
-                  saved={saveProfile.isSuccess}
-                  error={saveProfile.isError}
-                />
-              }
-            />
+            {(!sources || sources.editable_fields.length > 0) && (
+              <FormActions
+                dirty={model.dirty}
+                pending={saveProfile.isPending}
+                submitLabel={t("common.saveChanges")}
+                status={
+                  <SaveStatus
+                    dirty={model.dirty}
+                    pending={saveProfile.isPending}
+                    saved={saveProfile.isSuccess}
+                    error={saveProfile.isError}
+                  />
+                }
+              />
+            )}
           </form>
         </Section>
 

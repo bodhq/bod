@@ -42,6 +42,7 @@ def main() -> None:
             for event in events:
                 run_hooks("audit.recorded", session, event)
         recover(repo)
+        run_hooks("maintenance.cleanup", session)
         for file in repo.rows("media_files"):
             if instant(file["expires_at"]) < utcnow() and not repo.rows(
                 "media_links", file_id=file["id"]

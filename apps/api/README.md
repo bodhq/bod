@@ -44,7 +44,7 @@ oprávnění správy místností na `rooms.manage`.
 Z kořene repozitáře můžete spustit cílenou kontrolu validace.
 
 ```sh
-scripts/run uv run --all-packages pytest --no-cov tests/api/domain/test_http_validation.py
+scripts/run uv run --all-packages pytest --no-cov tests/api/core/test_http_validation.py
 ```
 
 [Pravidla testování](../../docs/content/development/testing.md) popisují i oddělené

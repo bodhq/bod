@@ -13,7 +13,7 @@ from redis import Redis
 from redis.client import Pipeline
 from redis.exceptions import ConnectionError
 
-from .conftest import FakeRedis
+from tests.api.support.redis import FakeRedis
 
 
 def test_redis_failure_rejects_login(monkeypatch):

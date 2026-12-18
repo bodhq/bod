@@ -26,6 +26,7 @@ from ..report_profile import (
     REFERENCE_DATE,
     bundle_revision,
     code_bundle,
+    decrypt,
     definition,
     encrypt,
     profile_revision,
@@ -360,6 +361,11 @@ def create_record(
                     "Opravuj poslední verzi výkazové věty.",
                     reason="registry_record_not_latest",
                 )
+            attributes = dict(payload.attributes)
+            if previous and attributes.get("RODC") is None:
+                attributes["RODC"] = decrypt(previous["encrypted_attributes"]).get(
+                    "RODC"
+                )
             entity = RegistryReportingRecord(
                 **payload.model_dump(
                     exclude={"command_id", "attributes", "expected_previous_revision"}
@@ -367,7 +373,7 @@ def create_record(
                 record_id=previous["record_id"] if previous else uuid4(),
                 version=previous["version"] + 1 if previous else 1,
                 profile_id=profile_id,
-                encrypted_attributes=encrypt(payload.attributes),
+                encrypted_attributes=encrypt(attributes),
                 created_by=fresh.user.id,
             )
             current.repo.add(entity)

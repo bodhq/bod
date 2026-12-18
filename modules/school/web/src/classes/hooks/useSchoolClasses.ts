@@ -19,6 +19,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { peopleQueries } from "../../people/api";
 import { useSchoolDirectory } from "../../people/hooks/useSchoolDirectory";
 
 export function useSchoolClasses() {
@@ -41,11 +42,23 @@ export function useSchoolClasses() {
   const classIds = new Set(visible.map((row) => String(row.id)));
   const selected = visible.find((row) => row.id === record);
   const needle = searchText(search);
-  const canFindStudent = can("users.manage") || can("registry.manage");
-  const { accounts, registry, byPerson } = useSchoolDirectory({
-    withStudents: !!needle && !!yearId,
-    schoolYearId: yearId ? String(yearId) : undefined,
+  const canFindStudent = can("school.manage");
+  const { directory: teachersQuery, byPerson } = useSchoolDirectory({ teachersOnly: true });
+  const students = useQuery({
+    ...peopleQueries.directory({
+      purpose: "school",
+      school_year_id: String(yearId ?? ""),
+      school_role: "student",
+      q: search.trim(),
+    }),
+    enabled: canFindStudent && !!needle && !!yearId,
   });
+  const studentNames = new Map(
+    students.data?.map((row) => [
+      row.person_id,
+      [row.first_name, row.last_name].filter(Boolean).join(" ") || row.record_code,
+    ]),
+  );
   const classMembers = new Map<string, Set<string>>();
   const studentMatches = new Map<string, { name: string; from: string; to: string }[]>();
   for (const enrollment of enrollments.data ?? []) {
@@ -55,10 +68,8 @@ export function useSchoolClasses() {
     const members = classMembers.get(classId) ?? new Set<string>();
     members.add(studentId);
     classMembers.set(classId, members);
-    const person = byPerson.get(studentId);
-    if (!person || !needle) continue;
-    const name = rowLabel(person);
-    if (!searchText(`${name} ${person.username ?? ""}`).includes(needle)) continue;
+    const name = studentNames.get(studentId);
+    if (!name || !needle) continue;
     const matches = studentMatches.get(classId) ?? [];
     matches.push({
       name,
@@ -71,7 +82,9 @@ export function useSchoolClasses() {
     (user) =>
       user.roles?.includes("teacher") && (user.is_active || user.id === editor?.class_teacher_id),
   );
-  const teacherOptions = Object.fromEntries(teachers.map((user) => [user.id, rowLabel(user)]));
+  const teacherOptions = Object.fromEntries(
+    teachers.map((user) => [user.id, rowLabel(user) || user.recordCode]),
+  );
   const matchesClass = (row: Row) =>
     searchText(`${rowLabel(row)} ${teacherOptions[String(row.class_teacher_id)] ?? ""}`).includes(
       needle,
@@ -87,7 +100,7 @@ export function useSchoolClasses() {
     : selectedMatches[0]?.from;
   const fields = ["name", "grade_level", "class_teacher_id", "school_year_id"].flatMap((name) => {
     const field = resource.fields.find((item) => item.name === name);
-    if (!field || (name === "class_teacher_id" && !can("users.manage"))) return [];
+    if (!field || (name === "class_teacher_id" && !can("school.manage"))) return [];
     return [
       name === "class_teacher_id"
         ? {
@@ -130,8 +143,8 @@ export function useSchoolClasses() {
   return {
     classes,
     enrollments,
-    accounts,
-    registry,
+    teachersQuery,
+    students: needle && yearId ? students : undefined,
     scope,
     yearId,
     selected,
@@ -143,7 +156,7 @@ export function useSchoolClasses() {
     fields,
     save,
     remove,
-    canManageUsers: can("users.manage"),
+    canAssignTeachers: can("school.manage"),
     canFindStudent,
     rosterMatches,
     rosterSearch: selectedMatches.length ? search : "",

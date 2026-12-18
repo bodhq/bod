@@ -88,7 +88,7 @@ export function SchoolWorkspace({
   }>((group) => {
     const items: NavItem[] = available
       .filter((item) => group.resources.some((id) => id === item.id))
-      .filter((item) => item.id !== "parent_students" || can("users.manage"))
+
       .map((item) => ({
         id: item.id,
         title: t(schoolResourceLabels[item.id as keyof typeof schoolResourceLabels]),

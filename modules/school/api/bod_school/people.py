@@ -79,6 +79,7 @@ class RecordImportRow(DomainInput):
         default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$"
     )
     update_identity: StrictBool = False
+    reason: str | None = Field(default=None, min_length=1, max_length=1000)
     email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=32)
     gender: Literal["female", "male", "other"] | None = None
@@ -125,9 +126,38 @@ def account_roles(repo: DomainRepository, identity: UUID) -> list[str]:
     )
 
 
+def identity_conflict(repo: DomainRepository, identity: UUID) -> bool:
+    users = repo.rows("users", person_id=identity)
+    uid = users[0]["id"] if users else None
+    return any(
+        row["linked_user_id"] not in (None, uid)
+        for row in repo.rows("registry_students", person_id=identity)
+    ) or bool(
+        uid
+        and any(
+            row["person_id"] != identity
+            for row in repo.rows("registry_students", linked_user_id=uid)
+        )
+    )
+
+
+def check_direct(repo: DomainRepository, accounts: set[UUID]) -> None:
+    for uid in accounts:
+        require(
+            not identity_conflict(repo, repo.one("users", id=uid)["person_id"]),
+            "Přímá zpráva není dostupná.",
+            reason="direct_identity_conflict",
+        )
+
+
 def account_issued(repo: DomainRepository, identity: UUID, account_id: UUID) -> None:
     from sqlalchemy import update
 
+    require(
+        not identity_conflict(repo, identity),
+        "Rozpor v propojení účtu.",
+        reason="registry_identity_history_conflict",
+    )
     registry = repo.table("registry_students")
     repo.db.execute(
         update(registry)
@@ -176,18 +206,27 @@ def reconcile_account_person(
 ) -> UUID:
     from bod_core.domain.service import require
     from bod_core.people.models import Person
-    from bod_core.users.models import User
     from sqlalchemy import update
 
     from .models import SchoolPersonRole
 
     repo = current.repo
-    account = repo.entity(User, {"id": account_id})
+    account = current.access.repo.user(account_id, lock=True)
     assert registry.person_id is not None and account.person_id is not None
     source = UUID(str(registry.person_id))
     target = account.person_id
+    require(
+        not identity_conflict(repo, target) and not identity_conflict(repo, source),
+        "Rozpor v propojení účtu.",
+        reason="registry_identity_history_conflict",
+    )
     if source == target:
         return source
+    require(
+        not repo.rows("registry_students", person_id=target),
+        "Účet patří jiné matriční identitě.",
+        reason="registry_account_already_linked",
+    )
     existing_account = repo.rows("users", person_id=source)
     require(
         not existing_account,
@@ -210,8 +249,10 @@ def reconcile_account_person(
         "Účet patří jiné matriční identitě.",
         reason="registry_account_already_linked",
     )
+    from bod_core.people.accounts import require_new_activation
+
     account.person_id = canonical
-    repo.add(account)
+    require_new_activation(current, account)
     registry.person_id = canonical
     for role in repo.rows("school_person_roles", person_id=retired):
         if not repo.rows("school_person_roles", person_id=canonical, role=role["role"]):
@@ -250,6 +291,89 @@ def reconcile_account_person(
 SchoolRole = Literal["student", "teacher", "parent", "employee", "contact"]
 
 
+class RoleImpact(DomainRead):
+    person_id: UUID
+    classes: int
+    groups: int
+    teaching_assignments: int
+    family_links: int
+    grants: int
+    has_account: bool
+    required_roles: list[str]
+
+
+def role_impact(repo: DomainRepository, identity: UUID) -> RoleImpact:
+    from .parent_access import school_today
+
+    today = school_today(repo)
+    years = {y["id"] for y in repo.rows("school_years") if y["ends_on"] > today}
+    enrolled = sum(
+        not row["valid_to"] or row["valid_to"] > today
+        for row in repo.rows("class_enrollments", student_id=identity)
+    )
+    groups = sum(
+        not row["valid_to"] or row["valid_to"] > today
+        for row in repo.rows("teaching_group_memberships", student_id=identity)
+    )
+    taught = sum(
+        row["school_year_id"] in years
+        for row in repo.rows("classes", class_teacher_id=identity)
+    )
+    assignments = repo.rows("teaching_assignments", teacher_id=identity)
+    plans = (
+        {
+            row["id"]
+            for row in repo.rows("teaching_plans")
+            if row["school_year_id"] in years
+        }
+        if assignments
+        else set()
+    )
+    loads = sum(row["teaching_plan_id"] in plans for row in assignments)
+    children = repo.rows("parent_students", parent_id=identity)
+    parents = repo.rows("parent_students", student_id=identity)
+    grants = [
+        g
+        for field in ("student_id", "parent_id")
+        for g in repo.rows("parent_access_grants", **{field: identity})
+        if not g["revoked_at"] and (not g["access_until"] or g["access_until"] > today)
+    ]
+    required = set()
+    if (
+        enrolled
+        or groups
+        or parents
+        or repo.rows("registry_students", person_id=identity)
+    ):
+        required.add("student")
+    if taught or loads:
+        required.add("teacher")
+    if children:
+        required.add("parent")
+    accounts = repo.rows("users", person_id=identity)
+    if accounts:
+        scopes = {
+            row["role_code"]: row["school_role_code"]
+            for row in repo.rows("role_school_scopes")
+        }
+        scopes.update({role: role for role in ("parent", "student", "teacher")})
+        required.update(
+            scopes[row["role_code"]]
+            for row in repo.rows("user_roles", user_id=accounts[0]["id"])
+            if row["role_code"] in scopes
+        )
+    return RoleImpact(
+        person_id=identity,
+        classes=enrolled + taught,
+        groups=groups,
+        teaching_assignments=loads,
+        family_links=len(children) + len(parents),
+        grants=len(grants),
+        has_account=bool(accounts),
+        required_roles=sorted(required),
+    )
+
+
 class PersonRoleRead(DomainRead):
     person_id: UUID
     roles: list[SchoolRole]
@@ -261,7 +385,12 @@ class PersonRoleWrite(RevisionCommand):
 
 
 def role_view(repo: DomainRepository, identity: UUID) -> dict[str, Any]:
-    repo.one("persons", id=identity)
+    person = repo.one("persons", id=identity)
+    require(
+        not person["redirected_to_id"],
+        "Osoba byla sloučena.",
+        reason="person_redirected",
+    )
     data = {
         "person_id": identity,
         "roles": sorted(
@@ -289,6 +418,19 @@ def apply_write_roles(
         "Postavení je uvedeno vícekrát.",
         reason="person_role_duplicate",
     )
+
+    def effective(roles: list[SchoolRole]) -> set[str]:
+        return set(roles) | ({"parent"} if "contact" in roles else set())
+
+    removed = effective(before["roles"]) - effective(payload.roles)
+    require(
+        not removed
+        or not removed.intersection(
+            role_impact(current.repo, person_id).required_roles
+        ),
+        "Role je potřebná pro existující vazby.",
+        reason="person_role_in_use",
+    )
     current.repo.remove_rows("school_person_roles", person_id=person_id)
     for role in payload.roles:
         current.repo.add(
@@ -307,15 +449,39 @@ def apply_write_roles(
     return PersonRoleRead.model_validate(after).model_dump(mode="json")
 
 
-def person_changed(repo: DomainRepository, person: dict[str, Any]) -> None:
+def person_changed(
+    current: DomainService,
+    actor: AccessContext,
+    before: dict[str, Any],
+    person: dict[str, Any],
+    reason: str | None,
+) -> None:
     from sqlalchemy import update
 
+    if all(before[k] == person[k] for k in ("first_name", "last_name")):
+        return
+    repo = current.repo
     registry = repo.table("registry_students")
-    repo.db.execute(
-        update(registry)
-        .where(registry.c.person_id == person["id"])
-        .values(first_name=person["first_name"], last_name=person["last_name"])
-    )
+    for row in repo.rows("registry_students", person_id=person["id"]):
+        current.access.require(actor, "registry.manage")
+        require(
+            bool(reason and reason.strip()),
+            "Uveďte důvod opravy jména.",
+            reason="registry_name_reason_required",
+        )
+        names = {k: person[k] for k in ("first_name", "last_name")}
+        repo.db.execute(
+            update(registry).where(registry.c.id == row["id"]).values(**names)
+        )
+        current.access.repo.audit(
+            actor,
+            "registry.student_name_corrected",
+            "registry_students",
+            str(row["id"]),
+            before={k: row[k] for k in names},
+            after=names | {"reason": reason},
+            operation="updated",
+        )
 
 
 class SchoolRoleDelta(DomainInput):
@@ -341,6 +507,7 @@ class ConfirmRoleChanges(RoleChanges, RevisionCommand):
 
 
 class RolePlan(DomainRead):
+    impacts: list[RoleImpact]
     preview_revision: str
     confirmation_available: bool
     blocked_row: int | None = None
@@ -368,6 +535,7 @@ def role_changes(
 
         def plan() -> dict[str, Any]:
             command = payload if isinstance(payload, ConfirmRoleChanges) else None
+            impacts: list[RoleImpact] = []
             results: list[dict[str, Any]] = []
             before: list[dict[str, Any]] = []
             row_number = 0
@@ -396,6 +564,8 @@ def role_changes(
                         if account
                         else role_view(repo, target[1])
                     )
+                    if isinstance(row, SchoolRoleDelta):
+                        impacts.append(role_impact(repo, row.person_id))
                     before.append(state)
                     roles = sorted(
                         (
@@ -449,6 +619,7 @@ def role_changes(
                     fresh.user.id,
                     [r.model_dump() for r in payload.changes],
                     before,
+                    [item.model_dump() for item in impacts],
                     results,
                 ]
             )
@@ -457,6 +628,7 @@ def role_changes(
             return RolePlan.model_validate(
                 dict(
                     preview_revision=revision,
+                    impacts=impacts,
                     confirmation_available=error_result is None,
                     blocked_row=row_number if error_result else None,
                     reason=(error_result.reason or "role_batch_blocked")

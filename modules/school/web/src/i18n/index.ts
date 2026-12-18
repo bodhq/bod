@@ -10,6 +10,7 @@ import * as familiesAccess from "./families/access";
 import * as familiesCommon from "./families/common";
 import * as groupsCommon from "./groups/common";
 import * as groupsInspection from "./groups/inspection";
+import * as identity from "./identity";
 import * as people from "./people";
 import * as qualifications from "./qualifications";
 import * as registry from "./registry";
@@ -31,6 +32,7 @@ const messagesCatalog = mergeMessages(
   groupsCommon,
   groupsInspection,
   qualifications,
+  identity,
   people,
   registry,
   reportIssues,

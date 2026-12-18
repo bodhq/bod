@@ -1,30 +1,18 @@
 import type { RegistryStudentRead } from "@bod/api-client";
 
-import {
-  Button,
-  CommandForm,
-  DetailSection,
-  Input,
-  RecordRow,
-  searchText,
-  Textarea,
-  useTranslation,
-} from "@bod/core";
+import { CommandForm, Input, Textarea, usePermissions, useTranslation } from "@bod/core";
 import { useState } from "react";
 
-import { PersonCode } from "../../../people/components/PersonCode";
+import { PersonMatches, usePersonMatches } from "../../../people/components/PersonMatches";
 import { useRegistryActions } from "../../api";
-import { studentAccountLabel } from "../identity";
 export function StudentForm({
   row,
-  existing,
   onOpen,
   onClose,
   onSaved,
 }: {
   row?: RegistryStudentRead;
-  existing: RegistryStudentRead[];
-  onOpen: (student: RegistryStudentRead) => void;
+  onOpen: (id: string) => void;
   onClose: () => void;
   onSaved: (row: RegistryStudentRead) => void;
 }) {
@@ -35,23 +23,21 @@ export function StudentForm({
     last_name: row?.last_name ?? "",
     reason: "",
   });
-  const first = searchText(values.first_name.trim());
-  const last = searchText(values.last_name.trim());
-  const matches =
-    !row && first && last
-      ? existing.filter(
-          (item) => searchText(item.first_name) === first && searchText(item.last_name) === last,
-        )
-      : [];
+  const can = usePermissions();
+  const model = usePersonMatches(values.first_name, values.last_name, "registry", !row);
   const valid =
+    model.ready &&
     !!values.first_name.trim() &&
     !!values.last_name.trim() &&
     (!row || (!!row.revision && !!values.reason.trim()));
   return (
     <CommandForm
       title={t(row ? "registry.correct" : "registry.create")}
-      submitLabel={t(row ? "registry.correct" : "registry.create")}
-      values={values}
+      submitLabel={t(
+        row ? "registry.correct" : model.selected ? "people.register" : "registry.create",
+      )}
+      values={{ ...values, selected: model.selected?.person_id }}
+      recoverable
       disabled={!valid}
       onClose={onClose}
       onSubmit={async () => {
@@ -62,7 +48,14 @@ export function StudentForm({
               reason: values.reason.trim(),
               expected_revision: row.revision ?? "",
             })
-          : await actions.create(names);
+          : await actions.create(
+              model.selected
+                ? {
+                    person_id: model.selected.person_id,
+                    expected_revision: model.selected.revision,
+                  }
+                : names,
+            );
         onSaved(saved);
       }}
     >
@@ -83,26 +76,15 @@ export function StudentForm({
           onChange={(e) => set({ ...values, last_name: e.target.value })}
         />
       </div>
-      {!!matches.length && (
-        <DetailSection title={t("registry.matchesFound")}>
-          <p>{t("registry.verifyNames")}</p>
-          <ul className="ui-plain-list">
-            {matches.map((item) => (
-              <RecordRow
-                key={item.id}
-                title={[item.first_name, item.last_name].join(" ")}
-                actions={
-                  <Button variant="secondary" onClick={() => onOpen(item)}>
-                    {t("registry.open")}
-                  </Button>
-                }
-              >
-                {item.record_code && <PersonCode code={item.record_code} />}
-                <p>{t(studentAccountLabel(item))}</p>
-              </RecordRow>
-            ))}
-          </ul>
-        </DetailSection>
+      {!row && (
+        <PersonMatches
+          model={model}
+          register
+          open={(item) => {
+            if (item.registry_student_id) onOpen(item.registry_student_id);
+          }}
+          canRegister={can("school.manage")}
+        />
       )}
       {row && (
         <Textarea

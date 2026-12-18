@@ -1,6 +1,15 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "people.impact":
+    "Třídy {{classes}}, skupiny {{groups}}, úvazky {{teaching_assignments}}, rodinné vazby {{family_links}}, pověření {{grants}}.",
+  "people.classTeacher": "Třídní učitel",
+  "people.use": "Vybrat osobu",
+  "people.chosen": "Zrušit výběr",
+  "people.distinct": "Jde o jinou osobu se stejným jménem.",
+  "people.register": "Zapsat do matriky",
+  "people.lastDay": "Poslední den ve třídě",
+  "people.noReturn": "Po skončení zařazení se žák do původní třídy automaticky nevrátí.",
   "people.open": "Karta osoby",
   "people.contactDetails": "Kontaktní údaje",
   "people.all": "Zpět na osoby",
@@ -13,7 +22,8 @@ export const cs = {
   "people.issueAs": "Role účtu bude {{role}}. Zkontrolujte přihlašovací jméno.",
   "people.registeredName": "Jméno žáka opravte v matrice, kde se uloží i důvod změny.",
   "people.redirected": "Tato osoba byla sloučena. Otevřete platnou kartu.",
-  "people.newStudent": "Nového žáka založte v matrice. Jeho osobní karta vznikne automaticky.",
+  "people.newStudent":
+    "Nového žáka založte v matrice. Vyberte existující osobu nebo založte novou.",
   "people.showRegistry": "Otevřít matriku",
   "people.showAccount": "Spravovat účet",
   "people.chooseExisting": "Před založením osoby ověřte, zda už je ve škole vedená.",
@@ -82,6 +92,16 @@ export const cs = {
 } as const;
 
 export const en = {
+  "people.impact":
+    "Classes {{classes}}, groups {{groups}}, teaching assignments {{teaching_assignments}}, family links {{family_links}}, grants {{grants}}.",
+  "people.classTeacher": "Class teacher",
+  "people.use": "Select person",
+  "people.chosen": "Clear selection",
+  "people.distinct": "This is a different person with the same name.",
+  "people.register": "Add to register",
+  "people.lastDay": "Last day in class",
+  "people.noReturn":
+    "The student will not automatically return to the original class when this enrolment ends.",
   "people.open": "Person details",
   "people.contactDetails": "Contact information",
   "people.all": "Back to people",
@@ -96,7 +116,7 @@ export const en = {
     "Correct the student's name in the register to record the reason for the change.",
   "people.redirected": "This person was merged. Open the current record.",
   "people.newStudent":
-    "Add new students in the register. A personal record is created automatically.",
+    "Add new students in the register. Choose an existing person or create a new record.",
   "people.showRegistry": "Open register",
   "people.showAccount": "Manage account",
   "people.chooseExisting": "Check for an existing school record before adding someone.",

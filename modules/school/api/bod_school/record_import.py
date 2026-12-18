@@ -118,6 +118,9 @@ def apply_records(
                 person.updated_at = utcnow()
                 repo.add(person)
                 repo.flush()
+                from .people import person_changed
+
+                person_changed(current, actor, before, person.model_dump(), row.reason)
                 audit(current, actor, "people.updated", person, before)
         if not repo.rows("school_person_roles", person_id=person.id, role=row.role):
             updated = True
@@ -132,7 +135,16 @@ def apply_records(
             registry = repo.rows("registry_students", person_id=person.id)
             if not registry:
                 updated = True
+                from .people import identity_conflict
+
+                accounts = repo.rows("users", person_id=person.id)
+                require(
+                    not accounts or not identity_conflict(repo, person.id),
+                    "Rozpor v propojení účtu.",
+                    reason="registry_identity_history_conflict",
+                )
                 entry = RegistryStudent(
+                    linked_user_id=accounts[0]["id"] if accounts else None,
                     person_id=person.id,
                     first_name=row.first_name,
                     last_name=row.last_name,
@@ -144,15 +156,6 @@ def apply_records(
                 registry_id = entry.id
             else:
                 registry_id = registry[0]["id"]
-                if row.update_identity:
-                    entry = repo.entity(RegistryStudent, {"id": registry_id})
-                    before = entry.model_dump()
-                    entry.first_name, entry.last_name = row.first_name, row.last_name
-                    repo.add(entry)
-                    repo.flush()
-                    audit(
-                        current, actor, "registry.student_name_corrected", entry, before
-                    )
         enrollment_id = None
         require(
             row.class_id is None or row.role == "student",

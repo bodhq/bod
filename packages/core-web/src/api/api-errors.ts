@@ -58,6 +58,8 @@ function makeApiError(
     value.error && typeof value.error === "object"
       ? (value.error as Record<string, unknown>)
       : value;
+  if (detail.reason === "account_activation_required")
+    message = () => i18n.t("profile.activationRequired");
   const result = Object.assign(
     new Error(
       typeof message === "function" ? message() : message,

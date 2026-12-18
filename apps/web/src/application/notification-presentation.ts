@@ -1,6 +1,7 @@
 import { i18n, isSchoolDate, type NotificationPresentation } from "@bod/core";
 
 const eventKeys = {
+  "school.correction_updated": "correctionUpdated",
   "timetable.lesson_changed": "lessonChanged",
   "classbook.excuse_submitted": "excuseSubmitted",
   "classbook.excuse_decided": "excuseDecided",
@@ -37,6 +38,7 @@ export function notificationPresentation(available: Set<string>): NotificationPr
         return i18n.t("application:notification.tasks");
       if (area === "timetable" || area === "classbook")
         return i18n.t("application:notification.teaching");
+      if (area === "school") return i18n.t("application:notification.school");
       if (area === "calendar") return i18n.t("application:notification.calendar");
       if (area === "forms") return i18n.t("application:notification.forms");
       if (area === "communication") return i18n.t("application:notification.messages");
@@ -48,6 +50,7 @@ export function notificationPresentation(available: Set<string>): NotificationPr
     },
     href: (type, id, parameters = {}, eventType) => {
       const identity = encodeURIComponent(id);
+      if (type === "school_identity_requests" && available.has("school")) return "/app/school";
       if (type === "communication_teams" && available.has("communication"))
         return `/app/communication?pane=teams&team=${identity}`;
       if (type === "activity_versions" && available.has("assignments"))
