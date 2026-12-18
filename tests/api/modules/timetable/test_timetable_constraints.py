@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from tests.api.factories.authorization import grant_read
 from tests.api.factories.timetable import publish, setup_plan
-from tests.api.support.http import post
+from tests.api.support.http import HEADERS, post
 
 
 def domain_operations():
@@ -23,12 +23,13 @@ def domain_operations():
                 yield path, method
 
 
+@pytest.mark.usefixtures("isolated_limiter")
 @pytest.mark.parametrize("path,method", list(domain_operations()))
 def test_every_domain_endpoint_requires_authentication(path, method):
     import re
 
     path = re.sub(r"\{[^}]+\}", str(uuid4()), path)
-    client = TestClient(app, headers={"X-Requested-With": "bod"})
+    client = TestClient(app, base_url="https://testserver", headers=HEADERS)
     try:
         response = client.request(method, path, json={})
     finally:
