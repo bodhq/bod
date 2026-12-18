@@ -10,10 +10,10 @@
     "@bod/core": "workspace:*",
     "@bod/api-client": "workspace:*",
     "@bod/rooms": "workspace:*",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "@tanstack/react-query": "^5.101.4",
-    "lucide-react": "^1.23.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@tanstack/react-query": "^5.108.7",
+    "lucide-react": "^1.90.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
