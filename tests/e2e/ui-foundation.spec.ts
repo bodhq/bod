@@ -16,6 +16,7 @@ test("account forms keep one raised submit and flat alternative routes", async (
     await expect(panel.locator('button[type="submit"]')).toHaveAttribute("data-variant", "primary");
     const alternatives = panel.locator(".login-recovery");
     await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(count);
+    await expect(alternatives).toBeVisible();
     const width = (await alternatives.boundingBox())?.width;
     for (const control of await alternatives.locator("a, button").all()) {
       const box = await control.boundingBox();
