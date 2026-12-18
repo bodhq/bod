@@ -264,6 +264,7 @@ def calculate_preview(current: DomainService, account_ids: list[UUID]) -> Previe
         reason="registry_account_not_found",
     )
     candidates_by_name: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    conflicting: set[UUID] = set()
     linked: dict[UUID, UUID] = {}
     wanted_names = {
         key
@@ -276,6 +277,12 @@ def calculate_preview(current: DomainService, account_ids: list[UUID]) -> Previe
         key = name_key(row["first_name"], row["last_name"])
         if key is not None and key in wanted_names:
             candidates_by_name.setdefault(key, []).append(dict(row))
+        uid = row["linked_user_id"]
+        actual = account_by_person.get(row["person_id"])
+        if uid is not None and uid != actual:
+            conflicting.add(uid)
+            if actual:
+                conflicting.add(actual)
         if row["person_id"] in account_by_person:
             linked[account_by_person[row["person_id"]]] = row["id"]
     accounts_by_name: dict[tuple[str, str], set[UUID]] = {}
@@ -332,6 +339,8 @@ def calculate_preview(current: DomainService, account_ids: list[UUID]) -> Previe
             status = "not_student"
         elif key is None:
             status = "missing_name"
+        elif account_id in conflicting:
+            status = "historical_identity_conflict"
         elif account_id in linked:
             status = "already_linked"
         elif historical.get(account_id):

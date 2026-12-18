@@ -2,17 +2,20 @@
 
 import pytest
 
-from . import test_access
+from tests.api.factories.accounts import (
+    assert_concurrent_admin_deactivation,
+    assert_concurrent_bootstrap,
+)
 
 pytestmark = pytest.mark.postgres
 
 
 def test_concurrent_bootstrap(db_engine):
-    test_access.test_concurrent_bootstrap_creates_only_one_admin(db_engine)
+    assert_concurrent_bootstrap(db_engine)
 
 
 def test_concurrent_admin_deactivation(admin):
-    test_access.test_concurrent_admin_deactivation_preserves_one_admin(admin)
+    assert_concurrent_admin_deactivation(admin)
 
 
 def test_normalized_username_lookup_can_use_index(db_engine):

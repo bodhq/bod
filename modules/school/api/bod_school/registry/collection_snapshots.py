@@ -102,6 +102,9 @@ def snapshot_view(
     repo: DomainRepository, row: dict[str, Any], *, include_evidence: bool = False
 ) -> dict[str, Any]:
     payload = decrypt(row["encrypted_payload"])
+    if include_evidence:
+        for record in payload["records"]:
+            record["attributes"]["RODC"] = None
     passed = not any(issue["severity"] == "error" for issue in row["issues"])
     results = sorted(
         [

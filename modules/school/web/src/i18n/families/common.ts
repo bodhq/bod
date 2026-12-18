@@ -1,9 +1,12 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "families.review": "Ověřte dříve udělené pověření.",
+  "families.impact":
+    "Pověření k zachování {{retained_grants}}, k odvolání {{revoked_grants}}, nová {{created_grants}}.",
   "families.showAll": "Všichni žáci",
   "families.readWarning":
-    "Při prvním propojení může systém zástupci rovnou udělit přístup ke čtení údajů žáka. Před uložením ověřte jeho oprávnění.",
+    "Vytvoření vazby samo o sobě neudělí právo číst údaje ani podávat omluvenky. Pověření nastavte zvlášť.",
   "families.limit": "Vyberte nejvýše 500 změn najednou.",
   "families.check": "Změny nelze potvrdit. Zkontrolujte aktuální vazby a oprávnění.",
   "families.add": "Připojit zástupce {{name}}",
@@ -50,9 +53,12 @@ export const cs = {
 } as const;
 
 export const en = {
+  "families.review": "Review the existing grant.",
+  "families.impact":
+    "Grants to retain {{retained_grants}}, revoke {{revoked_grants}}, create {{created_grants}}.",
   "families.showAll": "All students",
   "families.readWarning":
-    "The first link may also give this contact permission to read the student’s records. Verify their authority before saving.",
+    "A family link alone grants no permission to read records or request excuses. Assign access separately.",
   "families.limit": "Select up to 500 changes at once.",
   "families.check": "Changes cannot be applied. Review current links and permissions.",
   "families.add": "Link guardian {{name}}",

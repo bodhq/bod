@@ -24,17 +24,30 @@ nebo explicitní `TEST_*` adresy.
 
 | Složka | Odpovědnost |
 | --- | --- |
-| `tests/api/core` | Účty, relace, oprávnění, média a limity přihlášení |
-| `tests/api/domain` | Školní agendy, validace, migrace a transakce |
+| `tests/api/core` | Identity, oprávnění, ochrana dat a společné API služby |
+| `tests/api/modules` | API jedné školní agendy, rozdělené podle modulu |
+| `tests/api/application` | Spuštění a provoz hostitelské aplikace |
+| `tests/api/workflows` | Průchody přes více agend a společné kontrakty |
+| `tests/api/architecture` | Registrace modulů a architektonické hranice |
+| `tests/api/factories` | Sdílené sestavení doménových dat pro API scénáře |
+| `tests/api/support` | Pomocné funkce pro HTTP, SQLite a náhrada Redis |
 | `tests/api/fixtures` | Sdílené vstupy pro opakovatelné scénáře |
 | `tests/tooling` | Kontrola formátu commitů a pravidel nástrojů |
 | `tests/deploy` | Instalátor, balíčky, aktivace, zálohy a obnova |
-| `tests/web/core` | Společné frontendové funkce a ovládací prvky |
+| `tests/web/core` | Přístupy, účty, API klient, přihlášení a sdílené UI |
+| `tests/web/architecture` | Kontrola hranic mezi jádrem, hostem a agendami |
 | `tests/web/modules` | Chování školních agend |
 | `tests/web/application` | Zapojení agend a společné přehledy |
 | `tests/e2e` | Ovládání aplikace v prohlížeči |
 
-Test ukládejte k vrstvě, jejíž chování ověřuje. Pro kontrolu oprávnění
+Test ukládejte k vrstvě a agendě, jejíž chování ověřuje. Například scénáře
+konverzací patří do `tests/api/modules/communication`, i když pro založení
+konverzace potřebujete třídu. Do `tests/api/workflows` patří scénáře, které
+ověřují přímo spolupráci agend, například dopad přesunu akce na rezervace.
+
+Testovací soubory neimportují jiné testovací soubory. Opakovanou přípravu
+dat uložte do `tests/api/factories`. Fixture pro pytest definujte v nejbližším
+společném `conftest.py` pro testy, které ji potřebují. Pro kontrolu oprávnění
 použijte API, pro výběr v editoru webový test. V prohlížeči ověřujte
 celý průchod, například přihlášení a otevření rozvrhu. Stejnou sadu
 okrajových případů stačí pokrýt v nejnižší vrstvě, kde se rozhoduje.
@@ -47,7 +60,7 @@ Testy nástrojů spustíte přes `python3 -m unittest discover -s tests/tooling`
 
 ```sh
 scripts/run uv run --all-packages pytest
-scripts/run uv run --all-packages pytest tests/api/domain --no-cov
+scripts/run uv run --all-packages pytest tests/api/modules --no-cov
 ```
 
 Konfiguraci vlastní kořenový `pyproject.toml`. Jednotkové testy používají
@@ -78,7 +91,9 @@ pnpm --filter @bod/web test
 pnpm --filter @bod/web typecheck
 ```
 
-Vitest načítá testy z `tests/web`; závislosti a aliasy řeší vůči `apps/web`.
+Vitest načítá testy z `tests/web`. Závislosti řeší vůči `apps/web`.
+Alias `@modules/<agenda>` vede do adresáře s veřejným vstupem modulu.
+Vite a Vitest používají [společný seznam agend](../../../apps/web/config/modules.ts).
 Síťové odpovědi jsou simulované a běžící API není potřeba. Sady zahrnují
 relace a změny rolí, cache mezi účty, rodičovský kontext, docházku, omluvenky
 a [hranice frontendových vrstev](architecture.md#frontend).
@@ -143,5 +158,5 @@ Audity npm a Python runtime závislostí jsou také součástí [release CI](rel
 ## Generátor rozvrhu
 
 Průchod od sestavení po převzetí a zveřejnění rozvrhu ověřuje
-[`test_timetable_generation.py`](../../../tests/api/domain/test_timetable_generation.py).
+[`test_timetable_generation.py`](../../../tests/api/modules/timetable/test_timetable_generation.py).
 Samostatně ověřujte kolize, požadované vybavení a zachování zamčených hodin.

@@ -21,6 +21,7 @@ rozvrhu. Podrobný postup, hranice kontrol a mapa implementace jsou v
 | --- | --- |
 | `apps/api/server` | Host FastAPI, registrace routerů a spuštění |
 | `apps/api/server/compat` | Zmrazený převod databáze starších verzí |
+| `apps/docs` | Host dokumentace v Astro, obsah stránek je v `docs/content` |
 | `apps/web/src/application` | Host webu, runtime registr, navigace a společný přehled |
 | `packages/core-api/bod_core` | Identity, relace, přístupy, audit a databázová infrastruktura |
 | `packages/core-web/src` | Veřejné SDK `@bod/core`, sdílené UI, účty a evidence |
@@ -422,7 +423,7 @@ Jádro nesmí importovat `server` ani školní agendy. Historický převod datab
 předává host přes callback do migračního postupu jádra. `server/database.py`
 komponuje konkrétní aplikaci; `bod_core/database.py` vlastní obecné spojení.
 
-Produkční pomocné obrazy mají digesty v `deploy/images.py`. Vydání je zachytí
+Produkční pomocné obrazy mají digesty v `deploy/manager/images.py`. Vydání je zachytí
 v `release.json`; online i offline instalace používá stejné obrazy. Jejich
 aktualizace je součástí review vydání. Offline export jim přiřadí lokální tagy,
 protože `docker save/load` nezachovává registry RepoDigests.

@@ -293,6 +293,26 @@ def ensure_registry_person(
         )
 
 
+@event.listens_for(RegistryStudent, "after_insert")
+def bind_existing_memberships(
+    mapper: Any, connection: Any, student: RegistryStudent
+) -> None:
+    from sqlalchemy import update
+
+    if connection.dialect.name != "sqlite":
+        return
+    for name in ("class_enrollments", "teaching_group_memberships"):
+        table = SQLModel.metadata.tables[name]
+        connection.execute(
+            update(table)
+            .where(
+                table.c.student_id == student.person_id,
+                table.c.registry_student_id.is_(None),
+            )
+            .values(registry_student_id=student.id)
+        )
+
+
 @event.listens_for(RegistryStudent, "before_update")
 def update_registry_person(
     mapper: Any, connection: Any, student: RegistryStudent

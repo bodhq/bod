@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  PanelHeader,
   RecordRow,
   today,
   usePermissions,
@@ -40,21 +41,22 @@ export function Memberships({
   const query = useQuery(registryQueries.memberships(student, can("school.manage")));
   if (!can("school.manage")) return null;
   return (
-    <DetailSection
-      title={t("registry.memberships")}
-      actions={
-        person && (
-          <>
-            <StudentDetailsButton student={person} accountId={accountId} name={name} />
-            {can("users.manage") && can("registry.manage") && (
-              <ButtonLink variant="secondary" href={familyHref(person)}>
-                {t("families.edit")}
-              </ButtonLink>
-            )}
-          </>
-        )
-      }
-    >
+    <>
+      <PanelHeader
+        title={t("registry.memberships")}
+        actions={
+          person && (
+            <>
+              <StudentDetailsButton student={person} accountId={accountId} name={name} />
+              {can("registry.manage") && (
+                <ButtonLink variant="secondary" href={familyHref(person)}>
+                  {t("families.edit")}
+                </ButtonLink>
+              )}
+            </>
+          )
+        }
+      />
       {query.isPending ? (
         <LoadingState />
       ) : query.isError ? (
@@ -118,7 +120,7 @@ export function Memberships({
           )}
         </>
       )}
-    </DetailSection>
+    </>
   );
 }
 

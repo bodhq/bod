@@ -57,11 +57,11 @@ scripts/run uv run --all-packages python -m server.scripts.bootstrap_admin
 | --- | --- |
 | Najít obrazovku nebo operaci konkrétní agendy | [modules](modules/README.md) |
 | Porozumět webu a serveru | [apps/web](apps/web/README.md), [apps/api](apps/api/README.md) |
+| Upravit nápovědu | [Zdrojové články](docs/content/), [web dokumentace](apps/docs/), [návod](docs/content/development/documentation.md) |
 | Změnit společné chování | [Jádro webu](packages/core-web/src/), [jádro API](packages/core-api/bod_core/) |
 | Upravit rozhraní mezi klientem a serverem | [OpenAPI a generování klienta](docs/content/development/api.md) |
 | Spustit kontroly nebo přidat scénář | [Testy](docs/content/development/testing.md) |
 | Najít provozní příkazy a sestavení balíčků | [deploy](deploy/), [scripts](scripts/), [mapa kódu](docs/content/development/code-map.md) |
-| Opravit nápovědu | [Zdroj článků](docs/content/), [lokální náhled](docs/content/development/documentation.md) |
 
 ## Zpětná vazba
 

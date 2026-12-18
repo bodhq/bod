@@ -1,4 +1,4 @@
-from deploy.cli import cli
+from deploy.manager.cli import main
 
 if __name__ == "__main__":
-    raise SystemExit(cli())
+    raise SystemExit(main())

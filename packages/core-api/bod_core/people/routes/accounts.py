@@ -32,6 +32,7 @@ from ..accounts import (
     IssuedBatch,
     apply_assign_account_roles,
     calculate,
+    delivery_address,
     invitation_access,
     invitation_view,
     role_view,
@@ -76,7 +77,7 @@ def confirm(
             for item, planned in zip(payload.people, snapshot.rows, strict=True):
                 created = planned.account_id is None
                 person = current.repo.one("persons", id=item.person_id)
-                address = str(item.email) if item.email else person["email"]
+                address = delivery_address(item, person)
                 if created:
                     person = current.repo.one("persons", id=item.person_id)
                     user = User(
@@ -106,7 +107,7 @@ def confirm(
                 status: Literal["invited", "already_issued"] = "already_issued"
                 if not user.is_active and user.activation_pending:
                     require(
-                        user.email == address,
+                        item.delivery_method == "handoff" or user.email == address,
                         "Kontakt pozvánky se liší od účtu.",
                         reason="account_invitation_contact_changed",
                     )

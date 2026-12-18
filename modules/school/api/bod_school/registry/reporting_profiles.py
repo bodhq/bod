@@ -157,7 +157,7 @@ def record_view(
         "revision": record_revision(row),
         "person_id": student["person_id"],
         "student_name": student["first_name"] + " " + student["last_name"],
-        "attributes": decrypt(row["encrypted_attributes"])
+        "attributes": decrypt(row["encrypted_attributes"]) | {"RODC": None}
         if include_attributes
         else None,
     }

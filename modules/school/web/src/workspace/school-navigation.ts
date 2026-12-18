@@ -86,6 +86,12 @@ export const schoolAdministrationSections = [
 ] as const;
 
 export const peopleSections = [
+  {
+    id: "corrections",
+    titleKey: "correction.queue",
+    icon: FileCheck2,
+    permission: "school.identity.verify",
+  },
   { id: "people", titleKey: "people.title", icon: UsersRound, permission: "people.manage" },
   { id: "issuance", titleKey: "people.issuance", icon: KeyRound, permission: "accounts.issue" },
 ] as const;

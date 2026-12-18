@@ -424,7 +424,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-classbook"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "modules/classbook/api" }
 dependencies = [
     { name = "bod-core" },
@@ -551,7 +551,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-rooms"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "modules/rooms/api" }
 dependencies = [
     { name = "bod-core" },
@@ -566,7 +566,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-school"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "modules/school/api" }
 dependencies = [
     { name = "bod-core" },
@@ -581,7 +581,7 @@ requires-dist = [
 
 [[package]]
 name = "bod-timetable"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "modules/timetable/api" }
 dependencies = [
     { name = "bod-core" },

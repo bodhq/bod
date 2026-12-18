@@ -52,6 +52,9 @@ def create(
                     "Člen musí mít aktivní účet.",
                 )
             if payload.kind == "direct":
+                from bod_core.modules import run_hooks
+
+                run_hooks("communication.direct", current.repo, set(users))
                 conversations = current.repo.table("conversations")
                 memberships = current.repo.table("conversation_members")
                 own = memberships.alias("own_member")

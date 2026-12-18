@@ -59,7 +59,12 @@ def list_people(
 
     def read(_fresh: AccessContext) -> object:
         table = current.repo.table("persons")
-        query = select(table).where(table.c.redirected_to_id.is_(None))
+        users = current.repo.table("users")
+        query = (
+            select(table, users.c.id.label("account_id"))
+            .outerjoin(users, users.c.person_id == table.c.id)
+            .where(table.c.redirected_to_id.is_(None))
+        )
         if q.strip():
             query = query.where(
                 or_(
@@ -117,13 +122,20 @@ def update_person(
                 reason="person_name_required",
             )
             for key, value in payload.model_dump(
-                exclude={"command_id", "expected_revision"}
+                exclude={"command_id", "expected_revision", "reason"}
             ).items():
                 setattr(entity, key, value)
             entity.updated_at = utcnow()
             current.repo.add(entity)
             current.repo.flush()
-            run_hooks("people.changed", current.repo, entity.model_dump())
+            run_hooks(
+                "people.changed",
+                current,
+                fresh,
+                before,
+                entity.model_dump(),
+                payload.reason,
+            )
             audit(current, fresh, "people.updated", entity, before)
             return PersonRead.model_validate(
                 view(current.repo, entity.model_dump())

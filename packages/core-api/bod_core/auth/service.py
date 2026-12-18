@@ -68,7 +68,12 @@ class AuthService:
             password, user.hashed_password if user else DUMMY_PASSWORD_HASH
         )
 
-        if user is None or not user.is_active or not valid_password:
+        if (
+            user is None
+            or not user.is_active
+            or user.activation_pending
+            or not valid_password
+        ):
             if self.login_limiter.record_failed_attempt(
                 normalized_username,
                 client_ip,

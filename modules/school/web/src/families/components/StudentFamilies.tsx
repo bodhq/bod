@@ -10,19 +10,24 @@ import {
   Input,
   LoadingState,
   i18n as moduleI18n,
+  Pagination,
   Panel,
   PanelHeader,
+  RecordRow,
   rowLabel,
   usePermissions,
   useQueryValue,
   useTranslation,
   ValueText,
 } from "@bod/core";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { PersonCode } from "../../people/components/PersonCode";
 import { StudentImport } from "../../student-import/views/StudentImport";
 import { StudentDetailsButton } from "../../students/components/StudentDetails";
 import { registryHref } from "../../workspace/school-navigation";
+import { familyAccessQueries } from "../access/api";
 import { FamilyAccessView } from "../access/views/AccessView";
 import { useStudentFamilies } from "../hooks/useStudentFamilies";
 
@@ -30,11 +35,17 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
   const { t } = useTranslation("school");
   const model = useStudentFamilies(studentId);
   const can = usePermissions();
-  const { accounts, links, users, parentsFor, filtered, selected, save } = model;
+  const { directory, links, users, parentsFor, filtered, selected, save } = model;
   const [accessId, setAccessId] = useQueryValue("familyAccess", "");
-  const accessStudent = filtered.find((user) => user.id === accessId);
-  const pending = accounts.isPending || links.isPending || !!model.registry?.isPending;
-  const failed = accounts.isError || links.isError || !!model.registry?.isError;
+  const [reviewOnly, review] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const grants = useQuery({
+    ...familyAccessQueries.review(offset),
+    enabled: model.canManage && !studentId && !model.focused,
+  });
+  const accessStudent = users.find((user) => user.id === accessId);
+  const pending = directory.isPending || links.isPending;
+  const failed = directory.isError || links.isError;
   if (!failed && !pending && accessStudent && model.canManage)
     return (
       <FamilyAccessView
@@ -52,20 +63,37 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
         actions={
           model.canManage && (
             <>
+              {!studentId && !model.focused && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    review(!reviewOnly);
+                    setOffset(0);
+                  }}
+                >
+                  {reviewOnly
+                    ? t("families.showAll")
+                    : t("correction.checkGrants", {
+                        count: grants.data?.total ?? grants.data?.rows.length ?? 0,
+                      })}
+                </Button>
+              )}
               {model.focused && (
                 <Button variant="secondary" onClick={model.showAll}>
                   {t("families.showAll")}
                 </Button>
               )}
-              {!studentId && !model.focused && <StudentImport />}
-              <ButtonLink variant="secondary" href="/app/settings/access">
-                {t("families.accounts")}
-              </ButtonLink>
+              {!studentId && !model.focused && can("people.manage") && <StudentImport />}
+              {can("users.manage") && (
+                <ButtonLink variant="secondary" href="/app/settings/access">
+                  {t("families.accounts")}
+                </ButtonLink>
+              )}
             </>
           )
         }
       />
-      {!studentId && !model.focused && (
+      {!studentId && !model.focused && !reviewOnly && (
         <Input
           label={t("families.search")}
           fieldWidth="standard"
@@ -75,102 +103,146 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
       )}
       {failed ? (
         <ErrorState
-          error={accounts.error ?? links.error ?? model.registry?.error}
+          error={directory.error ?? links.error}
           onRetry={() => {
-            void accounts.refetch();
+            void directory.refetch();
             void links.refetch();
-            void model.registry?.refetch();
           }}
         />
       ) : (
         <>
-          <DataTable
-            label={t("families.title")}
-            pending={pending}
-            rows={filtered}
-            getKey={(user) => user.id}
-            columns={[
-              {
-                key: "student",
-                label: t("families.student"),
-                render: (user) => (
-                  <div>
-                    <p className="font-semibold">{rowLabel(user)}</p>
-                    {user.recordCode ? (
-                      <PersonCode code={user.recordCode} />
-                    ) : (
-                      <p>{user.username}</p>
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "parents",
-                label: t("families.parents"),
-                render: (user) => {
-                  const relatives = parentsFor(user.id);
-                  return relatives.length ? (
-                    <div className="ui-stack">
-                      {relatives.map((link) => {
-                        const parent = model.byPerson.get(String(link.parent_id));
-                        return (
-                          <div key={String(link.parent_id)}>
-                            <p>{parent ? rowLabel(parent) : t("families.unavailable")}</p>
-                            {parent?.email && (
-                              <p className="text-sm text-(--color-muted-foreground) break-all">
-                                {parent.email}
-                              </p>
-                            )}
-                            {parent?.phone && (
-                              <p className="text-sm text-(--color-muted-foreground)">
-                                {parent.phone}
-                              </p>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <ValueText>{t("families.unassigned")}</ValueText>
-                  );
-                },
-              },
-            ]}
-            actions={
-              model.canManage
-                ? (user) => (
-                    <div className="page-actions">
-                      <StudentDetailsButton
-                        student={user.id}
-                        accountId={user.messageAccountId}
-                        username={user.username}
-                        avatarUrl={user.avatar_url}
-                        active={user.is_active}
-                        name={rowLabel(user)}
-                      />
-                      {user.registryId && can("registry.manage") && !studentId && (
-                        <ButtonLink variant="secondary" href={registryHref(user.registryId)}>
-                          {t("registry.navigation")}
-                        </ButtonLink>
+          {reviewOnly && !model.focused && model.canManage ? (
+            grants.isError ? (
+              <ErrorState error={grants.error} onRetry={grants.refetch} />
+            ) : !grants.data || pending ? (
+              <LoadingState />
+            ) : (
+              <>
+                {grants.data.rows.length === 0 ? (
+                  <EmptyState title={t("familyAccess.empty")} />
+                ) : (
+                  <ul className="ui-plain-list">
+                    {grants.data.rows.map((row) => {
+                      const child = model.byPerson.get(row.student_id);
+                      const parent = model.byPerson.get(row.parent_id);
+                      return (
+                        <RecordRow
+                          key={row.id}
+                          title={child ? rowLabel(child) : t("families.unavailable")}
+                          actions={
+                            <Button
+                              variant="secondary"
+                              disabled={!child}
+                              onClick={() => setAccessId(row.student_id)}
+                            >
+                              {t("correction.review")}
+                            </Button>
+                          }
+                        >
+                          {parent ? rowLabel(parent) : t("families.unavailable")}
+                        </RecordRow>
+                      );
+                    })}
+                  </ul>
+                )}
+                <Pagination
+                  offset={offset}
+                  count={grants.data.rows.length}
+                  total={grants.data.total}
+                  pageSize={20}
+                  onChange={setOffset}
+                />
+              </>
+            )
+          ) : (
+            <DataTable
+              label={t("families.title")}
+              pending={pending}
+              rows={filtered}
+              getKey={(user) => user.id}
+              columns={[
+                {
+                  key: "student",
+                  label: t("families.student"),
+                  render: (user) => (
+                    <div>
+                      <p className="font-semibold">{rowLabel(user)}</p>
+                      {user.recordCode ? (
+                        <PersonCode code={user.recordCode} />
+                      ) : (
+                        <p>{user.username}</p>
                       )}
-                      <Button variant="secondary" onClick={() => setAccessId(user.id)}>
-                        {t("familyAccess.open")}
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() => model.edit(user.id)}
-                        aria-label={moduleI18n.t("school:copy.label", {
-                          value0: t("families.edit"),
-                          value1: rowLabel(user),
-                        })}
-                      >
-                        {t("families.edit")}
-                      </Button>
                     </div>
-                  )
-                : undefined
-            }
-          />
+                  ),
+                },
+                {
+                  key: "parents",
+                  label: t("families.parents"),
+                  render: (user) => {
+                    const relatives = parentsFor(user.id);
+                    return relatives.length ? (
+                      <div className="ui-stack">
+                        {relatives.map((link) => {
+                          const parent = model.byPerson.get(String(link.parent_id));
+                          return (
+                            <div key={String(link.parent_id)}>
+                              <p>{parent ? rowLabel(parent) : t("families.unavailable")}</p>
+                              {parent?.email && (
+                                <p className="text-sm text-(--color-muted-foreground) break-all">
+                                  {parent.email}
+                                </p>
+                              )}
+                              {parent?.phone && (
+                                <p className="text-sm text-(--color-muted-foreground)">
+                                  {parent.phone}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <ValueText>{t("families.unassigned")}</ValueText>
+                    );
+                  },
+                },
+              ]}
+              actions={
+                model.canManage
+                  ? (user) => (
+                      <div className="page-actions">
+                        <StudentDetailsButton
+                          student={user.id}
+                          accountId={user.messageAccountId}
+                          username={user.username}
+                          avatarUrl={user.avatar_url}
+                          active={user.is_active}
+                          name={rowLabel(user)}
+                        />
+                        {user.registryId && can("registry.manage") && !studentId && (
+                          <ButtonLink variant="secondary" href={registryHref(user.registryId)}>
+                            {t("registry.navigation")}
+                          </ButtonLink>
+                        )}
+                        <Button variant="secondary" onClick={() => setAccessId(user.id)}>
+                          {t("familyAccess.open")}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => model.edit(user.id)}
+                          aria-label={moduleI18n.t("school:copy.label", {
+                            value0: t("families.edit"),
+                            value1: rowLabel(user),
+                          })}
+                        >
+                          {t("families.edit")}
+                        </Button>
+                      </div>
+                    )
+                  : undefined
+              }
+            />
+          )}
           {!pending && !filtered.length && <EmptyState title={t("families.noStudents")} />}
         </>
       )}
@@ -235,14 +307,35 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                       {t("families.readWarning")}
                     </ValueText>
                   )}
-                  {model.preview.data?.changes.map((change) => (
-                    <p key={change.parent_id}>
-                      {t(change.operation === "link" ? "families.add" : "families.remove", {
-                        name:
-                          model.byPerson.get(change.parent_id)?.username ?? t("families.parents"),
-                      })}
-                    </p>
-                  ))}
+                  {model.preview.data?.changes.map((change) => {
+                    const parent = model.byPerson.get(change.parent_id);
+                    const impact = model.preview.data?.impacts.find(
+                      (item) =>
+                        item.parent_id === change.parent_id &&
+                        item.student_id === change.student_id,
+                    );
+                    return (
+                      <div key={change.parent_id}>
+                        <strong>
+                          {t(change.operation === "link" ? "families.add" : "families.remove", {
+                            name: parent ? rowLabel(parent) : t("families.parents"),
+                          })}
+                        </strong>
+                        {impact && (
+                          <p>
+                            {t("families.impact", {
+                              created_grants: impact.created_grants ?? 0,
+                              retained_grants: impact.retained_grants,
+                              revoked_grants: impact.revoked_grants,
+                            })}
+                          </p>
+                        )}
+                        {impact?.review_required && (
+                          <ValueText tone="warning">{t("families.review")}</ValueText>
+                        )}
+                      </div>
+                    );
+                  })}
                   {!!model.preview.data?.revoked_grants && (
                     <ValueText tone="warning">
                       {t("families.revoked", { count: model.preview.data.revoked_grants })}

@@ -22,7 +22,9 @@ export const definition: ModuleDefinition = {
   },
   resources,
   workflows,
-  canAccess: (can) =>
+  canAccess: (can, role) =>
+    ((role === "parent" || role === "student") && can("profile.self.read")) ||
+    can("school.identity.verify") ||
     can("school.manage") ||
     can("registry.manage") ||
     can("incidents.manage") ||

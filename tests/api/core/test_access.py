@@ -10,40 +10,14 @@ from server.main import app
 from sqlalchemy import Column, ForeignKey, Integer, MetaData, Table, Uuid, insert
 from sqlmodel import Session, select
 
-from .conftest import HEADERS
-
-
-def issue(admin, username="test.user", roles=None):
-    response = admin.post(
-        "/api/v1/admin/users",
-        json={"username": username, "role_codes": roles or ["student"]},
-    )
-    assert response.status_code == 201, response.text
-    return response.json()
-
-
-def sign_in(client, issued):
-    response = client.post(
-        "/api/v1/auth/login",
-        json={
-            "username": issued["user"]["username"],
-            "password": issued["temporary_password"],
-        },
-    )
-    assert response.status_code == 200, response.text
-    return response
-
-
-def complete_password(client, issued):
-    response = client.post(
-        "/api/v1/auth/change-password",
-        json={
-            "current_password": issued["temporary_password"],
-            "new_password": "NoveHesloProStudenta2026!",
-        },
-    )
-    assert response.status_code == 200, response.text
-    return response
+from tests.api.factories.accounts import (
+    assert_concurrent_admin_deactivation,
+    assert_concurrent_bootstrap,
+    complete_password,
+    issue,
+    sign_in,
+)
+from tests.api.support.http import HEADERS
 
 
 def test_bootstrap_idempotent(root_credentials, db_engine):
@@ -377,39 +351,11 @@ def test_password_change_rotates_token(admin):
 
 
 def test_concurrent_bootstrap_creates_only_one_admin(db_engine):
-    from concurrent.futures import ThreadPoolExecutor
-
-    def initialize(_):
-        with Session(db_engine) as db:
-            return AccessService(AccessRepository(db)).bootstrap()
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(initialize, range(2)))
-    assert sum(result is not None for result in results) == 1
-    with Session(db_engine) as db:
-        assert len(db.exec(select(User)).all()) == 1
+    assert_concurrent_bootstrap(db_engine)
 
 
 def test_concurrent_admin_deactivation_preserves_one_admin(admin):
-    from concurrent.futures import ThreadPoolExecutor
-
-    issued = issue(admin, username="second.admin", roles=["admin"])
-    root_id = admin.get("/api/v1/auth/me").json()["id"]
-    with TestClient(app, headers=HEADERS) as second:
-        sign_in(second, issued)
-        complete_password(second, issued)
-
-        def deactivate(pair):
-            client, user_id = pair
-            return client.patch(
-                "/api/v1/admin/users/" + user_id, json={"is_active": False}
-            ).status_code
-
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            statuses = list(
-                pool.map(deactivate, [(admin, root_id), (second, issued["user"]["id"])])
-            )
-        assert sorted(statuses) == [200, 409]
+    assert_concurrent_admin_deactivation(admin)
 
 
 def test_active_role_is_session_local_and_permissions_are_not_combined(admin):

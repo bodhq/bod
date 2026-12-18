@@ -30,6 +30,7 @@ class EnrollmentTransfer(DomainInput):
 
 
 class EnrollmentTransferPreviewRequest(DomainInput):
+    valid_to: date | None = None
     school_year_id: UUID
     effective_on: date
     transfers: list[EnrollmentTransfer] = Field(min_length=1, max_length=500)
@@ -166,8 +167,9 @@ def calculate_preview(
     )
     repo = current.repo
     year = repo.one("school_years", id=payload.school_year_id)
+    end = payload.valid_to or year["ends_on"]
     require(
-        year["starts_on"] <= payload.effective_on < year["ends_on"],
+        year["starts_on"] <= payload.effective_on < end <= year["ends_on"],
         "Datum musí patřit do zvoleného školního roku.",
         reason="school_bulk_enrollment_date_invalid",
     )
@@ -279,8 +281,7 @@ def calculate_preview(
             if specialization is None or not specialization["is_active"]:
                 conflicts.append("specialization_inactive")
         if any(
-            row["valid_from"] > payload.effective_on
-            and row["valid_from"] < year["ends_on"]
+            row["valid_from"] > payload.effective_on and row["valid_from"] < end
             for row in own
         ):
             conflicts.append("future_enrollment_overlap")
@@ -357,7 +358,7 @@ def calculate_preview(
                             group_name=group["name"],
                             membership_type="class_enrollment",
                             valid_from=payload.effective_on,
-                            valid_to=year["ends_on"],
+                            valid_to=end,
                         )
                     )
             for affected_membership in affected:
@@ -463,7 +464,7 @@ def calculate_preview(
     preview = EnrollmentTransferPreview(
         school_year_id=payload.school_year_id,
         effective_on=payload.effective_on,
-        planned_until=year["ends_on"],
+        planned_until=end,
         preview_revision=revision,
         rows=results,
         conflict_count=sum(bool(row.conflicts) for row in results),
@@ -626,11 +627,10 @@ def apply_transfer_plan(
 
 
 class EnrollmentTransferConfirm(EnrollmentTransferPreviewRequest, RevisionCommand):
-    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
-        {"retire_enrollment_ids"}
-    )
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"valid_to"})
     legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
-        frozenset({"close_membership_ids", "retire_enrollment_ids"}),
+        frozenset({"valid_to", "retire_enrollment_ids"}),
+        frozenset({"valid_to", "close_membership_ids", "retire_enrollment_ids"}),
     )
 
 

@@ -46,13 +46,8 @@ export function useClassRoster({
   const [group, setGroup] = useState("");
   const resource = getResource("class_enrollments");
   const key = recordQueries.all(resource).queryKey;
-  const {
-    accounts,
-    registry,
-    byPerson: directory,
-  } = useSchoolDirectory({
+  const { directory: directoryQuery, byPerson: directory } = useSchoolDirectory({
     classId: String(classroom.id),
-    withStudents: can("communication.use"),
   });
   const years = useQuery(recordQueries.all(getResource("school_years")));
   const enrollments = useQuery(recordQueries.all(resource));
@@ -180,8 +175,7 @@ export function useClassRoster({
     setSaved,
     resource,
     key,
-    accounts,
-    registry,
+    directoryQuery,
     years,
     enrollments,
     year,

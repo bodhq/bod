@@ -90,14 +90,28 @@ def user(user_id: UUID, context: UsersManager, service: ServiceDep) -> UserRead:
     return service.read_user(context, user_id)
 
 
-@admin_router.patch("/users/{user_id}", response_model=UserRead)
+@admin_router.patch(
+    "/users/{user_id}",
+    response_model=UserRead,
+    description=(
+        "Čeká-li účet na aktivaci, nelze ho zapnout ani přidat chybějící e-mail. "
+        "API vrací 409 s důvodem account_activation_required."
+    ),
+)
 def update_user(
     user_id: UUID, payload: UserPatch, context: UsersManager, service: ServiceDep
 ) -> UserRead:
     return service.update_user(context, user_id, payload)
 
 
-@admin_router.post("/users/{user_id}/reset-password", response_model=IssuedAccount)
+@admin_router.post(
+    "/users/{user_id}/reset-password",
+    response_model=IssuedAccount,
+    description=(
+        "Pro účet čekající na aktivaci nelze vydat dočasné heslo. "
+        "API vrací 409 s důvodem account_activation_required."
+    ),
+)
 def reset_password(
     user_id: UUID, context: UsersManager, service: ServiceDep
 ) -> IssuedAccount:

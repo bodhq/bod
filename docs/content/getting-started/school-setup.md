@@ -52,6 +52,32 @@ v části **Žáci a rodiče** přes **Upravit rodiče**.
 a potvrďte zbývající kroky. Pokud nemáte dočasné heslo k novému účtu,
 vydejte nové ve správě účtů.
 
+## Jak ověřím údaje žáka?
+
+Oprávněný pracovník školy otevře **Škola → Lidé → Žádosti o opravu**.
+Vybere žádost, ověří doklad a zadá ověřený údaj. Může také požádat
+o doplnění nebo žádost s uvedením důvodu zamítnout. Vlastní žádost
+musí posoudit někdo jiný.
+
+Bez žádosti otevřete kartu žáka v matrice a u příslušného údaje zvolte
+**Zkontrolovat a ověřit**. U rodného čísla zkontrolujte rozdíly v podkladech
+a vyberte rozpracované řádky M8, které chcete aktualizovat.
+Historické snímky zůstávají beze změny.
+
+V přístupech rodiny nastavte datum zletilosti. U aktivního pověření
+zákonného zástupce nebo zvlášť pověřené osoby zvolte **Ověřit zastoupení
+pro osobní údaje**. Ověřte podklad, vyberte konkrétní údaj a nastavte,
+od kterého dne už pověření neplatí. Právo navrhovat hodnotu se nastavuje
+zvlášť. [Postup pro žáka a rodiče](../guides/account.md).
+
+## Kdy lze přesunout přihlášení?
+
+Účet přesouvejte pouze mezi dvěma záznamy téhož člověka. Před potvrzením
+ověřte totožnost a přečtěte si dopady na členství, konverzace a soubory.
+Po přesunu vydejte na cílovém záznamu osobní aktivaci pod původním
+uživatelským jménem. Držitel si nastaví nové heslo, ověří kontakt a znovu
+nastaví druhý faktor. Pro jiného člověka vytvořte samostatný účet.
+
 ## Podklady výuky
 
 1. U každého předmětu zadejte název a zkratku, například Matematika a MAT.

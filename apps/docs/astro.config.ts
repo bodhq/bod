@@ -67,7 +67,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "Nápověda pro školy",
-      routeMiddleware: "./src/routeMiddleware.ts",
+      routeMiddleware: "./src/route-middleware.ts",
       description: "Návody pro žáky, rodiče, učitele, správce škol a vývojáře.",
       defaultLocale: "root",
       locales: { root: { label: "Čeština", lang: "cs" } },

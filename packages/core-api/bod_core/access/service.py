@@ -26,6 +26,7 @@ from .schemas import (
     IssuedAccount,
     MeRead,
     ProfilePatch,
+    ProfileSources,
     RoleWrite,
     UserCreate,
     UserDirectoryRead,
@@ -99,8 +100,25 @@ class AccessService:
 
     def me(self, context: AccessContext) -> MeRead:
         data = self.present_user(context.user).model_dump()
+        from bod_core.people.models import Person
+
+        person = self.repo.db.get(Person, context.person_id)
+        allowed = (
+            context.permissions if not context.user.must_change_password else set()
+        )
         return MeRead(
             **data,
+            profile_sources=ProfileSources(
+                school_first_name=person.first_name if person else None,
+                school_last_name=person.last_name if person else None,
+                login_email_verified=bool(
+                    context.user.email and context.user.email_verified_at
+                ),
+                editable_fields=sorted(ProfilePatch.model_fields)
+                if "profile.self.update" in allowed
+                else [],
+                can_edit_school_name=False,
+            ),
             active_role=context.active_role_code,
             active_context=context.context_type,
             mfa_setup_required=context.mfa_setup_required,
@@ -296,6 +314,15 @@ class AccessService:
         user = self.repo.user(user_id, lock=True)
         before = self.present_user(user).model_dump(mode="json")
         fields = payload.model_dump(exclude_unset=True)
+        if user.activation_pending and (
+            fields.get("is_active") is True
+            or (user.email is None and fields.get("email") is not None)
+        ):
+            raise AccessError(
+                "conflict",
+                "Nejdříve dokončete aktivaci účtu.",
+                reason="account_activation_required",
+            )
         roles = set(fields.pop("role_codes", self.repo.role_codes(user_id)))
         self.validate_roles(roles)
         self.protect_last_admin(user, roles, fields.get("is_active", user.is_active))
@@ -331,6 +358,12 @@ class AccessService:
     def reset_password(self, actor: AccessContext, user_id: UUID) -> IssuedAccount:
         actor = self.manage(actor, "users.manage")
         user = self.repo.user(user_id, lock=True)
+        if user.activation_pending:
+            raise AccessError(
+                "conflict",
+                "Nejdříve dokončete aktivaci účtu.",
+                reason="account_activation_required",
+            )
         password = generate_password()
         user.hashed_password = hash_password(password)
         user.must_change_password = True

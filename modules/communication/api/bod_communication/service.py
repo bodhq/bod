@@ -162,6 +162,19 @@ def require_writable_conversation(
     moderation: bool = False,
     pinning: bool = False,
 ) -> None:
+    if repo.one("conversations", id=conversation_id)["kind"] == "direct":
+        from bod_core.modules import run_hooks
+
+        run_hooks(
+            "communication.direct",
+            repo,
+            {
+                row["user_id"]
+                for row in repo.rows(
+                    "conversation_members", conversation_id=conversation_id
+                )
+            },
+        )
     channels = repo.rows("communication_channels", conversation_id=conversation_id)
     if channels:
         require(

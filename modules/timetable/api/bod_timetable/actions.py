@@ -34,6 +34,11 @@ class EnrollmentTeachingImpactRequest(EnrollmentImpactRequest):
 
 
 class EnrollmentTeachingImpactItem(DomainRead):
+    change_type: Literal["modified"] | None = None
+    original_teacher_id: UUID
+    teacher_id: UUID
+    replacement_teacher_id: UUID | None = None
+    change_id: UUID | None = None
     timetable_entry_id: UUID
     lesson_occurrence_id: UUID | None
     scheduled_date: date
@@ -48,6 +53,10 @@ class EnrollmentTeachingImpactItem(DomainRead):
 
 
 class EnrollmentTeachingImpactRead(DomainRead):
+    affected_group_ids: list[UUID]
+    substitution_count: int
+    blocking_reasons: list[str]
+    warnings: list[str]
     preview_revision: str
     preview_confirmation_available: bool
     teaching_revision: str = Field(

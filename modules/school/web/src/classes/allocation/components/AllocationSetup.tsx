@@ -12,19 +12,20 @@ import {
   ErrorState,
   Input,
   Pagination,
-  RecordPicker,
   RecordRow,
+  rowLabel,
   Select,
-  usePermissions,
   ValueGroup,
   ValueText,
 } from "@bod/core";
 
+import { useSchoolDirectory } from "../../../people/hooks/useSchoolDirectory";
 export function AllocationClasses({ m }: { m: AllocationModel }) {
-  const can = usePermissions();
+  const { directory, byPerson } = useSchoolDirectory({ teachersOnly: true });
   return (
     <div className="ui-stack">
       <p>{m.t("allocation.classesHint")}</p>
+      {directory.isError && <ErrorState error={directory.error} onRetry={directory.refetch} />}
       <DatePicker
         required
         label={m.t("allocation.period")}
@@ -102,26 +103,28 @@ export function AllocationClasses({ m }: { m: AllocationModel }) {
                   )
                 }
               />
-              {can("users.manage") && (
-                <RecordPicker
-                  resource="users"
-                  referenceKey="person_id"
-                  label={m.t("allocation.teacher")}
-                  value={row.class_teacher_id ? [row.class_teacher_id] : []}
-                  filter={(user) =>
-                    user.is_active !== false &&
-                    (user.is_teacher === true ||
-                      (Array.isArray(user.roles) && user.roles.includes("teacher")))
-                  }
-                  onChange={(ids) =>
-                    m.setClasses((rows) =>
-                      rows.map((item) =>
-                        item.key === row.key ? { ...item, class_teacher_id: ids[0] ?? null } : item,
-                      ),
-                    )
-                  }
-                />
-              )}
+              <Select
+                searchable
+                label={m.t("allocation.teacher")}
+                disabled={!directory.isSuccess}
+                value={row.class_teacher_id ?? ""}
+                onValueChange={(id) =>
+                  m.setClasses((rows) =>
+                    rows.map((item) =>
+                      item.key === row.key ? { ...item, class_teacher_id: id || null } : item,
+                    ),
+                  )
+                }
+              >
+                <option value="">{m.t("people.blank")}</option>
+                {[...byPerson.values()]
+                  .filter((person) => person.is_active)
+                  .map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {[rowLabel(person), person.recordCode.slice(-8)].join(" ")}
+                    </option>
+                  ))}
+              </Select>
             </div>
           </RecordRow>
         ))}

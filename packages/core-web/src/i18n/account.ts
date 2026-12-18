@@ -114,7 +114,13 @@ export const cs = {
   "profile.photoChanged": "Profilová fotografie byla změněna.",
   "profile.photoRemoved": "Profilová fotografie byla odebrána.",
   "profile.information": "Osobní informace",
-  "profile.description": "Jméno a kontaktní údaje vašeho účtu.",
+  "profile.description":
+    "Tady upravíte svůj účet. O opravu údajů v matrice požádejte školu. Rodné číslo neposílejte běžnou zprávou.",
+  "profile.activationRequired":
+    "Tento účet čeká na aktivaci. Po ověření totožnosti předejte nový kód osobně v evidenci školy.",
+  "profile.schoolName": "Jméno v evidenci školy",
+  "profile.verifiedAddress": "Ověřený e-mail pro přihlášení a obnovu hesla",
+  "profile.unverifiedAddress": "E-mail účtu zatím není ověřený",
   "profile.firstName": "Jméno",
   "profile.lastName": "Příjmení",
   "profile.displayName": "Zobrazované jméno",
@@ -242,7 +248,13 @@ export const en = {
   "profile.photoChanged": "Profile photo changed.",
   "profile.photoRemoved": "Profile photo removed.",
   "profile.information": "Personal information",
-  "profile.description": "Your account name and contact details.",
+  "profile.description":
+    "Edit your account here. Contact the school to correct register details. Do not send personal ID numbers in regular messages.",
+  "profile.activationRequired":
+    "This account requires activation. Verify identity and issue an in-person code from the school register.",
+  "profile.schoolName": "Name in school records",
+  "profile.verifiedAddress": "Verified email for sign-in and password recovery",
+  "profile.unverifiedAddress": "Account email has not been verified yet",
   "profile.firstName": "First name",
   "profile.lastName": "Last name",
   "profile.displayName": "Display name",

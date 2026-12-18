@@ -20,14 +20,17 @@ import {
   PanelHeader,
   Select,
   SelectionButton,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { reportIssueKey } from "../../../i18n/report-issues";
+import { RevealValue } from "../../../identity/components/RevealValue";
 import { registryQueries } from "../../../registry/api";
 import { reporting, useReportingActions } from "../api";
+import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 
 type Props = { profile: ReportProfileRead; institution: string };
 type EditorProps = Props & { students: RegistryStudentRead[]; student: string; close: () => void };
@@ -130,6 +133,7 @@ function RecordEditor({
   guidance = [],
 }: EditorProps & { previous?: ReportingRecordRead; guidance?: FieldGuidance[] }) {
   const { t } = useTranslation("school");
+  const can = usePermissions();
   const [id, choose] = useState(previous?.student_id ?? student);
   const [part, setPart] = useState(previous?.school_part ?? "");
   const [from, setFrom] = useState(previous?.effective_from ?? profile.window_start);
@@ -141,6 +145,20 @@ function RecordEditor({
   const actions = useReportingActions();
   const fields = profile.fields.filter(
     (field) => field.generated === false && typeof field.name === "string",
+  );
+  const labels = new Map(
+    Object.entries({
+      RODC: t("identity.field"),
+      DAT_NAROZ: t("identity.birth"),
+      POHLAVI: t("identity.sex"),
+      TRIDA: t("identity.class"),
+      STPR: t("identity.country"),
+      OBOR: t("identity.program"),
+      ROCNIK: t("identity.grade"),
+      STITEK: t("identity.visa"),
+      ZAHDAT: t("identity.from"),
+      UKONDAT: t("identity.until"),
+    }),
   );
   const hints = new Map(guidance.map((item) => [item.name, item]));
   const identity =
@@ -171,7 +189,12 @@ function RecordEditor({
       title={previous ? previous.student_name : t("report.add")}
       values={{ scope, reason }}
       onClose={close}
-      disabled={!identity || !fields.length}
+      disabled={
+        !identity ||
+        !fields.length ||
+        (!!previous && !previous.attributes) ||
+        (values.RODC !== previous?.attributes?.RODC && !validPersonalId(values.RODC ?? ""))
+      }
       onSubmit={() =>
         actions.record(profile.id, {
           ...scope,
@@ -246,7 +269,7 @@ function RecordEditor({
               <ContentColumns>
                 {fields
                   .filter((field) =>
-                    [field.name, field.code_list]
+                    [labels.get(String(field.name)), field.name, field.code_list]
                       .join(" ")
                       .toLowerCase()
                       .includes(query.trim().toLowerCase()),
@@ -255,7 +278,7 @@ function RecordEditor({
                     const key = String(field.name);
                     const hint = hints.get(key);
                     const label = [
-                      key,
+                      labels.get(key) ?? key,
                       (hint?.required ?? (field.required && !field.allow_blank))
                         ? t("report.required")
                         : null,
@@ -266,7 +289,25 @@ function RecordEditor({
                     const change = (value: string) => set({ ...values, [key]: value || null });
                     return (
                       <div key={key} className="ui-stack">
-                        {field.type === "date" ? (
+                        {key === "RODC" ? (
+                          <>
+                            {previous && <p>{t("correction.keepReport")}</p>}
+                            {previous &&
+                              can("school.identity.verify") &&
+                              can("school.identity.reveal") && (
+                                <RevealValue
+                                  field="national_id"
+                                  student={id}
+                                  report={previous.id}
+                                />
+                              )}
+                            <PersonalIdField
+                              required={!previous}
+                              value={values[key] ?? ""}
+                              onChange={change}
+                            />
+                          </>
+                        ) : field.type === "date" ? (
                           <DatePicker label={label} value={values[key] ?? ""} onChange={change} />
                         ) : (
                           <Input

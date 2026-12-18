@@ -86,6 +86,13 @@ export function EnrollmentDialog({
                 value={m.date}
                 onChange={m.setDate}
               />
+              <DatePicker
+                label={t("people.lastDay")}
+                min={m.date}
+                max={m.scope?.interval.end ? addDays(m.scope.interval.end, -1) : undefined}
+                value={m.lastDay}
+                onChange={m.setLastDay}
+              />
               {m.classes.isSuccess && !!m.availableClasses.length && (
                 <Select
                   searchable
@@ -102,6 +109,7 @@ export function EnrollmentDialog({
                 </Select>
               )}
             </div>
+            {m.lastDay && m.sourceId && <p>{t("people.noReturn")}</p>}
           </>
         )}
         {m.saved > 0 ? (
@@ -113,6 +121,18 @@ export function EnrollmentDialog({
                   key: "target",
                   label: t("enrollment.destination"),
                   value: m.snapshot?.data.rows[0]?.target_class_name ?? t("enrollment.target"),
+                },
+                {
+                  key: "until",
+                  label: t("people.lastDay"),
+                  value: (
+                    <DateText
+                      value={addDays(
+                        m.snapshot?.data.planned_until ?? m.scope?.interval.end ?? m.date,
+                        -1,
+                      )}
+                    />
+                  ),
                 },
                 {
                   key: "from",

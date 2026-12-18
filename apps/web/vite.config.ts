@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, type Stats, unwatchFile, watchFile } from "node:fs";
+import { readFileSync, type Stats, unwatchFile, watchFile } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import { federation } from "@module-federation/vite";
 import tailwind from "@tailwindcss/postcss";
@@ -13,19 +13,13 @@ import { defineConfig, normalizePath } from "vite";
 
 import { applyAppearance } from "../../packages/core-web/src/appearance/attributes";
 import { ShellPlaceholder } from "../../packages/core-web/src/shell/components/ShellFrame";
+import { moduleNames, webPackage, workspace } from "./config/modules";
 import { prepareAppearance } from "./src/bootstrap";
 
 // One build contract for the application host and independently shipped agendas.
 export default defineConfig(({ mode }): import("vite").UserConfig => {
-  const workspace = resolve(import.meta.dirname, "../..");
   const id = process.env.BOD_MODULE;
-  if (id && !/^[a-z][a-z0-9_]*$/.test(id)) throw new Error("Invalid module identifier");
-  const root = id ? resolve(workspace, "modules", id, "web") : import.meta.dirname;
-  const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-  const source = id ? dirname(resolve(root, pkg.exports["."])) : resolve(root, "src");
-  const moduleNames = readdirSync(resolve(workspace, "modules"), { withFileTypes: true })
-    .filter((item) => item.isDirectory())
-    .map((item) => item.name);
+  const { root, source, pkg } = webPackage(id);
   const shared: Record<string, object> = {};
   for (const name of [
     "react",

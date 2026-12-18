@@ -30,7 +30,7 @@ Primární specifikace:
 Číselníky se reprodukují z přesně této verze sešitu:
 
 ```sh
-scripts/run uv run --with xlrd python scripts/extract-registry-ss026-codes.py \
+scripts/run uv run --with xlrd python scripts/extract_registry_ss026_codes.py \
   /cesta/ciselniky.xls /tmp/ss_026_code_lists.json
 cmp modules/school/api/bod_school/registry/data/ss_026_code_lists.json \
   /tmp/ss_026_code_lists.json

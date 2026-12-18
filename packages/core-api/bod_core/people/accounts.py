@@ -31,7 +31,22 @@ class AccountIssuePreviewRequest(DomainInput):
     people: list[AccountChoice] = Field(min_length=1, max_length=500)
 
 
+def delivery_address(item: AccountChoice, person: dict[str, Any] | None) -> str | None:
+    if item.delivery_method == "handoff":
+        return None
+    return str(item.email) if item.email else person["email"] if person else None
+
+
+def mask_address(address: str) -> str:
+    local, _, domain = address.rpartition("@")
+    if not local or not domain:
+        return "***"
+    return local[:1] + "***@" + domain
+
+
 class IssueRow(DomainRead):
+    masked_target: str | None = None
+    address_source: Literal["request", "person"] | None = None
     person_id: UUID
     account_id: UUID | None
     username: str
@@ -63,6 +78,27 @@ class AccountIssueResult(DomainRead):
     people: list[AccountIssued]
 
 
+def delegable_roles(
+    current: DomainService, actor: AccessContext, identity: UUID
+) -> set[str]:
+    codes = {row["code"] for row in current.repo.rows("roles")}
+    if "roles.manage" in actor.permissions:
+        return codes
+    if "accounts.roles.assign" not in actor.permissions:
+        return set()
+    allowed = {
+        code
+        for result in hook_results("people.account_roles", current.repo, identity)
+        for code in result
+    }
+    protected = {
+        row["role_code"]
+        for row in current.repo.rows("role_permissions")
+        if row["permission_code"] in ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+    }
+    return (allowed & codes) - protected
+
+
 def role_conflicts(
     current: Any, actor: AccessContext, identity: UUID, codes: list[str]
 ) -> list[str]:
@@ -76,19 +112,11 @@ def role_conflicts(
         conflicts.append("admin_role_requires_separate_account")
     if len(codes) != len(set(codes)):
         conflicts.append("duplicate_role")
-    allowed = {
-        code
-        for result in hook_results("people.account_roles", current.repo, identity)
-        for code in result
-    }
+    allowed = delegable_roles(current, actor, identity)
     for code in codes:
         if not current.repo.rows("roles", code=code):
             conflicts.append("role_missing")
-        elif "roles.manage" not in actor.permissions and (
-            code not in allowed
-            or current.access.repo.permission_codes(code)
-            & (ADMIN_PERMISSIONS | PERSON_PERMISSIONS)
-        ):
+        elif code not in allowed:
             conflicts.append("role_not_delegable")
     return sorted(set(conflicts))
 
@@ -116,6 +144,10 @@ def calculate(
             or not people[0]["is_active"]
         ):
             conflicts.append("person_unavailable")
+        if people and any(
+            hook_results("people.identity_conflict", repo, item.person_id)
+        ):
+            conflicts.append("registry_identity_history_conflict")
         if item.person_id in ids or item.username in usernames:
             conflicts.append("duplicate_selection")
         ids.add(item.person_id)
@@ -128,10 +160,13 @@ def calculate(
         invited = existing is None or (
             not existing["is_active"] and existing["activation_pending"]
         )
-        address = (
-            str(item.email) if item.email else (people[0]["email"] if people else None)
-        )
-        if existing and invited and existing["email"] != address:
+        address = delivery_address(item, people[0] if people else None)
+        if (
+            existing
+            and invited
+            and item.delivery_method == "email"
+            and existing["email"] != address
+        ):
             conflicts.append("account_invitation_contact_changed")
         if invited:
             if not encryption_available:
@@ -148,6 +183,10 @@ def calculate(
             )
         rows.append(
             IssueRow(
+                masked_target=mask_address(address) if invited and address else None,
+                address_source=("request" if item.email else "person")
+                if invited and address
+                else None,
                 person_id=item.person_id,
                 account_id=existing["id"] if existing else None,
                 username=item.username,
@@ -325,3 +364,31 @@ def apply_assign_account_roles(
     return AccountRoleRead.model_validate(role_view(current, user)).model_dump(
         mode="json"
     )
+
+
+def require_new_activation(current: DomainService, user: User) -> None:
+    from sqlalchemy import delete, update
+
+    from bod_core.security import generate_password, get_password_hash
+
+    repo = current.repo
+    now = utcnow()
+    user.hashed_password = get_password_hash(generate_password())
+    user.is_active = False
+    user.activation_pending = True
+    user.must_change_password = True
+    user.email = None
+    user.email_verified_at = None
+    user.phone = None
+    user.updated_at = now
+    mfa = repo.table("mfa_credentials")
+    devices = repo.table("notification_push_devices")
+    repo.db.execute(delete(mfa).where(mfa.c.user_id == user.id))
+    repo.db.execute(
+        update(devices)
+        .where(devices.c.user_id == user.id, devices.c.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    current.access.repo.revoke_sessions(user.id)
+    repo.add(user)
+    repo.flush()

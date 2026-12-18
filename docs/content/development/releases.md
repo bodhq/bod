@@ -24,7 +24,12 @@ PostgreSQL a Redis scénáře mají vlastní integrační job a neopakují se v 
 jobu. Lokální `pnpm test` zůstává standardně sériové; stejný paralelní režim
 lze zvolit pomocí `PYTEST_ADDOPTS="-n 2 -m 'not postgres and not redis'"`.
 
-Pro pilotní řadu 0.2.x je minimální celkové pokrytí API dočasně 50 % místo
+Pro pilotní řadu 0.2.x sleduje pytest-cov host API, jádro a agendy Škola,
+Učebny, Rozvrh a Třídnice. Testy ostatních agend se spouštějí také, ale do
+procenta pokrytí se zatím nezapočítávají. Rozsah určuje
+[`pyproject.toml`](../../../pyproject.toml).
+
+Minimální pokrytí sledovaných balíčků je dočasně 50 % místo
 cílových 80 %. Výjimka umožňuje pilotní vydávání při doplňování regresních
 testů nově rozšířeného API; platí pro celou testovanou sadu v repozitáři,
 nejen pro studentské nasazení. Testy i měření pokrytí zůstávají povinné.

@@ -628,3 +628,15 @@ def receipt_corrections(connection: Connection) -> None:
 
 
 UPGRADES += (receipt_corrections,)
+
+
+def identity_records(connection: Connection) -> None:
+    for name in (
+        "school_identity_fields",
+        "school_identity_authorities",
+        "school_identity_requests",
+    ):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+
+
+UPGRADES += (identity_records,)

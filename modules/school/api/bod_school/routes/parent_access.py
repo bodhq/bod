@@ -8,7 +8,8 @@ from bod_core.domain.service import require
 from bod_core.domain.workflows import audit, check_revision
 from bod_core.operations.service import execute, reject
 from bod_core.users.models import utcnow
-from fastapi import Query
+from fastapi import Query, Response
+from sqlalchemy import func, select
 
 from ..models import ParentAccessGrants, StudentAccessContexts
 from ..parent_access import (
@@ -61,10 +62,16 @@ def access_context(
     return current.transaction(actor, "school.manage", read)
 
 
-@router.get("/parent-access-grants", response_model=list[AccessGrantRead])
+@router.get(
+    "/parent-access-grants",
+    response_model=list[AccessGrantRead],
+    responses={200: {"headers": {"X-Total-Count": {"schema": {"type": "integer"}}}}},
+)
 def listing(
+    response: Response,
     actor: CurrentContextDep,
     session: SessionDep,
+    review_required: bool | None = None,
     parent_id: UUID | None = None,
     student_id: UUID | None = None,
     offset: int = Query(0, ge=0),
@@ -73,19 +80,25 @@ def listing(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(_fresh: AccessContext) -> object:
-        filters = {
-            k: v
-            for k, v in {"parent_id": parent_id, "student_id": student_id}.items()
-            if v is not None
-        }
-        return [
-            view(r)
-            for r in sorted(
-                current.repo.rows("parent_access_grants", **filters),
-                key=lambda r: (r["created_at"], str(r["id"])),
-                reverse=True,
-            )[offset : offset + limit]
-        ]
+        repo = current.repo
+        grants = repo.table("parent_access_grants")
+        query = select(grants)
+        if parent_id:
+            query = query.where(grants.c.parent_id == parent_id)
+        if student_id:
+            query = query.where(grants.c.student_id == student_id)
+        if review_required is not None:
+            review = grants.c.legacy.is_(True) & grants.c.revoked_at.is_(None)
+            query = query.where(review if review_required else ~review)
+        response.headers["X-Total-Count"] = str(
+            repo.db.scalar(select(func.count()).select_from(query.subquery()))
+        )
+        rows = repo.db.execute(
+            query.order_by(grants.c.created_at.desc(), grants.c.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).mappings()
+        return [view(dict(row)) for row in rows]
 
     return current.transaction(actor, "school.manage", read)
 

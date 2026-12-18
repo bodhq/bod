@@ -19,15 +19,35 @@ import { useRef } from "react";
 
 const path = "/api/v1/school/parent-access-grants";
 export const familyAccessQueries = {
-  grants: (student: string, offset: number) =>
+  review: (offset: number) =>
     queryOptions({
-      queryKey: [...workspaceKey, "family-grants", student, offset],
+      queryKey: [...workspaceKey, "family-grant-review", offset],
+      gcTime: 0,
+      queryFn: async ({ signal }) => {
+        const result = await listingApiV1SchoolParentAccessGrantsGet({
+          client: apiClient,
+          signal,
+          query: { review_required: true, offset, limit: 20 },
+        });
+        const rows = apiData(result);
+        const total = result.response?.headers.get("X-Total-Count");
+        return { rows, total: total ? Number(total) : undefined };
+      },
+    }),
+  grants: (student: string, offset: number, reviewOnly = false) =>
+    queryOptions({
+      queryKey: [...workspaceKey, "family-grants", student, offset, reviewOnly],
       queryFn: async ({ signal }) =>
         apiData(
           await listingApiV1SchoolParentAccessGrantsGet({
             client: apiClient,
             signal,
-            query: { student_id: student, offset, limit: 20 },
+            query: {
+              student_id: student,
+              offset,
+              limit: 20,
+              review_required: reviewOnly || undefined,
+            },
           }),
         ),
       gcTime: 0,

@@ -1,6 +1,13 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "eventImpact.groupsAffected": "Dotčené skupiny {{groups}}, hodiny {{lessons}}",
+  "eventImpact.blockedMove":
+    "Přestup je zablokovaný. Důvody najdete v náhledu zařazení ({{count}}).",
+  "eventImpact.substitutions": "Zkontrolujte naplánovaná suplování ({{count}})",
+  "eventImpact.substitution": "Suplování",
+  "eventImpact.adjusted": "Změněná hodina",
+  "eventImpact.teacherChange": "{{to}} místo {{from}}",
   "eventImpact.lessonCaption": "{{subject}}, {{group}}",
   "eventImpact.previewTitle": "Dopad akce do výuky",
   "eventImpact.teachingKind": "Druh výuky",
@@ -88,6 +95,13 @@ export const cs = {
 } as const;
 
 export const en = {
+  "eventImpact.groupsAffected": "{{groups}} groups, {{lessons}} lessons",
+  "eventImpact.blockedMove":
+    "The transfer is blocked. Review the enrollment preview for details ({{count}}).",
+  "eventImpact.substitutions": "Scheduled substitutions to check ({{count}})",
+  "eventImpact.substitution": "Substitution",
+  "eventImpact.adjusted": "Changed lesson",
+  "eventImpact.teacherChange": "{{to}} covering for {{from}}",
   "eventImpact.lessonCaption": "{{subject}}, {{group}}",
   "eventImpact.previewTitle": "Event impact on teaching",
   "eventImpact.teachingKind": "Teaching type",
