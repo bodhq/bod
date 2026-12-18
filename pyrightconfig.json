@@ -3,17 +3,26 @@
     "apps/api/server",
     "packages/core-api",
     "packages/module-kit",
-    "modules",
-    "tests/api"
+    "modules/*/api",
+    "deploy",
+    "scripts",
+    "tests/api",
+    "tests/deploy",
+    "tests/tooling"
   ],
   "extraPaths": [
     "apps/api",
     "packages/core-api",
     "packages/module-kit",
+    "modules/assignments/api",
+    "modules/calendar/api",
+    "modules/classbook/api",
+    "modules/communication/api",
+    "modules/forms/api",
+    "modules/grading/api",
+    "modules/reservations/api",
     "modules/rooms/api",
     "modules/school/api",
-    "modules/classbook/api",
-    "modules/timetable/api",
-    "tests/api"
+    "modules/timetable/api"
   ]
 }

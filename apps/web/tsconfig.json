@@ -14,6 +14,7 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "vite.config.ts",
+    "vitest.config.ts",
     "../../packages/core-web/src/**/*.ts",
     "../../packages/core-web/src/**/*.tsx",
     "../../modules/*/web/**/*.ts",

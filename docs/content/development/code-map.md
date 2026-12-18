@@ -16,6 +16,8 @@ Pro konkrétní obrazovku, dotaz nebo překlad použijte
 | [API database](../../../apps/api/server/database.py) | Propojuje migrace jádra s historickým převodem schématu. |
 | [ModuleProvider](../../../apps/web/src/application/ModuleProvider.tsx) | Načte frontendové moduly a skládá jejich stránky, navigaci a rozšíření do shellu. |
 | [installed-modules](../../../apps/web/src/application/installed-modules.ts) | Zprostředkuje načtení samostatně dodaných frontendových modulů. |
+| [Konfigurace modulů](../../../apps/web/config/modules.ts) | Vyhledá lokální agendy pro Vite a Vitest podle manifestů a vstupů balíčků. |
+| [Dokumentace](../../../apps/docs/astro.config.ts) | Sestaví web nápovědy ze zdrojů v `docs/content`. |
 
 ## Jádro a kontrakty
 
@@ -30,22 +32,28 @@ Pro konkrétní obrazovku, dotaz nebo překlad použijte
 
 ## Instalátor
 
+Příkazové rozhraní zůstává v kořenovém balíčku `deploy`; jeho implementace je
+soustředěná v `deploy/manager`. Konfigurační soubory a instalační skript jsou
+vedle vstupního bodu, aby je šlo snadno najít při sestavení balíčku.
+
 | Soubor | Odpovědnost |
 | --- | --- |
-| [cli.py](../../../deploy/cli.py) | Parsuje příkazy a skládá požadovanou operaci. |
-| [operations.py](../../../deploy/operations.py) | Řeší stav a životní cyklus služeb, odebrání agend, odinstalaci a cache. |
-| [release.py](../../../deploy/release.py) | Ověří katalog a připraví neměnný runtime z přesných balíčků. |
-| [artifacts.py](../../../deploy/artifacts.py) | Předává ORAS stahování a export připnutých OCI artefaktů. |
-| [installation.py](../../../deploy/installation.py) | Spravuje konfiguraci jedné školy, Compose, aktivaci, zálohu a obnovu. |
-| [console.py](../../../deploy/console.py) | Formátuje průběh, JSON a soukromou diagnostiku; nerozhoduje o školních datech. |
+| [manager/arguments.py](../../../deploy/manager/arguments.py) | Definuje příkazy, volby a nápovědu. |
+| [manager/cli.py](../../../deploy/manager/cli.py) | Spustí zvolenou operaci a obslouží chyby. |
+| [manager/self_update.py](../../../deploy/manager/self_update.py) | Ověří kontrolní součet nové verze správce a po úspěšné aktualizaci nahradí původní program. |
+| [manager/operations.py](../../../deploy/manager/operations.py) | Řeší stav a životní cyklus služeb, odebrání agend, odinstalaci a cache. |
+| [manager/release.py](../../../deploy/manager/release.py) | Ověří katalog a připraví neměnný runtime z přesných balíčků. |
+| [manager/artifacts.py](../../../deploy/manager/artifacts.py) | Předává ORAS stahování a export připnutých OCI artefaktů. |
+| [manager/installation.py](../../../deploy/manager/installation.py) | Spravuje konfiguraci jedné školy, Compose, aktivaci, zálohu a obnovu. |
+| [manager/console.py](../../../deploy/manager/console.py) | Formátuje průběh, JSON a soukromou diagnostiku; nerozhoduje o školních datech. |
 
 ## Příklad: přidání učeben
 
-1. `cli.py` přijme `bod modules add rooms` a zjistí dosavadní výběr.
-2. `release.py` doplní požadovanou evidenci školy podle manifestu.
-3. `artifacts.py` stáhne chybějící balíčky přes ORAS.
-4. `release.py` sestaví a ověří nový runtime vedle běžící instalace.
-5. `installation.py` vytvoří zálohu a přepne služby na připravenou sestavu.
+1. `manager/cli.py` přijme `bod modules add rooms` a zjistí dosavadní výběr.
+2. `manager/release.py` doplní požadovanou evidenci školy podle manifestu.
+3. `manager/artifacts.py` stáhne chybějící balíčky přes ORAS.
+4. `manager/release.py` sestaví a ověří nový runtime vedle běžící instalace.
+5. `manager/installation.py` vytvoří zálohu a přepne služby na připravenou sestavu.
 6. API při startu provede migrace potřebných schémat. Web načte novou agendu.
 
 Rozdělení podle vrstev vysvětluje [architektura](architecture.md).

@@ -1,33 +1,28 @@
 """Command-line interface for installing and maintaining bod."""
 
-import argparse
 import contextlib
 import json
 import os
-import platform
-import re
-import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import console, operations
+from . import DEPLOY_ROOT, console, operations
+from .arguments import parse_arguments
 from .installation import (
     Installation,
-    checksum,
     doctor,
     prepare,
     read_env,
     school_domain,
 )
 from .release import Release
+from .self_update import refresh
 
-RELEASES = "https://github.com/bodhq/bod/releases"
-VERSION = Path(__file__).with_name("VERSION").read_text().strip()
+VERSION = (DEPLOY_ROOT / "VERSION").read_text().strip()
 
 
 def choose_modules(release):
@@ -82,7 +77,7 @@ def installation_options(installation, args):
         raise ValueError("Instalace nebyla potvrzena.")
 
 
-def main(argv=None, *, default_root=None):
+def main(argv=None):
     os.umask(0o077)
     if getattr(sys, "frozen", False):
         # prenosny python pouziva uloziste certifikatu serveru vcetne skolnich autorit
@@ -101,142 +96,7 @@ def main(argv=None, *, default_root=None):
             os.environ.pop("LD_LIBRARY_PATH", None)
         else:
             os.environ["LD_LIBRARY_PATH"] = original
-    output_options = argparse.ArgumentParser(add_help=False)
-    output_options.add_argument(
-        "--verbose",
-        "-v",
-        action="store_true",
-        default=argparse.SUPPRESS,
-        help="Zobrazit diagnostické detaily",
-    )
-    output_options.add_argument(
-        "--json",
-        action="store_true",
-        default=argparse.SUPPRESS,
-        help="Strojově čitelný výsledek",
-    )
-    parser = argparse.ArgumentParser(
-        prog="bod",
-        description="Instalace a správa školního systému bod.",
-        parents=[output_options],
-    )
-    parser.add_argument(
-        "--root",
-        type=Path,
-        default=default_root
-        or Path(os.environ.get("BOD_ROOT", Path.home() / ".local/share/bod")),
-    )
-    parser.add_argument("--version", action="version", version=f"bod {VERSION}")
-    commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("install", "update"):
-        command = commands.add_parser(
-            name,
-            parents=[output_options],
-            help="Nainstalovat aplikaci"
-            if name == "install"
-            else "Aktualizovat sestavu",
-        )
-        command.add_argument("--modules", help="Čárkou oddělené moduly, all nebo none")
-        command.add_argument("--bundle", type=Path, help="Offline vydání s OCI balíčky")
-        command.add_argument(
-            "--release", type=Path, help="release.json; výchozí je vydání instalátoru"
-        )
-        if name == "install":
-            command.add_argument("--domain")
-            https = command.add_mutually_exclusive_group()
-            https.add_argument("--proxy", action="store_true", default=None)
-            https.add_argument("--direct", action="store_false", dest="proxy")
-            command.add_argument("--yes", action="store_true")
-        else:
-            command.add_argument(
-                "--use-installed-release", action="store_true", help=argparse.SUPPRESS
-            )
-    commands.add_parser(
-        "doctor", parents=[output_options], help="Ověřit Docker, Compose a volné místo"
-    )
-    commands.add_parser(
-        "status", parents=[output_options], help="Zobrazit stav všech služeb"
-    )
-    for name in ("start", "stop", "restart"):
-        command = commands.add_parser(
-            name,
-            parents=[output_options],
-            help={"start": "Spustit", "stop": "Zastavit", "restart": "Restartovat"}[
-                name
-            ]
-            + " celou instalaci nebo vybrané služby",
-        )
-        command.add_argument(
-            "services",
-            nargs="*",
-            choices=operations.SERVICES,
-            help="Bez výběru se příkaz vztahuje na všechny služby",
-        )
-    uninstall = commands.add_parser(
-        "uninstall", parents=[output_options], help="Odinstalovat se zachováním dat"
-    )
-    uninstall.add_argument("--purge", action="store_true", help="Smazat i školní data")
-    uninstall.add_argument("--yes", action="store_true")
-    uninstall.add_argument("--dry-run", action="store_true", help="Pouze zobrazit plán")
-    cache = commands.add_parser(
-        "cache", parents=[output_options], help="Spravovat cache stažených balíčků"
-    ).add_subparsers(dest="cache_action", required=True)
-    cache.add_parser("clean", parents=[output_options]).add_argument(
-        "--dry-run", action="store_true"
-    )
-    logs = commands.add_parser(
-        "logs", parents=[output_options], help="Zobrazit nebo sledovat logy služby"
-    )
-    logs.add_argument("service", choices=("api", "caddy", "db", "redis"))
-    logs.add_argument("--tail", type=int, default=100)
-    logs.add_argument("--follow", "-f", action="store_true")
-    logs.add_argument("--since", help="Například 30m nebo čas RFC3339")
-    logs.add_argument("--timestamps", action="store_true")
-    commands.add_parser(
-        "backup", parents=[output_options], help="Zálohovat data a sestavu"
-    ).add_argument("destination", type=Path)
-    commands.add_parser(
-        "verify", parents=[output_options], help="Ověřit zálohu"
-    ).add_argument("source", type=Path)
-    restore = commands.add_parser(
-        "restore", parents=[output_options], help="Obnovit data a sestavu ze zálohy"
-    )
-    restore.add_argument("source", type=Path)
-    restore.add_argument("--yes", action="store_true")
-    modules = commands.add_parser(
-        "modules", parents=[output_options], help="Spravovat školní agendy"
-    ).add_subparsers(dest="module_action", required=True)
-    modules.add_parser("list", parents=[output_options], help="Vypsat agendy")
-    info = modules.add_parser(
-        "info", parents=[output_options], help="Zobrazit verzi a závislosti agendy"
-    )
-    info.add_argument("name")
-    add = modules.add_parser(
-        "add", parents=[output_options], help="Přidat agendy včetně závislostí"
-    )
-    add.add_argument("names", nargs="+")
-    add.add_argument("--bundle", type=Path)
-    remove = modules.add_parser(
-        "remove", parents=[output_options], help="Odebrat agendy se zachováním záznamů"
-    )
-    remove.add_argument("names", nargs="+")
-    remove.add_argument(
-        "--cascade", action="store_true", help="Odebrat také závislé agendy"
-    )
-    remove.add_argument("--dry-run", action="store_true", help="Pouze zobrazit plán")
-    remove.add_argument("--yes", action="store_true")
-    remove.add_argument("--bundle", type=Path)
-    export = commands.add_parser(
-        "export",
-        parents=[output_options],
-        help="Připravit offline vydání na připojeném stroji s Dockerem",
-    )
-    export.add_argument("destination", type=Path)
-    export.add_argument("--modules", default="all")
-    export.add_argument("--release", type=Path)
-    args = parser.parse_args(argv)
-    args.verbose = getattr(args, "verbose", False)
-    args.json = getattr(args, "json", False)
+    args = parse_arguments(argv, VERSION)
     installation = Installation(args.root)
     with console.Console(
         installation.root, args.command, verbose=args.verbose, json_mode=args.json
@@ -270,6 +130,7 @@ def execute(args, installation):
             result = refresh(
                 installation.root,
                 args.modules,
+                current_version=VERSION,
                 verbose=args.verbose,
                 json_mode=args.json,
             )
@@ -290,9 +151,7 @@ def execute(args, installation):
         if args.command in {"install", "update", "modules", "export"}:
             bundle = getattr(args, "bundle", None)
             path = getattr(args, "release", None) or (
-                bundle / "release.json"
-                if bundle
-                else Path(__file__).with_name("release.json")
+                bundle / "release.json" if bundle else DEPLOY_ROOT / "release.json"
             )
             adding = args.command == "modules" and args.module_action == "add"
             if (
@@ -437,7 +296,7 @@ def execute(args, installation):
                 installation_options(installation, args)
             with console.step("environment", "Ověření prostředí"):
                 doctor(installation.root)
-            prepare(installation.root, Path(__file__).parent)
+            prepare(installation.root, DEPLOY_ROOT)
             with installation.lock():
                 if installation.images.exists():
                     active = Path(read_env(installation.images)["BOD_RUNTIME"])
@@ -551,76 +410,3 @@ def execute(args, installation):
         )
         console.current().fail(message, code=code, recovery=recovery)
         return 1
-
-
-def refresh(root, modules, *, verbose=False, json_mode=False):
-    """Use the latest manager for online updates; keep the old binary on failure."""
-    with console.step("manager", "Kontrola správce"):
-        with urllib.request.urlopen(
-            f"{RELEASES}/latest/download/version.txt", timeout=30
-        ) as response:
-            version = response.read(128).decode().strip()
-        if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
-            raise ValueError("Vydání nemá platnou verzi.")
-    if tuple(map(int, version[1:].split("."))) <= tuple(
-        map(int, VERSION[1:].split("."))
-    ):
-        return None
-    architecture = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(
-        platform.machine()
-    )
-    if architecture is None or sys.platform != "linux":
-        raise ValueError("Automatická aktualizace podporuje Linux amd64 a arm64.")
-    suffix = "-musl" if any(Path("/lib").glob("ld-musl-*.so.1")) else ""
-    name = f"bod-linux-{architecture}{suffix}"
-    url = f"{RELEASES}/download/{version}/{name}"
-    target = Path(sys.executable).resolve()
-    with urllib.request.urlopen(url + ".sha256", timeout=30) as response:
-        record = response.read(1024).decode().split()
-    if len(record) != 2 or record[1] != name:
-        raise ValueError("Vydání nemá platný kontrolní součet.")
-    expected = record[0]
-    if not re.fullmatch(r"[0-9a-f]{64}", expected):
-        raise ValueError("Vydání nemá platný kontrolní součet.")
-    descriptor, temporary = tempfile.mkstemp(prefix=".bod-", dir=target.parent)
-    candidate = Path(temporary)
-    try:
-        with (
-            os.fdopen(descriptor, "wb") as output,
-            urllib.request.urlopen(url, timeout=60) as response,
-        ):
-            shutil.copyfileobj(response, output)
-        if checksum(candidate) != expected:
-            raise ValueError("Kontrolní součet nového správce nesouhlasí.")
-        candidate.chmod(0o755)
-        command = [
-            str(candidate),
-            "--root",
-            str(root),
-            "update",
-            "--use-installed-release",
-        ]
-        if modules:
-            command += ["--modules", modules]
-        if verbose:
-            command.append("--verbose")
-        if json_mode:
-            command.append("--json")
-        env = os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
-        # pribalene knihovny nepredavame novemu procesu ani hostitelskemu dockeru
-        if "LD_LIBRARY_PATH_ORIG" in env:
-            env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
-        else:
-            env.pop("LD_LIBRARY_PATH", None)
-        result = subprocess.run(command, env=env, check=False).returncode
-        if result == 0:
-            candidate.replace(target)
-        return result
-    finally:
-        candidate.unlink(missing_ok=True)
-
-
-def cli():
-    """Keep school data outside the executable and its temporary runtime."""
-    root = Path(os.environ.get("BOD_ROOT", Path.home() / ".local/share/bod"))
-    return main(default_root=root)

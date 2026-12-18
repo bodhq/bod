@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import console
+from . import DEPLOY_ROOT, console
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
@@ -31,7 +31,8 @@ def linux_platform() -> str:
 
 
 def oras_binary() -> str:
-    bundled = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "oras"
+    root = Path(getattr(sys, "_MEIPASS", DEPLOY_ROOT))
+    bundled = root / "oras"
     if bundled.is_file():
         return str(bundled)
     binary = shutil.which("oras")

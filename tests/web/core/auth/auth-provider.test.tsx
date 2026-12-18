@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { render } from "../render";
+import { render } from "../../render";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 const router = { replace };

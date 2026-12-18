@@ -6,7 +6,7 @@
     "build": "vite build",
     "lint": "biome check --error-on-warnings .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --coverage --passWithNoTests",
+    "test": "vitest run --coverage",
     "start": "vite preview --host 0.0.0.0 --port 3000"
   },
   "dependencies": {

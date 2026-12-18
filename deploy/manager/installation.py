@@ -17,7 +17,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import console
+from . import DEPLOY_ROOT, console
 from .images import SERVICE_IMAGES
 from .release import Release, unpack
 
@@ -584,7 +584,7 @@ class Installation:
             "BOD_RUNTIME": str(runtime),
             **release.service_images,
         }
-        templates = runtime_files(Path(__file__).parent)
+        templates = runtime_files(DEPLOY_ROOT)
         same_templates = all(
             (self.root / path.name).is_file()
             and (self.root / path.name).read_bytes() == path.read_bytes()

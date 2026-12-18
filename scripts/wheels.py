@@ -5,7 +5,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from deploy.images import PYTHON_IMAGE
+from deploy.manager.images import PYTHON_IMAGE
 
 
 def export(*arguments: str) -> str:

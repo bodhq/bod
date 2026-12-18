@@ -3,7 +3,7 @@ import { toast } from "@core/ui/feedback/toast/toast";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { render } from "../render";
+import { render } from "../../render";
 
 beforeEach(() => {
   vi.useFakeTimers();

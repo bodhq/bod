@@ -8,7 +8,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from deploy.images import INSTALLER_IMAGES
+from deploy.manager.images import INSTALLER_IMAGES
 from scripts.commit_conventions import validate_message
 
 

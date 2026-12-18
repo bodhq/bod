@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { render } from "../render";
+import { render } from "../../render";
 
 const user = { id: "teacher", username: "teacher" } as User;
 let queryClient: QueryClient;

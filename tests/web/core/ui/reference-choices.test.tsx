@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { chooseOption, render } from "../render";
+import { chooseOption, render } from "../../render";
 
 vi.mock("@core/auth/store", async (original) => ({
   ...(await original<typeof import("@core/auth/store")>()),
