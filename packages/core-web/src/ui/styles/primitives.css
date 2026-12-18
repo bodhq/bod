@@ -826,18 +826,6 @@
     max-height: min(var(--available-height), 24rem);
     padding: var(--bod-space-1);
     overflow: hidden;
-    background-color: var(--surface-elevated);
-    box-shadow: var(--shadow-overlay);
-    transform-origin: var(--transform-origin);
-    transition:
-      opacity var(--bod-motion-fast),
-      transform var(--bod-motion-control) var(--bod-easing-enter);
-  }
-  .ui-select-popup[data-starting-style],
-  .ui-select-popup[data-ending-style] {
-    opacity: 0;
-    transform: scale(0.98);
-    pointer-events: none;
   }
   .ui-select-list {
     min-height: 0;
@@ -854,7 +842,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .ui-select-option[data-highlighted] {
+  .ui-select-option[data-highlighted]:where(:not([data-disabled])) {
     background: var(--theme-surface-hover);
     color: var(--color-text-primary);
   }
@@ -927,31 +915,26 @@
     font-size: var(--bod-type-caption);
     color: var(--color-text-secondary);
   }
-  .ui-control:where(:hover, :focus-visible):not(:disabled) {
-    background: var(--theme-surface-100);
-    border-color: var(--color-text-secondary);
+  @media (hover: hover) {
+    .ui-control:where(:hover):not(:disabled) {
+      background: var(--theme-surface-100);
+      border-color: var(--color-text-secondary);
+    }
   }
   .ui-control:focus-visible {
+    background: var(--theme-surface-100);
+    border-color: transparent;
     outline-color: var(--color-ring);
+    outline-offset: -1px;
   }
   .ui-control:disabled {
     cursor: not-allowed;
     opacity: var(--opacity-disabled);
     background: var(--surface-disabled);
   }
-  .ui-control[aria-invalid="true"] {
+  .ui-control:is([aria-invalid="true"], :user-invalid) {
     border-color: var(--status-destructive);
     background: color-mix(in oklch, var(--status-destructive) 8%, var(--color-input-face));
-    outline-color: var(--status-destructive);
-    box-shadow: 0 0 0 1px color-mix(in oklch, var(--status-destructive) 24%, transparent);
-  }
-  .ui-control:user-invalid {
-    border-color: var(--status-destructive);
-    outline-color: var(--status-destructive);
-    box-shadow: 0 0 0 1px color-mix(in oklch, var(--status-destructive) 24%, transparent);
-  }
-  .ui-control[aria-invalid="true"]:focus-visible {
-    outline-color: var(--status-destructive);
   }
   .ui-slider[aria-invalid="true"] {
     outline: 2px solid var(--status-destructive);
@@ -1070,11 +1053,24 @@
     outline: var(--focus-ring-width) solid transparent;
     outline-offset: var(--focus-ring-offset);
   }
-  .nav-link:hover:where(
-    :not(:disabled, [aria-current="page"], [aria-pressed="true"], [aria-expanded="true"])
-  ) {
-    background: var(--theme-surface-hover);
-    color: var(--color-text-primary);
+  @media (hover: hover) {
+    /* u seznamu ridi zvyrazneni klavesnice i kurzoru primo vyber */
+    .nav-link:hover:where(
+        :not(
+          :disabled,
+          [aria-disabled="true"],
+          [aria-current="page"],
+          [aria-pressed="true"],
+          [aria-expanded="true"],
+          .ui-select-option,
+          .ui-command-item
+        )
+      ),
+    .nav-group-toggle[aria-expanded]:enabled:hover,
+    .ui-navigation-button[data-disclosure]:enabled:hover {
+      background: var(--theme-surface-hover);
+      color: var(--color-text-primary);
+    }
   }
   .nav-group-toggle.ui-navigation-button[data-size] {
     width: 100%;
@@ -1082,10 +1078,6 @@
     color: var(--color-text-secondary);
     font-weight: var(--bod-type-medium);
     justify-content: space-between;
-  }
-  .nav-group-toggle[aria-expanded]:hover,
-  .ui-navigation-button[data-disclosure]:hover {
-    background: var(--theme-surface-hover);
   }
   .nav-group-toggle svg {
     transition: transform var(--bod-motion-control) var(--bod-easing-enter);
@@ -1413,7 +1405,13 @@
   }
   .app-dialog::backdrop {
     background: var(--theme-overlay);
-    backdrop-filter: blur(2px);
+  }
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (
+      forced-colors: none
+    ) {
+    :root:not([data-high-contrast="true"]) .app-dialog:not(.ui-command-palette)::backdrop {
+      backdrop-filter: blur(2px);
+    }
   }
   .app-dialog[data-size="compact"] {
     width: min(480px, calc(100vw - 32px));
@@ -1624,9 +1622,11 @@
     min-width: 0;
     border: 1px solid var(--theme-border-subtle);
     border-radius: var(--radius-panel);
-    background: var(--color-surface-100);
-    box-shadow: var(--shadow-panel);
-    transition: background-color var(--bod-motion-surface) ease;
+    &:where(:not(.ui-select-popup, .ui-popover)) {
+      background: var(--color-surface-100);
+      box-shadow: var(--shadow-panel);
+      transition: background-color var(--bod-motion-surface) ease;
+    }
   }
   .ui-panel[data-padded="true"] {
     padding: var(--section-gap);
@@ -2026,10 +2026,12 @@
       background-color var(--bod-motion-fast),
       border-color var(--bod-motion-fast);
   }
-  .ui-checkbox:hover:not(:disabled, :checked, :indeterminate),
-  .checkbox-field:hover .ui-checkbox:not(:disabled, :checked, :indeterminate) {
-    background: var(--theme-surface-hover);
-    border-color: var(--color-text-secondary);
+  @media (hover: hover) {
+    .ui-checkbox:hover:not(:disabled, :checked, :indeterminate),
+    .checkbox-field:hover .ui-checkbox:not(:disabled, :checked, :indeterminate) {
+      background: var(--theme-surface-hover);
+      border-color: var(--color-text-secondary);
+    }
   }
   .ui-checkbox:checked,
   .ui-checkbox:indeterminate {
@@ -2196,6 +2198,17 @@
 }
 
 @layer components {
+  .ui-select-popup,
+  .ui-popover {
+    background: var(--surface-elevated);
+    box-shadow: var(--shadow-overlay);
+  }
+  .ui-select-popup:where(:not(.ui-date-range-popup)),
+  .ui-popover:is([data-size="compact"], [data-size="profile"]),
+  .ui-command-palette.app-dialog {
+    background: var(--surface-floating);
+    backdrop-filter: var(--filter-floating);
+  }
   .ui-popover {
     position: fixed;
     inset: auto;
@@ -2204,8 +2217,6 @@
     max-height: min(calc(100dvh - var(--bod-space-6)), var(--popup-available, 100dvh));
     overflow: auto;
     overscroll-behavior: contain;
-    background: var(--surface-elevated);
-    box-shadow: var(--shadow-overlay);
     padding: var(--bod-space-3);
     color: var(--color-text-primary);
   }
@@ -2319,9 +2330,11 @@
   .ui-menu-action[data-tone]:not([data-tone="default"]) {
     color: var(--menu-action-tone);
   }
-  .ui-menu-action[data-tone]:not([data-tone="default"]):hover:not(:disabled) {
-    color: var(--menu-action-tone);
-    background: color-mix(in srgb, var(--menu-action-tone) 10%, var(--color-surface-100));
+  @media (hover: hover) {
+    .ui-menu-action[data-tone]:not([data-tone="default"]):hover:not(:disabled) {
+      color: var(--menu-action-tone);
+      background: color-mix(in srgb, var(--menu-action-tone) 10%, var(--color-surface-100));
+    }
   }
   .ui-reaction-chooser {
     display: flex;

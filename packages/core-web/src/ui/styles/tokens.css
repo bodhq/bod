@@ -241,11 +241,13 @@
     --theme-overlay: rgb(0 0 0 / 40%);
     --theme-shadow: rgb(0 0 0 / 6%);
     --surface-elevated: var(--theme-surface-100);
+    --surface-floating: var(--surface-elevated);
+    --filter-floating: none;
     --surface-disabled: var(--theme-surface-200);
     --opacity-disabled: 0.55;
     --shadow-switch: 0 0.0625em 0.1875em rgb(0 0 0 / 24%);
     --shadow-panel: none;
-    --shadow-overlay: 0 16px 64px rgb(0 0 0 / 14%);
+    --shadow-overlay: 0 2px 6px rgb(0 0 0 / 4%), 0 12px 36px rgb(0 0 0 / 10%);
     --color-brand-base: var(--bod-brand-lime);
     --color-brand-text: var(--bod-brand-on-lime);
     --color-brand-accessible: var(--bod-brand-lime-ink);
@@ -369,6 +371,17 @@
   :root[data-corners="round"] {
     --radius: var(--bod-shape-round);
     --radius-control: calc(max(44px, var(--control-height)) / 2);
+  }
+  /* webkit muze v prekryvne vrstve propustit ostry text i pri podpore filtru */
+  @supports (backdrop-filter: blur(1px)) and (not (-webkit-backdrop-filter: blur(1px))) {
+    @media (forced-colors: none) and (prefers-contrast: no-preference) and (
+        prefers-reduced-transparency: no-preference
+      ) {
+      :root:not([data-high-contrast="true"]) {
+        --surface-floating: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
+        --filter-floating: blur(16px);
+      }
+    }
   }
   :root[data-high-contrast="true"] {
     --color-text-secondary: var(--color-text-primary);

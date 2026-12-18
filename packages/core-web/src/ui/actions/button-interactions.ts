@@ -1,12 +1,12 @@
 const buttonSprings = {
-  press: { stiffness: 10000, damping: 200 },
+  press: { stiffness: 10000, damping: 200, initialVelocity: 42 },
   release: { stiffness: 650, damping: 44 },
 } as const;
 
 export function bindButtonInteractions(root: Document = document) {
   const springs = new WeakMap<HTMLElement, { position: number; velocity: number; lift: number }>();
   const active = new Set<HTMLElement>();
-  const hover = root.defaultView?.matchMedia("(hover: hover)");
+  const hover = root.defaultView?.matchMedia("(hover: hover) and (pointer: fine)");
   const reducedMotion = root.defaultView?.matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
   let lastTime = 0;
@@ -22,7 +22,8 @@ export function bindButtonInteractions(root: Document = document) {
   };
 
   const tick = (time: number) => {
-    const elapsed = Math.min((time - lastTime) / 1000, 0.032);
+    const elapsed = Math.max(0, Math.min((time - lastTime) / 1000, 0.032));
+    const reduced = reducedMotion?.matches || root.documentElement.dataset.reduceMotion === "true";
     lastTime = time;
     for (const button of active) {
       const spring = springs.get(button);
@@ -39,10 +40,10 @@ export function bindButtonInteractions(root: Document = document) {
         ? depth
         : !available(button)
           ? depth / 2
-          : button.matches(":hover") && hover?.matches
+          : !reduced && hover?.matches && button.matches(":hover")
             ? -spring.lift
             : 0;
-      if (reducedMotion?.matches || root.documentElement.dataset.reduceMotion === "true") {
+      if (reduced) {
         spring.position = target;
         spring.velocity = 0;
       } else {
@@ -72,18 +73,20 @@ export function bindButtonInteractions(root: Document = document) {
     frame = active.size ? requestAnimationFrame(tick) : 0;
   };
 
-  const animate = (button: HTMLElement | null) => {
-    if (!button?.isConnected) return;
+  const animate = (button: HTMLElement, pressing = false) => {
+    if (!button.isConnected) return;
     const previous = springs.get(button);
     const position = previous?.position ?? restingPosition(button);
     const style = getComputedStyle(button);
     const depth = Number.parseFloat(style.getPropertyValue("--button-depth"));
     const lift = depth > 0 ? Number.parseFloat(style.getPropertyValue("--button-lift")) / depth : 0;
-    springs.set(button, {
-      position,
-      lift,
-      velocity: active.has(button) ? (previous?.velocity ?? 0) : 0,
-    });
+    // i stisk a uvolneni mezi dvema snimky predaji pruzine rychlost
+    const velocity = pressing
+      ? buttonSprings.press.initialVelocity * (1 - position)
+      : active.has(button)
+        ? (previous?.velocity ?? 0)
+        : 0;
+    springs.set(button, { position, lift, velocity });
     button.style.setProperty("--button-travel", `calc(var(--button-depth) * ${position})`);
     button.dataset.buttonMotion = "spring";
     active.add(button);
@@ -95,9 +98,9 @@ export function bindButtonInteractions(root: Document = document) {
   const release = () => {
     for (const button of [pointerPressed, keyboardPressed]) {
       if (!button) continue;
-      animate(button);
       button.removeAttribute("data-pointer-pressed");
       button.removeAttribute("data-keyboard-pressed");
+      if (!active.has(button)) animate(button);
     }
     pointerPressed = null;
     keyboardPressed = null;
@@ -105,7 +108,8 @@ export function bindButtonInteractions(root: Document = document) {
   const point = (event: PointerEvent) => {
     const button = buttonAt(event.target);
     if (!button || button.contains(event.relatedTarget as Node | null)) return;
-    animate(button);
+    if (event.pointerType === "touch") return;
+    if (!active.has(button)) animate(button);
     if (button === pointerPressed)
       button.dataset.pointerPressed = String(event.type === "pointerover");
   };
@@ -114,7 +118,7 @@ export function bindButtonInteractions(root: Document = document) {
     release();
     const button = buttonAt(event.target);
     if (!button || !available(button)) return;
-    animate(button);
+    animate(button, true);
     pointerPressed = button;
     button.dataset.pointerPressed = "true";
   };
@@ -125,19 +129,22 @@ export function bindButtonInteractions(root: Document = document) {
     if (event.key !== "Enter" && !(event.key === " " && button instanceof HTMLButtonElement))
       return;
     release();
-    animate(button);
+    animate(button, true);
     keyboardPressed = button;
     button.dataset.keyboardPressed = "true";
   };
   const releaseKey = (event: KeyboardEvent) => {
-    if (event.key === "Enter" || event.key === " ") release();
+    if (keyboardPressed && (event.key === "Enter" || event.key === " ")) release();
+  };
+  const releaseFocus = (event: FocusEvent) => {
+    if (keyboardPressed && event.target === keyboardPressed) release();
   };
   // po prevzeti polohy zustava pruzina jedinym vlastnikem pohybu i pri zmene stavu
   const states = new MutationObserver((changes) => {
     for (const { target } of changes) {
       if (target instanceof HTMLElement && target.matches(".ui-button")) animate(target);
       else if (target instanceof HTMLFieldSetElement)
-        target.querySelectorAll<HTMLElement>(".ui-button").forEach(animate);
+        for (const button of target.querySelectorAll<HTMLElement>(".ui-button")) animate(button);
     }
   });
   states.observe(root, {
@@ -168,6 +175,7 @@ export function bindButtonInteractions(root: Document = document) {
   root.addEventListener("pointercancel", release);
   root.addEventListener("keydown", pressKey);
   root.addEventListener("keyup", releaseKey);
+  root.addEventListener("focusout", releaseFocus);
   root.defaultView?.addEventListener("blur", release);
   return () => {
     states.disconnect();
@@ -181,6 +189,7 @@ export function bindButtonInteractions(root: Document = document) {
     root.removeEventListener("pointercancel", release);
     root.removeEventListener("keydown", pressKey);
     root.removeEventListener("keyup", releaseKey);
+    root.removeEventListener("focusout", releaseFocus);
     root.defaultView?.removeEventListener("blur", release);
     for (const button of root.querySelectorAll<HTMLElement>("[data-button-motion]")) {
       button.removeAttribute("data-button-motion");

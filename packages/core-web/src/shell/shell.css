@@ -257,7 +257,7 @@
     );
   }
   .sidebar-account .ui-profile-preview-copy {
-    grid-auto-rows: 1lh;
+    grid-template-rows: repeat(2, 1lh);
   }
   .sidebar-account :is(.ui-profile-preview-name, .ui-profile-preview-detail) {
     overflow: hidden;

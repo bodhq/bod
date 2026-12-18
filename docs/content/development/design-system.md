@@ -277,6 +277,15 @@ Vykresli je s `time = 0`. Obě orientace sdílejí stejný soubor.
 Po prvním vykreslení plátna musí statický snímek zmizet, aby se hrany
 při pohybu nezdvojovaly.
 
+### Sklo v aplikaci
+
+Barevné odlesky patří přihlášení. Rychlá navigace, seznamy možností,
+kompaktní nabídky a náhledy profilu používají neutrální povrch
+`--surface-floating` a rozostření `--filter-floating`. Text pod nimi nesmí
+být čitelný. Při zvýšeném kontrastu, omezení průhlednosti a v prohlížečích
+bez spolehlivého rozostření použij neprůhlednou plochu. Pracovní plochy,
+kalendář, formuláře a detaily zůstávají neprůhledné v obou motivech.
+
 ### Checkbox
 
 `Checkbox` zachovává nativní vstup, asociaci popisku, formulářové chování,
@@ -417,7 +426,7 @@ a škálou `--bod-space-*`. Vrstva překryvu se volí podle `--layer-*`.
 | --- | --- | --- |
 | `instant` | 85 ms | najetí na ovladač a odeznění předchozího výběru |
 | `fast` | 140 ms | zvýraznění nové volby, barva a krytí |
-| `control` | 180 ms | nabídka a přepínač |
+| `control` | 180 ms | přepínač a volba v navigaci |
 | `surface` | 220 ms | dialog, rozbalení sekce, přechod na detail |
 | `sidebar` | 260 ms | společná změna šířky navigace a obsahu |
 | `spatial` | 320 ms | příjezd zásuvky od okraje |
@@ -427,6 +436,12 @@ a novém prvku. Pozadí při přepnutí zůstává uvnitř obou prvků. Ikona mo
 mění barvu současně se svým podkladem kvůli kontrastu. Společné časování
 určuje `motion.css`. `useActiveNavigation` posouvá řadu jen o vzdálenost
 potřebnou k odkrytí vybrané položky. Viditelná položka zůstává pod kurzorem.
+
+U nabídky stačí krátké prolnutí s posunem o polovinu nejmenší mezery
+od spouštěče. Text při otevření nemění velikost. V rychlé navigaci
+a seznamech možností určuje aktivní řádek `data-highlighted`. Při ovládání
+šipkami nesmí kurzor zvýrazňovat další řádek. U dotykového ovládání se
+po zvednutí prstu zachová pouze skutečný výběr.
 
 Pro jednorázový pohyb použij `playMotion`.
 Při prvním zobrazení nespouštěj přechod stránky. Vstup a výstup používají

@@ -76,10 +76,6 @@ export function Popover({
     const y = upwards ? anchor.top - height - gap : anchor.bottom + gap;
     popup.style.left = `${x}px`;
     popup.style.top = `${Math.max(top, Math.min(y, bottom - height))}px`;
-    popup.style.setProperty(
-      "--popup-origin",
-      `${Math.max(0, Math.min(width, anchor.left + anchor.width / 2 - x))}px ${upwards ? "bottom" : "top"}`,
-    );
   }, [align, button]);
   useLayoutEffect(() => {
     if (!context || !panel.current) return;

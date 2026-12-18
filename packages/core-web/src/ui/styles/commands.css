@@ -8,6 +8,7 @@
   .ui-command-palette .dialog-header {
     padding-block: var(--bod-space-4);
     border: 0;
+    background: transparent;
   }
   .ui-command-palette .dialog-content {
     display: flex;
@@ -40,6 +41,8 @@
     scroll-padding-block: var(--bod-space-1);
   }
   .ui-command-item {
+    --selection-background: var(--theme-surface-hover);
+    --selection-border: transparent;
     cursor: pointer;
     min-height: var(--bod-layout-touch);
     font-size: var(--bod-type-navigation);
@@ -78,14 +81,10 @@
     font-weight: var(--bod-type-medium);
     border-radius: var(--radius-control);
     overflow-wrap: anywhere;
-    transform-origin: var(--transform-origin);
-    transition:
-      opacity var(--bod-motion-instant),
-      transform var(--bod-motion-fast) var(--bod-easing-enter);
+    transition: opacity var(--bod-motion-instant);
   }
   .ui-tooltip:is([data-starting-style], [data-ending-style]) {
     opacity: 0;
-    transform: scale(0.975);
   }
   .ui-command-palette.app-dialog[data-constrained] {
     margin-block-start: var(--bod-space-3);

@@ -17,6 +17,7 @@
     }
   }
   @media (forced-colors: active) {
+    :is(.ui-command-item, .ui-select-option)[data-highlighted],
     .nav-list .nav-link:is([aria-current="page"], [aria-pressed="true"]),
     .ui-selection[aria-pressed="true"] > span,
     .ui-choice > input:checked + span {
@@ -89,20 +90,22 @@
   .step-progress-link,
   .step-progress-number,
   .ui-record-row[data-interactive],
-  .ui-select-option,
-  .ui-command-item,
   .ui-menu-action {
     transition:
       color var(--bod-motion-fast),
       background-color var(--bod-motion-instant),
       box-shadow var(--bod-motion-fast);
   }
+  :is(.ui-select-option, .ui-command-item) {
+    transition: color var(--bod-motion-instant);
+  }
   .ui-menu-action:enabled:active {
     background-color: var(--theme-surface-hover);
   }
   .app-dialog,
+  .ui-select-popup,
   .ui-popover {
-    --overlay-offset: translateY(var(--bod-space-2)) scale(0.985);
+    --overlay-offset: translateY(var(--bod-space-1));
     --overlay-duration: var(--bod-motion-surface);
     --overlay-easing: var(--bod-easing-enter);
     opacity: 1;
@@ -117,25 +120,25 @@
     --overlay-offset: translateX(-100%);
     --overlay-duration: var(--bod-motion-spatial);
   }
-  .ui-popover {
-    --overlay-offset: scale(0.975);
-    --overlay-duration: var(--bod-motion-control);
-    transform-origin: var(--popup-origin, center);
+  .ui-popover,
+  .ui-select-popup {
+    --overlay-duration: var(--bod-motion-fast);
+    --overlay-offset: translateY(calc(var(--bod-space-1) / -2));
   }
-  .ui-popover[data-size="compact"] {
-    --popup-travel: calc(-1 * var(--bod-space-1));
-    --overlay-offset: translateY(var(--popup-travel)) scale(0.985);
-  }
-  .ui-popover[data-size="compact"][data-side="top"] {
-    --popup-travel: var(--bod-space-1);
+  :is(.ui-popover, .ui-select-popup)[data-side="top"] {
+    --overlay-offset: translateY(calc(var(--bod-space-1) / 2));
   }
   .app-dialog:not([open]),
+  .ui-select-popup:is([data-starting-style], [data-ending-style]),
   .ui-popover:not(:popover-open) {
     --overlay-duration: var(--bod-motion-fast);
     --overlay-easing: var(--bod-easing-exit);
     pointer-events: none;
     opacity: 0;
     transform: var(--overlay-offset);
+  }
+  .ui-select-popup[data-starting-style] {
+    --overlay-easing: var(--bod-easing-enter);
   }
   .app-dialog::backdrop {
     transition:
