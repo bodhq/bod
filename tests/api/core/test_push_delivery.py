@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import SecretStr
 from sqlmodel import Session, select
 
+from tests.api.factories.push import subscription
 from tests.api.support.http import post
 
 
@@ -31,20 +32,6 @@ def push_config(monkeypatch):
         settings, "credential_encryption_key", SecretStr(Fernet.generate_key().decode())
     )
     return key
-
-
-def subscription():
-    private = ec.generate_private_key(ec.SECP256R1())
-    public = private.public_key().public_bytes(
-        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
-    )
-    return {
-        "command_id": str(uuid4()),
-        "endpoint": "https://fcm.googleapis.com/fcm/send/" + uuid4().hex,
-        "p256dh": push.encode(public),
-        "auth": push.encode(uuid4().bytes),
-        "label": "Browser",
-    }, private
 
 
 def register(pupil):
