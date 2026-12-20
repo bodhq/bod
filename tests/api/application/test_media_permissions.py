@@ -1,14 +1,8 @@
 from uuid import uuid4
 
 import pytest
-from bod_core.config import settings
 
 from tests.api.factories.timetable import setup_plan
-
-
-@pytest.fixture
-def isolated_media(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "media_root", tmp_path)
 
 
 def upload(client, *, data=b"Ahoj skole", content_type="text/plain", command=None):
@@ -24,7 +18,7 @@ def upload(client, *, data=b"Ahoj skole", content_type="text/plain", command=Non
 
 
 def test_media_upload_and_event_attachment_respect_access(
-    api, teacher, student, clients, isolated_media
+    api, teacher, student, clients
 ):
     data = setup_plan(api, teacher, student)
     other = clients("student", {"calendar.read", "profile.self.read"})
@@ -86,6 +80,6 @@ def test_media_upload_and_event_attachment_respect_access(
     ],
 )
 def test_media_upload_rejects_mismatched_or_unsafe_content(
-    api, isolated_media, data, content_type, status
+    api, data, content_type, status
 ):
     assert upload(api, data=data, content_type=content_type).status_code == status

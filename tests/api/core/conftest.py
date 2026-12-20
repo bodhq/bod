@@ -72,7 +72,6 @@ def db_engine(
             monkeypatch.setattr(database, "engine", engine)
             monkeypatch.setattr(main, "engine", engine)
             monkeypatch.setattr(settings, "cookie_secure", False)
-            monkeypatch.setattr(settings, "media_root", tmp_path / "media")
             redis = cast(Redis, FakeRedis())
             monkeypatch.setattr(main, "get_redis_client", lambda: redis)
             limiter = LoginAttemptLimiter(redis)
