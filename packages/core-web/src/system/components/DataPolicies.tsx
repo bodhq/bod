@@ -103,51 +103,57 @@ function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => vo
       <p>
         <DatasetName value={policy.dataset} />
       </p>
-      <p>{t("system.policiesHint")}</p>
-      <Textarea
-        required
-        maxLength={2000}
-        label={t("system.purpose")}
-        value={values.purpose}
-        onChange={(event) => set({ ...values, purpose: event.target.value })}
-      />
-      <Textarea
-        required
-        maxLength={2000}
-        label={t("system.lawfulBasis")}
-        value={values.lawful_basis}
-        onChange={(event) => set({ ...values, lawful_basis: event.target.value })}
-      />
-      <Textarea
-        required
-        maxLength={2000}
-        label={t("system.source")}
-        value={values.source}
-        onChange={(event) => set({ ...values, source: event.target.value })}
-      />
-      <Textarea
-        required
-        label={t("system.recipients")}
-        description={t("system.recipientsHint")}
-        value={values.recipients}
-        onChange={(event) => set({ ...values, recipients: event.target.value })}
-      />
-      <Input
-        type="number"
-        min={1}
-        max={36500}
-        step={1}
-        label={t("system.retentionDays")}
-        value={values.days}
-        onChange={(event) => set({ ...values, days: event.target.value })}
-      />
-      <Textarea
-        required
-        maxLength={2000}
-        label={t("system.retentionRule")}
-        value={values.retention_rule}
-        onChange={(event) => set({ ...values, retention_rule: event.target.value })}
-      />
+      <p className="panel-description">{t("system.policiesHint")}</p>
+      <div className="ui-form-grid" data-layout="filters">
+        <Textarea
+          required
+          maxLength={2000}
+          label={t("system.purpose")}
+          value={values.purpose}
+          onChange={(event) => set({ ...values, purpose: event.target.value })}
+        />
+        <Textarea
+          required
+          maxLength={2000}
+          label={t("system.lawfulBasis")}
+          value={values.lawful_basis}
+          onChange={(event) => set({ ...values, lawful_basis: event.target.value })}
+        />
+      </div>
+      <div className="ui-form-grid" data-layout="filters">
+        <Textarea
+          required
+          maxLength={2000}
+          label={t("system.source")}
+          value={values.source}
+          onChange={(event) => set({ ...values, source: event.target.value })}
+        />
+        <Textarea
+          required
+          label={t("system.recipients")}
+          description={t("system.recipientsHint")}
+          value={values.recipients}
+          onChange={(event) => set({ ...values, recipients: event.target.value })}
+        />
+      </div>
+      <div className="ui-form-grid" data-layout="filters">
+        <Input
+          type="number"
+          min={1}
+          max={36500}
+          step={1}
+          label={t("system.retentionDays")}
+          value={values.days}
+          onChange={(event) => set({ ...values, days: event.target.value })}
+        />
+        <Textarea
+          required
+          maxLength={2000}
+          label={t("system.retentionRule")}
+          value={values.retention_rule}
+          onChange={(event) => set({ ...values, retention_rule: event.target.value })}
+        />
+      </div>
     </CommandForm>
   );
 }

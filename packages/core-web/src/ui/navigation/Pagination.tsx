@@ -1,6 +1,17 @@
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "./NavigationButton";
 
+export function pageIndex(value: string) {
+  return /^\d{1,6}$/.test(value) ? Number(value) : 0;
+}
+
+// po filtrovani nebo odebrani posledni polozky zustan na existujici strance
+export function clampPageOffset(offset: number, total: number, pageSize: number) {
+  if (total <= 0 || pageSize <= 0) return 0;
+  const last = Math.floor((total - 1) / pageSize) * pageSize;
+  return Math.max(0, Math.min(offset, last));
+}
+
 export function Pagination({
   offset,
   count,
@@ -19,7 +30,7 @@ export function Pagination({
   label?: string;
 }) {
   const { t } = useTranslation();
-  if (offset === 0 && count < pageSize) return null;
+  if (offset === 0 && (count < pageSize || (total != null && count >= total))) return null;
   return (
     <nav aria-label={label ?? t("pagination.label")} className="ui-pagination">
       <span role="status">

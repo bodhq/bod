@@ -10,6 +10,7 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Select } from "../../ui/forms/Select";
 import { Panel } from "../../ui/layout/Panel";
+import { SettingRow, SettingsList } from "../../ui/layout/Settings";
 import { systemQueries, useSystemActions } from "../api";
 
 export function ConfigurationPanel() {
@@ -65,25 +66,30 @@ function ConfigurationForm({
       }
       onSaved={(result) => onSaved(result as ConfigurationRead)}
     >
-      <p>{t("system.configurationHint")}</p>
-      <LanguageChoice
-        label={t("system.locale")}
-        value={values.locale}
-        onChange={(locale) => set({ ...values, locale })}
-      />
-      <Select
-        searchable
-        label={t("system.timezone")}
-        value={values.timezone}
-        onValueChange={(timezone) => set({ ...values, timezone })}
-      >
-        {zones.map((zone) => (
-          <option key={zone} value={zone}>
-            {zone}
-          </option>
-        ))}
-      </Select>
-      <p>{t("system.timezoneHint")}</p>
+      <p className="panel-description">{t("system.configurationHint")}</p>
+      <SettingsList>
+        <SettingRow title={t("system.locale")}>
+          <LanguageChoice
+            aria-label={t("system.locale")}
+            value={values.locale}
+            onChange={(locale) => set({ ...values, locale })}
+          />
+        </SettingRow>
+        <SettingRow title={t("system.timezone")} description={t("system.timezoneHint")}>
+          <Select
+            searchable
+            aria-label={t("system.timezone")}
+            value={values.timezone}
+            onValueChange={(timezone) => set({ ...values, timezone })}
+          >
+            {zones.map((zone) => (
+              <option key={zone} value={zone}>
+                {zone}
+              </option>
+            ))}
+          </Select>
+        </SettingRow>
+      </SettingsList>
     </CommandForm>
   );
 }

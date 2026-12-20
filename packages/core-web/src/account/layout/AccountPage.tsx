@@ -1,12 +1,36 @@
-import type { ReactNode } from "react";
+import { Suspense } from "react";
+import { Outlet } from "react-router";
 
+import { useTranslation } from "../../i18n/runtime";
+import { usePathname, useSearchParams } from "../../routing";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { ModuleLayout } from "../../ui/layout/Page";
+import { accountPaths } from "../navigation";
 import { AccountNavigation } from "./AccountNavigation";
 
-export function AccountPage({ title, children }: { title: string; children: ReactNode }) {
+const titles = {
+  [accountPaths.profile]: "nav.profile",
+  [accountPaths.security]: "security.title",
+  [`${accountPaths.security}/mfa`]: "identity.mfa",
+  [accountPaths.appearance]: "appearance.title",
+  [accountPaths.system]: "system.title",
+  [accountPaths.access]: "access.title",
+} as const;
+
+export function AccountPage() {
+  const { t } = useTranslation();
+  const path = usePathname();
+  const params = useSearchParams();
+  const section = path === accountPaths.access ? params.get("section") : null;
   return (
-    <ModuleLayout title={title} navigation={<AccountNavigation />}>
-      {children}
+    <ModuleLayout
+      title={t(titles[path as keyof typeof titles] ?? "nav.settings")}
+      contentKey={section ? `${path}:${section}` : path}
+      navigation={<AccountNavigation />}
+    >
+      <Suspense key={path} fallback={<LoadingState />}>
+        <Outlet />
+      </Suspense>
     </ModuleLayout>
   );
 }

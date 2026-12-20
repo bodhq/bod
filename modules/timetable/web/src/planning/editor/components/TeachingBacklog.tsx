@@ -3,6 +3,7 @@ import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 import {
   Checkbox,
   ChoiceGroup,
+  clampPageOffset,
   Input,
   NavigationButton,
   Pagination,
@@ -24,10 +25,7 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
   const { week, selected, data, subject, group, name } = model;
   const [offset, setOffset] = useState(0);
   const pageSize = 8;
-  const pageOffset = Math.min(
-    offset,
-    Math.max(0, Math.ceil(model.backlog.length / pageSize) - 1) * pageSize,
-  );
+  const pageOffset = clampPageOffset(offset, model.backlog.length, pageSize);
   if (!week) return null;
   const remainingFilter = (
     <Checkbox

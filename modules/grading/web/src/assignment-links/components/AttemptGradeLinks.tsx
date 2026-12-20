@@ -4,6 +4,7 @@ import type { AttemptGradingProps } from "@bod/assignments";
 import {
   Button,
   CommandForm,
+  clampPageOffset,
   DateText,
   DetailList,
   EmptyState,
@@ -39,7 +40,7 @@ export function AttemptGradeLinks(props: AttemptGradingProps) {
     props.onEditingChange(editing);
     return () => props.onEditingChange(false);
   }, [editing, props.onEditingChange]);
-  const start = Math.min(offset, Math.max(0, Math.floor((props.gradeIds.length - 1) / 20) * 20));
+  const start = clampPageOffset(offset, props.gradeIds.length, 20);
   if (adding === "new")
     return (
       <AttemptGradeEntry

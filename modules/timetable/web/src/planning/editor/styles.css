@@ -1,12 +1,4 @@
 /* neutralni ovladani a prehledna pracovni plocha rozvrhu */
-.planner-assignment-choice {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  align-items: center;
-  gap: var(--bod-space-2);
-  width: 100%;
-  text-align: start;
-}
 
 .planner-slot {
   position: relative;
@@ -91,19 +83,6 @@
 }
 .planner-context-row > * {
   min-inline-size: 0;
-}
-.planner-context-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--bod-space-3);
-  min-inline-size: 0;
-}
-.planner-context-fields > .ui-field {
-  flex: 1 1 10rem;
-}
-.planner-context-fields > .ui-navigation-button {
-  flex-shrink: 0;
 }
 .planner-editor {
   display: flex;
@@ -284,7 +263,7 @@
   z-index: 2;
 }
 .planner-workbench :is(.timetable-lesson-content, .planner-place) {
-  scroll-margin-block-start: calc(var(--planner-top) + var(--placement-bar, 0px) + 4.5rem);
+  --control-scroll-start: calc(var(--placement-bar, 0px) + 4.5rem);
 }
 .planner-workbench:not([data-pane]) {
   grid-template-columns: 17rem minmax(0, 1fr);

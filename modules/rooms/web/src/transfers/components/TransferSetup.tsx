@@ -8,6 +8,7 @@ import {
   Input,
   Panel,
   PanelHeader,
+  resetPageScroll,
   StepProgress,
   useConfirm,
   useTranslation,
@@ -49,7 +50,7 @@ export function TransferSetup({
   useEffect(() => {
     if (stage >= 0) {
       heading.current?.focus({ preventScroll: true });
-      heading.current?.closest(".app-main")?.scrollTo({ top: 0 });
+      resetPageScroll(heading.current);
     }
   }, [stage]);
   const close = () => {

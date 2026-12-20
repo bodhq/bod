@@ -74,20 +74,23 @@ export function PlanningPreferences({ version }: { version: Row }) {
             </div>
           }
         />
-        <div className="planner-rule-controls">
-          <ViewSwitcher
-            label={t("priority.category")}
-            value={category}
-            onChange={setCategory}
-            items={[
-              { id: "overview", title: t("priority.visual.overview") },
-              { id: "required", title: t("priority.required") },
-              { id: "preferences", title: t("priority.preferences") },
-            ]}
-          />
+        <div className="ui-form-grid" data-layout="filters">
+          <div className="ui-field">
+            <ViewSwitcher
+              label={t("priority.category")}
+              value={category}
+              onChange={setCategory}
+              items={[
+                { id: "overview", title: t("priority.visual.overview") },
+                { id: "required", title: t("priority.required") },
+                { id: "preferences", title: t("priority.preferences") },
+              ]}
+            />
+          </div>
           <Input
             type="search"
-            label={t("priority.visual.search")}
+            aria-label={t("priority.visual.search")}
+            placeholder={t("priority.visual.search")}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />

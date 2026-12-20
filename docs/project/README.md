@@ -4,8 +4,7 @@
 dokumentace ani jejího vyhledávání.
 
 - [Maturitní práce](thesis/README.md): zdrojový text v LaTeXu a postup sestavení PDF.
-- [Zadání](assignments/): zadání obou autorů.
-- [Sprint reviews](sprint-reviews/README.md): průběžné školní výstupy.
+- [Zadání v PDF](assignments/) jsou přílohy sestavené práce.
 
 Veřejné příručky jsou v [docs/content](../content/), webová aplikace
 v [apps/docs](../../apps/docs/). Její údržbu popisuje

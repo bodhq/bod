@@ -5,7 +5,7 @@ import {
   EmptyState,
   Input,
   SelectionButton,
-  searchText,
+  textMatcher,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
@@ -104,10 +104,10 @@ export function TransferOverview({
   const { t } = useTranslation("rooms");
   const [query, filter] = useState("");
   const [onlyMissing, limit] = useState(false);
-  const needle = searchText(query.trim());
+  const matchesText = textMatcher(query);
   const incomplete = coverage.filter((row) => row.counts.missing > 0);
   const matches = (onlyMissing ? incomplete : coverage)
-    .filter((row) => searchText(roomOption(row.room)).includes(needle))
+    .filter((row) => matchesText(roomOption(row.room)))
     .sort((a, b) => b.counts.missing - a.counts.missing);
   return (
     <section className="ui-stack" aria-label={t("review.coverage")}>

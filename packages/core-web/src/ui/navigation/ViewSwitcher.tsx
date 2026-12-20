@@ -57,7 +57,7 @@ export function ViewSwitcher({
               aria-label={iconsOnly ? title : undefined}
               onClick={() => onChange(id)}
             >
-              {Icon && <Icon className="size-[18px] shrink-0" aria-hidden="true" />}
+              {Icon && <Icon className="size-(--icon-control) shrink-0" aria-hidden="true" />}
               <span className="nav-label">{title}</span>
             </button>
           </Tooltip>

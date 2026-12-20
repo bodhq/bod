@@ -3,6 +3,7 @@ import type { StudyEventRead } from "@bod/api-client";
 import {
   Button,
   CommandForm,
+  clampPageOffset,
   DatePicker,
   DateText,
   DetailList,
@@ -54,7 +55,7 @@ export function StudyHistory({ institution }: { institution: string }) {
       />
     );
   const rows = query.data ?? [];
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel className="ui-stack">
       <PanelHeader

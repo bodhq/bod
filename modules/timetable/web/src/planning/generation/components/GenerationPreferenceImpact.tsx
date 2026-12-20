@@ -107,11 +107,13 @@ export function GenerationPreferenceImpact({
           },
           {
             key: "students",
+            numeric: true,
             label: t("generator.impactStudents"),
             render: (row) => compared(row.after.students, row.before?.students),
           },
           {
             key: "teachers",
+            numeric: true,
             label: t("generator.impactTeachersLabel"),
             render: (row) => compared(row.after.teachers, row.before?.teachers),
           },

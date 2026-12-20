@@ -97,14 +97,8 @@
   background: var(--selection-background);
 }
 
-.planner-rule-controls {
+.planner-rule-weekdays {
   display: grid;
-  gap: var(--bod-space-4);
-  align-items: end;
-  min-inline-size: 0;
-}
-@media (min-width: 64rem) {
-  .planner-rule-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(15rem, 24rem);
-  }
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+  gap: var(--bod-space-2);
 }

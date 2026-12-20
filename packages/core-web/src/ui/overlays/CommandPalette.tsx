@@ -1,12 +1,13 @@
 import type { PageCommand } from "../navigation/commands";
 
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { ArrowRight, CornerDownLeft, Search } from "lucide-react";
-import { useId, useLayoutEffect, useState } from "react";
+import { ArrowDown, ArrowRight, ArrowUp, CornerDownLeft, Search } from "lucide-react";
+import { useId, useLayoutEffect, useMemo, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { LoadingState } from "../feedback/LoadingState";
 import { Link } from "../navigation/Link";
+import { textMatcher } from "../search";
 import { Dialog } from "./Dialog";
 
 export interface CommandGroup {
@@ -17,19 +18,18 @@ export interface CommandGroup {
 export function CommandPalette({
   groups,
   pending,
-  matches,
   open,
   onClose,
 }: {
   groups: CommandGroup[];
   pending: boolean;
-  matches: (title: string, query: string) => boolean;
   open: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const hint = useId();
   const [query, setQuery] = useState("");
+  const matches = useMemo(() => textMatcher(query, "words"), [query]);
   useLayoutEffect(() => {
     if (open) setQuery("");
   }, [open]);
@@ -50,14 +50,14 @@ export function CommandPalette({
         autoHighlight="always"
         items={groups}
         itemToStringValue={(item) => item.title}
-        filter={(item, query) => matches(item.title, query)}
+        filter={(item) => matches(item.title)}
       >
         <Autocomplete.InputGroup className="ui-command-search">
           <Search size={18} aria-hidden="true" />
           <Autocomplete.Input
             className="ui-control"
             data-initial-focus
-            placeholder={t("palette.open")}
+            placeholder={t("palette.title")}
             aria-label={t("palette.input")}
             aria-describedby={hint}
             autoComplete="off"
@@ -103,6 +103,23 @@ export function CommandPalette({
           )}
         </Autocomplete.List>
       </Autocomplete.Root>
+      <div className="ui-command-hints" aria-hidden="true">
+        <span>
+          <kbd>
+            <ArrowUp />
+          </kbd>
+          <kbd>
+            <ArrowDown />
+          </kbd>
+          {t("palette.select")}
+        </span>
+        <span>
+          <kbd>
+            <CornerDownLeft />
+          </kbd>
+          {t("palette.confirm")}
+        </span>
+      </div>
     </Dialog>
   );
 }

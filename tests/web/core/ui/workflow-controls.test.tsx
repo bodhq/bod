@@ -1,9 +1,44 @@
+import { RecordSourceSelect } from "@core/records/components/RecordSourceSelect";
 import { FormActions } from "@core/ui/forms/FormActions";
 import { StepProgress } from "@core/ui/navigation/StepProgress";
 import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { render } from "../../render";
+
+it("keeps the selected attachment through loading and retry and only offers allowed records", () => {
+  const refetch = vi.fn();
+  const onChange = vi.fn();
+  const record = { sourceId: "a", title: "Test" };
+  const props = { label: "Záznam", sourceIds: ["a"], value: "a", onChange };
+  const { rerender } = render(
+    <RecordSourceSelect
+      {...props}
+      options={[]}
+      query={{ isPending: true, error: null, refetch }}
+    />,
+  );
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  rerender(
+    <RecordSourceSelect
+      {...props}
+      options={[]}
+      query={{ isPending: false, error: new Error("offline"), refetch }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }));
+  expect(refetch).toHaveBeenCalledOnce();
+  rerender(
+    <RecordSourceSelect
+      {...props}
+      options={[record, { sourceId: "b", title: "Skryté" }]}
+      query={{ isPending: false, error: null, refetch }}
+    />,
+  );
+  expect(screen.getByText("Test")).toBeVisible();
+  expect(screen.queryByText("Skryté")).toBeNull();
+  expect(onChange).not.toHaveBeenCalled();
+});
 
 it("does not mark freely visited steps complete and keeps navigation keyboard accessible", () => {
   const change = vi.fn();

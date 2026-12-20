@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import {
   EmptyState,
   NavList,
@@ -6,17 +8,21 @@ import {
   PanelHeader,
   useAuthUser,
   usePermissions,
+  useRecordCatalog,
   useTranslation,
 } from "@bod/core";
 
 import { useModules } from "../../catalog";
+import { ClassSizes } from "../components/ClassSizes";
 import { Deadlines } from "../components/Deadlines";
 import { ExcuseTasks } from "../components/ExcuseTasks";
 import { PersonalDay } from "../components/PersonalDay";
-import { SchoolSetup } from "../components/SchoolSetup";
+import { SchoolSetup, SchoolSummary } from "../components/SchoolSetup";
 import { SchoolTasks } from "../components/SchoolTasks";
+import { SchoolWeek } from "../components/SchoolWeek";
 import { TeacherDay } from "../components/TeacherDay";
 import { useOverview } from "../hooks/useOverview";
+import { useSchoolSetup } from "../hooks/useSchoolSetup";
 import { OverviewColumns, OverviewLayout } from "./OverviewLayout";
 
 export default function OverviewView() {
@@ -58,29 +64,52 @@ export default function OverviewView() {
             ) : null
           }
         />
-      ) : hasSchoolRecords || hasSchoolTasks || canDecide ? (
-        <OverviewColumns
-          main={
-            canDecide || hasSchoolTasks ? (
-              <>
-                {excuses}
-                {hasSchoolTasks && <SchoolTasks />}
-              </>
-            ) : undefined
-          }
-          side={
-            hasSchoolRecords || due ? (
-              <>
-                {hasSchoolRecords && <SchoolSetup />}
-                {due}
-              </>
-            ) : undefined
-          }
-        />
+      ) : hasSchoolRecords || hasSchoolTasks || model.schoolWeek || canDecide ? (
+        <SchoolDashboard model={model} due={due} excuses={excuses} />
       ) : (
         due || <AvailableAgendas personal={personal} />
       )}
     </OverviewLayout>
+  );
+}
+
+function SchoolDashboard({
+  model,
+  due,
+  excuses,
+}: {
+  model: ReturnType<typeof useOverview>;
+  due: ReactNode;
+  excuses: ReactNode;
+}) {
+  const { resources } = useRecordCatalog();
+  const can = usePermissions();
+  const { hasSchoolRecords, schoolWeek, hasSchoolTasks } = model;
+  const setup = useSchoolSetup(
+    hasSchoolRecords &&
+      can("school.manage") &&
+      resources.some((item) => item.id === "school_years"),
+  );
+  return (
+    <>
+      {hasSchoolRecords && <SchoolSummary model={setup} />}
+      <OverviewColumns
+        main={
+          <>
+            {schoolWeek && <SchoolWeek />}
+            {hasSchoolTasks && <SchoolTasks />}
+          </>
+        }
+        side={
+          <>
+            {excuses}
+            {hasSchoolRecords && <ClassSizes model={setup} />}
+            {hasSchoolRecords && <SchoolSetup model={setup} />}
+            {due}
+          </>
+        }
+      />
+    </>
   );
 }
 

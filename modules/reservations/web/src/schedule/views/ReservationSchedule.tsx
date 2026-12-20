@@ -4,7 +4,7 @@ import {
   AgendaMonth,
   AsyncList,
   AttachmentButton,
-  addDays,
+  agendaPeriod,
   Button,
   ChoiceGroup,
   DateText,
@@ -12,7 +12,6 @@ import {
   daysInPeriod,
   EmptyState,
   ErrorState,
-  isSchoolDate,
   monthRange,
   Pagination,
   Panel,
@@ -21,7 +20,6 @@ import {
   RecordRow,
   RowActions,
   schoolDay,
-  schoolInstant,
   timeLabel,
   useAuthUser,
   useConfirm,
@@ -54,17 +52,9 @@ export function ReservationSchedule({
   const monthly = mode !== "all";
   const [requested, setDate] = useQueryValue("bookingDay");
   const [month, selectMonth] = useQueryValue("bookingMonth");
-  const range = monthRange(isSchoolDate(month) ? month : isSchoolDate(requested) ? requested : day);
-  const selected =
-    monthly && isSchoolDate(requested) && requested >= range.from && requested <= range.to
-      ? requested
-      : "";
+  const { range, selected, start, end } = agendaPeriod(month, requested, day, monthly);
   const list = useReservations(!monthly);
-  const current = useMonthReservations(
-    schoolInstant(`${range.from}T00:00`),
-    schoolInstant(`${addDays(range.to, 1)}T00:00`),
-    monthly,
-  );
+  const current = useMonthReservations(start, end, monthly);
   const source = monthly ? current : list;
   const dates = (item: ReservationRead) => daysInPeriod(item.starts_at, item.ends_at, range);
   const select = (date: string) =>

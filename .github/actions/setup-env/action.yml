@@ -5,7 +5,7 @@ inputs:
     description: Install Node.js and frontend dependencies
     default: "true"
   python:
-    description: Install Python and API dependencies
+    description: Install Python and uv. Use tools for packaging without API dependencies.
     default: "true"
 runs:
   using: composite
@@ -18,7 +18,7 @@ runs:
         node-version-file: .nvmrc
         cache: pnpm
     - uses: astral-sh/setup-uv@v5
-      if: inputs.python == 'true'
+      if: inputs.python != 'false'
       with:
         version: "0.11.0"
         python-version: "3.12"
@@ -27,5 +27,5 @@ runs:
       if: inputs.node == 'true'
       shell: bash
     - if: inputs.python == 'true'
-      run: scripts/run uv sync --all-packages --all-groups --frozen
+      run: scripts/run uv sync --all-packages --all-groups --locked
       shell: bash

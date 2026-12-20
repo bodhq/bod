@@ -1,7 +1,19 @@
+import { LoadingState } from "../feedback/LoadingState";
 import { Skeleton } from "../feedback/Skeleton";
-import { Page } from "./Page";
+import { ModuleLayout, Page } from "./Page";
 import { Panel, PanelHeader } from "./Panel";
 import { RecordRow } from "./RecordRow";
+
+export function ListWorkspaceLoading({ title }: { title: string }) {
+  return (
+    <ModuleLayout title={title}>
+      <Panel>
+        <PanelHeader title={title} />
+        <LoadingState layout="list" />
+      </Panel>
+    </ModuleLayout>
+  );
+}
 
 // kratky neutralni ram pred nactenim deklarace konkretni stranky
 export function WorkspaceLoading() {

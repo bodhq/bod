@@ -296,18 +296,6 @@
   align-items: center;
   gap: var(--bod-space-1);
 }
-.grading-save {
-  position: sticky;
-  inset-block-end: 0;
-  padding-block: var(--bod-space-3) max(var(--bod-space-3), env(safe-area-inset-bottom));
-  background: var(--color-surface-100);
-  border-top: 1px solid var(--color-border);
-  z-index: 1;
-}
-.grading-cell-input,
-.grading-worksheet input {
-  scroll-margin-block: 8rem;
-}
 @container (width > 52rem) {
   .grading-worksheet th:nth-child(2) {
     width: 20rem;
@@ -363,9 +351,4 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--bod-space-1);
-}
-@media (max-height: 32rem) {
-  .grading-save {
-    position: static;
-  }
 }

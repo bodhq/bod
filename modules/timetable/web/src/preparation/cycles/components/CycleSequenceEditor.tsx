@@ -1,5 +1,3 @@
-import type { Row } from "@bod/core";
-
 import {
   Button,
   CancelButton,
@@ -19,25 +17,14 @@ import {
 } from "@bod/core";
 
 import { cyclePhases } from "../cycle";
-import { useCycleSequence } from "../hooks/useCycleSequence";
+import { type CycleSequenceOptions, useCycleSequence } from "../hooks/useCycleSequence";
 import { CyclePhaseTrack } from "./CyclePhaseTrack";
 import { CyclePreview } from "./CyclePreview";
 
-export function CycleSequenceEditor({
-  plan,
-  weeks: providedWeeks,
-  steps,
-  onDirtyChange,
-  onSaved,
-}: {
-  plan: Row;
-  weeks: Row[];
-  steps: Row[];
-  onDirtyChange?: (dirty: boolean) => void;
-  onSaved?: () => void;
-}) {
+export function CycleSequenceEditor(props: CycleSequenceOptions) {
+  const { plan, steps, onSaved } = props;
   const { t } = useTranslation("timetable");
-  const studio = useCycleSequence({ plan, weeks: providedWeeks, steps, onDirtyChange, onSaved });
+  const studio = useCycleSequence(props);
   const weeks = studio.weeks;
   const {
     getResource,

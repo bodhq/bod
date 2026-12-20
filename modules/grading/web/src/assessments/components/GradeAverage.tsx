@@ -123,9 +123,15 @@ export function GradeAverage({ grade, records }: { grade: GradeRead; records: Gr
                       );
                     },
                   },
-                  { key: "weight", label: t("weight"), render: (row) => formatWeight(row.weight) },
+                  {
+                    key: "weight",
+                    numeric: true,
+                    label: t("weight"),
+                    render: (row) => formatWeight(row.weight),
+                  },
                   {
                     key: "share",
+                    numeric: true,
                     label: t("averageShare"),
                     render: (row) => share(Number(row.weight), total),
                   },

@@ -1,10 +1,31 @@
 import type { LessonDetailProps } from "./LessonDetailContext";
 
 import { DateText, useTranslation } from "@bod/core";
+import { ChevronRight } from "lucide-react";
 
+import { LessonPopover } from "../../grid/components/LessonPopover";
 import { lessonChanges } from "../entities";
 import { useClassbookLessonDetail } from "./LessonDetailContext";
 import { ScheduleLessonSummary } from "./ScheduleLessonSummary";
+
+export function LessonPreview({
+  className,
+  label,
+  ...props
+}: LessonDetailProps & { className: string; label: string }) {
+  return (
+    <LessonPopover
+      title={props.lesson.subject_name}
+      trigger={(trigger) => (
+        <button type="button" {...trigger} className={className} aria-label={label}>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      )}
+    >
+      <ScheduleLessonDetail {...props} />
+    </LessonPopover>
+  );
+}
 
 export function ScheduleLessonDetail(props: LessonDetailProps) {
   const Detail = useClassbookLessonDetail();

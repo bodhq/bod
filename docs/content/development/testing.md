@@ -15,10 +15,11 @@ nebo explicitní `TEST_*` adresy.
 | --- | --- |
 | `pnpm lint` | Python a frontendové zdroje |
 | `pnpm typecheck` | Python, web a generovaný API klient |
-| `pnpm test` | Jednotkové sady API, instalátoru a webu |
+| `pnpm test` | Testy API, instalátoru, vývojových nástrojů a webu |
 | `pnpm build` | Produkční frontend a samostatné agendy |
-| `pnpm check` | Lint, typy, jednotkové testy a build |
+| `pnpm check` | Shoda OpenAPI, lint, typy, testy a sestavení webu |
 | `pnpm test:e2e` | Prohlížečové scénáře |
+| `pnpm test:load` | Souběžné čtení v dočasné škole se všemi agendami |
 
 ## Uspořádání scénářů
 
@@ -119,6 +120,61 @@ místní test s nedůvěryhodným certifikátem.
 Scénáře v `tests/e2e/scenarios` vyžadují oddělenou testovací školu
 a přihlašovací soubor mimo repozitář. Před spuštěním nastav prostředí podle
 argumentů příslušného scénáře.
+
+## Zátěžová zkouška
+
+Potřebuješ spuštěný Docker s Compose, nástroje pro vývoj a sestavený web se všemi
+agendami. Z kořene repozitáře spusť postupně
+
+```sh
+pnpm build
+pnpm test:load --users 8 --seconds 20 --memory 512 --p95 1000
+```
+
+Skript sestaví API se všemi moduly a vytvoří samostatné kontejnery, síť,
+databázi a svazky. Připojuje se přes Caddy na volném portu na místním počítači.
+Po běhu odstraní vlastní instalaci i dočasné značky obrazů.
+
+Každý čtvrtý účet je učitel, ostatní jsou žáci. Obě role dostanou v testovací
+škole přístup ke zprávám. Při více účtech založí učitel společnou konverzaci.
+Po přihlášení všichni souběžně a bez prodlev střídají načtení webové stránky,
+profilu, oznámení, konverzací a týdenního rozvrhu. Měření nezahrnuje sestavení,
+přihlašování ani vykreslení stránky v prohlížeči.
+
+- `--users` nastaví 1 až 64 souběžných relací. `--seconds` určuje délku měření.
+- `--memory` volí součet limitů kontejnerů v MiB (512, 1024 nebo 2048).
+  Celkem mají k dispozici výkon jednoho jádra. Operační systém, Docker
+  a samotný klient testu potřebují další prostředky.
+- Volitelný přepínač `--small-db` nastaví v testovacím PostgreSQL
+  `shared_buffers=16MB`, `work_mem=1MB` a `maintenance_work_mem=16MB`.
+  Pro porovnání spusť stejný scénář s přepínačem i bez něj. Nastavení
+  používané školou se tím nemění.
+- Výstup uvádí počet požadavků za sekundu, chyby a časy p50, p95 a p99 pro každou cestu.
+  Například p95 200 ms znamená, že alespoň 95 % úspěšných odpovědí dorazilo do 200 ms.
+  Test selže při chybě požadavku, zastavení služby nebo překročení limitu
+  `--p95` v milisekundách na kterékoli cestě.
+
+Výsledek popisuje čtení v malé nové škole bez historie výuky. Pro odhad
+kapacity konkrétní školy je nutné zvlášť změřit práci s naplněnou databází,
+zápisy a generování rozvrhu. Při porovnávání běhů zachovej stejné parametry
+a nespouštěj současně další náročné úlohy.
+
+## Velikost frontendových balíčků
+
+Příkaz `pnpm build:web` po vygenerování klienta vypíše velikosti souborů
+jádra a jednotlivých agend před kompresí a po kompresi gzip. Výstupy najdeš
+v `apps/web/dist` a `modules/<agenda>/web/dist`.
+
+Produkční sestavení hlídá každý vygenerovaný díl JavaScriptu po minifikaci
+před kompresí. Limit je 1 000 kB pro hostitele a 420 kB pro agendu.
+Samostatné statické soubory, například pracovní skript pro PDF, se posuzují
+zvlášť. Při překročení limitu zkontroluj zejména importy generovaných schémat,
+duplicitní knihovny a části vhodné k načtení až při otevření dané funkce.
+
+Pro kontrolu prvního načtení otevři produkční sestavení v nové relaci, vypni
+mezipaměť v síťovém panelu prohlížeče a porovnej přenesený a rozbalený
+JavaScript na stejné stránce. Součet všech souborů zahrnuje i části načítané
+až při práci s konkrétní funkcí, například náhled PDF a výběr emoji.
 
 ## Instalace a obnova
 

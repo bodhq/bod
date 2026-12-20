@@ -98,8 +98,10 @@ export function AuthenticatorSetup({
         )}
       </div>
       <div className="ui-stack">
-        <div className="preference-field">
-          <p aria-live="polite">{t(manual ? "identity.manualHint" : "identity.enrollHint")}</p>
+        <div className="ui-stack" data-compact="true">
+          <p className="field-description" aria-live="polite">
+            {t(manual ? "identity.manualHint" : "identity.enrollHint")}
+          </p>
           <div className="page-actions">
             <NavigationButton
               size="default"

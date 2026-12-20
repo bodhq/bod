@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Input, Select, SelectionButton, searchText, useTranslation } from "@bod/core";
+import { Input, Select, SelectionButton, textMatcher, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 import "./directory.css";
@@ -22,10 +22,8 @@ export function RouteDirectory({
 }) {
   const { t } = useTranslation("rooms");
   const [query, filter] = useState("");
-  const needle = searchText(query.trim());
-  const matches = rooms.filter((room) =>
-    searchText([room.label, room.area].join(" ")).includes(needle),
-  );
+  const matchesText = textMatcher(query);
+  const matches = rooms.filter((room) => matchesText([room.label, room.area].join(" ")));
   return (
     <div className="route-directory">
       <div className="route-browser">

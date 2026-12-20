@@ -22,6 +22,15 @@ const initial: StudentRosterFilters = {
   selectedOnly: false,
 };
 
+export interface StudentSelectionOptions {
+  students: GroupStudent[];
+  classes: Row[];
+  specializations: Row[];
+  context: GroupContext;
+  selected: string[];
+  onChange: (ids: string[]) => void;
+}
+
 export function useStudentSelection({
   students,
   classes,
@@ -29,14 +38,7 @@ export function useStudentSelection({
   context,
   selected,
   onChange,
-}: {
-  students: GroupStudent[];
-  classes: Row[];
-  specializations: Row[];
-  context: GroupContext;
-  selected: string[];
-  onChange: (ids: string[]) => void;
-}) {
+}: StudentSelectionOptions) {
   const { t, i18n } = useTranslation("school");
   const [filters, setFilters] = useState(initial);
   const [sort, setSort] = useState<{

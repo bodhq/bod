@@ -1,6 +1,13 @@
 import type { AllocationModel } from "../hooks/useClassAllocation";
 
-import { DataTable, DetailSection, Pagination, RecordRow, ValueText } from "@bod/core";
+import {
+  clampPageOffset,
+  DataTable,
+  DetailSection,
+  Pagination,
+  RecordRow,
+  ValueText,
+} from "@bod/core";
 
 const conflictKeys = {
   class_name_exists: "allocation.conflict.class_name_exists",
@@ -23,10 +30,7 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
         ? conflictKeys[code as keyof typeof conflictKeys]
         : "allocation.conflict.unknown",
     );
-  const offset = Math.min(
-    m.offset,
-    Math.max(0, Math.floor((preview.students.length - 1) / 30) * 30),
-  );
+  const offset = clampPageOffset(m.offset, preview.students.length, 30);
   return (
     <div className="ui-stack">
       <p>{m.t("allocation.reviewHint")}</p>

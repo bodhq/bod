@@ -1,6 +1,13 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  drafts: "Koncepty",
+  draftsEmpty: "Žádné rozepsané zprávy",
+  draftsHint: "Dokud máte Zprávy otevřené, najdete tu rozepsané chaty i odpovědi ve vláknech.",
+  findDraft: "Hledat v konceptech",
+  touchSendHint: "Enter přidá řádek. Zprávu odešlete šipkou. Zavináč otevře výběr účastníka.",
+  characterBudget: "Zbývá znaků: {{count}}",
+  messagesBelow: "Nové zprávy: {{count}}",
   conversationUnavailable: "Konverzace není dostupná",
   findConversation: "Najít konverzaci",
   searchScope: "Hledá podle názvu a účastníků ve všech vašich konverzacích.",
@@ -18,7 +25,8 @@ export const cs = {
   openChannelName: "Otevřít kanál {{name}}",
   unavailableChannel: "Tento kanál už není dostupný.",
   writeMessage: "Napište zprávu…",
-  sendHint: "Enter odešle, Shift + Enter přidá řádek. Zavináč otevře výběr účastníka.",
+  sendHint:
+    "Enter odešle, Shift + Enter přidá řádek. Šipka nahoru v prázdném poli upraví poslední zprávu. Zavináč otevře výběr účastníka.",
   open: "Otevřít",
   remove: "Odebrat",
   empty: "Zatím zde nejsou žádné záznamy",
@@ -48,6 +56,13 @@ export const cs = {
 } as const;
 
 export const en = {
+  drafts: "Drafts",
+  draftsEmpty: "No drafts",
+  draftsHint: "Unsent messages and thread replies appear here while you keep Messages open.",
+  findDraft: "Search drafts",
+  touchSendHint: "Enter adds a line. Tap the arrow to send. Type @ to mention a participant.",
+  characterBudget: "Characters left: {{count}}",
+  messagesBelow: "New messages: {{count}}",
   conversationUnavailable: "Conversation unavailable",
   findConversation: "Find a conversation",
   searchScope: "Search titles and participants across all your conversations.",
@@ -65,7 +80,8 @@ export const en = {
   openChannelName: "Open channel {{name}}",
   unavailableChannel: "This channel is no longer available.",
   writeMessage: "Write a message…",
-  sendHint: "Enter sends, Shift + Enter adds a line. Type @ to mention a participant.",
+  sendHint:
+    "Enter sends, Shift + Enter adds a line. Press Up in an empty field to edit your last message. Type @ to mention a participant.",
   open: "Open",
   remove: "Remove",
   empty: "No records yet",

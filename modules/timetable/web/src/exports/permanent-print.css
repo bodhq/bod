@@ -215,10 +215,3 @@
   font-weight: 700;
   color: var(--bod-light-text);
 }
-.permanent-sheet-validity {
-  display: flex;
-  justify-content: space-between;
-  gap: 2mm;
-  padding-top: 1.5mm;
-  border-top: 0.25mm solid var(--bod-light-border);
-}

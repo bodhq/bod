@@ -38,13 +38,10 @@ import {
   collectPages,
   recentListOptions,
   request,
-  useAuthStore,
-  useDomainCommand,
-  useTranslation,
+  useCommandSender,
   workspaceKey,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 const scope = "assignment-activities";
 const path = "/api/v1/activities";
@@ -230,23 +227,7 @@ export const activityQueries = {
 
 export function useActivityActions() {
   const client = useQueryClient();
-  const command = useDomainCommand(scope);
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async <T>(
-    url: string,
-    body: Record<string, unknown> = {},
-    method: "POST" | "PUT" = "POST",
-  ) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path: `${path}${url}`, method, body });
-    check();
-    return result as T;
-  };
+  const { send } = useCommandSender(scope, path);
   return {
     create: (body: Omit<CreateActivity, "command_id">) => send<ActivityRead>("/versions", body),
     update: (id: string, body: Omit<UpdateActivityDraft, "command_id">) =>

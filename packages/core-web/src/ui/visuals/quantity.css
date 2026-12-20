@@ -2,9 +2,9 @@
   .visual-dots {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 0.35rem;
+    gap: var(--bod-space-1-5);
     max-width: 230px;
-    margin-bottom: 0.6rem;
+    margin-bottom: var(--bod-space-3);
   }
   .visual-dots > span {
     height: 0.8rem;
@@ -34,12 +34,12 @@
   }
   .visual-distribution {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--bod-space-3);
   }
   .visual-bar-row {
     display: grid;
     grid-template-columns: minmax(80px, 1fr) minmax(60px, 2fr) auto;
-    gap: 0.75rem;
+    gap: var(--bod-space-3);
     align-items: center;
     font-size: var(--bod-type-caption);
   }

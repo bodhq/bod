@@ -8,12 +8,14 @@ import { setGuestLocale } from "../preferences";
 export function LanguageChoice({
   value,
   label,
+  "aria-label": accessibleName,
   onChange = setGuestLocale,
   disabled = false,
   compact = false,
 }: {
   value?: Locale;
   label?: string;
+  "aria-label"?: string;
   onChange?: (locale: Locale) => void;
   disabled?: boolean;
   compact?: boolean;
@@ -25,7 +27,7 @@ export function LanguageChoice({
       variant={compact ? "navigation" : "field"}
       icon={Languages}
       label={label}
-      aria-label={label ?? t("language.label")}
+      aria-label={accessibleName ?? label ?? t("language.label")}
       value={current}
       onValueChange={(next) => {
         if (isLocale(next) && next !== current) onChange(next);

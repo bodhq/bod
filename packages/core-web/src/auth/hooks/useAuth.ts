@@ -1,14 +1,13 @@
-import type { LoginRequestWritable } from "@bod/api-client";
 import type { ApiError } from "../../api/api-errors";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { isUnauthenticated } from "../../api/api-errors";
 import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { login as apiLogin, logout as apiLogout, isSecondFactorRequired } from "../api";
+import { authPaths } from "../routes";
 import { replaceAuthUser } from "../session";
 import { useAuthStore } from "../store";
 
@@ -16,31 +15,21 @@ export function useAuth() {
   const { t } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [error, setError] = useState<Error | null>(null);
   const version = () => useAuthStore.getState().sessionVersion;
 
   const loginMutation = useMutation({
     gcTime: 0,
     retry: false,
     onMutate: version,
-    mutationFn: ({
-      username,
-      password,
-      factor,
-    }: {
-      username: string;
-      password: string;
-      factor: Pick<LoginRequestWritable, "otp" | "recovery_code">;
-    }) => apiLogin(username, password, factor),
+    mutationFn: (args: Parameters<typeof apiLogin>) => apiLogin(...args),
     onSuccess: async (user, _variables, startedVersion) => {
-      if (!(await replaceAuthUser(queryClient, user, startedVersion))) return;
-      router.replace("/app");
-    },
-    onError: (err: Error, _variables, startedVersion) => {
-      if (version() !== startedVersion) return;
-      if (!isSecondFactorRequired(err)) setError(err);
+      await replaceAuthUser(queryClient, user, startedVersion);
     },
   });
+  const error: ApiError | null =
+    loginMutation.context === version() && !isSecondFactorRequired(loginMutation.error)
+      ? loginMutation.error
+      : null;
 
   const logoutMutation = useMutation({
     onMutate: version,
@@ -53,7 +42,7 @@ export function useAuth() {
     },
     onSuccess: async (_data, _variables, startedVersion) => {
       if (!(await replaceAuthUser(queryClient, null, startedVersion))) return;
-      router.replace("/login");
+      router.replace(authPaths.login);
     },
     onError: (_error, _variables, startedVersion) => {
       if (version() === startedVersion) toast.error(t("auth.logoutError"));
@@ -63,17 +52,10 @@ export function useAuth() {
   return {
     isPending: loginMutation.isPending || logoutMutation.isPending,
     error: error?.message ?? null,
-    errorCode: (error as ApiError | null)?.code,
-    activationRequired: (error as ApiError | null)?.reason === "account_activation_required",
-    clearLoginError: () => setError(null),
-    loginAsync: (
-      username: string,
-      password: string,
-      factor: Pick<LoginRequestWritable, "otp" | "recovery_code"> = {},
-    ) => {
-      setError(null);
-      return loginMutation.mutateAsync({ username, password, factor });
-    },
+    errorCode: error?.code,
+    activationRequired: error?.reason === "account_activation_required",
+    clearLoginError: loginMutation.reset,
+    loginAsync: (...args: Parameters<typeof apiLogin>) => loginMutation.mutateAsync(args),
     logoutAsync: () => logoutMutation.mutateAsync(),
   };
 }

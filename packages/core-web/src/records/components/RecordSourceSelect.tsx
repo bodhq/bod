@@ -1,3 +1,4 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import type { RecordSourceChoiceProps, RecordSourceOption } from "./RecordShareButton";
 
 import { Check } from "lucide-react";
@@ -5,6 +6,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { EmptyState } from "../../ui/feedback/EmptyState";
+import { ErrorState } from "../../ui/feedback/ErrorState";
+import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { SelectionButton } from "../../ui/forms/SelectionButton";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
@@ -12,7 +15,21 @@ import { searchText } from "../../ui/search";
 
 const chunk = 40;
 
+type SourceOptions<T extends RecordSourceOption> = RecordSourceChoiceProps & {
+  options: readonly T[];
+  renderOption?: (option: T) => ReactNode;
+};
+
 export function RecordSourceSelect<T extends RecordSourceOption>({
+  query,
+  ...props
+}: SourceOptions<T> & { query?: Pick<UseQueryResult, "isPending" | "error" | "refetch"> }) {
+  if (query?.isPending) return <LoadingState />;
+  if (query?.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  return <SourceOptionsList {...props} />;
+}
+
+function SourceOptionsList<T extends RecordSourceOption>({
   sourceIds,
   label,
   value,
@@ -20,7 +37,7 @@ export function RecordSourceSelect<T extends RecordSourceOption>({
   onChange,
   options,
   renderOption,
-}: RecordSourceChoiceProps & { options: readonly T[]; renderOption?: (option: T) => ReactNode }) {
+}: SourceOptions<T>) {
   const { t } = useTranslation();
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);

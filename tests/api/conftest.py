@@ -44,6 +44,12 @@ def normalize_utc(session, flush_context, instances):
                 setattr(entity, key, value.astimezone(UTC))
 
 
+@pytest.fixture(autouse=True)
+def isolated_media(monkeypatch, tmp_path):
+    # i zalozeni bezneho testovaciho uctu muze zapsat profilovy obrazek
+    monkeypatch.setattr(settings, "media_root", tmp_path / "media")
+
+
 @pytest.fixture
 def isolated_limiter(monkeypatch):
     # overeni cookies je nezavisle na lokalnim nastaveni redis

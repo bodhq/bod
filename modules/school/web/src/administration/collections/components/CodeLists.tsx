@@ -4,6 +4,7 @@ import {
   addDays,
   Button,
   CommandForm,
+  clampPageOffset,
   DateRangePicker,
   DateText,
   EmptyState,
@@ -34,7 +35,7 @@ export function CodeLists() {
   const query = useQuery(administrationQueries.codeLists(code));
   if (form) return <CodeListForm initialCode={code} onClose={() => setForm(false)} />;
   const rows = detail?.entries ?? query.data ?? [];
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel className="ui-stack">
       <PanelHeader

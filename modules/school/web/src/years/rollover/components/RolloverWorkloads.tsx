@@ -2,6 +2,7 @@ import type { YearRolloverModel } from "../hooks/useYearRollover";
 
 import {
   Checkbox,
+  clampPageOffset,
   DetailSection,
   EmptyState,
   ErrorState,
@@ -44,10 +45,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
       ).includes(searchText(search)),
   );
   const selectable = matches.filter((row) => !row.skip_reasons.includes("group_not_copied"));
-  const start = Math.min(
-    offset,
-    Math.max(0, Math.floor((matches.length - 1) / m.pageSize) * m.pageSize),
-  );
+  const start = clampPageOffset(offset, matches.length, m.pageSize);
   const blockCanBeSelected = [...m.affectedAssignments].every((id) =>
     available.some((row) => row.id === id),
   );

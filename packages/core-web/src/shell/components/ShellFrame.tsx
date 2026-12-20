@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { Menu, PanelLeftClose, Search } from "lucide-react";
 
 import { cs } from "../../i18n";
 import { Logo } from "../../ui/brand/Logo";
@@ -63,8 +63,42 @@ export function SidebarNavigationPlaceholder() {
   );
 }
 
-export function AccountPlaceholder({ avatarOnly = false }: { avatarOnly?: boolean }) {
-  return <ProfilePreview pending avatarOnly={avatarOnly} />;
+export function MobileBar({
+  menu,
+  title,
+  pending = true,
+  children,
+}: {
+  menu: ReactNode;
+  title?: string;
+  pending?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <header className="mobile-shell-header">
+      {menu}
+      <p className="mobile-shell-title" title={title}>
+        {pending ? <Skeleton variant="title" /> : (title ?? <Logo className="sidebar-mark" />)}
+      </p>
+      {children}
+    </header>
+  );
+}
+
+export function SidebarFooter({ children }: { children: ReactNode }) {
+  return (
+    <div className="sidebar-bottom">
+      <div className="sidebar-user">{children}</div>
+    </div>
+  );
+}
+
+export function AccountPlaceholder() {
+  return (
+    <span className="nav-link sidebar-account" inert>
+      <ProfilePreview pending />
+    </span>
+  );
 }
 
 export function SidebarNotificationPlaceholder() {
@@ -84,8 +118,7 @@ export function ShellPlaceholder() {
         <aside className="app-sidebar">
           <div className="sidebar-brand">
             <NavigationButton className="sidebar-toggle" aria-label={cs["nav.collapseSidebar"]}>
-              <PanelLeftClose size={18} className="shell-placeholder-close" />
-              <PanelLeftOpen size={18} className="shell-placeholder-open" />
+              <PanelLeftClose size={18} aria-hidden="true" />
             </NavigationButton>
             <span className="sidebar-home">
               <Logo className="sidebar-mark" />
@@ -96,24 +129,20 @@ export function ShellPlaceholder() {
             <span className="nav-label">{cs["palette.open"]}</span>
           </span>
           <SidebarNavigationPlaceholder />
-          <div className="sidebar-bottom">
-            <div className="sidebar-user">
-              <span className="nav-link sidebar-account">
-                <AccountPlaceholder />
-              </span>
-              <SidebarNotificationPlaceholder />
-            </div>
-          </div>
+          <SidebarFooter>
+            <AccountPlaceholder />
+            <SidebarNotificationPlaceholder />
+          </SidebarFooter>
         </aside>
       }
       header={
-        <div className="mobile-shell-header">
-          <NavigationButton aria-label={cs["nav.open"]}>
-            <Menu size={20} />
-          </NavigationButton>
-          <p className="mobile-shell-title">
-            <Skeleton variant="title" />
-          </p>
+        <MobileBar
+          menu={
+            <NavigationButton aria-label={cs["nav.open"]}>
+              <Menu size={20} />
+            </NavigationButton>
+          }
+        >
           <NavigationButton aria-label={cs["palette.title"]}>
             <Search aria-hidden="true" />
           </NavigationButton>
@@ -121,7 +150,7 @@ export function ShellPlaceholder() {
           <span className="nav-link mobile-shell-account">
             <Skeleton variant="avatar" />
           </span>
-        </div>
+        </MobileBar>
       }
     >
       <WorkspaceLoading />

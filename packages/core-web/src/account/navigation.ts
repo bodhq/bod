@@ -1,0 +1,31 @@
+import { LockKeyhole, Palette, Settings2, ShieldUser, UserRound } from "lucide-react";
+
+import { authPaths } from "../auth/routes";
+
+export const accountPaths = {
+  root: "/app/settings",
+  profile: "/app/settings/profile",
+  security: authPaths.security,
+  appearance: "/app/settings/appearance",
+  system: "/app/settings/system",
+  access: "/app/settings/access",
+  notifications: "/app/notifications",
+} as const;
+
+export const accountPages = [
+  { href: accountPaths.profile, key: "nav.profile", icon: UserRound },
+  { href: accountPaths.security, key: "nav.security", icon: LockKeyhole },
+  { href: accountPaths.appearance, key: "nav.appearance", icon: Palette },
+  {
+    href: accountPaths.system,
+    key: "system.title",
+    icon: Settings2,
+    permissions: ["school.manage", "roles.manage", "audit.read"],
+  },
+  {
+    href: accountPaths.access,
+    key: "nav.access",
+    icon: ShieldUser,
+    permissions: ["users.manage", "roles.manage", "audit.read"],
+  },
+] as const;

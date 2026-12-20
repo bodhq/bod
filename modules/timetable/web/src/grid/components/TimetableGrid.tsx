@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 
-import { ChoiceGroup, Panel, PanelHeader, PanelToolbar, Skeleton, useTranslation } from "@bod/core";
-import { useLayoutEffect, useState } from "react";
+import {
+  ChoiceGroup,
+  DayStrip,
+  NavigationButton,
+  observeBarHeight,
+  Panel,
+  PanelHeader,
+  PanelToolbar,
+  Skeleton,
+  useTranslation,
+} from "@bod/core";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { clockMinutes } from "../bell-schedule";
 import "../grid.css";
@@ -15,6 +25,8 @@ export interface TimetableDay {
   shortLabel?: string;
   detail?: string;
   current?: boolean;
+  summary?: ReactNode;
+  breakPeriod?: Pick<TimetablePeriod, "id" | "start" | "end"> & { label: string };
 }
 export interface TimetablePeriod {
   id: string;
@@ -30,10 +42,12 @@ export function TimetableGrid<Period extends TimetablePeriod>({
   actions,
   description,
   pending = false,
-  days,
+  incomplete = false,
+  days: availableDays,
+  weekdaysOnly = false,
   periods,
   renderCell,
-  renderDaySummary,
+  onOpenDay,
   toolbar,
   footer,
   compact = false,
@@ -54,10 +68,12 @@ export function TimetableGrid<Period extends TimetablePeriod>({
   actions?: ReactNode;
   description?: string;
   pending?: boolean;
+  incomplete?: boolean;
   days: TimetableDay[];
+  weekdaysOnly?: boolean;
   periods: Period[];
   renderCell: (day: TimetableDay, period: Period) => ReactNode;
-  renderDaySummary?: (day: TimetableDay) => ReactNode;
+  onOpenDay?: (id: string) => void;
   toolbar?: ReactNode;
   footer?: ReactNode;
   compact?: boolean;
@@ -80,11 +96,20 @@ export function TimetableGrid<Period extends TimetablePeriod>({
   );
   const [chosen, setChosen] = useState(defaultDay);
   const daily = !fitsWeek || view === "day";
+  // po vyberu vsedniho dne nesmi z nabidky zmizet vikend
+  const days = !daily && weekdaysOnly ? availableDays.slice(0, 5) : availableDays;
   const active =
     days.find((day) => day.id === (selectedDay ?? chosen)) ??
     days.find((day) => day.current) ??
     days[0];
-  const activeSummary = active && daily ? renderDaySummary?.(active) : null;
+  const openingDay = useRef(false);
+  useLayoutEffect(() => {
+    if (!daily || !openingDay.current) return;
+    openingDay.current = false;
+    containerRef.current
+      ?.querySelector<HTMLInputElement>(".timetable-day-picker input:checked")
+      ?.focus();
+  }, [containerRef, daily]);
   const agenda = active && daily ? periods.map((period) => renderCell(active, period)) : [];
   const trimDay = workspace && !pending;
   const firstSlot = trimDay ? agenda.findIndex((content) => content != null) : 0;
@@ -118,11 +143,7 @@ export function TimetableGrid<Period extends TimetablePeriod>({
       workspace ? ".schedule-controls" : ".timetable-board > .ui-panel-toolbar",
     );
     if (!header || !root) return;
-    const measure = () => root.style.setProperty("--schedule-bar", `${header.offsetHeight}px`);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    return () => observer.disconnect();
+    return observeBarHeight(root, header, "--schedule-bar");
   }, [containerRef, workspace]);
   const dayLabel = (day: TimetableDay) => [day.label, day.detail].filter(Boolean).join(" ");
   function gap(index: number) {
@@ -142,7 +163,7 @@ export function TimetableGrid<Period extends TimetablePeriod>({
         data-view={daily ? "day" : "week"}
       >
         {workspace ? (
-          <div className="schedule-controls">
+          <div className="schedule-controls ui-navigation-surface ui-safe-inline">
             {controls ? controls(daily, mode) : <Skeleton variant="title" />}
           </div>
         ) : (
@@ -195,11 +216,11 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                     {periods.map((period, index) => (
                       <th key={period.id} scope="col" title={gap(index)}>
                         {(pending || period.position != null) && (
-                          <strong>{pending ? <Skeleton /> : `${period.position}.`}</strong>
+                          <strong>{pending ? <Skeleton grouped /> : `${period.position}.`}</strong>
                         )}
                         <span>
                           {pending ? (
-                            <Skeleton />
+                            <Skeleton grouped />
                           ) : (
                             <>
                               {period.start}–{period.end}
@@ -213,38 +234,71 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                 <tbody>
                   {days.map((day) => {
                     const cells = periods.map((period) => renderCell(day, period));
+                    const heading = (
+                      <>
+                        <strong title={day.label}>
+                          <span>{day.shortLabel ?? day.label}</span>
+                          {dated && <span className="timetable-today">{t("copy.today")}</span>}
+                        </strong>
+                        {day.detail && <span className="timetable-date">{day.detail}</span>}
+                      </>
+                    );
                     const empty = workspace && !pending && cells.every((cell) => cell == null);
                     return (
-                      <tr key={day.id} style={{ height: `${100 / days.length}%` }}>
+                      <tr
+                        key={day.id}
+                        style={workspace ? undefined : { height: `${100 / days.length}%` }}
+                      >
                         <th scope="row" data-school-day={day.id} aria-label={dayLabel(day)}>
-                          <strong title={day.label}>
-                            <span>{day.shortLabel ?? day.label}</span>
-                            {dated && <span className="timetable-today">{t("copy.today")}</span>}
-                          </strong>
-                          {day.detail && <span>{day.detail}</span>}
-                          {renderDaySummary?.(day)}
+                          {onOpenDay && !pending ? (
+                            <NavigationButton
+                              className="timetable-open-day"
+                              size="default"
+                              aria-description={t("board.openDay", { day: dayLabel(day) })}
+                              onClick={() => {
+                                openingDay.current = true;
+                                onOpenDay(day.id);
+                              }}
+                            >
+                              {heading}
+                            </NavigationButton>
+                          ) : (
+                            heading
+                          )}
+                          {day.summary}
                         </th>
                         {empty ? (
                           <td colSpan={periods.length} className="timetable-day-off">
-                            {t("copy.noTeaching")}
+                            {t(incomplete ? "board.unverified" : "copy.noTeaching")}
                           </td>
                         ) : (
                           periods.map((period, index) => (
                             <td
                               key={period.id}
-                              data-empty={cells[index] == null || undefined}
+                              data-empty={
+                                (cells[index] == null && day.breakPeriod?.id !== period.id) ||
+                                undefined
+                              }
                               data-slot={`${day.id}:${period.id}`}
                               data-school-day={day.id}
                               data-period={period.id}
                             >
                               <div className="timetable-cell-content">
-                                {cells[index] ?? (
-                                  <span className="timetable-empty">
-                                    <span className={workspace ? "sr-only" : undefined}>
-                                      {t("copy.noTeaching")}
+                                {cells[index] ??
+                                  (day.breakPeriod?.id === period.id ? (
+                                    <span className="timetable-break">
+                                      <strong>{day.breakPeriod.label}</strong>
+                                      <span>
+                                        {day.breakPeriod.start}–{day.breakPeriod.end}
+                                      </span>
                                     </span>
-                                  </span>
-                                )}
+                                  ) : (
+                                    <span className="timetable-empty">
+                                      <span className={workspace ? "sr-only" : undefined}>
+                                        {t(incomplete ? "board.unverified" : "copy.noTeaching")}
+                                      </span>
+                                    </span>
+                                  ))}
                               </div>
                             </td>
                           ))
@@ -262,33 +316,27 @@ export function TimetableGrid<Period extends TimetablePeriod>({
               data-skeleton-group={pending || undefined}
             >
               <nav className="timetable-day-picker" aria-label={t("copy.day2", { value0: label })}>
-                <ChoiceGroup
-                  variant="filter"
-                  layout="wrap"
+                <DayStrip
                   label={t("copy.timetableDay")}
                   value={active?.id ?? ""}
                   onChange={onDayChange ?? setChosen}
-                  options={days.map((day) => ({
+                  days={days.map((day) => ({
                     value: day.id,
                     label: dayLabel(day),
-                    content: (
-                      <span className="timetable-day-option">
-                        <span>{day.shortLabel ?? day.label.slice(0, 2)}</span>
-                        {day.detail && <span>{day.detail}</span>}
-                      </span>
-                    ),
+                    weekday: day.shortLabel ?? day.label.slice(0, 2),
+                    date: day.detail ? day.id : undefined,
                   }))}
                 />
               </nav>
-              {activeSummary &&
+              {active?.summary &&
                 (workspace ? (
-                  <div className="schedule-lunch">{activeSummary}</div>
+                  <div className="schedule-lunch">{active.summary}</div>
                 ) : (
-                  <PanelToolbar>{activeSummary}</PanelToolbar>
+                  <PanelToolbar>{active.summary}</PanelToolbar>
                 ))}
               {dayOff && !feedback && (
                 <div className="schedule-empty">
-                  <p role="status">{t("board.dayOff")}</p>
+                  <p role="status">{t(incomplete ? "board.unverified" : "board.dayOff")}</p>
                   {dayOffAction}
                 </div>
               )}
@@ -301,6 +349,11 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                   {periods.map((period, index) => {
                     if (index < firstSlot || index > lastSlot) return null;
                     const content = agenda[index];
+                    const pause =
+                      !content && active.breakPeriod?.id === period.id
+                        ? active.breakPeriod
+                        : undefined;
+                    const time = pause ?? period;
                     return (
                       <li
                         key={period.id}
@@ -309,24 +362,30 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                         data-period={period.id}
                         data-slot={`${active.id}:${period.id}`}
                       >
-                        <div className="timetable-agenda-time" title={gap(index)}>
+                        <div
+                          className="timetable-agenda-time"
+                          title={pause ? undefined : gap(index)}
+                        >
                           {pending ? (
                             <strong>
-                              <Skeleton />
+                              <Skeleton grouped />
                             </strong>
-                          ) : period.position != null ? (
+                          ) : !pause && period.position != null ? (
                             <strong>{t("copy.period4", { value0: period.position })}</strong>
                           ) : null}
                           <span className="timetable-agenda-time-range">
-                            <time>{period.start}</time>
+                            <time>{time.start}</time>
                             <span aria-hidden="true">{"–"}</span>
-                            <time>{period.end}</time>
+                            <time>{time.end}</time>
                           </span>
                           {dated && <span className="timetable-today">{t("copy.now")}</span>}
                         </div>
                         <div className="timetable-agenda-cell">
                           {content ?? (
-                            <span className="timetable-empty">{t("copy.freePeriod")}</span>
+                            <span className="timetable-empty">
+                              {pause?.label ??
+                                t(incomplete ? "board.unverified" : "copy.freePeriod")}
+                            </span>
                           )}
                           {dated && (
                             <progress

@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 
 from bod_core.config import settings
 from bod_core.database import engine
@@ -29,18 +29,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     from bod_core.modules import run_hooks
     from bod_core.notifications import push
 
-    init_db()
-    push.start(engine)
-    try:
+    with ExitStack() as cleanup:
+        init_db()
+        push.start(engine)
+        cleanup.callback(push.stop)
+        cleanup.callback(stop)
         start(engine)
+        cleanup.callback(run_hooks, "system.shutdown", engine)
         run_hooks("system.startup", engine)
         yield
-    finally:
-        try:
-            run_hooks("system.shutdown", engine)
-        finally:
-            push.stop()
-            stop()
 
 
 app = FastAPI(
@@ -72,13 +69,13 @@ app.add_middleware(
 app.include_router(api_router, prefix="/api/v1")
 
 
-@app.get("/health", tags=["system"])
-def read_health() -> dict[str, str]:
+@app.get("/health", tags=["system"], response_model=dict[str, str])
+def read_health() -> dict[str, str] | JSONResponse:
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
     except Exception:
-        return JSONResponse(  # type: ignore[return-value]
+        return JSONResponse(
             status_code=503,
             content={"status": "unhealthy", "detail": "Databáze není dostupná."},
         )
@@ -86,7 +83,7 @@ def read_health() -> dict[str, str]:
         try:
             get_redis_client().ping()
         except RedisError:
-            return JSONResponse(  # type: ignore[return-value]
+            return JSONResponse(
                 status_code=503,
                 content={"status": "unhealthy", "detail": "Redis není dostupný."},
             )

@@ -5,18 +5,17 @@ import { addDays, recordQueries, useRecordCatalog, useTranslation } from "@bod/c
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { periodTime } from "../../../grid/periods";
 import { scheduleQueries } from "../../../schedule/queries";
 import { useTeachingResources } from "../../hooks/useTeachingResources";
 
-export function useChangeLessons({
-  lessons,
-  model,
-  onClose,
-}: {
+export interface ChangeLessonsOptions {
   lessons: ScheduleLesson[];
   model: ReturnType<typeof useSubstitution>;
   onClose: () => void;
-}) {
+}
+
+export function useChangeLessons({ lessons, model, onClose }: ChangeLessonsOptions) {
   const { t } = useTranslation("timetable");
   const { getResource } = useRecordCatalog();
   const resource = getResource("lesson_changes");
@@ -81,17 +80,13 @@ export function useChangeLessons({
     const names = {
       users: Object.fromEntries(teachers.map((row) => [row.id, row.name])),
       rooms: Object.fromEntries(rooms.map((row) => [row.id, row.code])),
-      time_slots: Object.fromEntries(slots.map((slot) => [slot.id, slotLabel(slot)])),
+      time_slots: Object.fromEntries(
+        slots.map((slot) => [slot.id, t("daily.slotTime", periodTime(slot))]),
+      ),
     };
     model.setDraft(changes, names);
     onClose();
   };
-  const slotLabel = (slot: (typeof slots)[number]) =>
-    t("daily.slotTime", {
-      position: slot.position,
-      from: slot.start_time.slice(0, 5),
-      to: slot.end_time.slice(0, 5),
-    });
   return {
     first,
     sameVersion,
@@ -108,6 +103,5 @@ export function useChangeLessons({
     rooms,
     valid,
     submit,
-    slotLabel,
   };
 }

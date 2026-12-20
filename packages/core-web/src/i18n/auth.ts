@@ -59,6 +59,7 @@ export const cs = {
   "identity.email": "E-mail",
   "identity.token": "Kód z e-mailu",
   "identity.haveToken": "Už mám kód",
+  "identity.backToRequest": "Zpět k e-mailu",
   "identity.activate": "Aktivovat účet",
   "identity.activationCode": "Aktivační kód",
   "identity.activationHint": "Vložte kód od školy a zvolte si heslo s alespoň 12 znaky.",
@@ -83,7 +84,7 @@ export const cs = {
   "auth.signIn": "Přihlásit se",
   "auth.signOut": "Odhlásit se",
   "auth.poweredBy": "Vytvořeno systémem",
-  "auth.expired": "Vaše relace vypršela nebo byla ukončena. Přihlaste se prosím znovu.",
+  "auth.expired": "Přihlášení vypršelo. Přihlaste se znovu.",
   "auth.logoutError": "Nepodařilo se odhlásit. Zkuste to prosím znovu.",
   "auth.verifyFailed": "Přihlášení se nepodařilo ověřit",
 } as const;
@@ -137,7 +138,7 @@ export const en = {
   "identity.savedCodes": "I have saved my recovery codes safely",
   "identity.finish": "Finish",
   "identity.reloginHint": "Confirming will sign you out on all devices.",
-  "identity.forgot": "Forgotten password",
+  "identity.forgot": "Forgot password?",
   "identity.resetHint":
     "We’ll send a one-time code to your school account’s verified email address.",
   "identity.resetCodeHint":
@@ -151,7 +152,8 @@ export const en = {
   "identity.requestReset": "Request a password reset",
   "identity.email": "Email",
   "identity.token": "Code from the email",
-  "identity.haveToken": "I already have a code",
+  "identity.haveToken": "I have a code",
+  "identity.backToRequest": "Back to email",
   "identity.activate": "Activate account",
   "identity.activationCode": "Activation code",
   "identity.activationHint":

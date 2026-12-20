@@ -31,7 +31,7 @@ export function AccountPreview({
       lazy
       label={label}
       trigger={(props) => (
-        <NavigationButton {...props} size="default" aria-label={label} title={label}>
+        <NavigationButton {...props} size="default" aria-description={label} title={label}>
           <ProfilePreview name={name} avatarUrl={account.avatar_url} username={account.username} />
         </NavigationButton>
       )}

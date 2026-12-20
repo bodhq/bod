@@ -2,10 +2,12 @@ import type { ActivityCatalogItem, StudentActivityRead } from "@bod/api-client";
 
 import {
   Button,
+  clampPageOffset,
   EmptyState,
   Input,
   Pagination,
-  searchText,
+  pageIndex,
+  textMatcher,
   useQueryValue,
   useTranslation,
 } from "@bod/core";
@@ -25,11 +27,9 @@ export function ActivityLibrary({
   const [query, setQuery] = useQueryValue("activitySearch");
   const [page, setPage] = useQueryValue("activityPage");
   const now = Date.now();
-  const match = searchText(query);
+  const match = textMatcher(query);
   const visible = rows.filter((row) =>
-    searchText(
-      "group_name" in row ? [row.title, row.group_name, row.subject_name].join(" ") : row.title,
-    ).includes(match),
+    "group_name" in row ? match(row.title, row.group_name, row.subject_name) : match(row.title),
   );
   if (!teacher)
     visible.sort((a, b) => {
@@ -39,10 +39,7 @@ export function ActivityLibrary({
         Number(aTime < now) - Number(bTime < now) || (aTime < now ? bTime - aTime : aTime - bTime)
       );
     });
-  const start = Math.min(
-    /^\d{1,6}$/.test(page) ? Number(page) * 30 : 0,
-    Math.max(0, Math.floor((visible.length - 1) / 30) * 30),
-  );
+  const start = clampPageOffset(pageIndex(page) * 30, visible.length, 30);
   const items = visible.slice(start, start + 30);
   return (
     <div className="assignment-lane">

@@ -1,9 +1,16 @@
 ---
-const { head, entry } = Astro.locals.starlightRoute;
+const { head, entry, id } = Astro.locals.starlightRoute;
+const metadata = head.filter(({ tag, attrs }) => {
+  if (tag === "title") return false;
+  if (id !== "404") return true;
+  return attrs?.rel !== "canonical" && attrs?.property !== "og:url";
+});
 ---
 
-{head.map(({ tag: Tag, attrs, content }) => (
-  <Tag {...attrs} set:html={Tag === "title" ? entry.data.title : content} />
+<title>{entry.data.title}</title>
+{id === "404" && <meta name="robots" content="noindex" />}
+{metadata.map(({ tag: Tag, attrs, content }) => (
+  <Tag {...attrs} set:html={content} />
 ))}
 
 <script>

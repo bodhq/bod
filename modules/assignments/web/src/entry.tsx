@@ -1,11 +1,10 @@
-import type { FrontendModule } from "@bod/core";
+import { type FrontendModule, modulePage } from "@bod/core";
 
 import { ActivityReferenceChoice } from "./connections/components/ActivityReferenceChoice";
 import { AssignmentReferenceChoice } from "./connections/components/AssignmentReferenceChoice";
 import { EnrollmentAssignmentImpact } from "./enrollment/components/EnrollmentAssignmentImpact";
 import { definition } from "./module";
 import "./styles.css";
-import { AssignmentsView } from "./workspace/views/AssignmentsView";
 export default {
   ...definition,
   extensions: {
@@ -17,5 +16,10 @@ export default {
       `/app/assignments?assignment=${encodeURIComponent(id)}`,
     "school.enrollment-impact.assignments": EnrollmentAssignmentImpact,
   },
-  pages: [{ path: "/app/assignments", component: AssignmentsView }],
+  pages: [
+    modulePage(
+      definition,
+      async () => (await import("./workspace/views/AssignmentsView")).AssignmentsView,
+    ),
+  ],
 } satisfies FrontendModule;

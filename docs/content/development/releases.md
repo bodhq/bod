@@ -29,25 +29,23 @@ Učebny, Rozvrh a Třídnice. Testy ostatních agend se spouštějí také, ale 
 procenta pokrytí se zatím nezapočítávají. Rozsah určuje
 [`pyproject.toml`](../../../pyproject.toml).
 
-Minimální pokrytí sledovaných balíčků je dočasně 50 % místo
-cílových 80 %. Výjimka umožňuje pilotní vydávání při doplňování regresních
-testů nově rozšířeného API; platí pro celou testovanou sadu v repozitáři,
-nejen pro studentské nasazení. Testy i měření pokrytí zůstávají povinné.
-Naměřených 58,16 % není dokladem úplného ověření ani produkční připravenosti.
-Cílem zůstává 80 %; před vydáním mimo pilotní řadu je nutné výjimku
-znovu posoudit a doložit aktuální pokrytí.
+Pro pilotní řadu platí dočasný práh 50 % pro sledované balíčky.
+Před dalším vydáním mimo pilotní řadu znovu posuďte hranici vůči
+cílovým 80 % podle aktuálních výsledků CI.
 
 Při vydání se navíc prověří uzamčené Python runtime závislosti přes pip-audit
 a npm závislosti přes `pnpm audit --audit-level high`. Audit exportuje hashované
 requirements z `uv.lock`, neinstaluje další knihovny do aplikace a při nálezu
 blokuje navazující vydání. Běžné PR tyto síťové kontroly neopakují.
 
-Balíčky agend se sestavují paralelně bez instalace backendových runtime
-a testovacích knihoven. Na release každá agenda dostane nativní
-amd64 a arm64 wheelhouse; frontend jádra se sestavuje jednou. Jádro API se sestavuje jednou pro danou
-architekturu. Neexistuje matice kombinací modulů ani obraz API/web pro každou
-sestavu. Job `check` shrnuje výsledek všech relevantních kontrol; chyba nebo
-zrušený podřízený job nemůže dát zelený výsledek.
+Pro pull request se dotčené balíčky sestavují v jednom prostředí pro amd64.
+Změny webu dokumentace spouštějí kontrolu Astro a sestavení nápovědy.
+Ruční spuštění CI provede kontroly bez publikování. Právo zapisovat do
+registru mají pouze úlohy vydání při pushi verzovaného tagu.
+
+Při vydání se balíčky sestavují paralelně pro amd64 a arm64 bez instalace
+vývojových závislostí API. Web jádra vzniká jednou, obraz API jednou pro
+každou architekturu. Úloha `check` shrnuje výsledky všech příslušných kontrol.
 
 ## Release
 
@@ -88,13 +86,29 @@ Instalátory sestavuje `scripts/run python3 -m scripts.packages installer --arch
 (nebo `amd64` a `gnu`). Docker dodá sestavovací toolchain; výsledky patří do
 `dist`. Školní správce používá hotový binární instalátor.
 
-Po sestavení katalogu release ověří instalaci jádra, přidání agend,
-přihlášení přes HTTPS, aktualizaci, zálohu a obnovu na obou Linux architekturách.
-Tento job se do registry nepřihlašuje: ověřuje dostupnost stejnou cestou jako
-škola bez GitHub účtu. Instalátory se mezitím sestavují paralelně; draft vydání
-čeká na úspěch obou větví. Katalog přebírá jen malé JSON soubory s digesty;
-už publikované OCI balíčky se nepřenášejí znovu přes GitHub artifacts. Pro
-katalog se neinstaluje Node ani aplikační backend.
+## Co ověřuje CI před vydáním
+
+Úloha `deployment` volá přímo správce instalace v Pythonu. Na amd64 i arm64
+ověřuje instalaci jádra, přidání agend, přihlášení přes HTTPS, aktualizaci,
+zálohu a obnovu. Do registru se nepřihlašuje, takže potřebuje veřejně dostupné
+balíčky. Tento průchod nezahrnuje spuštění `install.sh` ani instalaci školy
+přes zabalený příkaz `bod install`.
+
+Úloha `installer` sestaví každou kombinaci architektury a knihovny libc.
+V čistém obrazu bez sítě porovná údaj `bod --version` se souborem `version.txt`
+a načte vestavěný katalog přes `bod modules list`. Ověří původ binárky,
+kontrolního součtu, instalačního skriptu a verze.
+
+Před vytvořením návrhu vydání úloha `release` zpracuje čtyři výstupy odděleně.
+Pro každý porovná skript se zdrojovým `deploy/install.sh`, verzi s tagem
+a soubor `.sha256` s nově vypočteným součtem a názvem binárky.
+Chybějící nebo rozdílný soubor vydání zastaví. Při ručním převzetí ještě
+ověřte stažení pro konkrétní server, instalaci z binárky a
+[obnovu v odděleném prostředí](../operations/deployment.md#zkouška-obnovy).
+
+Pro sestavení katalogu stačí malé JSON soubory s digesty. Už publikované
+OCI balíčky se nepřenášejí přes GitHub artifacts. Pro katalog se neinstaluje
+Node ani aplikační backend.
 
 API i instalátory používají standardní BuildKit cache přes
 `docker/build-push-action`, oddělenou podle architektury a u instalátorů také
@@ -119,7 +133,6 @@ SBOM a provenance obrazu API generuje také BuildKit. Podepisování a skenován
 backendu se provádí pouze při vydání. Frontendový seznam vzniká při sestavení
 balíčku přímo z grafu bundleru.
 
-Kontrola před deploymentem ověří podpis katalogu včetně identity workflow
-a tagu. Po sestavení se každá instalační binárka spustí bez sítě na své libc
-baseline (Rocky Linux 8 nebo Alpine), načte vestavěný katalog a ověří se její
-attestace. Po úspěchu těchto kontrol vznikne draft release.
+Před instalací v CI se ověří původ katalogu včetně identity workflow
+a tagu. Pro glibc se binárka sestavuje a ověřuje na Rocky Linuxu 8,
+pro musl na Alpine.

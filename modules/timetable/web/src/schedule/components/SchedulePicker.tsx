@@ -1,11 +1,28 @@
 import type { RefObject } from "react";
-import type { ScopeModel } from "../entities";
+import type { EntityKind, ScopeModel } from "../entities";
 
-import { Input, NavigationButton, Popover, SelectionButton, useTranslation } from "@bod/core";
-import { ChevronDown, Search, Star } from "lucide-react";
+import {
+  ChoiceGroup,
+  Input,
+  NavigationButton,
+  Popover,
+  SelectionButton,
+  useTranslation,
+} from "@bod/core";
+import {
+  ChevronDown,
+  DoorOpen,
+  Presentation,
+  School,
+  Search,
+  Star,
+  UsersRound,
+} from "lucide-react";
 import { useState } from "react";
 
 import { normalize } from "../entities";
+
+const entityIcons = { class: School, group: UsersRound, teacher: Presentation, room: DoorOpen };
 
 export function SchedulePicker({
   model,
@@ -16,6 +33,7 @@ export function SchedulePicker({
 }) {
   const { t } = useTranslation("timetable");
   const { selected } = model;
+  const Icon = selected ? entityIcons[selected.kind] : Search;
   return (
     <div ref={button} className="schedule-picker">
       <Popover
@@ -30,7 +48,7 @@ export function SchedulePicker({
             aria-keyshortcuts="Alt+S"
             size="default"
           >
-            <Search size={16} />
+            <Icon size={16} aria-hidden="true" />
             <span className="schedule-label">
               <span>{selected?.label ?? t("board.scope")}</span>
               <span>{selected?.name ?? t("board.scope")}</span>
@@ -47,21 +65,26 @@ export function SchedulePicker({
 function EntityList({ model, close }: { model: ScopeModel; close: () => void }) {
   const { t } = useTranslation("timetable");
   const [term, set] = useState("");
-  const match = normalize(term);
+  const [kind, setKind] = useState<EntityKind | "all">("all");
+  const match = normalize(term.trim());
   const { options, scope, saved, recent, toggle, choose } = model;
   const groups = ["saved", "recent", "class", "group", "teacher", "room"] as const;
-  const visible = options.filter((item) => normalize(item.label).includes(match));
+  const kinds = [...new Set(options.map((item) => item.kind))];
+  const visible = options.filter(
+    (item) => (kind === "all" || kind === item.kind) && normalize(item.label).includes(match),
+  );
   return (
     <fieldset
       aria-label={t("board.scope")}
       className="ui-stack gap-2"
       onKeyDown={(event) => {
+        if (event.target instanceof HTMLInputElement && event.target.type === "radio") return;
         if (!["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return;
         const items = Array.from(
           event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-entity]"),
         );
         if (!items.length) return;
-        const input = event.currentTarget.querySelector("input");
+        const input = event.currentTarget.querySelector<HTMLInputElement>('input[type="search"]');
         if (event.key === "Enter") {
           if (event.target === input) {
             event.preventDefault();
@@ -76,18 +99,33 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
         else items[next < 0 ? items.length - 1 : next % items.length]?.focus();
       }}
     >
-      <Input
-        type="search"
-        aria-label={t("board.search")}
-        placeholder={t("board.any")}
-        value={term}
-        onChange={(event) => set(event.target.value)}
-      />
+      <div className="schedule-lookup ui-stack gap-1">
+        <Input
+          type="search"
+          aria-label={t("board.search")}
+          placeholder={t("board.any")}
+          value={term}
+          onChange={(event) => set(event.target.value)}
+        />
+        {kinds.length > 1 && (
+          <ChoiceGroup<EntityKind | "all">
+            variant="filter"
+            layout="wrap"
+            label={t("board.scope")}
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "all", label: t("board.allScopes") },
+              ...kinds.map((value) => ({ value, label: t(`board.${value}`) })),
+            ]}
+          />
+        )}
+      </div>
       {!visible.length && <p role="status">{t("board.missing")}</p>}
       {groups.map((key) => {
         const items = visible.filter(
           (item) =>
-            (match
+            (match || kind !== "all"
               ? item.kind
               : saved.includes(item.id)
                 ? "saved"
@@ -99,7 +137,7 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
         if (key === "recent") items.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));
         return (
           <section key={key} className="ui-stack gap-1">
-            <h3 className="text-sm font-semibold">{t(`board.${key}`)}</h3>
+            {kind === "all" && <h3 className="text-sm font-semibold">{t(`board.${key}`)}</h3>}
             {items.map((item) => {
               const favorite = saved.includes(item.id);
               return (

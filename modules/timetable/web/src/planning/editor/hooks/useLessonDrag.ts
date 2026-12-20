@@ -17,6 +17,8 @@ function viewport(node: HTMLElement) {
       return parent;
     parent = parent.parentElement;
   }
+  const root = node.ownerDocument.scrollingElement;
+  if (root && root.scrollHeight > root.clientHeight) return root;
 }
 export function useLessonDrag(studio?: Studio) {
   const [drag, setDrag] = useState<Drag>();
@@ -45,7 +47,10 @@ export function useLessonDrag(studio?: Studio) {
     };
     const update = (event: globalThis.DragEvent) => {
       if (!scroller) return;
-      const area = scroller.getBoundingClientRect();
+      const area =
+        scroller === document.scrollingElement
+          ? new DOMRect(0, 0, scroller.clientWidth, scroller.clientHeight)
+          : scroller.getBoundingClientRect();
       const edge = Math.min(56, area.height / 5);
       const y = event.clientY;
       speed =

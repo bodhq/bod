@@ -1,6 +1,6 @@
 @layer components {
   .transfer-studio {
-    scroll-margin-block-start: calc(var(--module-topbar-height, 4rem) + var(--bod-space-3));
+    scroll-margin-block-start: calc(var(--page-scroll-start, 0px) + var(--bod-space-3));
   }
   .transfer-model-bar {
     display: flex;
@@ -21,7 +21,7 @@
     margin-block: var(--bod-space-1) var(--bod-space-2);
     font-size: var(--bod-type-section);
     font-weight: var(--bod-type-strong);
-    line-height: 1.35;
+    line-height: var(--leading-compact);
     letter-spacing: var(--bod-tracking-heading);
     outline: none;
   }
@@ -68,7 +68,7 @@
   .transfer-key {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 16px;
+    gap: var(--bod-space-2) var(--bod-space-4);
     padding: 0;
     margin: 0;
     list-style: none;
@@ -78,7 +78,7 @@
   .transfer-key li {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--bod-space-1-5);
   }
   .transfer-key i {
     width: 10px;
@@ -139,13 +139,13 @@
   }
   .transfer-coverage-label > span {
     color: var(--color-text-secondary);
-    font-weight: 400;
+    font-weight: var(--bod-type-regular);
   }
   .transfer-coverage-track {
     display: flex;
     width: 100%;
     height: 8px;
-    margin-top: 8px;
+    margin-top: var(--bod-space-2);
     overflow: hidden;
     border-radius: 4px;
     background: var(--color-surface-200);

@@ -1,7 +1,8 @@
-import { Panel, PanelHeader, useTranslation } from "@bod/core";
+import { Panel, PanelHeader, Skeleton, useTranslation } from "@bod/core";
 
 import { DaySchedule } from "../components/DaySchedule";
 import { OverviewList, PendingOverviewRow } from "../components/OverviewList";
+import { WeekPlaceholder } from "../components/WeekChart";
 import { useOverview } from "../hooks/useOverview";
 import { OverviewColumns, OverviewLayout } from "./OverviewLayout";
 
@@ -11,11 +12,22 @@ export function OverviewLoading() {
   const day = (model.personal || model.teacher) && (model.schedule || model.journal);
   return (
     <OverviewLayout>
-      <div aria-busy="true">
+      <div aria-busy="true" className="ui-stack">
+        {model.hasSchoolRecords && (
+          <Panel className="ui-stack" data-compact>
+            <PanelHeader title={t("school.title")} />
+            <Skeleton variant="control" />
+          </Panel>
+        )}
         <OverviewColumns
           main={
             day ? (
               <DaySchedule title={t("day.title")} state={{ status: "loading" }} />
+            ) : model.schoolWeek ? (
+              <Panel className="ui-stack" data-compact>
+                <PanelHeader title={t("week.title")} />
+                <WeekPlaceholder />
+              </Panel>
             ) : (
               <PendingPanel title={t("account.agendas")} />
             )
@@ -25,6 +37,8 @@ export function OverviewLoading() {
               <PendingPanel title={t("work.title")} />
             ) : model.canDecide ? (
               <PendingPanel title={t("excuses.title")} />
+            ) : model.personal && model.journal ? (
+              <PendingPanel title={t("attendance.title")} />
             ) : undefined
           }
         />

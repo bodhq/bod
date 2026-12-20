@@ -1,6 +1,6 @@
 import type { AssignmentRead } from "@bod/api-client";
 
-import { searchText, useAuthUser, usePermissions, useQueryValue } from "@bod/core";
+import { textMatcher, useAuthUser, usePermissions, useQueryValue } from "@bod/core";
 
 import { useAssignments } from "./useAssignments";
 
@@ -46,7 +46,7 @@ export function useAssignmentBoard() {
       ? requested
       : "all";
 
-  const needle = searchText(search);
+  const matchesText = textMatcher(search);
   const now = Date.now();
   const rows = query.data ?? [];
   const subjects = [...new Map(rows.map((row) => [row.subject_id, row.subject_name])).entries()];
@@ -54,11 +54,7 @@ export function useAssignmentBoard() {
   const visible = rows.filter((row) => {
     if (teacher && groupId && row.group_id !== groupId) return false;
     if (subject && row.subject_id !== subject) return false;
-    if (
-      needle &&
-      !searchText(`${row.title} ${row.subject_name ?? ""} ${row.group_name ?? ""}`).includes(needle)
-    )
-      return false;
+    if (!matchesText(row.title, row.subject_name, row.group_name)) return false;
     if (filter === "todo") return ["todo", "returned"].includes(studentGroup(row));
     if (filter === "returned" || filter === "reviewed")
       return (

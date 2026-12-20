@@ -31,14 +31,12 @@ def test_team_list_revision(clients):
     assert owner.post(archive, json=command(row["revision"])).status_code == 409
 
 
-def test_team_avatar(clients, tmp_path, monkeypatch):
+def test_team_avatar(clients):
     from base64 import b64encode
     from io import BytesIO
 
-    from bod_core.config import settings
     from PIL import Image
 
-    monkeypatch.setattr(settings, "media_root", tmp_path)
     owner = clients("teacher", {"communication.use"})
     pupil = clients("student", {"communication.use"})
     team = post(

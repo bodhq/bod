@@ -51,7 +51,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--bod-space-2);
-  padding-block-end: env(safe-area-inset-bottom);
 }
 @container start-chat (max-width: 32rem) {
   .communication-start-group {
@@ -108,6 +107,11 @@
 }
 .communication-member > .ui-navigation-button[data-size="default"] {
   flex: 1;
+}
+.communication-pin-body mark {
+  color: var(--selection-text);
+  background: var(--selection-background);
+  font-weight: var(--bod-type-bold);
 }
 .communication-pin-body {
   display: -webkit-box;
@@ -189,6 +193,7 @@
   color: var(--color-text-secondary);
 }
 .communication-conversation-copy {
+  container: conversation-copy / inline-size;
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
   display: grid;
@@ -257,6 +262,21 @@
   flex: none;
   font-size: var(--bod-type-caption);
   font-variant-numeric: tabular-nums;
+}
+@container conversation-copy (width < 11rem) {
+  .communication-conversation-heading {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .communication-conversation-heading strong {
+    flex-basis: calc(100% - var(--bod-space-5));
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .communication-conversation-heading time {
+    flex-basis: 100%;
+    white-space: normal;
+  }
 }
 .communication-counter {
   display: inline-grid;
@@ -418,7 +438,7 @@
 .communication-discussion-title {
   display: grid;
   min-width: 0;
-  line-height: 1.25;
+  line-height: var(--leading-title);
 }
 .communication-discussion-title small {
   overflow: hidden;
@@ -482,6 +502,7 @@
   display: flex;
   flex-direction: column;
 }
+.communication-skeleton-messages,
 .communication-timeline[data-context="false"]:not([data-discussion])
   .communication-history
   > :first-child {
@@ -563,9 +584,45 @@
   display: grid;
   grid-template-columns: max(var(--bod-layout-touch), 2.75rem) minmax(0, 1fr);
   gap: var(--bod-space-2);
-  padding: var(--bod-space-3) var(--bod-space-2) var(--bod-space-1);
+  padding: var(--bod-space-2) var(--bod-space-2) var(--bod-space-1);
   border-radius: var(--radius-control);
   transition: background-color var(--bod-motion-fast) var(--bod-easing-enter);
+}
+.communication-swipe-hint {
+  display: none;
+  position: absolute;
+  inset-inline-start: var(--bod-space-2);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+.communication-message[data-swipe="ready"] {
+  background: var(--selection-background);
+}
+@media (any-pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion="true"])
+    .communication-message[data-swipe]
+    .communication-swipe-hint {
+    display: flex;
+  }
+  .communication-message[data-swipe="ready"] .communication-swipe-hint {
+    color: var(--color-primary-accessible);
+  }
+  :root:not([data-reduce-motion="true"])
+    .communication-message:has(.communication-swipe-hint)
+    :is(.communication-message-avatar, .communication-message-copy) {
+    translate: var(--reply-offset, none);
+    transition: translate var(--bod-motion-control) var(--bod-easing-settle);
+  }
+  .communication-message[data-swipe] {
+    overflow: clip;
+  }
+  :root:not([data-reduce-motion="true"])
+    .communication-message[data-swipe]
+    :is(.communication-message-avatar, .communication-message-copy) {
+    transition: none;
+  }
 }
 .communication-message[data-compact="true"] {
   padding-block: 0;
@@ -620,7 +677,7 @@
 .communication-message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.5;
+  line-height: var(--leading-copy);
 }
 .communication-message[data-deleted="true"] .communication-message-text {
   color: var(--color-text-secondary);
@@ -696,25 +753,71 @@
   }
 }
 .communication-composer {
-  grid-template-columns: minmax(0, 1fr);
   flex: none;
-  padding: var(--bod-space-2) var(--bod-space-3)
-    max(var(--bod-space-3), env(safe-area-inset-bottom));
+  padding: var(--bod-space-2) var(--bod-space-3) var(--bod-space-3);
   position: relative;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   gap: var(--bod-space-1);
-  max-height: max(58%, var(--bod-layout-touch));
-  overflow-y: auto;
+  max-height: max(64%, calc(var(--bod-layout-touch) + 2rem));
+}
+.communication-compose-extras {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--bod-space-1);
+  scrollbar-width: thin;
+}
+.communication-compose-extras:empty {
+  display: none;
 }
 .communication-compose-line {
-  display: flex;
-  align-items: end;
-  gap: var(--bod-space-1);
+  position: relative;
+  flex: none;
 }
-
-.communication-compose-form > .ui-field {
-  min-width: 0;
+.communication-limit {
+  font-size: var(--bod-type-caption);
+  color: var(--color-text-secondary);
+  align-self: center;
+  text-align: end;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  order: -1;
+  flex-basis: 100%;
+  padding-inline: var(--bod-space-2);
+}
+.communication-compose-line:has(.communication-limit) {
+  flex-wrap: wrap;
+}
+.communication-reply-draft > :first-child:not(svg) {
   flex: 1;
+  min-inline-size: 0;
+  justify-content: flex-start;
+}
+.communication-reply-context > span {
+  flex: 1;
+  text-align: start;
+}
+.communication-reply-context {
+  text-align: start;
+}
+.communication-suggestions {
+  margin: 0;
+  min-width: 0;
+  padding: var(--bod-space-1);
+  overflow: auto;
+  position: absolute;
+  bottom: 100%;
+  inset-inline: var(--bod-space-3);
+  z-index: 2;
+  background: var(--theme-surface-100);
+  border: 1px solid var(--theme-border-subtle);
+  border-radius: var(--radius-menu);
+  overscroll-behavior: contain;
+  max-height: min(28dvh, 12rem);
 }
 .communication-compose-form {
   display: contents;
@@ -747,27 +850,24 @@
   }
 }
 
-.communication-suggestions {
-  margin: 0;
-  min-width: 0;
-  border: none;
-  padding: var(--bod-space-1);
-  max-height: min(28dvh, 12rem);
-  overflow: auto;
-}
 .communication-pending {
-  margin: var(--bod-space-2) var(--bod-space-4);
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--bod-space-1);
+  margin: var(--bod-space-2) var(--bod-space-2) var(--bod-space-2)
+    calc(var(--bod-layout-touch) + var(--bod-space-4));
   overflow-wrap: anywhere;
 }
 .communication-delivery {
   align-items: center;
 }
 @container thread (max-width: 30rem) {
+  .communication-heading-files,
   .communication-heading-avatar {
     display: none;
   }
   .communication-composer {
-    padding-inline: var(--bod-space-1);
+    padding-inline: var(--bod-space-2);
   }
   .communication-stream {
     padding-inline: var(--bod-space-1);
@@ -788,6 +888,10 @@
     display: flex;
     grid-area: 1 / 1 / 2 / -1;
     min-inline-size: 0;
+  }
+  .communication-compose-line .communication-limit {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
   .communication-compose-line > :last-child {
     grid-column: 3;
@@ -952,7 +1056,7 @@
 .communication-record-heading {
   max-inline-size: 26rem;
   padding: var(--bod-space-1);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-track);
   background-color: var(--theme-surface-200);
   display: flex;
   align-items: center;

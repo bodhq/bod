@@ -12,6 +12,8 @@ export function useOverview() {
     !personal && (role === "teacher" || (can("classbook.write") && !can("classbook.manage")));
   const has = (id: string) => modules.some((module) => module.id === id);
   const schedule = has("timetable") && can("timetable.read");
+  const schoolWeek =
+    !personal && !teacher && schedule && (can("timetable.edit") || can("timetable.substitute"));
   const journal = has("classbook") && can("classbook.read");
   const excuses = has("classbook") && can("attendance.excuse");
   const deadlines =
@@ -22,6 +24,7 @@ export function useOverview() {
     teacher,
     parent: role === "parent",
     schedule,
+    schoolWeek,
     journal,
     deadlines,
     canDecide: !personal && excuses,

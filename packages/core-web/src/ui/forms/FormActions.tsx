@@ -6,8 +6,33 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { CancelButton } from "../actions/CancelButton";
+import { observeBarHeight } from "../layout/viewport";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActions } from "../overlays/DialogActions";
+
+function measureActions(bar: HTMLDivElement | null) {
+  if (bar?.parentElement) return observeBarHeight(bar.parentElement, bar, "--save-bar-height");
+}
+
+export function SaveBar({
+  children,
+  className = "",
+  sticky = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  sticky?: boolean;
+}) {
+  return (
+    <div
+      ref={sticky ? measureActions : undefined}
+      className={`ui-save-bar ${className}`}
+      data-sticky={sticky}
+    >
+      {children}
+    </div>
+  );
+}
 
 // spolecne akce formulare; validace a navigace zustavaji volajicimu
 export function FormActions({
@@ -23,6 +48,7 @@ export function FormActions({
   busy = false,
   disabled = false,
   backDisabled = false,
+  sticky = false,
   className,
   status,
   form,
@@ -39,14 +65,16 @@ export function FormActions({
   busy?: boolean;
   disabled?: boolean;
   backDisabled?: boolean;
+  sticky?: boolean;
   className?: string;
   status?: ReactNode;
   form?: string;
 }) {
   const { t } = useTranslation();
+  const Container = sticky ? SaveBar : "div";
   return (
     <DialogActions>
-      <div className={`form-actions${className ? ` ${className}` : ""}`}>
+      <Container className={`form-actions${className ? ` ${className}` : ""}`}>
         {status && <div className="form-action-status">{status}</div>}
         {onCancel && (
           <CancelButton dirty={dirty} disabled={pending || busy} onClick={onCancel}>
@@ -72,7 +100,7 @@ export function FormActions({
         >
           {submitLabel ?? t("common.save")}
         </Button>
-      </div>
+      </Container>
     </DialogActions>
   );
 }

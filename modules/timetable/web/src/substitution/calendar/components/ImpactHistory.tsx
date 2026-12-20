@@ -2,6 +2,7 @@ import type { TeachingImpactDecision } from "@bod/api-client";
 
 import {
   Button,
+  clampPageOffset,
   DateText,
   EmptyState,
   ErrorState,
@@ -36,7 +37,7 @@ export function ImpactHistory({
   const rows = (query.data ?? []).filter(
     (row) => (row.occurrence_id ?? null) === (occurrence ?? null),
   );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel className="ui-stack">
       <PanelHeader title={t("eventImpact.history")} description={t("eventImpact.historyHint")} />

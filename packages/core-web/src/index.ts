@@ -16,30 +16,37 @@ export { AppProviders } from "./AppProviders";
 export { createAccount } from "./access/api";
 export { IssuedCredentials } from "./access/components/IssuedCredentials";
 export { useAccountIdentity } from "./access/hooks/useAccountIdentity";
-export { default as AccessView } from "./access/views/AccessView";
 export {
   AccountMessageAction,
   type AccountMessageProps,
 } from "./account/components/AccountMessageAction";
 export { AvatarCropDialog } from "./account/components/AvatarCropDialog";
-export { default as AppearanceView } from "./account/views/AppearanceView";
-export { default as ProfileView } from "./account/views/ProfileView";
-export { default as SecurityView } from "./account/views/SecurityView";
-export { isUnauthenticated, isUncertainCommandError } from "./api/api-errors";
+export { AccountPage } from "./account/layout/AccountPage";
+export { accountPaths } from "./account/navigation";
+export { AccessView, AppearanceView, ProfileView, SecurityView, SystemView } from "./account/views";
+export { isUnauthenticated, isUncertainCommandError, localizedApiError } from "./api/api-errors";
 export { apiClient } from "./api/client";
-export { getCommandStatus, useDomainCommand } from "./api/hooks/useDomainCommand";
+export {
+  getCommandStatus,
+  useCommandSender,
+  useCommandSession,
+  useDomainCommand,
+} from "./api/hooks/useDomainCommand";
 export { usePagedCollection } from "./api/hooks/usePagedCollection";
 export { collectPages, PAGE_SIZE } from "./api/pagination";
 export { QueryProvider } from "./api/QueryProvider";
 export { apiData, apiNullableData, apiVoid } from "./api/result";
 export { getMe } from "./auth/api";
+export { AuthScene } from "./auth/components/AuthFrame";
 export { AuthProvider } from "./auth/components/AuthProvider";
 export { usePermissions } from "./auth/hooks/usePermissions";
+export { useSessionCheck } from "./auth/hooks/useSessionCheck";
 export { useRoleLabel } from "./auth/roles";
+export { authPaths } from "./auth/routes";
 export { refreshAuthUser } from "./auth/session";
 export { personIdFor, useAuthStore, useAuthUser } from "./auth/store";
 export { default as LoginView } from "./auth/views/LoginView";
-export { useDiscardChanges } from "./hooks/useDiscardChanges";
+export { useDiscardChanges, useDiscardGuard } from "./hooks/useDiscardChanges";
 export { useQueryValue } from "./hooks/useQueryValue";
 export { useUnsavedChanges } from "./hooks/useUnsavedChanges";
 export { AttachmentPreview } from "./media/components/AttachmentPreview";
@@ -58,6 +65,7 @@ export { readDelimited } from "./media/delimited";
 export { useAttachmentList } from "./media/hooks/useAttachments";
 export { type PluginCatalog, pluginCatalogQuery } from "./modules/catalog";
 export { ExtensionProvider, useExtension } from "./modules/extensions";
+export { modulePage } from "./modules/module-page";
 export {
   listAllRows,
   listRows,
@@ -106,10 +114,11 @@ export { AppShell } from "./shell/components/AppShell";
 export { HOME_NAVIGATION, navigationTitle } from "./shell/navigation";
 export { SchoolConfigurationProvider } from "./system/components/SchoolConfigurationProvider";
 export { schoolTimeZone } from "./system/runtime";
-export { default as SystemView } from "./system/views/SystemView";
 export { DateBadge } from "./time/components/DateBadge";
 export { DateText } from "./time/components/DateText";
 export { DayNavigator } from "./time/components/DayNavigator";
+export { DayPages } from "./time/components/DayPages";
+export { DayStrip } from "./time/components/DayStrip";
 export { useSchoolClock, useSchoolDay } from "./time/hooks/useSchoolClock";
 export {
   addDays,
@@ -133,14 +142,14 @@ export { ErrorState } from "./ui/feedback/ErrorState";
 export { LoadingState } from "./ui/feedback/LoadingState";
 export { ProfileCard, ProfilePreview } from "./ui/feedback/ProfilePreview";
 export { ProgressMeter } from "./ui/feedback/ProgressMeter";
-export { RecoveryPage } from "./ui/feedback/RecoveryPage";
+export { RecoveryContent, RecoveryPage } from "./ui/feedback/RecoveryPage";
 export { SaveStatus } from "./ui/feedback/SaveStatus";
 export { Skeleton } from "./ui/feedback/Skeleton";
 export { toast } from "./ui/feedback/toast";
 export { Toaster } from "./ui/feedback/toast/Toaster";
 export { Checkbox } from "./ui/forms/Checkbox";
 export { ChoiceGroup } from "./ui/forms/ChoiceGroup";
-export { FormActions } from "./ui/forms/FormActions";
+export { FormActions, SaveBar } from "./ui/forms/FormActions";
 export { FormFeedback } from "./ui/forms/FormFeedback";
 export { Input } from "./ui/forms/Input";
 export { AnswerOptions, QuestionWorkspace } from "./ui/forms/QuestionWorkspace";
@@ -150,12 +159,17 @@ export { Slider } from "./ui/forms/Slider";
 export { Switch, SwitchField } from "./ui/forms/Switch";
 export { Textarea } from "./ui/forms/Textarea";
 export { ContentColumns } from "./ui/layout/ContentColumns";
+export { useContainerMatch } from "./ui/layout/hooks/useContainerMatch";
 export { MasterDetail, WorkspaceDocument, WorkspaceHeader } from "./ui/layout/MasterDetail";
 export { ModuleLayout, Page, PageHeader } from "./ui/layout/Page";
 export { Panel, PanelBoundary, PanelHeader, PanelToolbar } from "./ui/layout/Panel";
+export { resetPageScroll } from "./ui/layout/page-scroll";
+export { SettingRow, SettingsBrowser, SettingsList } from "./ui/layout/Settings";
 export { ValueGroup, ValueText } from "./ui/layout/ValueText";
+export { observeBarHeight } from "./ui/layout/viewport";
 export { playMotion } from "./ui/motion";
 export { type PageCommand, usePageCommands } from "./ui/navigation/commands";
+export { matchesNavigationPath } from "./ui/navigation/NavList";
 export { StepProgress } from "./ui/navigation/StepProgress";
 export { useActiveNavigation } from "./ui/navigation/useActiveNavigation";
 export { ViewSwitcher } from "./ui/navigation/ViewSwitcher";
@@ -166,7 +180,7 @@ export { DialogActions } from "./ui/overlays/DialogActions";
 export { Popover } from "./ui/overlays/Popover";
 export { Tooltip } from "./ui/overlays/Tooltip";
 export { useOverlayPresence } from "./ui/overlays/useOverlayPresence";
-export { searchText } from "./ui/search";
+export { searchText, textMatcher } from "./ui/search";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
 
 export interface TranslationCatalogs {
@@ -196,7 +210,7 @@ export {
   type ContentState,
   type ContentValue,
 } from "./ui/feedback/AsyncContent";
-export { AgendaMonth, daysInPeriod, monthRange } from "./ui/forms/AgendaMonth";
+export { AgendaMonth, agendaPeriod, daysInPeriod, monthRange } from "./ui/forms/AgendaMonth";
 export { ChoicePicker, type PickerChoice } from "./ui/forms/ChoicePicker";
 export { DatePicker } from "./ui/forms/DatePicker";
 export { DateRangePicker, type DateRangeValue } from "./ui/forms/DateRangePicker";
@@ -210,10 +224,11 @@ export { DisclosureSummary } from "./ui/layout/DisclosureSummary";
 export { MessageBubble } from "./ui/layout/MessageBubble";
 export { DataRow, RecordRow } from "./ui/layout/RecordRow";
 export { InlineText, TextContent } from "./ui/layout/TextContent";
-export { WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
+export { ListWorkspaceLoading, WorkspaceLoading } from "./ui/layout/WorkspaceLoading";
 export { SectionLink } from "./ui/navigation/Link";
 export { NavigationButton, NavigationLink } from "./ui/navigation/NavigationButton";
 export { type NavItem, NavList } from "./ui/navigation/NavList";
-export { Pagination } from "./ui/navigation/Pagination";
+export { clampPageOffset, Pagination, pageIndex } from "./ui/navigation/Pagination";
 export { SubNavigation } from "./ui/navigation/SubNavigation";
+export { canPrefetch, useLinkIntent } from "./ui/navigation/useLinkIntent";
 export { ActionDropdown, ActionMenu, CopyMenuAction, MenuAction } from "./ui/overlays/ActionMenu";

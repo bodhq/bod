@@ -7,10 +7,11 @@ import {
   workspaceKey,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { scheduleQueries } from "../../../schedule/queries";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
+import { canProposeChange } from "../../lessons/model";
 import { requestApi } from "../api";
 
 export function useTeacherRequests(period: { from: string; to: string }) {
@@ -47,15 +48,17 @@ export function useTeacherRequests(period: { from: string; to: string }) {
     },
     onSuccess: async () => {
       await refresh();
-      await requests.refetch();
     },
   });
+  const teacher = personIdFor(user);
+  const lessons = useMemo(
+    () => (schedule.data ?? []).filter((lesson) => canProposeChange(lesson, teacher)),
+    [schedule.data, teacher],
+  );
   return {
     valid,
     schedule,
-    lessons: (schedule.data ?? []).filter(
-      (lesson) => lesson.teacher_id === personIdFor(user) && lesson.change_type !== "cancelled",
-    ),
+    lessons,
     requests,
     withdraw,
     offset,

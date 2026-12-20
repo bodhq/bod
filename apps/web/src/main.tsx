@@ -2,6 +2,7 @@ import { AppProviders, BrowserRouter, bindButtonInteractions, Toaster } from "@b
 import { createRoot } from "react-dom/client";
 
 import { Application } from "./application/Application";
+import "./random-uuid";
 
 const unbindButtonInteractions = bindButtonInteractions();
 import.meta.hot?.dispose(unbindButtonInteractions);

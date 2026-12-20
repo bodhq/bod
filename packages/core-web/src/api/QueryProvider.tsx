@@ -4,14 +4,11 @@ import { type ReactNode, useState } from "react";
 import { useAuthStore } from "../auth/store";
 import { isUnauthenticated } from "./api-errors";
 
-// Globální handler pro 401 Unauthorized
+// presmerovani resi AuthProvider, verejne formulare zustavaji na sve adrese
 const handleAuthError = (error: unknown, queryClient: QueryClient) => {
   if (isUnauthenticated(error)) {
     queryClient.clear();
     useAuthStore.getState().setSessionUser(null);
-    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-      window.location.href = "/login";
-    }
   }
 };
 

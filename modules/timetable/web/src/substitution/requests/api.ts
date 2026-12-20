@@ -49,3 +49,18 @@ export const requestApi = {
       }),
     ),
 };
+
+// v jednom dni mohou byt i nahrazene a vyrazene hodiny
+export async function findOwnLesson(from: string, to: string, occurrenceId: string) {
+  let page = await requestApi.ownTeaching(from, to, 0);
+  const revision = page.revision;
+  while (page.revision === revision) {
+    const lesson = page.lessons.find((row) => row.lesson_occurrence_id === occurrenceId);
+    if (lesson) return { lesson, revision };
+    const next = page.offset + page.lessons.length;
+    if (!page.lessons.length || next >= page.total) break;
+    page = await requestApi.ownTeaching(from, to, next);
+    if (page.offset !== next) break;
+  }
+  return null;
+}

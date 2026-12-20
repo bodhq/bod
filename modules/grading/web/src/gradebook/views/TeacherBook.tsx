@@ -323,7 +323,7 @@ export function TeacherBook({
                               selected={false}
                               disabled={busy}
                               key={grade.id}
-                              aria-label={[studentLabel(row.id), description].join(", ")}
+                              aria-description={[studentLabel(row.id), description].join(", ")}
                               title={[description, grade.comment].filter(Boolean).join(", ")}
                               onClick={() => select(grade.id, { group, subject })}
                               contentClassName="grading-mark"

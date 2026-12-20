@@ -1,7 +1,6 @@
 import type { FormVersionRead } from "@bod/api-client";
 
 import {
-  Checkbox,
   CommandForm,
   DateText,
   DateTimePicker,
@@ -9,6 +8,8 @@ import {
   DetailSection,
   Input,
   localInstant,
+  SettingsList,
+  SwitchField,
   schoolInstant,
   useTranslation,
 } from "@bod/core";
@@ -104,16 +105,18 @@ export function FormBuilder({
                 onChange={(due_at) => set({ ...v, due_at })}
                 required
               />
-              <Checkbox
-                label={t("allowResponseEdit")}
-                checked={v.allow_response_edit}
-                onChange={(event) => set({ ...v, allow_response_edit: event.target.checked })}
-              />
-              <Checkbox
-                label={t("allowResponseWithdrawal")}
-                checked={v.allow_response_withdrawal}
-                onChange={(event) => set({ ...v, allow_response_withdrawal: event.target.checked })}
-              />
+              <SettingsList>
+                <SwitchField
+                  label={t("allowResponseEdit")}
+                  checked={v.allow_response_edit}
+                  onChange={(allow_response_edit) => set({ ...v, allow_response_edit })}
+                />
+                <SwitchField
+                  label={t("allowResponseWithdrawal")}
+                  checked={v.allow_response_withdrawal}
+                  onChange={(allow_response_withdrawal) => set({ ...v, allow_response_withdrawal })}
+                />
+              </SettingsList>
             </>
           ),
         },

@@ -128,8 +128,8 @@ export function ScheduleToolbar({
   const reset = () => onFilter({ term: "", changes: false });
   return (
     <>
-      <div className="schedule-tools">
-        <div className="schedule-period">
+      <div className="schedule-tools" data-day-only={!mode || undefined}>
+        <div className="schedule-period" data-week={!daily || regular || undefined}>
           <NavigationButton
             aria-label={before}
             title={before}
@@ -209,7 +209,10 @@ export function ScheduleToolbar({
       {expanded === "tools" && (
         <div className="schedule-tools-extra">
           {actions}
-          <p className="text-sm">{t("board.keys")}</p>
+          <p className="text-sm">
+            {t("board.keys")}
+            {entity && ` ${t("board.pickerKeys")}`}
+          </p>
         </div>
       )}
       {!regular && (expanded === "search" || active) && (

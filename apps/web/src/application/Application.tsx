@@ -1,6 +1,10 @@
 import {
   AccessView,
+  AccountPage,
   AppearanceView,
+  AuthScene,
+  accountPaths,
+  authPaths,
   LoginView,
   MfaRecoveryView,
   MfaView,
@@ -15,45 +19,15 @@ import {
   usePermissions,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useMatch } from "react-router";
 
 import { useModules } from "./catalog";
 import "./i18n";
 import { ModuleProvider } from "./ModuleProvider";
-import { loadOverviewApis, OverviewApiProvider, overviewModuleIds } from "./overview/api";
-import { OverviewLoading } from "./overview/views/OverviewLoading";
 import Overview from "./overview/views/OverviewView";
+import { NotFoundView } from "./views/NotFoundView";
 
-function Home() {
-  const { t } = useTranslation();
-  const { t: app } = useTranslation("application");
-  const modules = useModules();
-  const available = overviewModuleIds.filter((id) => modules.some((module) => module.id === id));
-  const apis = useQuery({
-    queryKey: ["overview-apis", available],
-    queryFn: () => loadOverviewApis(available),
-    initialData: available.length ? undefined : { school: null, timetable: null, classbook: null },
-    staleTime: Infinity,
-  });
-  if (!apis.data)
-    return apis.isError ? (
-      <RecoveryPage
-        kind="load"
-        title={app("copy.overviewUnavailable")}
-        description={t("common.loadHelp")}
-        onRetry={() => apis.refetch()}
-      />
-    ) : (
-      <OverviewLoading />
-    );
-  return (
-    <OverviewApiProvider value={apis.data}>
-      <Overview />
-    </OverviewApiProvider>
-  );
-}
 function Protected() {
   // po aktivaci server ukonci relaci, na ulozeni kodu proto nechame jen tuto obrazovku
   const [codes, setCodes] = useState<string[]>();
@@ -74,15 +48,20 @@ function AgendaRoutes({ onEnrollment }: { onEnrollment: (codes: string[]) => voi
   const role = modules.map((module) => module.audience?.(user)).find(Boolean);
   return (
     <Routes>
-      <Route path="/app" element={<Home />} />
-      <Route path="/app/notifications" element={<NotificationsView />} />
-      <Route path="/app/settings" element={<Navigate to="/app/settings/profile" replace />} />
-      <Route path="/app/settings/profile" element={<ProfileView />} />
-      <Route path="/app/settings/appearance" element={<AppearanceView />} />
-      <Route path="/app/settings/security/mfa" element={<MfaView onEnrollment={onEnrollment} />} />
-      <Route path="/app/settings/security" element={<SecurityView />} />
-      <Route path="/app/settings/access" element={<AccessView />} />
-      <Route path="/app/settings/system" element={<SystemView />} />
+      <Route path={authPaths.home} element={<Overview />} />
+      <Route path={accountPaths.notifications} element={<NotificationsView />} />
+      <Route path={accountPaths.root} element={<Navigate to={accountPaths.profile} replace />} />
+      <Route element={<AccountPage />}>
+        <Route path={accountPaths.profile} element={<ProfileView />} />
+        <Route path={accountPaths.appearance} element={<AppearanceView />} />
+        <Route
+          path={`${accountPaths.security}/mfa`}
+          element={<MfaView onEnrollment={onEnrollment} />}
+        />
+        <Route path={authPaths.security} element={<SecurityView />} />
+        <Route path={accountPaths.access} element={<AccessView />} />
+        <Route path={accountPaths.system} element={<SystemView />} />
+      </Route>
       {modules.flatMap((module) =>
         module.pages.map(({ path, component: View }) => (
           <Route
@@ -96,35 +75,34 @@ function AgendaRoutes({ onEnrollment }: { onEnrollment: (codes: string[]) => voi
                   kind="forbidden"
                   title={t("copy.youDoNotHavePermissionToAccess")}
                   description={t("accessHelp")}
-                  homeHref="/app"
+                  homeHref={authPaths.home}
                 />
               )
             }
           />
         )),
       )}
-      <Route
-        path="*"
-        element={
-          <RecoveryPage
-            kind="not-found"
-            title={t("pageNotFound")}
-            description={t("pageNotFoundHelp")}
-            homeHref="/app"
-          />
-        }
-      />
+      <Route path="*" element={<NotFoundView scope="protected" />} />
     </Routes>
   );
 }
+
 export function Application() {
+  const protectedPath = useMatch(`${authPaths.home}/*`);
+  const root = useMatch("/");
+  if (root) return <Navigate to={authPaths.home} replace />;
+  if (protectedPath) return <Protected />;
   return (
-    <Routes>
-      <Route path="/password-reset" element={<PasswordResetView />} />
-      <Route path="/activate" element={<PasswordResetView key="activate" activation />} />
-      <Route path="/login" element={<LoginView />} />
-      <Route path="/" element={<Navigate to="/app" replace />} />
-      <Route path="*" element={<Protected />} />
-    </Routes>
+    <AuthScene>
+      <Routes>
+        <Route path={authPaths.reset} element={<PasswordResetView />} />
+        <Route
+          path={authPaths.activate}
+          element={<PasswordResetView key="activate" activation />}
+        />
+        <Route path={authPaths.login} element={<LoginView />} />
+        <Route path="*" element={<NotFoundView scope="public" />} />
+      </Routes>
+    </AuthScene>
   );
 }

@@ -17,19 +17,82 @@ test("account forms keep one raised submit and flat alternative routes", async (
     const alternatives = panel.locator(".login-recovery");
     await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(count);
     await expect(alternatives).toBeVisible();
-    const width = (await alternatives.boundingBox())?.width;
-    for (const control of await alternatives.locator("a, button").all()) {
-      const box = await control.boundingBox();
-      expect(box?.width).toBe(width);
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
+      const stacked = width === 320 && path === "/login";
+      await expect
+        .poll(
+          () =>
+            alternatives.evaluate((element) => {
+              const controls = Array.from(element.querySelectorAll<HTMLElement>("button, a"));
+              return {
+                rows: new Set(controls.map((control) => control.offsetTop)).size,
+                touch: controls.every((control) => control.offsetHeight >= 44),
+                fullWidth: controls.every((control) => control.offsetWidth === element.clientWidth),
+              };
+            }),
+          { message: `${path} at ${width}px` },
+        )
+        .toEqual({
+          rows: stacked ? 2 : 1,
+          touch: true,
+          fullWidth: count === 1 || stacked,
+        });
     }
     if (path === "/password-reset") {
+      const email = panel.locator('input[name="email"]');
+      await email.fill("test@example.org");
       await alternatives.getByRole("button").click();
       await expect(panel.locator('input[autocomplete="new-password"]')).toHaveCount(2);
-      await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(1);
+      await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(2);
+      await alternatives.getByRole("button").click();
+      await expect(email).toHaveValue("test@example.org");
+      await expect(email).toBeFocused();
     }
     if (path !== "/login") await alternatives.locator('a[href="/login"]').click();
   }
+});
+
+test("keyboard focus preserves the rounded action face, edge and footprint", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/login");
+  const button = page.getByRole("button", { name: "Přihlásit se" });
+  await expect(button).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    document.documentElement.dataset.corners = "round";
+  });
+  const geometry = () =>
+    button.evaluate((el) => {
+      const face = getComputedStyle(el, "::before");
+      const edge = getComputedStyle(el, "::after");
+      return {
+        left: el.offsetLeft,
+        top: el.offsetTop,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+        radius: getComputedStyle(el).borderTopLeftRadius,
+        face: face.borderTopLeftRadius,
+        edge: edge.borderTopLeftRadius,
+        depth: new DOMMatrixReadOnly(edge.transform).m42,
+      };
+    });
+  const before = await geometry();
+  expect(before.radius).toBe(before.face);
+  expect(before.radius).toBe(before.edge);
+  expect(parseFloat(before.radius)).toBeGreaterThanOrEqual(22);
+  expect(before.depth).toBeGreaterThan(0);
+  await page.locator("input[autocomplete=current-password]").focus();
+  await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  const ring = await button.evaluate((el) => {
+    const edge = getComputedStyle(el, "::after");
+    return [edge.outlineStyle, edge.outlineWidth];
+  });
+  expect(ring).toEqual(["solid", "2px"]);
+  expect(await geometry()).toEqual(before);
 });
 
 test("shared form styles survive stylesheet ordering and theme changes", async ({ page }) => {
@@ -130,7 +193,11 @@ test("login assets are public while account pages stay protected", async ({ page
       json: { error: { code: "AUTH_UNAUTHENTICATED", message: "Přihlášení je vyžadováno." } },
     }),
   );
-  for (const path of ["/app/settings/profile", "/brand-private"]) {
+  await page.goto("/brand-private");
+  await expect(page.getByRole("heading", { name: /404/ })).toBeVisible();
+  await expect(page.locator(".app-shell")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Přihlásit se" })).toHaveAttribute("href", "/login");
+  for (const path of ["/app/settings/profile", "/app/brand-private"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("textbox", { name: "Uživatelské jméno" })).toBeVisible();

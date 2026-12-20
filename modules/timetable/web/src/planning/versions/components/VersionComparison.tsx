@@ -20,6 +20,7 @@ import {
 } from "@bod/core";
 
 import { weekdays } from "../../../grid/names";
+import { periodTime } from "../../../grid/periods";
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import { useRuleSummary } from "../../preferences/components/RuleSummary";
 import { preferenceCodes } from "../../preferences/options";
@@ -108,12 +109,7 @@ export function VersionComparison({
       return overview.weeks.find((week) => week.id === item)?.code ?? item;
     if (field === "time_slot_id") {
       const slot = overview.slots.find((slot) => slot.id === item);
-      if (slot)
-        return t("placement.slot", {
-          position: slot.position,
-          from: slot.start_time.slice(0, 5),
-          to: slot.end_time.slice(0, 5),
-        });
+      if (slot) return t("daily.slotTime", periodTime(slot));
     }
     return field.endsWith("_id") ? name(item) : item;
   };

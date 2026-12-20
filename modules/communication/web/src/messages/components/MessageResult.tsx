@@ -13,7 +13,23 @@ import { SourceDetails } from "../../references/components/SourceDetails";
 import { eventLabel } from "../../references/event-label";
 import { recordIcons } from "../../references/record-icons";
 
+function excerpt(body: string, term: string) {
+  if (!term) return body;
+  const index = body.toLowerCase().indexOf(term.toLowerCase());
+  if (index < 0) return body;
+  const start = Math.max(0, index - 32);
+  return (
+    <>
+      {start > 0 && "…"}
+      {body.slice(start, index)}
+      <mark>{body.slice(index, index + term.length)}</mark>
+      {body.slice(index + term.length)}
+    </>
+  );
+}
+
 export function MessageResult({
+  term = "",
   message,
   card,
   heading,
@@ -24,6 +40,7 @@ export function MessageResult({
   selected,
   onOpen,
 }: {
+  term?: string;
   message: Pick<
     MessageView,
     "body" | "deleted_at" | "kind" | "event_code" | "system_event_pristine"
@@ -59,7 +76,9 @@ export function MessageResult({
               <RecordPreview card={reference}>
                 <Icon size={16} aria-hidden="true" />
                 <span className="communication-pin-body">
-                  {message.kind === "system_post" && !event && <span>{message.body} </span>}
+                  {message.kind === "system_post" && !event && (
+                    <span>{excerpt(message.body, term)} </span>
+                  )}
                   <small>{event ? t(event) : labels[type]} </small>
                   {record}
                   <SourceDetails title={record ?? ""} context={reference.context} />
@@ -72,7 +91,9 @@ export function MessageResult({
                 ? t("removedMessage")
                 : event
                   ? t(event)
-                  : message.body || t("workspace.attachmentOnly")}
+                  : message.body
+                    ? excerpt(message.body, term)
+                    : t("workspace.attachmentOnly")}
             </span>
           )}
           <small className="communication-result-meta">

@@ -22,7 +22,7 @@ import { PermanentTimetableSheet } from "./PermanentTimetableSheet";
 import { PublishedControls } from "./PublishedControls";
 
 type Props = PublishedSelection & { name: string; className?: string };
-export function ReadPermanentExport(props: Props) {
+export function ReadPermanentExport({ disabled, ...props }: Props & { disabled?: boolean }) {
   const { t } = useTranslation("timetable");
   const [open, setOpen] = useState(false);
   return (
@@ -31,6 +31,7 @@ export function ReadPermanentExport(props: Props) {
         aria-label={t("permanent.open")}
         title={t("permanent.open")}
         aria-haspopup="dialog"
+        disabled={disabled}
         onClick={() => setOpen(true)}
       >
         <Printer size={18} />
@@ -60,7 +61,7 @@ function ReadDialog({ name, className, onClose, ...selection }: Props & { onClos
       busy={pending}
     >
       <div className="ui-stack">
-        <PublishedControls model={model} />
+        <PublishedControls model={model} settings disabled={pending} />
         {query.isPending ? (
           <LoadingState layout="canvas" />
         ) : query.isError ? (

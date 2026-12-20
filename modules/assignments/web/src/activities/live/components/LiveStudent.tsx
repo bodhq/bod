@@ -6,7 +6,6 @@ import {
   CommandForm,
   DateText,
   EmptyState,
-  ErrorState,
   LoadingState,
   NavigationButton,
   Panel,
@@ -17,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { activityQueries, useActivityActions } from "../../api";
+import { LiveFailure } from "./LiveFailure";
 import { Projection } from "./Projection";
 
 export function LiveStudent({
@@ -55,16 +55,7 @@ export function LiveStudent({
       </Panel>
     );
   if (query.error)
-    return (
-      <Panel className="ui-stack">
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-        <div className="page-actions">
-          <NavigationButton size="default" onClick={onClose}>
-            {t("back")}
-          </NavigationButton>
-        </div>
-      </Panel>
-    );
+    return <LiveFailure error={query.error} onRetry={() => query.refetch()} onClose={onClose} />;
   const state = query.data;
   return (
     <div className="ui-stack">

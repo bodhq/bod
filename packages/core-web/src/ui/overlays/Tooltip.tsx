@@ -2,6 +2,8 @@ import type { ReactElement } from "react";
 
 import { Tooltip as Hint } from "@base-ui/react/tooltip";
 
+import { PopupBounds } from "./PopupBounds";
+
 export function Tooltip({
   label,
   children,
@@ -17,14 +19,13 @@ export function Tooltip({
     <Hint.Root disabled={disabled}>
       <Hint.Trigger render={children} delay={360} />
       <Hint.Portal>
-        <Hint.Positioner
-          className="ui-tooltip-positioner"
-          side={side}
-          sideOffset={8}
-          collisionPadding={8}
-        >
-          <Hint.Popup className="ui-tooltip">{label}</Hint.Popup>
-        </Hint.Positioner>
+        <PopupBounds gap={8}>
+          {(bounds) => (
+            <Hint.Positioner {...bounds} className="ui-tooltip-positioner" side={side}>
+              <Hint.Popup className="ui-tooltip">{label}</Hint.Popup>
+            </Hint.Positioner>
+          )}
+        </PopupBounds>
       </Hint.Portal>
     </Hint.Root>
   );

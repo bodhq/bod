@@ -39,7 +39,8 @@ def scope():
     try:
         files = (
             subprocess.check_output(
-                ["git", "diff", "--name-only", base, "HEAD"], text=True
+                ["git", "diff", "--no-renames", "--name-only", base, "HEAD", "--"],
+                text=True,
             ).splitlines()
             if base
             else None
@@ -58,11 +59,18 @@ def scope():
         "scripts/ci.py",
         "scripts/packages.py",
         "scripts/wheels.py",
+        "LICENSE",
         ".github/actions/setup-env/",
         ".github/workflows/ci.yml",
     )
     python = tooling or changed(
-        ".python-version", "uv.lock", "pyproject.toml", "deploy/"
+        ".python-version",
+        "uv.lock",
+        "pyproject.toml",
+        "deploy/",
+        "scripts/demo_school.py",
+        "scripts/extract_registry_ss026_codes.py",
+        "scripts/commit_conventions.py",
     )
     node = tooling or changed(
         "package.json",
@@ -78,17 +86,43 @@ def scope():
         *sorted(path.parent.name for path in Path("modules").glob("*/module.json")),
     ]
     manifests = tuple(f"modules/{name}/module.json" for name in names[1:])
-    api = python or changed(
-        "apps/api/",
-        "packages/core-api/",
-        "packages/module-kit/",
-        "tests/api/",
-        "tests/deploy/",
-        *manifests,
-        *(f"modules/{name}/api/" for name in names[1:]),
+    removed = any(
+        path.startswith("modules/")
+        and path.endswith("/module.json")
+        and path not in manifests
+        for path in files or []
     )
-    web_shared = node or changed(
-        "apps/web/", "apps/api/schema/", "packages/core-web/", "packages/api-client/"
+    docs = node or changed(
+        "apps/docs/",
+        "docs/content/",
+        "apps/web/public/",
+        "docs/assets/",
+        "packages/core-web/src/ui/styles/",
+        "packages/core-web/src/ui/actions/button-interactions.ts",
+    )
+    api = (
+        python
+        or removed
+        or changed(
+            "apps/api/",
+            "packages/core-api/",
+            "packages/module-kit/",
+            "tests/api/",
+            "tests/deploy/",
+            "tests/tooling/",
+            *manifests,
+            *(f"modules/{name}/api/" for name in names[1:]),
+        )
+    )
+    web_shared = (
+        node
+        or removed
+        or changed(
+            "apps/web/",
+            "apps/api/schema/",
+            "packages/core-web/",
+            "packages/api-client/",
+        )
     )
     web = web_shared or changed(
         "scripts/lint/",
@@ -99,7 +133,7 @@ def scope():
     )
     packages = (
         names
-        if web_shared
+        if web_shared or changed("uv.lock", "packages/module-kit/", "pyproject.toml")
         else [name for name in names[1:] if changed(f"modules/{name}/")]
     )
     architectures = ["amd64", "arm64"] if release else ["amd64"]
@@ -115,7 +149,9 @@ def scope():
     ]
     values = {
         "api": api,
+        "docs": docs,
         "api_image": tooling
+        or removed
         or changed(
             "apps/api/Dockerfile",
             "apps/api/pyproject.toml",
@@ -126,6 +162,7 @@ def scope():
             "uv.lock",
             "pyproject.toml",
             ".dockerignore",
+            *(f"modules/{name}/api/pyproject.toml" for name in names[1:]),
         ),
         "web": web,
         "release": release,

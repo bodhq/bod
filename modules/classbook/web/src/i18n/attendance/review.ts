@@ -1,6 +1,11 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "review.selectDay": "Vybrat celý den",
+  "review.clearDay": "Zrušit výběr dne",
+  "review.back": "Zpět na seznam žáků",
+  "review.students": "Žáci",
+  "review.deadlines": "Lhůty a podání",
   "review.moreFilters": "Filtrovat podle třídy a lhůty",
   "review.deadlineFilter": "Lhůta",
   "review.noDeadlineFilter": "Všechny lhůty",
@@ -8,10 +13,8 @@ export const cs = {
   "review.title": "Absence žáků",
   "review.previousReason": "Důvod předchozího rozhodnutí: {{reason}}",
   "review.viewRequest": "Zobrazit omluvenku",
-  "review.continueDecision": "Pokračovat k rozhodnutí",
   "review.pendingRequests": "K vyřízení",
-  "review.pendingHint":
-    "Tyto hodiny jsou součástí čekající žádosti. Otevřete žáka a vyřiďte jeho omluvenku.",
+  "review.pendingHint": "O těchto hodinách rozhodněte přímo v omluvence.",
   "review.actionableHint":
     "Hodiny bez vyřízeného omluvení a bez čekající žádosti. U vybraného žáka je můžete přímo omluvit nebo označit jako neomluvené.",
   "review.scopeHint":
@@ -36,16 +39,12 @@ export const cs = {
   "review.student": "Žák",
   "review.status": "Stav omluvení",
   "review.oldest": "Čeká od",
-  "review.open": "Hodiny",
   "review.saved": "Rozhodnutí o absenci bylo uloženo.",
   "review.discardTitle": "Zahodit rozepsané rozhodnutí?",
-  "review.studentDescription":
-    "Vyberte hodiny, rozhodnutí a důvod. Žádosti vyřiďte přímo v omluvence.",
   "review.hours": "Hodiny absence",
-  "review.lesson": "Hodina",
   "review.reason": "Důvod rozhodnutí",
   "review.reasonDescription": "Vyjádření uvidí žák i rodič.",
-  "review.selectUnresolved": "Vybrat hodiny bez vyřízeného omluvení",
+  "review.selectUnresolved": "Vybrat vše bez omluvenky",
   "review.resolution": "Rozhodnutí",
   "review.reopen": "Vrátit k vyřešení",
   "review.markExcused": "Omluvit vybrané hodiny",
@@ -56,6 +55,11 @@ export const cs = {
 } as const;
 
 export const en = {
+  "review.selectDay": "Select day",
+  "review.clearDay": "Deselect day",
+  "review.back": "Back to students",
+  "review.students": "Students",
+  "review.deadlines": "Deadlines and submission",
   "review.moreFilters": "Filter by class and deadline",
   "review.deadlineFilter": "Deadline",
   "review.noDeadlineFilter": "All deadlines",
@@ -63,10 +67,8 @@ export const en = {
   "review.title": "Student absences",
   "review.previousReason": "Previous decision reason: {{reason}}",
   "review.viewRequest": "View excuse note",
-  "review.continueDecision": "Continue to decision",
   "review.pendingRequests": "Pending",
-  "review.pendingHint":
-    "These lessons belong to a pending request. Open the student and review their excuse note.",
+  "review.pendingHint": "Review these lessons in the corresponding excuse note.",
   "review.actionableHint":
     "Unresolved lessons without a pending request. Open a student to excuse these lessons or mark them as unexcused.",
   "review.scopeHint":
@@ -91,16 +93,12 @@ export const en = {
   "review.student": "Student",
   "review.status": "Excuse status",
   "review.oldest": "Oldest unresolved absence",
-  "review.open": "View lessons",
   "review.saved": "Attendance decision saved.",
   "review.discardTitle": "Discard the unfinished decision?",
-  "review.studentDescription":
-    "Select lessons, a decision and a reason. Open pending requests to decide them.",
   "review.hours": "Absence records",
-  "review.lesson": "Lesson",
   "review.reason": "Decision reason",
   "review.reasonDescription": "The student and parent can read this explanation.",
-  "review.selectUnresolved": "Select hours without a final attendance decision",
+  "review.selectUnresolved": "Select all unresolved lessons",
   "review.resolution": "Decision",
   "review.reopen": "Reopen",
   "review.markExcused": "Excuse selected hours",

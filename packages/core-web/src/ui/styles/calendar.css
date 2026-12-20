@@ -1,15 +1,22 @@
 @layer components {
   .ui-date-range-positioner {
-    max-width: calc(100vw - var(--bod-space-2));
+    max-width: min(var(--available-width, 100vw), calc(100vw - var(--bod-space-2)));
   }
   .ui-date-range-popup {
     container: date-picker / inline-size;
     width: 22rem;
-    max-width: calc(100vw - var(--bod-space-2));
+    max-width: min(var(--available-width, 100vw), calc(100vw - var(--bod-space-2)));
     max-height: min(var(--available-height), calc(100dvh - var(--bod-space-2)));
     padding: 0;
+    border-radius: var(--radius-overlay);
     overflow: auto;
+    scroll-padding-block: calc(var(--bod-layout-touch) + var(--bod-space-1))
+      calc(var(--bod-layout-touch) + var(--bod-space-4));
     overscroll-behavior: contain;
+  }
+  :root[data-corners="round"] .ui-date-range-popup {
+    border-end-start-radius: var(--radius-overlay-control);
+    border-end-end-radius: var(--radius-overlay-control);
   }
   .ui-date-range-control .ui-select-value {
     flex: 1;
@@ -36,14 +43,14 @@
     flex-shrink: 0;
     background: var(--theme-surface-100);
     justify-content: space-between;
-    padding-top: var(--bod-space-1);
+    padding-top: var(--bod-space-2);
     font-weight: var(--bod-type-semibold);
   }
   .ui-date-range-hint {
     padding: var(--bod-space-1) var(--bod-space-3) var(--bod-space-2);
     color: var(--color-text-secondary);
     font-size: var(--bod-type-small);
-    line-height: 1.5;
+    line-height: var(--leading-copy);
   }
   .ui-date-range-presets {
     padding-bottom: var(--bod-space-2);

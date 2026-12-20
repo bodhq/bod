@@ -44,3 +44,11 @@ export const useAuthStore = create<AuthState>((set) => ({
 }));
 
 export const useAuthUser = () => useAuthStore((state) => state.user);
+
+export function accountDisplayName(user: User | null) {
+  return (
+    user?.display_name ||
+    [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+    user?.username
+  );
+}

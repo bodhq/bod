@@ -12,6 +12,7 @@ import {
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { PanelContent } from "../layout/Panel";
+import { observeViewport } from "../layout/viewport";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActionsContext } from "./DialogActions";
 import { firstControl, tabStops } from "./focus";
@@ -28,6 +29,18 @@ function restoreFocus(previous: Element | null) {
       ? previous
       : document.getElementById("main-content");
   target?.focus({ preventScroll: true });
+}
+
+// navigace v toku dokumentu nema nativni izolaci modalni vrstvy
+function showPageDrawer(dialog: HTMLDialogElement) {
+  const siblings = Array.from(dialog.parentElement?.children ?? []).filter(
+    (node): node is HTMLElement => node instanceof HTMLElement && node !== dialog && !node.inert,
+  );
+  dialog.show();
+  for (const sibling of siblings) sibling.inert = true;
+  return () => {
+    for (const sibling of siblings) sibling.inert = false;
+  };
 }
 
 export function Dialog({
@@ -63,6 +76,7 @@ export function Dialog({
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
+  const releasePage = useRef<(() => void) | null>(null);
   const previousFocus = useRef<Element | null>(null);
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -75,18 +89,27 @@ export function Dialog({
     if (open) {
       if (!dialog.open) {
         previousFocus.current = document.activeElement;
-        dialog.showModal();
+        if (
+          presentation === "drawer" &&
+          getComputedStyle(dialog).getPropertyValue("--drawer-layout").trim() === "page"
+        ) {
+          releasePage.current = showPageDrawer(dialog);
+        } else {
+          dialog.showModal();
+        }
         const target =
           initialFocus === "title" ? titleRef.current : (firstControl(dialog) ?? titleRef.current);
         target?.focus({ preventScroll: true });
         dialog.scrollTop = 0;
       }
     } else if (dialog.open) {
+      releasePage.current?.();
+      releasePage.current = null;
       dialog.close();
       restoreFocus(previousFocus.current);
       previousFocus.current = null;
     }
-  }, [open, initialFocus]);
+  }, [open, initialFocus, presentation]);
   const present = useOverlayPresence(ref, open);
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
@@ -100,12 +123,7 @@ export function Dialog({
       dialog.style.setProperty("--dialog-height", `${viewport.height}px`);
     };
     resize();
-    viewport.addEventListener("resize", resize);
-    viewport.addEventListener("scroll", resize);
-    return () => {
-      viewport.removeEventListener("resize", resize);
-      viewport.removeEventListener("scroll", resize);
-    };
+    return observeViewport(resize);
   }, [open, presentation]);
   useEffect(() => {
     const dialog = ref.current;
@@ -130,6 +148,8 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     return () => {
+      releasePage.current?.();
+      releasePage.current = null;
       if (dialog?.open) dialog.close();
       if (previousFocus.current) {
         restoreFocus(previousFocus.current);
@@ -141,8 +161,10 @@ export function Dialog({
     <dialog
       ref={ref}
       data-presentation={presentation}
+      data-exiting={(!open && present) || undefined}
       data-size={size}
       inert={!open}
+      aria-modal={presentation === "drawer" && open ? true : undefined}
       aria-busy={busy || undefined}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
@@ -150,6 +172,11 @@ export function Dialog({
         if (event.defaultPrevented) return;
         if (event.key === "Tab" || event.key === "Escape") event.stopPropagation();
         if (event.key === "Tab") {
+          // pri zmene obsahu nebo zvetseni textu se muze objevit posuvnik
+          const content = event.currentTarget.querySelector<HTMLElement>(
+            ":scope > .dialog-content",
+          );
+          if (content) content.tabIndex = content.scrollHeight > content.clientHeight ? 0 : -1;
           const controls = tabStops(event.currentTarget);
           const first = controls[0];
           const last = controls.at(-1);
@@ -215,8 +242,7 @@ export function Dialog({
           {presentation === "drawer" ? (
             children
           ) : (
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: posuvna oblast musi byt pristupna klavesnici i bez formularovych poli
-            <section className="dialog-content" aria-labelledby={titleId} tabIndex={0}>
+            <section className="dialog-content" aria-labelledby={titleId} tabIndex={-1}>
               {description && (
                 <p id={descriptionId} className="dialog-description">
                   {description}

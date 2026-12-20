@@ -20,12 +20,20 @@ import {
   useUnsavedChanges,
 } from "@bod/core";
 import { Check, MessageSquare, Pin, Reply } from "lucide-react";
-import { memo, type ReactNode, useMemo, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  type RefObject,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from "react";
 
 import { PersonCard } from "../../people/components/PersonCard";
 import { MessageReference } from "../../references/components/ReferenceCards";
 import { eventLabel } from "../../references/event-label";
 import { useMessageActions } from "../api";
+import { useSwipeReply } from "../hooks/useSwipeReply";
 import { asContent, changeText, messageDraft, type People } from "../mentions";
 import { MessageAcknowledgement } from "./Announcements";
 import { MessageReactions, useMessageReactions } from "./MessageReactions";
@@ -85,6 +93,8 @@ export const MessageItem = memo(function MessageItem({
   messageIdPrefix = "message-",
   unread = false,
   sent = false,
+  editLast,
+  composer,
 }: {
   message: MessageView;
   previous?: MessageView;
@@ -106,6 +116,8 @@ export const MessageItem = memo(function MessageItem({
   messageIdPrefix?: string;
   unread?: boolean;
   sent?: boolean;
+  editLast?: RefObject<(() => void) | null>;
+  composer?: RefObject<HTMLTextAreaElement | null>;
 }) {
   const { t } = useTranslation("communication");
   const replyEvent = eventLabel(repliedTo);
@@ -121,7 +133,28 @@ export const MessageItem = memo(function MessageItem({
     original: string;
     revision: MessageView["revision"];
   } | null>(null);
+  function beginEdit() {
+    if (!own || !canWrite || message.deleted_at || !message.revision || edit) return;
+    const ids = message.mention_user_ids ?? [];
+    setEdit({
+      revision: message.revision,
+      original: source.body,
+      draft: {
+        ...source,
+        mentions: source.mentions.filter((part) => part.group || ids.includes(part.id)),
+      },
+    });
+  }
+  useImperativeHandle(editLast, () => beginEdit);
+  function closeEditor() {
+    setEdit(null);
+    composer?.current?.focus({ preventScroll: true });
+  }
   const editing = !!edit;
+  const respond = onThread ?? onReply;
+  const swipe = useSwipeReply(
+    canWrite && !editing && !message.deleted_at && respond ? () => respond(message) : undefined,
+  );
   const dirty = !!edit && edit.draft.body !== edit.original;
   const content = edit ? asContent(edit.draft).content : [];
   useUnsavedChanges(dirty);
@@ -135,7 +168,8 @@ export const MessageItem = memo(function MessageItem({
     !message.deleted_at &&
     !previous?.deleted_at &&
     previous?.sent_by === message.sent_by &&
-    Date.parse(message.created_at) - Date.parse(previous.created_at) < 300000;
+    Math.floor(Date.parse(message.created_at) / 60000) ===
+      Math.floor(Date.parse(previous.created_at) / 60000);
 
   const hasDiscussion = !!message.thread_reply_count || !!message.thread_root_id;
   const threadLabel = message.thread_root_id
@@ -162,13 +196,18 @@ export const MessageItem = memo(function MessageItem({
       {unread && <p className="communication-day communication-unread">{t("chat.newSince")}</p>}
       <article
         {...(!editing ? contextSurface : {})}
+        {...swipe}
         className="communication-message"
         data-own={own}
         data-compact={compact}
         data-deleted={!!message.deleted_at}
         data-editing={editing}
-        title={dateLabel(message.created_at, true)}
       >
+        {!!swipe.onTouchStart && (
+          <span className="communication-swipe-hint" aria-hidden="true">
+            <Reply size={18} />
+          </span>
+        )}
         <div className="communication-message-avatar">
           {compact && sent && !editing && (
             <span className="communication-sent" title={t("chat.sent")}>
@@ -179,6 +218,7 @@ export const MessageItem = memo(function MessageItem({
             <time
               dateTime={message.created_at}
               className="communication-compact-time"
+              title={dateLabel(message.created_at, true)}
               aria-hidden="true"
             >
               {timeLabel(message.created_at)}
@@ -209,17 +249,7 @@ export const MessageItem = memo(function MessageItem({
             onReply={onReply && (() => onReply(message))}
             replyInChat={replyInChat}
             onRelated={onRelated && hasDiscussion ? () => onRelated(message) : undefined}
-            onEdit={() => {
-              const ids = message.mention_user_ids ?? [];
-              setEdit({
-                revision: message.revision,
-                original: source.body,
-                draft: {
-                  ...source,
-                  mentions: source.mentions.filter((part) => part.group || ids.includes(part.id)),
-                },
-              });
-            }}
+            onEdit={beginEdit}
           />
           <header className={compact && !hasMetadata ? "sr-only" : undefined}>
             <div className="communication-message-identity">
@@ -277,6 +307,7 @@ export const MessageItem = memo(function MessageItem({
                   onSubmit={async (event) => {
                     event.preventDefault();
                     if (
+                      !dirty ||
                       !edit.draft.body.trim() ||
                       !edit.revision ||
                       content.length > 100 ||
@@ -289,7 +320,7 @@ export const MessageItem = memo(function MessageItem({
                         content,
                         expected_revision: edit.revision,
                       });
-                      setEdit(null);
+                      closeEditor();
                     } catch {
                       /* chybu zobrazuje stav prikazu */
                     }
@@ -297,6 +328,11 @@ export const MessageItem = memo(function MessageItem({
                 >
                   <Textarea
                     autoFocus
+                    onFocus={(event) => {
+                      const field = event.currentTarget;
+                      field.setSelectionRange(field.value.length, field.value.length);
+                      field.scrollIntoView({ block: "nearest" });
+                    }}
                     rows={3}
                     autoGrow
                     onKeyDown={(event) => {
@@ -304,9 +340,15 @@ export const MessageItem = memo(function MessageItem({
                       if (event.key === "Escape") {
                         event.preventDefault();
                         event.stopPropagation();
-                        setEdit(null);
+                        closeEditor();
                       }
-                      if (event.key === "Enter" && !event.shiftKey) {
+                      if (
+                        event.key === "Enter" &&
+                        !event.shiftKey &&
+                        (!window.matchMedia?.("(pointer: coarse)").matches ||
+                          event.ctrlKey ||
+                          event.metaKey)
+                      ) {
                         event.preventDefault();
                         event.currentTarget.form?.requestSubmit();
                       }
@@ -329,10 +371,10 @@ export const MessageItem = memo(function MessageItem({
                   {content.length > 100 && <p role="alert">{t("chat.mentionLimit")}</p>}
                   {actions.isError && <ErrorState error={actions.error} />}
                   <FormActions
-                    onCancel={() => setEdit(null)}
+                    onCancel={closeEditor}
                     dirty={dirty}
                     pending={actions.isPending}
-                    disabled={!edit.draft.body.trim() || content.length > 100}
+                    disabled={!dirty || !edit.draft.body.trim() || content.length > 100}
                     submitLabel={t("saveEdit")}
                   />
                 </form>

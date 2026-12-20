@@ -5,7 +5,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 
 import { useAuthStore } from "../../auth/store";
 import { i18n } from "../../i18n/runtime";
@@ -43,6 +43,15 @@ export async function getCommandStatus(client: QueryClient, commandId: string, t
   return receipt.status;
 }
 
+// prikaz, cekani na potvrzeni i navazujici zapis do cache patri stejne relaci
+export function useCommandSession() {
+  const session = useRef(useAuthStore.getState().sessionVersion).current;
+  return useCallback(() => {
+    if (session !== useAuthStore.getState().sessionVersion)
+      throw Object.assign(new Error(i18n.t("command.sessionChanged")), { status: 409 });
+  }, [session]);
+}
+
 interface Command {
   method?: "POST" | "PATCH" | "PUT";
   path: string;
@@ -50,18 +59,31 @@ interface Command {
   refresh?: (key: QueryKey) => boolean;
 }
 
+// jeden odesilatel pro agendy se stejnym protokolem, kontrakt tela a odpovedi vlastni agenda
+export function useCommandSender(scope: string, prefix = "") {
+  const command = useDomainCommand(scope);
+  const checkSession = useCommandSession();
+  const send = async <T = unknown>(
+    path: string,
+    body: Command["body"] = {},
+    method: Command["method"] = "POST",
+  ) => {
+    checkSession();
+    const result = await command.mutateAsync({ path: prefix + path, body, method });
+    checkSession();
+    return result as T;
+  };
+  return { command, send };
+}
+
 // stejny obsah po nejiste odpovedi opakuje puvodni prikaz, nikoli novy zapis
 export function useDomainCommand(scope: string) {
   const client = useQueryClient();
   const attempt = useRef<{ signature: string; id: string; uncertain?: boolean } | null>(null);
-  const session = useRef(useAuthStore.getState().sessionVersion).current;
+  const checkSession = useCommandSession();
   const mutation = useMutation({
     retry: false,
     mutationFn: async ({ method = "POST", path, body }: Command) => {
-      const checkSession = () => {
-        if (session !== useAuthStore.getState().sessionVersion)
-          throw Object.assign(new Error(i18n.t("command.sessionChanged")), { status: 409 });
-      };
       checkSession();
       const signature = JSON.stringify([method, path, body]);
       if (attempt.current?.signature !== signature) {

@@ -2,6 +2,7 @@ import type { Row } from "@bod/core";
 
 import {
   addDays,
+  clampPageOffset,
   i18n as moduleI18n,
   recordQueries,
   request,
@@ -71,7 +72,7 @@ export function useClassRoster({
         searchText(`${row.name} ${directory.get(row.id)?.username ?? ""}`).includes(needle)),
   );
   const pageSize = 20;
-  const page = Math.min(offset, Math.max(0, Math.ceil(matches.length / pageSize) - 1) * pageSize);
+  const page = clampPageOffset(offset, matches.length, pageSize);
   const rows = matches.slice(page, page + pageSize).map((row) => ({
     ...row,
     id: row.enrollment_id,

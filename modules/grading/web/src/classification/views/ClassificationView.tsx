@@ -15,7 +15,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
-  searchText,
+  textMatcher,
   usePermissions,
   useTranslation,
   ValueText,
@@ -134,7 +134,8 @@ function CourseResults({
   const { studentLabel } = useGradeIdentities(ids, (id) => raw.get(id) ?? fallbackNames(id));
   const names = new Map(ids.map((id) => [id, studentLabel(id)]));
   const closureId = closedId || records.find((row) => !!row.closure_id)?.closure_id;
-  const rows = [...names].filter(([, name]) => searchText(name).includes(searchText(search)));
+  const matchesText = textMatcher(search);
+  const rows = [...names].filter(([, name]) => matchesText(name));
   const current = latest.get(student);
   const canEdit = closureId
     ? can("grading.classification.correct")

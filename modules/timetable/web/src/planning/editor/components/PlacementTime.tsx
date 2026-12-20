@@ -2,6 +2,7 @@ import type { Row } from "@bod/core";
 
 import { ChoiceGroup, useTranslation } from "@bod/core";
 
+import { PeriodPicker } from "../../../grid/components/PeriodPicker";
 import { weekdays } from "../../../grid/names";
 
 export function PlacementTime({
@@ -38,28 +39,12 @@ export function PlacementTime({
           content: shortDay.format(new Date(Date.UTC(2024, 0, index + 1))),
         }))}
       />
-      <ChoiceGroup
+      <PeriodPicker
         label={t("placement.period")}
-        showLabel
-        disabled={disabled}
+        slots={slots}
         value={slotId}
         onChange={onSlot}
-        layout="grid"
-        options={slots.map((slot) => {
-          const position = Number(slot.position);
-          const from = String(slot.start_time).slice(0, 5);
-          const to = String(slot.end_time).slice(0, 5);
-          return {
-            value: String(slot.id),
-            label: t("placement.slot", { position, from, to }),
-            content: (
-              <span className="grid">
-                <strong>{t("suggestions.period", { position })}</strong>
-                <span className="text-xs">{t("review.timeRange", { from, to })}</span>
-              </span>
-            ),
-          };
-        })}
+        disabled={disabled}
       />
     </div>
   );

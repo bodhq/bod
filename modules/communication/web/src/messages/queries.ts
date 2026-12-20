@@ -1,4 +1,5 @@
 import type {
+  AttachmentRequest,
   ChannelWork,
   GroupMention,
   PendingPage,
@@ -6,13 +7,17 @@ import type {
   SharedPage,
 } from "@bod/api-client";
 
-import { previewGroupMentionsApiV1CommunicationConversationsConversationIdMentionsPreviewPost } from "@bod/api-client/sdk.gen";
+import {
+  previewAttachmentsApiV1CommunicationConversationsConversationIdMessagesPreviewPost,
+  previewGroupMentionsApiV1CommunicationConversationsConversationIdMentionsPreviewPost,
+} from "@bod/api-client/sdk.gen";
 import { apiClient, apiData, i18n, request } from "@bod/core";
 import { queryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 const base = "/api/v1/communication";
-export function usePendingNotices() {
+export function usePendingNotices(enabled: boolean) {
   return useInfiniteQuery({
+    enabled,
     queryKey: ["communication", "pending-notices"],
     initialPageParam: undefined as number | undefined,
     queryFn: ({ signal, pageParam }) =>
@@ -59,6 +64,21 @@ export function useSharedItems(id: string, kind: SharedItem["kind"] | "", q: str
     getNextPageParam: (page) => page.next_offset ?? undefined,
   });
 }
+export async function previewMessageAttachments(
+  conversation: string,
+  body: AttachmentRequest,
+  signal?: AbortSignal,
+) {
+  return apiData(
+    await previewAttachmentsApiV1CommunicationConversationsConversationIdMessagesPreviewPost({
+      client: apiClient,
+      path: { conversation_id: conversation },
+      body,
+      signal,
+    }),
+  );
+}
+
 export const groupAudience = (conversation: string, groups: GroupMention[]) =>
   queryOptions({
     queryKey: ["communication", "group-mention", conversation, groups],

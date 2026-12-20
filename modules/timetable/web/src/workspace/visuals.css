@@ -17,14 +17,14 @@
   .visual-ribbon {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-    gap: 0.5rem;
+    gap: var(--bod-space-2);
   }
   .visual-cycle-track {
     display: flex;
     align-items: stretch;
-    gap: 0.75rem;
+    gap: var(--bod-space-3);
     overflow-x: auto;
-    padding: 0.25rem 0 0.75rem;
+    padding: var(--bod-space-1) 0 var(--bod-space-3);
   }
   .visual-cycle-step {
     min-width: 190px;
@@ -117,17 +117,6 @@
   .visual-calendar-day[data-off="true"] {
     background: var(--color-surface-200);
   }
-  .visual-step-number {
-    display: inline-flex;
-    width: 1.5rem;
-    height: 1.5rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: var(--color-surface-200);
-    font-size: var(--bod-type-caption);
-    margin-right: 0.5rem;
-  }
   .visual-calendar-day[data-exception] {
     outline: 1px solid var(--color-muted-foreground);
     outline-offset: -1px;
@@ -178,17 +167,6 @@
   }
   .visual-cycle-preview .visual-phase {
     min-height: 70px;
-    padding: 0.6rem;
-  }
-  .visual-priority-meter {
-    height: 1rem;
-    background: var(--color-surface-300);
-    border-radius: 999px;
-    overflow: hidden;
-  }
-  .visual-priority-meter > div {
-    height: 100%;
-    background: var(--color-primary-accessible);
-    border-radius: inherit;
+    padding: var(--bod-space-3);
   }
 }

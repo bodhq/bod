@@ -16,6 +16,8 @@ import { useRef, useState } from "react";
 
 import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
 import { getAttendanceReview, resolveAttendance } from "../api";
+import { canResolve } from "../attendance-review";
+import { lessonLimit } from "../lesson-selection";
 
 export function useAttendanceResolution(
   records: AttendanceReviewRead[],
@@ -39,9 +41,7 @@ export function useAttendanceResolution(
   const confirm = useConfirm();
   const refresh = useWorkspaceRefresh();
   const selection = selectedRecords.map((row) => row.id);
-  const chosen = records.filter(
-    (row) => selection.includes(row.id) && row.can_decide && row.excuse_state !== "pending",
-  );
+  const chosen = records.filter((row) => selection.includes(row.id) && canResolve(row));
   const invalid =
     chosen.length !== selection.length ||
     selectedRecords.some(
@@ -52,6 +52,7 @@ export function useAttendanceResolution(
       throw new Error(t("administration.sessionChanged"));
   };
   const finished = (observed = false) => {
+    reset();
     void refresh();
     toast.success(t(observed ? "deadline.verifiedResult" : "review.saved"));
     onClose();
@@ -117,6 +118,15 @@ export function useAttendanceResolution(
   const pending = mutation.isPending || verification.isPending;
   const locked = pending || uncertain;
   const dirty = selection.length > 0 || !!reason.trim() || uncertain;
+  function reset() {
+    setSelectedRecords([]);
+    changeReason("");
+    changeResolution("excused");
+    setOriginal(null);
+    attempt.current = null;
+    mutation.reset();
+    verification.reset();
+  }
   useUnsavedChanges(dirty);
   return {
     records: original?.rows ?? records,
@@ -131,7 +141,7 @@ export function useAttendanceResolution(
     pending,
     locked,
     uncertain,
-    canDecide: records.some((row) => row.can_decide && row.excuse_state !== "pending"),
+    canDecide: records.some(canResolve),
     setSelection: (ids: string[]) => {
       if (locked) return;
       const existing = new Map(selectedRecords.map((row) => [row.id, row]));
@@ -151,15 +161,19 @@ export function useAttendanceResolution(
     setResolution: (value: AttendanceResolutionBatch["resolution"]) => {
       if (!locked) changeResolution(value);
     },
-    close: () => {
+    close: (next: () => void = onClose) => {
       if (pending) return;
-      if (!dirty) return onClose();
+      const leave = () => {
+        reset();
+        next();
+      };
+      if (!dirty) return leave();
       confirm({
         title: t(uncertain ? "excuseCommand.closeTitle" : "review.discardTitle"),
         description: t(uncertain ? "excuseCommand.closeDescription" : "excuses.discardNote"),
         confirmLabel: t(uncertain ? "copy.close" : "excuses.discard"),
         destructive: !uncertain,
-        onConfirm: onClose,
+        onConfirm: leave,
       });
     },
     submit: () => {
@@ -167,7 +181,14 @@ export function useAttendanceResolution(
         if (!pending) verification.mutate();
         return;
       }
-      if (!chosen.length || chosen.length > 100 || !reason.trim() || pending || busy || invalid)
+      if (
+        !chosen.length ||
+        chosen.length > lessonLimit ||
+        !reason.trim() ||
+        pending ||
+        busy ||
+        invalid
+      )
         return;
       mutation.mutate({
         records: chosen.map((row) => ({ id: row.id, expected_updated_at: row.updated_at })),

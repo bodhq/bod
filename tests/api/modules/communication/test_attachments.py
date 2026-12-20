@@ -1,15 +1,13 @@
 from uuid import uuid4
 
 
-def test_ordered_attachments(communication_setup, clients, tmp_path, monkeypatch):
+def test_ordered_attachments(communication_setup, clients):
     from io import BytesIO
 
-    from bod_core.config import settings
     from PIL import Image
 
     from tests.api.factories.forms import create_version, upload
 
-    monkeypatch.setattr(settings, "media_root", tmp_path)
     author, pupil, assignment, conversation = communication_setup
     clients("teacher", {"profile.self.update", "profile.self.read", "forms.write"})
     clients("student", {"forms.read"})
@@ -109,14 +107,9 @@ def test_ordered_attachments(communication_setup, clients, tmp_path, monkeypatch
     )
 
 
-def test_media_permission_and_private_draft(
-    communication_setup, clients, tmp_path, monkeypatch
-):
-    from bod_core.config import settings
-
+def test_media_permission_and_private_draft(communication_setup, clients):
     from tests.api.factories.forms import upload
 
-    monkeypatch.setattr(settings, "media_root", tmp_path)
     teacher, pupil, task, _ = communication_setup
     clients("student", {"media.upload", "assignments.submit"})
     clients("teacher", {"profile.self.read"})

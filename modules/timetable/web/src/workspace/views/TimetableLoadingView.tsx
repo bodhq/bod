@@ -5,10 +5,12 @@ import {
   ResourceLoading,
   Skeleton,
   today,
+  useAuthUser,
   useQueryValue,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
+import { schoolRole } from "@bod/school";
 
 import { TimetableGrid } from "../../grid/components/TimetableGrid";
 import { TimetableLesson } from "../../grid/components/TimetableLesson";
@@ -24,6 +26,7 @@ export function TimetableLoadingView() {
   const [variant] = useQueryValue("scheduleVariant");
   const [step] = useQueryValue("step");
   const navigation = useTimetableNavigation();
+  const parent = schoolRole(useAuthUser()) === "parent";
   const { selected: mode, manage, can } = navigation;
   const tabs = manage ? (
     <ViewSwitcher
@@ -53,7 +56,7 @@ export function TimetableLoadingView() {
   }
   return (
     <ModuleLayout variant="workspace" title={t("navigation.title")} navigation={tabs}>
-      <div className="timetable-workspace">
+      <div className="timetable-workspace ui-safe-inline">
         <TimetableGrid
           workspace
           view={view === "day" ? "day" : "week"}
@@ -63,16 +66,17 @@ export function TimetableLoadingView() {
           days={scheduleDays(
             start,
             i18n.resolvedLanguage ?? "cs",
-            [0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()),
+            variant !== "regular",
             variant === "regular",
           )}
+          weekdaysOnly
           periods={loadingPeriods}
-          controls={() => (
-            <div className="schedule-tools">
+          controls={(daily) => (
+            <div className="schedule-tools" data-day-only={daily || undefined}>
               <div className="schedule-period">
                 <Skeleton variant="control" className="col-span-full w-full" />
               </div>
-              {(can("timetable.edit") || can("timetable.substitute")) && (
+              {(parent || can("timetable.edit") || can("timetable.substitute")) && (
                 <div className="schedule-picker">
                   <Skeleton variant="control" className="w-full" />
                 </div>

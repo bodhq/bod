@@ -16,18 +16,22 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, ClipboardCheck } from "lucide-react";
 import { useState } from "react";
 
-import { acknowledgements, useAcknowledge, usePendingNotices } from "../queries";
+import { acknowledgements, useAcknowledge, type usePendingNotices } from "../queries";
 
 export function PendingNotices({
   open,
+  pending,
 }: {
+  pending: ReturnType<typeof usePendingNotices>;
   open: (conversation: string, message: string) => void;
 }) {
   const { t } = useTranslation("communication");
-  const pending = usePendingNotices();
   const [expanded, setExpanded] = useState(false);
   const items = pending.data?.pages.flatMap((page) => page.items) ?? [];
-  if (pending.isError) return <ErrorState error={pending.error} onRetry={pending.refetch} />;
+  if (pending.isError)
+    return (
+      <ErrorState title={t("notice.pending")} error={pending.error} onRetry={pending.refetch} />
+    );
   if (!items.length) return null;
   return (
     <section className="communication-chat-group">

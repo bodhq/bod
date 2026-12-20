@@ -26,6 +26,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { periodTime } from "../../grid/periods";
 import { usePlanningCommand } from "../../workspace/hooks/usePlanningCommand";
 import { usePlanningData } from "../../workspace/hooks/usePlanningData";
 import { substitutionApi } from "../api";
@@ -231,11 +232,7 @@ export function SubstitutionReview({
                           ) : field.name === "replacement_room_id" && value == null ? (
                             t("daily.roomRemoved")
                           ) : target && field.name === "replacement_time_slot_id" ? (
-                            t("daily.slotTime", {
-                              position: String(target.position),
-                              from: String(target.start_time).slice(0, 5),
-                              to: String(target.end_time).slice(0, 5),
-                            })
+                            t("daily.slotTime", periodTime(target))
                           ) : field.name.endsWith("_id") ? (
                             (recordName(
                               field.name === "replacement_teacher_id"

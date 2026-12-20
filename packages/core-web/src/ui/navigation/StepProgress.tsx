@@ -53,7 +53,7 @@ export function StepProgress({
                 {done ? <Check /> : index + 1}
               </span>
               <span className="step-progress-title">{title}</span>
-              <span id={statusId} className="sr-only">
+              <span id={statusId} className="sr-only" aria-hidden={!!onChange || undefined}>
                 {t(
                   done
                     ? "steps.complete"
@@ -74,7 +74,6 @@ export function StepProgress({
                 <NavigationButton
                   size="default"
                   className="step-progress-link"
-                  aria-label={title}
                   aria-describedby={statusId}
                   disabled={typeof disabled === "function" ? disabled(index) : disabled}
                   onClick={() => onChange(index)}

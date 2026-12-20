@@ -1,5 +1,19 @@
-import { parseApiError } from "@core/api/api-errors";
+import { localizedApiError, parseApiError } from "@core/api/api-errors";
 import { describe, expect, it } from "vitest";
+
+it("retains conflict metadata and the original cause when translating a command failure", () => {
+  const details = {
+    code: "RESOURCE_CONFLICT",
+    reason: "stale_record",
+    status: 409,
+    context: { revision: 12 },
+  };
+  const error = Object.assign(new Error("conflict"), details);
+  const localized = localizedApiError(error, "Záznam byl změněn.");
+  expect(localized).toMatchObject({ ...details, message: "Záznam byl změněn." });
+  expect(localized.cause).toBe(error);
+  expect(error.message).toBe("conflict");
+});
 
 describe("parseApiError", () => {
   it("localises known errors and preserves their error code", () => {

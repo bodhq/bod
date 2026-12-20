@@ -1,7 +1,5 @@
 import {
   dateLabel,
-  ErrorState,
-  LoadingState,
   type RecordSourceChoiceProps,
   RecordSourceSelect,
   useTranslation,
@@ -14,11 +12,10 @@ import { GradeSummary, gradeSummary } from "./GradeReferencePreview";
 export function GradeReferenceChoice(props: RecordSourceChoiceProps) {
   const { t } = useTranslation("grading");
   const { query } = useGradebook();
-  if (query.isPending) return <LoadingState />;
-  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   return (
     <RecordSourceSelect
       {...props}
+      query={query}
       renderOption={({ grade, context }) => <GradeSummary grade={grade} context={context} />}
       options={(query.data ?? []).map((grade) => ({
         grade: gradeSummary(grade),

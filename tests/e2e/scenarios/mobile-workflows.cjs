@@ -5,6 +5,8 @@ const assert = require("node:assert/strict");
 const { chromium, expect } = require("@playwright/test");
 const { default: AxeBuilder } = require("@axe-core/playwright");
 
+const { signIn, openPage, attendanceRoster, wcagTags } = require("./workflow-helpers.cjs");
+
 async function main() {
   const [fixturePath, output] = process.argv.slice(2);
   if (!fixturePath || !output)
@@ -23,7 +25,13 @@ async function main() {
   let teacherContext, baseline, lessonId;
   const headers = { Origin: fixture.origin, "X-Requested-With": "bod" };
   try {
-    for (const role of ["teacher", "parent", "manager", ...(fixture.admin ? ["admin"] : [])]) {
+    for (const role of [
+      "teacher",
+      "parent",
+      ...(fixture.student ? ["student"] : []),
+      "manager",
+      ...(fixture.admin ? ["admin"] : []),
+    ]) {
       const context = await browser.newContext({
         baseURL: fixture.origin,
         viewport: { width: 390, height: 844 },
@@ -33,11 +41,7 @@ async function main() {
       if (role === "teacher") teacherContext = context;
       const page = await context.newPage();
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto("/login");
-      await page.getByLabel("Uživatelské jméno").fill(fixture[role].username);
-      await page.getByLabel("Heslo", { exact: true }).fill(fixture[role].password);
-      await page.getByRole("button", { name: "Přihlásit se" }).click();
-      await expect(page).toHaveURL(/\/app$/);
+      await signIn(page, fixture[role]);
       await expect(page.getByText("Pracovní prostor", { exact: true })).toHaveCount(0);
       for (const [width, height] of [
         [390, 844],
@@ -52,7 +56,9 @@ async function main() {
           menu.getByRole("button", { name: "Zavřít navigaci", exact: true }),
         ).toHaveCount(1);
         await expect(menu.getByRole("button", { name: "Zavřít", exact: true })).toHaveCount(0);
-        const logout = await menu.getByRole("button", { name: "Odhlásit se" }).boundingBox();
+        const logoutButton = menu.getByRole("button", { name: "Odhlásit se" });
+        await expect(logoutButton).toBeInViewport({ ratio: 1 });
+        const logout = await logoutButton.boundingBox();
         assert(
           logout.y >= 0 && logout.y + logout.height <= height,
           `${role}: logout outside ${width}×${height}`,
@@ -68,16 +74,12 @@ async function main() {
           ? [`/app/classbook?den=${fixture.day}`, "/app/timetable"]
           : role === "admin"
             ? ["/app/settings/access"]
-            : role === "parent"
+            : role === "parent" || role === "student"
               ? ["/app", "/app/classbook?view=attendance", "/app/classbook?view=excuses"]
               : ["/app", "/app/school", "/app/rooms", "/app/timetable?view=manage"];
       for (const target of targets) {
-        await page.goto(target);
-        await expect(page.getByRole("progressbar")).toHaveCount(0);
-        await page.waitForTimeout(300);
-        const axe = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-          .analyze();
+        await openPage(page, target);
+        const axe = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
         assert.deepEqual(
           axe.violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })),
           [],
@@ -110,18 +112,27 @@ async function main() {
       if (role === "teacher") {
         await page.setViewportSize({ width: 320, height: 568 });
         await page.goto(`/app/classbook?den=${fixture.day}`);
-        const roster = page.getByRole("region", { name: "Docházka hodiny" });
-        await expect(roster.getByRole("row")).toHaveCount(30);
-        const checkbox = roster.getByRole("checkbox", { name: "Chybí: Adam Bartoš", exact: true });
-        await expect(checkbox).toBeVisible();
+        const { roster, checkbox } = await attendanceRoster(page, fixture);
+        await roster.evaluate((element) => element.scrollIntoView({ block: "start" }));
+        await expect(checkbox).toBeInViewport({ ratio: 1 });
         const first = await checkbox.boundingBox(),
           bar = await page.locator(".lesson-save-bar").boundingBox();
+        const actions = page.locator(".lesson-save-bar .ui-button");
+        await expect(actions).toHaveCount(2);
+        const [saveBox, signBox] = await Promise.all([
+          actions.first().boundingBox(),
+          actions.last().boundingBox(),
+        ]);
         assert(
-          first.y + first.height <= bar.y,
+          Math.abs(saveBox.y - signBox.y) < 1 && Math.abs(saveBox.width - signBox.width) < 1,
+          "Save and sign must share a row at 320px.",
+        );
+        assert(
+          first.y >= 0 && first.y + first.height <= bar.y,
           "First pupil's attendance is covered by save controls.",
         );
         const contentHeight = await page.locator(".app-main").evaluate((el) => el.scrollHeight);
-        assert(contentHeight < 3000, "Mobile roster is too long for 30 pupils.");
+        assert(contentHeight < 3000, "Mobile roster is too long for this class.");
         const details = await (
           await context.request.get(
             `/api/v1/classbook/my-lessons?date_from=${fixture.day}&date_to=${new Date(Date.parse(`${fixture.day}T12:00:00Z`) + 86400000).toISOString().slice(0, 10)}`,
@@ -152,7 +163,7 @@ async function main() {
           }),
         );
         await page.getByRole("button", { name: "Uložit zápis", exact: true }).click();
-        await expect(page.getByText("Kontrolovaná chyba spojení")).toBeVisible();
+        await expect(page.getByText("Databáze je dočasně nedostupná.")).toBeVisible();
         await expect(checkbox).toBeChecked({ checked: !before });
         await page.unroute("**/api/v1/classbook/lessons/*/attendance");
         const saved = page.waitForResponse(
@@ -162,9 +173,7 @@ async function main() {
         await page.getByRole("button", { name: "Uložit zápis", exact: true }).click();
         assert.equal((await saved).status(), 200);
         await page.reload();
-        await expect(
-          roster.getByRole("checkbox", { name: "Chybí: Adam Bartoš", exact: true }),
-        ).toBeChecked({ checked: !before });
+        await expect(checkbox).toBeChecked({ checked: !before });
         report.push({
           role,
           oneTapAttendance: true,
@@ -180,7 +189,7 @@ async function main() {
     assert.deepEqual(errors, []);
     await fs.writeFile(path.join(output, "report.json"), JSON.stringify(report, null, 2));
     console.log(
-      "PASS: responsive menus, portrait and landscape, role overviews, 200% text, axe, compact 30-pupil roster, actual save/reload and failure recovery.",
+      "PASS: responsive menus, portrait and landscape, role overviews, 200% text, axe, compact class roster, actual save/reload and failure recovery.",
     );
   } finally {
     if (baseline && teacherContext) {

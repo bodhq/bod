@@ -1,6 +1,3 @@
-import type { ScheduleLesson } from "@bod/api-client/types.gen";
-import type { useSubstitution } from "../../hooks/useSubstitution";
-
 import {
   ChoiceGroup,
   CommandForm,
@@ -13,18 +10,12 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { PeriodPicker } from "../../../grid/components/PeriodPicker";
 import { ScheduleLessonSummary } from "../../../schedule/components/ScheduleLessonSummary";
-import { useChangeLessons } from "../hooks/useChangeLessons";
+import { type ChangeLessonsOptions, useChangeLessons } from "../hooks/useChangeLessons";
 
-export function ChangeLessons({
-  lessons,
-  model,
-  onClose,
-}: {
-  lessons: ScheduleLesson[];
-  model: ReturnType<typeof useSubstitution>;
-  onClose: () => void;
-}) {
+export function ChangeLessons(props: ChangeLessonsOptions) {
+  const { lessons, onClose } = props;
   const { t } = useTranslation("timetable");
   const {
     first,
@@ -42,8 +33,7 @@ export function ChangeLessons({
     rooms,
     valid,
     submit,
-    slotLabel,
-  } = useChangeLessons({ lessons, model, onClose });
+  } = useChangeLessons(props);
   const published =
     modified && first?.lesson_occurrence_id && lessons.length === 1
       ? previous.data?.find((row) => row.lesson_occurrence_id === first.lesson_occurrence_id)
@@ -104,6 +94,7 @@ export function ChangeLessons({
           )}
           <div className="ui-form-grid">
             <Select
+              searchable
               label={t("copy.replacementTeacher")}
               value={values.teacher}
               onValueChange={change("teacher")}
@@ -117,6 +108,7 @@ export function ChangeLessons({
               ))}
             </Select>
             <Select
+              searchable
               label={t("copy.replacementRoom")}
               value={values.room}
               onValueChange={change("room")}
@@ -134,22 +126,17 @@ export function ChangeLessons({
               value={values.date}
               onChange={change("date")}
             />
-            {sameVersion && (
-              <Select
-                label={t("copy.replacementPeriod")}
-                value={values.slot}
-                onValueChange={change("slot")}
-                disabled={!slots.length}
-              >
-                <option value="">{t("substitute.keep")}</option>
-                {slots.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {slotLabel(row)}
-                  </option>
-                ))}
-              </Select>
-            )}
           </div>
+          {sameVersion && slots.length > 0 && (
+            <PeriodPicker
+              slots={slots}
+              label={t("copy.replacementPeriod")}
+              value={values.slot}
+              onChange={change("slot")}
+              keepLabel={t("substitute.keep")}
+            />
+          )}
+          {sameVersion && bells.isSuccess && !slots.length && <p>{t("requests.noPeriods")}</p>}
           {!sameVersion && <p>{t("substitute.mixedBells")}</p>}
         </>
       )}

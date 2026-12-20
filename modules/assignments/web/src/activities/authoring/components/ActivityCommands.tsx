@@ -1,23 +1,14 @@
-import type {
-  ActivityRead,
-  ChannelRead,
-  ContextRead,
-  LiveRead,
-  ScheduleLesson,
-} from "@bod/api-client";
-import type { ChannelChoiceProps, LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
+import type { ActivityRead, ContextRead, LiveRead } from "@bod/api-client";
 
 import {
-  Checkbox,
   CommandForm,
-  DetailSection,
   ErrorState,
   LoadingState,
-  useExtension,
-  usePermissions,
+  SettingsList,
+  SwitchField,
   useTranslation,
 } from "@bod/core";
+import { TeachingContextForm } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -31,58 +22,21 @@ export function ActivityContextEditor({
   onClose: () => void;
 }) {
   const { t } = useTranslation("assignments");
-  const can = usePermissions();
   const actions = useActivityActions();
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
-  const [revision] = useState(activity.revision);
-  const [lesson, setLesson] = useState<ScheduleLesson | null>(null);
-  const [channel, setChannel] = useState<ChannelRead | null>(null);
   return (
-    <CommandForm
-      recoverable
+    <TeachingContextForm
       title={t("author.connect")}
-      values={{ lesson, channel }}
+      revision={activity.revision}
+      groupIds={[activity.group_id]}
+      subjectId={activity.subject_id}
+      lessonLabel={t("host.lesson")}
+      channelLabel={t("host.channel")}
+      requiredMessage={t("author.chooseContext")}
       onClose={onClose}
-      disabled={!lesson && !channel}
-      onSubmit={() => {
-        if (!lesson && !channel) throw new Error(t("author.chooseContext"));
-        return actions.context(activity.id, {
-          expected_revision: revision,
-          ...(lesson
-            ? lesson.lesson_occurrence_id
-              ? { lesson_occurrence_id: lesson.lesson_occurrence_id }
-              : {
-                  timetable_entry_id: lesson.timetable_entry_id,
-                  scheduled_date: lesson.scheduled_date,
-                }
-            : {}),
-          ...(channel ? { channel_id: channel.id } : {}),
-        });
-      }}
+      onSubmit={(body) => actions.context(activity.id, body)}
     >
       <p>{t("author.contextHint")}</p>
-      {LessonChoice && can("timetable.read") && (
-        <DetailSection title={t("host.lesson")}>
-          <LessonChoice
-            groupIds={[activity.group_id]}
-            subjectId={activity.subject_id}
-            value={lesson}
-            onChange={setLesson}
-          />
-        </DetailSection>
-      )}
-      {ChannelChoice && can("communication.use") && (
-        <DetailSection title={t("host.channel")}>
-          <ChannelChoice
-            groupIds={[activity.group_id]}
-            subjectId={activity.subject_id}
-            value={channel}
-            onChange={setChannel}
-          />
-        </DetailSection>
-      )}
-    </CommandForm>
+    </TeachingContextForm>
   );
 }
 
@@ -157,20 +111,20 @@ export function StartLive({
         !context.data && <p>{t("author.codeOnly")}</p>
       )}
       {activity.kind === "quiz" && (
-        <>
-          <Checkbox
+        <SettingsList>
+          <SwitchField
             label={t("author.leaderboard")}
             checked={options.leaderboard}
-            onChange={(event) => set({ ...options, leaderboard: event.target.checked })}
+            onChange={(leaderboard) => set({ ...options, leaderboard })}
           />
-          <Checkbox
+          <SwitchField
             label={t("author.speed")}
             checked={options.speed}
-            onChange={(event) => set({ ...options, speed: event.target.checked })}
+            onChange={(speed) => set({ ...options, speed })}
           />
-        </>
+        </SettingsList>
       )}
-      <p>{t("author.gameNotGrade")}</p>
+      <p className="field-description">{t("author.gameNotGrade")}</p>
     </CommandForm>
   );
 }

@@ -11,16 +11,8 @@ import type {
   SetRegistration,
 } from "@bod/api-client";
 
-import {
-  collectPages,
-  request,
-  useAuthStore,
-  useDomainCommand,
-  usePagedCollection,
-  useTranslation,
-} from "@bod/core";
+import { collectPages, request, useCommandSender, usePagedCollection } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
 export function useMonthEvents(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
     queryKey: ["calendar", "month", date_from, date_to],
@@ -47,23 +39,7 @@ export const useEvents = (date_from: string, date_to: string, enabled = true) =>
     enabled,
   );
 export function useEventActions() {
-  const command = useDomainCommand("calendar");
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async (
-    path: string,
-    body: Record<string, unknown>,
-    method: "POST" | "PATCH" = "POST",
-  ) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path, body, method });
-    check();
-    return result;
-  };
+  const { command, send } = useCommandSender("calendar");
   return {
     ...command,
     create: (body: Omit<CreateEvent, "command_id">) => send("/api/v1/school-calendar/events", body),

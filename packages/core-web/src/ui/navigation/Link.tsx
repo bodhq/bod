@@ -3,21 +3,30 @@ import type { ComponentProps } from "react";
 import { ArrowRight } from "lucide-react";
 import { Link as RouterLink } from "react-router";
 
+import { useTouchIntent } from "./useLinkIntent";
+
 export function Link({
   href,
   tabIndex = 0,
   ...props
 }: Omit<ComponentProps<typeof RouterLink>, "to"> & { href: string }) {
-  return <RouterLink to={href} tabIndex={tabIndex} {...props} />;
+  return <RouterLink data-app-link="" to={href} tabIndex={tabIndex} {...props} />;
 }
 
 export function SectionLink({
   href,
   children,
-}: Pick<ComponentProps<typeof Link>, "href" | "children">) {
+  prepareOnTouch = false,
+}: Pick<ComponentProps<typeof Link>, "href" | "children"> & { prepareOnTouch?: boolean }) {
+  const ref = useTouchIntent(prepareOnTouch ? href : undefined);
   return (
-    <Link href={href} className="nav-link ui-section-link">
-      {children}
+    <Link
+      ref={ref}
+      href={href}
+      className="nav-link ui-section-link"
+      title={typeof children === "string" ? children : undefined}
+    >
+      <span>{children}</span>
       <ArrowRight aria-hidden="true" />
     </Link>
   );

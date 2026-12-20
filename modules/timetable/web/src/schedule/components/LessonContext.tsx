@@ -2,14 +2,18 @@ import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ScopeModel } from "../entities";
 
 import {
-  Button,
+  NavigationButton,
+  personIdFor,
   RecordAttachments,
   schoolDay,
+  useAuthUser,
   usePermissions,
   useQueryValue,
   useTranslation,
 } from "@bod/core";
+import { schoolRole } from "@bod/school";
 
+import { canProposeChange, substitutionLessonKey } from "../../substitution/lessons/model";
 import { belongs } from "../entities";
 import { ScheduleLessonDetail } from "./ScheduleLessonDetail";
 
@@ -26,6 +30,12 @@ export function LessonContext({
 }) {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
+  const user = useAuthUser();
+  const substitute = can("timetable.substitute");
+  const propose =
+    schoolRole(user) === "teacher" &&
+    can("timetable.read") &&
+    canProposeChange(lesson, personIdFor(user));
   const [, navigate] = useQueryValue("view");
   return (
     <>
@@ -37,23 +47,23 @@ export function LessonContext({
           .filter((item) => item.id !== model.scope && belongs(lesson, item.id))
           .map((item) => ({ ...item, open: () => model.choose(item) }))}
       />
-      {can("timetable.substitute") && (
-        <Button
-          variant="secondary"
+      {(substitute || propose) && (
+        <NavigationButton
+          size="default"
           onClick={() => {
             const date = schoolDay(lesson.starts_at);
             navigate("changes", {
-              changesTab: "lessons",
+              changesTab: substitute ? "lessons" : "requests",
               changesFrom: date,
               changesTo: date,
-              focusLesson: `${lesson.timetable_entry_id}:${lesson.scheduled_date}`,
+              focusLesson: substitutionLessonKey(lesson),
               step: "",
               evidence: "",
             });
           }}
         >
-          {t("navigation.changes")}
-        </Button>
+          {t(substitute ? "navigation.changes" : "requests.new")}
+        </NavigationButton>
       )}
       {lesson.lesson_occurrence_id && (can("timetable.read") || can("timetable.substitute")) && (
         <RecordAttachments

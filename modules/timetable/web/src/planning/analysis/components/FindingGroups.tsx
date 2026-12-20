@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Button, Pagination, PanelHeader, useTranslation } from "@bod/core";
+import { Button, clampPageOffset, Pagination, PanelHeader, useTranslation } from "@bod/core";
 import { useId, useState } from "react";
 
 type FindingGroup<T> = {
@@ -31,7 +31,7 @@ export function FindingGroups<T>({
         if (!findings.length) return null;
         if (findings.length === 1) return <li key={key}>{renderPage(findings)}</li>;
         const open = expanded === null ? groups.length === 1 : expanded === key;
-        const start = Math.min(offset, Math.floor((findings.length - 1) / pageSize) * pageSize);
+        const start = clampPageOffset(offset, findings.length, pageSize);
         const contentId = `${id}-${index}`;
         return (
           <li key={key} className="ui-stack gap-2">

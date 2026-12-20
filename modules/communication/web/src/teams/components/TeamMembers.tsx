@@ -10,7 +10,7 @@ import {
   LoadingState,
   Panel,
   PanelHeader,
-  searchText,
+  textMatcher,
   useAuthUser,
   useConfirm,
   useTranslation,
@@ -44,10 +44,9 @@ export function TeamMembers({ team }: { team: TeamRead }) {
     (person) => person.role !== "owner" && person.user_id !== user?.id,
   );
   const removableIds = new Set(removable.map((person) => person.user_id));
+  const matchesPerson = textMatcher(query);
   const filtered = members.filter((person) =>
-    searchText(
-      [person.name, person.handle, accounts.get(person.user_id)?.handle].join(" "),
-    ).includes(searchText(query)),
+    matchesPerson(person.name, person.handle, accounts.get(person.user_id)?.handle),
   );
   const adding = mode === "add";
   const pending = selection.filter((id) => (adding ? !current.has(id) : removableIds.has(id)));

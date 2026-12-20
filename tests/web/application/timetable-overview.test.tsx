@@ -145,6 +145,7 @@ it("names today's subjects and groups for a teacher without school or account ma
       const path = new URL(request.url).pathname;
       paths.push(path);
       if (path.endsWith("/my-lessons")) return Response.json([]);
+      if (path.endsWith("/extra-lessons")) return Response.json([]);
       if (path.endsWith("/schedule"))
         return Response.json([
           {
@@ -173,7 +174,11 @@ it("names today's subjects and groups for a teacher without school or account ma
   expect(await screen.findByText("Matematika")).toBeVisible();
   expect(screen.getByText("1.A")).toBeVisible();
   expect(screen.queryByText("Výuka podle rozvrhu")).not.toBeInTheDocument();
-  expect(paths.sort()).toEqual(["/api/v1/classbook/my-lessons", "/api/v1/timetable/schedule"]);
+  expect(paths.sort()).toEqual([
+    "/api/v1/classbook/my-lessons",
+    "/api/v1/timetable/extra-lessons",
+    "/api/v1/timetable/schedule",
+  ]);
 });
 
 it("loads one variant with named teachers and authoritative workload counts using only timetable.edit", async () => {

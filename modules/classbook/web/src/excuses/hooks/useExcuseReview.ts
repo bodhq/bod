@@ -9,6 +9,7 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { lessonLimit } from "../../attendance/lesson-selection";
 import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
 import { classbookQueries } from "../../workspace/queries";
 import { useExcuseActions } from "../commands";
@@ -31,7 +32,7 @@ export function useExcuseReview(id: string, onClose: () => void) {
   const available = query.data?.items.filter((item) => item.can_decide) ?? [];
   const selected = selection ?? available.map((item) => item.item.attendance_record_id);
   const chosen = available.filter((item) => selected.includes(item.item.attendance_record_id));
-  const invalid = chosen.length !== selected.length || selected.length > 100;
+  const invalid = chosen.length !== selected.length || selected.length > lessonLimit;
   const alreadyExcused =
     decision === "approved" && chosen.some((item) => item.attendance.is_excused);
   const baseDirty =
@@ -93,7 +94,7 @@ export function useExcuseReview(id: string, onClose: () => void) {
       if (
         !query.isSuccess ||
         !selected.length ||
-        selected.length > 100 ||
+        selected.length > lessonLimit ||
         invalid ||
         alreadyExcused ||
         query.isFetching ||

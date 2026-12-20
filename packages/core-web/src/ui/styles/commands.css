@@ -1,44 +1,114 @@
 @layer components {
   .ui-command-palette.app-dialog {
+    --overlay-offset: translateY(calc(-1 * var(--bod-space-2)));
     --dialog-padding: var(--bod-space-4);
     width: min(36rem, calc(100vw - var(--bod-space-6)));
     margin-block-start: min(12dvh, 7rem);
     max-height: 82dvh;
   }
+  :root[data-corners="round"] .ui-command-palette.app-dialog {
+    border-start-start-radius: var(--radius-overlay-control);
+  }
   .ui-command-palette .dialog-header {
-    padding-block: var(--bod-space-4);
+    position: absolute;
+    inset-block-start: var(--bod-space-2);
+    inset-inline-end: var(--bod-space-2);
+    z-index: 1;
+    padding: 0;
     border: 0;
     background: transparent;
+  }
+  .ui-command-palette .dialog-title {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ui-command-palette .dialog-heading > .ui-navigation-button {
+    margin: 0;
   }
   .ui-command-palette .dialog-content {
     display: flex;
     flex-direction: column;
-    padding: 0 var(--dialog-padding) var(--dialog-padding);
+    padding: 0;
     overflow: clip;
     scrollbar-gutter: auto;
   }
   .ui-command-search {
     position: relative;
-    flex-shrink: 0;
-    margin-block: var(--bod-space-1) var(--bod-space-2);
+    flex: none;
+    padding: var(--bod-space-2);
+    padding-inline-end: calc(var(--bod-layout-touch) + var(--bod-space-3));
+    border-bottom: 1px solid var(--theme-border-subtle);
   }
   .ui-command-search > svg {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    left: var(--bod-space-3);
+    inset-inline-start: var(--bod-space-5);
     color: var(--color-text-secondary);
     pointer-events: none;
   }
   .ui-command-search .ui-control {
     padding-inline-start: var(--bod-space-10);
     text-overflow: ellipsis;
+    border-color: transparent;
+    background: transparent;
+    min-height: max(var(--bod-layout-touch), var(--control-height));
+  }
+  .ui-command-search:focus-within > svg {
+    color: var(--color-text-primary);
   }
   .ui-command-results {
-    max-height: 48dvh;
+    max-height: min(56dvh, 30rem);
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scroll-padding-block: var(--bod-space-1);
+    scroll-padding-block: var(--bod-space-2);
+    scrollbar-width: thin;
+    padding: var(--bod-space-1) var(--bod-space-2) var(--bod-space-2);
+  }
+  .ui-command-hints {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--bod-space-2) var(--bod-space-4);
+    flex: none;
+    padding: var(--bod-space-3) var(--bod-space-5);
+    border-top: 1px solid var(--theme-border-subtle);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+  }
+  .ui-command-hints span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bod-space-1);
+  }
+  .ui-command-hints kbd {
+    display: grid;
+    place-items: center;
+    width: 1.65em;
+    height: 1.65em;
+    border-radius: min(var(--radius-control), var(--bod-space-1));
+    background: var(--theme-surface-200);
+    border: 1px solid var(--theme-border-subtle);
+  }
+  .ui-command-hints kbd:last-child {
+    margin-inline-end: var(--bod-space-1);
+  }
+  .ui-command-hints svg {
+    width: 1em;
+    height: 1em;
+  }
+  .ui-command-palette:is([data-constrained], :has(.ui-command-empty:not(:empty)))
+    .ui-command-hints {
+    display: none;
+  }
+  @media (pointer: coarse), (max-height: 36rem), (max-width: 32rem) {
+    .ui-command-hints {
+      display: none;
+    }
   }
   .ui-command-item {
     --selection-background: var(--theme-surface-hover);
@@ -69,6 +139,10 @@
     font-size: var(--bod-type-small);
     font-weight: var(--bod-type-semibold);
   }
+  .ui-command-empty:not(:empty) {
+    padding: var(--bod-space-8) var(--bod-space-4);
+    text-align: center;
+  }
   .ui-tooltip-positioner {
     z-index: var(--layer-tooltip);
   }
@@ -81,7 +155,21 @@
     font-weight: var(--bod-type-medium);
     border-radius: var(--radius-control);
     overflow-wrap: anywhere;
-    transition: opacity var(--bod-motion-instant);
+    transition:
+      opacity var(--bod-motion-instant),
+      transform var(--bod-motion-fast) var(--bod-easing-enter);
+  }
+  .ui-tooltip[data-side="right"] {
+    --hint-offset: translateX(calc(-1 * var(--bod-space-1)));
+  }
+  .ui-tooltip[data-side="left"] {
+    --hint-offset: translateX(var(--bod-space-1));
+  }
+  .ui-tooltip[data-side="top"] {
+    --hint-offset: translateY(var(--bod-space-1));
+  }
+  .ui-tooltip[data-starting-style] {
+    transform: var(--hint-offset, translateY(calc(-1 * var(--bod-space-1))));
   }
   .ui-tooltip:is([data-starting-style], [data-ending-style]) {
     opacity: 0;
@@ -90,30 +178,6 @@
     margin-block-start: var(--bod-space-3);
   }
   @media (max-height: 26rem), (max-width: 24rem) {
-    .ui-command-palette .dialog-header {
-      position: absolute;
-      inset-block-start: var(--dialog-padding);
-      inset-inline-end: var(--dialog-padding);
-      z-index: 1;
-      padding: 0;
-    }
-    .ui-command-palette .dialog-title {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .ui-command-palette .dialog-heading > .ui-navigation-button {
-      margin: 0;
-    }
-    .ui-command-palette .dialog-content {
-      padding-top: var(--dialog-padding);
-    }
-    .ui-command-search {
-      margin-top: 0;
-      margin-inline-end: calc(var(--bod-layout-touch) + var(--bod-space-2));
-    }
     .ui-command-heading {
       padding-block: var(--bod-space-1);
     }
@@ -123,13 +187,8 @@
   }
   @media (max-height: 32rem), (max-width: 40rem) {
     .ui-command-palette.app-dialog {
-      margin-block-start: max(var(--bod-space-3), env(safe-area-inset-top));
-      max-height: calc(
-        100dvh -
-        var(--bod-space-6) -
-        env(safe-area-inset-bottom) -
-        env(safe-area-inset-top)
-      );
+      margin-block-start: max(var(--bod-space-3), var(--bod-safe-top));
+      max-height: calc(100dvh - var(--bod-space-6) - var(--bod-safe-bottom) - var(--bod-safe-top));
     }
   }
 }

@@ -1,13 +1,9 @@
-import type { NotificationPresentation } from "../presentation";
-
-import { useQuery } from "@tanstack/react-query";
 import { Bell, BellDot, CheckCheck, Settings } from "lucide-react";
 
-import { useDomainCommand } from "../../api/hooks/useDomainCommand";
+import { accountPaths } from "../../account/navigation";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
-import { useExtension } from "../../modules/extensions";
 import { useRouter } from "../../routing";
 import { DateText } from "../../time/components/DateText";
 import { EmptyState } from "../../ui/feedback/EmptyState";
@@ -17,7 +13,8 @@ import { SelectionButton } from "../../ui/forms/SelectionButton";
 import { PanelHeader } from "../../ui/layout/Panel";
 import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { Popover } from "../../ui/overlays/Popover";
-import { notificationsApi } from "../api";
+import { Tooltip } from "../../ui/overlays/Tooltip";
+import { useInbox } from "../hooks/useInbox";
 
 export function NotificationBell({ className }: { className?: string }) {
   const can = usePermissions();
@@ -29,31 +26,24 @@ export function NotificationBell({ className }: { className?: string }) {
 function InboxBell({ className }: { className?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const presentation = useExtension<NotificationPresentation>("notifications.presentation");
-  const read = useDomainCommand("notifications");
-  const inbox = useQuery({
-    queryKey: ["notifications", "inbox", false, undefined],
-    queryFn: ({ signal }) => notificationsApi.inbox(undefined, false, signal),
-    refetchInterval: 60000,
+
+  const { inbox, read, count, canMarkAll, markAll, markRead, href, title } = useInbox({
+    enabled: true,
+    preview: true,
   });
-  const count = inbox.data?.unread_count ?? 0;
+  const label = count
+    ? `${t("notifications.title")}, ${t("notifications.unreadCount", { count })}`
+    : t("notifications.title");
   return (
     <Popover
       lazy
       label={t("notifications.title")}
       trigger={(props) => (
-        <NavigationButton
-          {...props}
-          className={className}
-          aria-label={
-            count
-              ? `${t("notifications.title")}, ${t("notifications.unreadCount", { count })}`
-              : t("notifications.title")
-          }
-          title={t("notifications.title")}
-        >
-          {count ? <BellDot size={18} /> : <Bell size={18} />}
-        </NavigationButton>
+        <Tooltip label={label} side="right" disabled={props["aria-expanded"]}>
+          <NavigationButton {...props} className={className} aria-label={label}>
+            {count ? <BellDot size={18} /> : <Bell size={18} />}
+          </NavigationButton>
+        </Tooltip>
       )}
     >
       {(close) => (
@@ -73,13 +63,8 @@ function InboxBell({ className }: { className?: string }) {
                 {count > 0 && (
                   <NavigationButton
                     aria-label={t("notifications.markAllRead")}
-                    disabled={read.isPending || inbox.isFetching}
-                    onClick={() =>
-                      read.mutate({
-                        path: "/api/v1/notifications/read",
-                        body: { through_sequence: inbox.data?.items[0]?.sequence ?? 0 },
-                      })
-                    }
+                    disabled={!canMarkAll}
+                    onClick={markAll}
                   >
                     <CheckCheck size={18} />
                   </NavigationButton>
@@ -88,7 +73,7 @@ function InboxBell({ className }: { className?: string }) {
                   aria-label={t("notifications.preferences")}
                   onClick={() => {
                     close();
-                    router.push("/app/notifications?tab=preferences");
+                    router.push(`${accountPaths.notifications}?tab=preferences`);
                   }}
                 >
                   <Settings size={18} />
@@ -109,23 +94,13 @@ function InboxBell({ className }: { className?: string }) {
                   <SelectionButton
                     selected={false}
                     onClick={() => {
-                      if (!item.read_at)
-                        read.mutate({ path: `/api/v1/notifications/${item.id}/read`, body: {} });
+                      markRead(item);
                       close();
-                      router.push(
-                        presentation?.href(
-                          item.source_type,
-                          item.source_id,
-                          item.parameters,
-                          item.event_type,
-                        ) ?? "/app/notifications",
-                      );
+                      router.push(href(item) ?? accountPaths.notifications);
                     }}
                   >
                     <span className="ui-stack gap-1">
-                      <strong>
-                        {presentation?.title(item.event_type) ?? t("notifications.generic")}
-                      </strong>
+                      <strong>{title(item)}</strong>
                       <DateText value={item.created_at} includeTime />
                       {!item.read_at && <span>{t("notifications.unread")}</span>}
                     </span>
@@ -136,7 +111,7 @@ function InboxBell({ className }: { className?: string }) {
           )}
           {read.isError && <ErrorState error={read.error} />}
           <div className="page-actions">
-            <NavigationLink className="w-full" href="/app/notifications" onClick={close}>
+            <NavigationLink className="w-full" href={accountPaths.notifications} onClick={close}>
               {t("notifications.all")}
             </NavigationLink>
           </div>

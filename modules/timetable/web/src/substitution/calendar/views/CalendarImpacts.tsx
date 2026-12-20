@@ -2,6 +2,7 @@ import type { EventRead } from "@bod/api-client";
 
 import {
   addDays,
+  clampPageOffset,
   DateRangePicker,
   DateText,
   EmptyState,
@@ -56,7 +57,7 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
   const rows = (query.data ?? []).filter(
     (row) => can("calendar.manage") || row.organizer_id === user?.id,
   );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel className="ui-stack">
       <PanelHeader title={t("eventImpact.title")} description={t("eventImpact.hint")} />

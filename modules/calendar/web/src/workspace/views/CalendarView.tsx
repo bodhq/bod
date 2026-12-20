@@ -4,6 +4,7 @@ import {
   AgendaMonth,
   AsyncList,
   addDays,
+  agendaPeriod,
   Button,
   ChoiceGroup,
   DateRangePicker,
@@ -47,18 +48,8 @@ export function CalendarView() {
     to >= from &&
     to <= addDays(from, 364)
   );
-  const calendar = monthRange(
-    isSchoolDate(month) ? month : isSchoolDate(requested) ? requested : day,
-  );
-  const selected =
-    monthly && isSchoolDate(requested) && requested >= calendar.from && requested <= calendar.to
-      ? requested
-      : "";
-  const monthList = useMonthEvents(
-    schoolInstant(`${calendar.from}T00:00`),
-    schoolInstant(`${addDays(calendar.to, 1)}T00:00`),
-    monthly,
-  );
+  const { range: calendar, selected, start, end } = agendaPeriod(month, requested, day, monthly);
+  const monthList = useMonthEvents(start, end, monthly);
   const dates = (item: EventRead) => daysInPeriod(item.starts_at, item.ends_at, calendar);
   const showMonth = (date: string, focus = "") =>
     selectMonth(monthRange(date || day).from, { from: "", to: "", eventDay: focus });
@@ -67,10 +58,7 @@ export function CalendarView() {
     { value: "7", label: t("nextWeek") },
     { value: "30", label: t("nextMonth") },
   ];
-  const range =
-    isSchoolDate(from) && isSchoolDate(to) && to >= from && to <= addDays(from, 364)
-      ? { from, to }
-      : { from: day, to: addDays(day, 29) };
+  const range = monthly ? { from: day, to: addDays(day, 29) } : { from, to };
   const active = presets.find(
     (item) => range.from === day && range.to === addDays(day, Number(item.value) - 1),
   );

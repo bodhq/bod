@@ -91,7 +91,9 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                   {match && (
                     <NavigationButton
                       size="default"
-                      aria-label={t("directory.open", { room: rowLabel(room) })}
+                      aria-label={t("directory.open", {
+                        room: [room.code, room.name].filter(Boolean).join(", "),
+                      })}
                       title={rowLabel(room)}
                       {...events(room)}
                     >
@@ -112,13 +114,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
             const inactive = room.is_active === false;
             return (
               <li key={String(room.id)} data-highlight={highlight === room || undefined}>
-                <NavigationButton
-                  size="default"
-                  aria-label={[code, name, seats, inactive ? t("directory.inactive") : ""]
-                    .filter(Boolean)
-                    .join(", ")}
-                  {...events(room)}
-                >
+                <NavigationButton size="default" aria-description={seats} {...events(room)}>
                   <span className="room-identity">
                     <strong>{code}</strong>
                     <span>{name}</span>
