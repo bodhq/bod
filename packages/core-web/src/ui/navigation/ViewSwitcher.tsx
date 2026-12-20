@@ -39,7 +39,7 @@ export function ViewSwitcher({
   const compactPreference = useContext(NavigationIconsOnly);
   const iconsOnly = compactPreference && items.every((item) => item.icon);
   return (
-    <ResponsiveNavigation>
+    <ResponsiveNavigation label={label} current={items.find((item) => item.id === value)?.title}>
       <nav
         ref={nav}
         aria-label={label}
