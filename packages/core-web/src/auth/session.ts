@@ -36,7 +36,8 @@ export async function refreshAuthUser(
       networkMode: "always",
       queryFn: async ({ signal }) => {
         try {
-          return await getMe({ signal });
+          // sdileny dotaz muze potrebovat i dalsi obrazovka po odpojeni volajiciho
+          return await getMe({ signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) });
         } catch (error) {
           // o ukonceni relace rozhoduje az kontrola verze po dokonceni dotazu
           if (isUnauthenticated(error)) return null;

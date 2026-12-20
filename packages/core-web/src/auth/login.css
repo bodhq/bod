@@ -5,36 +5,24 @@
     overflow: clip;
   }
   .login-view {
+    --focus-scroll-margin: var(--bod-space-4);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr auto 1fr;
-    height: 100dvh;
-    overflow-y: auto;
+    min-height: 100dvh;
     place-items: center;
-    padding-block: max(var(--bod-space-6), env(safe-area-inset-top))
-      max(var(--bod-space-6), env(safe-area-inset-bottom));
-    padding-inline: max(var(--bod-space-4), env(safe-area-inset-left))
-      max(var(--bod-space-4), env(safe-area-inset-right));
+    padding-block: max(var(--bod-space-6), var(--bod-safe-top))
+      max(var(--bod-space-6), var(--bod-safe-bottom));
+    padding-inline: max(var(--bod-space-4), var(--bod-safe-left))
+      max(var(--bod-space-4), var(--bod-safe-right));
     background: transparent;
     color: var(--color-text-primary);
   }
   .login-main {
     grid-row: 2;
-    position: relative;
-    isolation: isolate;
     min-width: 0;
     width: min(100%, 26rem);
-  }
-  /* prechod kopiruje skutecne rozmery karty */
-  .login-main::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    border-radius: var(--radius-panel);
-    background: var(--theme-surface-0);
-    filter: blur(clamp(1.5rem, 4vmin, 3rem));
+    outline: none;
   }
   .login-main[data-wide] {
     width: min(100%, 46rem);
@@ -45,7 +33,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--section-gap);
   }
-  .login-panel .panel-header h1 {
+  .login-panel > .panel-header h1 {
     font-size: clamp(var(--bod-type-section), 20cqi, var(--bod-type-page));
     line-height: 1.2;
     text-wrap: balance;
@@ -68,14 +56,30 @@
     flex-direction: column;
     min-width: 0;
   }
+  .login-form {
+    gap: var(--bod-space-2);
+  }
   .login-fields {
     gap: var(--bod-space-5);
   }
+  .login-placeholder {
+    min-height: 25rem;
+    justify-content: space-between;
+  }
+  .login-placeholder .ui-skeleton[data-variant="control"],
+  .login-panel .ui-recovery-content .ui-skeleton[data-variant="control"] {
+    width: 100%;
+  }
   .login-recovery {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
     min-width: 0;
-    gap: var(--bod-space-1);
+    gap: var(--bod-space-1) var(--bod-space-3);
     margin-block-start: var(--bod-space-3);
+  }
+  .login-recovery > .ui-navigation-button[data-size] {
+    flex: 1 1 max-content;
+    padding-inline: var(--bod-space-1);
   }
   .login-footer {
     grid-row: 3;
@@ -92,8 +96,8 @@
   .login-panel:has(> .login-form) {
     gap: var(--bod-space-1);
   }
-  .login-form {
-    gap: var(--bod-space-2);
+  .login-panel:has(> .ui-recovery-content) .login-preferences {
+    margin-bottom: 0;
   }
 
   .login-glass {
@@ -133,27 +137,25 @@
     @media (display-mode: browser) and (aspect-ratio < 1 / 1) and (width < 48rem) {
       :root:has(.login-scene:not(.auth-preview)),
       :root[data-auth-entry]:has(.auth-preview) {
-        overflow: hidden;
         overscroll-behavior-y: none;
         scrollbar-width: none;
-        scroll-snap-type: y mandatory;
       }
-      .login-scene {
+      .login-scene:not(.auth-preview) {
         padding-top: var(--bod-space-16);
       }
-      .login-view {
-        overscroll-behavior-y: none;
-        scroll-snap-align: start;
+      .auth-preview .login-glass {
+        top: calc(-1 * var(--bod-space-16));
       }
-      .auth-preview {
+      .auth-preview,
+      .login-view[data-fits]:not(:has(input:focus, textarea:focus)) {
         touch-action: pinch-zoom;
       }
     }
   }
   @media (max-height: 43rem) {
     .login-view {
-      padding-block: max(var(--bod-space-3), env(safe-area-inset-top))
-        max(var(--bod-space-3), env(safe-area-inset-bottom));
+      padding-block: max(var(--bod-space-3), var(--bod-safe-top))
+        max(var(--bod-space-3), var(--bod-safe-bottom));
     }
     .login-preferences {
       margin-block: 0;

@@ -4,6 +4,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { getSessions } from "../api";
+import { authPaths } from "../routes";
 import { replaceAuthUser, revokeSessionsInOrder } from "../session";
 import { useAuthStore, useAuthUser } from "../store";
 
@@ -28,7 +29,7 @@ function useRevokeSessions<T>(toIds: (value: T) => string[], successMessage: str
       if (version !== useAuthStore.getState().sessionVersion) return;
       if (currentRevoked) {
         if (!(await replaceAuthUser(queryClient, null, version))) return;
-        router.replace("/login");
+        router.replace(authPaths.login);
       } else {
         toast.success(successMessage);
       }

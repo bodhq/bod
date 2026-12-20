@@ -8,34 +8,22 @@ import { Logo } from "../../ui/brand/Logo";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { PageHeader, useDocumentTitle } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
-import { useAuthViewport } from "../hooks/useAuthViewport";
+import { useAuthLayout } from "../hooks/useAuthLayout";
 
-export function AuthFrame({
-  title,
-  description,
-  wide = false,
-  children,
-}: {
-  title: string;
-  description?: string;
-  wide?: boolean;
-  children: ReactNode;
-}) {
+export function AuthScene({ wide, children }: { wide?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
-  const viewport = useAuthViewport();
-  useDocumentTitle(title);
+  const { viewport, main } = useAuthLayout();
   return (
     <div className="login-scene">
       <GlassBackdrop className="login-glass" />
       <div ref={viewport} className="login-view">
-        <main className="login-main" data-wide={wide || undefined}>
-          <Panel className="login-panel">
+        <main ref={main} tabIndex={-1} className="login-main" data-wide={wide || undefined}>
+          <Panel surface="card" className="login-panel">
             <div className="login-preferences">
               <LanguageChoice compact />
               <ThemeToggle />
             </div>
-            <PageHeader title={title} description={description} showBreadcrumbs={false} />
-            <Suspense fallback={<LoadingState layout="detail" />}>{children}</Suspense>
+            {children}
           </Panel>
         </main>
         <footer className="login-footer">
@@ -43,5 +31,25 @@ export function AuthFrame({
         </footer>
       </div>
     </div>
+  );
+}
+
+type AuthContentProps = { title: string; description?: string; children: ReactNode };
+
+export function AuthContent({ title, description, children }: AuthContentProps) {
+  useDocumentTitle(title);
+  return (
+    <>
+      <PageHeader title={title} description={description} showBreadcrumbs={false} />
+      <Suspense fallback={<LoadingState layout="detail" />}>{children}</Suspense>
+    </>
+  );
+}
+
+export function AuthFrame({ wide, ...content }: AuthContentProps & { wide?: boolean }) {
+  return (
+    <AuthScene wide={wide}>
+      <AuthContent {...content} />
+    </AuthScene>
   );
 }

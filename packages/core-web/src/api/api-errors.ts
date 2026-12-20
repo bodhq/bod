@@ -31,6 +31,11 @@ export type ApiError = Error & {
   context?: Record<string, unknown>;
 };
 
+export function localizedApiError(cause: ApiError, message: string): ApiError {
+  const { code, reason, context, status } = cause;
+  return Object.assign(new Error(message, { cause }), { code, reason, context, status });
+}
+
 export function isUncertainCommandError(error: unknown): boolean {
   const failure = error as ApiError | null;
   return !!failure && (!failure.status || failure.status === 408 || failure.status >= 500);

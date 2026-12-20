@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { usePermissions } from "../../auth/hooks/usePermissions";
-import { identityApi, secondFactor, validSecondFactor } from "../../auth/identity-api";
+import { identityApi } from "../../auth/identity-api";
+import { authPaths } from "../../auth/routes";
 import { replaceAuthUser } from "../../auth/session";
 import { useAuthStore } from "../../auth/store";
+import { secondFactor, validOtp, validSecondFactor } from "../../auth/validations";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
@@ -74,7 +76,7 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
       } else {
         await identityApi.disable({ password, ...secondFactor(factor) });
         clearProof();
-        if (await replaceAuthUser(client, null, version)) router.replace("/login");
+        if (await replaceAuthUser(client, null, version)) router.replace(authPaths.login);
       }
     },
   });
@@ -95,7 +97,7 @@ export function useMfaSettings(onEnrollment: (codes: string[]) => void) {
   }, [enrollment, save.isPending]);
 
   const valid =
-    !!password && (enrollment ? /^\d{6}$/.test(factor) : !enabled || validSecondFactor(factor));
+    !!password && (enrollment ? validOtp(factor) : !enabled || validSecondFactor(factor));
   return {
     status,
     canManage,
