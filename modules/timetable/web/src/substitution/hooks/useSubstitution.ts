@@ -35,8 +35,10 @@ export function useSubstitution() {
     can,
     ownRequests,
   );
-  const [from, setFrom] = useQueryValue("changesFrom", today());
-  const [to] = useQueryValue("changesTo", from);
+  const [start, setFrom] = useQueryValue("changesFrom");
+  const from = start || today();
+  const upcoming = !start && section === "requests" && ownRequests && !can("timetable.substitute");
+  const [to] = useQueryValue("changesTo", upcoming ? addDays(from, 6) : from);
   const period = { from, to };
   const validPeriod =
     isSchoolDate(from) && isSchoolDate(to) && from <= to && to <= addDays(from, 92);
