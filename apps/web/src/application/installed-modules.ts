@@ -13,22 +13,39 @@ export class ModuleLoadError extends Error {
   }
 }
 
+export interface LoadedModules {
+  modules: FrontendModule[];
+  publicApis: ReadonlyMap<string, unknown>;
+}
+
 export async function loadModules(
   catalog: PluginCatalog,
   onDefinitions?: (definitions: ModuleDefinition[]) => void,
-): Promise<FrontendModule[]> {
+): Promise<LoadedModules> {
   const mismatchKey = "bod:core-version-mismatch";
   if (catalog.core_version !== version) {
     const mismatch = `${version}:${catalog.core_version}`;
-    if (sessionStorage.getItem(mismatchKey) === mismatch) {
-      throw new ModuleLoadError("versionMismatch");
+    let retry = false;
+    try {
+      if (sessionStorage.getItem(mismatchKey) !== mismatch) {
+        sessionStorage.setItem(mismatchKey, mismatch);
+        retry = true;
+      }
+    } catch {
+      // bez ulozeni znacky by se aplikace mohla obnovovat donekonecna
     }
-    sessionStorage.setItem(mismatchKey, mismatch);
+    if (!retry) throw new ModuleLoadError("versionMismatch");
     window.location.reload();
     throw new ModuleLoadError("updating");
   }
-  sessionStorage.removeItem(mismatchKey);
+  try {
+    sessionStorage.removeItem(mismatchKey);
+  } catch {
+    // pri shode verzi neni uloziste pro spusteni potreba
+  }
+  if (!catalog.modules.length) return { modules: [], publicApis: new Map() };
   registerRemotes(catalog.modules.map((item) => ({ name: item.id, entry: item.entry })));
+  const publicApis = new Map<string, unknown>();
   const definitions: ModuleDefinition[] = [];
   // stahovani neblokuje zobrazeni definic; jejich inicializace dodrzuje zavislosti
   await Promise.all([
@@ -44,8 +61,9 @@ export async function loadModules(
         // verejne API musi byt pripravene drive, nez se inicializuje dalsi agenda
         const api = await loadRemote(`${item.id}/public`);
         const entry = await loadRemote<{ definition: ModuleDefinition }>(`${item.id}/definition`);
-        if (!api || !entry || entry.definition.id !== item.id)
+        if (!api || entry?.definition?.id !== item.id)
           throw new ModuleLoadError({ invalidModule: item.id });
+        publicApis.set(item.id, api);
         definitions.push(entry.definition);
         onDefinitions?.([...definitions]);
       }
@@ -55,8 +73,7 @@ export async function loadModules(
   // katalog API uz radi moduly podle deklarovanych zavislosti
   for (const item of catalog.modules) {
     const entry = await loadRemote<{ default: FrontendModule }>(`${item.id}/plugin`);
-    if (!entry || entry.default.id !== item.id)
-      throw new ModuleLoadError({ invalidModule: item.id });
+    if (entry?.default?.id !== item.id) throw new ModuleLoadError({ invalidModule: item.id });
     modules.push({
       ...entry.default,
       extensions: {
@@ -72,5 +89,5 @@ export async function loadModules(
       },
     });
   }
-  return modules;
+  return { modules, publicApis };
 }

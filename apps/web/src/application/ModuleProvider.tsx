@@ -1,10 +1,12 @@
 import {
   AppShell,
   AuthProvider,
+  authPaths,
   ExtensionProvider,
   type FrontendModule,
   HOME_NAVIGATION,
-  type ModuleDefinition,
+  LoadingState,
+  matchesNavigationPath,
   navigationTitle,
   pluginCatalogQuery,
   RecordCatalogProvider,
@@ -17,12 +19,14 @@ import {
   WorkspaceLoading,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { ModuleCatalog } from "./catalog";
-import { loadModules, ModuleLoadError } from "./installed-modules";
+import { useInstalledModules } from "./hooks/useInstalledModules";
 import { moduleNavigation, workspaceBreadcrumbs } from "./navigation";
 import { notificationPresentation } from "./notification-presentation";
+import { OverviewApiProvider, overviewApis } from "./overview/api";
+import { OverviewLoading } from "./overview/views/OverviewLoading";
 import { PageBoundary } from "./PageBoundary";
 
 function reloadApplication() {
@@ -32,58 +36,39 @@ function reloadApplication() {
 export function ModuleProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { t: app } = useTranslation("application");
-  const [modules, setModules] = useState<FrontendModule[] | null>(null);
-  const [definitions, setDefinitions] = useState<ModuleDefinition[]>([]);
-  const [loadError, setLoadError] = useState<ModuleLoadError["reason"] | "unknown" | null>(null);
-  const catalog = useMemo(
-    () => ({
-      resources: (modules ?? definitions).flatMap((module) => module.resources),
-      workflows: (modules ?? definitions).flatMap((module) => module.workflows),
-    }),
-    [modules, definitions],
-  );
   const pathname = usePathname();
   const params = useSearchParams();
   const user = useAuthUser();
   const can = usePermissions();
   // prvni overeni relace vycisti cache, katalog proto nacitame az po nem
   const { data: plugins, isError } = useQuery({ ...pluginCatalogQuery, enabled: !!user });
-  const failed = isError ? "catalog" : loadError;
-  useEffect(() => {
-    if (!plugins) return;
-    let active = true;
-    void loadModules(plugins, (value) => {
-      const href = value.at(-1)?.navigation.href;
-      const path = window.location.pathname;
-      if (active && href && (path === href || path.startsWith(`${href}/`))) setDefinitions(value);
-    })
-      .then((value) => {
-        if (active) setModules(value);
-      })
-      .catch((error: unknown) => {
-        if (active) setLoadError(error instanceof ModuleLoadError ? error.reason : "unknown");
-      });
-    return () => {
-      active = false;
-    };
-  }, [plugins]);
+  const { loaded, definitions, error } = useInstalledModules(user ? plugins : undefined);
+  const failed = isError ? "catalog" : error;
+  const modules = loaded?.modules;
+  const apis = useMemo(() => loaded && overviewApis(loaded.publicApis), [loaded]);
+  const catalog = useMemo(
+    () => ({
+      resources: definitions.flatMap((module) => module.resources),
+      workflows: definitions.flatMap((module) => module.workflows),
+    }),
+    [definitions],
+  );
   const installed = useMemo<FrontendModule[]>(
     () => modules ?? definitions.map((definition) => ({ ...definition, pages: [] })),
     [modules, definitions],
   );
   const role = installed.map((module) => module.audience?.(user)).find(Boolean);
-  const LoadingView =
-    installed.find(
-      (module) =>
-        module.canAccess(can, role) &&
-        (pathname === module.navigation.href || pathname.startsWith(`${module.navigation.href}/`)),
-    )?.loading ?? WorkspaceLoading;
   const personal = role === "student" || role === "parent";
   const { resources } = catalog;
   const accessible = useMemo(
     () => installed.filter((module) => module.canAccess(can, role)),
     [installed, can, role],
   );
+  const LoadingView =
+    (pathname === authPaths.home && definitions.length === plugins?.modules.length
+      ? OverviewLoading
+      : accessible.find((module) => matchesNavigationPath(pathname, module.navigation.href))
+          ?.loading) ?? WorkspaceLoading;
   const navigation = useMemo(
     () => [
       ...HOME_NAVIGATION,
@@ -153,14 +138,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
               </AppShell>
             )}
             onRetry={failed ? reloadApplication : undefined}
-            fallback={
-              <>
-                <span className="sr-only" role="status">
-                  {t("common.loading")}
-                </span>
-                <WorkspaceLoading />
-              </>
-            }
+            fallback={<LoadingState placeholder={<WorkspaceLoading />} />}
           >
             <PageBoundary route={pathname}>
               {failed ? (
@@ -176,19 +154,10 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
                   }
                   onRetry={reloadApplication}
                 />
-              ) : !modules ? (
-                <>
-                  <span className="sr-only" role="status">
-                    {t("common.loading")}
-                  </span>
-                  <div aria-busy="true">
-                    <div aria-hidden="true" inert>
-                      <LoadingView />
-                    </div>
-                  </div>
-                </>
+              ) : !apis ? (
+                <LoadingState placeholder={<LoadingView />} />
               ) : (
-                content
+                <OverviewApiProvider value={apis}>{content}</OverviewApiProvider>
               )}
             </PageBoundary>
           </AuthProvider>
