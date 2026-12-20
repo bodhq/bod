@@ -102,15 +102,26 @@ export function GenerationSetup({
             icon={<WandSparkles size={19} />}
             description={String(model.version.name ?? "")}
             actions={
-              <Button
-                disabled={!m.valid || !!m.inputProblems.length || (noGaps && m.mode === "fill")}
-                isLoading={m.start.isPending}
-                onClick={() => m.start.mutate()}
-              >
-                {t("generator.start")}
-              </Button>
+              m.staleStart ? (
+                <Button
+                  isLoading={m.reloadInputs.isPending}
+                  onClick={() => m.reloadInputs.mutate()}
+                >
+                  {t("commands.reload")}
+                </Button>
+              ) : (
+                <Button
+                  disabled={!m.valid || !!m.inputProblems.length || (noGaps && m.mode === "fill")}
+                  isLoading={m.start.isPending}
+                  onClick={() => m.start.mutate()}
+                >
+                  {t("generator.start")}
+                </Button>
+              )
             }
           />
+          {m.staleStart && <p role="alert">{t("generator.inputsChanged")}</p>}
+          {m.staleStart && m.reloadInputs.isError && <ErrorState error={m.reloadInputs.error} />}
           {saved && (
             <RecordRow
               title={t("generator.savedProposal")}
@@ -148,7 +159,7 @@ export function GenerationSetup({
               }))}
           />
           <DetailSection title={t("generator.scope")}>
-            {(m.inputs.filtered || m.inputs.assignment) && (
+            {(m.inputs.filtered || m.inputs.assignment || m.scope !== "all") && (
               <ChoiceGroup
                 label={t("generator.scope")}
                 value={m.scope}

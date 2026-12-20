@@ -62,7 +62,7 @@ export function TimetableGeneration({
   const run = m.result.data?.run,
     result = m.result.data?.result;
   const active = !!run && generationActive(run);
-  const pending = m.start.isPending || m.control.isPending;
+  const pending = m.start.isPending || m.control.isPending || m.reloadInputs.isPending;
   const applied = !!run?.accepted_at;
   const stale =
     !!run &&
@@ -294,7 +294,7 @@ export function TimetableGeneration({
           </>
         )
       )}
-      {m.start.isError && (
+      {m.start.isError && !m.staleStart && (
         <ErrorState
           error={m.start.error}
           message={

@@ -1,6 +1,8 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "generator.inputsChanged":
+    "Podklady se změnily. Obnovte je, zkontrolujte rozsah výuky a potom spusťte sestavení znovu.",
   "generator.previousAttempt": "Poslední zlepšení v minulém pokusu",
   "generator.trendTitle": "Od prvního srovnatelného návrhu",
   "generator.showTransfers": "Ukázat přesuny",
@@ -324,6 +326,8 @@ export const cs = {
 } as const;
 
 export const en = {
+  "generator.inputsChanged":
+    "The inputs have changed. Reload them, review the scope and start generation again.",
   "generator.previousAttempt": "Last gain in a previous attempt",
   "generator.trendTitle": "Since the first comparable proposal",
   "generator.showTransfers": "View room changes",
