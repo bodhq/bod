@@ -11,12 +11,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import sbom from "rollup-plugin-sbom";
 import { defineConfig, normalizePath } from "vite";
 
-import { applyAppearance } from "../../packages/core-web/src/appearance/attributes";
-import { ShellPlaceholder } from "../../packages/core-web/src/shell/components/ShellFrame";
+// vite musi pri nacteni konfigurace zabalit i zdrojove tsx
+import { applyAppearance, ShellPlaceholder } from "../../packages/core-web/src/bootstrap";
 import { moduleNames, webPackage, workspace } from "./config/modules";
+import { schemaBuild } from "./config/schema-build";
 import { prepareAppearance } from "./src/bootstrap";
 
-// One build contract for the application host and independently shipped agendas.
+// spolecne sestaveni hostitele i samostatne distribuovanych agend
 export default defineConfig(({ mode }): import("vite").UserConfig => {
   const id = process.env.BOD_MODULE;
   const { root, source, pkg } = webPackage(id);
@@ -66,6 +67,42 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
     publicDir: id ? false : "public",
     plugins: [
       react(),
+      schemaBuild(),
+      mode === "production" && {
+        name: "bod-chunk-budget",
+        apply: "build",
+        enforce: "post",
+        generateBundle(_, bundle) {
+          const limit = id ? 420_000 : 1_000_000;
+          for (const chunk of Object.values(bundle)) {
+            if (chunk.type !== "chunk") continue;
+            const size = Buffer.byteLength(chunk.code);
+            if (size > limit) {
+              this.error(
+                `${chunk.fileName} má ${size} B a překračuje limit ${limit} B. Zkontrolujte importy a odložené načítání.`,
+              );
+            }
+          }
+        },
+      },
+      !id && {
+        name: "bod-emoji-data",
+        apply: "build",
+        enforce: "pre",
+        transform(code, file) {
+          if (!file.endsWith("/emojibase-data/en/data.json")) return;
+          // vynechame technicka pole, zachovame vsechny varianty i vyhledavaci hesla
+          return JSON.stringify(JSON.parse(code), [
+            "emoji",
+            "label",
+            "group",
+            "version",
+            "tone",
+            "tags",
+            "skins",
+          ]);
+        },
+      },
       !id && {
         name: "refresh-workspace-core",
         apply: "serve",

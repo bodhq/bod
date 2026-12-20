@@ -15,5 +15,11 @@ Jediná Vite konfigurace obsluhuje host i samostatné moduly. Module Federation
 sdílí React a veřejné `@bod/core`; `public.ts` je veřejné API agendy.
 Interní soubory jiné agendy se neimportují.
 
+Při sestavení Vite vynechá nepoužitá validační schémata generovaného klienta.
+Úprava v `config/schema-build.ts` předpokládá, že vytvoření schématu nemá
+vedlejší účinky. Po aktualizaci generátoru ověř výstup i
+[velikosti balíčků](../../docs/content/development/testing.md#velikost-frontendových-balíčků).
+Přehled emoji si ponechává názvy, hledané výrazy a varianty, které využívá výběr v aplikaci.
+
 [Vývoj](../../docs/content/development/setup.md) | [Architektura](../../docs/content/development/architecture.md) |
-[Design system](../../docs/content/development/design-system.md) | [Nasazení](../../docs/content/operations/deployment.md)
+[Sdílené rozhraní](../../docs/content/development/design-system.md) | [Nasazení](../../docs/content/operations/deployment.md)
