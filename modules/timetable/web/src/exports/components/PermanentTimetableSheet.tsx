@@ -15,24 +15,16 @@ export function PermanentTimetableSheet({
   scope,
   name,
   className,
-  plan,
-  version,
-  status,
   validFrom,
   validTo,
-  note,
 }: {
   content: RefObject<HTMLDivElement | null>;
   sheet: PermanentSheet;
   scope: PermanentScope;
   name: string;
   className?: string;
-  plan?: string;
-  version?: string;
-  status?: string;
   validFrom?: string | null;
   validTo?: string | null;
-  note?: string;
 }) {
   const { t, i18n } = useTranslation("timetable");
   const from = validFrom && dateLabel(validFrom);
@@ -221,7 +213,6 @@ export function PermanentTimetableSheet({
             </div>
             <footer className="permanent-sheet-footer">
               {sheet.weeks.length > 1 && <p>{t("permanent.unmarkedLessons")}</p>}
-              {note && <p>{note}</p>}
               <dl className="permanent-sheet-legend">
                 {sheet.subjects.map((subject) => (
                   <div key={subject.id}>
@@ -230,14 +221,6 @@ export function PermanentTimetableSheet({
                   </div>
                 ))}
               </dl>
-              {version && (
-                <div className="permanent-sheet-validity">
-                  <span>
-                    {[t(`permanent.${scope}`), plan, version].filter(Boolean).join(" / ")}
-                  </span>
-                  <span>{status}</span>
-                </div>
-              )}
             </footer>
           </article>
         </div>

@@ -1,5 +1,5 @@
-import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ScheduleBellSchedule } from "../schedule/api";
+import type { BoardLesson } from "../schedule/board-lesson";
 import type { TimetablePeriod } from "./components/TimetableGrid";
 
 import { addDays, timeLabel, today } from "@bod/core";
@@ -35,10 +35,14 @@ export function scheduleDays(start: string, locale: string, weekend: boolean, re
 
 // stejny cas predstavuje jednu bunku; skutecna vyuka nesmi zmizet pri chybejicim zvoneni
 export function schedulePeriods(
-  lessons: ScheduleLesson[],
+  lessons: BoardLesson[],
   schedules: ScheduleBellSchedule[],
 ): TimetablePeriod[] {
-  const versions = new Set(lessons.map((lesson) => lesson.timetable_version_id));
+  const versions = new Set(
+    lessons.flatMap((lesson) =>
+      "timetable_version_id" in lesson ? [lesson.timetable_version_id] : [],
+    ),
+  );
   const periods = new Map<string, TimetablePeriod>();
   const positions = new Map<string, Set<number>>();
   for (const schedule of schedules) {

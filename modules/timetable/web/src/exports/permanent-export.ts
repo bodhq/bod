@@ -58,23 +58,6 @@ export type PermanentSheet = {
   weeks: VersionOverview["cycle_weeks"];
 };
 
-export function permanentChoices(overview: PermanentContent, scope: PermanentScope) {
-  if (scope === "student") return [];
-  const choices = new Map<string, string>();
-  if (scope === "room") {
-    for (const entry of overview.entries)
-      if (entry.room_id)
-        choices.set(entry.room_id, entry.room_code ?? entry.room_name ?? entry.room_id);
-  } else {
-    for (const assignment of overview.assignments)
-      choices.set(
-        scope === "group" ? assignment.group_id : assignment.teacher_id,
-        scope === "group" ? assignment.group_name : assignment.teacher_name,
-      );
-  }
-  return [...choices].map(([value, label]) => ({ value, label }));
-}
-
 // shodne hodiny odecteme napric tydny po jedne, odlisnosti si ponechaji oznaceni tydne
 export function permanentSheet(
   overview: PermanentContent,

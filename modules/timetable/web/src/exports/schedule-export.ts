@@ -1,4 +1,4 @@
-import type { ScheduleLesson } from "@bod/api-client/types.gen";
+import { type BoardLesson, isCancelled, lessonKey, lessonRoom } from "../schedule/board-lesson";
 
 const escapeCalendar = (value: string) =>
   value
@@ -26,14 +26,14 @@ function fold(line: string) {
   }
   return result + current;
 }
-export function scheduleCalendar(
-  lessons: ScheduleLesson[],
-  description: (lesson: ScheduleLesson) => string,
+export function scheduleCalendar<T extends BoardLesson>(
+  lessons: T[],
+  description: (lesson: T) => string,
   now = new Date(),
 ) {
   const seen = new Set<string>();
   const events = lessons.flatMap((lesson) => {
-    const id = `${lesson.timetable_entry_id}:${lesson.scheduled_date}`;
+    const id = lessonKey(lesson);
     if (seen.has(id)) return [];
     seen.add(id);
     return [
@@ -44,8 +44,8 @@ export function scheduleCalendar(
       `DTEND:${calendarTime(lesson.ends_at)}`,
       `SUMMARY:${escapeCalendar(lesson.subject_name)}`,
       `DESCRIPTION:${escapeCalendar(description(lesson))}`,
-      `LOCATION:${escapeCalendar(lesson.room_code ?? lesson.room_name ?? "")}`,
-      `STATUS:${lesson.change_type === "cancelled" ? "CANCELLED" : "CONFIRMED"}`,
+      `LOCATION:${escapeCalendar(lessonRoom(lesson) ?? "")}`,
+      `STATUS:${isCancelled(lesson) ? "CANCELLED" : "CONFIRMED"}`,
       "END:VEVENT",
     ];
   });

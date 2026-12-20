@@ -7,9 +7,6 @@ import {
   contextSurface,
   DetailList,
   i18n as moduleI18n,
-  NavigationButton,
-  PanelHeader,
-  Popover,
   type RowAction,
   RowActionItems,
   Skeleton,
@@ -17,9 +14,10 @@ import {
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { LockKeyhole, X } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 
 import { teacherSurname } from "../names";
+import { LessonPopover } from "./LessonPopover";
 
 type LessonProps = {
   title: string;
@@ -28,6 +26,8 @@ type LessonProps = {
   group?: string;
   groupLabel?: string;
   selectLabel?: string;
+  hideRoom?: boolean;
+  hideTeacher?: boolean;
   room?: string;
   teacher?: string;
   warning?: string;
@@ -92,6 +92,8 @@ export function TimetableLesson({
   selectLabel,
   room,
   teacher,
+  hideTeacher,
+  hideRoom,
   warning,
   cancelled,
   locked,
@@ -112,12 +114,12 @@ export function TimetableLesson({
   const content = pending ? (
     <>
       <span className="timetable-lesson-subject">
-        <Skeleton variant="title" />
-        <Skeleton />
+        <Skeleton grouped variant="title" />
+        <Skeleton grouped />
       </span>
       <span className="timetable-lesson-context">
-        <Skeleton variant="badge" />
-        <Skeleton variant="badge" />
+        <Skeleton grouped variant="badge" />
+        <Skeleton grouped variant="badge" />
       </span>
     </>
   ) : (
@@ -138,7 +140,10 @@ export function TimetableLesson({
             <span className="timetable-context-label">
               {groupLabel ? (
                 <>
-                  <span className="timetable-group-short">{groupLabel}</span>
+                  <span className="timetable-group-short">
+                    {t("board.shortGroup", { name: groupLabel })}
+                  </span>
+                  <span className="timetable-group-letter">{groupLabel}</span>
                   <span className="timetable-group-name">
                     {t("board.subgroup", { name: groupLabel })}
                   </span>
@@ -149,7 +154,7 @@ export function TimetableLesson({
             </span>
           </ValueText>
         )}
-        {room && (
+        {room && !hideRoom && (
           <ValueText
             className="timetable-context-room"
             title={moduleI18n.t("timetable:copy.room2", { value0: room })}
@@ -157,7 +162,7 @@ export function TimetableLesson({
             <span className="timetable-context-label">{room}</span>
           </ValueText>
         )}
-        {teacher && (
+        {teacher && !hideTeacher && (
           <ValueText
             className="timetable-lesson-teacher"
             title={moduleI18n.t("timetable:copy.teacher", { value0: teacher })}
@@ -240,11 +245,8 @@ export function TimetableLesson({
           selectButton()
         )
       ) : (
-        <Popover
-          contextual
-          lazy
-          label={title}
-          size="detail"
+        <LessonPopover
+          title={title}
           trigger={(props) => (
             <button
               {...props}
@@ -260,80 +262,67 @@ export function TimetableLesson({
             </button>
           )}
         >
-          {(close) => (
-            <div className="ui-stack">
-              <PanelHeader
-                actionLayout="fixed"
-                title={title}
-                actions={
-                  <NavigationButton aria-label={t("copy.close")} onClick={close}>
-                    <X size={17} />
-                  </NavigationButton>
-                }
-              />
-              {detail ?? (
-                <>
-                  {(cancelled || warning) && (
-                    <BadgeGroup>
-                      {cancelled && (
-                        <Badge kind="status" tone="warning">
-                          {t("detail.cancelled")}
-                        </Badge>
-                      )}
-                      {warning && (
-                        <Badge kind="status" tone="warning">
-                          {warning}
-                        </Badge>
-                      )}
-                    </BadgeGroup>
+          {detail ?? (
+            <>
+              {(cancelled || warning) && (
+                <BadgeGroup>
+                  {cancelled && (
+                    <Badge kind="status" tone="warning">
+                      {t("detail.cancelled")}
+                    </Badge>
                   )}
-                  <DetailList
-                    layout="pairs"
-                    items={[
-                      ...(code
-                        ? [
-                            {
-                              key: "code",
-                              label: t("detail.code"),
-                              value: <ValueText>{code}</ValueText>,
-                            },
-                          ]
-                        : []),
-                      ...(group
-                        ? [
-                            {
-                              key: "group",
-                              label: t("detail.group"),
-                              value: <ValueText>{group}</ValueText>,
-                            },
-                          ]
-                        : []),
-                      ...(teacher
-                        ? [
-                            {
-                              key: "teacher",
-                              fullWidth: true,
-                              label: t("detail.teacher"),
-                              value: <ValueText>{teacher}</ValueText>,
-                            },
-                          ]
-                        : []),
-                      ...(room
-                        ? [
-                            {
-                              key: "room",
-                              label: t("detail.room"),
-                              value: <ValueText>{room}</ValueText>,
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                </>
+                  {warning && (
+                    <Badge kind="status" tone="warning">
+                      {warning}
+                    </Badge>
+                  )}
+                </BadgeGroup>
               )}
-            </div>
+              <DetailList
+                layout="pairs"
+                items={[
+                  ...(code
+                    ? [
+                        {
+                          key: "code",
+                          label: t("detail.code"),
+                          value: <ValueText>{code}</ValueText>,
+                        },
+                      ]
+                    : []),
+                  ...(group
+                    ? [
+                        {
+                          key: "group",
+                          label: t("detail.group"),
+                          value: <ValueText>{group}</ValueText>,
+                        },
+                      ]
+                    : []),
+                  ...(teacher
+                    ? [
+                        {
+                          key: "teacher",
+                          fullWidth: true,
+                          label: t("detail.teacher"),
+                          value: <ValueText>{teacher}</ValueText>,
+                        },
+                      ]
+                    : []),
+                  ...(room
+                    ? [
+                        {
+                          key: "room",
+                          label: t("detail.room"),
+                          value: <ValueText>{room}</ValueText>,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </>
           )}
-        </Popover>
+        </LessonPopover>
       )}
     </article>
   );

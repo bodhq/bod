@@ -18,16 +18,10 @@ export const cs = {
   "export.copied": "Adresa zkopírována",
   "export.copyFailed": "Adresu se nepodařilo zkopírovat.",
   "permanent.unmarkedLessons": "Hodiny bez označení platí každý týden.",
-  "permanent.groupLimited":
-    "Vazby na dělené skupiny nejsou dostupné. Export obsahuje přímé hodiny vybrané skupiny.",
   "permanent.open": "Tisk stálého rozvrhu",
   "permanent.title": "Rozvrh hodin",
   "permanent.hint":
     "Tisk zahrnuje stálou výuku bez suplování. U střídajících se hodin najdete označení týdne.",
-  "permanent.scope": "Čí rozvrh vytisknout",
-  "permanent.group": "Třída / skupina",
-  "permanent.teacher": "Vyučující",
-  "permanent.room": "Učebna",
   "permanent.weeks": "Zahrnuté hodiny",
   "permanent.allWeeks": "Společný rozvrh",
   "permanent.weekOnly": "Týden {{weeks}}",
@@ -80,16 +74,10 @@ export const en = {
   "export.copied": "Address copied",
   "export.copyFailed": "The address could not be copied.",
   "permanent.unmarkedLessons": "Unmarked lessons take place every week.",
-  "permanent.groupLimited":
-    "Split-group relationships are unavailable. The export includes lessons assigned directly to the selected group.",
   "permanent.open": "Print regular timetable",
   "permanent.title": "Timetable",
   "permanent.hint":
     "The printout shows regular lessons without substitutions. Alternating lessons include their week.",
-  "permanent.scope": "Whose timetable to print",
-  "permanent.group": "Class / group",
-  "permanent.teacher": "Teacher",
-  "permanent.room": "Room",
   "permanent.weeks": "Included lessons",
   "permanent.allWeeks": "Combined timetable",
   "permanent.weekOnly": "Week {{weeks}}",

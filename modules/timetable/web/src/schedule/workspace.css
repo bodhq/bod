@@ -1,10 +1,16 @@
 @layer components {
   .timetable-workspace {
+    background: var(--theme-surface-0);
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
     overflow-x: clip;
     container: schedule / inline-size;
+  }
+  .timetable-workspace > .ui-panel,
+  .timetable-board[data-workspace] > .ui-error,
+  .timetable-board[data-workspace] > .ui-panel-toolbar:has(> .ui-error) {
+    padding: var(--section-gap) var(--page-padding);
   }
   .schedule-lunch {
     padding: var(--bod-space-2) var(--bod-space-3);
@@ -16,9 +22,8 @@
     position: sticky;
     inset-block-start: var(--module-topbar-height, 0px);
     z-index: 5;
-    background: var(--theme-surface-100);
-    padding: var(--bod-space-2) var(--bod-space-4);
-    border-block-end: 1px solid var(--theme-border-subtle);
+    --bar-gutter: var(--bod-space-4);
+    padding-block: var(--bod-space-2);
   }
   .schedule-tools,
   .schedule-tools-extra,
@@ -60,13 +65,21 @@
   }
   .schedule-options:popover-open {
     max-height: min(30rem, var(--popup-available));
-    scroll-padding-top: 4rem;
+    scroll-padding-top: 7rem;
   }
-  .schedule-options .ui-field {
+  .schedule-options .schedule-lookup {
     position: sticky;
     top: 0;
     z-index: 1;
     background: var(--theme-surface-100);
+  }
+  @media (max-height: 32rem), (max-width: 26rem) {
+    .schedule-options .schedule-lookup {
+      position: static;
+    }
+    .schedule-options:popover-open {
+      scroll-padding-top: var(--bod-space-2);
+    }
   }
   .schedule-option {
     display: grid;
@@ -76,6 +89,17 @@
   }
   .schedule-modes {
     margin-inline-start: auto;
+  }
+  .schedule-modes > .ui-choice-group + .ui-choice-group {
+    position: relative;
+    padding-inline-start: var(--bod-space-2);
+  }
+  .schedule-modes > .ui-choice-group + .ui-choice-group::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--bod-space-2);
+    inset-inline-start: 0;
+    border-inline-start: 1px solid var(--theme-border-subtle);
   }
   .schedule-icons {
     gap: var(--bod-space-1);
@@ -90,6 +114,13 @@
     flex: 1 1 17rem;
     max-inline-size: 26rem;
   }
+  .schedule-validity {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bod-space-1) var(--bod-space-3);
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
   .schedule-tools-extra p {
     color: var(--color-text-secondary);
   }
@@ -102,12 +133,31 @@
     color: var(--color-text-secondary);
     padding: var(--bod-space-4);
   }
+  .schedule-next-day.ui-navigation-button {
+    text-align: start;
+    gap: var(--bod-space-4);
+  }
+  .schedule-next-day > span {
+    display: grid;
+    gap: var(--bod-space-1);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .schedule-next-day > span > span {
+    font-size: var(--bod-type-small);
+    color: var(--color-text-secondary);
+    font-weight: var(--bod-type-regular);
+  }
+  .schedule-next-day strong {
+    color: var(--color-text-primary);
+    font-weight: var(--bod-type-semibold);
+  }
   @container schedule (max-width: 60rem) {
     .schedule-controls:has(.schedule-tools-extra) {
       position: static;
     }
-    .timetable-board[data-workspace]:has(.schedule-tools-extra) thead th {
-      top: var(--module-topbar-height, 0px);
+    .timetable-board[data-workspace]:has(.schedule-tools-extra) {
+      --schedule-bar: 0px;
     }
     .schedule-tools {
       display: grid;
@@ -128,6 +178,16 @@
       width: 100%;
     }
   }
+  @container schedule (min-width: 42rem) and (max-width: 60rem) {
+    .schedule-tools[data-day-only]:has(> .schedule-period + .schedule-modes) {
+      display: flex;
+      flex-wrap: nowrap;
+    }
+    .schedule-tools[data-day-only] > .schedule-period + .schedule-modes {
+      width: auto;
+      flex: none;
+    }
+  }
   @container schedule (max-width: 72rem) {
     .schedule-changes-label {
       display: none;
@@ -135,12 +195,13 @@
   }
   @container schedule (max-width: 36rem) {
     .schedule-controls {
-      padding: var(--bod-space-1) var(--bod-space-2);
+      --bar-gutter: var(--bod-space-2);
+      padding-block: var(--bod-space-1);
     }
     .schedule-tools {
       gap: var(--bod-space-1);
     }
-    .schedule-tools > .ui-field {
+    .schedule-tools > :is(.ui-field, .schedule-picker) {
       grid-column: 1 / -1;
     }
     .schedule-label > span:first-child {
@@ -154,25 +215,38 @@
       margin: 0;
       width: 100%;
     }
-    .schedule-tools > .ui-field + .schedule-modes {
+    .schedule-tools > :is(.ui-field, .schedule-picker) + .schedule-modes {
       grid-column: 1 / -1;
     }
     .schedule-period {
       width: 100%;
     }
   }
-  @container schedule (max-width: 29rem) {
-    .schedule-tools:has(.schedule-changes-label) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .schedule-tools:has(.schedule-changes-label) .schedule-modes {
-      grid-column: 1 / -1;
-    }
-  }
   .schedule-today-icon {
     display: none;
   }
+  @container schedule (max-width: 26rem) {
+    .schedule-period[data-week] .ui-select-value {
+      white-space: normal;
+      text-wrap: balance;
+      text-align: center;
+    }
+    .schedule-period[data-week] .ui-date-range-control > svg:first-child {
+      display: none;
+    }
+    .schedule-period[data-week] .schedule-today-icon {
+      display: block;
+    }
+    .schedule-period[data-week] .schedule-today-label {
+      display: none;
+    }
+  }
   @container schedule (max-width: 22.75rem) {
+    .schedule-period[data-week] .ui-date-range-control {
+      padding-inline: var(--bod-space-1);
+      font-size: var(--bod-type-caption);
+      gap: var(--bod-space-1);
+    }
     .schedule-tools {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -184,6 +258,9 @@
     }
   }
   @container schedule (max-width: 19.5rem) {
+    .timetable-board[data-workspace] {
+      --schedule-bar: 0px;
+    }
     .schedule-controls {
       position: static;
     }
@@ -204,12 +281,28 @@
       grid-column: 2;
     }
   }
+  @container schedule (max-width: 60rem) {
+    .timetable-board[data-workspace] .timetable-day-picker {
+      padding-block: var(--bod-space-1);
+    }
+    .timetable-board[data-workspace] .day-choice-label {
+      gap: 0;
+      line-height: var(--leading-title);
+    }
+  }
+  @container schedule (min-width: 32rem) {
+    .timetable-board[data-workspace] .day-choice-label {
+      display: flex;
+      justify-content: center;
+      gap: var(--bod-space-1);
+    }
+  }
   @media (max-height: 36rem) {
     .schedule-controls {
       position: static;
     }
-    .timetable-workspace .timetable-board[data-workspace] thead th {
-      top: var(--module-topbar-height, 0px);
+    .timetable-workspace .timetable-board[data-workspace] {
+      --schedule-bar: 0px;
     }
   }
 }

@@ -1,4 +1,4 @@
-import type { ScheduleLesson } from "@bod/api-client/types.gen";
+import type { ExtraPublicRead, ScheduleLesson } from "@bod/api-client/types.gen";
 import type { useScheduleWorkspace } from "../hooks/useScheduleWorkspace";
 
 import {
@@ -6,13 +6,11 @@ import {
   dateLabel,
   EmptyState,
   ErrorState,
-  NavigationButton,
   personIdFor,
   rowLabel,
   schoolDay,
   timeLabel,
   useTranslation,
-  workspaceKey,
 } from "@bod/core";
 import { ChildPicker, schoolRole } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
@@ -36,8 +34,9 @@ import { classGroupLabel } from "../../grid/names";
 import { loadingPeriods, scheduleDays, schedulePeriods } from "../../grid/schedule-periods";
 import { AssignmentRequestsButton } from "../../preparation/assignment-requests/views/AssignmentRequests";
 import { PublishedExtraLessons } from "../../substitution/extra/components/PublishedExtraLessons";
-import { getLunchIntervals } from "../api";
+import { type BoardLesson, lessonKey, lessonRoom } from "../board-lesson";
 import {
+  belongs,
   commonClassLabel,
   indexSchedule,
   lessonChanges,
@@ -46,16 +45,16 @@ import {
   useScheduleEntities,
 } from "../entities";
 import { RetiredLessonsButton } from "../history/components/RetiredLessons";
+import { scheduleQueries } from "../queries";
 import "../workspace.css";
 import { LessonContext } from "./LessonContext";
-import { ScheduleLunch, scheduleLunchIntervals } from "./ScheduleLunch";
+import { NextTeachingDay } from "./NextTeachingDay";
+import { lunchPeriod, ScheduleLunch, scheduleLunchIntervals } from "./ScheduleLunch";
 import { ScheduleToolbar } from "./ScheduleToolbar";
 import { WeekChanges } from "./WeekChanges";
 
 const empty: ScheduleLesson[] = [];
-const lessonKey = (lesson: ScheduleLesson) =>
-  `${lesson.timetable_entry_id}:${lesson.scheduled_date}`;
-
+const noExtras: ExtraPublicRead[] = [];
 type Model = ReturnType<typeof useScheduleWorkspace>;
 export function ScheduleBoard({ model }: { model: Model }) {
   const { t, i18n } = useTranslation("timetable");
@@ -85,11 +84,16 @@ export function ScheduleBoard({ model }: { model: Model }) {
     regular && authorized,
     7,
   );
+  const showExtras =
+    authorized && !regular && can("timetable.read") && (!parent || can("profile.self.read"));
+  const extras = useQuery({ ...scheduleQueries.extras(start, end, student), enabled: showExtras });
+  const publishedExtras = showExtras && extras.data ? extras.data : noExtras;
   const entities = useScheduleEntities(
     lessons,
     overview,
     personIdFor(user) ?? "",
     locale,
+    publishedExtras,
     teacher,
     regular ? publication.template?.entries : undefined,
   );
@@ -105,12 +109,23 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const published = usePublishedSchedule(publication, selection);
   const { sheet, template } = published;
   const lunch = useQuery({
-    queryKey: [...workspaceKey, "schedule-lunch", start, student],
-    queryFn: ({ signal }) => getLunchIntervals(start, end, student, signal),
-    enabled: authorized && !regular,
-    staleTime: 30000,
+    ...scheduleQueries.lunch(start, student),
+    enabled: showExtras,
   });
-  const lunchScope = overview ? scope : teacher ? `teacher:${teacher}` : "";
+  const lessonScope = overview ? scope : teacher && !student ? `teacher:${teacher}` : "";
+  const scopedExtras = useMemo(
+    () => publishedExtras.filter((lesson) => belongs(lesson, lessonScope)),
+    [publishedExtras, lessonScope],
+  );
+  const displayed = useMemo(
+    () => [...visible, ...scopedExtras.filter((lesson) => lesson.status === "published")],
+    [visible, scopedExtras],
+  );
+  const classScope =
+    showExtras &&
+    selected?.kind === "class" &&
+    publishedExtras.some((row) => row.status === "published");
+  const incomplete = showExtras && (!extras.isSuccess || classScope || query.isError);
   const childProblem =
     parent && !children.isPending && (children.isError || !children.data?.length);
   const pending =
@@ -123,14 +138,13 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const retry = () => {
     void query.refetch();
     void (regular ? published.query : bellSchedule).refetch();
+    if (showExtras && lunch.isError) void lunch.refetch();
+    if (showExtras && extras.isError) void extras.refetch();
   };
-  const { dates, teachingDates, rows } = useMemo(
-    () => indexSchedule(visible, locale),
-    [visible, locale],
-  );
+  const { dates, rows } = useMemo(() => indexSchedule(displayed, locale), [displayed, locale]);
   const realSlots = useMemo(
-    () => schedulePeriods(visible, bellSchedule.data ?? []),
-    [visible, bellSchedule.data],
+    () => schedulePeriods(displayed, bellSchedule.data ?? []),
+    [displayed, bellSchedule.data],
   );
   const periods = regular
     ? (sheet?.slots.map((slot) => ({
@@ -148,13 +162,39 @@ export function ScheduleBoard({ model }: { model: Model }) {
         : periods;
   const weekend = regular
     ? sheet?.days.length === 7
-    : [addDays(start, 5), addDays(start, 6)].some((date) => date === day || dates.has(date));
+    : [addDays(start, 5), addDays(start, 6)].some((date) => dates.has(date));
   const days = useMemo(
-    () => scheduleDays(start, locale, weekend, regular),
-    [start, locale, weekend, regular],
+    () =>
+      scheduleDays(start, locale, !regular || weekend, regular).map((date) => {
+        if (regular || pending || failed || !authorized || entities.unavailable || !lunch.data)
+          return date;
+        const intervals = scheduleLunchIntervals(lunch.data, date.id, lessonScope);
+        if (!intervals.length) return date;
+        const slot = lunchPeriod(intervals, realSlots, (period) =>
+          rows.has(`${date.id}:${period.id}`),
+        );
+        return slot
+          ? { ...date, breakPeriod: { ...slot, label: t("schedule.lunch") } }
+          : { ...date, summary: <ScheduleLunch intervals={intervals} /> };
+      }),
+    [
+      start,
+      locale,
+      weekend,
+      regular,
+      pending,
+      failed,
+      authorized,
+      entities.unavailable,
+      lunch.data,
+      lessonScope,
+      realSlots,
+      rows,
+      t,
+    ],
   );
   const root = useRef<HTMLDivElement>(null);
-  const [target, setTarget] = useState<ScheduleLesson>();
+  const [target, setTarget] = useState<BoardLesson>();
   const changes = useMemo(
     () =>
       visible
@@ -176,8 +216,8 @@ export function ScheduleBoard({ model }: { model: Model }) {
   }, [day, model.view, target]);
   const search = normalize(filter.term);
   const matches = useMemo(
-    () => new Set(visible.filter((item) => matchingLesson(item, search, filter.changes))),
-    [visible, search, filter.changes],
+    () => new Set(displayed.filter((item) => matchingLesson(item, search, filter.changes))),
+    [displayed, search, filter.changes],
   );
   const lastMatch = useRef<{ filter: typeof filter; id: string } | null>(null);
   const showMatch = (direction: 1 | -1) => {
@@ -200,8 +240,26 @@ export function ScheduleBoard({ model }: { model: Model }) {
     return commonClassLabel(lessons);
   }, [lessons, overview, parent, user]);
   const className = selected?.kind === "class" ? selected.name : personalClass;
-  const lessonProps = (lesson: ScheduleLesson): CellLesson => {
-    const id = lessonKey(lesson);
+  const lessonProps = (lesson: BoardLesson): CellLesson => {
+    const common: CellLesson = {
+      id: lessonKey(lesson),
+      subjectId: lesson.subject_id,
+      title: lesson.subject_name,
+      group: lesson.group_name,
+      groupLabel: selected?.kind === "group" ? "" : classGroupLabel(lesson.group_name, className),
+      teacher: lesson.teacher_name,
+      hideTeacher: lessonScope === `teacher:${lesson.teacher_id}`,
+      room: lessonRoom(lesson) ?? t("board.noRoom"),
+      hideRoom: selected?.kind === "room",
+      dimmed: !matches.has(lesson),
+      description: t("board.timing", {
+        day: dateLabel(lesson.starts_at),
+        from: timeLabel(lesson.starts_at),
+        to: timeLabel(lesson.ends_at),
+      }),
+      warning: lesson.unresolved_reasons?.length ? t("copy.substitutionRequired") : undefined,
+    };
+    if ("id" in lesson) return { ...common, status: t("extra.title") };
     const changes = lessonChanges(lesson);
     const status =
       lesson.change_type === "modified"
@@ -216,29 +274,10 @@ export function ScheduleBoard({ model }: { model: Model }) {
           )
         : undefined;
     return {
-      id,
-      subjectId: lesson.subject_id,
-      title: lesson.subject_name,
+      ...common,
       code: lesson.subject_code,
-      group: lesson.group_name,
-      groupLabel: selected?.kind === "group" ? "" : classGroupLabel(lesson.group_name, className),
-      teacher:
-        scope === `teacher:${lesson.teacher_id}` || (!overview && teacher === lesson.teacher_id)
-          ? undefined
-          : lesson.teacher_name,
-      room:
-        selected?.kind === "room"
-          ? undefined
-          : (lesson.room_code ?? lesson.room_name ?? t("board.noRoom")),
       cancelled: lesson.change_type === "cancelled",
       status,
-      dimmed: !matches.has(lesson),
-      description: t("board.timing", {
-        day: dateLabel(lesson.starts_at),
-        from: timeLabel(lesson.starts_at),
-        to: timeLabel(lesson.ends_at),
-      }),
-      warning: lesson.unresolved_reasons.length ? t("copy.substitutionRequired") : undefined,
       detail: (
         <LessonContext lesson={lesson} student={student} schedule={lessons} model={entities} />
       ),
@@ -251,57 +290,57 @@ export function ScheduleBoard({ model }: { model: Model }) {
   ]
     .filter(Boolean)
     .join(", ");
-  const nextDay =
-    !regular &&
-    !dates.has(day) &&
-    days.find((candidate) => candidate.id > day && teachingDates.has(candidate.id));
-  const nextLabel = nextDay
-    ? t("board.nextTeachingDay", {
-        day: nextDay.label,
-        date: nextDay.detail ?? dateLabel(nextDay.id),
-      })
-    : "";
   const canExport = authorized && !pending && !failed && !entities.unavailable;
+  const nextDay = !regular && !incomplete && canExport && (!overview || scope) && (
+    <NextTeachingDay
+      day={day}
+      nextWeek={end}
+      visible={displayed}
+      scope={lessonScope}
+      student={student}
+      onChoose={setDay}
+    />
+  );
   const info = childProblem ? (
     <ChildPicker value={student} onChange={setStudent} query={children} />
   ) : error ? (
     <ErrorState title={t("copy.couldNotLoadTheTimetable")} error={error} onRetry={retry} />
-  ) : pending ? null : entities.unavailable ? (
+  ) : pending ? null : showExtras && extras.isError ? (
+    <ErrorState title={t("board.extraError")} error={extras.error} onRetry={extras.refetch} />
+  ) : showExtras && extras.isPending ? (
+    <p role="status">{t("copy.loadingTimetable")}</p>
+  ) : entities.unavailable ? (
     <EmptyState title={t("board.missing")} />
   ) : regular ? (
     !published.ready ? (
       <EmptyState title={t("board.noPublished")} />
     ) : null
-  ) : !visible.length ? (
-    <p className="schedule-empty" role="status">
-      {t(slots.length || lessons.length ? "board.empty" : "board.unavailable")}
-    </p>
+  ) : classScope ? (
+    <p role="status">{t("board.classExtras")}</p>
+  ) : !displayed.length ? (
+    <div className="schedule-empty">
+      <p role="status">{t(slots.length || lessons.length ? "board.empty" : "board.unavailable")}</p>
+      {nextDay}
+    </div>
   ) : null;
   return (
-    <div ref={root} className="timetable-workspace">
+    <div ref={root} className="timetable-workspace ui-safe-inline">
       <TimetableGrid
         workspace
         corner={personalClass}
+        incomplete={incomplete}
         dated={!regular}
         pending={pending}
         perspective={[scope, regular, published.week, template?.version.id].join(":")}
         label={title}
         days={days}
+        weekdaysOnly={!weekend}
         periods={slots}
         feedback={info}
-        dayOffAction={
-          nextDay && (
-            <NavigationButton
-              size="default"
-              aria-label={nextLabel}
-              onClick={() => setDay(nextDay.id)}
-            >
-              {nextLabel}
-            </NavigationButton>
-          )
-        }
+        dayOffAction={nextDay}
         selectedDay={day}
         onDayChange={setDay}
+        onOpenDay={(date) => setDay(date, { scheduleView: "day" })}
         view={model.view}
         onViewChange={model.setView}
         controls={(daily, mode) => (
@@ -314,7 +353,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
               mode={mode}
               child={
                 parent && !childProblem ? (
-                  <ChildPicker value={student} onChange={setStudent} query={children} />
+                  <ChildPicker compact value={student} onChange={setStudent} query={children} />
                 ) : undefined
               }
               entity={overview ? entities : undefined}
@@ -324,7 +363,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
               onFilter={setFilter}
               matches={matches.size}
               onMatch={showMatch}
-              total={visible.length}
+              total={displayed.length}
               changes={
                 !regular &&
                 !pending &&
@@ -341,9 +380,10 @@ export function ScheduleBoard({ model }: { model: Model }) {
                 )
               }
               printAction={
-                canExport && (
+                (pending || canExport) && (
                   <ReadPermanentExport
                     {...selection}
+                    disabled={!canExport}
                     name={selected?.name ?? personalName}
                     className={className}
                     initialVersion={regular ? template?.version.id : undefined}
@@ -362,45 +402,41 @@ export function ScheduleBoard({ model }: { model: Model }) {
                     <ScheduleExports
                       from={start}
                       studentId={student}
-                      lessons={visible}
-                      pending={pending}
+                      lessons={displayed}
+                      pending={pending || !extras.isSuccess}
                       title={title}
                     />
+                  )}
+                  {regular && template && (
+                    <p className="schedule-validity">
+                      <span>{template.version.name}</span>
+                      {template.version.valid_from && (
+                        <span>
+                          {t("board.validFrom", { date: dateLabel(template.version.valid_from) })}
+                        </span>
+                      )}
+                      {template.version.valid_to && (
+                        <span>
+                          {t("board.validTo", {
+                            date: dateLabel(addDays(template.version.valid_to, -1)),
+                          })}
+                        </span>
+                      )}
+                    </p>
                   )}
                 </>
               }
             />
-            {regular && template && (
-              <div className="schedule-tools-extra">
-                <PublishedControls model={published} />
-                <span>{template.version.name}</span>
-                {template.version.valid_from && (
-                  <span>
-                    {t("board.validFrom", { date: dateLabel(template.version.valid_from) })}
-                  </span>
-                )}
-                {template.version.valid_to && (
-                  <span>
-                    {t("board.validTo", {
-                      date: dateLabel(addDays(template.version.valid_to, -1)),
-                    })}
-                  </span>
-                )}
-              </div>
-            )}
+            {regular && <PublishedControls model={published} />}
           </>
         )}
-        renderDaySummary={
-          regular || entities.unavailable
-            ? undefined
-            : (row) => {
-                const intervals = scheduleLunchIntervals(lunch.data ?? [], row.id, lunchScope);
-                return intervals.length ? <ScheduleLunch intervals={intervals} /> : null;
-              }
-        }
         footer={
-          !regular && lunch.isError ? (
-            <ErrorState error={lunch.error} onRetry={lunch.refetch} />
+          showExtras && !pending && !error && !childProblem && lunch.isError ? (
+            <ErrorState
+              title={t("schedule.lunchUnverified")}
+              error={lunch.error}
+              onRetry={lunch.refetch}
+            />
           ) : null
         }
         renderCell={(row, slot) => {
@@ -418,12 +454,14 @@ export function ScheduleBoard({ model }: { model: Model }) {
                   title: item.subject,
                   code: item.code,
                   group: item.group,
-                  groupLabel: classGroupLabel(item.group, className),
-                  teacher:
-                    selected?.kind === "teacher" || (!overview && teacher === item.teacherId)
-                      ? undefined
-                      : item.teacher,
-                  room: selected?.kind === "room" ? undefined : (item.room ?? t("board.noRoom")),
+                  groupLabel:
+                    selected?.kind === "group" ? "" : classGroupLabel(item.group, className),
+                  teacher: item.teacher,
+                  hideTeacher:
+                    scope === `teacher:${item.teacherId}` ||
+                    (!overview && teacher === item.teacherId),
+                  room: item.room ?? t("board.noRoom"),
+                  hideRoom: selected?.kind === "room",
                   status: item.weekCodes.join(", "),
                 }))}
               />
@@ -433,7 +471,15 @@ export function ScheduleBoard({ model }: { model: Model }) {
           return cell?.length ? <TimetableCell lessons={cell.map(lessonProps)} /> : null;
         }}
       />
-      {authorized && !regular && <PublishedExtraLessons from={start} studentId={student} />}
+      {showExtras && (
+        <PublishedExtraLessons
+          rows={
+            overview
+              ? publishedExtras
+              : scopedExtras.filter((row) => row.status === "cancelled" || failed)
+          }
+        />
+      )}
     </div>
   );
 }

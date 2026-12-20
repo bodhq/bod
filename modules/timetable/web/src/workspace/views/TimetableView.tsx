@@ -1,4 +1,4 @@
-import { EmptyState, ModuleLayout, useConfirm, useTranslation, ViewSwitcher } from "@bod/core";
+import { EmptyState, ModuleLayout, useDiscardGuard, useTranslation, ViewSwitcher } from "@bod/core";
 import { SchoolYearScope } from "@bod/school";
 import { useState } from "react";
 
@@ -12,24 +12,12 @@ import { PlannerWorkspace } from "./PlannerWorkspace";
 export function TimetableView() {
   const { t } = useTranslation("timetable");
   const [dirty, setDirty] = useState(false);
-  const confirm = useConfirm();
-  const navigate = (action: () => void) => {
-    if (!dirty) {
-      action();
-      return;
-    }
-    confirm({
-      title: t("view.discardTitle"),
-      description: t("view.discardDescription"),
-      confirmLabel: t("view.discard"),
-      destructive: true,
-      onConfirm: action,
-    });
-  };
+  const navigate = useDiscardGuard(dirty, false);
   const navigation = useTimetableNavigation(navigate);
   const { can, read, manage, selected } = navigation;
   return (
     <ModuleLayout
+      contentKey={selected}
       variant={selected === "schedule" ? "workspace" : "wide"}
       title={t("navigation.title")}
       navigation={

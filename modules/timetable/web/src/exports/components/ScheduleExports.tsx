@@ -1,5 +1,3 @@
-import type { ScheduleLesson } from "@bod/api-client/types.gen";
-
 import {
   addDays,
   Button,
@@ -16,6 +14,7 @@ import { schoolRole } from "@bod/school";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { type BoardLesson, lessonRoom } from "../../schedule/board-lesson";
 import { exportApi } from "../api";
 import { scheduleCalendar } from "../schedule-export";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
@@ -27,7 +26,7 @@ export function ScheduleExports({
   from,
   studentId = "",
 }: {
-  lessons: ScheduleLesson[];
+  lessons: BoardLesson[];
   pending: boolean;
   title: string;
   from: string;
@@ -68,13 +67,15 @@ export function ScheduleExports({
     lesson.subject_name,
     lesson.group_name,
     lesson.teacher_name,
-    lesson.room_code ?? lesson.room_name ?? "",
+    lessonRoom(lesson) ?? "",
     t(
-      lesson.change_type === "cancelled"
-        ? "export.cancelled"
-        : lesson.change_type !== null && lesson.change_type !== undefined
-          ? "export.modified"
-          : "export.scheduled",
+      "id" in lesson
+        ? "extra.title"
+        : lesson.change_type === "cancelled"
+          ? "export.cancelled"
+          : lesson.change_type !== null && lesson.change_type !== undefined
+            ? "export.modified"
+            : "export.scheduled",
     ),
   ]);
   return (

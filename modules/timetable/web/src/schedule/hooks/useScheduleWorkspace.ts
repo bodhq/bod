@@ -1,5 +1,6 @@
 import {
   addDays,
+  canPrefetch,
   isSchoolDate,
   monday,
   today,
@@ -11,7 +12,22 @@ import { useChildren } from "@bod/school";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 
-import { scheduleQueries } from "../queries";
+import { prepareWeek, scheduleQueries } from "../queries";
+
+export function childPreferenceKey(userId = "") {
+  return `bod:timetable:child:${userId}`;
+}
+
+export function selectedChild(key: string, ids: string[], requested: string) {
+  if (ids.includes(requested)) return requested;
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved && ids.includes(saved)) return saved;
+  } catch {
+    // pri zakazanem ulozisti pouzij prvni dostupne dite
+  }
+  return ids[0] ?? "";
+}
 
 export function useScheduleWorkspace() {
   const user = useAuthUser();
@@ -31,21 +47,18 @@ export function useScheduleWorkspace() {
 
   const [requestedStudent, setStudent] = useQueryValue("student");
   const { parent, children } = useChildren();
-  const childKey = `bod:timetable:child:${user?.id ?? ""}`;
-  const rememberedChild = useMemo(() => {
-    try {
-      return localStorage.getItem(childKey) ?? "";
-    } catch {
-      return "";
-    }
-  }, [childKey]);
-  const childIds = children.data?.map((child) => child.student_id) ?? [];
-  const student = parent
-    ? (childIds.find((id) => id === requestedStudent) ??
-      childIds.find((id) => id === rememberedChild) ??
-      childIds[0] ??
-      "")
-    : requestedStudent;
+  const childKey = childPreferenceKey(user?.id);
+  const student = useMemo(
+    () =>
+      parent
+        ? selectedChild(
+            childKey,
+            children.data?.map((child) => child.student_id) ?? [],
+            requestedStudent,
+          )
+        : requestedStudent,
+    [parent, childKey, children.data, requestedStudent],
+  );
   useEffect(() => {
     if (!parent || !student) return;
     if (student !== requestedStudent) setStudent(student, {}, { replace: true });
@@ -65,18 +78,9 @@ export function useScheduleWorkspace() {
   const bellSchedule = useQuery({ ...scheduleQueries.bells(start), enabled });
   useEffect(() => {
     if (!enabled || !query.isSuccess || !bellSchedule.isSuccess) return;
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection;
-    if (connection?.saveData || !navigator.onLine) return;
+    if (!canPrefetch()) return;
     const prepare = () => {
-      for (const delta of [-7, 7]) {
-        const next = addDays(start, delta);
-        void cache.prefetchQuery({
-          ...scheduleQueries.week(next, addDays(next, 7), student, true),
-          staleTime: 30000,
-        });
-        void cache.prefetchQuery(scheduleQueries.bells(next));
-      }
+      for (const delta of [-7, 7]) prepareWeek(cache, addDays(start, delta), student);
     };
     if (window.requestIdleCallback) {
       const handle = window.requestIdleCallback(prepare);
