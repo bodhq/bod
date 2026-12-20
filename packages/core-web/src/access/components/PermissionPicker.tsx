@@ -6,13 +6,12 @@ import { useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
-import { BadgeGroup } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
-import { Checkbox } from "../../ui/forms/Checkbox";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
+import { SwitchField } from "../../ui/forms/Switch";
 import { DetailSection } from "../../ui/layout/Detail";
-import { ValueText } from "../../ui/layout/ValueText";
+import { SettingsList } from "../../ui/layout/Settings";
 import { searchText } from "../../ui/search";
 import { usePermissionLabel } from "../hooks/usePermissionLabel";
 import { PermissionOption } from "./PermissionOption";
@@ -60,9 +59,6 @@ export function PermissionPicker({
     .sort((a, b) => label(a.code).localeCompare(label(b.code)));
   return (
     <DetailSection title={t("access.permissions")}>
-      <BadgeGroup>
-        <ValueText>{t("access.permissionCount", { count: selected.length })}</ValueText>
-      </BadgeGroup>
       <div className="ui-form-grid" data-layout="filters">
         <Input
           type="search"
@@ -85,11 +81,14 @@ export function PermissionPicker({
             ))}
         </Select>
       </div>
-      <Checkbox
-        label={t("access.onlyAssigned")}
-        checked={onlySelected}
-        onChange={(event) => setOnlySelected(event.target.checked)}
-      />
+      <SettingsList>
+        <SwitchField
+          label={t("access.onlyAssigned")}
+          description={t("access.permissionCount", { count: selected.length })}
+          checked={onlySelected}
+          onChange={setOnlySelected}
+        />
+      </SettingsList>
       <AsyncList
         state={state.status === "ready" ? { ...state, data: filtered } : state}
         onRetry={onRetry}

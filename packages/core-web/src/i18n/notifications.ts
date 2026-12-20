@@ -30,6 +30,7 @@ export const cs = {
   "notifications.other": "Ostatní",
   "notifications.preferenceHint":
     "Vyberte, co se objeví ve vašich oznámeních. Změny se ukládají hned.",
+  "notifications.preferencesReadOnly": "Nastavení oznámení můžete pouze prohlížet.",
   "notifications.search": "Hledat oznámení",
   "notifications.noMatch": "Žádné odpovídající oznámení",
   "notifications.noSettings": "Zatím nejsou dostupné žádné volby",
@@ -78,6 +79,7 @@ export const en = {
   "notifications.other": "Other",
   "notifications.preferenceHint":
     "Choose what appears in your inbox. Changes are saved immediately.",
+  "notifications.preferencesReadOnly": "You have read-only access to notification settings.",
   "notifications.search": "Find a notification",
   "notifications.noMatch": "No matching notifications",
   "notifications.noSettings": "No preferences available yet",

@@ -1,5 +1,4 @@
 import type {
-  NotificationPage,
   PreferenceWrite,
   PushConfiguration,
   PushDeliveryRead,
@@ -7,6 +6,8 @@ import type {
   PushDeviceRead,
   WorkOverview,
 } from "@bod/api-client";
+
+import { inboxApiV1NotificationsGet } from "@bod/api-client/sdk.gen";
 
 import { apiClient } from "../api/client";
 import { collectPages } from "../api/pagination";
@@ -24,15 +25,14 @@ export const notificationsApi = {
     }),
   register: (body: PushDeviceCreate) =>
     request<PushDeviceRead>("POST", `${path}/push-devices`, { body }),
-  inbox: (before: number | undefined, unread: boolean, signal?: AbortSignal) =>
-    request<NotificationPage>("GET", path, {
-      signal,
-      query: {
-        limit: 50,
-        unread_only: String(unread),
-        ...(before ? { before_sequence: before } : {}),
-      },
-    }),
+  inbox: async (before: number | undefined, unread: boolean, signal?: AbortSignal) =>
+    apiData(
+      await inboxApiV1NotificationsGet({
+        client: apiClient,
+        signal,
+        query: { limit: 50, unread_only: unread, before_sequence: before },
+      }),
+    ),
   preferences: (signal?: AbortSignal) =>
     request<PreferenceWrite[]>("GET", `${path}/preferences`, { signal }),
   preference: (body: PreferenceWrite) =>

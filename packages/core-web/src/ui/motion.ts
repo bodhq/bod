@@ -5,19 +5,6 @@ export function motionReduced(root: Document = document) {
   );
 }
 
-export function revealHeading(container: HTMLElement | null) {
-  const heading = container?.querySelector<HTMLElement>(".panel-header, .ui-workspace-header");
-  if (!heading || heading.closest("[inert]") || heading.querySelector(".ui-skeleton")) return;
-  return playMotion(
-    heading,
-    [
-      { opacity: 0.88, translate: "0 0.15rem" },
-      { opacity: 1, translate: "0 0" },
-    ],
-    "control",
-  );
-}
-
 type Timing = "instant" | "fast" | "control" | "surface" | "sidebar" | "spatial";
 type Easing = "enter" | "exit" | "settle";
 

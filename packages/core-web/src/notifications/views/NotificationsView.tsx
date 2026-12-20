@@ -1,14 +1,10 @@
-import type { NotificationPresentation } from "../presentation";
-
 import { useQuery } from "@tanstack/react-query";
 import { Bell, ClipboardCheck, Settings } from "lucide-react";
 import { useState } from "react";
 
-import { useDomainCommand } from "../../api/hooks/useDomainCommand";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useQueryValue } from "../../hooks/useQueryValue";
 import { useTranslation } from "../../i18n/runtime";
-import { useExtension } from "../../modules/extensions";
 import { DateText } from "../../time/components/DateText";
 import { Button } from "../../ui/actions/Button";
 import { EmptyState } from "../../ui/feedback/EmptyState";
@@ -22,21 +18,26 @@ import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { notificationsApi } from "../api";
 import { NotificationPreferences } from "../components/NotificationPreferences";
+import { useInbox } from "../hooks/useInbox";
 
 export function NotificationsView() {
   const { t } = useTranslation();
   const can = usePermissions();
-  const presentation = useExtension<NotificationPresentation>("notifications.presentation");
+
   const [tab, setTab] = useQueryValue("tab", "inbox");
   const [unread, setUnread] = useState(false);
   const [before, setBefore] = useState<number>();
-  const read = useDomainCommand("notifications");
-  const inbox = useQuery({
-    queryKey: ["notifications", "inbox", unread, before],
-    queryFn: ({ signal }) => notificationsApi.inbox(before, unread, signal),
-    enabled: can("profile.self.read") && tab === "inbox",
-    refetchInterval: 60000,
-  });
+  const {
+    inbox,
+    read,
+    count,
+    canMarkAll,
+    markAll,
+    markRead,
+    href: itemHref,
+    title,
+    presentation,
+  } = useInbox({ enabled: can("profile.self.read") && tab === "inbox", unread, before });
   const work = useQuery({
     queryKey: ["notifications", "work"],
     queryFn: ({ signal }) => notificationsApi.work(signal),
@@ -105,27 +106,9 @@ export function NotificationsView() {
         <Panel className="ui-stack">
           <PanelHeader
             title={t("notifications.title")}
-            description={
-              inbox.data
-                ? t("notifications.unreadCount", { count: inbox.data.unread_count })
-                : undefined
-            }
+            description={inbox.data ? t("notifications.unreadCount", { count }) : undefined}
             actions={
-              <Button
-                variant="secondary"
-                disabled={
-                  !inbox.data?.unread_count ||
-                  !inbox.data.items.length ||
-                  read.isPending ||
-                  inbox.isFetching
-                }
-                onClick={() =>
-                  read.mutate({
-                    path: "/api/v1/notifications/read",
-                    body: { through_sequence: inbox.data?.items[0]?.sequence ?? 0 },
-                  })
-                }
-              >
+              <Button variant="secondary" disabled={!canMarkAll} onClick={markAll}>
                 {t("notifications.markAllRead")}
               </Button>
             }
@@ -153,16 +136,11 @@ export function NotificationsView() {
           ) : (
             <ul className="ui-plain-list">
               {inbox.data.items.map((item) => {
-                const href = presentation?.href(
-                  item.source_type,
-                  item.source_id,
-                  item.parameters,
-                  item.event_type,
-                );
+                const href = itemHref(item);
                 return (
                   <RecordRow
                     key={item.id}
-                    title={presentation?.title(item.event_type) ?? t("notifications.generic")}
+                    title={title(item)}
                     actions={
                       <>
                         {href && (
@@ -172,12 +150,7 @@ export function NotificationsView() {
                           <Button
                             variant="secondary"
                             disabled={read.isPending}
-                            onClick={() =>
-                              read.mutate({
-                                path: `/api/v1/notifications/${item.id}/read`,
-                                body: {},
-                              })
-                            }
+                            onClick={() => markRead(item)}
                           >
                             {t("notifications.markRead")}
                           </Button>

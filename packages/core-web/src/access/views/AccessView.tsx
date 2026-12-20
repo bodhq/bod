@@ -1,11 +1,9 @@
 import { KeyRound, ScrollText, Users } from "lucide-react";
 
-import { AccountNavigation } from "../../account/layout/AccountNavigation";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { usePathname, useSearchParams } from "../../routing";
 import { ErrorState } from "../../ui/feedback/ErrorState";
-import { ModuleLayout } from "../../ui/layout/Page";
 import { SubNavigation } from "../../ui/navigation/SubNavigation";
 import { AccountsPanel } from "../components/AccountsPanel";
 import { AuditPanel } from "../components/AuditPanel";
@@ -20,18 +18,10 @@ export default function AccessView() {
   useUnsavedChanges(model.roleDirty);
   const { canManageUsers, canManageRoles, canReadAudit, activeSection, visibleSections } = model;
   if (!visibleSections.length) {
-    return (
-      <ModuleLayout title={t("access.title")} navigation={<AccountNavigation />}>
-        <ErrorState message={t("access.notAllowed")} />
-      </ModuleLayout>
-    );
+    return <ErrorState message={t("access.notAllowed")} />;
   }
   return (
-    <ModuleLayout
-      title={t("access.title")}
-      navigation={<AccountNavigation />}
-      contentKey={activeSection}
-    >
+    <>
       <SubNavigation
         label={t("access.title")}
         items={visibleSections.map((section) => {
@@ -54,6 +44,6 @@ export default function AccessView() {
       {activeSection === "roles" && canManageRoles && <RolesPanel model={model} />}
 
       {activeSection === "audit" && canReadAudit && <AuditPanel model={model} />}
-    </ModuleLayout>
+    </>
   );
 }

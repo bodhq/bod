@@ -5,13 +5,10 @@ import {
   readConfigurationApiV1SystemConfigurationGet,
 } from "@bod/api-client/sdk.gen";
 import { queryOptions } from "@tanstack/react-query";
-import { useRef } from "react";
 
 import { apiClient } from "../api/client";
-import { useDomainCommand } from "../api/hooks/useDomainCommand";
+import { useCommandSession, useDomainCommand } from "../api/hooks/useDomainCommand";
 import { apiData } from "../api/result";
-import { useAuthStore } from "../auth/store";
-import { useTranslation } from "../i18n/runtime";
 
 export const systemQueries = {
   configuration: () =>
@@ -30,16 +27,11 @@ export const systemQueries = {
 
 export function useSystemActions() {
   const command = useDomainCommand("system-settings");
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
+  const checkSession = useCommandSession();
   const send = async (path: string, body: Record<string, unknown>) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
+    checkSession();
     const result = await command.mutateAsync({ method: "PUT", path, body });
-    check();
+    checkSession();
     return result;
   };
   return {

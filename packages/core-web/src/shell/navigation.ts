@@ -1,8 +1,11 @@
-import type { NavItem } from "../ui/navigation/NavList";
+import type { PageBreadcrumbItem } from "../ui/navigation/PageBreadcrumbs";
 
 import { LayoutDashboard } from "lucide-react";
 
-import { i18n, type MessageReference, messageLabel, i18n as moduleI18n } from "../i18n/runtime";
+import { accountPages, accountPaths } from "../account/navigation";
+import { authPaths } from "../auth/routes";
+import { i18n, type MessageReference, messageLabel } from "../i18n/runtime";
+import { isNavigationActive, matchesNavigationPath, type NavItem } from "../ui/navigation/NavList";
 
 export interface NavigationItem extends NavItem {
   personalTitle?: string;
@@ -13,33 +16,47 @@ export interface NavigationItem extends NavItem {
 export const HOME_NAVIGATION: NavigationItem[] = [
   {
     get title() {
-      return moduleI18n.t("core:copy.overview2");
+      return i18n.t("nav.overview");
     },
     titleKey: { namespace: "core", key: "nav.overview" },
-    href: "/app",
+    href: authPaths.home,
     icon: LayoutDashboard,
   },
 ];
 
-/** Labels belong to navigation metadata; consumers only choose the audience. */
 export function navigationTitle(item: NavigationItem, personal = false) {
   const reference = personal ? (item.personalTitleKey ?? item.titleKey) : item.titleKey;
   if (reference) return messageLabel(reference);
   return personal ? (item.personalTitle ?? item.title) : item.title;
 }
 
-const accountPageKeys = {
-  "/app": "nav.overview",
-  "/app/settings": "nav.account",
-  "/app/settings/profile": "nav.profile",
-  "/app/settings/security": "nav.security",
-  "/app/settings/appearance": "nav.appearance",
-  "/app/settings/access": "nav.access",
-} as const;
+export function shellNavigation(
+  navigation: readonly NavigationItem[],
+  restricted: boolean,
+  homeTitle: string,
+) {
+  const items = restricted
+    ? []
+    : navigation.map((item) => ({
+        ...item,
+        title: item.href === authPaths.home ? homeTitle : navigationTitle(item),
+      }));
+  return {
+    items,
+    restricted,
+    home: items.filter((item) => item.href === authPaths.home),
+    modules: items.filter((item) => item.href !== authPaths.home),
+  };
+}
+export type ShellNavigation = ReturnType<typeof shellNavigation>;
 
-export interface BreadcrumbItem {
-  title: string;
-  href?: string;
+export type BreadcrumbItem = PageBreadcrumbItem;
+
+export function shellTitle(pathname: string, navigation: readonly NavItem[]) {
+  if (pathname === accountPaths.notifications) return i18n.t("notifications.title");
+  if (pathname === accountPaths.access) return i18n.t("nav.access");
+  if (matchesNavigationPath(pathname, accountPaths.root)) return i18n.t("nav.account");
+  return navigation.find((item) => isNavigationActive(item, pathname))?.title;
 }
 
 export function pageBreadcrumbs(
@@ -47,18 +64,19 @@ export function pageBreadcrumbs(
   personal = false,
   navigation: readonly NavigationItem[] = HOME_NAVIGATION,
 ): BreadcrumbItem[] {
-  const pageNames = {
-    ...Object.fromEntries(navigation.map((item) => [item.href, navigationTitle(item, personal)])),
-    ...Object.fromEntries(
-      Object.entries(accountPageKeys).map(([path, key]) => [path, i18n.t(key)]),
-    ),
-  };
-  if (pathname === "/app") return [{ title: i18n.t("nav.overview") }];
-  return [
-    { title: i18n.t("nav.overview"), href: "/app" },
-    ...Object.entries(pageNames)
-      .filter(([path]) => path !== "/app" && (pathname === path || pathname.startsWith(`${path}/`)))
-      .sort(([a], [b]) => a.length - b.length)
-      .map(([href, title]) => ({ title, href })),
-  ];
+  const title = i18n.t("nav.overview");
+  if (pathname === authPaths.home) return [{ title }];
+  const trail: BreadcrumbItem[] = [{ title, href: authPaths.home }];
+  if (matchesNavigationPath(pathname, accountPaths.root)) {
+    trail.push({ title: i18n.t("nav.account"), href: accountPaths.root });
+    const page = accountPages.find(({ href }) => matchesNavigationPath(pathname, href));
+    if (page) trail.push({ title: i18n.t(page.key), href: page.href });
+    return trail;
+  }
+  return trail.concat(
+    navigation
+      .filter((item) => item.href !== authPaths.home && matchesNavigationPath(pathname, item.href))
+      .sort((a, b) => a.href.length - b.href.length)
+      .map((item) => ({ title: navigationTitle(item, personal), href: item.href })),
+  );
 }
