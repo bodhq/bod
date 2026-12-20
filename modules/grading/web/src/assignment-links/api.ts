@@ -7,12 +7,10 @@ import {
   apiNullableData,
   collectPages,
   request,
-  useAuthStore,
+  useCommandSession,
   useDomainCommand,
-  useTranslation,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 const path = "/api/v1/grading/grades";
 export const attemptGradeQueries = {
@@ -60,14 +58,9 @@ export const attemptGradeQueries = {
 export function useAttemptLinkActions() {
   const command = useDomainCommand("grading"),
     client = useQueryClient();
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
+  const checkSession = useCommandSession();
   return async (grade: GradeRead, attempt: string, reason?: string) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
+    checkSession();
     let result: unknown;
     try {
       result = await command.mutateAsync({
@@ -83,7 +76,7 @@ export function useAttemptLinkActions() {
         void client.invalidateQueries({ queryKey: ["grading"] });
       throw error;
     }
-    check();
+    checkSession();
     void client.invalidateQueries({ queryKey: ["assignments", "attempt-grades", attempt] });
     return result;
   };

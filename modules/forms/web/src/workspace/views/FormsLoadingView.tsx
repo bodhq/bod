@@ -14,7 +14,7 @@ export function FormLibraryPlaceholder() {
   return (
     <ul className="form-library">
       {["first", "second", "third"].map((item) => (
-        <Panel as="li" key={item} className="form-document">
+        <Panel as="li" surface="card" key={item} className="form-document">
           <Skeleton variant="title" />
           <Skeleton count={3} />
           <Skeleton variant="control" />

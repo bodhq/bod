@@ -21,6 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { activityQueries, useActivityActions } from "../../api";
+import { LiveFailure } from "./LiveFailure";
 import { Projection } from "./Projection";
 
 type HostAction = ControlLive["action"] | "code";
@@ -49,16 +50,7 @@ export function LiveHost({ id, onClose }: { id: string; onClose: () => void }) {
       </Panel>
     );
   if (query.error)
-    return (
-      <Panel className="ui-stack">
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-        <div className="page-actions">
-          <NavigationButton size="default" onClick={onClose}>
-            {t("back")}
-          </NavigationButton>
-        </div>
-      </Panel>
-    );
+    return <LiveFailure error={query.error} onRetry={() => query.refetch()} onClose={onClose} />;
   const state = query.data;
   const session = state.session;
   const known = version.data;

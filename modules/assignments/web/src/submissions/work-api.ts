@@ -5,9 +5,8 @@ import {
   apiClient,
   apiNullableData,
   uploadMediaFile,
-  useAuthStore,
+  useCommandSession,
   useDomainCommand,
-  useTranslation,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -31,13 +30,7 @@ export function useWorkActions(assignment: string) {
   const [uploading, setUploading] = useState(0);
   const client = useQueryClient();
   const uploads = useRef(new WeakMap<File, { command: string; id?: string }>()).current;
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const checkSession = () => {
-    if (version !== useAuthStore.getState().sessionVersion) {
-      throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    }
-  };
+  const checkSession = useCommandSession();
   return {
     uploading,
     save: async (body: Omit<SaveAssignmentDraft, "command_id">) => {

@@ -369,41 +369,40 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                   />
                 )}
                 {dirty && (
-                  <div className="grading-save">
-                    <FormActions
-                      status={
-                        <span role="status">
-                          {t("worksheetCount", {
-                            count: newEntries.length,
-                            total: students.length,
-                          })}
-                        </span>
-                      }
-                      onCancel={() => {
-                        setEntries({});
-                        setReason("");
-                      }}
-                      dirty={dirty}
-                      pending={false}
-                      submitLabel={t("batchPreview")}
-                      disabled={!newEntries.length || (mode === "outcomes" && !reason.trim())}
-                      onSubmit={() =>
-                        setBatch(
-                          mode === "grades"
-                            ? { kind: "grades", entries: newEntries }
-                            : {
-                                kind: "outcomes",
-                                reason,
-                                entries: newEntries.map((entry) => ({
-                                  student_id: entry.student_id,
-                                  status: entry.value as "absent" | "not_graded",
-                                  note: entry.comment,
-                                })),
-                              },
-                        )
-                      }
-                    />
-                  </div>
+                  <FormActions
+                    sticky
+                    status={
+                      <span role="status">
+                        {t("worksheetCount", {
+                          count: newEntries.length,
+                          total: students.length,
+                        })}
+                      </span>
+                    }
+                    onCancel={() => {
+                      setEntries({});
+                      setReason("");
+                    }}
+                    dirty={dirty}
+                    pending={false}
+                    submitLabel={t("batchPreview")}
+                    disabled={!newEntries.length || (mode === "outcomes" && !reason.trim())}
+                    onSubmit={() =>
+                      setBatch(
+                        mode === "grades"
+                          ? { kind: "grades", entries: newEntries }
+                          : {
+                              kind: "outcomes",
+                              reason,
+                              entries: newEntries.map((entry) => ({
+                                student_id: entry.student_id,
+                                status: entry.value as "absent" | "not_graded",
+                                note: entry.comment,
+                              })),
+                            },
+                      )
+                    }
+                  />
                 )}
                 {dirty && mode === "outcomes" && <small>{t("batchMixedHint")}</small>}
               </>

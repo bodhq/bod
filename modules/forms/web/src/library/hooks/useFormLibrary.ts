@@ -1,4 +1,4 @@
-import { searchText, useAuthUser, usePermissions, useQueryValue } from "@bod/core";
+import { textMatcher, useAuthUser, usePermissions, useQueryValue } from "@bod/core";
 
 import { useForms } from "../api";
 
@@ -8,14 +8,12 @@ export function useFormLibrary() {
   const query = useForms();
   const [search, setSearch] = useQueryValue("search");
   const [filter, setFilter] = useQueryValue("filter", canWrite ? "managed" : "inbox");
-  const needle = searchText(search);
+  const matchesText = textMatcher(search);
   const rows = (query.data ?? [])
     .filter(
       (row) =>
-        (!needle ||
-          searchText(
-            `${row.title} ${row.author_name ?? ""} ${row.fields.map((field) => field.label).join(" ")}`,
-          ).includes(needle)) &&
+        (!search ||
+          matchesText(row.title, row.author_name, ...row.fields.map((field) => field.label))) &&
         (filter === "inbox"
           ? row.can_respond && !row.has_responded
           : filter === "answered"

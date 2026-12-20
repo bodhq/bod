@@ -4,6 +4,7 @@ import {
   Button,
   Checkbox,
   CommandForm,
+  clampPageOffset,
   DataTable,
   DateText,
   DetailSection,
@@ -62,6 +63,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
               { key: "value", label: t("value"), render: (row) => String(row.value ?? "") },
               {
                 key: "weight",
+                numeric: true,
                 label: t("weight"),
                 render: (row) => (row.weight == null ? "" : formatWeight(String(row.weight))),
               },
@@ -75,7 +77,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
         </DetailSection>
       </Panel>
     );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 20) * 20));
+  const start = clampPageOffset(offset, rows.length, 20);
   return (
     <Panel className="ui-stack">
       <PanelHeader
@@ -133,7 +135,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
       row.period_from === grade.period_from &&
       row.period_to === grade.period_to,
   );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <CommandForm
       recoverable

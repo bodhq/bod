@@ -93,7 +93,7 @@ export function FormLibrary({
           ) : (
             <ul className="form-library">
               {rows.map((row) => (
-                <Panel as="li" className="form-document" key={row.id}>
+                <Panel as="li" surface="card" className="form-document" key={row.id}>
                   <header className="form-document-heading">
                     <div className="form-document-meta">
                       {row.can_manage && (

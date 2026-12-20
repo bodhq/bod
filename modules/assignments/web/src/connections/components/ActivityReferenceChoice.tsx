@@ -1,7 +1,5 @@
 import {
   dateLabel,
-  ErrorState,
-  LoadingState,
   type RecordSourceChoiceProps,
   RecordSourceSelect,
   usePermissions,
@@ -21,11 +19,10 @@ export function ActivityReferenceChoice(props: RecordSourceChoiceProps) {
   });
   const student = useQuery({ ...activityQueries.student(), enabled: !host });
   const query = host ? published : student;
-  if (query.isPending) return <LoadingState />;
-  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   return (
     <RecordSourceSelect
       {...props}
+      query={query}
       options={(query.data ?? []).map((row) => ({
         sourceId: row.id,
         title: row.title,

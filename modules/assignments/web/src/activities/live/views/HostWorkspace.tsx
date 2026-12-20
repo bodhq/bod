@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
+  clampPageOffset,
   DateText,
   EmptyState,
   ErrorState,
@@ -68,7 +69,7 @@ export function HostWorkspace() {
       Number(a.status === "completed") - Number(b.status === "completed") ||
       b.created_at.localeCompare(a.created_at),
   );
-  const page = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 10) * 10));
+  const page = clampPageOffset(offset, rows.length, 10);
   if (id) return <LiveHost key={id} id={id} onClose={() => select("")} />;
   return (
     <Panel className="ui-stack">

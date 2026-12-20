@@ -3,6 +3,7 @@ import type { GradeRead } from "@bod/api-client";
 import {
   Button,
   CommandForm,
+  clampPageOffset,
   DatePicker,
   DateText,
   DetailList,
@@ -52,7 +53,7 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
         onClose={() => setCreating(false)}
       />
     );
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 20) * 20));
+  const start = clampPageOffset(offset, rows.length, 20);
   return (
     <Panel className="ui-stack">
       <PanelHeader

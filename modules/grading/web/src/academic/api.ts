@@ -12,9 +12,8 @@ import type {
   TeachingAdjustment,
 } from "@bod/api-client";
 
-import { collectPages, request, useAuthStore, useDomainCommand, useTranslation } from "@bod/core";
+import { collectPages, request, useCommandSender } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
-import { useRef } from "react";
 
 const path = "/api/v1/grading";
 const pages = <T>(url: string, query: Record<string, string>, signal: AbortSignal) =>
@@ -165,19 +164,7 @@ export const academicQueries = {
     }),
 };
 export function useAcademicActions() {
-  const command = useDomainCommand("grading");
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async <T>(url: string, body: Record<string, unknown>) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path: `${path}${url}`, body });
-    check();
-    return result as T;
-  };
+  const { send } = useCommandSender("grading", path);
   return {
     draft: (body: Omit<CreateClassificationDraft, "command_id">) =>
       send<ClassificationDraftRead>("/classification-drafts", body),

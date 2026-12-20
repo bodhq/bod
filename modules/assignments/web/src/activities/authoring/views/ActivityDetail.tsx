@@ -1,6 +1,4 @@
 import type { ActivityRead, ActivityResult, TeacherActivityRead } from "@bod/api-client";
-import type { ChannelChoiceProps, LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
 
 import {
   Button,
@@ -15,11 +13,10 @@ import {
   RecordAttachments,
   RecordShareButton,
   useConfirm,
-  useExtension,
-  usePermissions,
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
+import { useTeachingContextChoices } from "@bod/school";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -41,7 +38,6 @@ export function ActivityDetail({
   onLive: (id: string) => void;
 }) {
   const { t } = useTranslation("assignments");
-  const can = usePermissions();
   const confirm = useConfirm();
   const actions = useActivityActions();
   const { capabilities, group_name, subject_name } = activity.context;
@@ -55,8 +51,7 @@ export function ActivityDetail({
         onClose();
       },
     });
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const { available } = useTeachingContextChoices();
 
   const results =
     activity.status === "published" &&
@@ -207,15 +202,13 @@ export function ActivityDetail({
             ) : (
               <>
                 <p>{t("author.noContext")}</p>
-                {capabilities.can_edit &&
-                  ((LessonChoice && can("timetable.read")) ||
-                    (ChannelChoice && can("communication.use"))) && (
-                    <div className="page-actions">
-                      <Button variant="secondary" onClick={() => edit("context")}>
-                        {t("author.connect")}
-                      </Button>
-                    </div>
-                  )}
+                {capabilities.can_edit && available && (
+                  <div className="page-actions">
+                    <Button variant="secondary" onClick={() => edit("context")}>
+                      {t("author.connect")}
+                    </Button>
+                  </div>
+                )}
               </>
             )}
           </DetailSection>

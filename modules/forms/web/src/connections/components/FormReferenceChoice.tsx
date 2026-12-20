@@ -2,8 +2,6 @@ import type { RecordSourceChoiceProps } from "@bod/core";
 
 import {
   dateLabel,
-  ErrorState,
-  LoadingState,
   RecordSourceSelect,
   useAuthUser,
   usePermissions,
@@ -23,11 +21,10 @@ function FormChoices(props: RecordSourceChoiceProps) {
   const { t } = useTranslation("forms");
   const user = useAuthUser();
   const query = useForms();
-  if (query.isPending) return <LoadingState />;
-  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   return (
     <RecordSourceSelect
       {...props}
+      query={query}
       options={(query.data ?? []).map((row) => ({
         sourceId: row.id,
         title: row.title,
