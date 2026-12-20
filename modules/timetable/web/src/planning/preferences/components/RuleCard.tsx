@@ -5,6 +5,7 @@ import type { PreferenceCode } from "../options";
 import {
   Badge,
   Button,
+  clampPageOffset,
   Pagination,
   Panel,
   PanelHeader,
@@ -48,7 +49,7 @@ export function RuleCard({
 }) {
   const { t } = useTranslation("timetable");
   const [offset, setOffset] = useState(0);
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 5) * 5));
+  const start = clampPageOffset(offset, rows.length, 5);
   const page = rows.slice(start, start + 5);
   return (
     <Panel className="ui-stack planner-rule-card">
@@ -77,17 +78,7 @@ export function RuleCard({
           <ul className="ui-plain-list">
             {page.map((row) => {
               const p = (row.parameters ?? {}) as Row;
-              const scope =
-                ["minimize_gaps", "avoid_late_ends", "minimize_transfers"].includes(code) &&
-                p.scope === "both"
-                  ? t("priority.scope.both")
-                  : ["minimize_gaps", "avoid_late_ends", "minimize_transfers"].includes(code) &&
-                      p.scope === "student"
-                    ? t("priority.scope.student")
-                    : ["minimize_gaps", "avoid_late_ends", "minimize_transfers"].includes(code) &&
-                        p.scope === "teacher"
-                      ? t("priority.scope.teacher")
-                      : ruleName(row);
+              const scope = ruleName(row);
               const enabled = Number(row.weight) > 0;
               return (
                 <li key={String(row.id)} className="planner-rule-instance">

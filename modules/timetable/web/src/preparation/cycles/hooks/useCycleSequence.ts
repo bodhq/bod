@@ -21,19 +21,21 @@ import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand"
 import { cycleApi } from "../api";
 import { type CyclePhase, cyclePhases } from "../cycle";
 
+export interface CycleSequenceOptions {
+  plan: Row;
+  weeks: Row[];
+  steps: Row[];
+  onDirtyChange?: (dirty: boolean) => void;
+  onSaved?: () => void;
+}
+
 export function useCycleSequence({
   plan,
   weeks: providedWeeks,
   steps: providedSteps,
   onDirtyChange,
   onSaved,
-}: {
-  plan: Row;
-  weeks: Row[];
-  steps: Row[];
-  onDirtyChange?: (dirty: boolean) => void;
-  onSaved?: () => void;
-}) {
+}: CycleSequenceOptions) {
   const { t } = useTranslation("timetable");
   const { getResource } = useRecordCatalog();
   const refresh = useWorkspaceRefresh(),
