@@ -1,6 +1,4 @@
 import type { Row } from "@bod/core";
-import type { GroupStudent } from "../group-roster";
-import type { GroupContext } from "../membership";
 
 import {
   Checkbox,
@@ -16,23 +14,10 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { useStudentSelection } from "../hooks/useStudentSelection";
+import { type StudentSelectionOptions, useStudentSelection } from "../hooks/useStudentSelection";
 
-export function StudentSelectionTable({
-  students,
-  classes,
-  specializations,
-  context,
-  selected,
-  onChange,
-}: {
-  students: GroupStudent[];
-  classes: Row[];
-  specializations: Row[];
-  context: GroupContext;
-  selected: string[];
-  onChange: (ids: string[]) => void;
-}) {
+export function StudentSelectionTable(props: StudentSelectionOptions) {
+  const { classes, specializations, context, selected, onChange } = props;
   const { t } = useTranslation("school");
   const {
     filters,
@@ -47,7 +32,7 @@ export function StudentSelectionTable({
     selectFiltered,
     sortBy,
     selectedOutside,
-  } = useStudentSelection({ students, classes, specializations, context, selected, onChange });
+  } = useStudentSelection(props);
   const removeFiltered = () => onChange(selected.filter((id) => !available.includes(id)));
   const values = (ids: string[], records: Row[]) => (
     <ValueGroup>

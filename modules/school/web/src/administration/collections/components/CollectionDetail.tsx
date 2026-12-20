@@ -4,6 +4,7 @@ import {
   Button,
   ChoiceGroup,
   CommandForm,
+  clampPageOffset,
   DateText,
   DateTimePicker,
   DetailList,
@@ -68,7 +69,7 @@ export function CollectionDetail({
   if (preflight)
     return <PreflightForm collection={collection.id} onClose={() => setPreflight(false)} />;
   const rows = tests.data ?? [];
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <div className="ui-stack">
       <Panel className="ui-stack">

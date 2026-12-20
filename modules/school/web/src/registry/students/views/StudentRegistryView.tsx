@@ -5,6 +5,7 @@ import {
   Checkbox,
   ChoiceGroup,
   ContentColumns,
+  clampPageOffset,
   DateText,
   DetailList,
   EmptyState,
@@ -121,9 +122,7 @@ export function StudentRegistryView() {
         }}
       />
     );
-  const start = local
-    ? Math.min(offset, Math.max(0, Math.floor((visible.length - 1) / 30) * 30))
-    : offset;
+  const start = local ? clampPageOffset(offset, visible.length, 30) : offset;
   const rows = local ? visible.slice(start, start + 30) : visible;
   const saved = (row: RegistryStudentRead) => {
     setBatch([]);

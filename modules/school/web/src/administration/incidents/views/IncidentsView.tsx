@@ -4,6 +4,7 @@ import {
   Button,
   ChoiceGroup,
   CommandForm,
+  clampPageOffset,
   DateText,
   DateTimePicker,
   DetailList,
@@ -38,7 +39,7 @@ export function IncidentsView() {
   const [offset, setOffset] = useState(0);
   const query = useQuery(administrationQueries.incidents(kind));
   const rows = query.data ?? [];
-  const start = Math.min(offset, Math.max(0, Math.floor((rows.length - 1) / 30) * 30));
+  const start = clampPageOffset(offset, rows.length, 30);
   if (form === "new") return <IncidentForm kind={kind} onClose={() => setForm(null)} />;
   if (form) return <AssessmentForm incident={form} onClose={() => setForm(null)} />;
   return (

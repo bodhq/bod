@@ -6,30 +6,18 @@ import type {
 import type { ApiError } from "@bod/core";
 
 import { classAllocationPreviewApiV1SchoolClassAllocationPreviewPost } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, useAuthStore, useDomainCommand, useTranslation } from "@bod/core";
-import { useRef } from "react";
+import { apiClient, apiData, localizedApiError, useCommandSender, useTranslation } from "@bod/core";
 
 export const previewAllocation = async (body: ClassAllocationInput) =>
   apiData(
     await classAllocationPreviewApiV1SchoolClassAllocationPreviewPost({ client: apiClient, body }),
   );
 export function useAllocationCommand() {
-  const command = useDomainCommand("module-records");
-  const session = useRef(useAuthStore.getState().sessionVersion).current;
+  const { send } = useCommandSender("module-records");
   const { t } = useTranslation("school");
   return async (body: Omit<ClassAllocationConfirm, "command_id">) => {
-    const check = () => {
-      if (session !== useAuthStore.getState().sessionVersion)
-        throw new Error(t("allocation.sessionChanged"));
-    };
-    check();
     try {
-      const result = await command.mutateAsync({
-        path: "/api/v1/school/class-allocation-confirm",
-        body,
-      });
-      check();
-      return result as ClassAllocationResult;
+      return await send<ClassAllocationResult>("/api/v1/school/class-allocation-confirm", body);
     } catch (error) {
       const failure = error as ApiError;
       const key =
@@ -39,12 +27,7 @@ export function useAllocationCommand() {
             ? "allocation.invalid"
             : null;
       if (!key) throw error;
-      throw Object.assign(new Error(t(key), { cause: error }), {
-        code: failure.code,
-        reason: failure.reason,
-        context: failure.context,
-        status: failure.status,
-      });
+      throw localizedApiError(failure, t(key));
     }
   };
 }

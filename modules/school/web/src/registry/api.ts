@@ -33,15 +33,15 @@ import {
   apiClient,
   apiData,
   collectPages,
+  localizedApiError,
   recentListOptions,
   request,
-  useAuthStore,
+  useCommandSession,
   useDomainCommand,
   useTranslation,
   workspaceKey,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 
 const path = "/api/v1/registry";
 export const previewStudentAccounts = (body: AccountIssuePreviewRequest) =>
@@ -190,12 +190,8 @@ export const registrySchoolContext = (account_ids: string[]) =>
 export function useRegistryActions() {
   const command = useDomainCommand("module-records");
   const cache = useQueryClient();
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
   const { t } = useTranslation("school");
-  const checkSession = () => {
-    if (version !== useAuthStore.getState().sessionVersion)
-      throw new Error(t("registry.sessionChanged"));
-  };
+  const checkSession = useCommandSession();
   const send = async <T>(
     method: "POST" | "PATCH",
     url: string,
@@ -216,12 +212,7 @@ export function useRegistryActions() {
             ? "registry.invalid"
             : null;
       if (!key) throw error;
-      throw Object.assign(new Error(t(key), { cause: error }), {
-        code: failure.code,
-        reason: failure.reason,
-        context: failure.context,
-        status: failure.status,
-      });
+      throw localizedApiError(failure, t(key));
     }
   };
   return {

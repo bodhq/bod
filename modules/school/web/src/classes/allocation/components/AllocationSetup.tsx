@@ -5,6 +5,7 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
+  clampPageOffset,
   DataTable,
   DatePicker,
   DetailSection,
@@ -183,7 +184,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
         )}
       </DetailSection>
     );
-  const offset = Math.min(m.offset, Math.max(0, Math.floor((m.visible.length - 1) / 30) * 30));
+  const offset = clampPageOffset(m.offset, m.visible.length, 30);
   const all = m.visible.length > 0 && m.visible.every((row) => selected.has(row.id));
   return (
     <div className="ui-stack">

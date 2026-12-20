@@ -3,6 +3,7 @@ import type { EnrollmentModel } from "../hooks/useBulkEnrollment";
 import {
   addDays,
   Checkbox,
+  clampPageOffset,
   DateText,
   DetailSection,
   dateLabel,
@@ -19,7 +20,7 @@ import { LinkedValidation } from "./LinkedValidation";
 export function EnrollmentReview({ m }: { m: EnrollmentModel }) {
   const preview = m.snapshot?.data;
   if (!preview || !m.snapshot) return null;
-  const offset = Math.min(m.offset, Math.max(0, Math.floor((preview.rows.length - 1) / 30) * 30));
+  const offset = clampPageOffset(m.offset, preview.rows.length, 30);
   const rows = [...preview.rows]
     .sort((a, b) => Number(!!b.conflicts.length) - Number(!!a.conflicts.length))
     .slice(offset, offset + 30);

@@ -1,7 +1,7 @@
 @layer components {
   .visual-overlap {
     display: grid;
-    gap: 0.3rem;
+    gap: var(--bod-space-1);
   }
   .visual-overlap > div {
     height: 0.55rem;

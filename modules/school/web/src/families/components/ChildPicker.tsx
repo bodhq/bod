@@ -7,17 +7,20 @@ import {
   Select,
   useTranslation as useModuleTranslation,
 } from "@bod/core";
+import { UsersRound } from "lucide-react";
 
 export function ChildPicker({
   value,
   onChange,
   query,
   all = false,
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   query: ReturnType<typeof useChildren>["children"];
   all?: boolean;
+  compact?: boolean;
 }) {
   useModuleTranslation("school");
   if (query.isError)
@@ -36,7 +39,10 @@ export function ChildPicker({
     );
   return (
     <Select
-      label={moduleI18n.t("school:copy.child")}
+      label={compact ? undefined : moduleI18n.t("school:copy.child")}
+      aria-label={compact ? moduleI18n.t("school:copy.child") : undefined}
+      variant={compact ? "navigation" : "field"}
+      icon={compact ? UsersRound : undefined}
       value={value}
       disabled={query.isPending}
       onValueChange={(value) => onChange(value)}

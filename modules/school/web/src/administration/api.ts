@@ -26,9 +26,8 @@ import type {
   TestResultRead,
 } from "@bod/api-client";
 
-import { collectPages, request, useAuthStore, useDomainCommand, useTranslation } from "@bod/core";
+import { collectPages, request, useCommandSender } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
-import { useRef } from "react";
 
 const scope = "school-administration";
 const list = <T>(path: string, query: Record<string, string>, signal: AbortSignal) =>
@@ -128,23 +127,7 @@ export const preflightCollection = (id: string, xml: string) =>
   });
 
 export function useSchoolAdministrationActions() {
-  const command = useDomainCommand(scope);
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async (
-    path: string,
-    body: Record<string, unknown>,
-    method: "POST" | "PATCH" = "POST",
-  ) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path: `/api/v1${path}`, body, method });
-    check();
-    return result;
-  };
+  const { send } = useCommandSender(scope, "/api/v1");
   return {
     createIncident: (body: Omit<IncidentCreate, "command_id">) => send("/incidents", body),
     assessIncident: (id: string, body: Omit<RecordAssessment, "command_id">) =>
