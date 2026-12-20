@@ -1,5 +1,5 @@
 import { FileWarning, LayoutDashboard, LockKeyhole, Search, Unplug } from "lucide-react";
-import { useContext } from "react";
+import { type ReactNode, useContext } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { ButtonLink } from "../actions/Button";
@@ -21,9 +21,7 @@ function RecoveryMark({ kind }: Pick<RecoveryPageProps, "kind">) {
   if (kind === "not-found") {
     return (
       <div className="ui-recovery-code" aria-hidden="true">
-        {4}
-        <Search strokeWidth={3} />
-        {4}
+        {404}
       </div>
     );
   }
@@ -31,28 +29,41 @@ function RecoveryMark({ kind }: Pick<RecoveryPageProps, "kind">) {
   return <Icon className="ui-recovery-icon" aria-hidden="true" />;
 }
 
-export function RecoveryPage({ kind, title, description, homeHref, onRetry }: RecoveryPageProps) {
-  const { t } = useTranslation();
-  const openCommands = useContext(OpenCommands);
+export function RecoveryContent({
+  kind,
+  title,
+  description,
+  children,
+}: Pick<RecoveryPageProps, "kind" | "title" | "description"> & { children: ReactNode }) {
   const prefix = kind === "not-found" ? "404 " : "";
   useDocumentTitle(prefix + title);
   return (
+    <div className="ui-recovery-content">
+      <RecoveryMark kind={kind} />
+      <div role={kind === "load" || kind === "render" ? "alert" : "status"}>
+        <PanelHeader
+          level="h1"
+          title={
+            <>
+              {prefix && <span className="sr-only">{prefix}</span>}
+              {title}
+            </>
+          }
+          description={description}
+        />
+      </div>
+      <div className="page-actions">{children}</div>
+    </div>
+  );
+}
+
+export function RecoveryPage({ kind, title, description, homeHref, onRetry }: RecoveryPageProps) {
+  const { t } = useTranslation();
+  const openCommands = useContext(OpenCommands);
+  return (
     <Page className="ui-recovery-page">
-      <Panel padded={false} className="ui-recovery-panel">
-        <RecoveryMark kind={kind} />
-        <div role={onRetry ? "alert" : "status"}>
-          <PanelHeader
-            level="h1"
-            title={
-              <>
-                {prefix && <span className="sr-only">{prefix}</span>}
-                {title}
-              </>
-            }
-            description={description}
-          />
-        </div>
-        <div className="page-actions">
+      <Panel surface="card" padded={false} className="ui-recovery-panel">
+        <RecoveryContent kind={kind} title={title} description={description}>
           {onRetry && <RetryButton onRetry={onRetry} />}
           {homeHref && (
             <ButtonLink href={homeHref} variant={onRetry ? "secondary" : "primary"} replace>
@@ -66,7 +77,7 @@ export function RecoveryPage({ kind, title, description, homeHref, onRetry }: Re
               {t("palette.open")}
             </NavigationButton>
           )}
-        </div>
+        </RecoveryContent>
       </Panel>
     </Page>
   );

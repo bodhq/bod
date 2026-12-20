@@ -27,29 +27,24 @@ export function PanelToolbar({
   children: ReactNode;
   compact?: boolean;
 }) {
-  const insidePanel = usePanelContext();
-  return insidePanel ? (
+  return (
     <div className="ui-panel-toolbar" data-compact={compact || undefined}>
       {children}
     </div>
-  ) : (
-    <Panel as="div" className="ui-panel-toolbar" data-compact={compact || undefined}>
-      {children}
-    </Panel>
   );
 }
 
 export function Panel({
   as: Element = "section",
-  padded = true,
   surface = "default",
+  padded = surface === "default" ? undefined : true,
   className,
   children,
   ...props
 }: ComponentPropsWithoutRef<"section"> & {
   as?: "section" | "article" | "aside" | "div" | "li" | "ul" | "ol" | "form" | "details";
   padded?: boolean;
-  surface?: "default" | "plain";
+  surface?: "default" | "plain" | "card";
 }) {
   return (
     <PanelContent>
@@ -74,7 +69,6 @@ export function PanelHeader({
   icon,
   context,
   actionLayout = "wrap",
-  truncateTitle = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -84,20 +78,17 @@ export function PanelHeader({
   icon?: ReactNode;
   context?: ReactNode;
   actionLayout?: "wrap" | "inline" | "fixed";
-  truncateTitle?: boolean;
 }) {
-  const insidePanel = useContext(PanelContext);
-  const header = (
+  return (
     <header
       {...(actions ? contextSurface : {})}
       className="panel-header"
       data-action-layout={actionLayout}
-      data-truncate-title={truncateTitle || undefined}
     >
       <div className="panel-header-copy">
         {eyebrow && <p className="ui-eyebrow">{eyebrow}</p>}
         {context && <div className="panel-header-context">{context}</div>}
-        <Heading title={truncateTitle && typeof title === "string" ? title : undefined}>
+        <Heading>
           {icon && (
             <span className="panel-heading-icon" aria-hidden="true">
               {icon}
@@ -110,5 +101,4 @@ export function PanelHeader({
       {actions && <div className="page-actions">{actions}</div>}
     </header>
   );
-  return insidePanel ? header : <Panel className="panel-header-card">{header}</Panel>;
 }

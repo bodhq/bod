@@ -6,6 +6,7 @@ import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { forwardRef, useCallback, useId, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { PopupBounds } from "../overlays/PopupBounds";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 import { selectOptions } from "./select-options";
 
@@ -108,41 +109,44 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         >
           <Combobox.Trigger {...control}>{content}</Combobox.Trigger>
           <Combobox.Portal container={container ?? undefined}>
-            <Combobox.Positioner
-              className="ui-select-positioner"
-              positionMethod="fixed"
-              collisionBoundary={[]}
-              sideOffset={8}
-              align="start"
-              collisionPadding={12}
-            >
-              <Combobox.Popup className="ui-panel ui-select-popup">
-                <div className="ui-select-search">
-                  <Combobox.Input
-                    className="ui-control"
-                    aria-label={t("select.search")}
-                    placeholder={t("select.search")}
-                    autoComplete="off"
-                  />
-                </div>
-                <Combobox.Empty className="ui-select-empty">{t("select.empty")}</Combobox.Empty>
-                <Combobox.List className="ui-selection-list ui-select-list">
-                  {(item: (typeof options)[number]) => (
-                    <Combobox.Item
-                      key={item.value}
-                      value={item}
-                      disabled={item.disabled}
-                      className="nav-link ui-select-option"
-                    >
-                      <span lang={item.lang}>{item.label}</span>
-                      <Combobox.ItemIndicator className="ui-select-indicator">
-                        <Check size={16} />
-                      </Combobox.ItemIndicator>
-                    </Combobox.Item>
-                  )}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
+            <PopupBounds gap={12}>
+              {(bounds) => (
+                <Combobox.Positioner
+                  {...bounds}
+                  className="ui-select-positioner"
+                  positionMethod="fixed"
+                  collisionBoundary={[]}
+                  align="start"
+                >
+                  <Combobox.Popup className="ui-panel ui-select-popup">
+                    <div className="ui-select-search">
+                      <Combobox.Input
+                        className="ui-control"
+                        aria-label={t("select.search")}
+                        placeholder={t("select.search")}
+                        autoComplete="off"
+                      />
+                    </div>
+                    <Combobox.Empty className="ui-select-empty">{t("select.empty")}</Combobox.Empty>
+                    <Combobox.List className="ui-selection-list ui-select-list">
+                      {(item: (typeof options)[number]) => (
+                        <Combobox.Item
+                          key={item.value}
+                          value={item}
+                          disabled={item.disabled}
+                          className="nav-link ui-select-option"
+                        >
+                          <span lang={item.lang}>{item.label}</span>
+                          <Combobox.ItemIndicator className="ui-select-indicator">
+                            <Check size={16} />
+                          </Combobox.ItemIndicator>
+                        </Combobox.Item>
+                      )}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              )}
+            </PopupBounds>
           </Combobox.Portal>
         </Combobox.Root>
       ) : (
@@ -155,34 +159,37 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         >
           <ListSelect.Trigger {...control}>{content}</ListSelect.Trigger>
           <ListSelect.Portal container={container ?? undefined}>
-            <ListSelect.Positioner
-              className="ui-select-positioner"
-              positionMethod="fixed"
-              collisionBoundary={[]}
-              sideOffset={8}
-              align="start"
-              alignItemWithTrigger={false}
-              collisionPadding={12}
-            >
-              <ListSelect.Popup className="ui-panel ui-select-popup">
-                <ListSelect.List className="ui-selection-list ui-select-list">
-                  {options.map((item) => (
-                    <ListSelect.Item
-                      key={item.value}
-                      value={item.value}
-                      label={item.label}
-                      disabled={item.disabled}
-                      className="nav-link ui-select-option"
-                    >
-                      <ListSelect.ItemText lang={item.lang}>{item.label}</ListSelect.ItemText>
-                      <ListSelect.ItemIndicator className="ui-select-indicator">
-                        <Check size={16} />
-                      </ListSelect.ItemIndicator>
-                    </ListSelect.Item>
-                  ))}
-                </ListSelect.List>
-              </ListSelect.Popup>
-            </ListSelect.Positioner>
+            <PopupBounds gap={12}>
+              {(bounds) => (
+                <ListSelect.Positioner
+                  {...bounds}
+                  className="ui-select-positioner"
+                  positionMethod="fixed"
+                  collisionBoundary={[]}
+                  align="start"
+                  alignItemWithTrigger={false}
+                >
+                  <ListSelect.Popup className="ui-panel ui-select-popup">
+                    <ListSelect.List className="ui-selection-list ui-select-list">
+                      {options.map((item) => (
+                        <ListSelect.Item
+                          key={item.value}
+                          value={item.value}
+                          label={item.label}
+                          disabled={item.disabled}
+                          className="nav-link ui-select-option"
+                        >
+                          <ListSelect.ItemText lang={item.lang}>{item.label}</ListSelect.ItemText>
+                          <ListSelect.ItemIndicator className="ui-select-indicator">
+                            <Check size={16} />
+                          </ListSelect.ItemIndicator>
+                        </ListSelect.Item>
+                      ))}
+                    </ListSelect.List>
+                  </ListSelect.Popup>
+                </ListSelect.Positioner>
+              )}
+            </PopupBounds>
           </ListSelect.Portal>
         </ListSelect.Root>
       )}

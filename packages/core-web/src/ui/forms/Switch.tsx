@@ -31,7 +31,7 @@ Switch.displayName = "Switch";
 export { Switch };
 
 export function SwitchField({
-  id,
+  id: suppliedId,
   label,
   description,
   checked,
@@ -39,7 +39,7 @@ export function SwitchField({
   disabled,
   className,
 }: {
-  id: string;
+  id?: string;
   label: string;
   description?: string;
   checked: boolean;
@@ -47,6 +47,8 @@ export function SwitchField({
   disabled?: boolean;
   className?: string;
 }) {
+  const generatedId = React.useId();
+  const id = suppliedId ?? generatedId;
   return (
     <div className={cn("switch-field", className)}>
       <div>

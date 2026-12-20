@@ -1,8 +1,10 @@
+import { useMemo } from "react";
+
 import { formatLocale } from "../../i18n/languages";
 import { useTranslation } from "../../i18n/runtime";
-import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { DatePicker } from "../../ui/forms/DatePicker";
 import { addDays, monday } from "../school";
+import { DayStrip } from "./DayStrip";
 
 export function DayNavigator({
   value,
@@ -17,6 +19,22 @@ export function DayNavigator({
 }) {
   const { t, i18n } = useTranslation();
   const locale = formatLocale(i18n.language);
+  const start = week ? monday(value) : undefined;
+  const days = useMemo(() => {
+    if (!start) return [];
+    const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+    const label = new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = addDays(start, index);
+      const date = new Date(day);
+      return { value: day, date: day, weekday: weekday.format(date), label: label.format(date) };
+    });
+  }, [start, locale]);
   return (
     <div className="day-selector">
       <div className="day-navigator" data-compact={compact}>
@@ -30,37 +48,7 @@ export function DayNavigator({
           onChange={onChange}
         />
       </div>
-      {week && (
-        <ChoiceGroup
-          variant="filter"
-          label={t("time.weekDay")}
-          value={value}
-          onChange={onChange}
-          options={Array.from({ length: 7 }, (_, index) => {
-            const day = addDays(monday(value), index);
-            return {
-              value: day,
-              content: (
-                <span className="day-choice-label">
-                  <span>
-                    {new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
-                      timeZone: "UTC",
-                      weekday: "short",
-                    })}
-                  </span>
-                  <span>{Number(day.slice(-2))}.</span>
-                </span>
-              ),
-              label: new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
-                timeZone: "UTC",
-                weekday: "short",
-                day: "numeric",
-                month: "numeric",
-              }),
-            };
-          })}
-        />
-      )}
+      {week && <DayStrip label={t("time.weekDay")} value={value} onChange={onChange} days={days} />}
     </div>
   );
 }

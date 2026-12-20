@@ -21,6 +21,18 @@ export interface NavItem {
   icon: LucideIcon;
   isActive?: (pathname: string) => boolean;
 }
+export function matchesNavigationPath(pathname: string, href: string) {
+  return (
+    pathname === href ||
+    pathname === `${href}/` ||
+    (href !== "/app" && pathname.startsWith(`${href}/`))
+  );
+}
+
+export function isNavigationActive(item: NavItem, pathname: string) {
+  return item.isActive?.(pathname) ?? matchesNavigationPath(pathname, item.href);
+}
+
 function NavigationGroup({
   title,
   active,
@@ -39,20 +51,22 @@ function NavigationGroup({
   }, [active]);
   return (
     <div className="nav-group">
-      <Tooltip label={title} side="right" disabled={!compact}>
-        <NavigationButton
-          className="nav-group-toggle"
-          size="default"
-          aria-label={title}
-          aria-expanded={expanded}
-          aria-controls={id}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <span className="nav-label">{title}</span>
-          <ChevronDown aria-hidden="true" />
-        </NavigationButton>
-      </Tooltip>
-      <div id={id} className="nav-group-body" inert={!expanded}>
+      <div className="nav-group-heading" inert={compact}>
+        <div>
+          <NavigationButton
+            className="nav-group-toggle"
+            size="default"
+            aria-label={title}
+            aria-expanded={expanded}
+            aria-controls={id}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <span className="nav-label">{title}</span>
+            <ChevronDown aria-hidden="true" />
+          </NavigationButton>
+        </div>
+      </div>
+      <div id={id} className="nav-group-body" inert={!compact && !expanded}>
         <div>{children}</div>
       </div>
     </div>
@@ -84,12 +98,7 @@ const NavItems = memo(function NavItems({
 }: NavListProps & { pathname: string }) {
   const compactPreference = useContext(NavigationIconsOnly);
   const iconsOnly = orientation === "horizontal" && compactPreference;
-  const isCurrent = (item: NavItem) =>
-    item.isActive
-      ? item.isActive(pathname)
-      : item.href === "/app"
-        ? pathname === item.href
-        : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const isCurrent = (item: NavItem) => isNavigationActive(item, pathname);
   const groups = new Map<string | undefined, NavItem[]>();
   for (const item of items) {
     const group = groups.get(item.group);

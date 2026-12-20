@@ -4,6 +4,7 @@
 @import "./ui/styles/tokens.css";
 @import "react-loading-skeleton/dist/skeleton.css" layer(components);
 @import "./ui/styles/primitives.css";
+@import "./ui/styles/tables.css";
 @import "./ui/styles/calendar.css";
 @import "./ui/styles/buttons.css";
 @import "./ui/styles/motion.css";
@@ -16,12 +17,49 @@
 @source "../../../apps/web/src/application";
 
 @layer accessibility {
-  :where(input, select, textarea, button, a[href], summary, [tabindex]) {
-    scroll-margin-block: 6rem 10rem;
+  :where(input, select, textarea, button, a[href], summary, [tabindex], [contenteditable="true"]) {
+    scroll-margin-block: var(--focus-scroll-margin, 6rem 10rem);
+    .app-main & {
+      scroll-margin-block-start: calc(
+        var(--page-scroll-start, 0px) +
+        var(--control-scroll-start, var(--bod-space-3))
+      );
+      scroll-margin-block-end: var(--bod-space-3);
+      @media (min-height: 34rem) {
+        scroll-margin-block-end: calc(var(--save-bar-height, 0px) + var(--bod-space-3));
+      }
+    }
   }
   summary {
     min-height: 44px;
     align-content: center;
+  }
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :root[data-touch-focus]:not([data-high-contrast="true"]) {
+      :where(
+          button,
+          a[href],
+          summary,
+          .ui-checkbox,
+          .ui-slider,
+          .ui-switch,
+          .dialog-content
+        ):focus-visible:not([aria-invalid="true"], .skip-link),
+      :is(.ui-button, .ui-record-target):focus-visible::after,
+      :where(.ui-selection:focus-visible > span, .ui-choice > input:focus-visible + span) {
+        outline-style: none;
+      }
+      .ui-composer-field:has(textarea:focus-visible) {
+        outline: none;
+        border-color: var(--color-text-secondary);
+      }
+      .ui-control:focus-visible {
+        outline-color: transparent;
+      }
+      .ui-control:focus-visible:not([aria-invalid="true"], :user-invalid, .ui-composer-field *) {
+        border-color: var(--color-text-secondary);
+      }
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     *,

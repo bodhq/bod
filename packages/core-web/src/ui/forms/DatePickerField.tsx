@@ -7,6 +7,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { NavigationButton } from "../navigation/NavigationButton";
+import { PopupBounds } from "../overlays/PopupBounds";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 
 export function DatePickerField({
@@ -120,72 +121,75 @@ export function DatePickerField({
           <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
         </Popover.Trigger>
         <Popover.Portal container={container ?? undefined}>
-          <Popover.Positioner
-            className="ui-select-positioner ui-date-range-positioner"
-            positionMethod="fixed"
-            sideOffset={8}
-            align="start"
-            collisionPadding={4}
-            collisionAvoidance={{ side: "shift", align: "shift" }}
-          >
-            <Popover.Popup
-              ref={popup}
-              className="ui-panel ui-select-popup ui-date-range-popup"
-              aria-label={title}
-              initialFocus={() => focusTarget() ?? true}
-              onKeyDown={(event) => {
-                if (
-                  step === "clock" &&
-                  event.key === "Enter" &&
-                  !event.defaultPrevented &&
-                  event.target instanceof HTMLInputElement &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  applyButton.current?.click();
-                }
-              }}
-            >
-              <div className="ui-date-range-heading">
-                <Popover.Title>{title}</Popover.Title>
-                <NavigationButton
-                  aria-label={t(step ? "common.close" : "date.close")}
-                  onClick={() => setOpen(false)}
+          <PopupBounds gap={4}>
+            {(bounds) => (
+              <Popover.Positioner
+                {...bounds}
+                className="ui-select-positioner ui-date-range-positioner"
+                positionMethod="fixed"
+                align="start"
+                collisionAvoidance={{ side: "shift", align: "shift" }}
+              >
+                <Popover.Popup
+                  ref={popup}
+                  className="ui-panel ui-select-popup ui-date-range-popup"
+                  aria-label={title}
+                  initialFocus={() => focusTarget() ?? true}
+                  onKeyDown={(event) => {
+                    if (
+                      step === "clock" &&
+                      event.key === "Enter" &&
+                      !event.defaultPrevented &&
+                      event.target instanceof HTMLInputElement &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      applyButton.current?.click();
+                    }
+                  }}
                 >
-                  <X size={16} aria-hidden="true" />
-                </NavigationButton>
-              </div>
-              {children}
-              <div className="ui-date-range-footer">
-                {onClear && (
-                  <NavigationButton
-                    size="default"
-                    aria-label={t("date.clearValue")}
-                    onClick={() => {
-                      onClear();
-                      setOpen(false);
-                    }}
-                  >
-                    {t("date.clearValue")}
-                  </NavigationButton>
-                )}
-                {actions ?? (
-                  <Button
-                    ref={applyButton}
-                    disabled={!onApply}
-                    onClick={() => {
-                      if (!onApply) return;
-                      setMissing(false);
-                      onApply();
-                      setOpen(false);
-                    }}
-                  >
-                    {applyLabel ?? t("date.apply")}
-                  </Button>
-                )}
-              </div>
-            </Popover.Popup>
-          </Popover.Positioner>
+                  <div className="ui-date-range-heading">
+                    <Popover.Title>{title}</Popover.Title>
+                    <NavigationButton
+                      aria-label={t(step ? "common.close" : "date.close")}
+                      onClick={() => setOpen(false)}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </NavigationButton>
+                  </div>
+                  {children}
+                  <div className="ui-date-range-footer">
+                    {onClear && (
+                      <NavigationButton
+                        size="default"
+                        aria-label={t("date.clearValue")}
+                        onClick={() => {
+                          onClear();
+                          setOpen(false);
+                        }}
+                      >
+                        {t("date.clearValue")}
+                      </NavigationButton>
+                    )}
+                    {actions ?? (
+                      <Button
+                        ref={applyButton}
+                        disabled={!onApply}
+                        onClick={() => {
+                          if (!onApply) return;
+                          setMissing(false);
+                          onApply();
+                          setOpen(false);
+                        }}
+                      >
+                        {applyLabel ?? t("date.apply")}
+                      </Button>
+                    )}
+                  </div>
+                </Popover.Popup>
+              </Popover.Positioner>
+            )}
+          </PopupBounds>
         </Popover.Portal>
       </Popover.Root>
     </Field>

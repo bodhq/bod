@@ -1,5 +1,9 @@
 @layer base {
   :root {
+    --bod-safe-top: env(safe-area-inset-top, 0px);
+    --bod-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --bod-safe-left: env(safe-area-inset-left, 0px);
+    --bod-safe-right: env(safe-area-inset-right, 0px);
     --bod-brand-lime: #b9ff08;
     --bod-brand-ink: #1a2400;
     --bod-brand-paper: #f8ffe5;
@@ -73,6 +77,8 @@
     --bod-action-danger: #c83232;
     --bod-action-danger-edge: #8e2323;
     --bod-space-1: 4px;
+    --bod-space-half: 2px;
+    --bod-space-1-5: 6px;
     --bod-space-2: 8px;
     --bod-space-3: 12px;
     --bod-space-4: 16px;
@@ -103,7 +109,7 @@
     --bod-density-relaxed-control-padding: 0.6875em;
     --bod-density-relaxed-navigation: 48px;
     --bod-density-relaxed-navigation-gap: 6px;
-    --bod-layout-sidebar: clamp(232px, 14.5rem, 36vw);
+    --bod-layout-sidebar: clamp(248px, 15.5rem, 36vw);
     --bod-layout-sidebar-collapsed: 76px;
     --bod-layout-content: 1440px;
     --bod-layout-focused: 1120px;
@@ -121,6 +127,7 @@
     --bod-type-hero: 6rem;
     --bod-type-display: 4rem;
     --bod-type-page: 2rem;
+    --bod-type-title: 1.5rem;
     --bod-type-section: 1.25rem;
     --bod-type-emphasis: 1.125rem;
     --bod-type-body: 1rem;
@@ -134,19 +141,27 @@
     --bod-type-strong: 650;
     --bod-type-bold: 700;
     --bod-type-leading: 1.55;
+    --leading-title: 1.25;
+    --leading-compact: 1.35;
+    --leading-control: 1.4;
+    --leading-copy: 1.5;
+    --tracking-title: -0.035em;
+    --tracking-label: -0.0125em;
+    --icon-control: 1.125rem;
     --bod-tracking-heading: -0.025em;
     --bod-tracking-display: -0.055em;
     --bod-motion-instant: 85ms;
     --bod-motion-fast: 140ms;
     --bod-motion-control: 180ms;
     --bod-motion-surface: 220ms;
-    --bod-motion-sidebar: 260ms;
+    --bod-motion-sidebar: 290ms;
     --bod-motion-spatial: 320ms;
     --bod-easing-enter: cubic-bezier(0.22, 1, 0.36, 1);
     --bod-easing-exit: cubic-bezier(0.4, 0, 1, 1);
     --bod-easing-settle: cubic-bezier(0.2, 0.9, 0.3, 1.06);
     --bod-easing-press: cubic-bezier(0.2, 0.9, 0.3, 1.15);
-    --bod-easing-sidebar: var(--bod-easing-enter);
+    --bod-easing-sidebar: cubic-bezier(0.32, 0.06, 0.18, 1);
+    --bod-easing-glide: cubic-bezier(0.25, 0.1, 0.2, 1);
     --layer-sticky: 20;
     --layer-popup: 50;
     --layer-tooltip: 60;
@@ -241,12 +256,28 @@
     --theme-overlay: rgb(0 0 0 / 40%);
     --theme-shadow: rgb(0 0 0 / 6%);
     --surface-elevated: var(--theme-surface-100);
+    --surface-navigation: var(--theme-surface-100);
+    --surface-context: color-mix(in srgb, var(--theme-surface-100) 62%, var(--theme-surface-0));
+    --surface-row-hover: color-mix(in srgb, var(--theme-surface-hover) 55%, transparent);
+    --surface-outline: inset 0 0 0 1px var(--theme-border-transparent);
+    --surface-navigation-active: var(--theme-surface-200);
+    --surface-instrument: var(--bod-dark-canvas);
+    --ink-instrument: var(--bod-dark-text);
+    --type-group-label: 0.75rem;
+    --tracking-group-label: 0.06em;
+    --divider-section: color-mix(
+      in srgb,
+      var(--theme-border-subtle) 65%,
+      var(--theme-border-hover)
+    );
+    --divider-row: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+    --context-inset: min(var(--bod-space-4), var(--section-gap));
     --surface-floating: var(--surface-elevated);
     --filter-floating: none;
     --surface-disabled: var(--theme-surface-200);
     --opacity-disabled: 0.55;
     --shadow-switch: 0 0.0625em 0.1875em rgb(0 0 0 / 24%);
-    --shadow-panel: none;
+    --shadow-panel: 0 1px 2px var(--theme-shadow);
     --shadow-overlay: 0 2px 6px rgb(0 0 0 / 4%), 0 12px 36px rgb(0 0 0 / 10%);
     --color-brand-base: var(--bod-brand-lime);
     --color-brand-text: var(--bod-brand-on-lime);
@@ -259,6 +290,12 @@
     --status-success: var(--bod-light-success);
     --status-warning: var(--bod-light-warning);
     --status-info: var(--bod-light-info);
+    --navigation-selected: color-mix(
+      in srgb,
+      var(--color-text-primary) 11%,
+      var(--theme-surface-100)
+    );
+    --navigation-edge: color-mix(in srgb, var(--theme-border-subtle) 55%, transparent);
     --selection-background: color-mix(
       in srgb,
       var(--color-brand-base) 10%,
@@ -278,6 +315,12 @@
     --radius: var(--bod-shape-soft);
     --radius-control: var(--bod-shape-inset);
     --radius-panel: var(--bod-shape-panel);
+    --radius-group: min(var(--radius-panel), var(--bod-space-4));
+    --radius-track: min(var(--radius-panel), var(--radius-control) + var(--bod-space-1));
+    --radius-menu: min(var(--radius-panel), var(--radius-track) + 1px);
+    --radius-context: var(--radius-group);
+    --radius-context-group: var(--radius-group);
+    --radius-popover: var(--radius-panel);
     --radius-overlay: var(--bod-shape-overlay);
     --focus-ring-width: 2px;
     --focus-ring-offset: 3px;
@@ -322,6 +365,8 @@
     --theme-border-transparent: rgb(255 255 255 / 8%);
     --theme-overlay: rgb(0 0 0 / 65%);
     --theme-shadow: transparent;
+    --surface-navigation: var(--theme-surface-100);
+    --surface-navigation-active: var(--theme-surface-300);
     --shadow-panel: none;
     --shadow-overlay: none;
     --color-brand-accessible: var(--color-brand-base);
@@ -370,7 +415,21 @@
   }
   :root[data-corners="round"] {
     --radius: var(--bod-shape-round);
-    --radius-control: calc(max(44px, var(--control-height)) / 2);
+    --radius-control: calc(max(var(--bod-layout-touch), var(--control-height)) / 2);
+    /* soustredne plochy pricitaji k polomeru i sirku okraje */
+    --radius-track: calc(var(--radius-control) + var(--bod-space-1));
+    --radius-menu: calc(var(--radius-track) + 1px);
+    --radius-group: var(--radius-track);
+    --radius-context: calc(var(--radius-control) + var(--context-inset));
+    --radius-context-group: calc(var(--radius-group) + var(--context-inset));
+    --radius-overlay: calc(var(--bod-layout-touch) / 2 + var(--bod-space-2) + 1px);
+    --radius-overlay-control: calc(var(--radius-control) + var(--bod-space-2) + 1px);
+    --radius-popover: calc(var(--radius-control) + var(--bod-space-3) + 1px);
+  }
+  @media (max-width: 767px) {
+    :root {
+      --context-inset: var(--bod-space-3);
+    }
   }
   /* webkit muze v prekryvne vrstve propustit ostry text i pri podpore filtru */
   @supports (backdrop-filter: blur(1px)) and (not (-webkit-backdrop-filter: blur(1px))) {
@@ -384,6 +443,7 @@
     }
   }
   :root[data-high-contrast="true"] {
+    --navigation-edge: var(--theme-border-strong);
     --color-text-secondary: var(--color-text-primary);
     --theme-border-subtle: var(--theme-border-strong);
   }

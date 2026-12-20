@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
-import { addDays, dateLabel, schoolDay } from "../../time/school";
+import { addDays, dateLabel, isSchoolDate, schoolDay, schoolInstant } from "../../time/school";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
 import { DatePicker } from "./DatePicker";
@@ -11,6 +11,18 @@ export function monthRange(day: string) {
   const from = `${day.slice(0, 7)}-01`;
   const next = `${addDays(from, 32).slice(0, 7)}-01`;
   return { from, to: addDays(next, -1) };
+}
+
+export function agendaPeriod(month: string, requested: string, today: string, monthly: boolean) {
+  const validDay = isSchoolDate(requested);
+  const range = monthRange(isSchoolDate(month) ? month : validDay ? requested : today);
+  return {
+    range,
+    selected:
+      monthly && validDay && requested >= range.from && requested <= range.to ? requested : "",
+    start: schoolInstant(`${range.from}T00:00`),
+    end: schoolInstant(`${addDays(range.to, 1)}T00:00`),
+  };
 }
 
 export function daysInPeriod(start: string, end: string, range: { from: string; to: string }) {

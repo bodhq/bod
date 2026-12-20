@@ -38,7 +38,7 @@
     color: var(--button-ink);
     font-size: var(--bod-type-control);
     font-weight: var(--bod-type-semibold);
-    line-height: 1.4;
+    line-height: var(--leading-control);
     text-decoration: none;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -96,7 +96,7 @@
   }
   .ui-button[data-variant="secondary"] {
     --button-edge-mix: var(--action-secondary-edge-mix);
-    --button-rest-face: var(--theme-surface-200);
+    --button-rest-face: var(--surface-secondary-action, var(--theme-surface-200));
     --button-ink: var(--color-text-primary);
   }
   .ui-button[data-tone] {

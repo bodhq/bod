@@ -3,10 +3,17 @@
 @layer components {
   .ui-toaster {
     position: fixed;
-    right: max(var(--bod-space-4), env(safe-area-inset-right));
-    bottom: max(var(--bod-space-4), env(safe-area-inset-bottom));
+    right: max(var(--bod-space-4), var(--bod-safe-right));
+    bottom: max(var(--bod-space-4), var(--bod-safe-bottom));
     z-index: var(--layer-feedback);
-    width: min(400px, calc(100vw - var(--bod-space-8)));
+    width: min(
+      400px,
+      calc(
+        100vw -
+        max(var(--bod-space-4), var(--bod-safe-left)) -
+        max(var(--bod-space-4), var(--bod-safe-right))
+      )
+    );
     height: var(--toast-frontmost-height, 0px);
     pointer-events: none;
     outline: none;
@@ -22,7 +29,7 @@
     z-index: calc(3 - var(--toast-index));
     width: 100%;
     border: 1px solid var(--theme-border-subtle);
-    border-radius: var(--radius-panel);
+    border-radius: var(--radius-overlay);
     background: var(--surface-elevated);
     color: var(--color-text-primary);
     box-shadow: var(--shadow-overlay);
@@ -89,7 +96,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
     font-size: var(--bod-type-small);
-    line-height: 1.5;
+    line-height: var(--leading-copy);
   }
   @container (max-width: 20rem) {
     .toast-content {

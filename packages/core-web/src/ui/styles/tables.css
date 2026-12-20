@@ -1,0 +1,157 @@
+@layer components {
+  .ui-data-table {
+    container-type: inline-size;
+    min-width: 0;
+    background-color: var(--theme-surface-100);
+    border-radius: var(--radius-group);
+    box-shadow: var(--surface-outline);
+  }
+  .ui-data-table table {
+    table-layout: fixed;
+  }
+  .ui-data-table :where(th, td) {
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+    padding: var(--context-inset) var(--section-gap);
+    line-height: var(--leading-control);
+  }
+  .ui-data-table-value {
+    min-width: 0;
+    white-space: pre-wrap;
+  }
+  .ui-data-table [data-numeric] .ui-data-table-value {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--bod-type-medium);
+  }
+  .ui-data-table thead th {
+    padding-block: var(--bod-space-3);
+    vertical-align: bottom;
+    letter-spacing: var(--tracking-label);
+  }
+  @media (hover: hover) {
+    .ui-data-table tbody tr:not(:has(.ui-data-table-detail)):hover {
+      background-color: var(--surface-row-hover);
+    }
+  }
+  .ui-data-table tbody tr:focus-within {
+    background-color: var(--surface-row-hover);
+  }
+  .ui-data-table tbody th {
+    color: var(--color-text-primary);
+    font-size: var(--bod-type-control);
+    font-weight: var(--bod-type-semibold);
+  }
+  @container (width > 52rem) {
+    .ui-data-table [data-numeric] {
+      text-align: end;
+    }
+    .ui-data-table table:has(thead th:nth-child(6)) :where(th, td) {
+      padding-inline: clamp(var(--bod-space-2), 1cqi, var(--context-inset));
+    }
+    .ui-data-table thead tr:has(th:nth-child(6)):not(:has(.ui-data-table-actions)) th:first-child {
+      width: 20%;
+    }
+    .ui-data-table[data-compact="true"] :where(th, td) {
+      padding: var(--bod-space-1) var(--bod-space-3);
+    }
+    .ui-data-table[data-compact="true"] thead th {
+      padding-block: var(--bod-space-3);
+    }
+  }
+  .ui-data-table tr:has(.ui-data-table-detail) {
+    background: var(--theme-surface-200);
+  }
+  .ui-data-table-detail {
+    grid-column: 1 / -1;
+  }
+  .ui-data-table-actions {
+    width: 12rem;
+  }
+  .ui-data-table tbody tr:last-child > :first-child {
+    border-end-start-radius: var(--radius-group);
+  }
+  .ui-data-table tbody tr:last-child > :last-child {
+    border-end-end-radius: var(--radius-group);
+  }
+  .ui-data-table-label {
+    display: none;
+  }
+  .ui-data-table-empty {
+    color: var(--color-text-secondary);
+  }
+  @container (max-width: 52rem) {
+    .ui-data-table table,
+    .ui-data-table tbody {
+      display: block;
+    }
+    .ui-data-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .ui-data-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--bod-space-3) var(--bod-space-4);
+      padding: var(--context-inset);
+    }
+    .ui-data-table[data-compact="true"] tbody tr {
+      padding: var(--bod-space-3) var(--bod-space-2);
+    }
+    .ui-data-table tbody :where(th, td) {
+      display: block;
+      padding: 0;
+      width: auto;
+      min-width: 0;
+    }
+    .ui-data-table tbody th,
+    .ui-data-table tbody .ui-data-table-actions {
+      grid-column: 1 / -1;
+    }
+    .ui-data-table-label {
+      display: block;
+      color: var(--color-text-secondary);
+      font-size: var(--bod-type-caption);
+      font-weight: var(--bod-type-medium);
+      margin-bottom: var(--bod-space-1);
+    }
+    .ui-data-table tbody tr:last-child {
+      border-end-end-radius: var(--radius-group);
+      border-end-start-radius: var(--radius-group);
+    }
+    .ui-data-table tbody .ui-data-table-actions:empty,
+    .ui-data-table tbody th .ui-data-table-label {
+      display: none;
+    }
+  }
+  @container (max-width: 24rem) {
+    .ui-data-table tbody tr {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--bod-space-2);
+    }
+    .ui-data-table tbody td[data-numeric] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) fit-content(48%);
+      align-items: baseline;
+      column-gap: var(--bod-space-3);
+    }
+    .ui-data-table td[data-numeric] .ui-data-table-label {
+      margin: 0;
+    }
+    .ui-data-table td[data-numeric] .ui-data-table-value {
+      text-align: end;
+    }
+  }
+}
+
+@layer components {
+  .ui-data-table-prose {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+}

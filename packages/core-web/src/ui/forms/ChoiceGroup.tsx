@@ -37,7 +37,7 @@ export function ChoiceGroup<T extends string>({
   disabled?: boolean;
   optionContext?: string;
   required?: boolean;
-  layout?: "wrap" | "scroll" | "list" | "grid" | "cards";
+  layout?: "wrap" | "scroll" | "list" | "grid" | "cards" | "swatches";
   variant?: "default" | "filter";
   stretch?: boolean;
   className?: string;
@@ -47,7 +47,11 @@ export function ChoiceGroup<T extends string>({
   const ref = useActiveNavigation<HTMLDivElement>(
     value,
     ".ui-choice:has(> input:checked)",
-    layout === "scroll" ? "nearest" : "none",
+    layout === "scroll"
+      ? "nearest"
+      : variant === "filter" || layout === "wrap"
+        ? "selection"
+        : "none",
   );
   const group = (
     <div

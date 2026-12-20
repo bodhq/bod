@@ -2,12 +2,35 @@ import { formatLocale } from "../i18n/languages";
 import { i18n } from "../i18n/runtime";
 
 let currentTimeZone = "Europe/Prague";
+let instantFormat: Intl.DateTimeFormat | undefined;
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+// stejny format pouzivaji vsechny radky rozvrhu a tridnice
+function displayFormat(timeZone: string, style: "date" | "dateTime" | "time") {
+  const locale = formatLocale(i18n.language);
+  const key = `${locale}:${timeZone}:${style}`;
+  let formatter = formats.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      timeZone,
+      ...(style === "time"
+        ? { hour: "2-digit", minute: "2-digit" }
+        : { dateStyle: "medium", timeStyle: style === "dateTime" ? "short" : undefined }),
+    });
+    formats.set(key, formatter);
+  }
+  return formatter;
+}
 
 export function schoolTimeZone() {
   return currentTimeZone;
 }
 
 export function setSchoolTimeZone(timezone: string) {
+  if (currentTimeZone === timezone) return;
+  dayFormat = undefined;
+  instantFormat = undefined;
+  formats.clear();
   currentTimeZone = timezone;
 }
 
@@ -31,17 +54,16 @@ export function monday(day: string): string {
   return addDays(day, -(weekday === 0 ? 6 : weekday - 1));
 }
 export function dateLabel(value: string, withTime = false) {
-  return new Date(value.length === 10 ? `${value}T12:00:00Z` : value).toLocaleString(
-    formatLocale(i18n.language),
-    {
-      timeZone: value.length === 10 ? "UTC" : schoolTimeZone(),
-      dateStyle: "medium",
-      ...(withTime ? { timeStyle: "short" as const } : {}),
-    },
-  );
+  const calendarDate = value.length === 10;
+  const date = new Date(calendarDate ? `${value}T12:00:00Z` : value);
+  if (!Number.isFinite(date.getTime())) return date.toLocaleString();
+  return displayFormat(
+    calendarDate ? "UTC" : schoolTimeZone(),
+    withTime ? "dateTime" : "date",
+  ).format(date);
 }
 export function localInstant(value: string): string {
-  const parts = new Intl.DateTimeFormat("sv-SE", {
+  instantFormat ??= new Intl.DateTimeFormat("sv-SE", {
     timeZone: schoolTimeZone(),
     year: "numeric",
     month: "2-digit",
@@ -49,8 +71,8 @@ export function localInstant(value: string): string {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(new Date(value));
-  return parts.replace(" ", "T");
+  });
+  return instantFormat.format(new Date(value)).replace(" ", "T");
 }
 export function schoolInstant(value: string): string {
   const target = Date.parse(`${value}:00Z`);
@@ -65,14 +87,14 @@ export function schoolInstant(value: string): string {
   return new Date(instant).toISOString();
 }
 
+let dayFormat: Intl.DateTimeFormat | undefined;
 export function schoolDay(instant: string): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: schoolTimeZone() }).format(new Date(instant));
+  dayFormat ??= new Intl.DateTimeFormat("sv-SE", { timeZone: schoolTimeZone() });
+  return dayFormat.format(new Date(instant));
 }
 
 export function timeLabel(instant: string): string {
-  return new Date(instant).toLocaleTimeString(formatLocale(i18n.language), {
-    timeZone: schoolTimeZone(),
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const date = new Date(instant);
+  if (!Number.isFinite(date.getTime())) return date.toLocaleTimeString();
+  return displayFormat(schoolTimeZone(), "time").format(date);
 }

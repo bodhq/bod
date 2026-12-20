@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 
 import { cn } from "../../utils";
 import { PanelContent } from "../layout/Panel";
+import { observeViewport, viewportInsets } from "../layout/viewport";
 import { contextAnchor, type MenuContext, releaseContext } from "./context-menu";
 import { firstControl } from "./focus";
 import { useOverlayPresence } from "./useOverlayPresence";
@@ -59,10 +60,14 @@ export function Popover({
     const style = getComputedStyle(popup);
     const gap = point ? 0 : Number.parseFloat(style.getPropertyValue("--bod-space-2")) || 8;
     const inset = Number.parseFloat(style.getPropertyValue("--bod-space-3")) || 12;
-    const top = (viewport?.offsetTop ?? 0) + inset;
-    const bottom = top + (viewport?.height ?? innerHeight) - inset * 2;
-    const start = (viewport?.offsetLeft ?? 0) + inset;
-    const right = start + (viewport?.width ?? innerWidth) - inset * 2;
+    const edge = viewportInsets(style, inset);
+    const x0 = viewport?.offsetLeft ?? 0;
+    const y0 = viewport?.offsetTop ?? 0;
+    const top = y0 + edge.top;
+    const bottom = y0 + (viewport?.height ?? innerHeight) - edge.bottom;
+    const start = x0 + edge.left;
+    const right = x0 + (viewport?.width ?? innerWidth) - edge.right;
+    popup.style.setProperty("--popup-width", `${Math.max(0, right - start)}px`);
     popup.style.setProperty("--popup-available", `${Math.max(0, bottom - top)}px`);
     const below = bottom - anchor.bottom - gap;
     const above = anchor.top - top - gap;
@@ -95,30 +100,13 @@ export function Popover({
   }, [button, context, position]);
   useEffect(() => {
     if (!open) return;
-    const viewport = window.visualViewport;
-    let frame = 0;
-    const schedule = (event: Event) => {
-      if (frame || (event.target instanceof Node && panel.current?.contains(event.target))) return;
-      if (panel.current && contextAnchor(panel.current) && event.type === "scroll") {
-        panel.current.hidePopover();
-        return;
-      }
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        position();
-      });
-    };
-    window.addEventListener("resize", schedule);
-    document.addEventListener("scroll", schedule, true);
-    viewport?.addEventListener("resize", schedule);
-    viewport?.addEventListener("scroll", schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", schedule);
-      document.removeEventListener("scroll", schedule, true);
-      viewport?.removeEventListener("resize", schedule);
-      viewport?.removeEventListener("scroll", schedule);
-    };
+    return observeViewport(position, (event) => {
+      const popup = panel.current;
+      if (!popup || (event.target instanceof Node && popup.contains(event.target))) return false;
+      if (!contextAnchor(popup)) return true;
+      popup.hidePopover();
+      return false;
+    });
   }, [open, position]);
   return (
     <>

@@ -13,10 +13,12 @@ import {
 } from "react";
 
 import { cn } from "../../utils";
-import { revealHeading } from "../motion";
+import { playMotion } from "../motion";
 import { CommandNavigation } from "../navigation/commands";
 import { PageBreadcrumbs } from "../navigation/PageBreadcrumbs";
 import { Panel, PanelHeader, PanelToolbar } from "./Panel";
+import { resetPageScroll } from "./page-scroll";
+import { observeBarHeight } from "./viewport";
 
 const ModuleNavigationContext = createContext<(id: string, navigation: ReactNode | null) => void>(
   () => {},
@@ -61,33 +63,46 @@ export function ModuleLayout({
 }) {
   useDocumentTitle(title);
   const content = useRef<HTMLDivElement>(null);
-  const previousKey = useRef(contentKey);
+  const topbar = useRef<HTMLElement>(null);
+  const lastTab = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (contentKey === undefined) return;
-    content.current?.closest<HTMLElement>(".app-main")?.scrollTo(0, 0);
-    content.current?.focus({ preventScroll: true });
-    if (previousKey.current !== contentKey) {
-      previousKey.current = contentKey;
-      const motion = revealHeading(content.current);
-      return () => motion?.cancel();
-    }
+    resetPageScroll(content.current);
+    // pri prepinani zalozek zustava klavesnice na ovladaci
+    const focused = document.activeElement;
+    if (!focused?.closest(".module-topbar, .app-sidebar, dialog[open], [popover]"))
+      content.current?.focus({ preventScroll: true });
+    const bar = topbar.current;
+    const before = lastTab.current;
+    const current =
+      bar?.querySelector<HTMLElement>('[aria-current="page"], [aria-pressed="true"]') ?? null;
+    lastTab.current = current;
+    if (!before || !current || before === current || !bar?.contains(before) || !content.current)
+      return;
+    // smer prechodu urcuje poradi sousednich zalozek
+    const direction =
+      before.nextElementSibling === current ? 1 : current.nextElementSibling === before ? -1 : 0;
+    const motion = playMotion(
+      content.current,
+      [
+        { opacity: 0.78, translate: `${direction * 6}px 0` },
+        { opacity: 1, translate: "none" },
+      ],
+      "control",
+      "enter",
+    );
+    return () => motion?.cancel();
   }, [contentKey]);
-  const topbar = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const header = topbar.current;
     const main = header?.closest<HTMLElement>(".app-main");
     if (!header || !main) return;
-    const measure = () =>
-      main.style.setProperty(
-        "--module-topbar-height",
-        `${header.getBoundingClientRect().height}px`,
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
+    const mobile = main.parentElement?.querySelector(".mobile-shell-header");
+    const stopHeader = observeBarHeight(main, header, "--module-bar-height");
+    const stopMobile = mobile && observeBarHeight(main, mobile, "--mobile-bar-height");
     return () => {
-      observer.disconnect();
-      main.style.removeProperty("--module-topbar-height");
+      stopHeader();
+      stopMobile?.();
     };
   }, []);
   const [registeredNavigation, setRegisteredNavigation] = useState<Record<string, ReactNode>>({});

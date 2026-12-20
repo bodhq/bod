@@ -7,11 +7,22 @@ export const Skeleton = memo(function Skeleton({
   variant = "text",
   className,
   count = 1,
+  grouped = false,
 }: {
   variant?: "text" | "title" | "badge" | "control" | "block" | "avatar";
   className?: string;
   count?: number;
+  grouped?: boolean;
 }) {
+  if (grouped && count === 1) {
+    return (
+      <span
+        aria-hidden="true"
+        className={cn("ui-skeleton ui-skeleton-line", className)}
+        data-variant={variant}
+      />
+    );
+  }
   return (
     <span aria-hidden="true" className={cn("ui-skeleton", className)} data-variant={variant}>
       <LibrarySkeleton

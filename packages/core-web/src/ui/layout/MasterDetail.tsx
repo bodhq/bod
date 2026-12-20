@@ -5,29 +5,50 @@ import { useLayoutEffect, useRef } from "react";
 import { playMotion } from "../motion";
 import { Page } from "./Page";
 import { PanelContent, PanelHeader } from "./Panel";
+import { observeViewport } from "./viewport";
 
 export function MasterDetail({
   navigation,
   children,
   active,
+  detailKey,
   fill = false,
   variant = "default",
 }: {
   navigation: ReactNode;
   children: ReactNode;
   active: boolean;
+  detailKey?: string;
   fill?: boolean;
   variant?: "default" | "workspace";
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef(active);
+  const trigger = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (previous.current === active) return;
+    const changed = previous.current !== active;
     previous.current = active;
     const panes = ref.current?.children;
     const next = panes?.[active ? 1 : 0];
     const other = panes?.[active ? 0 : 1];
-    if (!(next instanceof HTMLElement) || other?.getClientRects().length) return;
+    if (!(next instanceof HTMLElement)) return;
+    if (other?.getClientRects().length) {
+      // u dlouheho seznamu muze zacinat novy detail nad viditelnou oblasti
+      if (active && detailKey) {
+        const header = next.closest(".module-layout")?.querySelector(".module-topbar");
+        if (next.getBoundingClientRect().top < (header?.getBoundingClientRect().bottom ?? 0))
+          next.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+      return;
+    }
+    if (!changed) return;
+    const fallback = next.querySelector<HTMLElement>("[data-pane-focus]");
+    const target =
+      !active && trigger.current && next.contains(trigger.current) ? trigger.current : fallback;
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
     const motion = playMotion(
       next,
       [
@@ -37,14 +58,15 @@ export function MasterDetail({
       "surface",
     );
     return () => motion?.cancel();
-  }, [active]);
+  }, [active, detailKey]);
   useLayoutEffect(() => {
     const element = ref.current;
     const container = element?.closest<HTMLElement>(".app-main");
     if (!fill || !element || !container) return;
     const measure = () => {
+      const safeBottom = Number.parseFloat(getComputedStyle(container).paddingBottom) || 0;
       const bottom = Math.min(
-        container.getBoundingClientRect().bottom,
+        container.getBoundingClientRect().bottom - safeBottom,
         window.visualViewport
           ? window.visualViewport.offsetTop + window.visualViewport.height
           : window.innerHeight,
@@ -52,31 +74,35 @@ export function MasterDetail({
       const top = element.getBoundingClientRect().top + container.scrollTop;
       const padding =
         Number.parseFloat(
-          getComputedStyle(element.closest<HTMLElement>(".app-page") ?? container).paddingBottom,
+          getComputedStyle(element.closest<HTMLElement>(".app-page") ?? element).paddingBottom,
         ) || 0;
-      element.style.setProperty(
-        "--workspace-available-height",
-        `${Math.max(0, bottom - top - padding)}px`,
-      );
+      const height = `${Math.max(0, bottom - top - padding)}px`;
+      if (element.style.getPropertyValue("--workspace-available-height") !== height)
+        element.style.setProperty("--workspace-available-height", height);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(container);
     const toolbar = element.closest(".module-layout")?.querySelector(".module-topbar");
     if (toolbar) observer.observe(toolbar);
-    window.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("scroll", measure);
+    const stopViewport = observeViewport(measure);
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", measure);
-      window.visualViewport?.removeEventListener("resize", measure);
-      window.visualViewport?.removeEventListener("scroll", measure);
+      stopViewport();
+      element.style.removeProperty("--workspace-available-height");
     };
   }, [fill]);
   const workspace = (
     <div ref={ref} className="ui-master-detail" data-active={active} data-fill={fill}>
-      <div className="ui-master-detail-navigation">{navigation}</div>
+      <div
+        className="ui-master-detail-navigation"
+        onClickCapture={(event) => {
+          if (event.target instanceof Element)
+            trigger.current = event.target.closest<HTMLElement>("[data-pane-trigger]");
+        }}
+      >
+        {navigation}
+      </div>
       <div className="ui-master-detail-content">{children}</div>
     </div>
   );
@@ -103,8 +129,7 @@ export function WorkspaceHeader({
         <PanelHeader
           title={title}
           actions={actions}
-          actionLayout="fixed"
-          truncateTitle={typeof title === "string"}
+          actionLayout={typeof title === "string" ? "inline" : "fixed"}
         />
       </PanelContent>
     </div>

@@ -8,6 +8,7 @@ import { contextSurface } from "../overlays/context-menu";
 export interface DataTableColumn<T> {
   key: string;
   label: string;
+  numeric?: boolean;
   render: (row: T) => ReactNode;
 }
 
@@ -38,7 +39,12 @@ export function DataTable<T extends object>({
         <thead role="rowgroup">
           <tr role="row">
             {columns.map((column) => (
-              <th role="columnheader" scope="col" key={column.key}>
+              <th
+                role="columnheader"
+                scope="col"
+                key={column.key}
+                data-numeric={column.numeric || undefined}
+              >
                 {column.label}
               </th>
             ))}
@@ -51,10 +57,14 @@ export function DataTable<T extends object>({
         </thead>
         <tbody role="rowgroup">
           {(pending ? Array<null>(3).fill(null) : rows).map((row, index) => {
-            const detail = row && rowDetail?.(row);
+            const detail = row !== null && rowDetail?.(row);
             return (
-              <Fragment key={row ? getKey(row) : `pending:${index}`}>
-                <tr role="row" {...(row && actions ? contextSurface : {})}>
+              <Fragment key={row !== null ? getKey(row) : `pending:${index}`}>
+                <tr
+                  role="row"
+                  aria-hidden={row === null || undefined}
+                  {...(row !== null && actions ? contextSurface : {})}
+                >
                   {columns.map((column, columnIndex) => {
                     const Cell = columnIndex === 0 ? "th" : "td";
                     return (
@@ -62,19 +72,20 @@ export function DataTable<T extends object>({
                         role={columnIndex === 0 ? "rowheader" : "cell"}
                         key={column.key}
                         scope={columnIndex === 0 ? "row" : undefined}
+                        data-numeric={column.numeric || undefined}
                       >
                         <span className="ui-data-table-label" aria-hidden="true">
                           {column.label}
                         </span>
                         <div className="ui-data-table-value">
-                          {row ? column.render(row) : <Skeleton />}
+                          {row !== null ? column.render(row) : <Skeleton />}
                         </div>
                       </Cell>
                     );
                   })}
                   {actions && (
                     <td role="cell" className="ui-data-table-actions">
-                      {row ? actions(row) : <Skeleton variant="control" />}
+                      {row !== null ? actions(row) : <Skeleton variant="control" />}
                     </td>
                   )}
                 </tr>
