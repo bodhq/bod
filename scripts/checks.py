@@ -4,8 +4,9 @@
 import argparse
 import os
 import subprocess
+from pathlib import Path
 
-UV = ["uv", "run", "--all-packages"]
+UV = ["uv", "run", "--locked", "--all-packages"]
 PNPM = ["corepack", "pnpm"]
 
 
@@ -23,7 +24,8 @@ def lint(api, web):
             "-r",
             "apps/api/server",
             "packages/core-api",
-            "modules",
+            "packages/module-kit",
+            *sorted(map(str, Path("modules").glob("*/api"))),
             "-c",
             "apps/api/pyproject.toml",
         )
@@ -42,7 +44,8 @@ def typecheck(api, web):
 def unit(api, web):
     if api:
         run(*UV, "pytest")
-        run(*UV, "python", "-m", "unittest", "discover", "-s", "tests/deploy", "-v")
+        for suite in ("tests/deploy", "tests/tooling"):
+            run(*UV, "python", "-m", "unittest", "discover", "-s", suite, "-v")
     if web:
         run(*PNPM, "--filter", "@bod/web", "test")
 

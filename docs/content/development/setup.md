@@ -13,7 +13,7 @@ Připravte si Git, běžící Docker s Compose a následující nástroje.
 | Node.js | [`.nvmrc`](../../../.nvmrc) |
 | pnpm | `packageManager` v [`package.json`](../../../package.json) |
 | Python | [`.python-version`](../../../.python-version) |
-| uv | Aktuální stabilní verze |
+| uv | 0.11.0 v CI |
 
 ## První spuštění
 
@@ -53,7 +53,7 @@ Podrobnosti jsou v [migracích API](../../../apps/api/README.md#migrace).
 Po spuštění API otevřete druhý terminál v kořeni repozitáře.
 
 ```sh
-scripts/run uv run --all-packages python -m server.scripts.bootstrap_admin
+scripts/run uv run --locked --all-packages python -m server.scripts.bootstrap_admin
 ```
 
 Skript vypíše náhodné dočasné heslo. Při prvním přihlášení aplikace vyžádá
@@ -61,20 +61,12 @@ jeho změnu. Přihlašovací údaje neukládejte do repozitáře.
 
 ## API klient
 
-Po změně rozhraní serveru obnovte schéma i klienta.
-
-```sh
-pnpm gen:api
-```
-
-Příkaz exportuje kontrakt do `apps/api/schema/openapi.json` a vytvoří
-TypeScript klienta v `packages/api-client/src`. `pnpm gen:client` obnoví
-pouze klienta z existujícího kontraktu. Generované zdroje se neverzují
-a ručně se neupravují. Běžící API nabízí `/openapi.json` a dokumentaci `/docs`.
-Konfiguraci generování vlastní `packages/api-client/openapi-ts.config.ts`.
+Při prvním spuštění `pnpm dev:setup` vygeneruje klienta z verzovaného
+schématu. Příkaz `pnpm check:api` porovná schéma s aktuálním serverem
+bez zápisu. Postup při změně rozhraní popisuje [práce s API](api.md).
 
 Kontroly změn popisuje [testování](testing.md), pravidla členění
-[architektura](architecture.md) a práci s tokeny [design system](design-system.md).
+[architektura](architecture.md) a práci s tokeny [sdílené rozhraní](design-system.md).
 
 ## Editor a lokální potíže
 
@@ -117,7 +109,7 @@ přepínač schovávající funkce plného obrazu.
 
 Běžné příkazy `pnpm` používají `scripts/run`, který ukládá Python prostředí,
 bytecode, mypy, Ruff a reporty do `$XDG_CACHE_HOME/bod/<identita-checkoutu>`
-(výchozí `~/.cache/bod`). Vite, Vitest a Playwright mají cache a reporty také
+(výchozí `~/.cache/bod`). Pro samostatný běh můžete zadat vlastní `BOD_CACHE_DIR`. Vite, Vitest a Playwright mají cache a reporty také
 mimo checkout. Cestu k Pythonu vypíše `pnpm python:path`; `.venv` v projektu
 není potřeba. pnpm používá společný store v `~/.cache/pnpm/store`.
 
