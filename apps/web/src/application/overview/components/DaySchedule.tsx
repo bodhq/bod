@@ -1,11 +1,15 @@
+import type { ScheduleLesson } from "@bod/api-client/types.gen";
 import type { ContentState } from "@bod/core";
 import type { ReactNode } from "react";
+import type { OverviewWeek } from "../hooks/useWeek";
 
 import {
   AsyncList,
-  dateLabel,
+  ErrorState,
+  formatLocale,
   Panel,
   PanelHeader,
+  Skeleton,
   timeLabel,
   useTranslation,
   ValueText,
@@ -13,6 +17,8 @@ import {
 
 import { lessonPhase } from "../day";
 import { OverviewRow, PendingOverviewRow } from "./OverviewList";
+import { SchoolHours } from "./SchoolHours";
+import { WeekChart, WeekPlaceholder } from "./WeekChart";
 
 export interface DayLesson {
   id: string;
@@ -22,8 +28,10 @@ export interface DayLesson {
   room?: string | null;
   person?: string | null;
   changed?: boolean;
+  extra?: boolean;
   recordStatus?: "signed" | "draft" | "missing";
   action?: ReactNode;
+  source?: ScheduleLesson;
 }
 
 export function DaySchedule({
@@ -32,35 +40,87 @@ export function DaySchedule({
   context,
   now,
   actions,
+  timetable,
+  schedule,
+  student = "",
   state,
+  issue,
   retry = () => {},
   summary,
+  week,
 }: {
   title: string;
   day?: string;
   context?: string;
   now?: number | null;
   actions?: ReactNode;
+  timetable?: typeof import("@bod/timetable") | null;
+  schedule?: ScheduleLesson[];
+  student?: string;
+  issue?: "extra" | "regular" | "journal";
   state: ContentState<readonly DayLesson[]>;
   retry?: () => unknown;
-  summary?: string;
+  summary?: ReactNode;
+  week?: OverviewWeek;
 }) {
-  const { t } = useTranslation("overview");
+  const { t, i18n } = useTranslation("overview");
+  const lessons = state.status === "ready" ? state.data : [];
+  const date =
+    day &&
+    new Intl.DateTimeFormat(formatLocale(i18n.language), {
+      timeZone: "UTC",
+      dateStyle: "full",
+    }).format(new Date(`${day}T12:00:00Z`));
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel className="ui-stack overview-day" data-compact>
       <PanelHeader
-        title={title}
-        description={[context, day && dateLabel(day)].filter(Boolean).join(", ") || undefined}
+        title={
+          issue ? (
+            title
+          ) : lessons.length ? (
+            <>
+              <span className="sr-only">{title} </span>
+              <SchoolHours lessons={lessons} />
+            </>
+          ) : state.status === "loading" ? (
+            <>
+              <span className="sr-only">{title}</span>
+              <Skeleton className="overview-hours-placeholder" />
+            </>
+          ) : state.status === "ready" ? (
+            <>
+              <SchoolHours lessons={lessons} />
+              {title}
+            </>
+          ) : (
+            title
+          )
+        }
+        description={
+          state.status === "loading" ? (
+            <Skeleton variant="title" />
+          ) : (
+            [context, date].filter(Boolean).join(", ") || undefined
+          )
+        }
+        actionLayout="inline"
         actions={actions}
       />
-      {summary && <p className="overview-note">{summary}</p>}
+      {state.status === "loading" ? (
+        <WeekPlaceholder />
+      ) : (
+        !issue &&
+        state.status === "ready" &&
+        week?.counts.some(Boolean) && <WeekChart week={week} />
+      )}
+      {issue ? <ErrorState title={t(`day.error.${issue}`)} onRetry={retry} /> : summary}
       <AsyncList
         state={state}
         onRetry={retry}
         getKey={(lesson) => lesson.id}
-        className="overview-list overview-schedule"
+        className="ui-group-list overview-schedule"
         label={title}
-        empty={<p className="overview-note">{t("day.empty")}</p>}
+        empty={issue ? null : <p className="overview-note">{t("day.empty")}</p>}
       >
         {(item) => {
           if (item.status === "loading") return <PendingOverviewRow timed />;
@@ -75,13 +135,35 @@ export function DaySchedule({
                   <time dateTime={lesson.ends}>{timeLabel(lesson.ends)}</time>
                 </>
               }
+              open={
+                timetable?.LessonPreview &&
+                lesson.source &&
+                schedule && (
+                  <timetable.LessonPreview
+                    className="overview-lesson-open"
+                    label={t("day.details", {
+                      subject: lesson.title,
+                      time: timeLabel(lesson.starts),
+                    })}
+                    lesson={lesson.source}
+                    student={student}
+                    schedule={schedule}
+                  />
+                )
+              }
               title={lesson.title}
               current={current}
               detail={
                 <>
                   {lesson.person && <span>{lesson.person}</span>}
-                  {lesson.room && <span>{t("day.room", { room: lesson.room })}</span>}
+                  {lesson.room && (
+                    <span className="overview-room">
+                      <span className="sr-only">{t("day.room", { room: lesson.room })}</span>
+                      <span aria-hidden="true">{lesson.room}</span>
+                    </span>
+                  )}
                   {current && <ValueText tone="info">{t("day.current")}</ValueText>}
+                  {lesson.extra && <ValueText tone="info">{t("day.extra")}</ValueText>}
                   {lesson.changed && <ValueText tone="info">{t("day.changed")}</ValueText>}
                   {lesson.recordStatus && (
                     <ValueText>{t(`day.record.${lesson.recordStatus}`)}</ValueText>

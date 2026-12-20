@@ -1,18 +1,24 @@
+import type { ExtraPublicRead } from "@bod/api-client/types.gen";
+
 import {
   addDays,
   personIdFor,
-  queryContent,
   schoolDay,
   useAuthUser,
   usePermissions,
   useReferenceNames,
   useSchoolDay,
-  workspaceKey,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { useOverviewApis } from "../api";
-import { chronologicalSchedule, teachingDay, teachingDayTitle } from "../day";
+import { bySchoolDay, teachingDay, teachingDayTitle } from "../day";
+import { dayContent, useDaySchedule } from "./useDaySchedule";
+import { useWeek } from "./useWeek";
+
+type TeacherPage = ReturnType<typeof import("@bod/classbook").buildJournalDay>["pages"][number] & {
+  extra?: ExtraPublicRead;
+};
 
 export function useTeacherDay() {
   const { classbook, timetable } = useOverviewApis();
@@ -23,66 +29,75 @@ export function useTeacherDay() {
   const to = addDays(day, 8);
   const timetableEnabled = !!timetable && can("timetable.read");
   const journalEnabled = !!classbook && can("classbook.read");
-  const schedule = useQuery({
-    ...(timetable?.timetableQueries.week(day, to) ?? { queryKey: ["overview", "no-timetable"] }),
-    enabled: timetableEnabled,
-  });
+  const teacher = personIdFor(user) ?? "";
+  const { planned, extras, sources } = useDaySchedule(day, timetableEnabled, { teacher });
   const lessons = useQuery({
-    queryKey: [...workspaceKey, "teacher-dashboard-lessons", from, to],
-    queryFn: ({ signal }) => classbook?.getMyLessons(signal, { from, to }) ?? [],
+    ...(classbook?.classbookQueries.lessons({ from, to }) ?? {
+      queryKey: ["overview", "no-journal"],
+    }),
     enabled: journalEnabled,
   });
   const references = useReferenceNames(["subjects", "teaching_groups", "rooms"]);
-  const planned = chronologicalSchedule(schedule.data ?? []).filter(
-    (lesson) => lesson.teacher_id === personIdFor(user),
+  const entries = (journalEnabled ? (lessons.data ?? []) : []).filter(
+    (entry) => entry.actual_teacher_id === teacher,
   );
-  const entries = (lessons.data ?? []).filter(
-    (entry) => entry.actual_teacher_id === personIdFor(user),
-  );
+  const recorded = new Set(entries.map((entry) => entry.extra_lesson_id));
+  const pending = extras.filter((extra) => !recorded.has(extra.id));
+  const byId = new Map(extras.map((extra) => [extra.id, extra]));
   const names = timetable?.scheduleNames(planned, references) ?? references;
-  const scheduleDay = teachingDay([...planned, ...entries], day, now);
-  const journal = classbook?.buildJournalDay(entries, planned, scheduleDay);
-  const pages: ReturnType<typeof import("@bod/classbook").buildJournalDay>["pages"] =
-    journal?.pages ??
-    planned
-      .filter((lesson) => schoolDay(lesson.starts_at) === scheduleDay)
-      .map((lesson) => ({
-        key: `${lesson.timetable_entry_id}:${lesson.starts_at}`,
+  const week = useWeek(day, teachingDay([...planned, ...pending, ...entries], day, now), teacher);
+  const scheduleDay = week.selected;
+  const plannedByDay = bySchoolDay(planned);
+  const writtenByDay = bySchoolDay(entries);
+  const pendingByDay = bySchoolDay(pending);
+  const journals = week.dates.map((date) => {
+    const regular = plannedByDay.get(date) ?? [];
+    const journal = journalEnabled
+      ? classbook?.buildJournalDay(writtenByDay.get(date) ?? [], regular, date)
+      : undefined;
+    const pages: TeacherPage[] =
+      journal?.pages.map((page) => ({
+        ...page,
+        extra: page.entry?.extra_lesson_id ? byId.get(page.entry.extra_lesson_id) : undefined,
+      })) ??
+      regular.map((lesson) => ({
+        key: `${lesson.timetable_entry_id}:${lesson.scheduled_date}`,
         starts: lesson.starts_at,
         lesson,
       }));
-  const olderDrafts = entries
-    .filter((entry) => entry.status === "draft" && schoolDay(entry.starts_at) < scheduleDay)
-    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
-  const content = queryContent({
-    data:
-      (!timetableEnabled || schedule.data !== undefined) &&
-      (!journalEnabled || lessons.data !== undefined)
-        ? pages
-        : undefined,
-    error: schedule.error ?? lessons.error,
-    isError: (timetableEnabled && schedule.isError) || (journalEnabled && lessons.isError),
-    isFetching: (timetableEnabled && schedule.isFetching) || (journalEnabled && lessons.isFetching),
+    const total = pages.length;
+    for (const extra of pendingByDay.get(date) ?? []) {
+      pages.push({ key: `extra:${extra.id}`, starts: extra.starts_at, extra });
+    }
+    pages.sort((a, b) => Date.parse(a.starts) - Date.parse(b.starts));
+    return { pages, total, completed: journal?.completed ?? 0 };
   });
-  const retryContent = () =>
-    Promise.all([
-      ...(timetableEnabled ? [schedule.refetch()] : []),
-      ...(journalEnabled ? [lessons.refetch()] : []),
-    ]);
+  const journal = journals[week.dates.indexOf(scheduleDay)];
+  const pages = journal?.pages ?? [];
+  const records = entries.filter((entry) => schoolDay(entry.starts_at) <= day);
   return {
-    content,
-    retryContent,
+    ...dayContent(pages, { ...sources, journal: journalEnabled ? lessons : undefined }),
     day,
     now,
     can,
     timetableEnabled,
+    timetableHref:
+      `/app/timetable?den=${scheduleDay}` +
+      (teacher && (can("timetable.edit") || can("timetable.substitute"))
+        ? `&scheduleFor=${encodeURIComponent(`teacher:${teacher}`)}`
+        : ""),
+    schedule: planned,
     journalEnabled,
     lessons,
     names,
-    pages,
+    total: journal?.total ?? 0,
     completed: journal?.completed ?? 0,
     scheduleDay,
+    week: {
+      ...week,
+      counts: journals.map((item) => item.pages.length),
+    },
     scheduleTitle: teachingDayTitle(scheduleDay, day),
-    olderDrafts,
+    records,
   };
 }

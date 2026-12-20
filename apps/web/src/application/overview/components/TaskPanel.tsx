@@ -8,6 +8,7 @@ import { PendingOverviewRow } from "./OverviewList";
 export function TaskPanel<T>({
   title,
   description,
+  summary,
   href,
   linkLabel,
   state,
@@ -19,6 +20,7 @@ export function TaskPanel<T>({
 }: {
   title: string;
   description?: string;
+  summary?: ReactNode;
   href: string;
   linkLabel: string;
   state: ContentState<readonly T[]>;
@@ -36,13 +38,14 @@ export function TaskPanel<T>({
         actionLayout="inline"
         actions={<SectionLink href={href}>{linkLabel}</SectionLink>}
       />
+      {summary}
       <AsyncList
         state={state}
         onRetry={retry}
         limit={limit}
         getKey={getKey}
         label={title}
-        className="overview-list"
+        className="ui-group-list"
         empty={<p className="overview-note">{empty}</p>}
       >
         {(item) => (item.status === "loading" ? <PendingOverviewRow /> : children(item.data))}

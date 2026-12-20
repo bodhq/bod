@@ -1,46 +1,16 @@
-import { DateText, queryContent, rowLabel, schoolDay, useTranslation } from "@bod/core";
+import { DateText, queryContent, rowLabel, useTranslation } from "@bod/core";
 
-import { useOverviewApis } from "../api";
 import { useSchoolTasks } from "../hooks/useSchoolTasks";
+import { JournalPanel } from "./JournalPanel";
 import { OverviewLink } from "./OverviewList";
 import { TaskPanel } from "./TaskPanel";
 
 export function SchoolTasks() {
   const { t } = useTranslation("overview");
-  const { classbook } = useOverviewApis();
-  const { lessonsEnabled, draftsEnabled, lessons, drafts, openLessons, openVersions } =
-    useSchoolTasks();
+  const { lessonsEnabled, draftsEnabled, lessons, drafts, openVersions } = useSchoolTasks();
   return (
     <>
-      {lessonsEnabled && classbook && (
-        <TaskPanel
-          title={t("tasks.lessons")}
-          description={t("attendance.month")}
-          href="/app/classbook?view=lessons"
-          linkLabel={t("tasks.journal")}
-          state={queryContent(lessons, () => openLessons)}
-          retry={lessons.refetch}
-          empty={t("tasks.emptyLessons")}
-          getKey={(entry) => entry.id}
-        >
-          {(entry) => (
-            <OverviewLink
-              title={entry.subject_name || entry.topic || t("tasks.missingTopic")}
-              detail={
-                <>
-                  <DateText value={entry.starts_at} includeTime />
-                  {entry.group_name && <span>{entry.group_name}</span>}
-                </>
-              }
-              label={t("tasks.openLesson")}
-              href={classbook.journalHref(
-                { key: entry.id, starts: entry.starts_at, entry },
-                schoolDay(entry.starts_at),
-              )}
-            />
-          )}
-        </TaskPanel>
-      )}
+      {lessonsEnabled && <JournalPanel lessons={lessons} />}
       {draftsEnabled && (
         <TaskPanel
           title={t("tasks.drafts")}

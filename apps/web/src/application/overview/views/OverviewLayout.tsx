@@ -15,9 +15,9 @@ export function OverviewLayout({ children }: { children: ReactNode }) {
 
 export function OverviewColumns({ main, side }: { main?: ReactNode; side?: ReactNode }) {
   return (
-    <div className="overview-columns">
+    <div className="ui-split overview-columns">
       {main && <div className="ui-stack">{main}</div>}
-      {side && <div className="ui-stack">{side}</div>}
+      {side && <div className="ui-stack ui-context-pane">{side}</div>}
     </div>
   );
 }

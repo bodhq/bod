@@ -39,13 +39,14 @@ function PersonalDayContent({
   return (
     <>
       {parent && children && ChildPicker && children.data?.length !== 1 && (
-        <Panel>
+        <Panel className="overview-child">
           <PanelHeader
             title={t("child.title")}
+            actionLayout="inline"
             actions={
               !children.isError &&
               (children.isPending || !!children.data?.length) && (
-                <ChildPicker query={children} value={student} onChange={setSelected} />
+                <ChildPicker compact query={children} value={student} onChange={setSelected} />
               )
             }
           />

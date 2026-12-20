@@ -3,7 +3,7 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { RecordRow, Skeleton } from "@bod/core";
 
 export function OverviewList(props: Omit<ComponentPropsWithoutRef<"ul">, "className">) {
-  return <ul {...props} className="overview-list" />;
+  return <ul {...props} className="ui-group-list" />;
 }
 
 export function OverviewLink({
@@ -29,12 +29,14 @@ export function OverviewRow({
   detail,
   leading,
   action,
+  open,
   current,
 }: {
   title: ReactNode;
   detail?: ReactNode;
   leading?: ReactNode;
   action?: ReactNode;
+  open?: ReactNode;
   current?: boolean;
 }) {
   return (
@@ -44,6 +46,7 @@ export function OverviewRow({
         <h3>{title}</h3>
         {detail && <div className="overview-row-detail">{detail}</div>}
       </div>
+      {open}
       {action && <div className="overview-row-action">{action}</div>}
     </li>
   );

@@ -1,0 +1,65 @@
+import type { useSchoolTasks } from "../hooks/useSchoolTasks";
+
+import { DateText, queryContent, schoolDay, useTranslation } from "@bod/core";
+
+import { useOverviewApis } from "../api";
+import { OverviewLink } from "./OverviewList";
+import { SignedProgress } from "./SignedProgress";
+import { TaskPanel } from "./TaskPanel";
+
+type Lessons = ReturnType<typeof useSchoolTasks>["lessons"];
+
+export function JournalPanel({
+  lessons,
+  records = lessons.data ?? [],
+}: {
+  lessons: Lessons;
+  records?: Lessons["data"];
+}) {
+  const { t } = useTranslation("overview");
+  const { classbook } = useOverviewApis();
+  if (!classbook) return null;
+  const drafts = records
+    .filter((entry) => entry.status === "draft")
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+  return (
+    <TaskPanel
+      title={t("tasks.records")}
+      description={
+        drafts.length ? t("tasks.pending", { count: drafts.length }) : t("attendance.month")
+      }
+      summary={
+        lessons.isSuccess &&
+        records.length > 0 && (
+          <SignedProgress
+            signed={records.filter((entry) => entry.status === "signed").length}
+            total={records.length}
+          />
+        )
+      }
+      href="/app/classbook?view=lessons"
+      linkLabel={t("tasks.journal")}
+      state={queryContent(lessons, () => drafts)}
+      retry={lessons.refetch}
+      empty={t(records.length ? "tasks.emptyLessons" : "tasks.noRecords")}
+      getKey={(entry) => entry.id}
+    >
+      {(entry) => (
+        <OverviewLink
+          title={entry.subject_name || entry.topic || t("tasks.missingTopic")}
+          detail={
+            <>
+              <DateText value={entry.starts_at} includeTime />
+              {entry.group_name && <span>{entry.group_name}</span>}
+            </>
+          }
+          label={t("tasks.openLesson")}
+          href={classbook.journalHref(
+            { key: entry.id, starts: entry.starts_at, entry },
+            schoolDay(entry.starts_at),
+          )}
+        />
+      )}
+    </TaskPanel>
+  );
+}
