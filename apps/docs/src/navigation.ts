@@ -54,7 +54,7 @@ export const technicalGuides = [
       { label: "HTTP API", slug: "development/api" },
       { label: "Testování", slug: "development/testing" },
       { label: "CI a vydávání", slug: "development/releases" },
-      { label: "Design systém", slug: "development/design-system" },
+      { label: "Sdílené rozhraní", slug: "development/design-system" },
       { label: "Jak psát dokumentaci", slug: "development/documentation" },
     ],
   },
