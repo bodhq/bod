@@ -41,6 +41,25 @@ export function classDraft(row: Row): ClassDraft {
   };
 }
 
+export const targetNameLimit = 30;
+
+export function targetNameTooLong(value: string) {
+  return Array.from(value.trim()).length > targetNameLimit;
+}
+
+export function additionalTargetName(original: string, names: ReadonlySet<string>) {
+  const base = Array.from(original.trim());
+  for (let index = 2; ; index++) {
+    const suffix = ` (${index})`;
+    const prefix = base
+      .slice(0, targetNameLimit - suffix.length)
+      .join("")
+      .trimEnd();
+    const name = (prefix + suffix).trim();
+    if (!names.has(name)) return name;
+  }
+}
+
 export function validTransitions(rows: ClassDraft[], existing: Row[]) {
   const included = rows.filter((row) => row.outcome === "transfer");
   const names = included.map((row) => row.target_name.trim());
@@ -57,7 +76,7 @@ export function validTransitions(rows: ClassDraft[], existing: Row[]) {
     rows.filter((row) => row.outcome === "graduate").length <= 200 &&
     rows.filter((row) => row.outcome === "skip").length <= 200 &&
     included.length <= 200 &&
-    names.every((name) => name.length > 0 && name.length <= 100) &&
+    names.every((name) => name.length > 0 && !targetNameTooLong(name)) &&
     new Set(names).size === names.length &&
     names.every((name) => !existing.some((row) => row.name === name))
   );

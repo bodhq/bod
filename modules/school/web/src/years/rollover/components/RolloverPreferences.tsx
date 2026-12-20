@@ -2,7 +2,7 @@ import type { RolloverPreferenceReview } from "@bod/api-client/types.gen";
 import type { YearRolloverModel } from "../hooks/useYearRollover";
 
 import {
-  Checkbox,
+  clampPageOffset,
   DetailSection,
   EmptyState,
   Input,
@@ -11,6 +11,9 @@ import {
   RecordRow,
   rowLabel,
   Select,
+  SettingRow,
+  SettingsList,
+  SwitchField,
   searchText,
   ValueGroup,
   ValueText,
@@ -45,43 +48,42 @@ export function RolloverPreferences({ model: m }: { model: YearRolloverModel }) 
       ).includes(searchText(search))
     );
   });
-  const start = Math.min(
-    offset,
-    Math.max(0, Math.floor((filtered.length - 1) / m.pageSize) * m.pageSize),
-  );
+  const start = clampPageOffset(offset, filtered.length, m.pageSize);
   const changed = m.versionsChanged || (m.sourceVersionIds.length > 0 && m.selectionChanged);
   return (
     <DetailSection title={t("rollover.preferenceTitle")}>
       <div className="ui-stack">
-        <p>{t("rollover.preferenceHint")}</p>
+        <p className="field-description">{t("rollover.preferenceHint")}</p>
         {plans.length > 0 ? (
-          <div className="ui-form-grid">
+          <SettingsList>
             {plans.map((plan) => {
               const id = String(plan.id);
               const selected =
                 m.sourceVersionIds.find(
                   (versionId) => m.versionsById.get(versionId)?.teaching_plan_id === id,
                 ) ?? "";
+              const title = t("rollover.preferenceSource", { plan: rowLabel(plan) });
               return (
-                <Select
-                  key={id}
-                  searchable
-                  label={t("rollover.preferenceSource", { plan: rowLabel(plan) })}
-                  value={selected}
-                  onValueChange={(value) => m.selectSourceVersion(id, value)}
-                >
-                  <option value="">{t("rollover.noRuleCopy")}</option>
-                  {m.sourceVersions
-                    .filter((version) => version.teaching_plan_id === id)
-                    .map((version) => (
-                      <option key={String(version.id)} value={String(version.id)}>
-                        {rowLabel(version)}
-                      </option>
-                    ))}
-                </Select>
+                <SettingRow key={id} title={title}>
+                  <Select
+                    searchable
+                    aria-label={title}
+                    value={selected}
+                    onValueChange={(value) => m.selectSourceVersion(id, value)}
+                  >
+                    <option value="">{t("rollover.noRuleCopy")}</option>
+                    {m.sourceVersions
+                      .filter((version) => version.teaching_plan_id === id)
+                      .map((version) => (
+                        <option key={String(version.id)} value={String(version.id)}>
+                          {rowLabel(version)}
+                        </option>
+                      ))}
+                  </Select>
+                </SettingRow>
               );
             })}
-          </div>
+          </SettingsList>
         ) : (
           <EmptyState title={t("rollover.noSourceVersions")} />
         )}
@@ -115,11 +117,11 @@ export function RolloverPreferences({ model: m }: { model: YearRolloverModel }) 
                 setOffset(0);
               }}
             />
-            <Checkbox
+            <SwitchField
               label={t("rollover.ruleWarningsOnly")}
               checked={warningsOnly}
-              onChange={(event) => {
-                setWarningsOnly(event.target.checked);
+              onChange={(checked) => {
+                setWarningsOnly(checked);
                 setOffset(0);
               }}
             />

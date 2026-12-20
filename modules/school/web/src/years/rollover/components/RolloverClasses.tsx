@@ -2,6 +2,7 @@ import type { YearRolloverModel } from "../hooks/useYearRollover";
 
 import {
   ChoiceGroup,
+  clampPageOffset,
   DetailSection,
   EmptyState,
   ErrorState,
@@ -18,6 +19,8 @@ import {
 } from "@bod/core";
 import { GraduationCap, School } from "lucide-react";
 import { useEffect, useState } from "react";
+
+import { targetNameLimit, targetNameTooLong } from "../model";
 
 export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
   const { t } = m;
@@ -47,7 +50,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
     ),
   );
   const total = view === "classes" ? classes.length : students.length;
-  const start = Math.min(offset, Math.max(0, Math.floor((total - 1) / m.pageSize) * m.pageSize));
+  const start = clampPageOffset(offset, total, m.pageSize);
   const count = Math.min(m.pageSize, Math.max(0, total - start));
   return (
     <div className="ui-stack">
@@ -117,7 +120,11 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                       id={`rollover-target-${row.key}`}
                       label={t("rollover.targetName")}
                       value={row.target_name}
-                      maxLength={100}
+                      error={
+                        targetNameTooLong(row.target_name)
+                          ? t("rollover.targetNameTooLong", { limit: targetNameLimit })
+                          : undefined
+                      }
                       onChange={(e) => m.update(row.key, { target_name: e.target.value })}
                     />
                     <Select

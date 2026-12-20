@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { rolloverApi, rolloverPageSize } from "../api";
 import {
+  additionalTargetName,
   type ClassDraft,
   classDraft,
   sameSelection,
@@ -549,13 +550,11 @@ export function useYearRollover(onClose: () => void) {
       setDrafts((rows) => {
         const original = rows.find((row) => row.key === key);
         if (!original) return rows;
-        let suffix = 2;
         const names = new Set([
           ...rows.map((row) => row.target_name.trim()),
           ...targetClasses.map((row) => String(row.name)),
         ]);
-        let name = `${original.target_name.slice(0, 90)} (${suffix})`;
-        while (names.has(name)) name = `${original.target_name.slice(0, 90)} (${++suffix})`;
+        const name = additionalTargetName(original.target_name, names);
         return [
           ...rows,
           { ...original, key: newKey, target_name: name, default_for_source: false },
