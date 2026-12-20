@@ -748,7 +748,7 @@ class DemoSchool:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Create a local demonstration school through the public HTTP API."
+        description="Vytvoří místní ukázkovou školu přes veřejné HTTP API."
     )
     parser.add_argument("--url", default="http://localhost:3000")
     parser.add_argument("--credentials", type=Path, required=True)
@@ -757,16 +757,18 @@ def main():
         type=date.fromisoformat,
         default=datetime.now(ZoneInfo("Europe/Prague")).date(),
     )
-    parser.add_argument(
-        "--state", type=Path, default=Path(".local-notes/demo-school.json")
-    )
+    state = Path(".local-notes/operations/demo-school.json")
+    previous = Path(".local-notes/demo-school.json")
+    if previous.is_file() and not state.exists():
+        state = previous
+    parser.add_argument("--state", type=Path, default=state)
     args = parser.parse_args()
     if urllib.parse.urlparse(args.url).hostname not in {
         "localhost",
         "127.0.0.1",
         "::1",
     }:
-        parser.error("The demo loader only accepts a local server.")
+        parser.error("Ukázková data lze nahrát pouze na místní server.")
     try:
         DemoSchool(args).run()
     except (RuntimeError, ValueError, OSError) as error:

@@ -39,7 +39,6 @@ backups/
 .env.*
 !.env.example
 
-
 # OS and editor
 .DS_Store
 .idea/
@@ -51,9 +50,8 @@ npm-debug.log*
 yarn-debug.log*
 .pnpm-debug.log*
 
-# Generovaný API klient NENÍ verzován. Vždy když stáhnete kód, pusťte `pnpm build`
-# nebo `pnpm gen:api`, který ho automaticky vygeneruje z backendu (resp. z openapi.json).
-packages/api-client/src
+# klient se generuje z verzovaneho openapi
+/packages/api-client/src/
 
 # Playwright E2E Testing
 test-results/
@@ -61,8 +59,9 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
-# Local assistant review notes; not project documentation
+# Local development notes and assistant instructions
 /.local-notes/
+AGENTS.md
 
 # Lokální provoz a pracovní podklady
 /deploy/config.env
