@@ -30,7 +30,7 @@ export function useAssignmentChoices(enabled = true) {
   });
 }
 export const useAssignmentRequests = () =>
-  usePagedCollection<AssignmentRequestRead>("timetable", path);
+  usePagedCollection<AssignmentRequestRead>("timetable", path, {}, true, undefined, "always");
 export function useAssignmentRequestActions() {
   const command = useDomainCommand("timetable");
   return {

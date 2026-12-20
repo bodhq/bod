@@ -15,8 +15,8 @@ import {
   PanelHeader,
   personIdFor,
   RecordRow,
-  shortId,
   Textarea,
+  today,
   useAuthUser,
   usePermissions,
   useReferenceNames,
@@ -24,9 +24,10 @@ import {
   ValueText,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
-import { BookUser } from "lucide-react";
-import { useState } from "react";
+import { BookUser, RefreshCw } from "lucide-react";
+import { type ReactNode, useState } from "react";
 
+import { useTeachingResources } from "../../../substitution/hooks/useTeachingResources";
 import { useAssignmentChoices, useAssignmentRequestActions, useAssignmentRequests } from "../api";
 import { AssignmentRequestForm } from "../components/AssignmentRequestForm";
 
@@ -67,25 +68,69 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
   const names = useReferenceNames(["teaching_groups", "subjects", "school_years", "users"]);
   const [create, setCreate] = useState(false);
   const [decision, setDecision] = useState<Decision | null>(null);
+  const { years, resources } = useTeachingResources(today(), {
+    enabled: can("timetable.edit") && can("timetable.assignment.review") && !!query.data?.length,
+  });
   const known = new Map<string, string>();
-  for (const row of choices.data ?? []) {
+  if (can("timetable.edit") && can("timetable.assignment.review")) {
+    for (const row of years.data ?? []) known.set(row.id, row.name);
+    for (const row of resources.data?.teachers ?? []) known.set(row.id, row.name);
+    for (const row of resources.data?.groups ?? []) known.set(row.id, row.name);
+    for (const row of resources.data?.subjects ?? []) known.set(row.id, row.name);
+  }
+  for (const row of canRequest ? (choices.data ?? []) : []) {
     known.set(row.source_group_id, row.source_group_name);
     known.set(row.subject_id, row.subject_name);
     known.set(row.target_school_year_id, row.target_school_year_name);
   }
+  const self = personIdFor(user);
+  const knownLabel = (resource: string, id: string) => {
+    if (resource === "users" && id === self && user?.display_name) return user.display_name;
+    return names[resource]?.[id] ?? known.get(id);
+  };
   const label = (resource: string, id: string) =>
-    names[resource]?.[id] ?? known.get(id) ?? t("assignmentRequests.unknown", { id: shortId(id) });
+    knownLabel(resource, id) ?? t("assignmentRequests.unknown");
+  const summary = (row: AssignmentRequestRead) => (
+    <>
+      <p>{label("users", row.teacher_id)}</p>
+      <p>
+        {label("teaching_groups", row.source_group_id)}
+        {" → "}
+        {label("school_years", row.target_school_year_id)}
+      </p>
+      <p>
+        <DateText value={row.valid_from} />
+        {" – "}
+        <DateText value={addDays(row.valid_to, -1)} />
+      </p>
+      {row.note && <p className="ui-text-content">{row.note}</p>}
+    </>
+  );
   if (create && canRequest)
     return <AssignmentRequestForm choices={choices} onClose={() => setCreate(false)} />;
-  if (decision) return <DecideRequest value={decision} onClose={() => setDecision(null)} />;
+  if (decision)
+    return (
+      <DecideRequest value={decision} onClose={() => setDecision(null)}>
+        <strong>{label("subjects", decision.row.subject_id)}</strong>
+        {summary(decision.row)}
+      </DecideRequest>
+    );
   const content = (
     <div className="ui-stack">
-      {canRequest && (
-        <div className="page-actions">
+      <div className="page-actions">
+        <NavigationButton
+          aria-label={t("assignmentRequests.refresh")}
+          title={t("assignmentRequests.refresh")}
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw size={18} aria-hidden="true" />
+        </NavigationButton>
+        {canRequest && (
           <Button onClick={() => setCreate(true)}>{t("assignmentRequests.create")}</Button>
-        </div>
-      )}
-      {query.isPending ? (
+        )}
+      </div>
+      {query.isPending || query.isFetching ? (
         <LoadingState />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
@@ -128,17 +173,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
                 )
               }
             >
-              {row.teacher_id !== personIdFor(user) && <p>{label("users", row.teacher_id)}</p>}
-              <p>
-                {label("teaching_groups", row.source_group_id)}
-                {" → "}
-                {label("school_years", row.target_school_year_id)}
-              </p>
-              <p>
-                <DateText value={row.valid_from} />
-                {" – "}
-                <DateText value={addDays(row.valid_to, -1)} />
-              </p>
+              {summary(row)}
               <ValueText
                 tone={
                   row.status === "approved"
@@ -150,7 +185,6 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
               >
                 {t(`assignmentRequests.${row.status}`)}
               </ValueText>
-              {row.note && <p className="ui-text-content">{row.note}</p>}
               {row.decision_note && (
                 <p className="ui-text-content">
                   {t("assignmentRequests.decisionNote")}: {row.decision_note}
@@ -159,7 +193,9 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
               {row.decided_at && (
                 <p>
                   <DateText value={row.decided_at} includeTime />
-                  {row.decided_by && <> {label("users", row.decided_by)}</>}
+                  {row.decided_by && knownLabel("users", row.decided_by) && (
+                    <> {knownLabel("users", row.decided_by)}</>
+                  )}
                 </p>
               )}
             </RecordRow>
@@ -189,7 +225,15 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
     </Panel>
   );
 }
-function DecideRequest({ value, onClose }: { value: Decision; onClose: () => void }) {
+function DecideRequest({
+  value,
+  onClose,
+  children,
+}: {
+  children: ReactNode;
+  value: Decision;
+  onClose: () => void;
+}) {
   const { t } = useTranslation("timetable");
   const command = useAssignmentRequestActions();
   const [note, setNote] = useState("");
@@ -203,6 +247,7 @@ function DecideRequest({ value, onClose }: { value: Decision; onClose: () => voi
       submitTone={value.action === "approve" ? undefined : "danger"}
       onSubmit={() => command.decide(value.row, value.action, note)}
     >
+      {children}
       <p>{t("assignmentRequests.hint")}</p>
       <Textarea
         label={t("assignmentRequests.decisionNote")}
