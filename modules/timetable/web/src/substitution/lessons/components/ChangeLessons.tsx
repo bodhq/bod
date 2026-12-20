@@ -1,18 +1,35 @@
 import {
+  Checkbox,
   ChoiceGroup,
   CommandForm,
   DatePicker,
+  dateLabel,
   ErrorState,
   LoadingState,
+  NavigationButton,
   RecordShareButton,
   Select,
   Textarea,
+  timeLabel,
   useTranslation,
 } from "@bod/core";
 
 import { PeriodPicker } from "../../../grid/components/PeriodPicker";
 import { ScheduleLessonSummary } from "../../../schedule/components/ScheduleLessonSummary";
 import { type ChangeLessonsOptions, useChangeLessons } from "../hooks/useChangeLessons";
+import { substitutionLessonKey } from "../model";
+
+function lessonLabel(lesson: ChangeLessonsOptions["lessons"][number]) {
+  return [
+    lesson.subject_name,
+    lesson.group_name,
+    `${dateLabel(lesson.starts_at)}, ${timeLabel(lesson.starts_at)}–${timeLabel(lesson.ends_at)}`,
+    lesson.teacher_name,
+    lesson.room_code ?? lesson.room_name,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 export function ChangeLessons(props: ChangeLessonsOptions) {
   const { lessons, onClose } = props;
@@ -32,6 +49,14 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
     teachers,
     rooms,
     valid,
+    conflicts,
+    notes,
+    needsConfirmation,
+    confirmed,
+    setConfirmed,
+    loading,
+    unavailable,
+    clearUnavailable,
     submit,
   } = useChangeLessons(props);
   const published =
@@ -47,12 +72,55 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
           : t("view.changeLesson")
       }
       values={values}
+      hasPendingChanges={!!props.initial}
       disabled={!valid || (modified && (!previous.isSuccess || previous.isFetching))}
       submitLabel={t("commands.preview")}
       onClose={onClose}
       onSubmit={submit}
     >
-      {first && lessons.length === 1 && (
+      {props.original && (
+        <div className="ui-stack">
+          <strong role="status">{t("substitute.updated")}</strong>
+          {lessons.map((lesson, index) => {
+            const before = props.original?.[index];
+            const id = lesson.lesson_occurrence_id ?? "";
+            const oldNote = props.originalNotes?.[id];
+            const currentNote = notes[id];
+            const current = lessonLabel(lesson);
+            return (
+              <div key={substitutionLessonKey(lesson)}>
+                {conflicts[index] && <strong>{t("substitute.conflict")}</strong>}
+                {before &&
+                  (lessonLabel(before) !== current || (oldNote ?? "") !== (currentNote ?? "")) && (
+                    <p>
+                      <strong>{t("substitute.original")}</strong> {lessonLabel(before)}
+                      {oldNote && (
+                        <>
+                          <br />
+                          {t("copy.note")}
+                          {": "}
+                          {oldNote}
+                        </>
+                      )}
+                    </p>
+                  )}
+                <p>
+                  <strong>{t("substitute.current")}</strong> {current}
+                  {currentNote && (
+                    <>
+                      <br />
+                      {t("copy.note")}
+                      {": "}
+                      {currentNote}
+                    </>
+                  )}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {!props.original && first && lessons.length === 1 && (
         <>
           <strong>{first.subject_name}</strong>
           <ScheduleLessonSummary lesson={first} />
@@ -79,9 +147,7 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
       )}
       {!cancel && (
         <>
-          {(years.isPending || options.isFetching || bells.isFetching) && (
-            <LoadingState layout="inline">{t("review.loading")}</LoadingState>
-          )}
+          {loading && <LoadingState layout="inline">{t("review.loading")}</LoadingState>}
           {[years, options, bells].map(
             (query) =>
               query.isError && (
@@ -91,6 +157,14 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
                   onRetry={() => void query.refetch()}
                 />
               ),
+          )}
+          {unavailable && (
+            <div role="alert">
+              <p>{t("substitute.unavailable")}</p>
+              <NavigationButton size="default" onClick={clearUnavailable}>
+                {t("substitute.clearUnavailable")}
+              </NavigationButton>
+            </div>
           )}
           <div className="ui-form-grid">
             <Select
@@ -145,6 +219,13 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
         value={values.note}
         onChange={(event) => change("note")(event.target.value)}
       />
+      {needsConfirmation && (
+        <Checkbox
+          label={t("substitute.confirmConflict")}
+          checked={confirmed}
+          onChange={(event) => setConfirmed(event.target.checked)}
+        />
+      )}
     </CommandForm>
   );
 }

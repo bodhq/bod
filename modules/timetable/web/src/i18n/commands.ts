@@ -1,6 +1,9 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "commands.denied": "Změnu nemůžete uložit",
+  "commands.deniedHint":
+    "K této akci nemáte oprávnění. Ověřte svůj přístup se správcem školy. Po obnovení přístupu vytvořte nový náhled.",
   "commands.variantHistoryHint":
     "Změny všech rozvrhářů v této variantě. Vrátit můžete vlastní uloženou operaci, pokud to aktuální rozvrh dovoluje.",
   "commands.author": "Autor změny",
@@ -72,6 +75,9 @@ export const cs = {
 } as const;
 
 export const en = {
+  "commands.denied": "You cannot save this change",
+  "commands.deniedHint":
+    "You do not have permission for this action. Check your access with the school administrator. Once access is restored, create a new preview.",
   "commands.variantHistoryHint":
     "Changes by all planners in this version. You can undo your own saved operation when the current timetable allows it.",
   "commands.author": "Changed by",

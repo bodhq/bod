@@ -1,6 +1,33 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "absence.noYear": "Pro výběr vyučujících nejprve založte školní rok.",
+  "absence.noTeachers": "Škola nemá žádné aktivní vyučující.",
+  "absence.lessons": "Hodiny vyučujícího během nepřítomnosti",
+  "absence.noLessons": "V tomto období nemá vyučující žádné hodiny v pravidelném rozvrhu.",
+  "substitute.blocked": "Co brání uložení",
+  "substitute.conflict": "Váš návrh přepíše změnu v této hodině.",
+  "substitute.confirmConflict": "Chci přepsat označené změny svým návrhem.",
+  "substitute.reviewReservation": "Zkontrolujte také původní rezervaci učebny.",
+  "substitute.updateDraft": "S hodinou se upraví také rozepsaný zápis v třídnici.",
+  "substitute.reviewRelated": "Změna se dotkne také souvisejícího záznamu.",
+  "substitute.restricted":
+    "Změnu blokuje související záznam, který nemůžete zobrazit. Požádejte správce školy o prověření této hodiny.",
+  "substitute.correction":
+    "Změnu blokuje zápis v třídnici. Domluvte se s vyučujícím na jeho opravě.",
+  "substitute.reservation":
+    "Termín se překrývá s rezervací. Změňte čas nebo učebnu, případně upravte rezervaci.",
+  "substitute.related": "Nejprve vyřešte související záznam s jeho správcem.",
+  "substitute.edit": "Upravit změnu",
+  "substitute.stale":
+    "Rozvrh se mezitím změnil. Obnovte podklady a porovnejte je s návrhem. Vaše volby zůstanou vyplněné.",
+  "substitute.missing":
+    "Některá hodina už v tomto období není dostupná. Zavřete náhled a zkontrolujte výběr.",
+  "substitute.updated": "Zkontrolujte aktuální podobu hodin před novým náhledem.",
+  "substitute.clearUnavailable": "Odebrat nedostupné volby",
+  "substitute.original": "Původně",
+  "substitute.current": "Nyní",
+  "substitute.unavailable": "Některá zvolená náhrada už není dostupná. Vyberte ji znovu.",
   "substitute.checkedDates": "Kontrolované dny: {{dates}}",
   "substitute.newFindings": "Dopady navržené změny",
   "substitute.noNewFindings": "Změna nepřidává nový nález v ověřeném rozsahu.",
@@ -55,6 +82,33 @@ export const cs = {
 } as const;
 
 export const en = {
+  "absence.noYear": "Create a school year before selecting teachers.",
+  "absence.noTeachers": "The school has no active teachers.",
+  "absence.lessons": "Teacher’s lessons during the absence",
+  "absence.noLessons": "The teacher has no regular timetable lessons during this period.",
+  "substitute.blocked": "What prevents saving",
+  "substitute.conflict": "Your proposal will overwrite a change to this lesson.",
+  "substitute.confirmConflict": "I reviewed the changes and want to use my values.",
+  "substitute.reviewReservation": "Check the original room reservation as well.",
+  "substitute.updateDraft": "The draft classbook entry will be updated with this lesson.",
+  "substitute.reviewRelated": "This change also affects a related record.",
+  "substitute.restricted":
+    "A related record you cannot view blocks this change. Ask the school administrator to check this lesson.",
+  "substitute.correction":
+    "A class register entry blocks this change. Ask the teacher to correct it.",
+  "substitute.reservation":
+    "The time overlaps a reservation. Change the time or room, or adjust the reservation.",
+  "substitute.related": "Resolve the related record with its administrator first.",
+  "substitute.edit": "Edit change",
+  "substitute.stale":
+    "The timetable has changed. Reload the details and compare them with your proposal. Your choices will be preserved.",
+  "substitute.missing":
+    "A lesson is no longer available in this period. Close the preview and review your selection.",
+  "substitute.updated": "Review the current lessons before creating a new preview.",
+  "substitute.clearUnavailable": "Clear unavailable selections",
+  "substitute.original": "Previously",
+  "substitute.current": "Now",
+  "substitute.unavailable": "A selected replacement is no longer available. Choose it again.",
   "substitute.checkedDates": "Days checked: {{dates}}",
   "substitute.newFindings": "Impact of the proposed change",
   "substitute.noNewFindings": "The change adds no new findings within the checked scope.",

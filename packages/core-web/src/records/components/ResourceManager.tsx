@@ -32,6 +32,7 @@ export function ResourceManager({
   readOnly = false,
   onOpen,
   detailContent,
+  showDetailAfterSave = false,
   filters,
   createLabel = resource.createLabel ?? moduleI18n.t("core:copy.add"),
 }: {
@@ -40,6 +41,7 @@ export function ResourceManager({
   readOnly?: boolean;
   onOpen?: (row: Row) => void;
   detailContent?: (row: Row) => ReactNode;
+  showDetailAfterSave?: boolean;
   filters?: ReactNode;
   createLabel?: string;
 }) {
@@ -252,11 +254,12 @@ export function ResourceManager({
           editing={!!editor.row}
           onClose={() => setEditor(null)}
           onSave={async (body) => {
+            let saved: Row;
             if (editor.row) {
               if (!editing || locked(editing)) return;
-              await patchRow(resource, editing, body);
+              saved = await patchRow(resource, editing, body);
             } else
-              await request("POST", resource.path, {
+              saved = await request<Row>("POST", resource.path, {
                 body: resource.parseCreate({
                   ...body,
                   ...bound,
@@ -267,6 +270,7 @@ export function ResourceManager({
               });
             await refresh();
             setEditor(null);
+            if (showDetailAfterSave) setDetail(saved);
             toast.success(moduleI18n.t("core:copy.recordSaved"));
           }}
         />

@@ -105,16 +105,21 @@ export function SubstitutionCandidates({
                               collection === "users"
                                 ? candidate.change.replacement_teacher_id
                                 : candidate.change.replacement_room_id;
-                            onChoose(
-                              [candidate.change],
-                              id
+                            onChoose({
+                              changes: [candidate.change],
+                              original: [lesson],
+                              values:
+                                replace === "teacher"
+                                  ? { teacher: id ?? "" }
+                                  : { room: id ?? "none" },
+                              names: id
                                 ? {
                                     [collection]: {
                                       [id]: candidateLabel(candidate),
                                     },
                                   }
                                 : {},
-                            );
+                            });
                             recommendations.reset();
                           }}
                         >

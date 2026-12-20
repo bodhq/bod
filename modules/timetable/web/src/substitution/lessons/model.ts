@@ -1,4 +1,28 @@
-import type { ScheduleLesson } from "@bod/api-client/types.gen";
+import type { LessonChangesCreate, ScheduleLesson } from "@bod/api-client/types.gen";
+
+export type ChangeValues = {
+  kind: string;
+  date: string;
+  slot: string;
+  teacher: string;
+  room: string;
+  note: string;
+};
+
+export type LessonSelection = {
+  lessons: ScheduleLesson[];
+  initial?: Partial<ChangeValues>;
+  original?: ScheduleLesson[];
+  originalNotes?: Record<string, string>;
+};
+
+export type SubstitutionDraft = {
+  changes: LessonChangesCreate[];
+  names: Record<string, Record<string, string>>;
+  original: ScheduleLesson[];
+  originalNotes?: Record<string, string>;
+  values: Partial<ChangeValues>;
+};
 
 export const substitutionLessonKey = (lesson: ScheduleLesson) =>
   `${lesson.timetable_entry_id}:${lesson.scheduled_date}`;

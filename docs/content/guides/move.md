@@ -3,8 +3,10 @@ title: Jak přesunu hodinu v rozvrhu?
 description: Jak změnit pravidelný termín hodiny, zkontrolovat kolize a zachovat už zapsanou docházku.
 ---
 
-V **Rozvrhu** otevřete **Stálý rozvrh**, pokud chcete hodinu přesunout
-každý týden. Pro změnu v jednom dni použijte [suplování](changes.md).
+Pro pravidelný přesun otevřete **Rozvrh** a zvolte **Tvorba rozvrhu**.
+Pokud tuto možnost nevidíte, požádejte správce školy o oprávnění k úpravě
+návrhů. Volba **Stálý** slouží k prohlížení obvyklé výuky.
+Pro změnu v jednom dni použijte [suplování](changes.md).
 
 ## Jak změním termín hodiny?
 

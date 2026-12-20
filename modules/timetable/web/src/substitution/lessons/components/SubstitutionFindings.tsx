@@ -7,7 +7,7 @@ import { PlanningIssues } from "../../../planning/analysis/components/PlanningIs
 export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview }) {
   const { t, i18n } = useTranslation("timetable");
   const changes = preview.issue_changes;
-  if (!changes) return <PlanningIssues issues={preview.issues} />;
+  if (!changes) return preview.issues.length ? <PlanningIssues issues={preview.issues} /> : null;
   const existingErrors = changes.existing.filter((issue) => issue.severity === "error");
   const existingWarnings = changes.existing.filter((issue) => issue.severity !== "error");
   return (
@@ -28,14 +28,17 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
           })}
         </p>
       )}
-      <div className="ui-stack">
-        <h3>{t("substitute.newFindings")}</h3>
-        {changes.introduced.length ? (
-          <PlanningIssues issues={changes.introduced} />
-        ) : (
-          <p>{t("substitute.noNewFindings")}</p>
-        )}
-      </div>
+      {(changes.introduced.length > 0 ||
+        (preview.can_apply && !preview.agenda_impacts?.length)) && (
+        <div className="ui-stack">
+          <h3>{t("substitute.newFindings")}</h3>
+          {changes.introduced.length ? (
+            <PlanningIssues issues={changes.introduced} />
+          ) : preview.can_apply ? (
+            <p>{t("substitute.noNewFindings")}</p>
+          ) : null}
+        </div>
+      )}
       {!!existingErrors.length && (
         <div className="ui-stack">
           <h3>{t("substitute.existingErrors")}</h3>

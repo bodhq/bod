@@ -1,0 +1,28 @@
+import { Dialog, ErrorState, refreshAuthUser, useTranslation } from "@bod/core";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+export function isPlanningAccessDenied(error: unknown) {
+  return (
+    error instanceof Error &&
+    (("status" in error && error.status === 403) ||
+      ("code" in error && error.code === "AUTH_FORBIDDEN"))
+  );
+}
+
+export function PlanningAccessDenied({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation("timetable");
+  const client = useQueryClient();
+  const [failure, setFailure] = useState<unknown>();
+  useEffect(() => {
+    // kontrola opravneni musi dobehnout i pri okamzitem zavreni dialogu
+    void refreshAuthUser(client).catch((error: unknown) => setFailure(error));
+  }, [client]);
+
+  return (
+    <Dialog open title={t("commands.denied")} onClose={onClose} showCancel>
+      <p role="alert">{t("commands.deniedHint")}</p>
+      {failure != null && <ErrorState error={failure} />}
+    </Dialog>
+  );
+}
