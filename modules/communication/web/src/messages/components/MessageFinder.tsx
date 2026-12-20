@@ -14,8 +14,8 @@ import {
   WorkspaceHeader,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FilterX, Search, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, FilterX, SlidersHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { useConversationTitles } from "../../conversations/api";
 import { ReferenceCardsError, useReferenceCards } from "../../references/components/ReferenceCards";
@@ -54,6 +54,21 @@ export function MessageFinder({
   const [query, setQuery] = useState(origin?.term ?? initialQuery);
   const [term, setTerm] = useState(query);
   const [offset, setOffset] = useState(origin?.offset ?? 0);
+  const [composing, setComposing] = useState(false);
+  useEffect(() => {
+    const next = query.trim();
+    if (composing || next === term) return;
+    const timer = window.setTimeout(
+      () => {
+        session.lastResult = undefined;
+        setOrigin(undefined);
+        setTerm(next);
+        setOffset(0);
+      },
+      next ? 280 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [query, term, session, composing]);
   const [expanded, setExpanded] = useState(origin?.expanded ?? false);
   const [dates, setDates] = useState(origin?.dates ?? { from: "", to: "" });
   const [attachments, setAttachments] = useState<SearchResultOrigin["attachments"]>(
@@ -144,6 +159,21 @@ export function MessageFinder({
             enterKeyHint="search"
             value={query}
             maxLength={200}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
+            onKeyDown={(event) => {
+              if (
+                event.key !== "ArrowDown" ||
+                event.nativeEvent.isComposing ||
+                query.trim() !== term
+              )
+                return;
+              const first = results.current?.querySelector<HTMLButtonElement>("button");
+              if (first) {
+                event.preventDefault();
+                first.focus();
+              }
+            }}
             onChange={(event) => setQuery(event.target.value)}
           />
           <NavigationButton
@@ -153,13 +183,6 @@ export function MessageFinder({
             onClick={() => setExpanded(!expanded)}
           >
             <SlidersHorizontal size={18} />
-          </NavigationButton>
-          <NavigationButton
-            aria-label={t("searchMessages")}
-            disabled={!query.trim() && !term}
-            onClick={runSearch}
-          >
-            <Search size={18} />
           </NavigationButton>
         </form>
         {expanded && (
@@ -245,6 +268,7 @@ export function MessageFinder({
                 <li key={item.id}>
                   <MessageResult
                     message={item}
+                    term={term}
                     card={references.cards.get(item.id)}
                     selected={active === item.id}
                     onOpen={openMessage}

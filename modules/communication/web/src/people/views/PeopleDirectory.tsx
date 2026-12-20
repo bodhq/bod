@@ -9,7 +9,7 @@ import {
   NavigationButton,
   ProfilePreview,
   SelectionButton,
-  searchText,
+  textMatcher,
   useAuthUser,
   useTranslation,
 } from "@bod/core";
@@ -41,17 +41,14 @@ export function PeopleDirectory({
     const person = chat.participants?.find((item) => item.id !== user?.id);
     if (person && !previous.has(person.id)) previous.set(person.id, chat);
   }
-  const terms = searchText(search.trim()).split(/\s+/).filter(Boolean);
+  const matchesPerson = textMatcher(search, "words");
   const matches = (people.allowed ? (people.data ?? []) : []).flatMap((person) => {
     if (!person.is_active || !person.can_start_dm || person.id === user?.id) return [];
     const account = accounts.get(person.id);
     const conversation = previous.get(person.id);
     const participant = conversation?.participants?.find((row) => row.id === person.id);
     const detail = account?.handle || person.handle;
-    const name = searchText(
-      [person.display_label, detail, account?.roles.map(roleLabel)].join(" "),
-    );
-    if (!terms.every((term) => name.includes(term))) return [];
+    if (!matchesPerson(person.display_label, detail, account?.roles.map(roleLabel))) return [];
     return [
       {
         ...person,
@@ -62,7 +59,7 @@ export function PeopleDirectory({
       },
     ];
   });
-  const featured = !!onSearch && !terms.length;
+  const featured = !!onSearch && !search.trim();
   const byId = new Map(matches.map((row) => [row.id, row]));
   const contacts = featured
     ? Array.from(previous.keys())
@@ -170,7 +167,7 @@ export function PeopleDirectory({
             if (
               event.key === "Enter" &&
               !event.nativeEvent.isComposing &&
-              terms.length &&
+              search.trim() &&
               matches.length === 1 &&
               matches[0] &&
               !people.isError

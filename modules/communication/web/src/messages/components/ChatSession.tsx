@@ -55,6 +55,7 @@ function createSession(user: string, composeFor: string) {
     /* soukromy rezim nemusi zpristupnit uloziste */
   }
   const drafts = new Map<string, Draft>();
+  let draftRevision = 0;
   const positions = new Map<string, Position>();
   const listeners = new Set<() => void>();
   const emit = () => {
@@ -80,6 +81,8 @@ function createSession(user: string, composeFor: string) {
       };
     },
     dirty: () => drafts.size > 0,
+    draftRevision: () => draftRevision,
+    draftKeys: () => [...drafts.keys()].join(","),
     draft: (id: string) => drafts.get(id) ?? emptyDraft,
     setDraft: (id: string, draft: Draft) => {
       if (
@@ -91,6 +94,7 @@ function createSession(user: string, composeFor: string) {
       )
         drafts.delete(id);
       else drafts.set(id, draft);
+      draftRevision++;
       emit();
     },
     preferences: (id: string) => preferences.get(id) ?? defaults,

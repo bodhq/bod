@@ -7,7 +7,7 @@ import {
   NavigationButton,
   ProfilePreview,
   Select,
-  searchText,
+  textMatcher,
   useTranslation,
 } from "@bod/core";
 import { useRecipientDirectory } from "@bod/school";
@@ -77,7 +77,7 @@ export function PeoplePicker({
   const audienceLabel = options.length
     ? t(roles.size ? "teamChooseAudience" : "teamChooseGroup")
     : t(roles.size ? "teamChooseRole" : "teamFilter");
-  const terms = searchText(query).split(/\s+/).filter(Boolean);
+  const matchesPerson = textMatcher(query, "words");
   const matches = people.filter((person) => {
     if (
       review
@@ -88,10 +88,7 @@ export function PeoplePicker({
           !accounts.get(person.id)?.roles.some((role) => scope === `role:${role}`)
     )
       return false;
-    const name = searchText(
-      [person.name, person.handle, accounts.get(person.id)?.handle].join(" "),
-    );
-    return terms.every((term) => name.includes(term));
+    return matchesPerson(person.name, person.handle, accounts.get(person.id)?.handle);
   });
   const marked = matches.filter((person) => selected.has(person.id)).length;
   const all = matches.length > 0 && marked === matches.length;

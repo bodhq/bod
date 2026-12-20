@@ -2,7 +2,9 @@ import type { ChannelRead, ConversationView, MessageView } from "@bod/api-client
 
 import {
   NavigationButton,
+  SettingsList,
   SwitchField,
+  useContainerMatch,
   useOverlayPresence,
   useQueryValue,
   useTranslation,
@@ -18,6 +20,8 @@ import { draftKey } from "../../messages/components/Outbox";
 import { ConversationPane } from "../views/ConversationPane";
 import { ConversationMembers } from "./ConversationMembers";
 import { ChannelTasks, SharedItems } from "./SharedItems";
+
+const splitWidth = (rem: number) => 46 * rem;
 
 export function ConversationDetail({
   conversation,
@@ -46,20 +50,7 @@ export function ConversationDetail({
   const [panel, setPanel] = useQueryValue("panel");
   const { t } = useTranslation("communication");
   const layout = useRef<HTMLDivElement>(null);
-  const [split, setSplit] = useState(false);
-  useLayoutEffect(() => {
-    const element = layout.current;
-    if (!element) return;
-    const measure = () => {
-      const unit = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-      setSplit(element.clientWidth >= 46 * unit);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    observer.observe(document.documentElement);
-    return () => observer.disconnect();
-  }, []);
+  const split = useContainerMatch(layout, splitWidth);
   const mode = searchScope
     ? "search"
     : panel === "closed"
@@ -130,6 +121,27 @@ export function ConversationDetail({
     if (split) session.panelClosed = false;
     setPanel(value, { search: "", thread: "" });
   };
+  useLayoutEffect(() => {
+    const handle = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== "f" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        document.querySelector("dialog[open], [role=dialog][aria-modal=true]")
+      )
+        return;
+      if (!layout.current?.getClientRects().length) return;
+      event.preventDefault();
+      if (mode === "search")
+        contextPanel.current?.querySelector<HTMLInputElement>("input")?.select();
+      else onSearch();
+    };
+    document.addEventListener("keydown", handle);
+    return () => document.removeEventListener("keydown", handle);
+  }, [mode, onSearch]);
   const sections = [
     { id: "members", label: t("members"), icon: Users },
     { id: "pins", label: t("pinnedMessages"), icon: Pin },
@@ -155,10 +167,12 @@ export function ConversationDetail({
         onClose={onClose}
         channel={channel}
         active={!mode || split}
-        onFiles={() => changePanel("files")}
+        onFiles={() => (mode === "files" ? closePanel() : changePanel("files"))}
         onSearch={mode === "search" ? closePanel : onSearch}
         onMembers={() =>
-          mode && mode !== "search" && mode !== "thread" ? closePanel() : changePanel("members")
+          mode && !["search", "thread", "files"].includes(mode)
+            ? closePanel()
+            : changePanel("members")
         }
         contextView={mode}
         onThread={openThread}
@@ -237,18 +251,18 @@ export function ConversationDetail({
             )}
             {context.mode === "settings" ? (
               <div className="communication-directory-body">
-                <SwitchField
-                  id="chat-pin"
-                  label={t("chat.pinChat")}
-                  checked={preferences.pinned}
-                  onChange={() => session.toggle(conversation.id, "pinned")}
-                />
-                <SwitchField
-                  id="chat-mute"
-                  label={t("chat.quietChat")}
-                  checked={preferences.muted}
-                  onChange={() => session.toggle(conversation.id, "muted")}
-                />
+                <SettingsList>
+                  <SwitchField
+                    label={t("chat.pinChat")}
+                    checked={preferences.pinned}
+                    onChange={() => session.toggle(conversation.id, "pinned")}
+                  />
+                  <SwitchField
+                    label={t("chat.quietChat")}
+                    checked={preferences.muted}
+                    onChange={() => session.toggle(conversation.id, "muted")}
+                  />
+                </SettingsList>
                 <p className="communication-note">{t("chat.localSettings")}</p>
               </div>
             ) : context.mode === "files" ? (

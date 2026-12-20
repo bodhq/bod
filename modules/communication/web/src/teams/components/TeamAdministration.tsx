@@ -11,6 +11,8 @@ import {
   Pagination,
   PanelHeader,
   Select,
+  SettingRow,
+  SettingsList,
   useAuthUser,
   useConfirm,
   useTranslation,
@@ -73,49 +75,59 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
   return (
     <div className="ui-stack">
       <PanelHeader title={team.name} description={t("ownerAccess")} />
-      <ChoiceGroup<OwnershipChange["operation"]>
-        label={t("ownersTab")}
-        value={operation}
-        disabled={actions.isPending}
-        options={[
-          { value: "add_owner", label: t("addOwner") },
-          { value: "transfer", label: t("transferTeam") },
-        ]}
-        onChange={(next) => {
-          setOperation(next);
-          select("");
-          setHistory(false);
-          actions.reset();
-        }}
-      />
-      {!candidates.length ? (
-        <EmptyState title={t("noOwnerCandidate")} />
-      ) : (
-        <>
-          <Select
-            searchable
-            label={t("ownerRecipient")}
-            value={member?.user_id ?? ""}
+      <SettingsList>
+        <SettingRow title={t("ownersTab")}>
+          <ChoiceGroup<OwnershipChange["operation"]>
+            label={t("ownersTab")}
+            value={operation}
             disabled={actions.isPending}
-            onValueChange={(id) => {
-              select(id);
+            options={[
+              { value: "add_owner", label: t("addOwner") },
+              { value: "transfer", label: t("transferTeam") },
+            ]}
+            onChange={(next) => {
+              setOperation(next);
+              select("");
               setHistory(false);
               actions.reset();
             }}
-          >
-            <option value="">{t("chooseTeacher")}</option>
-            {candidates.map((person) => (
-              <option key={person.user_id} value={person.user_id}>
-                {person.display_label}
-              </option>
-            ))}
-          </Select>
-          <Checkbox
-            label={t("historyAccess")}
-            checked={history}
-            disabled={!member || actions.isPending}
-            onChange={(event) => setHistory(event.target.checked)}
           />
+        </SettingRow>
+        {!candidates.length ? (
+          <EmptyState title={t("noOwnerCandidate")} />
+        ) : (
+          <>
+            <SettingRow title={t("ownerRecipient")}>
+              <Select
+                searchable
+                aria-label={t("ownerRecipient")}
+                value={member?.user_id ?? ""}
+                disabled={actions.isPending}
+                onValueChange={(id) => {
+                  select(id);
+                  setHistory(false);
+                  actions.reset();
+                }}
+              >
+                <option value="">{t("chooseTeacher")}</option>
+                {candidates.map((person) => (
+                  <option key={person.user_id} value={person.user_id}>
+                    {person.display_label}
+                  </option>
+                ))}
+              </Select>
+            </SettingRow>
+            <Checkbox
+              label={t("historyAccess")}
+              checked={history}
+              disabled={!member || actions.isPending}
+              onChange={(event) => setHistory(event.target.checked)}
+            />
+          </>
+        )}{" "}
+      </SettingsList>
+      {!!candidates.length && (
+        <>
           {actions.isError && <ErrorState error={actions.error} />}
           <div className="page-actions">
             <Button

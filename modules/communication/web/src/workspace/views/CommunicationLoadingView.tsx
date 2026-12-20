@@ -83,17 +83,35 @@ export function CommunicationPlaceholder() {
         </Panel>
       }
     >
-      {selected && (
-        <div className="communication-thread" aria-busy="true">
-          <WorkspaceHeader title={t("conversation")} />
-          <div className="communication-stream">
-            <Skeleton variant="avatar" />
-            <Skeleton count={2} />
-          </div>
-          <Skeleton variant="control" />
-        </div>
-      )}
+      {selected && <ConversationSkeleton />}
     </MasterDetail>
+  );
+}
+
+export function ConversationSkeleton() {
+  const { t } = useTranslation("communication");
+  return (
+    <Panel surface="plain" padded={false} className="communication-thread" aria-busy="true">
+      <WorkspaceHeader title={t("conversation")} leading={<Skeleton variant="avatar" />} />
+      <div className="communication-stream">
+        <div className="communication-history">
+          <div className="communication-skeleton-messages">
+            {["first", "second", "third"].map((id) => (
+              <div className="communication-message" key={id}>
+                <Skeleton variant="avatar" />
+                <div>
+                  <Skeleton variant="title" />
+                  <Skeleton />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="communication-composer">
+        <Skeleton variant="control" />
+      </div>
+    </Panel>
   );
 }
 

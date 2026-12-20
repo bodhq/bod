@@ -12,7 +12,6 @@ import {
   useQueryValue,
   useTranslation,
   WorkspaceDocument,
-  WorkspaceHeader,
 } from "@bod/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -23,7 +22,7 @@ import { ConversationDirectory } from "../../conversations/components/Conversati
 import { ConversationForm } from "../../conversations/components/ConversationForms";
 import { ChatSession, useChatSession } from "../../messages/components/ChatSession";
 import { MessageFinder } from "../../messages/components/MessageFinder";
-import { Outbox } from "../../messages/components/Outbox";
+import { draftKey, Outbox } from "../../messages/components/Outbox";
 import { SavedMessages } from "../../messages/components/SavedMessages";
 import { useMessageNavigation } from "../../messages/hooks/useMessageNavigation";
 import { CommunicationUpdates } from "../../realtime/components/CommunicationUpdates";
@@ -31,7 +30,11 @@ import { useChannelDirectory } from "../../teams/api";
 import { ChannelForm, TeamForm } from "../../teams/components/TeamForm";
 import { TeamSidebar } from "../../teams/components/TeamSidebar";
 import { TeamWorkspace } from "../../teams/views/TeamWorkspace";
-import { CommunicationLayout, CommunicationPlaceholder } from "./CommunicationLoadingView";
+import {
+  CommunicationLayout,
+  CommunicationPlaceholder,
+  ConversationSkeleton,
+} from "./CommunicationLoadingView";
 
 export function CommunicationView() {
   const version = useAuthStore((state) => state.sessionVersion);
@@ -144,6 +147,18 @@ function CommunicationWorkspace() {
           />
         ) : (
           <ConversationDirectory
+            onResume={(conversation, thread) => {
+              session.composeFor = draftKey(conversation, thread);
+              select(conversation, {
+                message: "",
+                thread,
+                panel: thread ? "thread" : "",
+                search: "",
+                pane: "chats",
+                team: "",
+                teamView: "",
+              });
+            }}
             onNotice={openMessage}
             saved={saved}
             onSaved={showSaved}
@@ -221,20 +236,13 @@ function CommunicationWorkspace() {
           onClearFocus={() => setFocusMessage("")}
           onClose={() => openConversation("")}
         />
+      ) : selected && detail.isPending ? (
+        <ConversationSkeleton />
       ) : (
         <Panel surface="plain">
           {selected ? (
             detail.isError ? (
               <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
-            ) : detail.isPending ? (
-              <div className="communication-thread" aria-busy="true">
-                <WorkspaceHeader title={t("conversation")} />
-                <div className="communication-stream">
-                  <Skeleton variant="avatar" />
-                  <Skeleton count={2} />
-                </div>
-                <Skeleton variant="control" />
-              </div>
             ) : (
               <EmptyState
                 title={t("conversationUnavailable")}

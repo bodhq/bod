@@ -9,7 +9,7 @@ import {
   ReactionButton,
   useTranslation,
 } from "@bod/core";
-import { Loader2, SmilePlus } from "lucide-react";
+import { SmilePlus } from "lucide-react";
 import { useRef } from "react";
 
 const direct = ["👍", "❤️"];
@@ -21,10 +21,25 @@ export function useMessageReactions(
 ) {
   const { t } = useTranslation("communication");
   const trigger = useRef<HTMLButtonElement>(null);
-  const reactions = message.reactions ?? [];
-  const mine = reactions.filter((item) => item.mine).map((item) => item.emoji);
+  const confirmed = message.reactions ?? [];
   const requested = actions.variables?.body.emoji;
   const pending = actions.isPending && typeof requested === "string" ? requested : undefined;
+  // pri obnoveni zprav mohl server uz nasi zmenu zapocitat
+  const adding = actions.variables?.body.active === true;
+  const known = confirmed.find((item) => item.emoji === pending);
+  const reactions =
+    !pending || !!known?.mine === adding
+      ? confirmed
+      : known
+        ? confirmed
+            .map((item) =>
+              item === known
+                ? { ...item, mine: adding, count: item.count + (adding ? 1 : -1) }
+                : item,
+            )
+            .filter((item) => item.count > 0)
+        : [...confirmed, { emoji: pending, mine: true, count: 1 }];
+  const mine = reactions.filter((item) => item.mine).map((item) => item.emoji);
   const select = (emoji: string) => {
     if (actions.isPending) return;
     void actions.react(message, { emoji, active: !mine.includes(emoji) }).catch(() => {});
@@ -81,11 +96,7 @@ export function ReactionTools({ controls }: { controls: Controls }) {
             title={t("addReaction")}
             aria-busy={!!controls.pending}
           >
-            {controls.pending ? (
-              <Loader2 className="animate-spin" size={18} aria-hidden="true" />
-            ) : (
-              <SmilePlus size={18} />
-            )}
+            <SmilePlus size={18} />
           </NavigationButton>
         )}
       >

@@ -46,7 +46,7 @@ export function ConversationPreview({ conversation }: { conversation: Conversati
         })
       : last?.sent_by === user?.id && preview
         ? t("chat.sentByYou", { body: preview })
-        : conversation.kind === "group" && last && preview
+        : conversation.kind === "group" && last?.sender_name && preview
           ? `${last.sender_name}: ${preview}`
           : preview || t("startConversation");
   return <small>{text}</small>;

@@ -22,7 +22,7 @@ import {
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowDown, ArrowLeft, Hash, PanelRight, Search, Users } from "lucide-react";
+import { ArrowDown, ArrowLeft, Hash, PanelRight, Paperclip, Search, Users } from "lucide-react";
 import { type ReactElement, useCallback, useMemo, useRef } from "react";
 
 import { useChatSession } from "../../messages/components/ChatSession";
@@ -103,6 +103,18 @@ export function ConversationPane({
   const { pending } = useOutbox();
   const delivery = pending[key];
   const composer = useRef<HTMLTextAreaElement>(null);
+  const editLast = useRef<(() => void) | null>(null);
+  const editable =
+    can("communication.use") && !focusMessageId && !relatedReplies && channel?.can_write !== false
+      ? items.findLast(
+          (item) =>
+            item.sent_by === user?.id &&
+            !!item.revision &&
+            !item.deleted_at &&
+            !!item.body.trim() &&
+            item.id !== threadId,
+        )?.id
+      : undefined;
   const dropTarget = useRef<HTMLDivElement>(null);
   const participants = useMemo(() => {
     const rows: ConversationParticipant[] = conversation.participants?.length
@@ -163,6 +175,7 @@ export function ConversationPane({
       .join(", ") ||
     t("conversation");
   const actions = [
+    { id: "files", label: t("chat.sharedFiles"), icon: Paperclip, run: onFiles },
     { id: "search", label: t("chat.searchChat"), icon: Search, run: onSearch },
     { id: "details", label: t("workspace.conversationContext"), icon: PanelRight, run: onMembers },
   ];
@@ -207,7 +220,7 @@ export function ConversationPane({
               title={label}
               aria-pressed={
                 id === "details"
-                  ? !!contextView && !["search", "thread"].includes(contextView)
+                  ? !!contextView && !["search", "thread", "files"].includes(contextView)
                   : contextView === id
               }
               onClick={run}
@@ -387,6 +400,8 @@ export function ConversationPane({
                         replyInChat={relatedReplies}
                         people={people}
                         unread={message.id === timeline.boundary}
+                        editLast={message.id === editable ? editLast : undefined}
+                        composer={composer}
                         sent={message.id === lastOwn && !focusMessageId && !delivery}
                       />
                     );
@@ -422,7 +437,9 @@ export function ConversationPane({
                 )}
                 <Button variant="secondary" size="sm" onClick={latest}>
                   <ArrowDown size={16} />
-                  {t(timeline.newBelow ? "chat.newBelow" : "latestMessages")}
+                  {timeline.newBelow
+                    ? t("messagesBelow", { count: timeline.newBelow })
+                    : t("latestMessages")}
                 </Button>
               </div>
             )}
@@ -439,6 +456,8 @@ export function ConversationPane({
               people={people}
               allowEveryone={conversation.kind === "group" && can("communication.mention_all")}
               afterSubmit={latest}
+              onOpenOriginal={openOriginal}
+              editLast={editLast}
               input={composer}
               dropTarget={dropTarget}
             />
