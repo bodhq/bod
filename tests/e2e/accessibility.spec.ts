@@ -2,15 +2,18 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`login is accessible in ${colorScheme} mode`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.goto("/login");
-    await page.getByLabel("Uživatelské jméno").waitFor();
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(results.violations).toEqual([]);
-  });
+  for (const path of ["/login", "/activate", "/password-reset", "/unknown-public-page"]) {
+    test(`${path} is accessible in ${colorScheme} mode`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.goto(path);
+      await expect(page.locator(".login-panel h1")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations).toEqual([]);
+    });
+  }
 }
 
 test("login stays readable with enlarged text and on a narrow screen", async ({ page }) => {

@@ -4,6 +4,8 @@ const path = require("node:path");
 const { default: AxeBuilder } = require("@axe-core/playwright");
 const { chromium, expect } = require("@playwright/test");
 
+const { signIn, openPage, attendanceRoster, wcagTags } = require("./workflow-helpers.cjs");
+
 async function main() {
   const [fixtureFile, outputDirectory] = process.argv.slice(2);
   if (!fixtureFile || !outputDirectory)
@@ -23,11 +25,7 @@ async function main() {
     });
     const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto("/login");
-    await page.getByLabel("Uživatelské jméno").fill(fixture.manager.username);
-    await page.getByLabel("Heslo", { exact: true }).fill(fixture.manager.password);
-    await page.getByRole("button", { name: "Přihlásit se" }).click();
-    await expect(page).toHaveURL(/\/app$/);
+    await signIn(page, fixture.manager);
     const pages = [
       "/app",
       `/app/classbook?den=${fixture.day}`,
@@ -39,15 +37,8 @@ async function main() {
       "/app/settings/security",
     ];
     for (const target of pages) {
-      await page.goto(target);
-      await page.getByRole("heading", { level: 1 }).first().waitFor();
-      await page.evaluate(() => document.fonts.ready);
-      // Wait for actual page data, without requiring a quiet background polling connection.
-      await expect(page.getByRole("progressbar")).toHaveCount(0);
-      await page.waitForTimeout(400);
-      const axe = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-        .analyze();
+      await openPage(page, target);
+      const axe = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
       const entry = {
         target,
         title: await page.locator("h1").first().innerText(),
@@ -96,38 +87,37 @@ async function main() {
       console.log(`${target}: ${entry.title}; axe=${entry.violations.length}`);
     }
     await context.clearCookies();
-    await page.goto("/login");
-    await page.getByLabel("Uživatelské jméno").fill(fixture.teacher.username);
-    await page.getByLabel("Heslo", { exact: true }).fill(fixture.teacher.password);
-    await page.getByRole("button", { name: "Přihlásit se" }).click();
-    await expect(page).toHaveURL(/\/app$/);
+    await signIn(page, fixture.teacher);
     await page.goto("/app/settings/profile");
     const firstName = page.getByLabel("Jméno", { exact: true });
     await firstName.fill(`${await firstName.inputValue()} – rozepsáno`);
     await page.getByRole("link", { name: "Třídnice", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Opustit neuložené změny?" });
     await expect(dialog).toBeVisible();
-    const close = dialog.getByRole("button", { name: "Zavřít", exact: true });
+    const close = dialog.getByRole("button", { name: "Zrušit", exact: true });
     const discard = dialog.getByRole("button", { name: "Zahodit změny a odejít", exact: true });
     await discard.focus();
     await discard.press("Tab");
     await expect(close).toBeFocused();
+    await close.press("Shift+Tab");
+    await expect(discard).toBeFocused();
     await close.click();
     await expect(dialog).toHaveCount(0);
     await expect(firstName).toHaveValue(/rozepsáno/);
     await page.getByRole("link", { name: "Třídnice", exact: true }).first().click();
     await page.getByRole("button", { name: "Zahodit změny a odejít", exact: true }).click();
     await page.goto(`/app/classbook?den=${fixture.day}`);
-    const roster = page.getByRole("region", { name: "Docházka hodiny" });
-    await expect(roster.getByRole("row")).toHaveCount(31);
-    const radio = page.getByRole("radio", { name: "Přítomen: Adam Bartoš", exact: true });
-    await radio.focus();
-    await radio.press("ArrowRight");
-    await expect(
-      page.getByRole("radio", { name: "Chybí: Adam Bartoš", exact: true }),
-    ).toBeChecked();
-    await page.getByRole("radio", { name: "Chybí: Adam Bartoš", exact: true }).press("ArrowLeft");
+    const { roster, person, checkbox } = await attendanceRoster(page, fixture);
+    await person.getByRole("button", { name: /^Podrobnosti:/ }).click();
+    const radio = person.getByRole("radio", { name: /^Přítomen:/ });
     await expect(radio).toBeChecked();
+    await radio.press("ArrowRight");
+    const absent = person.getByRole("radio", { name: /^Chybí:/ });
+    await expect(absent).toBeChecked();
+    await expect(checkbox).toBeChecked();
+    await absent.press("ArrowLeft");
+    await expect(radio).toBeChecked();
+    await expect(checkbox).not.toBeChecked();
     const metrics = await page.evaluate(() => {
       const measure = (selector) => {
         const element = document.querySelector(selector);
@@ -141,15 +131,12 @@ async function main() {
       return {
         body: measure("body"),
         student: measure(".attendance-name"),
-        attendance: measure(".ui-choice > span"),
+        attendance: measure(".attendance-person .ui-choice > span"),
         save: measure(".lesson-save-bar button"),
         status: measure(".lesson-save-bar .ui-form-feedback"),
       };
     });
-    const lastNote = page.getByRole("button", {
-      name: "Podrobnosti: Veronika Křížová",
-      exact: true,
-    });
+    const lastNote = roster.getByRole("button", { name: /^Podrobnosti:/ }).last();
     await lastNote.focus();
     const focusVisible = await lastNote.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -158,9 +145,7 @@ async function main() {
     });
     if (!focusVisible) errors.push("Attendance note focus is covered by the save bar.");
     await roster.evaluate((element) => element.scrollIntoView({ block: "start" }));
-    const teacherAxe = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
+    const teacherAxe = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
     if (teacherAxe.violations.length)
       errors.push(`Teacher classbook: ${teacherAxe.violations.map((v) => v.id).join(", ")}`);
     await page.screenshot({ path: path.join(outputDirectory, "classbook-desktop.png") });
@@ -172,6 +157,10 @@ async function main() {
     });
     await roster.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: path.join(outputDirectory, "classbook-text-200.png") });
+    const saveBar = page.locator(".lesson-save-bar");
+    await saveBar.scrollIntoViewIfNeeded();
+    await expect(saveBar.getByRole("button").last()).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: path.join(outputDirectory, "classbook-actions-200.png") });
     const clippedSaveButtons = await page
       .locator(".lesson-save-bar .ui-button")
       .evaluateAll((buttons) =>
@@ -181,13 +170,11 @@ async function main() {
       );
     if (clippedSaveButtons.length) errors.push("Classbook save button text is clipped at 200%.");
     await page.setViewportSize({ width: 1440, height: 1050 });
-    await page.evaluate(() => localStorage.setItem("theme", "dark"));
-    await page.reload();
-    await expect(roster.getByRole("row")).toHaveCount(31);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await openPage(page, `/app/classbook?den=${fixture.day}`);
+    await attendanceRoster(page, fixture);
     await expect(page.locator("html")).toHaveClass(/dark/);
-    const darkAxe = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-      .analyze();
+    const darkAxe = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
     if (darkAxe.violations.length)
       errors.push(`Dark classbook: ${darkAxe.violations.map((v) => v.id).join(", ")}`);
     await page.screenshot({ path: path.join(outputDirectory, "classbook-dark.png") });
@@ -210,7 +197,7 @@ async function main() {
     expect(metrics.attendance.height).toBeGreaterThanOrEqual(44);
     expect(Number.parseFloat(metrics.student.fontSize)).toBeGreaterThanOrEqual(16);
     console.log(
-      "PASS: school accessibility, 320–1440px reflow, 200% text, 30 pupils, radio keyboard navigation and readable targets.",
+      "PASS: school accessibility, 320–1440px reflow, 200% text, full roster, radio keyboard navigation and readable targets.",
     );
   } finally {
     await browser.close();
