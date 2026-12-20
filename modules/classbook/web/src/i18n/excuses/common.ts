@@ -33,7 +33,6 @@ export const cs = {
   "excuses.back": "Zpět na omluvenky",
   "excuses.sendError": "Omluvenku se nepodařilo odeslat",
   "excuses.hourCount": "Počet hodin: {{count}}",
-  "excuses.adjustHours": "Zobrazit nebo upravit hodiny",
   "excuses.hoursDescription":
     "Zahrnuté jsou všechny dosud nevyřešené absence v období. Jednotlivé hodiny můžete odebrat.",
   "excuses.hours": "Hodiny v omluvence",
@@ -115,7 +114,6 @@ export const en = {
   "excuses.back": "Back to excuse notes",
   "excuses.sendError": "Could not send the excuse note",
   "excuses.hourCount": "Lessons: {{count}}",
-  "excuses.adjustHours": "View or adjust lessons",
   "excuses.hoursDescription":
     "All unresolved absences in the period are included. You can remove individual lessons.",
   "excuses.hours": "Lessons in the excuse note",

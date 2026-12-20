@@ -8,7 +8,7 @@ import {
   DialogActions,
   ErrorState,
   LoadingState,
-  Pagination,
+  NavigationButton,
   Textarea,
   useTranslation,
   ValueText,
@@ -16,6 +16,8 @@ import {
 } from "@bod/core";
 import { useId, useRef, useState } from "react";
 
+import { LessonSelection } from "../../attendance/components/AttendanceDays";
+import { lessonLimit, spansDays } from "../../attendance/lesson-selection";
 import { CloseNotice } from "../../notices/components/CloseNotice";
 import { useExcuseReview } from "../hooks/useExcuseReview";
 import { ExcuseHourList } from "./ExcuseHourList";
@@ -28,17 +30,10 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
   const model = useExcuseReview(id, onClose);
   const { query, selected, available, decide } = model;
   const [view, setView] = useState("pending");
-  const [offset, setOffset] = useState(0);
   const currentView = model.uncertain ? "all" : available.length ? view : "all";
   const items = currentView === "pending" ? available : (query.data?.items ?? []);
   const selectable =
     available.length > 1 || (available.length === 1 && (model.invalid || selected.length !== 1));
-  const pageSize = 10;
-  const pageOffset = Math.min(
-    offset,
-    Math.max(0, Math.floor((items.length - 1) / pageSize) * pageSize),
-  );
-  const page = items.slice(pageOffset, pageOffset + pageSize);
   return (
     <Dialog
       open
@@ -81,52 +76,43 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                     <ViewSwitcher
                       label={t("excuses.hourView")}
                       value={currentView}
-                      onChange={(value) => {
-                        setView(value);
-                        setOffset(0);
-                      }}
+                      onChange={setView}
                       items={[
                         { id: "pending", title: t("excuses.pendingView") },
                         { id: "all", title: t("excuses.allHours") },
                       ]}
                     />
                   )}
-                {selectable && (
+                {selectable && (model.invalid || spansDays(available)) && (
                   <div className="excuse-actions">
-                    <Button
-                      variant="secondary"
-                      disabled={model.locked || query.isFetching}
-                      onClick={() =>
-                        model.setSelected(available.map((item) => item.item.attendance_record_id))
-                      }
-                    >
-                      {t("excuses.restoreHours")}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      disabled={decide.isPending || !selected.length}
-                      onClick={() => model.setSelected([])}
-                    >
-                      {t("excuses.clearHours")}
-                    </Button>
+                    {model.invalid ? (
+                      <NavigationButton
+                        size="default"
+                        disabled={model.locked}
+                        onClick={() => model.setSelected([])}
+                      >
+                        {t("excuses.clearHours")}
+                      </NavigationButton>
+                    ) : (
+                      <LessonSelection
+                        ids={available.map((row) => row.item.attendance_record_id)}
+                        onChange={model.setSelected}
+                        selected={selected}
+                        disabled={model.locked || query.isFetching}
+                        label={t("excuses.restoreHours")}
+                        clearLabel={t("excuses.clearHours")}
+                      />
+                    )}
                   </div>
                 )}
                 <ExcuseHourList
-                  items={page}
+                  key={currentView}
+                  items={items}
                   status={query.data.status}
                   selected={selected}
                   onSelectionChange={selectable ? model.setSelected : undefined}
                   disabled={model.locked || query.isFetching}
                 />
-                {items.length > pageSize && (
-                  <Pagination
-                    offset={pageOffset}
-                    count={page.length}
-                    total={items.length}
-                    pageSize={pageSize}
-                    onChange={setOffset}
-                  />
-                )}
               </DetailSection>
             </div>
             <div className="ui-stack" data-compact="true">
@@ -166,13 +152,13 @@ export function ExcuseReview({ id, onClose }: { id: string; onClose: () => void 
                   message={t("excuses.alreadyExcusedDescription")}
                 />
               )}
-              {selected.length > 100 && (
+              {selected.length > lessonLimit && (
                 <ErrorState
                   title={t("excuses.tooManyHours")}
                   message={t("excuses.tooManyHoursDescription")}
                 />
               )}
-              {model.invalid && selected.length <= 100 && !model.locked && (
+              {model.invalid && selected.length <= lessonLimit && !model.locked && (
                 <ErrorState
                   title={t("excuses.selectionChanged")}
                   message={t("excuses.reviewSelectionChanged")}

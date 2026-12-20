@@ -1,4 +1,4 @@
-import { searchText, useQueryValue } from "@bod/core";
+import { clampPageOffset, searchText, useQueryValue } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -13,10 +13,7 @@ export function useExcuseInbox() {
     searchText(`${request.student_name} ${request.reason}`).includes(searchText(search)),
   );
   const pageSize = 10;
-  const pageOffset = Math.min(
-    offset,
-    Math.max(0, Math.floor((requests.length - 1) / pageSize) * pageSize),
-  );
+  const pageOffset = clampPageOffset(offset, requests.length, pageSize);
   return {
     query,
     search,

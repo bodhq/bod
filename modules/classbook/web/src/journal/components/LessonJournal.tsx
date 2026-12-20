@@ -69,8 +69,8 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
       (!showFilters && (hasGroupFilter || hasStatusFilter || can("classbook.manage"))));
   return (
     <section className="lesson-journal" aria-label={t("copy.dayAndLesson")}>
-      <div className="journal-workbench">
-        <Panel as="div" className="journal-context">
+      <div className="ui-split journal-workbench">
+        <Panel as="div" className="journal-context ui-context-pane">
           <div className="journal-desktop">
             <PanelHeader
               title={t("journal.lessons")}
@@ -189,24 +189,27 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
           </div>
         </Panel>
         <div className="journal-current-lesson">
-          {loading && <LoadingState>{t("copy.openingTheClassRegister")}</LoadingState>}
-          {entriesQuery.isError && (
-            <ErrorState error={entriesQuery.error} onRetry={() => entriesQuery.refetch()} />
-          )}
-          {schedule.isError && (
+          {loading && !failed && <LoadingState>{t("copy.openingTheClassRegister")}</LoadingState>}
+          {failed && (
             <ErrorState
-              title={t("copy.couldNotLoadScheduledLessons")}
-              error={schedule.error}
-              onRetry={() => schedule.refetch()}
+              title={t(
+                entriesQuery.isError
+                  ? "copy.classRegisterRecords"
+                  : "copy.couldNotLoadScheduledLessons",
+              )}
+              error={entriesQuery.error ?? schedule.error}
+              onRetry={() => {
+                if (entriesQuery.isError) void entriesQuery.refetch();
+                if (schedule.isError) void schedule.refetch();
+              }}
             />
           )}
 
           {ready && !pages.length && (
-            <Panel>
-              <EmptyState title={t("copy.thereAreNoLessonsOnThisDay")}>
-                {t("copy.chooseAnotherDayRegularLessonsComeFrom")}
-              </EmptyState>
-            </Panel>
+            <EmptyState
+              title={t("copy.thereAreNoLessonsOnThisDay")}
+              description={t("copy.chooseAnotherDayRegularLessonsComeFrom")}
+            />
           )}
           {ready && chosen && (
             <LessonPage
@@ -218,16 +221,14 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             />
           )}
           {ready && !!pages.length && !chosen && model.unfinishedOnly && (
-            <Panel>
-              <EmptyState
-                title={t("journal.done")}
-                action={
-                  <Button variant="secondary" onClick={() => model.setLessonFilter("all")}>
-                    {t("journal.all", { count: pages.length })}
-                  </Button>
-                }
-              />
-            </Panel>
+            <EmptyState
+              title={t("journal.done")}
+              action={
+                <Button variant="secondary" onClick={() => model.setLessonFilter("all")}>
+                  {t("journal.all", { count: pages.length })}
+                </Button>
+              }
+            />
           )}
         </div>
       </div>

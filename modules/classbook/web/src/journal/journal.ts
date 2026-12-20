@@ -24,7 +24,9 @@ function journalPages(written: ClassbookEntriesRead[], planned: ScheduleLesson[]
   // po zapisu jeste nemusi mit hodina v rozvrhu identifikator vyskytu
   const recorded = written.map((entry) => ({ key: entry.id, starts: entry.starts_at, entry }));
   const occurrences = new Set(written.map((entry) => entry.lesson_occurrence_id));
-  const identities = new Set(recorded.map(journalIdentity));
+  const identities = new Set(
+    recorded.filter(({ entry }) => !entry.extra_lesson_id).map(journalIdentity),
+  );
   const pending = planned.filter(
     (lesson) =>
       !(lesson.lesson_occurrence_id && occurrences.has(lesson.lesson_occurrence_id)) &&

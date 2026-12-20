@@ -12,10 +12,10 @@
     container: journal / inline-size;
   }
   .journal-workbench {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--section-gap);
-    align-items: start;
+    --split-columns: clamp(22rem, 32cqi, 24rem) minmax(0, 1fr);
+  }
+  .journal-context {
+    align-content: start;
   }
   .journal-context,
   .journal-filters,
@@ -42,10 +42,12 @@
   .journal-filters[data-open="false"] {
     display: none;
   }
-  @container journal (min-width: 57rem) {
-    .journal-workbench {
-      grid-template-columns: 24rem minmax(0, 1fr);
+  @container journal (min-width: 34rem) and (width < 48rem) {
+    .journal-tools {
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
     }
+  }
+  @container journal (min-width: 48rem) {
     .journal-context {
       gap: var(--bod-space-4);
     }
@@ -88,9 +90,7 @@
     min-width: 0;
     container: lesson / inline-size;
   }
-  .personal-attendance-list {
-    overflow: hidden;
-  }
+
   .personal-attendance-filters {
     display: grid;
     gap: var(--section-gap);
@@ -122,32 +122,9 @@
   .lesson-fields {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   }
-  .lesson-save-bar {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--bod-space-2);
-    padding-block-start: var(--bod-space-3);
-    background-color: var(--color-surface-100);
-    border-block-start: 1px solid var(--color-border);
-  }
   .lesson-save-bar > :is(.ui-form-feedback, .attendance-hint) {
     flex: 1 1 11rem;
     margin-inline-end: auto;
-  }
-  @media (min-height: 34rem) {
-    @container lesson (width >= 14rem) {
-      .lesson-form :is(input, button, textarea) {
-        scroll-margin-block-end: 8rem;
-      }
-      .lesson-form:has(.attendance-roster) > .lesson-save-bar {
-        position: sticky;
-        inset-block-end: 0;
-        z-index: var(--layer-sticky);
-        padding-block-end: max(var(--bod-space-3), env(safe-area-inset-bottom));
-      }
-    }
   }
   .lesson-short-action {
     display: none;
@@ -161,8 +138,20 @@
     }
   }
   @container lesson (width < 27rem) {
-    .lesson-save-bar > .ui-button {
-      flex: 1 1 auto;
+    .lesson-save-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+      align-items: stretch;
+    }
+    .lesson-save-bar > :is(.ui-form-feedback, .attendance-hint) {
+      grid-column: 1 / -1;
+      min-block-size: 1lh;
+      margin-inline-end: 0;
+    }
+  }
+  @container lesson (width < 14rem) {
+    .lesson-save-bar[data-sticky="true"] {
+      position: static;
     }
   }
   .attendance-roster {
@@ -236,29 +225,38 @@
 }
 
 @layer components {
-  .personal-attendance-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-    padding-block: var(--bod-space-4);
-  }
-  .personal-attendance-list[data-selection-enabled="true"] > .personal-attendance-row {
-    grid-template-columns: var(--bod-layout-touch) minmax(0, 1fr);
-  }
-  :is(.personal-attendance-row, .excuse-hour-selection) > .ui-checkbox-control {
-    place-self: start center;
-    margin-block-start: var(--bod-space-3);
-  }
-  .personal-attendance-row + .personal-attendance-row {
-    border-top: 1px solid var(--color-border);
-  }
-  .personal-attendance-row p {
+  .attendance-lesson-title,
+  .attendance-day-header,
+  .attendance-hour-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bod-space-1) var(--bod-space-3);
     overflow-wrap: anywhere;
   }
-}
-
-@layer components {
+  .attendance-day-header {
+    min-block-size: var(--bod-layout-touch);
+    border-block-end: 1px solid var(--color-border);
+    font-size: var(--bod-type-small);
+    color: var(--color-text-secondary);
+  }
+  .attendance-day-header h4 {
+    font-weight: var(--bod-type-semibold);
+  }
+  .attendance-lesson-title > .ui-value-text {
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+  }
+  .excuse-hour-row .checkbox-field > span:last-child {
+    flex: 1;
+  }
+  .attendance-lesson-caption {
+    padding-block: var(--bod-space-2);
+  }
   .excuse-hour-content {
+    overflow-wrap: anywhere;
     display: grid;
     gap: var(--bod-space-2);
     min-width: 0;
@@ -279,12 +277,6 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .excuse-section {
-    display: grid;
-    gap: var(--bod-space-2);
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
   .excuse-actions {
     display: flex;
     flex-wrap: wrap;
@@ -298,36 +290,54 @@
     min-width: 0;
   }
   .excuse-hour-row {
-    padding-block: var(--bod-space-4);
+    padding-block: var(--bod-space-1) var(--bod-space-2);
     border-bottom: 1px solid var(--color-border);
-  }
-  .excuse-hour-row:first-child {
-    padding-top: 0;
   }
   .excuse-hour-row:last-child {
     border-bottom: 0;
   }
-  .excuse-hour-selection {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--bod-space-3);
-    min-width: 0;
+  .excuse-hour-list[data-selection-enabled="true"]
+    :is(.excuse-hour-content, .attendance-lesson-caption) {
+    padding-inline-start: 1.875em;
   }
-  .excuse-hour-selection > .excuse-hour-content {
-    flex: 1;
-  }
-  .excuse-hour-list[data-selection-enabled="true"] .excuse-hour-selection {
-    display: grid;
-    grid-template-columns: var(--bod-layout-touch) minmax(0, 1fr);
-  }
-  .excuse-hour-list[data-selection-enabled="true"] .excuse-hour-content {
-    grid-column: 2;
-  }
-}
-
-@layer components {
   .attendance-review {
     container: review / inline-size;
+  }
+  .review-students {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .review-student {
+    flex: 1;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .review-student-title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--bod-space-2);
+    align-items: baseline;
+  }
+  .review-student-title > strong {
+    font-size: var(--bod-type-control);
+  }
+  @container review (width > 56rem) {
+    .review-detail {
+      border-inline-start: 1px solid var(--color-border);
+      padding-inline-start: var(--section-gap);
+    }
+    .review-students {
+      max-block-size: max(22rem, 55dvh);
+      overflow-y: auto;
+      padding: var(--bod-space-1);
+      scrollbar-gutter: stable;
+    }
+  }
+  @container review (width <= 56rem) {
+    .attendance-review[data-detail="true"] > .review-toolbar {
+      display: none;
+    }
   }
   .review-toggle {
     display: none;
@@ -337,6 +347,9 @@
     display: contents;
   }
   @container review (width < 42rem) {
+    .deadline-policies-label {
+      display: none;
+    }
     .review-search {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -366,102 +379,6 @@
   .classbook-filter-bar > .personal-attendance-filter-fields {
     flex: 1 1 24rem;
     width: auto;
-  }
-
-  .attendance-hint {
-    font-size: var(--bod-type-small);
-    color: var(--color-text-secondary);
-    font-weight: normal;
-  }
-  .attendance-overview {
-    container-type: inline-size;
-    min-width: 0;
-  }
-  .attendance-overview-table {
-    table-layout: fixed;
-  }
-  .attendance-overview-table th:first-child {
-    width: 46%;
-  }
-  .attendance-overview-table :where(th, td) {
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  .attendance-overview-subject > .ui-badge-group {
-    margin-top: var(--bod-space-2);
-  }
-  .attendance-overview-name {
-    display: block;
-    color: var(--color-text-primary);
-    font-size: var(--bod-type-control);
-  }
-  .attendance-overview-value strong {
-    display: block;
-    font-weight: var(--bod-type-semibold);
-    color: var(--color-text-primary);
-    font-variant-numeric: tabular-nums;
-  }
-  .attendance-overview-breakdown {
-    display: grid;
-    gap: var(--bod-space-2);
-    padding-bottom: var(--bod-space-3);
-    font-weight: normal;
-  }
-  .attendance-overview-breakdown > div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--bod-space-3);
-  }
-  .attendance-overview-breakdown dd {
-    margin: 0;
-    color: var(--color-text-primary);
-  }
-  .attendance-overview-mobile-label {
-    display: none;
-  }
-  @container (max-width: 40rem) {
-    .attendance-overview-table,
-    .attendance-overview-table tbody {
-      display: block;
-    }
-    .attendance-overview-table thead {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .attendance-overview-table tbody tr {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .attendance-overview-table th:first-child {
-      grid-column: 1 / -1;
-      width: auto;
-    }
-    .attendance-overview-mobile-label {
-      display: block;
-      font-size: var(--bod-type-small);
-      color: var(--color-text-secondary);
-      margin-bottom: var(--bod-space-2);
-      min-height: 2lh;
-    }
-  }
-  @container (max-width: 18rem) {
-    .attendance-overview-table tbody tr {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .attendance-overview-value {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      column-gap: var(--bod-space-3);
-    }
-    .attendance-overview-mobile-label {
-      min-height: auto;
-    }
-    .attendance-overview-value > .attendance-hint {
-      grid-column: 1 / -1;
-    }
   }
 }
 

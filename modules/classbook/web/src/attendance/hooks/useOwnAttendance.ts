@@ -12,10 +12,11 @@ import {
   useWorkspaceRefresh,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useExcuseActions } from "../../excuses/commands";
 import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
+import { lessonLimit } from "../lesson-selection";
 import { useAttendanceData } from "./useAttendanceData";
 
 interface ExcuseSubmission {
@@ -49,12 +50,18 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
     onDirtyChange?.(dirty);
     return () => onDirtyChange?.(false);
   }, [dirty, onDirtyChange]);
-  const eligible = records.filter((record) => record.can_request_excuse);
-  const selected = selection?.scope === scope ? selection.ids : eligible.map((record) => record.id);
-  const chosen = records.filter((record) => selected.includes(record.id));
-  const visible = records.filter(
-    (record) => record.can_request_excuse || selected.includes(record.id),
-  );
+  const { eligible, selected, chosen, visible } = useMemo(() => {
+    const eligible = records.filter((record) => record.can_request_excuse);
+    const selected =
+      selection?.scope === scope ? selection.ids : eligible.map((record) => record.id);
+    const ids = new Set(selected);
+    return {
+      eligible,
+      selected,
+      chosen: records.filter((record) => ids.has(record.id)),
+      visible: records.filter((record) => record.can_request_excuse || ids.has(record.id)),
+    };
+  }, [records, selection, scope]);
   const invalidSelection =
     selected.length !== chosen.length ||
     chosen.some((record) => !record.can_request_excuse) ||
@@ -142,7 +149,7 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
       if (
         !reason.trim() ||
         !chosen.length ||
-        chosen.length > 100 ||
+        chosen.length > lessonLimit ||
         data.rangeError ||
         invalidSelection ||
         query.isFetching ||

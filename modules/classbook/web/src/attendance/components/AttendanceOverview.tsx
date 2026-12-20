@@ -65,9 +65,15 @@ export function AttendanceOverview({
                   <strong>{row.subject_name ?? t("copy.subjectNotSpecified")}</strong>
                 ),
             },
-            { key: "lessons", label: t("summary.lessons"), render: (row) => row.lesson_count },
+            {
+              key: "lessons",
+              numeric: true,
+              label: t("summary.lessons"),
+              render: (row) => row.lesson_count,
+            },
             {
               key: "percentage",
+              numeric: true,
               label: t("overview.absence"),
               render: (row) =>
                 row.missing_attendance_count || !row.scheduled_minutes
@@ -80,21 +86,25 @@ export function AttendanceOverview({
             },
             {
               key: "absence",
+              numeric: true,
               label: t("summary.absentTime"),
               render: (row) => minutes(row.absent_minutes),
             },
             {
               key: "excused",
+              numeric: true,
               label: t("overview.excused"),
               render: (row) => minutes(row.excused_minutes),
             },
             {
               key: "unexcused",
+              numeric: true,
               label: t("attendance.unexcused"),
               render: (row) => minutes(row.unexcused_minutes),
             },
             {
               key: "unresolved",
+              numeric: true,
               label: t("overview.unresolved"),
               render: (row) => minutes(row.unresolved_minutes),
             },

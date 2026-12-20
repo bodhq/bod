@@ -1,7 +1,5 @@
 import {
   dateLabel,
-  ErrorState,
-  LoadingState,
   type RecordSourceChoiceProps,
   RecordSourceSelect,
   useAuthUser,
@@ -19,11 +17,10 @@ export function ExcuseReferenceChoice(props: RecordSourceChoiceProps) {
   const own = useQuery({ ...classbookQueries.myExcuses(), enabled: personal });
   const received = useQuery({ ...classbookQueries.inbox(), enabled: !personal });
   const query = personal ? own : received;
-  if (query.isPending) return <LoadingState />;
-  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   return (
     <RecordSourceSelect
       {...props}
+      query={query}
       options={(query.data ?? []).map((row) => {
         const name =
           "student_name" in row

@@ -1,5 +1,6 @@
 import { addDays, schoolDay, today, workspaceKey } from "@bod/core";
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { initialAttendancePeriod } from "../attendance";
 import { getAttendanceView } from "../attendance-api";
@@ -22,10 +23,14 @@ export function useAttendanceData(initialPeriod = initialAttendancePeriod) {
     ...attendanceOptions(student, period.from, period.to, requests),
     enabled,
   });
-  const records = [...(query.data ?? [])].sort(
-    (a, b) =>
-      Date.parse(a.starts_at ?? "1970-01-01") - Date.parse(b.starts_at ?? "1970-01-01") ||
-      a.id.localeCompare(b.id),
+  const records = useMemo(
+    () =>
+      [...(query.data ?? [])].sort(
+        (a, b) =>
+          Date.parse(a.starts_at ?? "1970-01-01") - Date.parse(b.starts_at ?? "1970-01-01") ||
+          a.id.localeCompare(b.id),
+      ),
+    [query.data],
   );
   const day = today();
   const suggest =

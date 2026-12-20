@@ -3,6 +3,14 @@ import type { AttendanceReviewFilter } from "./api";
 
 import { excuseDecisionStates, excuseRequestStates } from "../excuses/excuse-status";
 
+export function canResolve(row: AttendanceReviewRead) {
+  return !!row.can_decide && row.excuse_state !== "pending";
+}
+
+export function needsExcuse(row: AttendanceReviewRead) {
+  return row.excuse_state === "unresolved" || row.excuse_state === "rejected";
+}
+
 export const reviewStates = ["unresolved", "pending", "rejected", "unexcused", "excused"] as const;
 
 export const reviewStatus = {
@@ -20,7 +28,7 @@ export function matchesReviewFilter(record: AttendanceReviewRead, filter: string
   if (filter === "reminder_due") return !!record.reminder_due;
   if (filter === "escalation_due") return !!record.escalation_due;
   if (filter === "pending" || filter === "unexcused") return record.excuse_state === filter;
-  return record.excuse_state === "unresolved" || record.excuse_state === "rejected";
+  return needsExcuse(record);
 }
 
 export const deadlineFilters = [

@@ -339,8 +339,7 @@ it.each([
     target: { value: "Potvrzeno rodičem" },
   });
   fireEvent.click(screen.getByRole("checkbox", { name: /^Vybrat Fyzika/ }));
-  if (selectAll)
-    fireEvent.click(screen.getByRole("button", { name: "Zahrnout všechny dostupné hodiny" }));
+  if (selectAll) fireEvent.click(screen.getByRole("button", { name: "Vybrat celý den" }));
   const action = selectAll ? "Omluvit absenci" : "Omluvit vybrané hodiny";
   fireEvent.click(screen.getByRole("button", { name: action }));
   await waitFor(() =>

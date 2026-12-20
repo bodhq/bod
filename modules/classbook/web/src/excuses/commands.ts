@@ -2,13 +2,14 @@ import type { AbsenceExcuseItemsRead, AbsenceExcuseRequestsRead, Decision } from
 
 import { useTranslation } from "@bod/core";
 
+import { lessonLimit } from "../attendance/lesson-selection";
 import { useClassbookCommand } from "../workspace/hooks/useClassbookCommand";
 
 export function useExcuseActions() {
   const send = useClassbookCommand();
   const { t } = useTranslation("classbook");
   const validate = (ids: string[]) => {
-    if (!ids.length || ids.length > 100 || new Set(ids).size !== ids.length)
+    if (!ids.length || ids.length > lessonLimit || new Set(ids).size !== ids.length)
       throw new Error(t("copy.selectBetween1And100Absences"));
   };
   return {

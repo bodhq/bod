@@ -14,6 +14,7 @@ import {
   RecordAttachments,
   RecordDialog,
   ResourceManager,
+  SaveBar,
   SaveStatus,
   Textarea,
   useConfirm,
@@ -113,6 +114,7 @@ export function LessonPage({
     ) : (
       <p className="attendance-hint">{t("copy.thisLessonHasNoParticipants")}</p>
     ));
+  const stickyActions = !!roster && attendanceQuery.isSuccess && participants.length > 0;
   const groupName = names.teaching_groups?.[group] ?? t("copy.studentGroup");
   const subjectName = names.subjects?.[subject] ?? t("copy.scheduledTeaching");
   const signed = current?.status === "signed";
@@ -160,7 +162,7 @@ export function LessonPage({
       {prepareAttendance.isError && <ErrorState error={prepareAttendance.error} />}
       {writable && open ? (
         <form
-          className="lesson-form"
+          className="lesson-form ui-data-group"
           onSubmit={(event) => {
             event.preventDefault();
             if (busy) return;
@@ -205,7 +207,7 @@ export function LessonPage({
           )}
           {roster}
           {needsDraft && save.isError && <ErrorState error={save.error} />}
-          <div className="lesson-save-bar">
+          <SaveBar className="lesson-save-bar" sticky={stickyActions}>
             {needsDraft ? (
               <>
                 <p className="attendance-hint">{t("journal.openHint")}</p>
@@ -271,10 +273,10 @@ export function LessonPage({
                 )}
               </>
             )}
-          </div>
+          </SaveBar>
         </form>
       ) : (
-        <div className="ui-stack" data-compact="true">
+        <div className="ui-stack ui-data-group" data-compact="true">
           <p className="whitespace-pre-wrap leading-7">
             {current?.topic ||
               (!current && !own
@@ -306,7 +308,7 @@ export function LessonPage({
               }}
             >
               {roster}
-              <div className="lesson-save-bar">
+              <SaveBar className="lesson-save-bar" sticky={stickyActions}>
                 <SaveStatus
                   pending={busy}
                   dirty={dirty}
@@ -317,7 +319,7 @@ export function LessonPage({
                 <Button type="submit" isLoading={busy} disabled={!attendanceQuery.isSuccess}>
                   {t("copy.saveAttendance")}
                 </Button>
-              </div>
+              </SaveBar>
             </form>
           ) : (
             roster

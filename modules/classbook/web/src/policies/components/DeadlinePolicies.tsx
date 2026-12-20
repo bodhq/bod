@@ -11,14 +11,17 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  NavigationButton,
   RecordRow,
+  SettingsList,
   SwitchField,
   today,
   usePermissions,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useId, useState } from "react";
+import { Timer } from "lucide-react";
+import { useState } from "react";
 
 import { useCreateDeadlinePolicy, useDeadlinePolicies } from "../api";
 
@@ -29,9 +32,15 @@ export function DeadlinePoliciesButton() {
   if (!can("classbook.manage") && !can("attendance.excuse")) return null;
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        {t("policy.title")}
-      </Button>
+      <NavigationButton
+        size="default"
+        aria-label={t("policy.title")}
+        title={t("policy.title")}
+        onClick={() => setOpen(true)}
+      >
+        <Timer aria-hidden="true" size={18} />
+        <span className="deadline-policies-label">{t("policy.title")}</span>
+      </NavigationButton>
       {open && <DeadlinePolicies onClose={() => setOpen(false)} />}
     </>
   );
@@ -106,7 +115,7 @@ function DeadlinePolicies({ onClose }: { onClose: () => void }) {
 }
 function PolicyForm({ data, onClose }: { data: DeadlinePoliciesRead; onClose: () => void }) {
   const { t } = useTranslation("classbook");
-  const enabledId = useId();
+
   const create = useCreateDeadlinePolicy();
   const current = [...data.policies].reverse().find((row) => row.effective_from <= today());
   const [values, set] = useState({
@@ -149,55 +158,56 @@ function PolicyForm({ data, onClose }: { data: DeadlinePoliciesRead; onClose: ()
         })
       }
     >
-      <p>{t("policy.versionHint")}</p>
-      <DatePicker
-        label={t("policy.from")}
-        required
-        value={values.from}
-        onChange={(from) => set({ ...values, from })}
-      />
-      <SwitchField
-        id={enabledId}
-        label={t("policy.enabled")}
-        checked={values.enabled}
-        onChange={(enabled) => set({ ...values, enabled })}
-      />
-      {values.enabled && (
-        <>
-          <Input
-            type="number"
-            min={0}
-            max={365}
-            step={1}
-            required
-            label={t("policy.days")}
-            value={values.days}
-            onChange={(event) => set({ ...values, days: event.target.value })}
-          />
-          <div className="ui-form-grid">
-            <Input
-              type="number"
-              min={0}
-              max={Number(values.days) || 0}
-              step={1}
-              label={t("policy.reminder")}
-              value={values.reminder}
-              onChange={(event) => set({ ...values, reminder: event.target.value })}
-            />
+      <p className="panel-description">{t("policy.versionHint")}</p>
+      <SettingsList>
+        <DatePicker
+          label={t("policy.from")}
+          required
+          value={values.from}
+          onChange={(from) => set({ ...values, from })}
+        />
+        <SwitchField
+          label={t("policy.enabled")}
+          checked={values.enabled}
+          onChange={(enabled) => set({ ...values, enabled })}
+        />
+        {values.enabled && (
+          <div className="ui-stack" data-compact="true">
             <Input
               type="number"
               min={0}
               max={365}
               step={1}
-              label={t("policy.escalation")}
-              value={values.escalation}
-              onChange={(event) => set({ ...values, escalation: event.target.value })}
+              required
+              label={t("policy.days")}
+              value={values.days}
+              onChange={(event) => set({ ...values, days: event.target.value })}
             />
+            <div className="ui-form-grid">
+              <Input
+                type="number"
+                min={0}
+                max={Number(values.days) || 0}
+                step={1}
+                label={t("policy.reminder")}
+                value={values.reminder}
+                onChange={(event) => set({ ...values, reminder: event.target.value })}
+              />
+              <Input
+                type="number"
+                min={0}
+                max={365}
+                step={1}
+                label={t("policy.escalation")}
+                value={values.escalation}
+                onChange={(event) => set({ ...values, escalation: event.target.value })}
+              />
+            </div>
+            <p className="field-description">{t("policy.optional")}</p>
           </div>
-          <p>{t("policy.optional")}</p>
-        </>
-      )}
-      <p>{t("policy.timezone", { zone: data.current_timezone })}</p>
+        )}
+      </SettingsList>
+      <p className="field-description">{t("policy.timezone", { zone: data.current_timezone })}</p>
     </CommandForm>
   );
 }
