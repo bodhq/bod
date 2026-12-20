@@ -20,13 +20,10 @@ import {
   apiData,
   collectPages,
   request,
-  useAuthStore,
-  useDomainCommand,
+  useCommandSender,
   usePagedCollection,
-  useTranslation,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
 export function useMonthReservations(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
     queryKey: ["reservations", "month", date_from, date_to],
@@ -78,23 +75,7 @@ export function useSeriesPreview(id: string) {
   });
 }
 export function useReservationActions() {
-  const command = useDomainCommand("reservations");
-  const version = useRef(useAuthStore.getState().sessionVersion).current;
-  const { t } = useTranslation();
-  const send = async (
-    path: string,
-    body: Record<string, unknown>,
-    method: "POST" | "PATCH" = "POST",
-  ) => {
-    const check = () => {
-      if (version !== useAuthStore.getState().sessionVersion)
-        throw Object.assign(new Error(t("command.sessionChanged")), { status: 409 });
-    };
-    check();
-    const result = await command.mutateAsync({ path, body, method });
-    check();
-    return result;
-  };
+  const { command, send } = useCommandSender("reservations");
   return {
     ...command,
     reserve: (body: Omit<Reserve, "command_id">) => send("/api/v1/reservations", body),

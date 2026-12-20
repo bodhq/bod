@@ -103,7 +103,7 @@
       display: flex;
       min-width: 0;
       position: sticky;
-      top: var(--bod-space-3);
+      top: calc(var(--module-topbar-height, 0px) + var(--bod-space-3));
       border-inline-end: 1px solid var(--color-border);
       padding-inline-end: var(--bod-space-4);
     }

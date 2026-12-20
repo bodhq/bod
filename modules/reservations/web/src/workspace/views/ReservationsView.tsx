@@ -13,7 +13,7 @@ import {
   PanelToolbar,
   queryContent,
   schoolDay,
-  searchText,
+  textMatcher,
   toast,
   usePageCommands,
   usePermissions,
@@ -38,14 +38,10 @@ export function ReservationsView() {
   const resources = useQuery(bookingQueries.resources());
   const [query, setQuery] = useQueryValue("resourceSearch");
   const [kind, setKind] = useQueryValue("kind", "all");
-  const needle = searchText(query);
+  const matchesText = textMatcher(query);
   const filtered = (rows: ResourceRead[]) =>
     rows
-      .filter(
-        (row) =>
-          (kind === "all" || row.kind === kind) &&
-          (!needle || searchText(row.name).includes(needle)),
-      )
+      .filter((row) => (kind === "all" || row.kind === kind) && matchesText(row.name))
       .sort(
         (a, b) =>
           Number(b.is_active) - Number(a.is_active) ||

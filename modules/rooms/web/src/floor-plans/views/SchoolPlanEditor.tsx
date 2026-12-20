@@ -13,7 +13,7 @@ import {
   Input,
   NavigationButton,
   Select,
-  searchText,
+  textMatcher,
   useConfirm,
   useTranslation,
   ValueGroup,
@@ -54,9 +54,8 @@ export function SchoolPlanEditor({
   const disabled = setup.save.submittedAt > 0;
   const locations = planLocations(plan);
   const unplaced = rooms.filter((room) => !locations.has(room.id));
-  const matches = unplaced.filter((room) =>
-    searchText(`${room.code} ${room.name ?? ""}`).includes(searchText(search)),
-  );
+  const matchesRoom = textMatcher(search);
+  const matches = unplaced.filter((room) => matchesRoom(room.code, room.name));
   const pages = Math.max(1, Math.ceil(matches.length / 12));
   const currentPage = Math.min(page, pages - 1);
   const visible = matches.slice(currentPage * 12, (currentPage + 1) * 12);

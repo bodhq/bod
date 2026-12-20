@@ -8,7 +8,7 @@ import {
   DetailSection,
   PanelHeader,
   RowActions,
-  searchText,
+  textMatcher,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -39,11 +39,10 @@ export function SchoolPlanList({
 }) {
   const { t } = useTranslation("rooms");
 
-  const needle = searchText(search);
+  const needle = search.trim();
+  const matchesRoom = textMatcher(needle);
   const matches = new Map(
-    rooms
-      .filter((room) => !needle || searchText(`${room.code} ${room.name ?? ""}`).includes(needle))
-      .map((row) => [row.id, row]),
+    rooms.filter((room) => matchesRoom(room.code, room.name)).map((row) => [row.id, row]),
   );
   const buildings =
     needle && !selected.length

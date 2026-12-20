@@ -6,7 +6,7 @@ import {
   ActionDropdown,
   MenuAction,
   NavigationButton,
-  searchText,
+  textMatcher,
   useTranslation,
 } from "@bod/core";
 import {
@@ -150,9 +150,8 @@ export function SchoolCanvas({
   const drag = useRef<{ id: string; x: number; y: number; startX: number; startY: number } | null>(
     null,
   );
-  const match = search.trim()
-    ? rooms.filter((r) => searchText(`${r.code} ${r.name ?? ""}`).includes(searchText(search)))
-    : [];
+  const matchesRoom = textMatcher(search);
+  const match = search.trim() ? rooms.filter((r) => matchesRoom(r.code, r.name)) : [];
   const result = match.length === 1 ? match[0]?.id : undefined;
   const revealed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -456,12 +455,7 @@ export function SchoolCanvas({
                         {(search
                           ? floor.roomIds.filter((id) => {
                               const room = byId.get(id);
-                              return (
-                                room &&
-                                searchText(`${room.code} ${room.name ?? ""}`).includes(
-                                  searchText(search),
-                                )
-                              );
+                              return room && matchesRoom(room.code, room.name);
                             })
                           : expanded.has(floor.id)
                             ? floor.roomIds

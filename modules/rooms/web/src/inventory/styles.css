@@ -12,8 +12,13 @@
   .room-building {
     container: room-building / inline-size;
   }
-  .room-floor {
+  .room-floor,
+  .room-floor-layout,
+  .room-directory {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .room-floor {
     gap: var(--bod-space-2);
     border-block-start: 1px solid var(--color-border);
     padding-block-start: var(--bod-space-4);
@@ -25,7 +30,6 @@
     font-weight: var(--bod-type-semibold);
   }
   .room-floor-layout {
-    display: grid;
     gap: var(--bod-space-3);
     align-items: start;
   }
@@ -33,7 +37,8 @@
     width: 100%;
     margin: 0;
     max-height: 14rem;
-    min-height: 8rem;
+    min-height: min(8rem, 55cqi);
+    min-width: 0;
     position: relative;
     border-radius: var(--radius-control);
     background-color: var(--color-surface-200);
@@ -69,7 +74,6 @@
     }
   }
   .room-directory {
-    display: grid;
     gap: var(--bod-space-1);
     list-style: none;
     padding: 0;
@@ -109,6 +113,16 @@
     align-items: center;
     gap: var(--bod-space-2);
     font-variant-numeric: tabular-nums;
+  }
+  @container room-building (width < 16rem) {
+    .room-directory .ui-navigation-button {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      justify-items: start;
+    }
+    .room-identity {
+      grid-column: 1 / -1;
+    }
   }
   @container room-building (min-width: 40rem) {
     .room-floor-layout[data-map] {
@@ -180,7 +194,7 @@
     list-style: none;
     padding: var(--bod-space-1);
     background: var(--color-surface-200);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-track);
     margin: 0;
   }
   .campus-level p,
