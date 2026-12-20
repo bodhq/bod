@@ -9,6 +9,7 @@ import {
   field,
   LoadingState,
   i18n as moduleI18n,
+  NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -20,13 +21,13 @@ import {
 
 import "../groups.css";
 import { usePlanningGroups } from "../hooks/usePlanningGroups";
-import { groupMembers } from "../membership";
+import { groupClassNames, groupMembers } from "../membership";
 import { AutomaticGroupBuilder } from "./AutomaticGroupBuilder";
 import { FilteredGroupDialog } from "./FilteredGroupDialog";
 import { GroupRelations } from "./GroupRelations";
 import { ManualGroupDialog } from "./ManualGroupDialog";
 
-export function PlanningGroups({ filters }: { filters?: ReactNode }) {
+export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planId?: string }) {
   const studio = usePlanningGroups();
   const { t } = useTranslation("school");
   const classOptions = Object.fromEntries(
@@ -60,7 +61,9 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
   if (!can("school.manage"))
     return (
       <EmptyState title={moduleI18n.t("school:copy.aSchoolAdministratorPreparesGroups")}>
-        {moduleI18n.t("school:copy.accessToSchoolRecordsIsRequiredTo")}
+        {scope
+          ? t("groups.askAdmin", { year: scope.interval.label })
+          : moduleI18n.t("school:copy.accessToSchoolRecordsIsRequiredTo")}
       </EmptyState>
     );
   if (data.loading || data.errors.length)
@@ -77,8 +80,34 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
         )}
       </Panel>
     );
+  if (!scope)
+    return (
+      <EmptyState
+        title={t("groups.needYear")}
+        action={
+          <NavigationLink href="/app/school?evidence=school_years">
+            {t("groups.openYears")}
+          </NavigationLink>
+        }
+      />
+    );
+  const query = new URLSearchParams({
+    evidence: "classes",
+    schoolYear: String(scope.defaults.school_year_id),
+  });
+  const classesFor = groupClassNames({ ...context, groups }, classes);
+  if (planId) query.set("fromPlan", planId);
   return (
     <section className="ui-stack">
+      {!classes.length && (
+        <EmptyState
+          title={t("groups.needClass", { year: scope.interval.label })}
+          description={t("groups.classHint")}
+          action={
+            <NavigationLink href={`/app/school?${query}`}>{t("groups.openClasses")}</NavigationLink>
+          }
+        />
+      )}
       <Panel className="ui-stack">
         <PanelHeader
           title={moduleI18n.t("school:copy.teachingGroups")}
@@ -102,7 +131,12 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
               >
                 {groups.map((row) => (
                   <option key={String(row.id)} value={String(row.id)}>
-                    {rowLabel(row)}
+                    {classesFor(row.id) && classesFor(row.id) !== rowLabel(row)
+                      ? t("groups.composition", {
+                          name: rowLabel(row),
+                          classes: classesFor(row.id),
+                        })
+                      : rowLabel(row)}
                     {","}{" "}
                     {new Set(groupMembers(row.id, context).map((item) => item.student_id)).size}{" "}
                     {moduleI18n.t("school:copy.students2")}
@@ -125,11 +159,11 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
       )}
       {selected ? (
         <GroupRelations model={studio} />
-      ) : (
+      ) : classes.length ? (
         <EmptyState title={moduleI18n.t("school:copy.startByCreatingTheFirstGroup")}>
           {t("groups.emptyDescription")}
         </EmptyState>
-      )}
+      ) : null}
       <Dialog
         open={adding && creationMethod === "choose"}
         onClose={() => setAdding(false)}
@@ -153,6 +187,7 @@ export function PlanningGroups({ filters }: { filters?: ReactNode }) {
             },
             {
               value: "automatic" as const,
+              disabled: !classes.length,
               label: moduleI18n.t("school:copy.splitAutomatically"),
               description: moduleI18n.t("school:copy.splitAlphabeticallyIntoSimilarSizedGroupsOr"),
             },

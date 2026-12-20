@@ -15,6 +15,7 @@ import {
   ValueText,
 } from "@bod/core";
 
+import { RolloverGroups } from "./RolloverGroups";
 import { RolloverPreferences } from "./RolloverPreferences";
 import { RolloverWorkloads } from "./RolloverWorkloads";
 
@@ -44,6 +45,7 @@ export function RolloverReview({ model: m }: { model: YearRolloverModel }) {
           },
         ]}
       />
+      {!!preview.group_targets?.length && m.source && <RolloverGroups model={m} />}
       <RolloverWorkloads model={m} />
       <RolloverPreferences model={m} />
       <DetailSection title={t("rollover.classReview")}>

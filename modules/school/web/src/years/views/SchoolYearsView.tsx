@@ -1,10 +1,19 @@
-import { ResourceManager, recordQueries, today, useRecordCatalog } from "@bod/core";
+import {
+  NavigationLink,
+  Panel,
+  ResourceManager,
+  recordQueries,
+  today,
+  useRecordCatalog,
+  useTranslation,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { YearRollover } from "../rollover/views/YearRollover";
 
 export function SchoolYearsView() {
   const { getResource } = useRecordCatalog();
+  const { t } = useTranslation("school");
   const resource = getResource("school_years");
   const years = useQuery(recordQueries.all(resource));
   const day = today();
@@ -17,7 +26,30 @@ export function SchoolYearsView() {
   };
   return (
     <div className="ui-stack">
-      <YearRollover />
+      {years.isSuccess &&
+        (!years.data.length ? (
+          <Panel>
+            <p>{t("rollover.firstYear")}</p>
+          </Panel>
+        ) : (
+          <>
+            <YearRollover
+              ready={years.data.some((source) =>
+                years.data.some(
+                  (target) =>
+                    target.id !== source.id && String(target.starts_on) >= String(source.ends_on),
+                ),
+              )}
+            />
+            {years.data.length === 1 && years.data[0] && (
+              <NavigationLink
+                href={`/app/school?evidence=classes&schoolYear=${encodeURIComponent(String(years.data[0].id))}`}
+              >
+                {t("rollover.classesFor", { year: String(years.data[0].name) })}
+              </NavigationLink>
+            )}
+          </>
+        ))}
       <ResourceManager
         resource={{
           ...resource,

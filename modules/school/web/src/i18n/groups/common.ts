@@ -1,6 +1,17 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "groups.needYear": "Nejprve založte školní rok",
+  "groups.openYears": "Otevřít školní roky",
+  "groups.needClass": "V roce {{year}} zatím nejsou třídy",
+  "groups.classHint":
+    "Založte třídu a zařaďte do ní žáky. Pak můžete připravit výuku celé třídy nebo ji rozdělit.",
+  "groups.openClasses": "Přejít na třídy",
+  "groups.backToPlan": "Zpět ke skupinám v rozvrhu",
+  "groups.openGroups": "Připravit skupiny",
+  "groups.askAdmin":
+    "Požádejte správce školy, aby pro rok {{year}} založil třídy, zařadil žáky a připravil skupiny výuky.",
+  "groups.composition": "{{name}} ({{classes}})",
   "members.edit": "Upravit členství",
   "members.created": "Skupina byla vytvořena. Zkontrolujte členství a zkuste znovu uložit výběr.",
   "members.add": "Přidat",
@@ -156,6 +167,17 @@ export const cs = {
 } as const;
 
 export const en = {
+  "groups.needYear": "Create a school year first",
+  "groups.openYears": "Open school years",
+  "groups.needClass": "No classes yet in {{year}}",
+  "groups.classHint":
+    "Create a class and enrol its students. Then prepare the whole class or split it into groups.",
+  "groups.openClasses": "Open classes",
+  "groups.backToPlan": "Back to timetable groups",
+  "groups.openGroups": "Prepare groups",
+  "groups.askAdmin":
+    "Ask the school administrator to create classes, enrol students and prepare groups for {{year}}.",
+  "groups.composition": "{{name}} ({{classes}})",
   "members.edit": "Edit membership",
   "members.created": "The group was created. Review memberships and retry saving the selection.",
   "members.add": "Add",

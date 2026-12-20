@@ -16,6 +16,8 @@ import {
   RowActions,
   rowLabel,
   Skeleton,
+  usePermissions,
+  useQueryValue,
   useTranslation,
 } from "@bod/core";
 
@@ -27,11 +29,30 @@ import { useSchoolClasses } from "../hooks/useSchoolClasses";
 export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   const { t } = useTranslation("school");
   const model = useSchoolClasses();
+  const [plan] = useQueryValue("fromPlan");
+  const can = usePermissions();
+  const fromPlan = !!plan && can("timetable.edit");
   const pending =
     model.classes.isPending || model.enrollments.isPending || model.students?.isPending;
   const failed = model.classes.isError || model.enrollments.isError;
   return (
     <div className="ui-stack">
+      {!!model.yearId &&
+        !pending &&
+        !failed &&
+        model.classes.data?.some((row) => row.school_year_id === model.yearId) && (
+          <div className="page-actions">
+            <NavigationLink
+              href={
+                fromPlan
+                  ? `/app/timetable?view=manage&step=groups&schoolYear=${encodeURIComponent(String(model.yearId))}&plan=${encodeURIComponent(plan)}`
+                  : `/app/school?evidence=teaching_groups&schoolYear=${encodeURIComponent(String(model.yearId))}`
+              }
+            >
+              {t(fromPlan ? "groups.backToPlan" : "groups.openGroups")}
+            </NavigationLink>
+          </div>
+        )}
       {model.selected ? (
         <>
           <Panel className="ui-stack">

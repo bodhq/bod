@@ -105,7 +105,12 @@ Podrobnosti najdete v [pravidlech výuky](../guides/planning.md#jak-nastavím-pr
    Rozhodněte, jestli chcete přenést i úvazky.
 3. Ověřte nové názvy tříd, ročníky a třídní učitele. Končící třídy vynechte.
    Ve **Výjimkách žáků** doplňte přestupy a opakování ročníku.
-4. V náhledu ověřte, kam přejde každý žák. Potvrďte převod až po kontrole.
+4. V náhledu ověřte, kam přejde každý žák. U výukových skupin porovnejte
+   název po převodu s očekávanými třídami. Například jazyková skupina
+   s původním názvem 1.A už může sdružovat žáky budoucí 2.A.
+5. Po potvrzení otevřete odkaz na skupiny v novém roce a zkontrolujte
+   jejich členství. Pokud skupině zůstal starý název, ověřte její složení
+   dřív, než založíte další skupinu.
 
 Původní třídy zůstanou v historii. U převzatých úvazků zkontrolujte
 vyučující a počty hodin pro nový ročník. Zveřejněné rozvrhy se nepřenášejí.

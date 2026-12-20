@@ -8,6 +8,7 @@ import {
   ErrorState,
   FormActions,
   LoadingState,
+  NavigationLink,
   Panel,
   PanelHeader,
   rowLabel,
@@ -23,7 +24,7 @@ import { RolloverResume } from "../components/RolloverResume";
 import { RolloverReview } from "../components/RolloverReview";
 import { useYearRollover } from "../hooks/useYearRollover";
 
-export function YearRollover() {
+export function YearRollover({ ready }: { ready: boolean }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
   const [open, setOpen] = useState(false);
@@ -33,8 +34,10 @@ export function YearRollover() {
       <Panel>
         <PanelHeader
           title={t("rollover.title")}
-          description={t("rollover.intro")}
-          actions={<Button onClick={() => setOpen(true)}>{t("rollover.open")}</Button>}
+          description={t(ready ? "rollover.intro" : "rollover.needNext")}
+          actions={
+            ready ? <Button onClick={() => setOpen(true)}>{t("rollover.open")}</Button> : undefined
+          }
         />
       </Panel>
       {open && <RolloverDialog onClose={() => setOpen(false)} />}
@@ -113,6 +116,14 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
                 ]}
               />
               <p>{t("rollover.afterwards")}</p>
+              {!!m.result.group_ids.length && m.target && (
+                <NavigationLink
+                  href={`/app/school?evidence=teaching_groups&schoolYear=${encodeURIComponent(String(m.target.id))}`}
+                  onClick={m.close}
+                >
+                  {t("rollover.checkGroups", { year: rowLabel(m.target) })}
+                </NavigationLink>
+              )}
             </DetailSection>
             <FormActions onSubmit={m.close} submitLabel={t("rollover.done")} />
           </>
