@@ -1,10 +1,9 @@
-import type { FrontendModule } from "@bod/core";
+import { type FrontendModule, modulePage } from "@bod/core";
 
 import { FormReferenceChoice } from "./connections/components/FormReferenceChoice";
 import { EnrollmentFormImpact } from "./enrollment/components/EnrollmentFormImpact";
 import { definition } from "./module";
 import "./styles.css";
-import { FormsView } from "./workspace/views/FormsView";
 export default {
   ...definition,
   extensions: {
@@ -12,5 +11,7 @@ export default {
     "school.enrollment-impact.forms": EnrollmentFormImpact,
     "records.link.form_versions": (id: string) => `/app/forms?form=${encodeURIComponent(id)}`,
   },
-  pages: [{ path: "/app/forms", component: FormsView }],
+  pages: [
+    modulePage(definition, async () => (await import("./workspace/views/FormsView")).FormsView),
+  ],
 } satisfies FrontendModule;

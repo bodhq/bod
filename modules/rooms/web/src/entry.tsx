@@ -1,12 +1,15 @@
-import type { FrontendModule } from "@bod/core";
-
-import { NavigationLink, usePermissions, useTranslation } from "@bod/core";
+import {
+  type FrontendModule,
+  modulePage,
+  NavigationLink,
+  usePermissions,
+  useTranslation,
+} from "@bod/core";
 import { ExternalLink } from "lucide-react";
 
 import { EquipmentRequirements } from "./equipment/components/EquipmentRequirements";
 import { definition } from "./module";
 import "./styles.css";
-import { RoomsView } from "./workspace/views/RoomsView";
 
 function RoomTransferLink({ from, to }: { from: string; to?: string }) {
   const { t } = useTranslation("rooms");
@@ -28,5 +31,7 @@ export default {
     "rooms.transfer-link": RoomTransferLink,
     "rooms.equipment-requirements": EquipmentRequirements,
   },
-  pages: [{ path: "/app/rooms", component: RoomsView }],
+  pages: [
+    modulePage(definition, async () => (await import("./workspace/views/RoomsView")).RoomsView),
+  ],
 } satisfies FrontendModule;

@@ -42,6 +42,13 @@ jádro ani moduly ji neimportují. Školní rok, skupiny a školní identity pat
 Po přihlášení drží `ModuleProvider` katalog nainstalovaných agend, jejich
 rozšíření a jeden `AppShell`. Pro navigaci filtruje agendy přes `canAccess`
 a aktivní roli. Stejná sada cílů je dostupná v rychlé navigaci.
+
+V souboru `entry.tsx` předej funkci `modulePage` definici agendy a dynamický
+import její obrazovky. Cesta se čte z `navigation.href`. Katalog, rozšíření
+a veřejné rozhraní jsou dostupné už při registraci. Při prvním otevření
+zobrazení se stáhne jeho kód a uživatel zatím vidí náhled z `definition.loading`.
+Oprávnění vyhodnocuje hostitel a přístup k datům kontroluje server.
+
 `PageBoundary` při změně cesty obnoví chybový stav. Poskytovatelé dat
 a navigace zůstávají připojení. Klíč dokumentu patří do `ModuleLayout`,
 aby změna filtru nezahodila stav celé aplikace.
@@ -272,7 +279,7 @@ nepřebírá `CORE_UPGRADES` ani revizi změn jádra.
 
 ## Frontend
 
-[Design system](design-system.md) a `packages/core-web/src/ui/styles/tokens.css`
+[Sdílené rozhraní](design-system.md) a `packages/core-web/src/ui/styles/tokens.css`
 jsou jediným zdrojem společného vzhledu. Primitiva nemají kontrakty konkrétních
 agend. Modulové CSS skládá obsah a kreslí doménové vizualizace.
 `CommandForm` a `CommandDialog` patří do `core/records/components`: skládají

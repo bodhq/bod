@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, URL as NodeURL } from "node:url";
 
@@ -72,5 +72,41 @@ it("keeps school group workflows independent of other feature modules", () => {
       .filter((target) => target.startsWith(modules) && !target.startsWith(shared))
       .map((target) => `${path.relative(source, file)} → ${path.relative(source, target)}`),
   );
+  expect(violations).toEqual([]);
+});
+
+it("keeps module views out of static registrations", () => {
+  const violations: string[] = [];
+  for (const id of readdirSync(moduleRoot)) {
+    const entry = path.join(moduleRoot, id, "web/src/entry.tsx");
+    if (!existsSync(entry)) continue;
+    const code = readFileSync(entry, "utf8");
+    if (!code.includes("modulePage(") || /from\s+["'][^"']*\/views\/[^"']+["']/.test(code))
+      violations.push(id);
+  }
+  expect(violations).toEqual([]);
+});
+
+it("uses semantic colors and shared spacing for screen layouts", () => {
+  const violations: string[] = [];
+  for (const root of [
+    coreRoot,
+    source,
+    ...readdirSync(moduleRoot).map((id) => path.join(moduleRoot, id, "web/src")),
+  ]) {
+    if (!existsSync(root)) continue;
+    for (const name of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+      const file = path.join(root, name);
+      if (
+        !name.endsWith(".css") ||
+        file === path.join(coreRoot, "ui/styles/tokens.css") ||
+        name.endsWith("permanent-print.css")
+      )
+        continue;
+      const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      if (/:\s*#[\da-f]{3,8}\b|\bgap:\s*[1-9]\d*px\b/i.test(css))
+        violations.push(path.relative(workspace, file));
+    }
+  }
   expect(violations).toEqual([]);
 });
