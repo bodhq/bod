@@ -246,6 +246,28 @@ Pro provoz nastavte pravidelné spouštění `bod backup` přes školní plánov
 kopii mimo server a pravidelnou zkušební obnovu. Místní záloha před aktualizací
 nenahrazuje pravidelnou zálohu školních dat.
 
+### Zkouška obnovy
+
+Příkaz `bod verify` zkontroluje soubory zálohy. U aktuálního formátu porovná
+také součty v souboru `.complete`. Starší zálohy s prázdným souborem
+`.complete` tyto součty nemají. Výsledek přihlášení a dostupnost příloh
+zjistíte až po obnovení služeb.
+
+1. Na odděleném serveru stejné architektury připravte prázdnou instalaci
+   a kopii zálohy. Zamezte přístupu uživatelů a odesílání pošty či upozornění
+   ze zkušební instance. Produkční DNS ponechte beze změny.
+2. Zaznamenejte čas začátku, verzi správce a poslední známý zápis před zálohou.
+   Nad kopií spusťte `bod verify` a poté `bod restore`. Při chybě kontrolu
+   zastavte a uchovejte původní zálohu.
+3. Přes `bod status` ověřte služby. Výstup `bod modules list --json` porovnejte
+   se seznamem instalovaných agend a jejich verzemi před zálohou.
+   V obnovené aplikaci ověřte přihlášení, poslední zápis, rozvrh a otevření
+   známé přílohy. Ověřte také odmítnutí přístupu účtu bez oprávnění.
+4. Zapište čas dokončení, dobu do zpřístupnění aplikace, nejnovější obnovený
+   zápis, výsledek kontroly přílohy a případné odchylky. Porovnejte je s cíli
+   školy pro dobu obnovy a přípustnou ztrátu dat. Do záznamu nevkládejte
+   hesla, obsah příloh ani osobní údaje.
+
 ## Offline instalace
 
 Na počítači s Linuxem stejné architektury, Dockerem a připojením k internetu připravte instalační balíček.

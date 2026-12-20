@@ -43,7 +43,9 @@ ARG BOD_LIBC=gnu
 ARG TARGETARCH
 COPY --from=build /output/ /output/
 RUN --network=none case "$BOD_LIBC" in gnu) suffix= ;; musl) suffix=-musl ;; *) exit 1 ;; esac \
-    && /output/bod-linux-${TARGETARCH}${suffix} --version \
+    && actual=$(/output/bod-linux-${TARGETARCH}${suffix} --version) \
+    && expected=$(cat /output/version.txt) \
+    && [ "$actual" = "bod $expected" ] \
     && /output/bod-linux-${TARGETARCH}${suffix} --root /tmp/bod modules list
 
 FROM scratch AS artifact

@@ -35,6 +35,11 @@ fetch "$base/download/$version/$name" > "$temporary/$name"
 fetch "$base/download/$version/$name.sha256" > "$temporary/$name.sha256"
 (cd "$temporary" && sha256sum -c "$name.sha256")
 chmod 755 "$temporary/$name"
-"$temporary/$name" --version
+installed_version=$("$temporary/$name" --version)
+if [ "$installed_version" != "bod $version" ]; then
+  echo 'Verze staženého správce neodpovídá vybranému vydání.' >&2
+  exit 1
+fi
+printf '%s\n' "$installed_version"
 mv "$temporary/$name" "$binary_dir/bod"
 printf '\nPřipraveno. Spusť:\n  %s install\n' "$binary_dir/bod"
