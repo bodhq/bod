@@ -1,11 +1,17 @@
 # Spolupráce
 
-Začni v [návodu pro vývoj](docs/content/development/setup.md).
+bod je maturitní práce Eliáše Jana Procházky a Filipa Nagye. Na práci se
+podílejí pouze oba autoři. Externí příspěvky ani pull requesty během
+zpracování maturitní práce nepřijímáme.
+
 Nápad můžeš nejdřív probrat na [Discordu](https://discord.gg/EVzeUAKp7c).
 Reprodukovatelnou chybu nebo návrh změny zapiš do
 [GitHub Issues](https://github.com/bodhq/bod/issues/new/choose).
 Používej fiktivní příklady. [Bezpečnostní chyby](.github/SECURITY.md) řešíme soukromě.
 
+## Postup pro autory projektu
+
+Začni v [návodu pro vývoj](docs/content/development/setup.md).
 Změny začleňuj přes Pull Request do `develop` nebo `main`. Před sloučením
 vyžádej review podle `.github/CODEOWNERS`. Vynucení review a povinných kontrol
 se nastavuje v pravidlech větví na GitHubu; samotný CODEOWNERS je nezapíná.

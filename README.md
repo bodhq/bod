@@ -1,38 +1,36 @@
-<div align="center">
-  <p>
-    <img src="./docs/assets/banner.svg" alt="bod" width="100%">
-  </p>
-  <p>
-    <strong>Nová generace školních systémů.</strong><br>
-    Navrženo pro lepší školu. Od studentů, pro studenty.
-  </p>
-  <p><sub>#myslimenabudoucnost</sub></p>
-  <p>
-    <a href="https://www.bodhq.cz/">Ukázka</a> |
-    <a href="https://docs.bodhq.cz/">Nápověda</a> |
-    <a href="https://discord.gg/EVzeUAKp7c">Discord</a> |
-    <a href="CONTRIBUTING.md">Jak přispět</a>
-  </p>
-</div>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+  <img src="docs/assets/banner.svg" alt="bod. Nová generace školních systémů." width="100%">
+</picture>
 
-**bod** je otevřený školní informační systém. Rozvrhář připraví výuku,
-učitel zapíše hodinu a žák nebo rodič vidí, kdy a kde se vyučuje.
-Škola si vybírá [agendy](modules/README.md) podle svých potřeb.
+<p align="center">
+  <a href="https://bodhq.cz/"><strong>Web projektu</strong></a> |
+  <a href="https://docs.bodhq.cz/">Nápověda</a> |
+  <a href="https://discord.gg/EVzeUAKp7c">Discord</a> |
+  <a href="https://github.com/bodhq/bod/issues/new/choose">Nahlásit chybu</a>
+</p>
 
-## Vyzkoušet bod
+# bod
 
-- [Projděte si ukázkový rozvrh](https://www.bodhq.cz/#rozvrh) přímo v prohlížeči.
-- [Sestavte první rozvrh](docs/content/guides/planning.md) nebo si otevřete [návod podle své role](https://docs.bodhq.cz/).
-- [Přidejte se na Discord](https://discord.gg/EVzeUAKp7c) a řekněte nám, kde se při práci zaseknete.
+bod je modulární školní informační systém s otevřeným zdrojovým kódem.
+Rozvrhář rozdělí výuku do skupin,
+přiřadí učebny a zveřejní rozvrh. Učitel na něj naváže zápisem do třídnice
+a docházkou. Žáci a rodiče vidí, co je čeká a co se změnilo. Škola si
+vybere, které agendy bude používat.
 
-Větev `main` obsahuje vývojovou verzi. Veřejný instalátor teď není dostupný.
-Pro zkoušení použijte fiktivní školní data. Správci existujících instalací
-najdou [postup zálohy a obnovy](docs/content/operations/deployment.md#záloha-a-obnova) v nápovědě.
+> [!NOTE]
+> **bod je rozpracovaný maturitní projekt.** Vyvíjejí ho výhradně Eliáš Jan Procházka
+> a Filip Nagy. Během maturitní práce nepřijímáme externí příspěvky.
+> Zpětnou vazbu vítáme.
 
-## Spustit ze zdrojů
+## První spuštění
 
-Připravte si Git, Docker s Compose, Node.js, pnpm, Python a uv.
-[Požadované verze a založení správce](docs/content/development/setup.md).
+Veřejný instalátor zatím není k dispozici. Pro zkoušení vývojové verze
+použijte fiktivní školní data.
+
+Připravte si Git, Docker s doplňkem Compose, [Node.js](.nvmrc), pnpm 9.0.0,
+Python 3.12 a uv. V CI používáme uv 0.11.0. Pokud používáte Corepack,
+zpřístupněte si nejdřív příkaz pnpm pomocí `corepack enable pnpm`.
 
 ```sh
 git clone https://github.com/bodhq/bod.git
@@ -44,30 +42,78 @@ pnpm db:dev
 pnpm dev
 ```
 
-Otevřete [web na portu 3000](http://localhost:3000). Po startu API spusťte
-v druhém terminálu z kořene repozitáře příkaz pro prvního správce.
+Příkaz `pnpm dev:setup` nastaví kontroly Gitu, připraví prostředí Pythonu
+a vygeneruje klienta API. Přístupové údaje ponechte v lokálním souboru
+`.env`. [Vzorová konfigurace](.env.example) počítá s PostgreSQL na portu 5433
+a Redisem na portu 6379. Pokud změníte porty, upravte i adresy připojení.
+Nastavení cookies pro místní HTTP používejte jen při vývoji.
+
+API při startu provede databázové migrace. Jakmile [kontrola dostupnosti](http://localhost:8000/health)
+vrátí `ok`, otevřete druhý terminál a v kořeni projektu vytvořte prvního správce.
 
 ```sh
-scripts/run uv run --all-packages python -m server.scripts.bootstrap_admin
+scripts/run uv run --locked --all-packages python -m server.scripts.bootstrap_admin
 ```
 
-## Kde začít v kódu
+Otevřete [aplikaci](http://localhost:3000), přihlaste se jako `root` a změňte
+dočasné heslo vypsané v terminálu. Opakované spuštění příkazu existujícího
+správce nezmění. Další postupy najdete v [návodu pro vývoj](docs/content/development/setup.md).
 
-| Cíl | Výchozí místo |
+## Kde hledat v kódu
+
+| Adresář | Co obsahuje |
 | --- | --- |
-| Najít obrazovku nebo operaci konkrétní agendy | [modules](modules/README.md) |
-| Porozumět webu a serveru | [apps/web](apps/web/README.md), [apps/api](apps/api/README.md) |
-| Upravit nápovědu | [Zdrojové články](docs/content/), [web dokumentace](apps/docs/), [návod](docs/content/development/documentation.md) |
-| Změnit společné chování | [Jádro webu](packages/core-web/src/), [jádro API](packages/core-api/bod_core/) |
-| Upravit rozhraní mezi klientem a serverem | [OpenAPI a generování klienta](docs/content/development/api.md) |
-| Spustit kontroly nebo přidat scénář | [Testy](docs/content/development/testing.md) |
-| Najít provozní příkazy a sestavení balíčků | [deploy](deploy/), [scripts](scripts/), [mapa kódu](docs/content/development/code-map.md) |
+| [apps/web](apps/web/README.md) | Web v Reactu a TypeScriptu, sestavení přes Vite, Tailwind CSS a Module Federation |
+| [apps/api](apps/api/README.md) | Server FastAPI, validaci přes Pydantic, práci s daty pomocí SQLModel a spuštění migrací |
+| [packages](packages/) | Společné části webu a API, nástroje pro moduly a konfiguraci generovaného klienta |
+| [modules](modules/README.md) | Instalovatelné agendy s vlastními manifesty, serverovou částí a webovým rozhraním |
+| [tests](tests/) | Testy API, webu, instalace a vývojových nástrojů |
+| [scripts](scripts/) a [deploy](deploy/) | Kontroly, sestavení balíčků, instalaci a správu serveru |
+| [apps/docs](apps/docs/) a [docs/content](docs/content/) | Web dokumentace v Astro a zdrojové články |
 
-## Zpětná vazba
+Jádro zajišťuje společné služby včetně přihlášení a oprávnění.
+[Architektura aplikace](docs/content/development/architecture.md) popisuje,
+jak se k němu připojují agendy. [Schéma OpenAPI](apps/api/schema/openapi.json)
+zahrnuje všechny agendy. Školní server zpřístupňuje jen operace nainstalovaných modulů.
 
-[Chybu nebo návrh](https://github.com/bodhq/bod/issues/new/choose) popište na
-fiktivním příkladu. [Bezpečnostní problém nahlaste soukromě](.github/SECURITY.md).
-S účtem, heslem nebo opravou osobních údajů pomůže správce vaší školy.
+## Příkazy pro vývoj
 
-Projekt vzniká jako maturitní práce Eliáše Jana Procházky a Filipa Nagye.
-Kód je dostupný pod [licencí MIT](LICENSE).
+| Příkaz | Účel |
+| --- | --- |
+| `pnpm lint` a `pnpm format` | Zkontrolovat kód a upravit formátování |
+| `pnpm typecheck` | Ověřit typy v Pythonu a TypeScriptu |
+| `pnpm test` | Spustit testy API, instalace, nástrojů a webu |
+| `pnpm test:e2e` | Ověřit uživatelské postupy v Chromiu |
+| `pnpm test:load` | Změřit odezvu izolované instalace při souběžné práci více uživatelů |
+| `pnpm check:api` | Porovnat server s verzovaným schématem bez přepsání souboru |
+| `pnpm gen:api` | Po změně rozhraní aktualizovat schéma i klienta |
+| `pnpm build` | Ověřit schéma a sestavit web i jednotlivé agendy |
+| `pnpm check` | Ověřit schéma, kvalitu kódu, typy, testy a sestavení webu |
+| `pnpm docs:dev` | Otevřít místní náhled dokumentace |
+
+[Návod k testování](docs/content/development/testing.md) popisuje instalaci
+prohlížeče i přípravu samostatných testovacích databází. Před změnou
+rozhraní si přečtěte [návod k API](docs/content/development/api.md).
+
+## Provoz a podpora
+
+Školní instalace používá Linux a Docker Compose. Společně spouští Caddy,
+API, PostgreSQL a Redis. Instalátor vybírá balíčky podle katalogu vydání
+a architektury serveru. Vývojová konfigurace Compose spouští jen databázi
+a Redis. Správci stávajících instalací najdou v nápovědě
+[postup zálohy a obnovy](docs/content/operations/deployment.md).
+
+[Chybu nahlaste](https://github.com/bodhq/bod/issues/new/choose) na fiktivním
+příkladu. [Bezpečnostní problémy oznamte soukromě](.github/SECURITY.md).
+
+## Využití umělé inteligence při vývoji
+
+Nástroje umělé inteligence pomáhaly s návrhem architektury a rozhraní,
+psaním a úpravami kódu,
+hledáním chyb, přípravou testů, dokumentací a nastavením průběžných kontrol.
+Samotné sestavování rozvrhu využívá řešič OR-Tools. Za porozumění
+odevzdané práci, kontrolu kódu, testování a údržbu odpovídají autoři projektu.
+
+## Licence
+
+[MIT](LICENSE)
