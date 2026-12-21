@@ -309,6 +309,11 @@ Na počítači s Linuxem stejné architektury, Dockerem a připojením k interne
 bod export ./bod-offline --modules timetable
 ```
 
+Zvolte prázdný cílový adresář. Správce nejprve připraví balíčky a obrazy
+v dočasném podadresáři na stejném disku. Katalog `release.json` přesune
+na místo jako poslední. Po chybě během stahování můžete export do prázdného
+adresáře zopakovat. Přenášejte pouze výsledek úspěšně dokončeného příkazu.
+
 Přeneste adresář, příslušný instalační binární soubor a jeho kontrolní součet
 na školní server. Ověřte součet a spusťte:
 
@@ -320,7 +325,11 @@ Na Alpine použijte variantu `-musl`. Bez internetu HTTPS ukončuje školní pro
 automatické vydání veřejného certifikátu vyžaduje internet. Export obsahuje stejné OCI artefakty jako
 online instalace v jednom OCI layoutu a jednou exportované Docker runtime
 obrazy. Závislosti nemají samostatné kopie celého systému. Offline aktualizace
-používá `bod update --bundle /cesta/k/nove-verzi`.
+používá `bod update --bundle /cesta/k/nove-verzi`. Nové vydání musí
+obsahovat všechny zachované agendy. Ponechte v Dockeru i obraz dosavadního
+API. Správce ho potřebuje pro zálohu médií a jeho dostupnost ověří ještě
+před zastavením služeb. Při přípravě prostředí a offline záloze správce
+zakáže Dockeru chybějící obraz stáhnout.
 
 ### Obnova bez stahování obrazů
 

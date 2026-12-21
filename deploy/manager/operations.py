@@ -2,16 +2,83 @@
 
 import json
 import shutil
+from argparse import Namespace
 from pathlib import Path
 
 from . import console
-from .installation import TEMPLATES, read_env
+from .files import TEMPLATES, read_env
+from .installation import Installation
 from .release import Release
 
 SERVICES = ("api", "caddy", "db", "redis")
 
 
-def confirm(message, *, yes=False):
+def verify_backup(school: Installation, source: Path) -> None:
+    _, verified = school.validate_backup(source)
+    console.field("backup", str(source), "Záloha")
+    console.field("checksums_verified", verified)
+    console.outcome(
+        "Záloha je kompletní a kontrolní součty souhlasí."
+        if verified
+        else "Záloha je kompletní. Starší formát neobsahuje kontrolní součty."
+    )
+
+
+def logs(school: Installation, args: Namespace) -> None:
+    if not 1 <= args.tail <= 1000:
+        raise ValueError("Počet řádků musí být mezi 1 a 1000.")
+    if args.json:
+        raise ValueError("Příkaz logs vrací proud logů. Použij ho bez --json.")
+    school.compose(
+        "logs",
+        "--tail",
+        str(args.tail),
+        *(["--follow"] if args.follow else []),
+        *(["--timestamps"] if args.timestamps else []),
+        *(["--since", args.since] if args.since else []),
+        args.service,
+        timeout=None if args.follow else 300,
+        display=True,
+    )
+
+
+def maintain(school: Installation, args: Namespace) -> None:
+    if not school.config.is_file():
+        if args.command != "restore":
+            raise ValueError("V tomto adresáři není instalace bod. Ověř --root.")
+        # na novem serveru vytvorime adresar teprve po kontrole zalohy
+        school.validate_backup(args.source)
+        school.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    # prubeh udrzby musi byt videt i v dalsim terminalu
+    if args.command == "logs":
+        logs(school, args)
+        return
+    if args.command == "status":
+        status(school, as_json=args.json)
+        return
+
+    with school.lock():
+        match args.command:
+            case "start" | "stop" | "restart":
+                lifecycle(school, args.command, args.services)
+            case "uninstall":
+                uninstall(school, args)
+            case "cache":
+                clean_cache(school, dry_run=args.dry_run)
+            case "backup":
+                with console.step("backup", "Záloha školních dat"):
+                    school.backup(args.destination)
+                console.outcome("Záloha je dokončená.")
+            case "restore":
+                confirm("Obnovit školní data ze zálohy?", yes=args.yes)
+                with console.step("restore", "Obnova školních dat"):
+                    school.restore(args.source, bundle=args.bundle)
+            case _:
+                raise ValueError(f"Neznámý příkaz: {args.command}")
+
+
+def confirm(message: str, *, yes: bool = False) -> None:
     console.notice(message)
     if yes:
         return
@@ -21,33 +88,25 @@ def confirm(message, *, yes=False):
         raise ValueError("Operace nebyla potvrzena.")
 
 
-def installed_state(installation):
-    runtime = Path(read_env(installation.images)["BOD_RUNTIME"])
-    return json.loads((runtime / "modules.json").read_text())
-
-
-def require_recovered(installation):
+def require_recovered(installation: Installation) -> None:
     if recovery := installation.recovery_command():
         raise ValueError(f"Nedokončená aktualizace. Obnov zálohu: {recovery}")
 
 
-def lifecycle(installation, command, services):
-    if command != "stop":
-        require_recovered(installation)
-    if command in {"stop", "restart"}:
-        installation.compose("stop", *services)
-    if command != "stop":
-        # prikaz up obnovi kontejnery po odinstalaci a pocka na jejich zavislosti
-        installation.compose(
-            "up",
-            "-d",
-            "--wait",
-            "--wait-timeout",
-            "180",
-            "--pull",
-            "never",
-            *services,
-        )
+def lifecycle(installation: Installation, command: str, services: list[str]) -> None:
+    titles = {
+        "start": "Spuštění služeb",
+        "stop": "Zastavení služeb",
+        "restart": "Restart služeb",
+    }
+    with console.step(command, titles[command]):
+        if command != "stop":
+            require_recovered(installation)
+        if command in {"stop", "restart"}:
+            installation.compose("stop", *services)
+        if command != "stop":
+            # po odinstalaci je treba znovu vytvorit kontejnery z mistnich obrazu
+            installation.start_services(*services, offline=True)
     console.field("services", list(services or SERVICES), "Služby")
     console.outcome(
         {
@@ -58,10 +117,10 @@ def lifecycle(installation, command, services):
     )
 
 
-def remove_modules(installation, args):
+def remove_modules(installation: Installation, args: Namespace) -> None:
     require_recovered(installation)
     release = Release(installation.root / "release.json")
-    previous = installed_state(installation)
+    previous = installation.installed_state()
     if tuple(map(int, previous["core_version"].split("."))) < (0, 1, 2):
         raise ValueError(
             "Odebrání modulů vyžaduje jádro 0.1.2 nebo novější. "
@@ -95,10 +154,10 @@ def remove_modules(installation, args):
     console.outcome("Agendy jsou odebrané. Školní záznamy zůstaly zachované.")
 
 
-def uninstall(installation, args):
+def uninstall(installation: Installation, args: Namespace) -> None:
     require_recovered(installation)
     message = (
-        "Odstraní se kontejnery a sítě této instalace. Data a konfigurace zůstanou; "
+        "Odstraní se kontejnery a sítě této instalace. Data a konfigurace zůstanou. "
         "bod start instalaci znovu spustí."
     )
     if args.purge:
@@ -148,11 +207,11 @@ def uninstall(installation, args):
         )
     else:
         console.outcome(
-            "Kontejnery odstraněné. Data zůstala zachovaná; návrat: bod start."
+            "Kontejnery odstraněné. Data zůstala zachovaná. Pro návrat spusť bod start."
         )
 
 
-def clean_cache(installation, *, dry_run=False):
+def clean_cache(installation: Installation, *, dry_run: bool = False) -> None:
     path = installation.root / "cache"
     console.field("cache", str(path), "Cache")
     console.field("dry_run", dry_run)
@@ -174,7 +233,7 @@ def clean_cache(installation, *, dry_run=False):
     )
 
 
-def status(installation, *, as_json=False):
+def status(installation: Installation, *, as_json: bool = False) -> None:
     recovery = installation.recovery_command()
     result = installation.compose(
         "ps", "--all", "--format", "json", capture_output=True, text=True

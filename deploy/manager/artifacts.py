@@ -1,7 +1,7 @@
-"""OCI transport shared by release tooling and the school installer.
+"""prenos balicku OCI pro vydani i instalaci skoly.
 
-ORAS owns registry authentication, digest verification, concurrent transfers and
-its content-addressed cache. Application code only selects pinned artifacts.
+ORAS spravuje prihlaseni, overovani obsahu a sdilenou cache.
+spravce vybira konkretni artefakty podle otisku ve vydani.
 """
 
 import os
@@ -58,7 +58,7 @@ class Artifacts:
         layout: Path | None = None,
         platform: str | None = None,
     ) -> None:
-        """Pull a digest pinned release, from a registry or the same offline layout."""
+        """nacteme stejny obsah z registru nebo z lokalniho adresare OCI."""
         repository, separator, digest = reference.rpartition("@")
         if not separator or not repository or not DIGEST.fullmatch(digest):
             raise ValueError("Balíček musí být připnutý pomocí @sha256:…")
@@ -86,7 +86,7 @@ class Artifacts:
         return reference.rpartition("@")[0] + "@" + digest
 
     def export(self, reference: str, layout: Path, tag: str) -> None:
-        """Export into a shared OCI layout; existing blobs are reused by ORAS."""
+        """ve sdilenem adresari umi ORAS pouzit uz stazene vrstvy."""
         if not DIGEST.fullmatch(reference.rpartition("@")[2]):
             raise ValueError("Export vyžaduje připnutý digest.")
         if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}", tag):

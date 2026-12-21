@@ -1,4 +1,4 @@
-"""Official multiarch service images reviewed with each installer release."""
+"""obrazy pro podporovane architektury kontrolujeme pri vydani spravce."""
 
 PYTHON_IMAGE = (
     "python:3.12-slim-bookworm@sha256:"

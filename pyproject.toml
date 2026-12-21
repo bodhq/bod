@@ -45,4 +45,10 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 cache_dir = "~/.cache/bod/mypy"
-files = ["apps/api/server", "packages/core-api/bod_core", "packages/module-kit/bod_module_kit", "modules"]
+files = [
+    "apps/api/server",
+    "deploy",
+    "packages/core-api/bod_core",
+    "packages/module-kit/bod_module_kit",
+    "modules",
+]

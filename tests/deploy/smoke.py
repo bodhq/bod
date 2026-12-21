@@ -1,8 +1,10 @@
-"""Run against disposable Docker projects; no registry publishing or school data."""
+"""overeni vydani na docasnych projektech Dockeru bez skolnich dat."""
 
 import argparse
+import contextlib
 import hashlib
 import http.cookiejar
+import io
 import json
 import os
 import re
@@ -115,9 +117,7 @@ def main(bundle=None, modules="all"):
 
         passed = False
         try:
-            with __import__("contextlib").redirect_stdout(
-                __import__("io").StringIO()
-            ) as output:
+            with contextlib.redirect_stdout(io.StringIO()) as output:
                 school.activate(
                     release, runtime, domain="localhost", offline=bool(bundle)
                 )
@@ -205,9 +205,10 @@ def main(bundle=None, modules="all"):
             )
             assert set((root / "backups").glob("*/.complete")) == before
             assert json.loads(request("/health"))["status"] == "ok"
-            backup = school.backup(root / "backup")
+            # stejny zdroj obrazu musi vydrzet az do obnovy medii
+            backup = school.backup(root / "backup", offline=bool(bundle))
             media(b"after-backup")
-            school.restore(backup)
+            school.restore(backup, bundle=bundle)
             login(current_password)
             request("/app")
             assert media() == hashlib.sha256(original_media).hexdigest()
@@ -218,7 +219,7 @@ def main(bundle=None, modules="all"):
                 "update, backup and restore."
             )
         finally:
-            # This random prefix belongs only to the current invocation.
+            # mazeme pouze projekty s nahodnym prefixem tohoto behu
             result = subprocess.run(
                 ["docker", "compose", "ls", "--all", "--format", "json"],
                 check=True,
