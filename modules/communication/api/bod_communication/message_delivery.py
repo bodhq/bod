@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from bod_core.access.service import AccessContext
 from bod_core.domain.service import authorize, instant, require
-from bod_core.domain.workflows import record_revision, service
+from bod_core.domain.workflows import service
 from bod_core.media.models import MediaLink
 from bod_core.media.service import upload_permission
 from bod_core.operations.service import digest, execute, reject
@@ -15,7 +15,6 @@ from .attachments import (
     FileItem,
     check_attachments,
     confirmed_items,
-    project_items,
 )
 from .history import destination_root, readable
 from .models import (
@@ -31,6 +30,7 @@ from .schemas import (
 from .service import (
     group_mentions,
     member,
+    project_messages,
     rendered_content,
     require_writable_conversation,
 )
@@ -257,24 +257,14 @@ def send(
                 mentioned.update(active_members)
             mentioned.discard(fresh.user.id)
             message_notifications(current.repo, entity.model_dump(), mentioned)
-            row = entity.model_dump()
-            return MessageView.model_validate(
-                row | {"attachment_ids": files, "revision": record_revision(row)}
-            ).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
         result = execute(
             current.repo, fresh, payload, "communication.send", conversation_id, apply
         )
         row = readable(current.repo, fresh.user.id, UUID(result["id"]))
-        if payload.attachments is not None:
-            result["attachments"] = (
-                project_items(current, fresh, row["attachment_items"])
-                if row["deleted_at"] is None
-                else []
-            )
-            result["attachment_ids"] = [
-                i["file_id"] for i in result["attachments"] if i.get("file_id")
-            ]
-        return result
+        return MessageView.model_validate(
+            project_messages(current.repo, fresh, conversation_id, [row])[0]
+        ).model_dump(mode="json")
 
     return current.transaction(actor, "communication.use", action)

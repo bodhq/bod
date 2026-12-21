@@ -635,12 +635,9 @@ def mutate_message(
                 after={"revision": record_revision(entity.model_dump())},
                 operation="updated",
             )
-            row = entity.model_dump()
-            return MessageMutationRead.model_validate(
-                row | {"revision": record_revision(row)}
-            ).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        result = execute(
+        execute(
             current.repo,
             fresh,
             payload,
@@ -650,9 +647,12 @@ def mutate_message(
             message_id,
             apply,
         )
-        return result | message_origins(current.repo, fresh, [message_id]).get(
-            message_id, {}
-        )
+        row = readable(current.repo, fresh.user.id, message_id)
+        return MessageMutationRead.model_validate(
+            row
+            | {"revision": record_revision(row)}
+            | message_origins(current.repo, fresh, [message_id])[message_id]
+        ).model_dump(mode="json")
 
     return current.transaction(actor, "communication.use", action)
 
