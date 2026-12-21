@@ -1,6 +1,9 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "attempts.publishedGrades": "Zveřejněné hodnocení pokusu č. {{number}}",
+  "attempts.openGrade": "Otevřít hodnocení",
+  "attempts.openGradeAt": "Otevřít hodnocení {{index}} z {{total}}",
   "attempts.unavailable": "Vybraný pokus není dostupný",
   "attempts.latest": "Otevřít poslední pokus",
   "enrollmentImpact.title": "Úkoly po přesunu žáků",
@@ -61,6 +64,9 @@ export const cs = {
 } as const;
 
 export const en = {
+  "attempts.publishedGrades": "Published grades for attempt {{number}}",
+  "attempts.openGrade": "Open grade",
+  "attempts.openGradeAt": "Open grade {{index}} of {{total}}",
   "attempts.unavailable": "This attempt is unavailable",
   "attempts.latest": "Open latest attempt",
   "enrollmentImpact.title": "Assignments after student transfers",

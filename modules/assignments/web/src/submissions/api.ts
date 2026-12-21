@@ -1,58 +1,104 @@
-import type {
-  AssignmentAttemptGradesRead,
-  AssignmentAttemptRead,
-  SubmissionRead,
-} from "@bod/api-client";
+import type { SubmissionRead } from "@bod/api-client";
 
-import { collectPages, request } from "@bod/core";
+import {
+  assignmentAttemptGradesApiV1AssignmentsAttemptsAttemptIdGradesGet,
+  submissionAttemptsApiV1AssignmentsSubmissionsSubmissionIdAttemptsGet,
+  submissionHistoryApiV1AssignmentsSubmissionsSubmissionIdHistoryGet,
+  submissionsApiV1AssignmentsAssignmentIdSubmissionsGet,
+} from "@bod/api-client/sdk.gen";
+import { zAssignmentAttemptGradesRead, zSubmissionRead } from "@bod/api-client/zod.gen";
+import { apiClient, apiData, collectPages, PAGE_SIZE } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
 
-export const submissionQuery = (assignment: string, submission: string) =>
-  queryOptions({
-    queryKey: ["assignments", "submission-route", assignment, submission],
-    gcTime: 0,
-    queryFn: async ({ signal }): Promise<SubmissionRead | null> => {
-      const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (!valid.test(submission)) return null;
-      for (let offset = 0; ; offset += 100) {
-        const page = await request<SubmissionRead[]>(
-          "GET",
-          `/api/v1/assignments/${assignment}/submissions`,
-          { signal, query: { offset, limit: 100 } },
-        );
-        const found = page.find((row) => row.id === submission);
-        if (found) return found;
-        if (page.length < 100) return null;
-      }
-    },
-  });
+async function submissionPage(assignment: string, offset: number, signal: AbortSignal) {
+  return apiData(
+    await submissionsApiV1AssignmentsAssignmentIdSubmissionsGet({
+      client: apiClient,
+      signal,
+      path: { assignment_id: assignment },
+      query: { offset, limit: PAGE_SIZE },
+    }),
+  );
+}
+
+export const submissionQueries = {
+  list: (assignment: string, session: number, offset: number) =>
+    queryOptions({
+      queryKey: ["assignments", "submissions", assignment, session, offset],
+      gcTime: 0,
+      queryFn: ({ signal }) => submissionPage(assignment, offset, signal),
+    }),
+  history: (submission: string, session: number, offset: number) =>
+    queryOptions({
+      queryKey: ["assignments", "submission-history", submission, session, offset],
+      gcTime: 0,
+      queryFn: async ({ signal }) =>
+        apiData(
+          await submissionHistoryApiV1AssignmentsSubmissionsSubmissionIdHistoryGet({
+            client: apiClient,
+            path: { submission_id: submission },
+            signal,
+            query: { offset, limit: PAGE_SIZE },
+          }),
+        ),
+    }),
+  detail: (assignment: string, submission: string, session: number) =>
+    queryOptions({
+      queryKey: ["assignments", "submission-route", assignment, submission, session],
+      gcTime: 0,
+      queryFn: async ({ signal }): Promise<SubmissionRead | null> => {
+        if (!zSubmissionRead.shape.id.safeParse(submission).success) return null;
+        for (let offset = 0; ; offset += PAGE_SIZE) {
+          const page = await submissionPage(assignment, offset, signal);
+          const found = page.find(
+            (row) => row.id === submission && row.assignment_id === assignment,
+          );
+          if (found) return found;
+          if (page.length < PAGE_SIZE) return null;
+        }
+      },
+    }),
+};
 
 export const attemptQueries = {
-  list: (submission: string) =>
+  list: (submission: string, session: number) =>
     queryOptions({
-      queryKey: ["assignments", "attempts", submission],
+      queryKey: ["assignments", "attempts", submission, session],
       gcTime: 0,
       queryFn: ({ signal }) =>
         collectPages(
-          (offset, limit) =>
-            request<AssignmentAttemptRead[]>(
-              "GET",
-              `/api/v1/assignments/submissions/${submission}/attempts`,
-              { signal, query: { offset, limit } },
+          async (offset, limit) =>
+            apiData(
+              await submissionAttemptsApiV1AssignmentsSubmissionsSubmissionIdAttemptsGet({
+                client: apiClient,
+                signal,
+                path: { submission_id: submission },
+                query: { offset, limit },
+              }),
             ),
           signal,
         ),
     }),
-  grades: (attempt: string, enabled: boolean) =>
+  grades: (attempt: string, access: "reader" | "editor" | null, session: number) =>
     queryOptions({
-      queryKey: ["assignments", "attempt-grades", attempt],
-      enabled: enabled && !!attempt,
+      queryKey: ["assignments", "attempt-grades", attempt, access, session],
+      enabled: !!access && !!attempt,
       gcTime: 0,
-      queryFn: ({ signal }) =>
-        request<AssignmentAttemptGradesRead>(
-          "GET",
-          `/api/v1/assignments/attempts/${attempt}/grades`,
-          { signal },
-        ),
+      retry: false,
+      queryFn: async ({ signal }) => {
+        const result = await assignmentAttemptGradesApiV1AssignmentsAttemptsAttemptIdGradesGet({
+          client: apiClient,
+          signal,
+          path: { attempt_id: attempt },
+        });
+        // starsi API dovoluje cteni vazeb jen hodnoticimu
+        if (
+          access === "reader" &&
+          (result.response?.status === 403 || result.response?.status === 404)
+        )
+          return null;
+        const data = zAssignmentAttemptGradesRead.parse(apiData(result));
+        return data.available && data.attempt_id === attempt ? data : null;
+      },
     }),
 };
