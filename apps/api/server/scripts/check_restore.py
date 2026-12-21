@@ -1,0 +1,204 @@
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+from bod_core.config import settings
+from bod_core.database import engine
+from bod_core.exceptions import AppException
+from bod_core.media.storage import MediaStorage
+from bod_core.migrations import module_upgrades
+from bod_core.modules import installed
+from bod_core.operations.service import digest
+from bod_core.users.avatar_storage import LocalAvatarStorage
+from bod_core.users.models import utcnow
+from sqlalchemy import func, inspect, select, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import Session, SQLModel
+
+# ke kazde vazbe zahrneme i primarni klic, do vystupu jde jen souhrn za tabulku
+LINKS = {
+    "persons": "redirected_to_id is_active",
+    "users": (
+        "person_id is_active activation_pending must_change_password "
+        "avatar_kind avatar_url avatar_style_version"
+    ),
+    "user_roles": "",
+    "role_permissions": "",
+    "school_person_roles": "",
+    "role_school_scopes": "school_role_code",
+    "school_import_identities": "person_id user_id",
+    "registry_students": "person_id linked_user_id",
+    "class_enrollments": "student_id class_id valid_from valid_to",
+    "teaching_group_memberships": "student_id group_id valid_from valid_to",
+    "parent_students": "",
+    "student_access_contexts": "adulthood_on",
+    "parent_access_grants": (
+        "parent_id student_id school_year_id access_from access_until record_from "
+        "record_to can_read can_request_excuse adult_consent relationship revoked_at"
+    ),
+    "timetable_read_grants": (
+        "user_id group_id valid_from valid_to starts_at ends_at revoked_at"
+    ),
+    "classbook_teacher_delegations": (
+        "class_id delegate_id starts_at ends_at can_decide can_view_reason revoked_at"
+    ),
+    "timetable_calendar_subscriptions": "owner_id student_id role_code revoked_at",
+    "media_links": "file_id source_type source_id",
+    "media_files": "uploaded_by size_bytes sha256",
+}
+
+
+def link_fingerprints(db: Session) -> dict[str, str]:
+    result = {}
+    for name, fields in LINKS.items():
+        table = SQLModel.metadata.tables.get(name)
+        if table is None:
+            continue
+        keys = list(table.primary_key.columns)
+        query = select(*keys, *(table.c[key] for key in fields.split())).order_by(*keys)
+        summary = hashlib.sha256()
+        for row in db.execute(query.execution_options(yield_per=500)):
+            summary.update(digest(tuple(row)).encode("ascii"))
+        result[name] = summary.hexdigest()
+    return result
+
+
+def file_hash(path: Path) -> str:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size == 0:
+        raise OSError
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def media_status(db: Session) -> dict[str, Any]:
+    storage = MediaStorage(settings.media_root)
+    avatars = LocalAvatarStorage(settings.media_root)
+    files = SQLModel.metadata.tables["media_files"].c
+    users = SQLModel.metadata.tables["users"].c
+    unavailable = damaged = missing_photos = 0
+    photos = hashlib.sha256()
+    attachments = select(files.storage_key, files.size_bytes, files.sha256)
+    for row in db.execute(attachments.execution_options(yield_per=500)):
+        try:
+            path = storage.path(row.storage_key)
+            if path.stat().st_size != row.size_bytes or file_hash(path) != row.sha256:
+                damaged += 1
+        except (AppException, OSError):
+            unavailable += 1
+
+    # generovane obrazky mohou vzniknout az pri prvnim cteni
+    uploaded = (
+        select(users.id, users.avatar_url)
+        .where(users.avatar_kind == "uploaded")
+        .order_by(users.id)
+    )
+    for row in db.execute(uploaded.execution_options(yield_per=500)):
+        try:
+            key = avatars.key_from_url(row.id, row.avatar_url or "")
+            checksum = file_hash(avatars.path(key))
+            photos.update(digest([row.id, checksum]).encode("ascii"))
+        except (AppException, OSError):
+            missing_photos += 1
+    return {
+        "unavailable_attachments": unavailable,
+        "damaged_attachments": damaged,
+        "unavailable_uploaded_avatars": missing_photos,
+        "uploaded_avatars_sha256": photos.hexdigest(),
+    }
+
+
+def inventory(db: Session) -> dict[str, Any]:
+    db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    db.execute(text("SET LOCAL TIME ZONE 'UTC'"))
+    tables = SQLModel.metadata.tables
+    missing = (set(tables) | {"bod_modules"}) - set(
+        inspect(db.connection()).get_table_names()
+    )
+    if missing:
+        return {"ok": False, "missing_tables": sorted(missing)}
+    revisions = dict(
+        db.execute(text("SELECT module, revision FROM bod_modules")).tuples().all()
+    )
+    expected = {name: 1 + len(module_upgrades(name)) for name in ("core", *installed)}
+    if any(revisions.get(name) != number for name, number in expected.items()):
+        return {"ok": False, "expected": expected, "revisions": revisions}
+    counts = {
+        name: db.scalar(select(func.count()).select_from(table))
+        for name, table in tables.items()
+    }
+    last_event = db.scalar(select(func.max(tables["audit_events"].c.created_at)))
+    media = media_status(db)
+    return {
+        "ok": not any(
+            media[key]
+            for key in (
+                "unavailable_attachments",
+                "damaged_attachments",
+                "unavailable_uploaded_avatars",
+            )
+        ),
+        "inventory": {
+            "format": 1,
+            "core_version": settings.version,
+            "active_modules": sorted(installed),
+            "revisions": revisions,
+            "counts": counts,
+            "last_audit_at": last_event.isoformat() if last_event else None,
+            "links": link_fingerprints(db),
+            "media": media,
+        },
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Porovná databázi a soubory v odstavené instalaci bez zápisu."
+    )
+    parser.add_argument("--compare", type=Path, help="Původní výstup ve formátu JSON.")
+    args = parser.parse_args()
+    started = utcnow()
+    try:
+        with Session(engine) as db:
+            report = inventory(db)
+    except SQLAlchemyError:
+        report = {"ok": False, "reason": "database_check_failed"}
+    if args.compare and "inventory" in report:
+        try:
+            baseline = json.loads(args.compare.read_text(encoding="utf-8"))
+            if (
+                not isinstance(baseline, dict)
+                or baseline.get("ok") is not True
+                or not isinstance(baseline.get("inventory"), dict)
+                or baseline["inventory"].get("format") != 1
+            ):
+                raise ValueError
+        except (OSError, ValueError):
+            parser.error("Původní protokol není platný nebo kontrola neprošla.")
+        before = baseline["inventory"]
+        current = report["inventory"]
+        missing = object()
+        changed = sorted(
+            name
+            for name in current.keys() | before.keys()
+            if before.get(name, missing) != current.get(name, missing)
+        )
+        report["changed_sections"] = changed
+        for section in ("counts", "links"):
+            previous = before.get(section)
+            if isinstance(previous, dict):
+                report[f"changed_{section}"] = sorted(
+                    name
+                    for name in current[section].keys() | previous.keys()
+                    if previous.get(name) != current[section].get(name)
+                )
+        report["ok"] = report["ok"] and not changed
+    report["started_at"] = started.isoformat()
+    report["finished_at"] = utcnow().isoformat()
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+    raise SystemExit(0 if report["ok"] else 1)
+
+
+if __name__ == "__main__":
+    main()
