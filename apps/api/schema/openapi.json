@@ -41528,7 +41528,7 @@
                 "type": "null"
               }
             ],
-            "description": "P\u0159i sn\u00ed\u017een\u00ed kapacity, deaktivaci nebo zm\u011bn\u011b typu potvr\u010f n\u00e1hled pokr\u00fdvaj\u00edc\u00ed v\u0161echny dot\u010den\u00e9 rezervace a v\u00fduku v p\u0159\u00ed\u0161t\u00edch 366 dnech."
+            "description": "P\u0159i sn\u00ed\u017een\u00ed kapacity, deaktivaci nebo zm\u011bn\u011b typu potvr\u010f n\u00e1hled pokr\u00fdvaj\u00edc\u00ed dot\u010den\u00e9 rezervace a v\u00fduku v p\u0159\u00ed\u0161t\u00edch 366 dnech. Samotn\u00e9 sn\u00ed\u017een\u00ed kapacity u v\u00fduky, kde se v\u0161ichni \u017e\u00e1ci vejdou, potvrzen\u00ed nevy\u017eaduje."
           },
           "is_active": {
             "anyOf": [

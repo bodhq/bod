@@ -101,7 +101,9 @@ class RoomsPatch(RoomChanges):
         default=None,
         description=(
             "Při snížení kapacity, deaktivaci nebo změně typu potvrď náhled "
-            "pokrývající všechny dotčené rezervace a výuku v příštích 366 dnech."
+            "pokrývající dotčené rezervace a výuku v příštích 366 dnech. "
+            "Samotné snížení kapacity u výuky, kde se všichni žáci vejdou, "
+            "potvrzení nevyžaduje."
         ),
     )
 

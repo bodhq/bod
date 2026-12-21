@@ -100,7 +100,15 @@ class RoomsDomainService(DomainService):
 
         # kratsi interval nesmi umoznit vynechani dalsich dotcenych zaznamu
         future = room_impact(self.repo, old, proposed, now, horizon)
-        if not future.impacts:
+        # hodina se znamym poctem zaku, kteri se vejdou, je jen informativni
+        required = [
+            item
+            for item in future.impacts
+            if item.student_count is None
+            or item.student_count > proposed["capacity"]
+            or set(item.reasons) != {"capacity_review"}
+        ]
+        if not required:
             return
         if confirmation is None:
             reject("room_impact_required", "Zkontroluj dopady změny místnosti.")
@@ -112,7 +120,7 @@ class RoomsDomainService(DomainService):
                 instant(item.starts_at),
                 instant(item.ends_at),
             )
-            for item in future.impacts
+            for item in required
         ):
             reject(
                 "room_impact_incomplete",
