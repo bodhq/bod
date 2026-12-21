@@ -12,6 +12,7 @@ from bod_core.operations.service import digest
 from bod_school.bulk_enrollment import (
     checked_enrollment_preview,
 )
+from bod_school.class_context import display_name
 from fastapi import Query
 
 from ..actions import (
@@ -25,7 +26,6 @@ from ..actions import (
     PublishedTemplate,
     RetiredLessonRead,
     ScheduleBellSchedule,
-    ScheduleClass,
     ScheduleLesson,
     SubstitutionExtraWorkItem,
     SubstitutionUnavailability,
@@ -34,6 +34,7 @@ from ..actions import (
     TemplateEntry,
     service,
 )
+from ..lesson_classes import LessonClasses
 from ..models import LessonChanges
 from ..publication import PublicationErrorResponse
 from ..repository import referenced_rows, resolved_lessons
@@ -986,39 +987,31 @@ def schedule(
     subjects = referenced_rows(
         current.repo, "subjects", {r["subject_id"] for r in result}
     )
-    teachers = referenced_rows(
-        current.repo, "people", {r["teacher_id"] for r in result}
-    )
-    rooms = referenced_rows(
-        current.repo, "rooms", {r["room_id"] for r in result if r["room_id"]}
-    )
+    teacher_ids = {row["teacher_id"] for row in result}
+    room_ids = {row["room_id"] for row in result if row["room_id"]}
+    if manager:
+        teacher_ids.update(row["original_teacher_id"] for row in result)
+        room_ids.update(
+            row["original_room_id"] for row in result if row["original_room_id"]
+        )
+    teachers = referenced_rows(current.repo, "people", teacher_ids)
+    rooms = referenced_rows(current.repo, "rooms", room_ids)
     teacher_absences = current.repo.rows("teacher_unavailability")
     room_absences = current.repo.rows("room_unavailability")
-    classes = {row["id"]: row for row in current.repo.rows("classes")}
-    enrollments: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
-    for enrollment in current.repo.rows("class_enrollments"):
-        enrollments[enrollment["student_id"]].append(enrollment)
-    for lesson in result:
-        class_ids: set[UUID] = set()
-        from bod_core.operations.configuration import school_zone
+    classes = LessonClasses(current.repo)
+    from bod_core.operations.configuration import school_zone
 
-        actual_day = (
-            instant(lesson["starts_at"]).astimezone(school_zone(current.repo)).date()
-        )
-        year_id = plans[versions[lesson["timetable_version_id"]]["teaching_plan_id"]][
-            "school_year_id"
-        ]
-        class_ids = {
-            enrollment["class_id"]
-            for student in lesson["students"]
-            for enrollment in enrollments[student]
-            if enrollment["valid_from"] <= actual_day
-            and (enrollment["valid_to"] is None or actual_day < enrollment["valid_to"])
-            and classes[enrollment["class_id"]]["school_year_id"] == year_id
-        }
-        source_class = groups[lesson["group_id"]]["source_class_id"]
-        if source_class is not None:
-            class_ids.add(source_class)
+    zone = school_zone(current.repo)
+    for lesson in result:
+        actual_day = instant(lesson["starts_at"]).astimezone(zone).date()
+        if manager:
+            original = teachers.get(lesson["original_teacher_id"])
+            lesson["original_teacher_name"] = (
+                display_name(original) if original else None
+            )
+            lesson["original_room_name"] = rooms.get(
+                lesson["original_room_id"], {}
+            ).get("name")
         subject, teacher = (
             subjects[lesson["subject_id"]],
             teachers[lesson["teacher_id"]],
@@ -1043,19 +1036,17 @@ def schedule(
                 ):
                     reasons.append(name)
         lesson.update(
-            classes=[
-                ScheduleClass(id=class_id, name=classes[class_id]["name"])
-                for class_id in sorted(
-                    class_ids, key=lambda value: classes[value]["name"]
-                )
-            ],
+            classes=classes.for_day(
+                lesson["students"],
+                actual_day,
+                groups[lesson["group_id"]],
+                include_source=True,
+            ),
             group_source_class_id=groups[lesson["group_id"]]["source_class_id"],
             group_name=groups[lesson["group_id"]]["name"],
             subject_code=subject["code"],
             subject_name=subject["name"],
-            teacher_name=teacher["display_name"]
-            or " ".join(p for p in (teacher["first_name"], teacher["last_name"]) if p)
-            or teacher["username"],
+            teacher_name=display_name(teacher),
             room_code=room.get("code"),
             room_name=room.get("name"),
             unresolved_reasons=reasons,

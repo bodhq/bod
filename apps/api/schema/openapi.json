@@ -19005,6 +19005,13 @@
       },
       "ExtraPublicRead": {
         "properties": {
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleClass"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -41828,6 +41835,17 @@
             ],
             "title": "Original Room Id"
           },
+          "original_room_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Room Name"
+          },
           "original_starts_at": {
             "format": "date-time",
             "title": "Original Starts At",
@@ -41837,6 +41855,17 @@
             "format": "uuid",
             "title": "Original Teacher Id",
             "type": "string"
+          },
+          "original_teacher_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Teacher Name"
           },
           "room_code": {
             "anyOf": [

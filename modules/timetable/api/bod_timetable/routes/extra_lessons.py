@@ -19,6 +19,7 @@ from ..extra_lessons import (
     ExtraPublicRead,
     extra_findings,
 )
+from ..lesson_classes import LessonClasses
 from ..models import ExtraLessonDecisions, ExtraLessonRequests
 from ..planning import command, fail, service
 from ..repository import PlanningSnapshot, referenced_rows
@@ -312,6 +313,7 @@ def public_extra_lessons(
             )
         snapshot = PlanningSnapshot(current.repo)
         roster = RosterSnapshot(snapshot)
+        classes = LessonClasses(snapshot)
         parent = (
             ParentAccessSnapshot(current.repo, fresh.person_id)
             if fresh.context_type == "parent"
@@ -352,11 +354,25 @@ def public_extra_lessons(
                     or (fresh.context_type == "student" and fresh.person_id in students)
                     or bool(children & students)
                 )
-            if allowed:
-                visible.append(row)
-        groups = referenced_rows(
-            current.repo, "teaching_groups", {r["group_id"] for r in visible}
-        )
+            if not allowed:
+                continue
+            full_group = manager or fresh.context_type == "teacher"
+            if not full_group:
+                scope = (
+                    {fresh.person_id} if fresh.context_type == "student" else children
+                )
+                if student_id is not None:
+                    scope = scope & {student_id}
+                students = students & scope
+            group = roster.groups[row["group_id"]]
+            visible.append(
+                row
+                | {
+                    "classes": classes.for_day(
+                        students, day, group, include_source=full_group
+                    )
+                }
+            )
         subjects = referenced_rows(
             current.repo, "subjects", {r["subject_id"] for r in visible}
         )
@@ -395,7 +411,7 @@ def public_extra_lessons(
                 ExtraPublicRead.model_validate(
                     row
                     | {
-                        "group_name": groups[row["group_id"]]["name"],
+                        "group_name": roster.groups[row["group_id"]]["name"],
                         "subject_name": subjects[row["subject_id"]]["name"],
                         "teacher_name": teacher["display_name"]
                         or " ".join(
