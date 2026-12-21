@@ -9,10 +9,12 @@ from bod_core.notifications.service import emit
 from bod_school.repository import group_students
 from sqlmodel import Session
 
+from .calendar_history import record_history
 from .repository import resolved_lessons
 
 
 def audit_recorded(session: Session, event: AuditEvent) -> None:
+    record_history(session, event)
     if event.entity_type != "lesson_changes":
         return
     data = event.after_data or event.before_data or {}

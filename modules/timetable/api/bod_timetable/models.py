@@ -989,3 +989,24 @@ class TimetableReadGrant(SQLModel, table=True):
     revoked_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
+
+
+class LessonChangeHistory(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_lesson_change_history"
+    event_id: UUID = Field(primary_key=True)
+    lesson_occurrence_id: UUID = Field(index=True)
+    changed_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    previous_teacher_id: UUID | None = Field(default=None, index=True)
+    next_teacher_id: UUID | None = Field(default=None, index=True)
+    previous_date: date | None = None
+    previous_time_slot_id: UUID | None = None
+    cancelled: bool
+
+
+class CalendarArchive(SQLModel, table=True):
+    __tablename__: ClassVar[Any] = "timetable_calendar_archives"
+    version_id: UUID = Field(primary_key=True)
+    cutoff: date
+    previous_end: date | None = None

@@ -9,8 +9,9 @@ from bod_core.operations.configuration import school_zone
 from bod_school.parent_access import ParentAccessSnapshot
 from bod_school.repository import RosterSnapshot
 from pydantic import Field
-from sqlalchemy import or_, select, text
+from sqlalchemy import select, text
 
+from .calendar_history import previous_teaching
 from .icalendar import CalendarEvent, render_calendar
 from .repository import resolved_lessons
 
@@ -117,32 +118,18 @@ def calendar_content(
         if actor.context_type == "parent"
         else None
     )
-    audit = current.repo.table("audit_events")
-    previous_teaching: set[UUID] = set()
-    if actor.context_type == "teacher":
-        before_teacher = audit.c.before_data["replacement_teacher_id"].astext
-        after_teacher = audit.c.after_data["replacement_teacher_id"].astext
-        before_occurrence = audit.c.before_data["lesson_occurrence_id"].astext
-        after_occurrence = audit.c.after_data["lesson_occurrence_id"].astext
-        for before_id, after_id in current.repo.db.execute(
-            select(before_occurrence, after_occurrence).where(
-                audit.c.entity_type == "lesson_changes",
-                or_(
-                    before_teacher == str(actor.person_id),
-                    after_teacher == str(actor.person_id),
-                ),
-            )
-        ):
-            identity = after_id or before_id
-            if identity:
-                previous_teaching.add(UUID(identity))
+    previously_taught = (
+        previous_teaching(current.repo, actor.person_id)
+        if actor.context_type == "teacher"
+        else set()
+    )
 
     def visible(row: dict[str, Any]) -> tuple[bool, bool]:
         if actor.context_type == "teacher":
             own = (
                 actor.person_id in {row["teacher_id"], row["original_teacher_id"]}
                 or actor.person_id in row["historical_teacher_ids"]
-                or row["lesson_occurrence_id"] in previous_teaching
+                or row["lesson_occurrence_id"] in previously_taught
             )
             return own, (
                 row["change_type"] == "cancelled"
@@ -229,22 +216,11 @@ def calendar_content(
         if item:
             events[(item.timetable_entry_id, item.scheduled_date)] = item
     if versions:
-        query = select(audit.c.before_data, audit.c.after_data).where(
-            audit.c.entity_type == "timetable_versions",
-            audit.c.entity_id.in_([str(identity) for identity in versions]),
-            audit.c.before_data["status"].astext == "published",
-            audit.c.after_data["status"].astext == "archived",
-        )
-        for before, after in current.repo.db.execute(query):
-            identity = UUID(after["id"])
-            cutoff = date.fromisoformat(
-                after["valid_from"]
-                if after.get("is_fully_replaced", False)
-                else after["valid_to"]
-            )
-            old_end = (
-                date.fromisoformat(before["valid_to"]) if before["valid_to"] else None
-            )
+        archives = current.repo.table("timetable_calendar_archives")
+        query = select(
+            archives.c.version_id, archives.c.cutoff, archives.c.previous_end
+        ).where(archives.c.version_id.in_(versions))
+        for identity, cutoff, old_end in current.repo.db.execute(query):
             historical = versions[identity] | {
                 "valid_to": old_end,
                 "is_fully_replaced": False,

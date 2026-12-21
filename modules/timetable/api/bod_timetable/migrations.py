@@ -800,3 +800,25 @@ def calendar_impact_occurrence_scope(connection: Connection) -> None:
 
 
 UPGRADES = UPGRADES + (calendar_impact_occurrence_scope,)
+
+
+def calendar_history(connection: Connection) -> None:
+    from bod_core.audit.models import AuditEvent
+    from sqlalchemy import select
+
+    from .calendar_history import record_history
+
+    for name in ("timetable_lesson_change_history", "timetable_calendar_archives"):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+    events = SQLModel.metadata.tables["audit_events"]
+    query = (
+        select(events)
+        .where(events.c.entity_type.in_(["lesson_changes", "timetable_versions"]))
+        .order_by(events.c.created_at, events.c.id)
+        .execution_options(yield_per=500)
+    )
+    for row in connection.execute(query).mappings():
+        record_history(connection, AuditEvent.model_validate(dict(row)))
+
+
+UPGRADES = UPGRADES + (calendar_history,)

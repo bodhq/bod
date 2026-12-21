@@ -8,8 +8,8 @@ from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.service import authorize, require
 from fastapi import Query
-from sqlalchemy import or_, select
 
+from ..calendar_history import previous_teaching
 from ..mobility import qualification_status
 from ..planning import service
 from ..preferences import preference_issues
@@ -59,24 +59,7 @@ def own_teaching_context(
         groups = {row["id"]: row for row in current.repo.rows("teaching_groups")}
         users = {row["id"]: row for row in current.repo.rows("people")}
         rooms = {row["id"]: row for row in current.repo.rows("rooms")}
-        audit = current.repo.table("audit_events")
-        before_teacher = audit.c.before_data["replacement_teacher_id"].astext
-        after_teacher = audit.c.after_data["replacement_teacher_id"].astext
-        before_occurrence = audit.c.before_data["lesson_occurrence_id"].astext
-        after_occurrence = audit.c.after_data["lesson_occurrence_id"].astext
-        previously_taught: set[UUID] = set()
-        for before_id, after_id in current.repo.db.execute(
-            select(before_occurrence, after_occurrence).where(
-                audit.c.entity_type == "lesson_changes",
-                or_(
-                    before_teacher == str(fresh.person_id),
-                    after_teacher == str(fresh.person_id),
-                ),
-            )
-        ):
-            identity = after_id or before_id
-            if identity:
-                previously_taught.add(UUID(identity))
+        previously_taught = previous_teaching(current.repo, fresh.person_id)
 
         def teacher_name(identity: UUID) -> str:
             user = users[identity]
