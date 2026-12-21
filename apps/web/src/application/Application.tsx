@@ -19,7 +19,7 @@ import {
   usePermissions,
   useTranslation,
 } from "@bod/core";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { Navigate, Route, Routes, useMatch } from "react-router";
 
 import { useModules } from "./catalog";
@@ -27,6 +27,8 @@ import "./i18n";
 import { ModuleProvider } from "./ModuleProvider";
 import Overview from "./overview/views/OverviewView";
 import { NotFoundView } from "./views/NotFoundView";
+
+const ModuleLibrary = lazy(() => import("./module-library/views/ModuleLibrary"));
 
 function Protected() {
   // po aktivaci server ukonci relaci, na ulozeni kodu proto nechame jen tuto obrazovku
@@ -60,7 +62,7 @@ function AgendaRoutes({ onEnrollment }: { onEnrollment: (codes: string[]) => voi
         />
         <Route path={authPaths.security} element={<SecurityView />} />
         <Route path={accountPaths.access} element={<AccessView />} />
-        <Route path={accountPaths.system} element={<SystemView />} />
+        <Route path={accountPaths.system} element={<SystemView library={<ModuleLibrary />} />} />
       </Route>
       {modules.flatMap((module) =>
         module.pages.map(({ path, component: View }) => (

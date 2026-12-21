@@ -3,8 +3,9 @@ import {
   DateText,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
+  usePagedRows,
   useTranslation,
   workspaceKey,
 } from "@bod/core";
@@ -17,13 +18,16 @@ export function RecentImports() {
   const { t } = useTranslation("school");
   const [open, toggle] = useState(false);
   const [id, select] = useState("");
-  const [offset, page] = useState(0);
-  const query = useQuery({
-    queryKey: [...workspaceKey, "recent-imports", offset],
-    enabled: open,
-    gcTime: 0,
-    queryFn: ({ signal }) => studentImportApi.recent(offset, signal),
-  });
+
+  const query = usePagedRows(
+    (offset) => ({
+      queryKey: [...workspaceKey, "recent-imports", offset],
+      enabled: open,
+      gcTime: 0,
+      queryFn: ({ signal }) => studentImportApi.recent(offset, signal),
+    }),
+    importPageSize,
+  );
   const plan = useQuery({
     queryKey: [...workspaceKey, "import-summary", id],
     enabled: open && !!id,
@@ -101,15 +105,7 @@ export function RecentImports() {
                 </RecordRow>
               ))}
             </ul>
-            <Pagination
-              offset={offset}
-              pageSize={importPageSize}
-              count={query.data.length}
-              onChange={(value) => {
-                select("");
-                page(value);
-              }}
-            />
+            <LoadMore {...query.continuation} />
           </>
         ))}
     </div>

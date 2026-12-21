@@ -11,6 +11,7 @@ export const cs = {
     "Zápis už mohl být uložen. Zavření jej nevrátí zpět. Před další úpravou ověřte aktuální stav.",
   "command.sessionChanged": "Přihlášení se změnilo. Otevřete formulář znovu.",
   "system.title": "Systém",
+  "system.modules": "Knihovna modulů",
   "system.configuration": "Jazyk a čas školy",
   "system.configurationHint":
     "Výchozí jazyk školy se použije, pokud uživatel nemá vlastní volbu jazyka.",
@@ -73,6 +74,7 @@ export const en = {
     "The change may already be saved. Closing does not undo it. Verify the current state before making another change.",
   "command.sessionChanged": "Your session has changed. Open the form again.",
   "system.title": "System",
+  "system.modules": "Module library",
   "system.configuration": "School language and time",
   "system.configurationHint":
     "The school default is used when a user has no personal language preference.",

@@ -2,16 +2,19 @@ import type {
   CsvImportPreview,
   ImportPreviewRequest,
   ImportSummary,
+  ProfileSelection,
   RevisionCommand,
 } from "@bod/api-client/types.gen";
 import type { ImportKind } from "./model";
 
 import {
   confirmApiV1SchoolImportsPlanIdConfirmPost,
+  migrationProfilesApiV1SchoolImportsProfilesGet,
   parentLinkResultPageApiV1SchoolImportsPlanIdParentLinkResultGet,
   parentResultPageApiV1SchoolImportsPlanIdParentResultGet,
   previewApiV1SchoolImportsPreviewsPost,
   previewCsvApiV1SchoolImportsCsvPreviewsPost,
+  profilePreviewApiV1SchoolImportsProfilePreviewsPost,
   recordsResultApiV1SchoolImportsPlanIdRecordsResultGet,
   resultPageApiV1SchoolImportsPlanIdResultGet,
   statusApiV1SchoolImportsPlanIdGet,
@@ -20,6 +23,10 @@ import { apiClient, apiData, request } from "@bod/core";
 
 export const importPageSize = 20;
 export const studentImportApi = {
+  profiles: async (signal: AbortSignal) =>
+    apiData(await migrationProfilesApiV1SchoolImportsProfilesGet({ client: apiClient, signal })),
+  previewProfile: async (body: ProfileSelection) =>
+    apiData(await profilePreviewApiV1SchoolImportsProfilePreviewsPost({ client: apiClient, body })),
   recent: (offset: number, signal: AbortSignal) =>
     request<ImportSummary[]>("GET", "/api/v1/school/imports", {
       query: { offset, limit: importPageSize },

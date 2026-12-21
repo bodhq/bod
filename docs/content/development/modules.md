@@ -102,6 +102,13 @@ Sdílené UI a runtime poskytuje jádro. Jiné agendy nepřebírají interní so
 modulu a agenda neimportuje hostitelskou `application`.
 Referencí je [frontendový vstup prostorů](../../../modules/rooms/web/src/entry.tsx).
 
+Pro volitelné propojení agend přidejte do veřejného vstupu rozšíření
+rozhraní `ModuleExtensions` podle [příkladu úkolů](../../../modules/assignments/web/src/public.ts).
+Poskytovatel uvede v `entry.tsx` vedle `extensions` i `extensionVersion: 1`.
+Při zapojení do distribuce přiřaďte klíč poskytovateli podle
+[pravidel hostitele](architecture.md). V místě použití ošetřete i případ,
+kdy `useExtension` vrátí `undefined`.
+
 ## Ověření a distribuce
 
 Nejdříve ověřte typy, hranice importů a konkrétní chování podle
@@ -126,6 +133,12 @@ a oprávnění `school.manage` a `people.manage`. Žádná oprávnění nepřid�
 Vlastníkem schématu a migrací zůstává agenda školy. Profil nemá SQL ani
 spustitelné výrazy. Server udržuje vlastní mapování, klient předává pouze
 výběr verze, schválený otisk a data.
+
+[Knihovna modulů](../operations/deployment.md#knihovna-modulů-ve-škole)
+získá popis přes `GET /api/v1/school/imports/profiles`. Web podporuje
+`school-person-csv` v revizi 1. Pro jeden import zachová vybranou revizi
+a otisk. Volání `POST /api/v1/school/imports/profile-previews` připraví
+náhled. Samostatné potvrzení následně pracuje s revizí tohoto náhledu.
 
 Před vytvořením náhledu se ověří oprávnění, známá verze kontraktu, kompatibilita
 jádra a otisk profilu včetně požadovaných práv. Nový otisk musí správce

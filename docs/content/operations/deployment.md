@@ -55,6 +55,23 @@ bod modules list
 bod logs api --tail 100
 ```
 
+## Knihovna modulů ve škole
+
+V účtu s oprávněním `school.manage` otevřete **Systém → Knihovna modulů**.
+Na kartě **Agendy** najdete verzi jádra, verze webových agend z katalogu
+školy a jejich závislosti. Stav **Načteno** potvrzuje načtení webové části
+v tomto prohlížeči. Provoz serveru ověřte příkazem `bod status`.
+Karta **Komunita** popisuje připravované integrace. Instalace z ní zatím
+není dostupná.
+
+Pokud se načetla agenda Škola a máte také oprávnění `people.manage`,
+na kartě **Profily** můžete vybrat vestavěný [profil osob](../development/modules.md#komunitní-datové-profily).
+Zkontrolujte revizi, otisk profilu, požadovaná oprávnění a sloupce CSV.
+Výběr platí pro jeden import. Vložte obsah CSV a odešlete ho ke kontrole
+na server školy.
+Teprve po kontrole náhledu potvrďte zápis. Import uloží osoby a role,
+žáky zapíše také do matriky. Účty ani zařazení do tříd nevytvoří.
+
 ## Výstup příkazů
 
 Od `v0.1.5` používají instalační a aktualizační kroky společný stručný výstup.

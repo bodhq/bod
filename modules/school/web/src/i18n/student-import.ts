@@ -45,8 +45,20 @@ export const cs = {
   "import.delimiter.comma": "Čárka",
   "import.delimiter.tab": "Tabulátor",
   "import.template": "Stáhnout hlavičku CSV",
+  "import.fileName": "Soubor",
+  "import.loadedFile": "Načtený soubor {{name}}",
+  "import.failedFile": "Soubor {{name}} nelze načíst",
+  "import.keepText": "Použít předchozí data",
+  "import.previousData":
+    "V poli zůstala předchozí data. Potvrďte jejich použití, upravte text nebo nahrajte jiný soubor.",
+  "import.removedColumns":
+    "V hlavičce už nejsou tyto přiřazené sloupce: {{columns}}. Zkontrolujte přiřazení.",
+  "import.classUnavailable":
+    "Zvolená třída v tomto školním roce není dostupná. Vyberte jinou třídu nebo pokračujte bez společné třídy.",
+  "import.chooseClass": "Vyberte třídu",
+  "import.yearChanged": "Školní rok se změnil. Vraťte se k datům a zkontrolujte zařazení do tříd.",
   "import.file": "Nahrát CSV nebo TSV",
-  "import.fileError": "Soubor se nepodařilo načíst. Použijte UTF-8 CSV nebo TSV do 4 MB.",
+  "import.fileError": "Vyberte soubor CSV nebo TSV v kódování UTF-8 do 4 MB.",
   "import.data": "Data včetně hlavičky",
   "import.dataHint":
     "Vložte tabulku nebo nahrajte soubor v UTF-8. Nejvýše 2 000 řádků. Datum uvádějte jako RRRR-MM-DD.",
@@ -196,8 +208,20 @@ export const en = {
   "import.delimiter.comma": "Comma",
   "import.delimiter.tab": "Tab",
   "import.template": "Download CSV header",
+  "import.fileName": "File",
+  "import.loadedFile": "Loaded file {{name}}",
+  "import.failedFile": "Could not load {{name}}",
+  "import.keepText": "Use previous data",
+  "import.previousData":
+    "The field still contains the previous data. Confirm you want to use it, edit the text or upload another file.",
+  "import.removedColumns":
+    "These mapped columns are no longer in the header: {{columns}}. Check the column mapping.",
+  "import.classUnavailable":
+    "The selected class is unavailable in this school year. Choose another class or continue without a shared class.",
+  "import.chooseClass": "Choose a class",
+  "import.yearChanged": "The school year changed. Return to the data and check class assignments.",
   "import.file": "Upload CSV or TSV",
-  "import.fileError": "Could not read the file. Use a UTF-8 CSV or TSV file up to 4 MB.",
+  "import.fileError": "Choose a UTF-8 CSV or TSV file up to 4 MB.",
   "import.data": "Data including header",
   "import.dataHint":
     "Paste a table or upload a UTF-8 file. Up to 2,000 rows. Use YYYY-MM-DD dates.",
