@@ -57,22 +57,19 @@ export function TeacherRequestForm({
       </div>
       <PanelHeader title={lesson.subject_name} />
       <RequestLessonTime lesson={lesson} showDate />
-      {m.canMove ? (
-        <ChoiceGroup
-          label={t("requests.kind")}
-          value={m.kind}
-          onChange={m.setKind}
-          disabled={locked}
-          options={[
-            { value: "move", label: t("requests.move") },
-            { value: "cancel", label: t("requests.cancelLesson") },
-          ]}
-        />
-      ) : (
-        <p className="panel-description">{t("requests.changedLesson")}</p>
-      )}
-      {m.canMove && m.kind === "move" && (
+      <ChoiceGroup
+        label={t("requests.kind")}
+        value={m.kind}
+        onChange={m.setKind}
+        disabled={locked}
+        options={[
+          { value: "move", label: t("requests.move") },
+          { value: "cancel", label: t("requests.cancelLesson") },
+        ]}
+      />
+      {m.kind === "move" && (
         <div className="ui-stack" data-compact="true">
+          {lesson.change_type === "modified" && <p>{t("requests.preserveAssignment")}</p>}
           <DatePicker
             label={t("requests.date")}
             required

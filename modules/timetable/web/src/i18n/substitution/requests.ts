@@ -28,8 +28,7 @@ export const cs = {
   "requests.kind": "Co potřebujete změnit",
   "requests.move": "Změnit termín",
   "requests.cancelLesson": "Zrušit hodinu",
-  "requests.changedLesson":
-    "Tato hodina už byla změněna. Další přesun by mohl přepsat suplování nebo učebnu. O nový termín požádejte správce rozvrhu. Zde můžete požádat o zrušení hodiny.",
+  "requests.preserveAssignment": "Při přesunu zůstane současný učitel i přiřazení učebny.",
   "requests.submitCancellation": "Požádat o zrušení hodiny",
   "requests.reason": "Důvod změny",
   "requests.date": "Nové datum",
@@ -75,8 +74,7 @@ export const en = {
   "requests.kind": "What needs to change",
   "requests.move": "Reschedule lesson",
   "requests.cancelLesson": "Cancel lesson",
-  "requests.changedLesson":
-    "This lesson has already changed. Moving it again could reset the substitute teacher or room. Contact the timetable manager to reschedule. You can request a cancellation here.",
+  "requests.preserveAssignment": "Rescheduling keeps the current teacher and room assignment.",
   "requests.submitCancellation": "Request cancellation",
   "requests.reason": "Reason for the change",
   "requests.date": "New date",

@@ -4,13 +4,7 @@ import { zTimetableIssue } from "@bod/api-client/zod.gen";
 
 import { findingTitleKey } from "../planning/analysis/findings";
 
-// starsi verze API vraci jen pocet vyhodnocenych moznosti
-type SearchResult = SubstituteRecommendations & {
-  rejection_counts?: Record<string, number>;
-  stop_reason?: string | null;
-};
-
-export function rejectionSummary(result: SearchResult) {
+export function rejectionSummary(result: SubstituteRecommendations) {
   const limits =
     result.stop_reason === "time_limit"
       ? "substitute.timeLimit"
@@ -40,7 +34,7 @@ export function rejectionTitle(code: string) {
   }
 }
 
-export function blockingReasons(preview: SubstitutionPreview & { blocking_reasons?: string[] }) {
+export function blockingReasons(preview: SubstitutionPreview) {
   return preview.blocking_reasons ?? [];
 }
 

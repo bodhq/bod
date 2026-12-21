@@ -22,10 +22,7 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
   const command = usePlanningCommand(),
     refresh = useWorkspaceRefresh();
   const actualDay = schoolDay(lesson.starts_at);
-  // dalsi presun by nahradil i prirazeni suplujiciho a ucebny
-  const canMove = lesson.change_type === null;
-  const initialKind = canMove ? "move" : "cancel";
-  const [kind, setKind] = useState<string>(initialKind);
+  const [kind, setKind] = useState<string>("move");
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(actualDay);
   const [slotId, setSlotId] = useState("");
@@ -39,7 +36,7 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
   } | null>(null);
   const bells = useQuery({
     ...scheduleQueries.bells(lesson.scheduled_date, addDays(lesson.scheduled_date, 1)),
-    enabled: canMove && kind === "move",
+    enabled: kind === "move",
   });
   const slots =
     bells.data?.find((row) => row.timetable_version_id === lesson.timetable_version_id)
@@ -57,7 +54,6 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
     !!reason.trim() &&
     (kind === "cancel" ||
       (kind === "move" &&
-        canMove &&
         bells.isSuccess &&
         isSchoolDate(date) &&
         slots.some((item) => item.id === slot) &&
@@ -100,13 +96,12 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
           throw changedLesson();
         const change: LessonChangesCreate =
           kind === "cancel"
-            ? { lesson_occurrence_id: occurrenceId, change_type: "cancelled", room_changed: false }
+            ? { lesson_occurrence_id: occurrenceId, change_type: "cancelled" }
             : {
                 lesson_occurrence_id: occurrenceId,
                 change_type: "modified",
                 replacement_date: date,
                 replacement_time_slot_id: slot,
-                room_changed: false,
               };
         prepared.current = { key, revision: context.revision, change, reason: reason.trim() };
       }
@@ -138,7 +133,6 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
   });
   return {
     uncertain,
-    canMove,
     kind,
     setKind,
     reason,
@@ -152,6 +146,6 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
     bells,
     valid: uncertain || valid,
     save,
-    dirty: !!reason || kind !== initialKind || (kind === "move" && changedTime),
+    dirty: !!reason || kind !== "move" || (kind === "move" && changedTime),
   };
 }

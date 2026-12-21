@@ -1,18 +1,36 @@
-import type { ReplacedLesson, ReplacementPreview } from "@bod/api-client";
+import type { ReplacementPreview } from "@bod/api-client";
 
-// puvodni nabidka terminu neobsahuje zmeny vyuky po prevodu
-export function transferOutcomes(
-  preview: ReplacementPreview & { transferred_lessons?: ReplacedLesson[] },
-) {
-  if (!preview.occurrence_transfers.length || !preview.transferred_lessons) return null;
-  const previous = new Map(preview.replaced_lessons.map((row) => [row.lesson_occurrence_id, row]));
-  const results = new Map(
-    preview.transferred_lessons.map((row) => [row.lesson_occurrence_id, row]),
+// vazba musi odpovidat puvodnimu i cilovemu terminu, vcetne dne po prevodu
+export function transferOutcomes(preview: ReplacementPreview) {
+  const transfers = preview.occurrence_transfers;
+  if (!transfers.length) return null;
+  const previous = new Map(
+    preview.replaced_lessons
+      .filter((row) => row.lesson_occurrence_id)
+      .map((row) => [row.lesson_occurrence_id, row]),
   );
-  const pairs = preview.occurrence_transfers.flatMap(({ lesson_occurrence_id: id }) => {
+  const results = new Map(
+    (preview.transferred_lessons ?? []).map((row) => [row.lesson_occurrence_id, row]),
+  );
+  const seen = new Set<string>();
+  const pairs = transfers.flatMap((transfer) => {
+    const id = transfer.lesson_occurrence_id;
     const before = previous.get(id);
     const after = results.get(id);
-    return before && after ? [{ id, before, after }] : [];
+    if (
+      seen.has(id) ||
+      !before ||
+      !after ||
+      before.timetable_entry_id !== transfer.source_entry_id ||
+      before.scheduled_date !== transfer.source_scheduled_date ||
+      after.timetable_entry_id !== transfer.timetable_entry_id ||
+      after.scheduled_date !== transfer.scheduled_date
+    )
+      return [];
+    seen.add(id);
+    return [{ id, before, after }];
   });
-  return { pairs, incomplete: pairs.length !== preview.occurrence_transfers.length };
+  const incomplete =
+    pairs.length !== transfers.length || preview.transferred_lessons?.length !== transfers.length;
+  return { pairs, incomplete };
 }
