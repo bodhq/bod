@@ -55,11 +55,14 @@ def create_work_group(
                 <= set(assignment["recipient_ids"]),
                 "Všichni členové musí být příjemci úkolu.",
             )
+            users = current.repo.table("users")
+            active = current.repo.db.execute(
+                select(users.c.person_id).where(
+                    users.c.person_id.in_(members), users.c.is_active.is_(True)
+                )
+            ).scalars()
             require(
-                all(
-                    current.repo.one("users", id=identity)["is_active"]
-                    for identity in members
-                ),
+                members == set(active),
                 "Členové musí mít aktivní účty.",
             )
             existing = current.repo.rows(
