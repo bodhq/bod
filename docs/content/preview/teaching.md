@@ -25,6 +25,29 @@ učitel nebo žák změněné hodiny, tlačítko s kalendářem ukáže jejich p
 Otevřete **Změny v týdnu** a vyberte hodinu. Denní rozvrh se posune přímo
 k ní. Stálý rozvrh ukazuje obvyklou výuku bez těchto výjimek.
 
+## Souběžné úpravy rozvrhu
+
+Když jiný rozvrhář mezitím uloží změnu stejného návrhu, použijte
+**Obnovit podklady**. Původní potvrzení už nelze použít.
+U jednotlivé hodiny porovnejte **Aktuální umístění** a **Váš návrh**.
+Přes **Upravit umístění** zkontrolujte čas i učebnu. Vyberte
+**Zkontrolovat změnu** a až po přečtení nového náhledu změnu potvrďte.
+Pokud už hodinu nelze upravit nebo jste připravovali výměnu hodin,
+vraťte se do aktuálního rozvrhu a začněte výběrem hodin.
+
+Po nahrazení zveřejněného rozvrhu se může učebna u dřívější hodiny
+lišit od zápisu v třídnici. V takovém případě detail hodiny rozliší
+**Učebnu podle rozvrhu** a **Učebnu v třídnici**. Pro ověření skutečného
+průběhu výuky otevřete zápis.
+
+## Export vybraného týdne
+
+V režimu **Podle data** vyberte například učebnu a otevřete **Kalendář a CSV**.
+Zkontrolujte název a týden. **Stáhnout vybraný rozvrh (.ics)** a **Stáhnout CSV**
+zahrnou výuku z tohoto výběru. Stažené soubory se dále neaktualizují.
+Máte-li také osobní rozvrh, v části **Osobní rozvrh bez filtrů** najdete
+jeho vlastní soubor a [průběžný odběr](../guides/timetable.md#jak-dostanu-rozvrh-do-kalendáře).
+
 ## Správa třídnice
 
 V **Deníku výuky** otevře **Další nepodepsaná hodina** následující
