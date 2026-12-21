@@ -235,12 +235,9 @@ souboru: opakované `bod update` také ověří běh a healthchecky služeb.
 
 Na novém serveru stejné architektury obnova chybějící obrazy stáhne podle
 přesných digestů z katalogu zálohy. Lokální Docker ID z offline instalace
-použije pouze tehdy, když obraz skutečně existuje. Bez internetu před obnovou
-načtěte `images.tar` stejného vydání přes `docker image load --input images.tar`.
-Samotná datová záloha obrazy nekopíruje; odpovídající offline vydání uchovejte
-společně s ní. Vydané OCI artefakty se během jejich podpory nemažou.
-Certifikáty Caddy se v novém projektu vydají znovu; pro obnovu bez internetu
-použijte školní HTTPS proxy.
+použije pouze tehdy, když obraz skutečně existuje. Datová záloha obrazy
+nekopíruje. Pro obnovu bez přístupu k registru uchovejte i odpovídající
+[offline vydání](#offline-instalace) pro stejnou architekturu.
 
 Pro provoz nastavte pravidelné spouštění `bod backup` přes školní plánovač,
 kopii mimo server a pravidelnou zkušební obnovu. Místní záloha před aktualizací
@@ -250,10 +247,13 @@ nenahrazuje pravidelnou zálohu školních dat.
 
 Příkaz `bod verify` zkontroluje soubory zálohy. U aktuálního formátu porovná
 také součty v souboru `.complete`. Starší zálohy s prázdným souborem
-`.complete` tyto součty nemají. Výsledek přihlášení a dostupnost příloh
-zjistíte až po obnovení služeb.
+`.complete` tyto součty nemají. Při automatizaci kontrolujte návratový kód
+příkazu a ve výstupu `bod verify /bezpecna/cesta/zaloha --json` také pole
+`checksums_verified`. Po úspěšném porovnání má hodnotu `true`, u staršího
+formátu bez součtů `false`. Při neshodě součtů příkaz skončí chybou.
+Přihlášení a dostupnost příloh ověřte až po obnovení služeb.
 
-1. Na odděleném serveru stejné architektury připravte prázdnou instalaci
+1. Na odděleném serveru stejné architektury připravte prázdný adresář
    a kopii zálohy. Zamezte přístupu uživatelů a odesílání pošty či upozornění
    ze zkušební instance. Produkční DNS ponechte beze změny.
 2. Zaznamenejte čas začátku, verzi správce a poslední známý zápis před zálohou.
@@ -288,6 +288,28 @@ automatické vydání veřejného certifikátu vyžaduje internet. Export obsahu
 online instalace v jednom OCI layoutu a jednou exportované Docker runtime
 obrazy. Závislosti nemají samostatné kopie celého systému. Offline aktualizace
 používá `bod update --bundle /cesta/k/nove-verzi`.
+
+### Obnova bez stahování obrazů
+
+V adresáři offline vydání ponechte společně `release.json`, `images.json`
+a `images.tar`. Použijte vydání se stejným jádrem a provozními obrazy,
+jaké obsahuje katalog zálohy. Záloha uchovává také původní konfiguraci
+domény a portů. Před obnovou zkontrolujte, že na cílovém serveru odpovídají
+zapojení školní proxy. Nový projekt Caddy nemá původní veřejné certifikáty.
+
+Zkontrolujte v `bod restore --help`, že váš správce podporuje `--bundle`.
+Na odděleném serveru použijte například tyto příkazy.
+
+```sh
+bod verify /bezpecna/cesta/zaloha
+bod --root /srv/bod restore /bezpecna/cesta/zaloha --bundle ./bod-offline
+bod --root /srv/bod status
+```
+
+Správce porovná katalogy a identifikátory obrazů. Chybějící obrazy načte
+z archivu a při spuštění obnovy zakáže Compose jejich stažení. Web a agendy
+obnoví ze zálohy. Při neshodě ověřte, ke kterému vydání export patří.
+Po spuštění dokončete [kontrolu obnovených dat](#zkouška-obnovy).
 
 ## Provozní soubory
 

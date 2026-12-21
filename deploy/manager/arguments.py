@@ -106,6 +106,11 @@ def parse_arguments(argv, version: str) -> argparse.Namespace:
         "restore", parents=[output_options], help="Obnovit data a sestavu ze zálohy"
     )
     restore.add_argument("source", type=Path)
+    restore.add_argument(
+        "--bundle",
+        type=Path,
+        help="Obnovit bez stahování obrazů z odpovídajícího offline vydání",
+    )
     restore.add_argument("--yes", action="store_true")
     modules = commands.add_parser(
         "modules", parents=[output_options], help="Spravovat školní agendy"

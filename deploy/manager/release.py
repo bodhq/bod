@@ -10,6 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from bod_module_kit import select, validate
 
@@ -100,7 +101,7 @@ class Release:
         return select(value, self.modules)
 
     def removal(
-        self, installed: list[str], names: list[str], *, cascade=False
+        self, installed: list[str], names: list[str], *, cascade: bool = False
     ) -> list[str]:
         """odvodime zavisle agendy a zachovame platnou sestavu."""
         removed = set(names)
@@ -128,7 +129,7 @@ class Release:
         return [name for name in installed if name not in removed]
 
     def check_upgrade(
-        self, previous: dict, names: list[str], *, allow_removal=False
+        self, previous: dict[str, Any], names: list[str], *, allow_removal: bool = False
     ) -> None:
         installed = previous["modules"]
         replacements = {
@@ -298,25 +299,67 @@ class Release:
             staging.rename(target)
         return target
 
-    def load_offline_images(self, source: Path) -> None:
+    def restore_images(
+        self, saved: dict[str, str], bundle: Path | None
+    ) -> dict[str, str]:
+        origins = {"API_IMAGE": self.api_image, **self.service_images}
+        if bundle:
+            offline = Release(bundle / "release.json")
+            # agendy a web se obnovi ze zalohy, z exportu potrebujeme jen obrazy
+            if (
+                offline.data.get("platform") != self.platform
+                or offline.data["core"] != self.data["core"]
+                or offline.service_images != self.service_images
+            ):
+                raise ValueError("Offline vydání neodpovídá sestavě v záloze.")
+            offline.load_offline_images(bundle, saved=saved)
+            return {"API_IMAGE": offline.api_image, **offline.service_images}
+
+        restored = self.service_images | saved
+        for key, reference in origins.items():
+            if restored[key].startswith("sha256:"):
+                present = console.run(
+                    ["docker", "image", "inspect", restored[key]],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                if present.returncode != 0:
+                    restored[key] = reference
+        return restored
+
+    def load_offline_images(
+        self, source: Path, *, saved: dict[str, str] | None = None
+    ) -> None:
         archive = source / "images.tar"
         if not archive.is_file():
             raise ValueError("Offline vydání neobsahuje images.tar.")
         records = json.loads((source / "images.json").read_text())
-        expected = {self.api_image, *self.service_images.values()}
+        origins = {"API_IMAGE": self.api_image, **self.service_images}
+        if not isinstance(records, list):
+            raise ValueError("Offline vydání má neplatný seznam obrazů.")
         images = {}
         for record in records:
             if (
-                not re.fullmatch(r"sha256:[0-9a-f]{64}", record["id"])
+                not isinstance(record, dict)
+                or not all(
+                    isinstance(record.get(key), str)
+                    for key in ("id", "tag", "reference")
+                )
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", record["id"])
                 or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:/-]*", record["tag"])
                 or record["reference"] in images
             ):
                 raise ValueError("Offline vydání má neplatné odkazy na obrazy.")
             images[record["reference"]] = record["id"]
-        if set(images) != expected:
+        if set(images) != set(origins.values()):
             raise ValueError(
                 "Offline vydání neobsahuje přesně požadované provozní obrazy."
             )
+        if saved and any(
+            saved.get(key, reference) not in (reference, images[reference])
+            for key, reference in origins.items()
+        ):
+            raise ValueError("Obrazy offline vydání neodpovídají záloze.")
         missing = any(
             console.run(
                 ["docker", "image", "inspect", identity],

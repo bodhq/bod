@@ -379,7 +379,8 @@ class Installation:
                 raise ValueError(f"Chybí platná část zálohy: {name}")
         templates = runtime_files(source)
         marker = (source / ".complete").read_text()
-        if marker:  # Empty markers belong to the original backup format.
+        # starsi zalohy maji prazdny soubor bez kontrolnich souctu
+        if marker:
             try:
                 manifest = json.loads(marker)
             except json.JSONDecodeError:
@@ -417,7 +418,7 @@ class Installation:
         required = {"API_IMAGE", "BOD_RUNTIME"}
         if set(images) not in (required, required | SERVICE_IMAGES.keys()):
             raise ValueError("Záloha obsahuje neplatné odkazy na obrazy.")
-        return read_env(source / "config.env")
+        return read_env(source / "config.env"), bool(marker)
 
     def validate_archive(self, path):
         with tarfile.open(path) as archive:
@@ -429,25 +430,17 @@ class Installation:
                 ):
                     raise ValueError("Záloha obsahuje nebezpečnou cestu nebo odkaz.")
 
-    def restore(self, source):
+    def restore(self, source, *, bundle=None):
         self.require_space()
         source = source.resolve()
-        config = self.validate_backup(source)
+        config, _ = self.validate_backup(source)
         release = Release(source / "release.json")
+        restored_images = release.restore_images(
+            read_env(source / "images.env"), bundle
+        )
+        pull = ("--pull", "never") if bundle else ()
         runtime = self.root / "runtimes" / ("restore-" + secrets.token_hex(8))
         unpack(source / "runtime.tar.gz", runtime)
-        restored_images = read_env(source / "images.env")
-        restored_images = release.service_images | restored_images
-        origins = {"API_IMAGE": release.api_image, **release.service_images}
-        for key, reference in origins.items():
-            if restored_images[key].startswith("sha256:"):
-                present = console.run(
-                    ["docker", "image", "inspect", restored_images[key]],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                if present.returncode != 0:
-                    restored_images[key] = reference
         restored_images["BOD_RUNTIME"] = str(runtime)
         image_file = runtime / "restore-images.env"
         write_env(image_file, restored_images)
@@ -462,8 +455,9 @@ class Installation:
             arguments["definition"] = source / "compose.yml"
         console.field("restored_project", candidate, "Obnova")
         try:
-            self.compose("pull", "--policy", "missing", **arguments)
-            self.compose("up", "-d", "--wait", "db", "redis", **arguments)
+            if not bundle:
+                self.compose("pull", "--policy", "missing", **arguments)
+            self.compose("up", "-d", "--wait", *pull, "db", "redis", **arguments)
             with (source / "database.dump").open("rb") as data:
                 self.compose(
                     "exec",
@@ -479,6 +473,7 @@ class Installation:
             with (source / "media.tar.gz").open("rb") as data:
                 self.compose(
                     "run",
+                    *pull,
                     "--rm",
                     "--no-deps",
                     "-T",
@@ -516,7 +511,9 @@ class Installation:
                 self.compose("stop", *running)
             for path in templates:
                 write_file(self.root / path.name, path.read_bytes())
-            self.compose("up", "-d", "--wait", "--wait-timeout", "180", **arguments)
+            self.compose(
+                "up", "-d", "--wait", "--wait-timeout", "180", *pull, **arguments
+            )
             config["BOD_PROJECT"] = candidate
             write_env(self.images, restored_images)
             write_env(self.config, config)

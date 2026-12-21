@@ -12,6 +12,7 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 _active = contextvars.ContextVar("bod_console", default=None)
 
@@ -260,7 +261,7 @@ def step(identifier, label):
         yield
 
 
-def run(command, **kwargs):
+def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
     console = current()
     if console is None or kwargs.get("capture_output"):
         return subprocess.run(command, **kwargs)

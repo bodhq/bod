@@ -320,9 +320,14 @@ def execute(args, installation):
                     )
             return 0
         if args.command == "verify":
-            installation.validate_backup(args.source)
+            _, checksums_verified = installation.validate_backup(args.source)
             console.field("backup", str(args.source), "Záloha")
-            console.outcome("Záloha je kompletní a kontrolní součty souhlasí.")
+            console.field("checksums_verified", checksums_verified)
+            console.outcome(
+                "Záloha je kompletní a kontrolní součty souhlasí."
+                if checksums_verified
+                else "Záloha je kompletní. Starší formát neobsahuje kontrolní součty."
+            )
             return 0
         if args.command == "restore" and not installation.config.is_file():
             installation.validate_backup(args.source)
@@ -371,7 +376,7 @@ def execute(args, installation):
             elif args.command == "restore":
                 operations.confirm("Obnovit školní data ze zálohy?", yes=args.yes)
                 with console.step("restore", "Obnova školních dat"):
-                    installation.restore(args.source)
+                    installation.restore(args.source, bundle=args.bundle)
         return 0
     except KeyboardInterrupt:
         console.current().fail(
