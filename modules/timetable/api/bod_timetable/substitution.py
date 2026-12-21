@@ -19,7 +19,7 @@ from .analysis.substitution import (
 )
 from .checks import TimetableIssue, summarize_issues
 from .models import LessonChanges, TimetableChangeRequests
-from .planning import command, fail
+from .planning import command, fail, validation_service
 from .planning_schemas import PlanningCommand
 from .repository import PlanningSnapshot, resolved_lessons
 from .resources import RESOURCES
@@ -372,12 +372,16 @@ def propose(
             "Navrhnout lze změnu vlastní výuky.",
         )
         require(len(payload.changes) == len(ids), "Hodina je v žádosti vícekrát.")
+        validator = validation_service(current, snapshot)
+        requested = []
         for change in payload.changes:
-            validate_replacements(change.model_dump())
+            data = change.model_dump()
+            validator.validate_change(data, None, check_dependencies=False)
+            requested.append(data)
         entity = TimetableChangeRequests(
             created_by=fresh.user.id,
             reason=payload.reason,
-            changes=[c.model_dump(mode="json") for c in payload.changes],
+            changes=jsonable_encoder(requested),
             original_lessons=jsonable_encoder([lesson_summary(row) for row in lessons]),
             revision=snapshot.revision(),
         )

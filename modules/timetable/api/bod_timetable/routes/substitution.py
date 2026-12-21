@@ -12,7 +12,7 @@ from fastapi import Query
 
 from ..calendar_history import cancelled_terms, previous_teaching
 from ..mobility import qualification_status
-from ..planning import service
+from ..planning import fail, service
 from ..preferences import preference_issues
 from ..repository import (
     PlanningSnapshot,
@@ -180,7 +180,8 @@ def proposal_context(
         own = row["created_by"] == fresh.user.id
         reviewer = "timetable.substitute" in fresh.permissions
         authorize(own or reviewer, "Návrh patří jinému uživateli.")
-        revision = PlanningSnapshot(current.repo).revision()
+        snapshot = PlanningSnapshot(current.repo)
+        revision = snapshot.revision()
         decisions: list[Literal["apply", "reject", "withdraw"]] = []
         if row["status"] == "proposed":
             if own:
@@ -193,22 +194,35 @@ def proposal_context(
         teacher_ids = {
             UUID(str(lesson["teacher_id"])) for lesson in request.original_lessons
         }
-        teacher_ids.update(
+        users = referenced_people(current.repo, teacher_ids)
+        substitutes = {
             change.replacement_teacher_id
             for change in request.changes
             if change.replacement_teacher_id is not None
+        }
+        users.update(
+            (teacher["id"], teacher)
+            for teacher in snapshot.rows("people")
+            if teacher["id"] in substitutes
         )
-        users = referenced_people(current.repo, teacher_ids)
-        rooms = {r["id"]: r for r in current.repo.rows("rooms")}
-        groups = {g["id"]: g for g in current.repo.rows("teaching_groups")}
-        subjects = {s["id"]: s for s in current.repo.rows("subjects")}
-        versions = {v["id"]: v for v in current.repo.rows("timetable_versions")}
-        plans = {p["id"]: p for p in current.repo.rows("teaching_plans")}
-        slots = {s["id"]: s for s in current.repo.rows("time_slots")}
+        rooms = {r["id"]: r for r in snapshot.rows("rooms")}
+        groups = {g["id"]: g for g in snapshot.rows("teaching_groups")}
+        subjects = {s["id"]: s for s in snapshot.rows("subjects")}
+        versions = {v["id"]: v for v in snapshot.rows("timetable_versions")}
+        plans = {p["id"]: p for p in snapshot.rows("teaching_plans")}
+        slots = {s["id"]: s for s in snapshot.rows("time_slots")}
         changes = {c.lesson_occurrence_id: c for c in request.changes}
         before: list[RequestLessonView] = []
         after: list[RequestLessonView] = []
 
+        def unavailable() -> None:
+            fail(
+                "change_request_target_unavailable",
+                "Podklady návrhu už nejsou dostupné. Založ aktuální návrh.",
+            )
+
+        if not (teacher_ids | substitutes) <= users.keys():
+            unavailable()
         for original in request.original_lessons:
             occurrence_id = UUID(str(original["lesson_occurrence_id"]))
             version_id = UUID(str(original["timetable_version_id"]))
@@ -216,6 +230,15 @@ def proposal_context(
             subject_id = UUID(str(original["subject_id"]))
             teacher_id = UUID(str(original["teacher_id"]))
             room_id = UUID(str(original["room_id"])) if original["room_id"] else None
+            if (
+                group_id not in groups
+                or subject_id not in subjects
+                or version_id not in versions
+                or versions[version_id]["teaching_plan_id"] not in plans
+                or occurrence_id not in changes
+                or (room_id is not None and room_id not in rooms)
+            ):
+                unavailable()
             data = {
                 "lesson_occurrence_id": occurrence_id,
                 "timetable_version_id": version_id,
@@ -245,6 +268,10 @@ def proposal_context(
             base_end = datetime.fromisoformat(original["ends_at"]).astimezone(zone)
             day = change.replacement_date or base_start.date()
             slot = slots.get(change.replacement_time_slot_id)
+            if (next_room is not None and next_room not in rooms) or (
+                change.replacement_time_slot_id is not None and slot is None
+            ):
+                unavailable()
             data.update(
                 teacher_id=next_teacher,
                 teacher_name=display_name(users[next_teacher]),
