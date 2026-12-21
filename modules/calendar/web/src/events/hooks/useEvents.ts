@@ -11,7 +11,15 @@ import type {
   SetRegistration,
 } from "@bod/api-client";
 
-import { collectPages, request, useCollectionSeries, useCommandSender } from "@bod/core";
+import { changeApiV1SchoolCalendarEventsEventIdPatch } from "@bod/api-client/sdk.gen";
+import {
+  apiClient,
+  apiData,
+  collectPages,
+  request,
+  useCollectionSeries,
+  useCommandSender,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 export function useMonthEvents(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
@@ -44,7 +52,18 @@ export function useEventActions() {
     ...command,
     create: (body: Omit<CreateEvent, "command_id">) => send("/api/v1/school-calendar/events", body),
     change: (id: string, body: Omit<ChangeEvent, "command_id">) =>
-      send(`/api/v1/school-calendar/events/${id}`, body, "PATCH"),
+      command.mutateAsync({
+        key: ["change-event", id],
+        body,
+        execute: async (command_id) =>
+          apiData(
+            await changeApiV1SchoolCalendarEventsEventIdPatch({
+              client: apiClient,
+              path: { event_id: id },
+              body: { ...body, command_id },
+            }),
+          ),
+      }),
     publish: (id: string, body: Omit<PublishEvent, "command_id">) =>
       send(`/api/v1/school-calendar/events/${id}/publish`, body),
     addOccurrence: (id: string, body: Omit<OccurrenceCreate, "command_id">) =>

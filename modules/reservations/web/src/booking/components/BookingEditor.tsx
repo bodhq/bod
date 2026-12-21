@@ -12,6 +12,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  isUncertainCommandError,
   LoadingState,
   localInstant,
   RecordRow,
@@ -22,12 +23,12 @@ import {
   useExtension,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { useReservationActions } from "../../schedule/api";
 import { type BookingWindow, bookingQueries } from "../api";
-import { bookingInterval } from "../model";
+import { bookingInterval, initialQuantity, purposeLimit, quantityRule, repeatRule } from "../model";
 import { AvailabilitySummary } from "./AvailabilitySummary";
 import { SeriesAvailability } from "./SeriesAvailability";
 
@@ -58,12 +59,13 @@ export function BookingEditor({
   const { t } = useTranslation("reservations");
   const TransferLink = useExtension("rooms.transfer-link");
   const actions = useReservationActions();
+  const client = useQueryClient();
   const preset = reservation ?? initialInterval;
   const [values, set] = useState({
     resource_id: reservation?.resource_id ?? initialResource,
     starts_at: preset ? localInstant(preset.starts_at) : initialDay ? `${initialDay}T08:00` : "",
     ends_at: preset ? localInstant(preset.ends_at) : initialDay ? `${initialDay}T08:45` : "",
-    quantity: reservation?.quantity ?? 1,
+    quantity: reservation?.quantity ?? initialQuantity,
     purpose: reservation?.purpose ?? "",
   });
   const [minutes, setMinutes] = useState(() => (preset ? presetMinutes(preset) : 45));
@@ -88,16 +90,10 @@ export function BookingEditor({
     return () => clearTimeout(timer);
   }, [showSeries, purpose, previewPurpose]);
   const interval = bookingInterval(values.starts_at, values.ends_at);
-  const validQuantity =
-    Number.isInteger(values.quantity) && values.quantity > 0 && values.quantity <= 10000;
+  const validQuantity = quantityRule.safeParse(values.quantity).success;
   const resources = useQuery(bookingQueries.resources());
-  const available = useQuery(
-    bookingQueries.available(
-      interval,
-      values.quantity,
-      !reservation && !initialInterval && validQuantity && !showSeries,
-    ),
-  );
+  const needsList = !reservation && !initialInterval && validQuantity && !showSeries;
+  const available = useQuery(bookingQueries.available(interval, values.quantity, needsList));
   const availability = useQuery(
     bookingQueries.availability(
       values.resource_id,
@@ -118,9 +114,7 @@ export function BookingEditor({
     seriesWindow &&
     validQuantity &&
     values.resource_id &&
-    Number.isInteger(repeats) &&
-    repeats > 0 &&
-    repeats <= 52
+    repeatRule.safeParse(repeats).success
       ? {
           resource_id: values.resource_id,
           ...requireValue(interval),
@@ -151,7 +145,18 @@ export function BookingEditor({
   const selected = resources.data?.find((row) => row.id === values.resource_id);
   const unavailable =
     !!initialInterval && resources.isSuccess && (!selected?.is_active || selected.kind !== "room");
-  const supply = new Map(available.data?.map((item) => [item.id, item]));
+  const listReady = !needsList || (available.isSuccess && available.fetchStatus === "idle");
+  const checked = availability.isSuccess && availability.fetchStatus === "idle";
+  const supply = new Map(
+    (needsList && listReady ? available.data : [])?.map((item) => [item.id, item]),
+  );
+  const mismatch =
+    needsList &&
+    listReady &&
+    checked &&
+    availability.data.available &&
+    !supply.has(values.resource_id);
+  if (!checked || !availability.data.available) supply.delete(values.resource_id);
   const options =
     reservation || initialInterval || !interval || showSeries
       ? (resources.data ?? []).filter((row) => row.is_active || row.id === values.resource_id)
@@ -159,6 +164,7 @@ export function BookingEditor({
   return (
     <CommandForm
       recoverable
+      errorKey={JSON.stringify([showSeries, values.resource_id, interval, values.quantity])}
       title={
         initialInterval && selected
           ? t("booking.bookRoom", { name: selected.name })
@@ -181,10 +187,10 @@ export function BookingEditor({
         !values.purpose.trim() ||
         (showSeries
           ? !ready
-          : !availability.isSuccess || availability.isFetching || !availability.data.available) ||
+          : !listReady || !checked || !availability.data.available || mismatch) ||
         reservation?.status === "cancelled"
       }
-      onSubmit={() => {
+      onSubmit={async () => {
         if (showSeries) {
           if (!ready || !seriesBody || !series.data) throw new Error(t("booking.recheck"));
           return actions.reserveSeries({
@@ -197,9 +203,31 @@ export function BookingEditor({
           quantity: values.quantity,
           purpose: values.purpose.trim(),
         };
-        return reservation
-          ? actions.update(reservation.id, { ...body, expected_revision: reservation.revision })
-          : actions.reserve({ ...body, resource_id: values.resource_id });
+        try {
+          return await (reservation
+            ? actions.update(reservation.id, { ...body, expected_revision: reservation.revision })
+            : actions.reserve({ ...body, resource_id: values.resource_id }));
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            "reason" in error &&
+            error.reason === "reservation_capacity_exceeded" &&
+            !isUncertainCommandError(error)
+          ) {
+            const keys = [
+              bookingQueries.available(interval, values.quantity, needsList).queryKey,
+              bookingQueries.availability(
+                values.resource_id,
+                interval,
+                values.quantity,
+                reservation?.id ?? "",
+              ).queryKey,
+              bookingQueries.occupancy(values.resource_id, interval).queryKey,
+            ];
+            for (const queryKey of keys) void client.resetQueries({ queryKey, exact: true });
+          }
+          throw error;
+        }
       }}
     >
       <ContentColumns layout="paired">
@@ -237,8 +265,8 @@ export function BookingEditor({
             <Input
               required
               type="number"
-              min={1}
-              max={10000}
+              min={quantityRule.minValue ?? undefined}
+              max={quantityRule.maxValue ?? undefined}
               label={t("quantity")}
               value={values.quantity}
               onChange={(e) => set({ ...values, quantity: Number(e.target.value) })}
@@ -335,14 +363,22 @@ export function BookingEditor({
             !available.data.length && <p>{t("booking.noAvailable")}</p>}
           <Input
             required
-            maxLength={1000}
+            maxLength={purposeLimit}
             label={t("purpose")}
             value={values.purpose}
             onChange={(e) => set({ ...values, purpose: e.target.value })}
           />
           {!showSeries && interval && values.resource_id && validQuantity && (
             <DetailSection title={t("booking.availability")}>
-              {availability.isPending || availability.isFetching ? (
+              {needsList && available.isError ? null : mismatch ? (
+                <ErrorState
+                  message={t("booking.mismatch")}
+                  onRetry={() => {
+                    void available.refetch();
+                    void availability.refetch();
+                  }}
+                />
+              ) : !listReady || availability.isPending || availability.fetchStatus !== "idle" ? (
                 <LoadingState layout="inline" />
               ) : availability.error ? (
                 <ErrorState error={availability.error} onRetry={() => availability.refetch()} />
@@ -364,7 +400,7 @@ export function BookingEditor({
               {showOccupancy && (
                 <>
                   <p>{t("booking.occupancyHint")}</p>
-                  {occupancy.isPending ? (
+                  {occupancy.isPending || occupancy.fetchStatus !== "idle" ? (
                     <LoadingState />
                   ) : occupancy.error ? (
                     <ErrorState error={occupancy.error} onRetry={() => occupancy.refetch()} />
@@ -406,8 +442,8 @@ export function BookingEditor({
                   <p>{t("booking.seriesHint")}</p>
                   <Input
                     type="number"
-                    min={1}
-                    max={52}
+                    min={repeatRule.minValue ?? undefined}
+                    max={repeatRule.maxValue ?? undefined}
                     label={t("booking.repeatCount")}
                     value={repeats}
                     onChange={(e) => {

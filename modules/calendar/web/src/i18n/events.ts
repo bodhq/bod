@@ -1,6 +1,17 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "events.conflict": "Událost nebo příjemci se změnili. Porovnejte údaje a obnovte náhled.",
+  "events.local": "Můj návrh",
+  "events.current": "Aktuální údaj",
+  "events.compare": "Porovnat a obnovit příjemce",
+  "events.reviewAgain": "Zkontrolujte upravené údaje a příjemce před uložením.",
+  "events.missing": "Událost v tomto dni není dostupná. Pokud se přesunula, vyberte nový den.",
+  "events.searchDay": "Den události",
+  "events.empty": "Bez údaje",
+  "events.wholeDay": "Celý den",
+  "events.draftStatus": "Koncept",
+  "events.unknownGroup": "Název skupiny není dostupný",
   "events.series": "Týdenní opakování",
   "events.seriesHint":
     "Opakování vytváří jednotlivé týdenní termíny. Samostatnou výjimku upravte v seznamu termínů.",
@@ -57,6 +68,18 @@ export const cs = {
 } as const;
 
 export const en = {
+  "events.conflict":
+    "The event or recipients changed. Compare the details and refresh the preview.",
+  "events.local": "My draft",
+  "events.current": "Current value",
+  "events.compare": "Apply and refresh recipients",
+  "events.reviewAgain": "Review the updated details and recipients before saving.",
+  "events.missing": "This event is unavailable on this day. If it moved, choose its new date.",
+  "events.searchDay": "Event date",
+  "events.empty": "Empty",
+  "events.wholeDay": "All day",
+  "events.draftStatus": "Draft",
+  "events.unknownGroup": "Group name unavailable",
   "events.series": "Weekly repetition",
   "events.seriesHint":
     "Repeating creates individual weekly dates. Edit a single exception in the list of dates.",

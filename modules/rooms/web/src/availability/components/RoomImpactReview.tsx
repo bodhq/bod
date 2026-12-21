@@ -62,9 +62,9 @@ export function RoomImpactReview({
       />
       {!valid ? (
         <p role="alert">{t("finder.impactPeriod")}</p>
-      ) : query.isPending ? (
+      ) : query.isPending || query.fetchStatus !== "idle" ? (
         <LoadingState />
-      ) : query.isError ? (
+      ) : query.isError || !query.data ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : (
         <>
@@ -77,9 +77,11 @@ export function RoomImpactReview({
                   key={`${item.source}:${item.object_id}:${item.starts_at}`}
                   title={t(`finder.impact.${item.kind}`)}
                 >
-                  <DateText value={item.starts_at} includeTime />
-                  {" – "}
-                  <DateText value={item.ends_at} includeTime />
+                  <span>
+                    <DateText value={item.starts_at} includeTime />
+                    {" – "}
+                    <DateText value={item.ends_at} includeTime />
+                  </span>
                   {item.student_count != null && (
                     <p>{t("finder.students", { count: item.student_count })}</p>
                   )}
@@ -112,7 +114,7 @@ export function RoomImpactReview({
         onCancel={onClose}
         onBack={onBack}
         submitLabel={t("finder.saveRoom")}
-        disabled={!valid || !query.isSuccess || query.isFetching}
+        disabled={!valid || !query.isSuccess || !query.data || query.fetchStatus !== "idle"}
         onSubmit={onConfirm}
       />
     </div>
