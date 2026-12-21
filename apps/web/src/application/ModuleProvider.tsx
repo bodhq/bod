@@ -45,6 +45,9 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const { loaded, definitions, error } = useInstalledModules(user ? plugins : undefined);
   const failed = isError ? "catalog" : error;
   const modules = loaded?.modules;
+  const unavailable = loaded?.failures.find((item) => matchesNavigationPath(pathname, item.href));
+  const emptyOverview =
+    pathname === authPaths.home && !modules?.length && !!loaded?.failures.length;
   const apis = useMemo(() => loaded && overviewApis(loaded.publicApis), [loaded]);
   const catalog = useMemo(
     () => ({
@@ -79,38 +82,24 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     ],
     [accessible, personal, t],
   );
-  const extensions = useMemo(() => {
-    const extensions: Record<string, unknown> = Object.assign(
-      {},
-      ...installed.map((module) => module.extensions ?? {}),
-    );
-    extensions["notifications.presentation"] = notificationPresentation(
-      new Set(accessible.map((module) => module.id)),
-    );
-    extensions["access.permission-groups"] = Object.fromEntries(
-      installed.flatMap((module) => {
-        const title = navigationTitle(module.navigation) || t("nav.title");
-        return [
-          [module.id, title],
-          ...module.resources.map((resource) => [resource.permission.split(".")[0], title]),
-        ];
-      }),
-    );
-    extensions["access.role-contexts"] = installed.flatMap(
-      (module) =>
-        (module.extensions?.["access.role-contexts"] ?? []) as { value: string; label: string }[],
-    );
-    extensions["access.default-roles"] = installed.flatMap(
-      (module) => (module.extensions?.["access.default-roles"] ?? []) as string[],
-    );
-    for (const key of ["access.role-labels", "access.audit-titles"]) {
-      extensions[key] = Object.assign(
-        {},
-        ...installed.map((module) => module.extensions?.[key] ?? {}),
-      );
-    }
-    return extensions;
-  }, [accessible, installed, t]);
+  const extensions = useMemo(
+    () => ({
+      ...loaded?.extensions,
+      "notifications.presentation": notificationPresentation(
+        new Set(accessible.map((module) => module.id)),
+      ),
+      "access.permission-groups": Object.fromEntries(
+        installed.flatMap((module) => {
+          const title = navigationTitle(module.navigation) || t("nav.title");
+          return [
+            [module.id, title],
+            ...module.resources.map((resource) => [resource.permission.split(".")[0], title]),
+          ];
+        }),
+      ),
+    }),
+    [accessible, installed, loaded, t],
+  );
   const content = useMemo(
     () =>
       installed.reduceRight<ReactNode>((page, module) => {
@@ -146,13 +135,21 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
                   kind="load"
                   title={t("modules.loadError")}
                   description={
-                    failed === "unknown"
-                      ? t("common.loadHelp")
-                      : typeof failed === "string"
-                        ? app(`modules.${failed}`)
-                        : app("modules.invalid", { module: failed.invalidModule })
+                    failed === "unknown" ? t("common.loadHelp") : app(`modules.${failed}`)
                   }
                   onRetry={reloadApplication}
+                />
+              ) : unavailable || emptyOverview ? (
+                <RecoveryPage
+                  kind="load"
+                  title={unavailable?.title ?? t("modules.loadError")}
+                  description={
+                    unavailable?.dependency
+                      ? app("modules.dependency", { module: unavailable.dependency })
+                      : app("modules.unavailable")
+                  }
+                  onRetry={reloadApplication}
+                  homeHref={emptyOverview ? undefined : authPaths.home}
                 />
               ) : !apis ? (
                 <LoadingState placeholder={<LoadingView />} />

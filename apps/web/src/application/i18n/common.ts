@@ -49,8 +49,9 @@ export const cs = {
   "modules.versionMismatch":
     "Verze aplikace a serveru se liší. Zkuste to znovu po dokončení aktualizace.",
   "modules.updating": "Načítá se nová verze aplikace.",
-  "modules.invalid":
-    "Modul {{module}} se nespustil. Pokud se chyba opakuje, obraťte se na správce školy.",
+  "modules.unavailable": "Načtení se nezdařilo. Zkuste to znovu nebo se obraťte na správce školy.",
+  "modules.dependency":
+    "K otevření je potřeba agenda {{module}}, která je teď nedostupná. Zkuste to za chvíli znovu.",
   "copy.studentsAndParents": "Žáci a rodiče",
   "copy.excuseRequestsToProcess": "Omluvenky k vyřízení",
   "copy.allExcuseRequests": "Všechny omluvenky",
@@ -164,8 +165,10 @@ export const en = {
   "modules.versionMismatch":
     "The web and API versions do not match. Try again after the update finishes.",
   "modules.updating": "Loading a new application version.",
-  "modules.invalid":
-    "Module {{module}} could not start. If the problem persists, contact your school administrator.",
+  "modules.unavailable":
+    "Could not load this page. Try again or contact your school administrator.",
+  "modules.dependency":
+    "This page requires {{module}}, which is currently unavailable. Try again in a moment.",
   "copy.studentsAndParents": "Students and parents",
   "copy.excuseRequestsToProcess": "Excuse requests to process",
   "copy.allExcuseRequests": "All excuse requests",

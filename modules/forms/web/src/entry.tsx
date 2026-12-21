@@ -6,6 +6,7 @@ import { definition } from "./module";
 import "./styles.css";
 export default {
   ...definition,
+  extensionVersion: 1,
   extensions: {
     "records.source-choice.form_versions": FormReferenceChoice,
     "school.enrollment-impact.forms": EnrollmentFormImpact,

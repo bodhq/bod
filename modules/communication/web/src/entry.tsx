@@ -8,6 +8,7 @@ import "./styles.css";
 import { ChannelChoice, ChannelLink } from "./teams/components/ChannelChoice";
 export default {
   ...definition,
+  extensionVersion: 1,
   extensions: {
     "access.audit-titles": auditTitles,
     "account.direct-message": AccountMessage,

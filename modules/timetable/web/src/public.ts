@@ -1,3 +1,12 @@
+import type { ComponentType } from "react";
+import type { LessonDetailProps } from "./schedule/components/LessonDetailContext";
+
+declare module "@bod/core" {
+  interface ModuleExtensions {
+    "timetable.lesson-detail": ComponentType<LessonDetailProps>;
+  }
+}
+
 export type { LessonDetailProps } from "./schedule/components/LessonDetailContext";
 
 export { scheduleNames, teacherSurname } from "./grid/names";

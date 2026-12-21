@@ -1,4 +1,3 @@
-import type { ComponentType } from "react";
 import type { RoomBookingProps } from "../../public";
 
 import {
@@ -17,7 +16,7 @@ function WithoutBooking({ children }: RoomBookingProps) {
   return children();
 }
 export function useRoomBooking() {
-  return useExtension<ComponentType<RoomBookingProps>>("rooms.booking") ?? WithoutBooking;
+  return useExtension("rooms.booking") ?? WithoutBooking;
 }
 
 export function currentPeriod(minutes = 45): Period {

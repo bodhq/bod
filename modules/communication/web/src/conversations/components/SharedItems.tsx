@@ -133,9 +133,7 @@ export function ChannelTasks({ id }: { id: string }) {
 function WorkLink({ item }: { item: ChannelWork }) {
   const { t } = useTranslation("communication");
   const user = useAuthUser();
-  const resolve = useExtension<(id: string, role?: string | null) => string>(
-    `records.link.${item.source_type}`,
-  );
+  const resolve = useExtension(`records.link.${item.source_type}`);
   const target = resolve?.(item.source_id, user?.active_context ?? user?.active_role);
   const href =
     item.live_session_id && target?.startsWith("/app/assignments")

@@ -140,6 +140,22 @@ spustí. Restart databáze nebo Redis za běhu API může krátce přerušit po�
 Stop zachovává kontejnery i data. Prohlížení stavu a průběžných logů neblokuje
 údržbu instalace. Sledování logů ukončí Ctrl+C.
 
+### Nedostupná agenda
+
+1. Otevřete přímý odkaz na agendu. Pokud stránka uvádí chybějící závislost,
+   začněte tou. Například rozvrh vyžaduje učebny.
+2. Porovnejte výstup `bod modules list --json` a `bod modules info timetable`
+   s katalogem `/api/v1/system/plugins` v síťovém panelu přihlášeného webu.
+   Pro jinou agendu nahraďte `timetable` jejím identifikátorem.
+3. V síťovém panelu zkontrolujte odpověď na adresu `entry` z katalogu
+   a následné požadavky na soubory agendy. V konzoli vyhledejte
+   `module_load_failed`. Záznam obsahuje identifikátor agendy a název
+   vstupu. Samotné upozornění `module_preload_failed` ještě neznamená,
+   že se agenda nespustila.
+4. Po nápravě použijte „Zkusit znovu“. Ověřte otevření původní stránky
+   a načtení dat. Pokud chybí celý katalog, zkontrolujte stav API a jeho
+   logy podle příkazů výše.
+
 ### Odebrání modulů
 
 ```sh

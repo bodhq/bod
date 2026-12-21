@@ -1,6 +1,4 @@
 import type { ScheduleLesson } from "@bod/api-client";
-import type { LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
 
 import {
   EmptyState,
@@ -58,7 +56,7 @@ export function useTeachingTarget(initial?: { group_id: string; subject_id: stri
 export function TeachingTargetPicker({ target }: { target: ReturnType<typeof useTeachingTarget> }) {
   const { t } = useTranslation("assignments");
   const can = usePermissions();
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
+  const LessonChoice = useExtension("records.lesson-choice");
   const { ids, setIds, choices, manage } = target;
   if (manage)
     return (

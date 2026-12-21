@@ -17,6 +17,7 @@ function TimetableProvider({ children }: { children: ReactNode }) {
 
 export default {
   ...definition,
+  extensionVersion: 1,
   extensions: {
     "records.lesson-choice": LessonChoice,
     "calendar.teaching-impact": EventTeachingImpact,

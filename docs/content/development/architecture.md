@@ -91,6 +91,29 @@ neimportují implementaci hodnocení. Vývojová závislost hodnocení na veřej
 typu úkolů se při sestavení odstraní a nevynucuje instalaci této agendy.
 Bez příspěvku zůstává čtení pokusů samostatné.
 
+Klíče `extensions` a jejich typy určuje rozhraní `ModuleExtensions`
+v `@bod/core`. Kontrakty konkrétní agendy doplňte v jejím `public.ts`.
+Volání `useExtension("assignments.attempt-grading")` odvodí typ z klíče.
+Vstup poskytovatele uvádí `extensionVersion: 1`. Hostitel kvůli starším
+balíčkům čte i chybějící číslo jako verzi 1. Při jiné verzi vynechá
+příspěvky agendy a zapíše `unsupported_extension_version`.
+
+Pro každý jednohodnotový klíč v `extensions` registrujte jediného poskytovatele
+v [seznamu hostitele](../../../apps/web/src/application/module-extensions.ts).
+Hostitel kontroluje klíč, identifikátor poskytovatele a tvar hodnoty.
+U funkcí ověřuje volatelnost, typy argumentů kontroluje TypeScript při vývoji.
+Pokud dvě agendy nabídnou stejný klíč, hostitel ho vynechá a do konzole
+prohlížeče
+zapíše `duplicate_module_extension` s klíčem a seznamem agend. Ostatní
+rozšíření zůstanou dostupná. Při čtení přes `useExtension` počítejte
+s hodnotou `undefined` a zachovejte základní postup bez rozšíření.
+
+U `access.audit-titles` hostitel spojí slovníky všech agend. Kód události
+musí začínat identifikátorem agendy a tečkou. Pro překlad použijte stejný
+identifikátor v poli `namespace`. Kontexty, výchozí
+role a názvy rolí přebírá hostitel z katalogu API. Skupiny oprávnění
+a zobrazení oznámení sestavuje při vykreslení podle dostupných agend.
+
 Společný přehled načítá veřejná API potřebných agend přes asynchronní
 `loadRemote` a předá je vlastnímu typovanému provideru. Vykreslí se až po
 dokončení načítání; samotné stažení komponenty nezaručuje připravenost
@@ -107,6 +130,18 @@ průběžně. I lehký vstup může po sestavení sdílet chunk s konzumentem AP
 takže souběžná inicializace definic by tuto hranici obešla.
 Samotná registrace sdíleného exportu nezaručuje připravenost jeho hodnot;
 souběžná inicializace závislých agend může jinak skončit neúplným namespace.
+
+Hostitel na výsledek přednačtení nečeká. Na každý vstup (`public`,
+`definition`, `plugin`) čeká nejvýše osm sekund. Při chybě nebo překročení
+limitu vynechá danou agendu a agendy, které ji podle `requires` potřebují.
+Pořadí z katalogu kontroluje při načítání veřejných API i při spouštění
+pluginů. Přehled obdrží pouze API úspěšně spuštěných agend. Když definice
+chybí, hostitel rozpozná přímý odkaz podle cesty `/app/<id>`.
+
+Na adrese nedostupné agendy se zobrazí možnost opakovat načtení.
+Pokud chybí povinná závislost, stránka uvede její název. Opakování obnoví
+celý web a znovu načte katalog. Chyba samotného katalogu nebo nesoulad
+verze jádra se nadále řeší pro celou aplikaci.
 
 Manifest je aplikační kontrakt bod, nikoli vlastní balíčkovací formát nebo
 síťový protokol. Python packaging, Module Federation a OCI zajišťují příslušné
@@ -286,6 +321,18 @@ agend. Modulové CSS skládá obsah a kreslí doménové vizualizace.
 UI primitiva s validací a ochranou neuložených změn při navigaci. Samotná
 vrstva `core/ui` zůstává nezávislá na routování a aplikačních hookách.
 
+Hostitel používá `createBrowserRouter` a jeden `HistoryGuard` uvnitř
+`AppProviders`. Editor mimo `CommandForm` hlásí rozpracované změny přes
+`useUnsavedChanges(dirty)`. Háček chrání odchod odkazem, historií prohlížeče
+a při opuštění dokumentu. Pro vlastní tlačítka měnící obsah použijte
+`useFormNavigation` nebo `useDiscardGuard`.
+
+Pokud změna konkrétního parametru adresy zachová editor i jeho obsah,
+předejte například `{ preserveQuery: ["schoolYear"] }`. Volbu
+`{ preserveQuery: true }` použijte pouze tehdy, když návrhy přežijí
+všechny změny parametrů na stejné cestě. Při změně cesty se ochrana
+uplatní i v takovém případě.
+
 PostgreSQL je zdroj dat, TanStack Query drží serverovou cache, Zustand
 přihlášení a preference. Formulářový stav zůstává u obrazovky. Změna účtu nebo
 role ruší běžící dotazy a vyčistí cache; verze relace brání použití opožděné
@@ -313,7 +360,19 @@ Příkazové vstupy používají typy generovaného klienta. Sdílený `useDomai
 drží `command_id` při opakování stejného požadavku po nejisté odpovědi;
 změněný obsah dostane nový identifikátor. Po úspěchu zneplatní cache agendy.
 Upravující příkazy předávají serverovou revizi, aby nepřepsaly souběžnou změnu.
-`usePagedCollection` zachovává stránkování serveru a předává zrušení dotazu.
+
+Pro průběžné načítání seznamu použijte `usePagedCollection` pro běžné
+požadavky GET, `usePagedRows` pro dotazy vracející pole nebo `usePageSeries`
+pro odpovědi se souhrny a počty. Každá dávka má v klíči dotazu vlastní
+`offset`. Do klíče zahrňte také filtry, řazení a rozsah dat. Změna klíče
+první dávky vrátí seznam na začátek.
+
+Nastavte velikost dávky podle limitu API. U složených odpovědí určuje
+`count` počet řádků v dávce a volitelné `total` počet všech výsledků.
+Funkce `merge` spojuje načtené dávky v pořadí od první. Souhrny za celý
+výběr převezměte pouze jednou. Při načítání další dávky nebo její chybě
+zůstávají předchozí řádky v `data`. Stav další dávky předává rozhraní
+`continuation`.
 
 Přechod školního roku uchovává v prohlížeči jen odkaz na serverový návrh,
 identitu potvrzovacího příkazu a příznak jeho odeslání. Odkaz je oddělený

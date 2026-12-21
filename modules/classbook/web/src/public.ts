@@ -1,3 +1,11 @@
+import type { ComponentType } from "react";
+
+declare module "@bod/core" {
+  interface ModuleExtensions {
+    "classbook.excuse-placeholder": ComponentType<{ reasonAsTitle?: boolean }>;
+  }
+}
+
 export { getAttendanceView } from "./attendance/attendance-api";
 export { ExcuseRequestLoading, ExcuseRequestRow } from "./excuses/components/ExcuseRequestRow";
 export { getMyLessons } from "./journal/api";

@@ -11,5 +11,6 @@ export default {
     modulePage(definition, async () => (await import("./workspace/views/SchoolView")).SchoolView),
   ],
   audience: schoolRole,
+  extensionVersion: 1,
   extensions: { "access.account-actions": AccountActions },
 } satisfies FrontendModule;

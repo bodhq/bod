@@ -1,3 +1,6 @@
+import type { ModuleExtensions } from "../index";
+import type { HostExtensions } from "./extension-types";
+
 import { createContext, type ReactNode, useContext } from "react";
 
 const Extensions = createContext<Record<string, unknown>>({});
@@ -10,6 +13,10 @@ export function ExtensionProvider({
 }) {
   return <Extensions.Provider value={value}>{children}</Extensions.Provider>;
 }
-export function useExtension<T>(name: string): T | undefined {
-  return useContext(Extensions)[name] as T | undefined;
+type ExtensionsByName = ModuleExtensions & HostExtensions;
+
+export function useExtension<K extends keyof ExtensionsByName>(
+  name: K,
+): ExtensionsByName[K] | undefined {
+  return useContext(Extensions)[name] as ExtensionsByName[K] | undefined;
 }

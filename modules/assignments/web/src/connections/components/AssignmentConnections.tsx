@@ -1,6 +1,4 @@
 import type { AssignmentRead, ChannelRead, ScheduleLesson } from "@bod/api-client";
-import type { ChannelChoiceProps, LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
 
 import {
   Button,
@@ -30,9 +28,9 @@ export function AssignmentConnections({
 }) {
   const { t } = useTranslation("assignments");
   const can = usePermissions();
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const ChannelLink = useExtension<ComponentType<{ id: string }>>("records.channel-link");
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const LessonChoice = useExtension("records.lesson-choice");
+  const ChannelLink = useExtension("records.channel-link");
+  const ChannelChoice = useExtension("records.channel-choice");
   const [editing, edit] = useState<"lesson" | "channel" | null>(null);
   const lesson = useQuery(connectionQueries.lesson(assignment.id));
   const channel = useQuery(connectionQueries.channel(assignment.id, can("communication.use")));
@@ -111,7 +109,7 @@ function LessonConnection({
   const { t } = useTranslation("assignments");
   const actions = useAssignmentActions();
   const [revision] = useState(assignment.revision);
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
+  const LessonChoice = useExtension("records.lesson-choice");
   const [selected, select] = useState<ScheduleLesson | null>(null);
   return (
     <CommandForm
@@ -156,7 +154,7 @@ function ChannelConnection({
   const { t } = useTranslation("assignments");
   const actions = useAssignmentActions();
   const [revision] = useState(assignment.revision);
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const ChannelChoice = useExtension("records.channel-choice");
   const [channel, selectChannel] = useState<ChannelRead | null>(null);
   return (
     <CommandForm

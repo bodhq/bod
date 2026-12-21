@@ -57,31 +57,31 @@ export function ReferencePicker({
   include(
     "school_assignments",
     t("references.assignmentType"),
-    useExtension<SourceChoice["Component"]>("records.source-choice.school_assignments"),
+    useExtension("records.source-choice.school_assignments"),
     ["assignments.read", "assignments.write", "assignments.submit", "assignments.manage"].some(can),
   );
   include(
     "form_versions",
     t("references.formType"),
-    useExtension<SourceChoice["Component"]>("records.source-choice.form_versions"),
+    useExtension("records.source-choice.form_versions"),
     ["forms.read", "forms.write", "forms.respond", "forms.manage"].some(can),
   );
   include(
     "student_grades",
     t("references.gradeType"),
-    useExtension<SourceChoice["Component"]>("records.source-choice.student_grades"),
+    useExtension("records.source-choice.student_grades"),
     ["grading.read", "grading.write", "grading.manage"].some(can),
   );
   include(
     "absence_excuse_requests",
     t("references.excuseType"),
-    useExtension<SourceChoice["Component"]>("records.source-choice.absence_excuse_requests"),
+    useExtension("records.source-choice.absence_excuse_requests"),
     role === "parent" || role === "student" ? can("attendance.request") : can("attendance.excuse"),
   );
   include(
     "activity_versions",
     t("references.activityType"),
-    useExtension<SourceChoice["Component"]>("records.source-choice.activity_versions"),
+    useExtension("records.source-choice.activity_versions"),
     (role === "student" && can("activities.read")) ||
       can("activities.write") ||
       can("activities.manage"),

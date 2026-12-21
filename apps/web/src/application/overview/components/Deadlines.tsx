@@ -1,5 +1,4 @@
 import type { WorkOverview } from "@bod/api-client";
-import type { NotificationPresentation } from "@bod/core";
 
 import {
   DateText,
@@ -25,7 +24,7 @@ export function Deadlines({
 }) {
   const { t } = useTranslation("overview");
   const { now } = useSchoolDay();
-  const presentation = useExtension<NotificationPresentation>("notifications.presentation");
+  const presentation = useExtension("notifications.presentation");
   const query = useQuery({
     queryKey: ["notifications", "work"],
     queryFn: ({ signal }) => request<WorkOverview>("GET", "/api/v1/notifications/work", { signal }),

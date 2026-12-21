@@ -7,6 +7,6 @@ export function roleLabel(role?: string | null) {
 
 export function useRoleLabel() {
   useTranslation();
-  const names = useExtension<Record<string, string>>("access.role-labels") ?? {};
+  const names = useExtension("access.role-labels") ?? {};
   return (role?: string | null) => (role ? (names[role] ?? roleLabel(role)) : roleLabel(role));
 }

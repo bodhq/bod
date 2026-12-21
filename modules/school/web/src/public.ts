@@ -1,3 +1,19 @@
+import type { ComponentType } from "react";
+import type { ImpactView } from "./classes/impacts/components/EnrollmentImpacts";
+import type { ChannelChoiceProps, LessonChoiceProps } from "./people/context-choice-contracts";
+
+declare module "@bod/core" {
+  interface ModuleExtensions {
+    "records.lesson-choice": ComponentType<LessonChoiceProps>;
+    "records.channel-choice": ComponentType<ChannelChoiceProps>;
+    "records.channel-link": ComponentType<{ id: string }>;
+    "school.enrollment-impact.assignments": ImpactView;
+    "school.enrollment-impact.calendar": ImpactView;
+    "school.enrollment-impact.forms": ImpactView;
+    "school.enrollment-impact.timetable": ImpactView;
+  }
+}
+
 export type { EnrollmentImpactProps } from "./classes/impacts/components/EnrollmentImpacts";
 export type { GroupContext } from "./groups/membership";
 export type { ChannelChoiceProps, LessonChoiceProps } from "./people/context-choice-contracts";

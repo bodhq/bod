@@ -1,5 +1,4 @@
 import type { GenerationPreview } from "@bod/api-client/types.gen";
-import type { ComponentType } from "react";
 import type { transferPairs } from "../review";
 
 import {
@@ -35,8 +34,7 @@ export function TransferPairs({
   locate: (id: string, origin: string) => void;
 }) {
   const { t, i18n } = useTranslation("timetable");
-  const TransferLink =
-    useExtension<ComponentType<{ from: string; to: string }>>("rooms.transfer-link");
+  const TransferLink = useExtension("rooms.transfer-link");
   const list = new Intl.ListFormat(i18n.resolvedLanguage);
   const days = weekdays();
   const page = pairs.slice(offset, offset + 8);

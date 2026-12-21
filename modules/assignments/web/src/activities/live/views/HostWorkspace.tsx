@@ -1,6 +1,4 @@
 import type { ChannelRead, ScheduleLesson } from "@bod/api-client";
-import type { ChannelChoiceProps, LessonChoiceProps } from "@bod/school";
-import type { ComponentType } from "react";
 
 import {
   Button,
@@ -30,8 +28,8 @@ import { LiveHost } from "../components/LiveHost";
 export function HostWorkspace() {
   const { t } = useTranslation("assignments");
   const can = usePermissions();
-  const LessonChoice = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const ChannelChoice = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const LessonChoice = useExtension("records.lesson-choice");
+  const ChannelChoice = useExtension("records.channel-choice");
   const [id, select] = useQueryValue("liveSession");
   const [requestedKind, setKind] = useState("catalog");
   const [lesson, setLesson] = useState<ScheduleLesson | null>(null);

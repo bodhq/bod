@@ -23,7 +23,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { type ComponentType, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useReservationActions } from "../../schedule/api";
 import { type BookingWindow, bookingQueries } from "../api";
@@ -56,7 +56,7 @@ export function BookingEditor({
   onSaved?: (result: unknown) => void;
 }) {
   const { t } = useTranslation("reservations");
-  const TransferLink = useExtension<ComponentType<{ from: string }>>("rooms.transfer-link");
+  const TransferLink = useExtension("rooms.transfer-link");
   const actions = useReservationActions();
   const preset = reservation ?? initialInterval;
   const [values, set] = useState({

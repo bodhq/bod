@@ -1,3 +1,4 @@
+import type { ModuleExtensions } from "../index";
 import type { ResourceDefinition, WorkflowDefinition } from "../records/types";
 import type { BreadcrumbItem, NavigationItem } from "../shell/navigation";
 
@@ -21,5 +22,6 @@ export interface ModuleDefinition {
 export interface FrontendModule extends ModuleDefinition {
   pages: { path: string; component: import("react").ComponentType }[];
   provider?: import("react").ComponentType<{ children: import("react").ReactNode }>;
-  extensions?: Record<string, unknown>;
+  extensionVersion?: 1;
+  extensions?: Partial<ModuleExtensions>;
 }

@@ -1,3 +1,5 @@
+import type { CoreExtensions } from "./modules/extension-types";
+
 export type { ApiError } from "./api/api-errors";
 export type { User } from "./auth/api";
 export type { FrontendModule, ModuleDefinition } from "./modules/contracts";
@@ -185,6 +187,8 @@ export { Tooltip } from "./ui/overlays/Tooltip";
 export { useOverlayPresence } from "./ui/overlays/useOverlayPresence";
 export { searchText, textMatcher } from "./ui/search";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
+
+export interface ModuleExtensions extends CoreExtensions {}
 
 export interface TranslationCatalogs {
   core: typeof import("./i18n").cs;

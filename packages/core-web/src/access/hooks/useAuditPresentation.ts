@@ -2,7 +2,7 @@ import type { AuditEventRead, PermissionRead } from "@bod/api-client/types.gen";
 import type { FieldDefinition, ResourceDefinition, Row } from "../../records/types";
 
 import { useRoleLabel } from "../../auth/roles";
-import { type MessageReference, messageLabel, useTranslation } from "../../i18n/runtime";
+import { messageLabel, useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { useRecordCatalog } from "../../records/catalog";
 import { field } from "../../records/fields";
@@ -75,7 +75,7 @@ export function useAuditPresentation(
   };
   const resourceFor = (event: AuditEventRead) =>
     resources.find((item) => item.id === event.entity_type);
-  const titles = useExtension<Record<string, MessageReference>>("access.audit-titles");
+  const titles = useExtension("access.audit-titles");
   const accountEvents: Record<string, string> = {
     "admin.bootstrapped": t("access.history.initialAdmin"),
     "password.changed": t("access.history.passwordChanged"),

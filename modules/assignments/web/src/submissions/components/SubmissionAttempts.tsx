@@ -1,6 +1,3 @@
-import type { ComponentType } from "react";
-import type { AttemptGradingProps } from "../../public";
-
 import {
   ChoiceGroup,
   DateText,
@@ -50,7 +47,7 @@ export function SubmissionAttempts({
   const [selected, setSelected] = useQueryValue("attempt");
   const rows = [...(query.data ?? [])].sort((a, b) => b.number - a.number);
   const attempt = rows.find((row) => row.id === selected) ?? rows[0];
-  const Grading = useExtension<ComponentType<AttemptGradingProps>>("assignments.attempt-grading");
+  const Grading = useExtension("assignments.attempt-grading");
   const gradingAllowed =
     query.data !== undefined &&
     !!attempt &&

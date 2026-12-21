@@ -1,4 +1,13 @@
-import type { ReactNode } from "react";
+import type { FieldDefinition } from "@bod/core";
+import type { ComponentType, ReactNode } from "react";
+
+declare module "@bod/core" {
+  interface ModuleExtensions {
+    "rooms.booking": ComponentType<RoomBookingProps>;
+    "rooms.transfer-link": ComponentType<{ from: string; to?: string }>;
+    "rooms.equipment-requirements": NonNullable<FieldDefinition["control"]>;
+  }
+}
 
 export interface RoomBookingProps {
   available: boolean;

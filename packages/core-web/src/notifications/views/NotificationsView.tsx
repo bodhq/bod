@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Bell, ClipboardCheck, Settings } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useQueryValue } from "../../hooks/useQueryValue";
@@ -17,8 +17,11 @@ import { RecordRow } from "../../ui/layout/RecordRow";
 import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
 import { notificationsApi } from "../api";
-import { NotificationPreferences } from "../components/NotificationPreferences";
 import { useInbox } from "../hooks/useInbox";
+
+const NotificationPreferences = lazy(async () => ({
+  default: (await import("../components/NotificationPreferences")).NotificationPreferences,
+}));
 
 export function NotificationsView() {
   const { t } = useTranslation();
@@ -64,7 +67,9 @@ export function NotificationsView() {
   return (
     <ModuleLayout title={t("notifications.title")} navigation={navigation}>
       {tab === "preferences" ? (
-        <NotificationPreferences />
+        <Suspense fallback={<LoadingState />}>
+          <NotificationPreferences />
+        </Suspense>
       ) : tab === "work" ? (
         <Panel className="ui-stack">
           <PanelHeader title={t("notifications.work")} />
