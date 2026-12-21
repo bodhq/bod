@@ -882,6 +882,11 @@
             "title": "Direct Conversations",
             "type": "integer"
           },
+          "unexpired_timetable_grants": {
+            "default": 0,
+            "title": "Unexpired Timetable Grants",
+            "type": "integer"
+          },
           "uploaded_files": {
             "default": 0,
             "title": "Uploaded Files",

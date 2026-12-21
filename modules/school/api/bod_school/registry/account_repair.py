@@ -8,8 +8,9 @@ from bod_core.modules import table_available
 from bod_core.operations.schemas import RevisionCommand
 from bod_core.operations.service import digest, execute, reject
 from bod_core.people.accounts import require_new_activation
+from bod_core.users.models import utcnow
 from pydantic import Field, StrictBool
-from sqlalchemy import func, select, update
+from sqlalchemy import Select, func, select, update
 
 from ..people import identity_conflict
 from .models import RegistryStudent
@@ -47,48 +48,76 @@ class AccountHistory(DomainRead):
     authored_messages: int = 0
     uploaded_files: int = 0
     active_calendar_subscriptions: int = 0
+    unexpired_timetable_grants: int = 0
 
 
-def account_history(current: DomainService, uid: UUID | None) -> AccountHistory:
+def account_history(
+    current: DomainService, uid: UUID | None, evidence: list[Any]
+) -> AccountHistory:
     result = AccountHistory()
     if not uid:
         return result
     repo = current.repo
+
+    def binding_count(query: Select[Any]) -> int:
+        # zmena vazby musi zneplatnit nahled i pri stejnem poctu polozek
+        bindings = [digest(tuple(row)) for row in repo.db.execute(query)]
+        evidence.append(sorted(bindings))
+        return len(bindings)
+
     files = repo.table("media_files")
     result.uploaded_files = repo.db.execute(
         select(func.count()).select_from(files).where(files.c.uploaded_by == uid)
     ).scalar_one()
     if table_available("timetable_calendar_subscriptions"):
         subscriptions = repo.table("timetable_calendar_subscriptions")
-        result.active_calendar_subscriptions = repo.db.execute(
-            select(func.count())
-            .select_from(subscriptions)
-            .where(
+        result.active_calendar_subscriptions = binding_count(
+            select(
+                subscriptions.c.id,
+                subscriptions.c.student_id,
+                subscriptions.c.role_code,
+            ).where(
                 subscriptions.c.owner_id == uid, subscriptions.c.revoked_at.is_(None)
             )
-        ).scalar_one()
+        )
+    if table_available("timetable_read_grants"):
+        grants = repo.table("timetable_read_grants")
+        result.unexpired_timetable_grants = binding_count(
+            select(
+                grants.c.id,
+                grants.c.group_id,
+                grants.c.valid_from,
+                grants.c.valid_to,
+                grants.c.starts_at,
+                grants.c.ends_at,
+            ).where(
+                grants.c.user_id == uid,
+                grants.c.revoked_at.is_(None),
+                grants.c.ends_at > utcnow(),
+            )
+        )
     if table_available("communication_team_members"):
         teams = repo.table("communication_team_members")
         messages = repo.table("messages")
         members = repo.table("conversation_members")
         conversations = repo.table("conversations")
-        result.active_teams = repo.db.execute(
-            select(func.count())
-            .select_from(teams)
-            .where(teams.c.user_id == uid, teams.c.removed_at.is_(None))
-        ).scalar_one()
+        result.active_teams = binding_count(
+            select(teams.c.team_id, teams.c.role, teams.c.joined_at).where(
+                teams.c.user_id == uid, teams.c.removed_at.is_(None)
+            )
+        )
         result.authored_messages = repo.db.execute(
             select(func.count()).select_from(messages).where(messages.c.sent_by == uid)
         ).scalar_one()
-        result.direct_conversations = repo.db.execute(
-            select(func.count())
+        result.direct_conversations = binding_count(
+            select(members.c.conversation_id, members.c.joined_at, members.c.removed_at)
             .select_from(
                 members.join(
                     conversations, conversations.c.id == members.c.conversation_id
                 )
             )
             .where(members.c.user_id == uid, conversations.c.kind == "direct")
-        ).scalar_one()
+        )
     return result
 
 
@@ -182,7 +211,10 @@ def repair(
         after = history(target)
         users = repo.rows("users", person_id=source)
         uid = users[0]["id"] if users else None
-        roles = current.access.repo.role_codes(uid) if uid else []
+        roles = {
+            code: current.access.repo.role_context(code)
+            for code in (current.access.repo.role_codes(uid) if uid else [])
+        }
         evidence.extend(
             [
                 uid,
@@ -192,7 +224,7 @@ def repair(
                 users[0]["updated_at"] if users else None,
             ]
         )
-        impact = account_history(current, uid)
+        impact = account_history(current, uid, evidence)
         bindings = repo.rows("registry_students", linked_user_id=uid) if uid else []
         evidence.extend(
             [
@@ -220,10 +252,7 @@ def repair(
             (not users[0]["is_active"] and not users[0]["activation_pending"])
             or uid == fresh.user.id
             or "admin" in roles
-            or any(
-                current.access.repo.role_context(code) not in (None, "student")
-                for code in roles
-            )
+            or any(scope not in (None, "student") for scope in roles.values())
         ):
             reason = "registry_repair_protected_account"
         elif not repo.rows("school_person_roles", person_id=target, role="student"):
