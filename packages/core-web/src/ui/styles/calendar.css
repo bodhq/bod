@@ -9,9 +9,15 @@
     max-height: min(var(--available-height), calc(100dvh - var(--bod-space-2)));
     padding: 0;
     border-radius: var(--radius-overlay);
+    overflow: clip;
+  }
+  .ui-date-range-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bod-space-1);
+    min-height: 0;
     overflow: auto;
-    scroll-padding-block: calc(var(--bod-layout-touch) + var(--bod-space-1))
-      calc(var(--bod-layout-touch) + var(--bod-space-4));
+    scroll-padding-block: var(--bod-space-2);
     overscroll-behavior: contain;
   }
   :root[data-corners="round"] .ui-date-range-popup {
@@ -20,6 +26,9 @@
   }
   .ui-date-range-control .ui-select-value {
     flex: 1;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
     text-align: start;
     font-variant-numeric: tabular-nums;
   }
@@ -37,9 +46,6 @@
   }
   .ui-date-range-heading {
     flex-wrap: nowrap;
-    position: sticky;
-    top: 0;
-    z-index: 1;
     flex-shrink: 0;
     background: var(--theme-surface-100);
     justify-content: space-between;
@@ -61,9 +67,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--bod-space-2);
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
     flex-shrink: 0;
     padding: var(--bod-space-2);
     border-top: 1px solid var(--color-border);
@@ -110,6 +113,30 @@
     font-weight: inherit;
     font-variant-numeric: tabular-nums;
     text-align: center;
+  }
+  .ui-clock-range {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+    gap: var(--bod-space-3);
+    padding: var(--bod-space-2);
+  }
+  .ui-clock-range fieldset {
+    min-width: 0;
+  }
+  .ui-clock-range legend {
+    margin-bottom: var(--bod-space-1);
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-medium);
+  }
+  .ui-clock-range .ui-clock-inputs {
+    gap: var(--bod-space-1);
+    font-size: var(--bod-type-control);
+  }
+  .ui-clock-range .ui-control {
+    padding-inline: var(--bod-space-1);
+  }
+  .ui-clock-range ~ .field-error {
+    padding: 0 var(--bod-space-3) var(--bod-space-2);
   }
   .ui-clock .ui-choice-group[data-layout="grid"] {
     --choice-padding: var(--bod-space-1);
@@ -171,6 +198,12 @@
     border: calc(var(--bod-space-1) / 2) solid transparent;
     background-clip: padding-box;
     font-size: var(--bod-type-control);
+  }
+  @container date-picker (width < 15rem) {
+    .ui-calendar-cell .ui-calendar-day,
+    .ui-calendar-weekday {
+      font-size: var(--bod-type-small);
+    }
   }
   .ui-calendar-outside {
     visibility: hidden;

@@ -210,7 +210,21 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
       outDir: resolve(root, "dist"),
       // otevrene vyvojove stranky musi docist i chunky predchoziho sestaveni
       emptyOutDir: !id || mode !== "development",
-      ...(id ? { rollupOptions: { input: resolve(source, "entry.tsx") } } : {}),
+      rolldownOptions: id
+        ? { input: resolve(source, "entry.tsx") }
+        : {
+            output: {
+              codeSplitting: {
+                includeDependenciesRecursively: false,
+                groups: [
+                  {
+                    name: "calendar-vendor",
+                    test: /node_modules[\\/](?:@daypicker[\\/]react|react-day-picker|date-fns)[\\/]/,
+                  },
+                ],
+              },
+            },
+          },
     },
     server: {
       proxy: {

@@ -7,7 +7,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { dateLabel, schoolInstant, schoolTimeZone, today } from "../../time/school";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
-import { type Clock, ClockFields, clockValue } from "./ClockFields";
+import { ClockFields, clockValue, readClock } from "./ClockFields";
 import { DatePickerField } from "./DatePickerField";
 import { calendarDate, calendarValue } from "./date-values";
 
@@ -25,11 +25,6 @@ export function DateTimePicker(props: PickerProps) {
 
 export function TimePicker(props: PickerProps) {
   return <ClockPicker {...props} timeOnly />;
-}
-
-function readClock(time: string): Clock {
-  const [hour, minute] = time.split(":");
-  return { hour: hour || "08", minute: minute || "00" };
 }
 
 function ClockPicker({

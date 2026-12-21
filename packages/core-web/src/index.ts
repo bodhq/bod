@@ -216,6 +216,7 @@ export { ChoicePicker, type PickerChoice } from "./ui/forms/ChoicePicker";
 export { DatePicker } from "./ui/forms/DatePicker";
 export { DateRangePicker, type DateRangeValue } from "./ui/forms/DateRangePicker";
 export { DateTimePicker, TimePicker } from "./ui/forms/DateTimePicker";
+export { DateTimeRangePicker, TimeRangePicker } from "./ui/forms/DateTimeRangePicker";
 export { EmojiPicker } from "./ui/forms/EmojiPicker";
 export { ReactionButton } from "./ui/forms/ReactionButton";
 export { SelectionPicker } from "./ui/forms/SelectionPicker";
