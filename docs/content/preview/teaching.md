@@ -18,6 +18,14 @@ rezervovatelné učebny. S oprávněním k rezervaci se u volné učebny objeví
 Teprve **Rezervovat tento termín** odešle rezervaci. Kapacita učebny udává
 počet míst pro žáky, místnost se rezervuje jako celek.
 
+## Změna kapacity nebo dostupnosti učebny
+
+Před uložením zkontrolujte výuku a rezervace ve vybraném období. Pokud
+některé dopady spadají mimo něj, zvolte **Zkontrolovat celé období**.
+Když od kontroly přibyla rezervace, použijte **Obnovit náhled** a projděte
+změny znovu. Pokud v učebně stále probíhá naplánovaná výuka, před vyřazením
+učebny nejprve zajistěte jinou místnost.
+
 ## Změny v týdnu
 
 V **Týdenním rozvrhu** vyberte **Podle data**. Pokud má vybraná třída,
@@ -37,8 +45,9 @@ kdy se má skutečně učit.
 3. Výsledek najdete v **Podaných požadavcích**. Dokud škola nerozhodne,
    můžete požadavek stáhnout.
 
-U již změněné hodiny můžete požádat o zrušení. Další přesun domluvte se
-správcem rozvrhu, aby zkontroloval také suplujícího a učebnu.
+O nový termín můžete požádat také u hodiny, kterou suplujete. Při samotném
+přesunu zůstává stejný vyučující a učebna. Pokud hodina neměla přidělenou
+učebnu, nepřidělí se jí ani po přesunu.
 
 Pokud se mezitím změnil rozvrh, další odeslání znovu ověří vybranou
 hodinu. Když se změnila přímo tato hodina, vraťte se na seznam a vyberte
@@ -49,9 +58,10 @@ Pokud jste formulář zavřeli, zkontrolujte nejdřív podané požadavky.
 
 V **Suplování** otevřete **Návrhy změn** a vyberte **Prohlédnout požadavek**.
 Porovnejte datum, čas, vyučujícího a učebnu před změnou a podle návrhu.
-Pokud by přesun bez výslovného požadavku změnil také vyučujícího nebo
-učebnu, web schválení zablokuje. Do poznámky k rozhodnutí napište důvod,
-požadavek zamítněte a potřebný přesun připravte v **Hodinách a změnách**.
+Pokud náhled ukazuje jiné hodiny nebo obsazení než žádost, schválení se
+zablokuje. Zavřete požadavek, obnovte rozvrh a znovu ho otevřete. Pokud
+rozdíl trvá, můžete požadavek s vysvětlením zamítnout a změnu připravit
+v **Hodinách a změnách**.
 
 ## Výuka při školní akci
 
@@ -87,6 +97,17 @@ Zkontrolujte název a týden. **Stáhnout vybraný rozvrh (.ics)** a **Stáhnout
 zahrnou výuku z tohoto výběru. Stažené soubory se dále neaktualizují.
 Máte-li také osobní rozvrh, v části **Osobní rozvrh bez filtrů** najdete
 jeho vlastní soubor a [průběžný odběr](../guides/timetable.md#jak-dostanu-rozvrh-do-kalendáře).
+
+## Který pokus učitel hodnotil
+
+V **Úkolech a aktivitách** otevřete zadání a odevzdané řešení. U více
+pokusů vyberte číslo pokusu. Zveřejněné známky přiřazené tomuto pokusu
+najdete pod řešením. Výběrem známky přejdete na její detail v **Hodnocení**.
+Odtud lze otevřít stejný pokus znovu.
+
+Každý pokus má vlastní výsledky. Pokud u posledního pokusu známku nevidíte,
+podívejte se i na předchozí. Žák a oprávněný rodič vidí zveřejněné
+hodnocení, pokud mají přístup k úkolu i známce.
 
 ## Správa třídnice
 

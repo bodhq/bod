@@ -143,6 +143,16 @@ Import nevydává hesla. Po dokončení otevřete **Správu přístupu** a nový
 účtům vydejte dočasná přístupová hesla přes obnovení hesla. Každému člověku
 předejte pouze jeho vlastní údaje. Opakování importu není obnovením hesel.
 
+## Odvolání náhledu importu
+
+Zavřením dialogu zůstává náhled na serveru aktivní až do vypršení platnosti.
+Pokud jste například zvolili nesprávnou třídu, otevřete připravený náhled,
+zvolte **Odvolat náhled** a potvrďte odvolání. Původní náhled už nelze použít
+k importu. Po opravě údajů vytvořte nový.
+
+Po výpadku spojení nejdřív ověřte stav v seznamu posledních importů.
+Odvolat lze jen dosud platný náhled. Již dokončený import tím nevrátíte.
+
 ## Zařazení a kontakty žáka
 
 Ve **Škole → Třídy a žáci** otevřete třídu. Seznam ukazuje žáky zařazené
