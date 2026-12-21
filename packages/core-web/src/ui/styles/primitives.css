@@ -1530,6 +1530,17 @@
     color: var(--status-destructive);
     background: var(--status-danger-background);
   }
+  @container (width < 18rem) {
+    .ui-error-copy {
+      align-items: flex-start;
+      gap: var(--bod-space-2);
+    }
+    .ui-error-icon {
+      inline-size: 1.5em;
+      block-size: 1.5em;
+      padding: 0.2em;
+    }
+  }
   .ui-recovery-page {
     justify-content: center;
     align-items: center;
@@ -1709,12 +1720,39 @@
   .dialog-footer {
     flex-shrink: 0;
     min-width: 0;
-    max-height: 45dvh;
-    overflow: auto;
     padding: var(--bod-space-3) var(--dialog-padding);
     padding-bottom: max(var(--bod-space-3), var(--bod-safe-bottom));
     border-top: 1px solid var(--color-border);
     background: var(--color-surface-100);
+  }
+  :is(.app-dialog[data-presentation="dialog"], .ui-date-range-popup)[data-scroll-all] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--bod-space-2);
+  }
+  [data-scroll-all] > :is(.dialog-content, .ui-date-range-content) {
+    flex: none;
+    overflow: visible;
+  }
+  .app-dialog [role="alert"]:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: min(var(--radius-control), var(--bod-space-2));
+  }
+  /* prazdny zivy region zustava dostupny ctecce */
+  .dialog-footer
+  .form-action-status:has(> .ui-form-feedback:only-child > [role="status"]:only-child:empty) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  @container (16rem <= width <= 26rem) {
+    .dialog-footer .form-actions:has(> .ui-button + .ui-button:last-child) > .ui-button {
+      flex-basis: calc((100% - var(--bod-space-2)) / 2);
+      align-self: stretch;
+    }
   }
   .dialog-footer .form-actions {
     padding: 0;

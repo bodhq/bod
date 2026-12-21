@@ -7,6 +7,7 @@ import { useDiscardChanges } from "../../hooks/useDiscardChanges";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { toast } from "../../ui/feedback/toast";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { StepProgress } from "../../ui/navigation/StepProgress";
@@ -127,6 +128,7 @@ export function CommandForm({
         try {
           if (onSaved) onSaved(result);
           else onClose();
+          if (submitLabel == null) toast.success(t("copy.changeSaved"));
         } catch (reason) {
           setError(reason);
         } finally {
