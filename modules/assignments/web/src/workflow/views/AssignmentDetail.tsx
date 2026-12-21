@@ -8,8 +8,8 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -292,12 +292,7 @@ export function AssignmentDetail({
               )
             }
           </AsyncList>
-          <Pagination
-            offset={submissions.offset}
-            count={submissions.data?.length ?? 0}
-            pending={submissions.isFetching}
-            onChange={submissions.setOffset}
-          />
+          <LoadMore {...submissions.continuation} />
         </Panel>
       )}
     </div>

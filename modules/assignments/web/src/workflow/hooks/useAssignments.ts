@@ -13,7 +13,7 @@ import type {
   WorkGroupCreate,
 } from "@bod/api-client";
 
-import { collectPages, request, useDomainCommand, usePagedCollection } from "@bod/core";
+import { collectPages, request, useCollectionSeries, useDomainCommand } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 export const useAssignments = () =>
   useQuery({
@@ -30,14 +30,14 @@ export const useAssignments = () =>
   });
 
 export const useSubmissions = (id: string, enabled = true) =>
-  usePagedCollection<SubmissionRead>(
+  useCollectionSeries<SubmissionRead>(
     "assignments",
     `/api/v1/assignments/${id}/submissions`,
     {},
     enabled,
   );
 export const useSubmissionHistory = (id: string, enabled = true) =>
-  usePagedCollection<SubmissionHistoryRead>(
+  useCollectionSeries<SubmissionHistoryRead>(
     "assignments",
     `/api/v1/assignments/submissions/${id}/history`,
     {},

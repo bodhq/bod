@@ -41,7 +41,7 @@ export function useReviewQueue(id: string, enabled: boolean, selected: string) {
     offset,
     pageSize,
     matched: filtered.length,
-    students: filtered.slice(offset, offset + pageSize),
+    students: filtered.slice(0, offset + pageSize),
     submitted: rows.filter((row) => row.submission_id).length,
     total: rows.length,
     pending: pending.length,

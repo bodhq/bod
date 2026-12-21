@@ -62,7 +62,7 @@ export const cs = {
   batchBlocked: "Některé záznamy nelze uložit. Opravte je a připravte nový náhled.",
   batchConfirm: "Potvrdit změnu",
   batchBack: "Zpět k úpravám",
-  batchPublish: "Zveřejnit koncepty na této stránce",
+  batchPublish: "Zveřejnit načtené koncepty ({{count}})",
   batchPublicationHint:
     "Zveřejnění zpřístupní vybrané výsledky oprávněným žákům a rodičům. Tento příkaz neposílá oznámení.",
   batchMixedHint: "Známky a výsledky bez známky ukládejte a zveřejňujte samostatně.",
@@ -165,7 +165,7 @@ export const en = {
   batchBlocked: "Some records cannot be saved. Correct them and prepare a new preview.",
   batchConfirm: "Confirm changes",
   batchBack: "Back to editing",
-  batchPublish: "Publish drafts on this page",
+  batchPublish: "Publish loaded drafts ({{count}})",
   batchPublicationHint:
     "Publishing makes the selected results available to eligible students and parents. This action does not send notifications.",
   batchMixedHint: "Save and publish grades separately from outcomes without a grade.",

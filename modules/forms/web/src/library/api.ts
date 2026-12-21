@@ -24,8 +24,8 @@ import {
   collectPages,
   downloadText,
   request,
+  useCollectionSeries,
   useDomainCommand,
-  usePagedCollection,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 export const useForms = () =>
@@ -55,7 +55,7 @@ export const useFormVersion = (id: string) =>
   });
 
 export const useResponses = (id: string, enabled = true) =>
-  usePagedCollection<ResponseRead>("forms", `/api/v1/forms/versions/${id}/responses`, {}, enabled);
+  useCollectionSeries<ResponseRead>("forms", `/api/v1/forms/versions/${id}/responses`, {}, enabled);
 export const useMyResponse = (id: string, user: string | undefined, enabled: boolean) =>
   useQuery({
     queryKey: ["forms", "my-response", id, user],

@@ -4,12 +4,12 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   ProgressMeter,
+  usePagedRows,
+  usePageSeries,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { formApi } from "../../library/api";
 
@@ -23,11 +23,19 @@ export function FormProgress({
   draft: boolean;
 }) {
   const { t } = useTranslation("forms");
-  const [offset, setOffset] = useState(0);
-  const query = useQuery({
-    queryKey: ["forms", "progress", id, offset],
-    queryFn: ({ signal }) => formApi.progress(id, offset, signal),
-  });
+
+  const query = usePageSeries(
+    (offset) => ({
+      queryKey: ["forms", "progress", id, offset],
+      queryFn: ({ signal }) => formApi.progress(id, offset, signal),
+    }),
+    {
+      size: 50,
+      count: (p) => p.missing.length,
+      total: (p) => p.matched_count,
+      merge: (pages) => ({ ...pages[0], missing: pages.flatMap((p) => p.missing) }),
+    },
+  );
   return (
     <div className="form-progress">
       {query.isPending ? (
@@ -66,13 +74,7 @@ export function FormProgress({
                   ))}
                 </ul>
               )}
-              <Pagination
-                offset={offset}
-                count={query.data.missing.length}
-                total={query.data.matched_count}
-                pending={query.isFetching}
-                onChange={setOffset}
-              />
+              <LoadMore {...query.continuation} />
             </DetailSection>
           )}
         </>
@@ -89,11 +91,14 @@ export function ResponseHistory({
   responseId: string;
 }) {
   const { t } = useTranslation("forms");
-  const [offset, setOffset] = useState(0);
-  const query = useQuery({
-    queryKey: ["forms", "response-history", versionId, responseId, offset],
-    queryFn: ({ signal }) => formApi.history(versionId, responseId, offset, signal),
-  });
+
+  const query = usePagedRows(
+    (offset) => ({
+      queryKey: ["forms", "response-history", versionId, responseId, offset],
+      queryFn: ({ signal }) => formApi.history(versionId, responseId, offset, signal),
+    }),
+    50,
+  );
   return (
     <DetailSection title={t("responseHistory")}>
       {query.isPending ? (
@@ -113,12 +118,7 @@ export function ResponseHistory({
               </li>
             ))}
           </ul>
-          <Pagination
-            offset={offset}
-            count={query.data.length}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </DetailSection>

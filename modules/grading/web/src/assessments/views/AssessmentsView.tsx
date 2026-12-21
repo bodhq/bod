@@ -7,9 +7,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   ModuleLayout,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -47,7 +47,7 @@ export function AssessmentsView({ navigation }: { navigation: ReactNode }) {
           onClose={() => select("")}
           onSaved={(assessment) => {
             setCreated(assessment);
-            list.setOffset(0);
+
             select(assessment.id);
           }}
         />
@@ -123,15 +123,7 @@ export function AssessmentsView({ navigation }: { navigation: ReactNode }) {
               ))}
             </ul>
           )}
-          <Pagination
-            offset={list.offset}
-            count={list.data?.length ?? 0}
-            pending={list.isFetching}
-            onChange={(offset) => {
-              select("");
-              list.setOffset(offset);
-            }}
-          />
+          <LoadMore {...list.continuation} />
         </Panel>
       )}
     </ModuleLayout>

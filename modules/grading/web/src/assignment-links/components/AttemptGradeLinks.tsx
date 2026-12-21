@@ -10,8 +10,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MoreRows,
   NavigationLink,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -79,7 +79,7 @@ export function AttemptGradeLinks(props: AttemptGradingProps) {
         <EmptyState title={t("attemptLinks.empty")} />
       ) : (
         <ul className="ui-plain-list">
-          {props.gradeIds.slice(start, start + 20).map((id) => {
+          {props.gradeIds.slice(0, start + 20).map((id) => {
             const grade = grades.data?.find((row) => row.id === id);
             return grade ? (
               <LinkedGrade key={id} grade={grade} onRemove={setRemoving} />
@@ -96,13 +96,7 @@ export function AttemptGradeLinks(props: AttemptGradingProps) {
           onClose={() => setRemoving(null)}
         />
       )}
-      <Pagination
-        offset={start}
-        pageSize={20}
-        total={props.gradeIds.length}
-        count={props.gradeIds.slice(start, start + 20).length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={20} total={props.gradeIds.length} onChange={setOffset} />
     </Panel>
   );
 }

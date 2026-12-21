@@ -14,11 +14,17 @@ import type {
   SetOutcome,
 } from "@bod/api-client";
 
-import { collectPages, request, useDomainCommand, usePagedCollection } from "@bod/core";
+import {
+  collectPages,
+  request,
+  useCollectionSeries,
+  useDomainCommand,
+  usePageSeries,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 export const assessmentPath = "/api/v1/grading/assessments";
-export const useAssessments = () => usePagedCollection<AssessmentRead>("grading", assessmentPath);
+export const useAssessments = () => useCollectionSeries<AssessmentRead>("grading", assessmentPath);
 export const useOutcomes = (id: string, staff: boolean) =>
   useQuery({
     queryKey: ["grading", "assessment-outcomes", id],
@@ -42,50 +48,58 @@ export const usePublishedOutcomes = (id: string, enabled: boolean) =>
         signal,
       }),
   });
-export function useAssessmentRoster(assessment: AssessmentRead, offset: number, enabled: boolean) {
-  return useQuery({
-    queryKey: ["grading", "assessment-roster", assessment.id, assessment.revision, offset],
-    enabled,
-    queryFn: async ({ signal }) => {
-      const query = {
-        group_id: assessment.group_id,
-        subject_id: assessment.subject_id,
-        period_from: assessment.period_from,
-        period_to: assessment.period_to,
-        roster_on: assessment.graded_on,
-        student_offset: offset,
-        student_limit: 50,
-        grade_limit: 500,
-      };
-      const first = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
-        signal,
-        query,
-      });
-      let page = first;
-      let gradeOffset = 0;
-      const students = first.students.map((student) => ({
-        ...student,
-        grades: [...student.grades],
-      }));
-      while (page.grades_truncated) {
-        gradeOffset += 500;
-        page = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
+export function useAssessmentRoster(assessment: AssessmentRead, enabled: boolean) {
+  return usePageSeries(
+    (offset) => ({
+      queryKey: ["grading", "assessment-roster", assessment.id, assessment.revision, offset],
+      enabled,
+      queryFn: async ({ signal }) => {
+        const query = {
+          group_id: assessment.group_id,
+          subject_id: assessment.subject_id,
+          period_from: assessment.period_from,
+          period_to: assessment.period_to,
+          roster_on: assessment.graded_on,
+          student_offset: offset,
+          student_limit: 50,
+          grade_limit: 500,
+        };
+        const first = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
           signal,
-          query: { ...query, grade_offset: gradeOffset },
+          query,
         });
-        for (const student of page.students) {
-          const target = students.find((row) => row.student_id === student.student_id);
-          if (target)
-            target.grades.push(
-              ...student.grades.filter(
-                (grade) => !target.grades.some((existing) => existing.id === grade.id),
-              ),
-            );
+        let page = first;
+        let gradeOffset = 0;
+        const students = first.students.map((student) => ({
+          ...student,
+          grades: [...student.grades],
+        }));
+        while (page.grades_truncated) {
+          gradeOffset += 500;
+          page = await request<GradebookRead>("GET", "/api/v1/grading/gradebook", {
+            signal,
+            query: { ...query, grade_offset: gradeOffset },
+          });
+          for (const student of page.students) {
+            const target = students.find((row) => row.student_id === student.student_id);
+            if (target)
+              target.grades.push(
+                ...student.grades.filter(
+                  (grade) => !target.grades.some((existing) => existing.id === grade.id),
+                ),
+              );
+          }
         }
-      }
-      return { ...first, students };
+        return { ...first, students };
+      },
+    }),
+    {
+      size: 50,
+      count: (p) => p.students.length,
+      total: (p) => p.student_total,
+      merge: (pages) => ({ ...pages[0], students: pages.flatMap((p) => p.students) }),
     },
-  });
+  );
 }
 export function useAssessmentActions() {
   const command = useDomainCommand("grading");

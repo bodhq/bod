@@ -9,8 +9,8 @@ import {
   DateText,
   DetailSection,
   EmptyState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   personIdFor,
@@ -185,12 +185,7 @@ export function SubmissionDetail({
                   )
                 }
               </AsyncList>
-              <Pagination
-                offset={history.offset}
-                count={history.data?.length ?? 0}
-                pending={history.isFetching}
-                onChange={history.setOffset}
-              />
+              <LoadMore {...history.continuation} />
             </Panel>
           )}
         </div>

@@ -8,10 +8,11 @@ import {
   DetailSection,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Textarea,
   TextContent,
   useConfirm,
+  usePagedRows,
   usePermissions,
   useTranslation,
   ValueText,
@@ -222,13 +223,16 @@ function ExceptionOptions({ grade, ids }: { grade: Mark; ids: Set<string> }) {
 
 function ExceptionHistory({ policy, student }: { policy: string; student: string }) {
   const { t } = useTranslation("grading");
-  const [offset, setOffset] = useState(0);
+
   const [selected, setSelected] = useState<string>();
   const pageSize = 5;
-  const query = useQuery(policyQueries.exceptions(policy, student, offset, pageSize + 1));
+  const query = usePagedRows(
+    (offset) => policyQueries.exceptions(policy, student, offset, pageSize),
+    pageSize,
+  );
   if (query.error) return <ErrorState error={query.error} onRetry={query.refetch} />;
   if (!query.data) return <LoadingState layout="inline" />;
-  if (!query.data.length && !offset) return null;
+  if (!query.data.length) return null;
   const states = {
     active: "exceptionReady",
     expired: "exceptionExpired",
@@ -237,7 +241,7 @@ function ExceptionHistory({ policy, student }: { policy: string; student: string
   } as const;
   return (
     <DetailSection title={t("previousExceptions")}>
-      {query.data.slice(0, pageSize).map((item) => (
+      {query.data.map((item) => (
         <div className="ui-stack" key={item.id}>
           <Button
             type="button"
@@ -250,18 +254,7 @@ function ExceptionHistory({ policy, student }: { policy: string; student: string
           {selected === item.id && <ExceptionDetail id={item.id} />}
         </div>
       ))}
-      {(offset > 0 || query.data.length > pageSize) && (
-        <Pagination
-          offset={offset}
-          count={Math.min(pageSize, query.data.length)}
-          total={offset + query.data.length}
-          pageSize={pageSize}
-          onChange={(value) => {
-            setSelected(undefined);
-            setOffset(value);
-          }}
-        />
-      )}
+      <LoadMore {...query.continuation} />
     </DetailSection>
   );
 }

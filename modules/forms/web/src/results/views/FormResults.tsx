@@ -5,7 +5,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  NavigationButton,
+  LoadMore,
   ProgressMeter,
   TextContent,
   useTranslation,
@@ -15,20 +15,13 @@ import { useState } from "react";
 import { useFormResults } from "../hooks/useFormResults";
 
 function Comments({ items }: { items: FieldResults["comments"] }) {
-  const { t } = useTranslation("forms");
   const [limit, setLimit] = useState(3);
   return (
     <div className="form-comments">
       {items.slice(0, limit).map((item) => (
         <TextContent key={item.id}>{item.text}</TextContent>
       ))}
-      {items.length > limit && (
-        <div className="page-actions">
-          <NavigationButton size="default" onClick={() => setLimit(limit + 10)}>
-            {t("library.showMore")}
-          </NavigationButton>
-        </div>
-      )}
+      <LoadMore loaded={limit} hasMore={items.length > limit} onLoad={() => setLimit(limit + 10)} />
     </div>
   );
 }

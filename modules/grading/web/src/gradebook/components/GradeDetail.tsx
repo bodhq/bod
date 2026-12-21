@@ -9,9 +9,9 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  LoadMore,
   NavigationButton,
   NavigationLink,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -250,12 +250,7 @@ export function GradeDetail({
                 )
               }
             </AsyncList>
-            <Pagination
-              offset={history.offset}
-              count={history.data?.length ?? 0}
-              pending={history.isFetching}
-              onChange={history.setOffset}
-            />
+            <LoadMore {...history.continuation} />
           </>
         )}
       </Panel>

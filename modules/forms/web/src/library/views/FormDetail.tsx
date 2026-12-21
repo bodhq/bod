@@ -10,8 +10,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -339,12 +339,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
                 )
               }
             </AsyncList>
-            <Pagination
-              offset={responses.offset}
-              count={responses.data?.length ?? 0}
-              pending={responses.isFetching}
-              onChange={responses.setOffset}
-            />
+            <LoadMore {...responses.continuation} />
           </DetailSection>
         )}
         {selectedResponse && (
