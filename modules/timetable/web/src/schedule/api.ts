@@ -1,11 +1,10 @@
-import type { LunchInterval } from "@bod/api-client";
-
 import {
+  lunchIntervalsApiV1TimetableLunchIntervalsGet,
   materializeApiV1TimetableMaterializePost,
   scheduleApiV1TimetableScheduleGet,
   scheduleBellScheduleApiV1TimetableScheduleBellScheduleGet,
 } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, request } from "@bod/core";
+import { apiClient, apiData } from "@bod/core";
 
 export async function getSchedule(
   from: string,
@@ -49,14 +48,17 @@ export async function getScheduleBellSchedule(from: string, to: string, signal?:
   );
 }
 
-export function getLunchIntervals(
+export async function getLunchIntervals(
   from: string,
   to: string,
   studentId: string,
   signal?: AbortSignal,
 ) {
-  return request<LunchInterval[]>("GET", "/api/v1/timetable/lunch-intervals", {
-    query: { date_from: from, date_to: to, ...(studentId ? { student_id: studentId } : {}) },
-    signal,
-  });
+  return apiData(
+    await lunchIntervalsApiV1TimetableLunchIntervalsGet({
+      client: apiClient,
+      query: { date_from: from, date_to: to, ...(studentId ? { student_id: studentId } : {}) },
+      signal,
+    }),
+  );
 }
