@@ -201,7 +201,9 @@ def calculate_series(
                 local_date=local_start.date(),
                 starts_at=start,
                 ends_at=end,
-                status="available" if available >= payload.quantity else "unavailable",
+                status="available"
+                if verified and available >= payload.quantity
+                else "unavailable",
                 verified=verified,
                 available_quantity=available,
                 reasons=reasons,
