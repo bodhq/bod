@@ -1,4 +1,4 @@
-import type { FormField } from "@bod/api-client";
+import type { FormField, FormFieldRules } from "@bod/api-client";
 
 import { zCreateForm, zFieldCondition, zFormField, zManageVersion } from "@bod/api-client/zod.gen";
 
@@ -42,15 +42,9 @@ export function rejectedField(error: unknown) {
   return typeof id === "string" ? id : undefined;
 }
 
-export type FieldRules = {
-  default_max_files: number;
-  default_text_max_length: Record<string, number>;
-  max_option_length: number;
-  max_rating_label_length: number;
-  min_rating_labels: number;
-};
+export type { FormFieldRules as FieldRules } from "@bod/api-client";
 
-export function withFieldDefaults(field: FormField, rules?: FieldRules | null): FormField {
+export function withFieldDefaults(field: FormField, rules?: FormFieldRules | null): FormField {
   if (!rules) return field;
   if (field.type === "file" && field.max_files == null)
     return { ...field, max_files: rules.default_max_files };

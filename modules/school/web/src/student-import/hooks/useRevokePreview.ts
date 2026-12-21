@@ -10,8 +10,7 @@ export function useRevokePreview(plan: ImportPreview | undefined | null) {
   const command = useDomainCommand("import-revocation");
   const client = useQueryClient();
   const { t } = useTranslation("school");
-  const revoke = studentImportApi.revoke;
-  if (!revoke || plan?.status !== "preview") return;
+  if (plan?.status !== "preview") return;
 
   const { id, revision } = plan;
   return () =>
@@ -27,7 +26,10 @@ export function useRevokePreview(plan: ImportPreview | undefined | null) {
             key: [id],
             body: { expected_revision: revision },
             execute: async (command_id) => {
-              const result = await revoke(id, { command_id, expected_revision: revision });
+              const result = await studentImportApi.revoke(id, {
+                command_id,
+                expected_revision: revision,
+              });
               if (result.id !== id || result.status !== "revoked")
                 throw new Error(t("import.changedReview"));
             },
