@@ -215,6 +215,7 @@ def confirm(
             plan.status = "completed"
             plan.completed_at = utcnow()
             current.repo.add(plan)
+            result_key = "records" if request.mode == "records" else "rows"
             current.access.repo.audit(
                 fresh,
                 "school.import_completed",
@@ -222,7 +223,7 @@ def confirm(
                 str(plan_id),
                 after={
                     **({"profile": profile} if profile is not None else {}),
-                    "row_count": len(response["rows"]),
+                    "row_count": len(response[result_key]),
                     "parent_row_count": len(response["parents"]),
                     "parent_link_count": len(response["parent_links"]),
                 },
