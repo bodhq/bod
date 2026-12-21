@@ -2512,6 +2512,22 @@
 }
 
 @layer components {
+  .ui-load-more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--bod-space-2);
+    font-size: var(--bod-type-caption);
+    color: var(--color-text-secondary);
+  }
+  .ui-load-more > :empty {
+    display: none;
+  }
+  .ui-load-more .ui-navigation-button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .ui-pagination {
     display: flex;
     flex-wrap: wrap;

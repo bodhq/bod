@@ -11,8 +11,8 @@ import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { LoadMore } from "../../ui/navigation/LoadMore";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
-import { Pagination } from "../../ui/navigation/Pagination";
 import { AccountCreation } from "./AccountCreation";
 import { AccountProfileDialog } from "./AccountProfileDialog";
 import { AccountRolesDialog } from "./AccountRolesDialog";
@@ -24,8 +24,6 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
   const [assigning, setAssigning] = useState<UserRead | null>(null);
   const [editing, setEditing] = useState<UserRead | null>(null);
   const {
-    accountsOffset,
-    setAccountsOffset,
     accountsSearch,
     setAccountsSearch,
     issuedAccounts,
@@ -125,7 +123,6 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
               onClick={() => {
                 setAccountsSearch("");
                 setAccountsFilter({ status: "all", role: "" });
-                setAccountsOffset(0);
               }}
             >
               {t("access.clearFilters")}
@@ -135,7 +132,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
         <AsyncList
           state={queryContent(accountsQuery, () => accounts)}
           onRetry={() => accountsQuery.refetch()}
-          label={t("access.accountsPagination")}
+          label={t("access.accounts")}
           className="ui-plain-list"
           empty={
             <EmptyState
@@ -153,16 +150,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
             />
           )}
         </AsyncList>
-        {!focused && (
-          <Pagination
-            label={t("access.accountsPagination")}
-            offset={accountsOffset}
-            count={accounts.length}
-            total={accountsQuery.data?.total}
-            pending={accountsQuery.isFetching}
-            onChange={setAccountsOffset}
-          />
-        )}
+        {!focused && <LoadMore {...accountsQuery.continuation} />}
       </Panel>
       {assigning && (
         <AccountRolesDialog

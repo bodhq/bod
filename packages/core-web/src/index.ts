@@ -33,6 +33,7 @@ export {
   useDomainCommand,
 } from "./api/hooks/useDomainCommand";
 export { usePagedCollection } from "./api/hooks/usePagedCollection";
+export { usePagedRows, usePageSeries } from "./api/hooks/usePageSeries";
 export { collectPages, PAGE_SIZE } from "./api/pagination";
 export { QueryProvider } from "./api/QueryProvider";
 export { apiData, apiNullableData, apiVoid } from "./api/result";
@@ -170,6 +171,7 @@ export { ValueGroup, ValueText } from "./ui/layout/ValueText";
 export { observeBarHeight } from "./ui/layout/viewport";
 export { playMotion } from "./ui/motion";
 export { type PageCommand, usePageCommands } from "./ui/navigation/commands";
+export { LoadMore, type LoadMoreProps, MoreRows } from "./ui/navigation/LoadMore";
 export { matchesNavigationPath } from "./ui/navigation/NavList";
 export { StepProgress } from "./ui/navigation/StepProgress";
 export { useActiveNavigation } from "./ui/navigation/useActiveNavigation";

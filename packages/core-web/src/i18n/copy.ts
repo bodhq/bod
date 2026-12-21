@@ -48,8 +48,8 @@ export const cs = {
   "copy.tryAgain": "Zkusit znovu ",
   "copy.theResourceIsEmptyCreateTheRequired":
     "Evidence „{{value0}}“ je prázdná. Nejprve zde založte potřebný záznam.",
-  "copy.thereAreNoAccountsOnThisPage": "Na této stránce nejsou žádné účty.",
-  "copy.thereAreNoRecordsForTheSelected": "Na této stránce nejsou záznamy pro vybraný školní rok. ",
+  "copy.thereAreNoAccountsOnThisPage": "Nejsou dostupné žádné účty.",
+  "copy.thereAreNoRecordsForTheSelected": "Pro vybraný školní rok nejsou žádné záznamy.",
   "copy.previous": "Předchozí ",
   "copy.next": "Další ",
   "copy.backTo": "← Zpět na ",
@@ -69,7 +69,7 @@ export const cs = {
   "copy.openAnItemToManageItsContents": "Otevřete položku a spravujte její obsah na jednom místě.",
   "copy.noMatchingRecords": "Žádné odpovídající záznamy",
   "copy.nothingHereYet": "Zatím tu nic není",
-  "copy.changeTheSearchOrGoToAnother": "Změňte hledaný výraz nebo přejděte na jinou stránku.",
+  "copy.changeTheSearchOrGoToAnother": "Zkuste jiný hledaný výraz.",
   "copy.recordsAppearAfterTheyAreCreatedIn":
     "Záznamy se zobrazí po jejich vytvoření v příslušné agendě.",
   "copy.createTheFirstRecordWithTheButton": "První záznam založíte tlačítkem „{{value0}}“.",
@@ -168,9 +168,8 @@ export const en = {
   "copy.tryAgain": "Try again ",
   "copy.theResourceIsEmptyCreateTheRequired":
     "The {{value0}} resource is empty. Create the required record there first.",
-  "copy.thereAreNoAccountsOnThisPage": "There are no accounts on this page.",
-  "copy.thereAreNoRecordsForTheSelected":
-    "There are no records for the selected school year on this page. ",
+  "copy.thereAreNoAccountsOnThisPage": "There are no available accounts.",
+  "copy.thereAreNoRecordsForTheSelected": "There are no records for the selected school year.",
   "copy.previous": "Previous ",
   "copy.next": "Next ",
   "copy.backTo": "Back to ",
@@ -191,7 +190,7 @@ export const en = {
   "copy.openAnItemToManageItsContents": "Open an item to manage its contents in one place.",
   "copy.noMatchingRecords": "No matching records",
   "copy.nothingHereYet": "Nothing here yet",
-  "copy.changeTheSearchOrGoToAnother": "Change the search or go to another page.",
+  "copy.changeTheSearchOrGoToAnother": "Try another search.",
   "copy.recordsAppearAfterTheyAreCreatedIn":
     "Records appear after they are created in the relevant agenda.",
   "copy.createTheFirstRecordWithTheButton": "Create the first record with the {{value0}} button.",

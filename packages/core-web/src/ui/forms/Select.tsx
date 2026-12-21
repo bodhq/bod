@@ -6,6 +6,7 @@ import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { forwardRef, useCallback, useId, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { LoadMore, type LoadMoreProps } from "../navigation/LoadMore";
 import { PopupBounds } from "../overlays/PopupBounds";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 import { selectOptions } from "./select-options";
@@ -21,6 +22,7 @@ export interface SelectProps
   children: ReactNode;
   required?: boolean;
   searchable?: boolean;
+  continuation?: LoadMoreProps;
   variant?: "field" | "navigation";
   icon?: LucideIcon;
   autoComplete?: string;
@@ -40,6 +42,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     required,
     disabled,
     searchable,
+    continuation,
     variant = "field",
     icon: Icon,
     name,
@@ -57,7 +60,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const options = selectOptions(children);
   const current = options.find((option) => option.value === String(value));
   const selected = required && value === "" ? null : (current ?? null);
-  const filterable = searchable ?? options.length > 10;
+  const filterable = !!continuation || (searchable ?? options.length > 10);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const bindTrigger = useCallback(
     (element: HTMLButtonElement | null) => {
@@ -85,7 +88,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     <>
       {Icon && <Icon size={18} aria-hidden="true" />}
       <span className="ui-select-value" lang={current?.lang}>
-        {current?.label ?? (value ? String(value) : (options[0]?.label ?? t("records.select")))}
+        {current?.label ?? t("records.select")}
       </span>
       <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
     </>
@@ -127,22 +130,29 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                         autoComplete="off"
                       />
                     </div>
-                    <Combobox.Empty className="ui-select-empty">{t("select.empty")}</Combobox.Empty>
-                    <Combobox.List className="ui-selection-list ui-select-list">
-                      {(item: (typeof options)[number]) => (
-                        <Combobox.Item
-                          key={item.value}
-                          value={item}
-                          disabled={item.disabled}
-                          className="nav-link ui-select-option"
-                        >
-                          <span lang={item.lang}>{item.label}</span>
-                          <Combobox.ItemIndicator className="ui-select-indicator">
-                            <Check size={16} />
-                          </Combobox.ItemIndicator>
-                        </Combobox.Item>
-                      )}
-                    </Combobox.List>
+                    {!continuation?.hasMore && (
+                      <Combobox.Empty className="ui-select-empty">
+                        {t("select.empty")}
+                      </Combobox.Empty>
+                    )}
+                    <div className="ui-select-list">
+                      <Combobox.List className="ui-selection-list">
+                        {(item: (typeof options)[number]) => (
+                          <Combobox.Item
+                            key={item.value}
+                            value={item}
+                            disabled={item.disabled}
+                            className="nav-link ui-select-option"
+                          >
+                            <span lang={item.lang}>{item.label}</span>
+                            <Combobox.ItemIndicator className="ui-select-indicator">
+                              <Check size={16} />
+                            </Combobox.ItemIndicator>
+                          </Combobox.Item>
+                        )}
+                      </Combobox.List>
+                      {continuation && <LoadMore {...continuation} />}
+                    </div>
                   </Combobox.Popup>
                 </Combobox.Positioner>
               )}
