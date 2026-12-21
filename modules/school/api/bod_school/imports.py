@@ -1052,6 +1052,7 @@ def preview_records(
     actor: AccessContext,
     payload: ImportPreviewRequest,
     *,
+    ignored_source_columns: list[str],
     profile: dict[str, Any] | None = None,
 ) -> ImportPreview:
     from .record_import import apply_records
@@ -1145,6 +1146,7 @@ def preview_records(
     plan.data = {
         "changes": changes.model_dump(),
         "request": request,
+        "ignored_source_columns": ignored_source_columns,
         "issues": [issue.model_dump(mode="json") for issue in issues],
         "validation_issues": [
             issue.model_dump(mode="json") for issue in validation_issues
@@ -1162,6 +1164,7 @@ def preview_records(
         revision=revision,
         expires_at=plan.expires_at,
         mode="records",
+        ignored_source_columns=ignored_source_columns,
         create_person_count=create_count,
         changes=changes,
         can_confirm=not issues and not validation_issues,

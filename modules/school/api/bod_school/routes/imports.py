@@ -55,13 +55,25 @@ router = domain_router("/school/imports", "school imports")
 def preview(
     payload: ImportPreviewRequest, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    return create_preview(payload, actor, session, ignored_source_columns=[])
+
+
+def create_preview(
+    payload: ImportPreviewRequest,
+    actor: AccessContext,
+    session: SessionDep,
+    *,
+    ignored_source_columns: list[str],
+) -> ImportPreview:
     current = SchoolDomainService(
         session, next(item for item in RESOURCES if item.name == "class_enrollments")
     )
 
     def action(fresh: AccessContext) -> ImportPreview:
         if payload.mode == "records":
-            return preview_records(current, fresh, payload)
+            return preview_records(
+                current, fresh, payload, ignored_source_columns=ignored_source_columns
+            )
         parsed, issues, count = preview_rows(current, payload, fresh)
         parents, parent_issues, parent_count = preview_parent_rows(
             current, payload, fresh, parsed
@@ -80,6 +92,7 @@ def preview(
             revision=revision,
             data={
                 "request": payload.model_dump(mode="json"),
+                "ignored_source_columns": ignored_source_columns,
                 "issues": [i.model_dump(mode="json") for i in issues],
                 "identity_updates": [item.model_dump(mode="json") for item in updates],
                 "grant_replacements": [
@@ -122,6 +135,7 @@ def preview(
         current.repo.flush()
         return ImportPreview(
             validation_issues=validation_issues,
+            ignored_source_columns=ignored_source_columns,
             id=plan.id,
             revision=revision,
             expires_at=plan.expires_at,
@@ -299,17 +313,16 @@ def profile_preview(
 
     def action(fresh: AccessContext) -> ImportPreview:
         request, ignored = parse_csv(checked_mapping(fresh, payload))
-        response = preview_records(
+        return preview_records(
             current,
             fresh,
             request,
+            ignored_source_columns=ignored,
             profile=payload.model_dump(exclude={"content"})
             | {
                 "content_digest": digest(payload.content),
             },
         )
-        response.ignored_source_columns = ignored
-        return response
 
     return current.transaction(actor, "school.manage", action)
 
@@ -346,8 +359,13 @@ def status(plan_id: UUID, actor: CurrentContextDep, session: SessionDep) -> obje
             can_confirm = can_confirm and plan["revision"] == records_revision(
                 current, request, profile
             )
+        elif can_confirm:
+            can_confirm = plan["revision"] == import_revision(
+                current, include_parent_links=bool(request.get("parent_links"))
+            )
         return ImportPreview(
             id=plan_id,
+            ignored_source_columns=plan["data"].get("ignored_source_columns", []),
             status=plan["status"],
             revision=plan["revision"],
             expires_at=plan["expires_at"],
@@ -468,9 +486,7 @@ def preview_csv(
     current = SchoolDomainService(session, RESOURCES[0])
     current.access.require(actor, "school.manage")
     request, ignored = parse_csv(payload)
-    response = ImportPreview.model_validate(preview(request, actor, session))
-    response.ignored_source_columns = ignored
-    return response
+    return create_preview(request, actor, session, ignored_source_columns=ignored)
 
 
 def parse_csv(payload: CsvImportPreview) -> tuple[ImportPreviewRequest, list[str]]:
