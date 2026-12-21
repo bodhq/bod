@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
-from bod_core.audit.models import AuditEvent
 from bod_core.auth.models import AuthSession
 from bod_core.config import settings
 from bod_core.modules import permission_available
@@ -23,6 +22,7 @@ from .catalog import (
 from .models import Permission, Role, RolePermission
 from .repository import AccessError, AccessRepository
 from .schemas import (
+    AuditEventRead,
     IssuedAccount,
     MeRead,
     ProfilePatch,
@@ -563,6 +563,6 @@ class AccessService:
 
     def read_audit(
         self, actor: AccessContext, offset: int, limit: int
-    ) -> list[AuditEvent]:
-        self.require(actor, "audit.read")
+    ) -> list[AuditEventRead]:
+        self.require(self.refresh_actor(actor, domain=True), "audit.read")
         return self.repo.audit_events(offset, limit)

@@ -14,6 +14,7 @@ from bod_core.exceptions import AppException, ErrorCode
 from bod_core.users.models import User
 
 from .models import Permission, Role, RolePermission, UserRole
+from .schemas import AuditEventRead
 
 if TYPE_CHECKING:
     from .service import AccessContext
@@ -330,15 +331,31 @@ class AccessRepository:
             self.db.exec(select(Permission).order_by(col(Permission.code))).all()
         )
 
-    def audit_events(self, offset: int, limit: int) -> list[AuditEvent]:
-        return list(
-            self.db.exec(
-                select(AuditEvent)
-                .order_by(col(AuditEvent.created_at).desc())
-                .offset(offset)
-                .limit(limit)
-            ).all()
+    def audit_events(self, offset: int, limit: int) -> list[AuditEventRead]:
+        # obecne opravneni k auditu nezahrnuje obsah zdrojove agendy
+        events = SQLModel.metadata.tables["audit_events"]
+        query = (
+            events.select()
+            .with_only_columns(
+                events.c.id,
+                events.c.actor_user_id,
+                events.c.actor_role_code,
+                events.c.operation,
+                events.c.event_code,
+                events.c.entity_type,
+                events.c.entity_id,
+                events.c.created_at,
+            )
+            .order_by(events.c.created_at.desc(), events.c.id.desc())
+            .offset(offset)
+            .limit(limit)
         )
+        return [
+            AuditEventRead.model_validate(
+                dict(row) | {"before_data": None, "after_data": None}
+            )
+            for row in self.db.execute(query).mappings()
+        ]
 
     def avatar_references(self) -> list[tuple[UUID, str]]:
         return [

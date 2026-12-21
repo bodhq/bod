@@ -10,7 +10,6 @@ from bod_core.access.dependencies import (
     RolesManager,
     UsersManager,
 )
-from bod_core.audit.models import AuditEvent
 from bod_core.auth.dependencies import CurrentContextDep
 from bod_core.domain.router import domain_router
 from bod_core.domain.schemas import Pagination
@@ -155,7 +154,7 @@ def delete_role(code: RoleCode, context: RolesManager, service: ServiceDep) -> N
 @admin_router.get("/audit", response_model=list[AuditEventRead])
 def audit(
     context: Auditor, service: ServiceDep, page: Annotated[Pagination, Query()]
-) -> list[AuditEvent]:
+) -> list[AuditEventRead]:
     return service.read_audit(context, page.offset, page.limit)
 
 
