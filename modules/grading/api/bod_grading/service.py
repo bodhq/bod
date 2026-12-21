@@ -11,7 +11,7 @@ from bod_core.domain.workflows import audit, record_revision, service
 from bod_core.modules import hook_results
 from bod_core.operations.service import preview_validation
 from bod_core.users.models import utcnow
-from bod_school.audiences import own_students, teaches_group
+from bod_school.audiences import SchoolAudience, teaches_group
 from bod_school.repository import group_students
 from sqlalchemy import select
 
@@ -192,25 +192,53 @@ def authorize_assignment_attempt(
 
 
 def assignment_attempt_grades(
-    repo: DomainRepository, actor: AccessContext, attempt_id: UUID
+    repo: DomainRepository,
+    actor: AccessContext,
+    attempt_id: UUID,
+    student_id: UUID,
+    group_id: UUID,
+    subject_id: UUID,
+    assignment_editor: bool,
 ) -> dict[str, Any]:
-    if not {"grading.write", "grading.manage"} & actor.permissions:
+    staff = assignment_editor and bool(
+        {"grading.write", "grading.manage"} & actor.permissions
+    )
+    reader = (
+        actor.context_type in {"student", "parent"}
+        and "grading.read" in actor.permissions
+    )
+    if not staff and not reader:
         return {"available": False, "grade_ids": []}
     links = repo.table("grade_assignment_links")
     grades = repo.table("student_grades")
     query = (
         select(grades)
         .join(links, links.c.grade_id == grades.c.id)
-        .where(links.c.attempt_id == attempt_id)
+        .where(
+            links.c.attempt_id == attempt_id,
+            grades.c.student_id == student_id,
+            grades.c.group_id == group_id,
+            grades.c.subject_id == subject_id,
+        )
     )
+    audience = SchoolAudience(repo, actor)
     return {
         "available": True,
         "grade_ids": [
             row["id"]
             for row in repo.db.execute(query).mappings()
-            if editable(actor, dict(row))
+            if (staff and editable(actor, dict(row)))
+            or (reader and published_to(audience, dict(row)))
         ],
     }
+
+
+def published_to(audience: SchoolAudience, grade: dict[str, Any]) -> bool:
+    return (
+        grade["status"] == "published"
+        and grade["published_at"] is not None
+        and grade["student_id"] in audience.students(grade, day=grade["graded_on"])
+    )
 
 
 def touch_linked_grade(grade: StudentGrade) -> None:
@@ -243,15 +271,5 @@ def media_authorize(
         )
         or not write
         and "grading.read" in actor.permissions
-        and grade["status"] == "published"
-        and grade["published_at"] is not None
-        and grade["student_id"]
-        in own_students(
-            repo,
-            actor,
-            day=grade["graded_on"],
-            school_year_id=repo.one("teaching_groups", id=grade["group_id"])[
-                "school_year_id"
-            ],
-        )
+        and published_to(SchoolAudience(repo, actor), grade)
     )
