@@ -47,8 +47,8 @@ class AccountHistory(DomainRead):
     direct_conversations: int = 0
     authored_messages: int = 0
     uploaded_files: int = 0
-    active_calendar_subscriptions: int = 0
-    unexpired_timetable_grants: int = 0
+    active_calendar_subscriptions: int = Field(default=0, exclude_if=lambda n: n == 0)
+    unexpired_timetable_grants: int = Field(default=0, exclude_if=lambda n: n == 0)
 
 
 def account_history(
