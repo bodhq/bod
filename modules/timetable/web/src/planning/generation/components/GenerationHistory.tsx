@@ -5,8 +5,8 @@ import {
   DateText,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   useTranslation,
@@ -32,9 +32,7 @@ export function GenerationHistory({
   const { t } = useTranslation("timetable");
   const run = m.result.data?.run;
   return (
-    ((m.runs.isSuccess && (m.runs.data.length > 0 || m.runOffset > 0)) ||
-      m.runs.isError ||
-      m.runs.isPending) && (
+    ((m.runs.isSuccess && m.runs.data.length > 0) || m.runs.isError || m.runs.isPending) && (
       <Panel className="ui-stack">
         <PanelHeader title={t("generator.historyTitle")} description={t("generator.historyHint")} />
         {m.runs.isPending ? (
@@ -88,13 +86,7 @@ export function GenerationHistory({
                 )
               }
             />
-            <Pagination
-              offset={m.runOffset}
-              count={m.runs.data?.length ?? 0}
-              pageSize={m.runPageSize}
-              onChange={m.setRunOffset}
-              pending={m.runs.isFetching}
-            />
+            <LoadMore {...m.runs.continuation} />
           </>
         )}
       </Panel>

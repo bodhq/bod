@@ -10,8 +10,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   PanelHeader,
   RecordRow,
   Select,
@@ -281,15 +281,12 @@ export function GenerationPreview({
               pairs={pairs}
               weeks={data.after.cycle_weeks}
               offset={offset}
-              setOffset={(next) => {
-                setOffset(next);
-                reveal();
-              }}
+              setOffset={setOffset}
               locate={(id, key) => locate(id, "after", key)}
             />
           ) : (
             <PlanningIssues
-              issues={groupFindings ? findings : findings.slice(offset, offset + 10)}
+              issues={groupFindings ? findings : findings.slice(0, offset + 10)}
               grouped={groupFindings}
               context={{ ...m.calendar, entries: data.after.entries }}
               onLocate={(id) => locate(id)}
@@ -297,16 +294,7 @@ export function GenerationPreview({
             />
           )}
           {!groupFindings && !pairs?.length && (
-            <Pagination
-              offset={offset}
-              count={findings.slice(offset, offset + 10).length}
-              total={findings.length}
-              pageSize={10}
-              onChange={(next) => {
-                setOffset(next);
-                reveal();
-              }}
-            />
+            <MoreRows offset={offset} total={findings.length} pageSize={10} onChange={setOffset} />
           )}
         </>
       )}
@@ -318,7 +306,7 @@ export function GenerationPreview({
             <EmptyState title={t("generator.noPlacementChanges")} />
           )}
           <ul className="ui-plain-list">
-            {m.changes.slice(offset, offset + 20).map((change) => {
+            {m.changes.slice(0, offset + 20).map((change) => {
               const row = change.after ?? change.before;
               const a = (change.after ? data.after : data.before).assignments.find(
                 (a) => a.teaching_assignment_id === row?.teaching_assignment_id,
@@ -375,16 +363,7 @@ export function GenerationPreview({
               );
             })}
           </ul>
-          <Pagination
-            offset={offset}
-            count={m.changes.slice(offset, offset + 20).length}
-            total={m.changes.length}
-            pageSize={20}
-            onChange={(next) => {
-              setOffset(next);
-              reveal();
-            }}
-          />
+          <MoreRows offset={offset} total={m.changes.length} pageSize={20} onChange={setOffset} />
         </>
       )}
 

@@ -38,6 +38,9 @@ export async function getVersionDiagnostics(versionId: string, signal?: AbortSig
   );
 }
 
+export const metricPageSize = 50;
+export const findingPageSize = 20;
+
 export async function getTimetableAnalysis(
   versionId: string,
   query: {
@@ -59,7 +62,7 @@ export async function getTimetableAnalysis(
     await analysisApiV1TimetableTimetableVersionsVersionIdAnalysisGet({
       client: apiClient,
       path: { version_id: versionId },
-      query: { ...query, limit: 50, issue_limit: 20 },
+      query: { ...query, limit: metricPageSize, issue_limit: findingPageSize },
       signal,
     }),
   );

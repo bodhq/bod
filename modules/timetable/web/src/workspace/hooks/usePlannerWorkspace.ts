@@ -108,6 +108,7 @@ export function usePlannerWorkspace({
       const query = new URLSearchParams(params);
       query.set("step", value);
       query.delete("record");
+      query.delete("groupClass");
       query.delete("section");
       if (value !== "teaching") query.delete("loadAssignment");
       if (activePlanId) query.set("plan", activePlanId);

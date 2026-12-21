@@ -13,7 +13,7 @@ import {
   ErrorState,
   FormActions,
   LoadingState,
-  Pagination,
+  MoreRows,
   Select,
   useDiscardChanges,
   useTranslation,
@@ -163,10 +163,9 @@ function ReplacePublishedDialog({
                           <option value="retire">{t("replacement.retire")}</option>
                         </Select>
                       ))}
-                      <Pagination
+                      <MoreRows
                         offset={m.offset}
                         pageSize={10}
-                        count={m.page.length}
                         total={m.total}
                         onChange={m.setOffset}
                       />

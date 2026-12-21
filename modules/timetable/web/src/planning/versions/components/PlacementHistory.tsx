@@ -8,17 +8,18 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   RecordRow,
   useAuthUser,
   useConfirm,
+  usePagedRows,
   useTranslation,
   useWorkspaceRefresh,
   workspaceKey,
 } from "@bod/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
@@ -38,17 +39,20 @@ export function PlacementHistory({
     confirm = useConfirm(),
     refresh = useWorkspaceRefresh();
   const user = useAuthUser();
-  const [offset, setOffset] = useState(0);
+
   const [revision, setRevision] = useState(model.data.overview?.revision ?? "");
-  const query = useQuery({
-    queryKey: [...workspaceKey, "planning-operations", model.version.id, "variant", offset],
-    queryFn: ({ signal }) =>
-      versionApi.operations({
-        path: { version_id: String(model.version.id) },
-        query: { offset, limit: 20, scope: "variant" },
-        signal,
-      }),
-  });
+  const query = usePagedRows(
+    (offset) => ({
+      queryKey: [...workspaceKey, "planning-operations", model.version.id, "variant", offset],
+      queryFn: ({ signal }) =>
+        versionApi.operations({
+          path: { version_id: String(model.version.id) },
+          query: { offset, limit: 20, scope: "variant" },
+          signal,
+        }),
+    }),
+    20,
+  );
   const undo = useMutation({
     mutationFn: ({ id, revision }: { id: string; revision: string }) =>
       command(`undo:${id}`, revision, {}, (body) =>
@@ -125,12 +129,7 @@ export function PlacementHistory({
               </RecordRow>
             ))}
           </ul>
-          <Pagination
-            offset={offset}
-            pageSize={20}
-            count={query.data.length}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
       {undo.isError && <ErrorState error={undo.error} />}

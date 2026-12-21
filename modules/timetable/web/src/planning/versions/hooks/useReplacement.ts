@@ -152,7 +152,7 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
       if (!id || !(pending.has(id) || selected.has(id) || archived.has(id))) return [];
       return [{ id, before }];
     });
-    const page = lessons.slice(offset, offset + 10).map(({ id, before }) => {
+    const page = lessons.slice(0, offset + 10).map(({ id, before }) => {
       const date = Date.parse(before.scheduled_date);
       const distance = (item: ReplacedLesson) => Math.abs(Date.parse(item.scheduled_date) - date);
       const options = data.replacement_lessons

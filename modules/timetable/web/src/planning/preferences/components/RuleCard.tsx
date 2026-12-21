@@ -6,7 +6,7 @@ import {
   Badge,
   Button,
   clampPageOffset,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RowActions,
@@ -50,7 +50,7 @@ export function RuleCard({
   const { t } = useTranslation("timetable");
   const [offset, setOffset] = useState(0);
   const start = clampPageOffset(offset, rows.length, 5);
-  const page = rows.slice(start, start + 5);
+  const page = rows.slice(0, start + 5);
   return (
     <Panel className="ui-stack planner-rule-card">
       <PanelHeader
@@ -129,13 +129,7 @@ export function RuleCard({
             })}
           </ul>
           {rows.length > 5 && (
-            <Pagination
-              offset={start}
-              count={page.length}
-              total={rows.length}
-              pageSize={5}
-              onChange={setOffset}
-            />
+            <MoreRows offset={start} total={rows.length} pageSize={5} onChange={setOffset} />
           )}
         </>
       ) : (

@@ -6,7 +6,7 @@ import {
   ContentColumns,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   PanelHeader,
   Select,
   schoolTimeZone,
@@ -48,7 +48,7 @@ export function SnapshotSelection({
       })),
   ];
   const same = versionId === m.selected;
-  const single = same && !m.beforeOffset && !m.afterOffset && (m.a.data?.length ?? 0) < 2;
+  const single = same && (m.a.data?.length ?? 0) < 2;
   const capture = (side: "before" | "after") => {
     const overview = side === "before" ? m.aOverview : m.bOverview;
     return (
@@ -129,8 +129,7 @@ export function SnapshotSelection({
                 overview: m.aOverview,
                 selected: m.before,
                 set: m.setBefore,
-                offset: m.beforeOffset,
-                change: m.setBeforeOffset,
+
                 label: t(same ? "snapshots.before" : "compare.before"),
               },
               {
@@ -139,8 +138,7 @@ export function SnapshotSelection({
                 overview: m.bOverview,
                 selected: m.after,
                 set: m.setAfter,
-                offset: m.afterOffset,
-                change: m.setAfterOffset,
+
                 label: t(same ? "snapshots.after" : "compare.after"),
               },
             ] as const
@@ -181,13 +179,7 @@ export function SnapshotSelection({
                   ) : (
                     <p>{t("snapshots.empty")}</p>
                   )}
-                  <Pagination
-                    offset={side.offset}
-                    count={side.query.data.length}
-                    pageSize={m.pageSize}
-                    onChange={side.change}
-                    pending={m.capture.isPending || side.query.isFetching}
-                  />
+                  <LoadMore {...side.query.continuation} />
                 </>
               )}
               {!same && <div className="page-actions">{capture(side.side)}</div>}

@@ -5,8 +5,8 @@ import {
   ChoiceGroup,
   clampPageOffset,
   Input,
+  MoreRows,
   NavigationButton,
-  Pagination,
   PanelHeader,
   useTranslation,
   ValueText,
@@ -76,7 +76,7 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
           model.setPreferredTime("");
           onChoose();
         }}
-        options={model.backlog.slice(pageOffset, pageOffset + pageSize).map((assignment) => {
+        options={model.backlog.slice(0, pageOffset + pageSize).map((assignment) => {
           const progress = assignmentProgress(assignment.id, week.id, data.workloads);
           const teacher = name(assignment.teacher_id, "users", t("studio.teacher"));
           return {
@@ -123,10 +123,9 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
         })}
       />
       {model.backlog.length > pageSize && (
-        <Pagination
+        <MoreRows
           offset={pageOffset}
           pageSize={pageSize}
-          count={model.backlog.slice(pageOffset, pageOffset + pageSize).length}
           total={model.backlog.length}
           onChange={setOffset}
         />

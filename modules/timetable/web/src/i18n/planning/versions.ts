@@ -134,7 +134,7 @@ export const cs = {
   "compare.changed": "Změněno",
   "compare.record": "Položka",
   "compare.pageRange":
-    "Změny {{first}} až {{last}} z {{total}}. Počty u výuky platí pro tuto stránku.",
+    "Změny {{first}} až {{last}} z {{total}}. Počty u výuky zahrnují načtené změny.",
   "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Ano",
   "compare.no": "Ne",
@@ -282,7 +282,7 @@ export const en = {
   "compare.changed": "Changed",
   "compare.record": "Item",
   "compare.pageRange":
-    "Changes {{first}} to {{last}} of {{total}}. Counts by assignment apply to this page.",
+    "Changes {{first}} to {{last}} of {{total}}. Counts by assignment include loaded changes.",
   "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Yes",
   "compare.no": "No",

@@ -3,8 +3,8 @@ import type { transferPairs } from "../review";
 
 import {
   ContentColumns,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
   useExtension,
   useTranslation,
@@ -37,7 +37,7 @@ export function TransferPairs({
   const TransferLink = useExtension("rooms.transfer-link");
   const list = new Intl.ListFormat(i18n.resolvedLanguage);
   const days = weekdays();
-  const page = pairs.slice(offset, offset + 8);
+  const page = pairs.slice(0, offset + 8);
   const room = (lesson: Pair["from"]) =>
     lesson.entry.room_code || lesson.entry.room_name || t("studio.room");
   return (
@@ -111,13 +111,7 @@ export function TransferPairs({
           );
         })}
       </ul>
-      <Pagination
-        offset={offset}
-        count={page.length}
-        total={pairs.length}
-        pageSize={8}
-        onChange={setOffset}
-      />
+      <MoreRows offset={offset} total={pairs.length} pageSize={8} onChange={setOffset} />
     </>
   );
 }
