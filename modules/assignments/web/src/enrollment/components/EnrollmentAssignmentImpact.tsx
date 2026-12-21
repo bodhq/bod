@@ -24,6 +24,7 @@ export function EnrollmentAssignmentImpact(props: EnrollmentImpactProps) {
       title={t("enrollmentImpact.title")}
       description={t("enrollmentImpact.hint")}
       load={loadImpact}
+      merge={(pages) => ({ ...pages[0], assignments: pages.flatMap((page) => page.assignments) })}
       count={(data) => data.assignments.length}
     >
       {(data) => (

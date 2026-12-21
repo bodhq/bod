@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
-  DatePicker,
   DateRangePicker,
   DateText,
   DetailList,
@@ -148,30 +147,14 @@ function QualificationDialog({
                   { value: "not_qualified", label: t("qualifications.notQualified") },
                 ]}
               />
-              {m.draft?.existing ? (
-                <div className="ui-form-grid">
-                  <DatePicker
-                    label={t("qualifications.from")}
-                    value={values.from}
-                    onChange={() => {}}
-                    disabled
-                  />
-                  <DatePicker
-                    label={t("qualifications.to")}
-                    value={values.to}
-                    min={values.from}
-                    description={t("qualifications.openEnd")}
-                    onChange={(to) => m.update({ to })}
-                  />
-                </div>
-              ) : (
-                <DateRangePicker
-                  allowOpenEnd
-                  label={t("qualifications.period")}
-                  value={{ from: values.from, to: values.to }}
-                  onChange={m.update}
-                />
-              )}
+              <DateRangePicker
+                required
+                allowOpenEnd
+                fixedStart={!!m.draft?.existing}
+                label={t("qualifications.period")}
+                value={{ from: values.from, to: values.to }}
+                onChange={m.update}
+              />
               <Textarea
                 required
                 maxLength={1000}

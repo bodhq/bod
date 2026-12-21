@@ -9,6 +9,8 @@ export const cs = {
   "groups.openClasses": "Přejít na třídy",
   "groups.backToPlan": "Zpět ke skupinám v rozvrhu",
   "groups.openGroups": "Připravit skupiny",
+  "groups.unavailableClass": "Vybraná třída není v tomto školním roce dostupná",
+  "groups.missingWhole": "Pro celou třídu {{name}} zatím chybí skupina",
   "groups.askAdmin":
     "Požádejte správce školy, aby pro rok {{year}} založil třídy, zařadil žáky a připravil skupiny výuky.",
   "groups.composition": "{{name}} ({{classes}})",
@@ -175,6 +177,8 @@ export const en = {
   "groups.openClasses": "Open classes",
   "groups.backToPlan": "Back to timetable groups",
   "groups.openGroups": "Prepare groups",
+  "groups.unavailableClass": "The selected class is unavailable in this school year",
+  "groups.missingWhole": "No group for the whole class {{name}} yet",
   "groups.askAdmin":
     "Ask the school administrator to create classes, enrol students and prepare groups for {{year}}.",
   "groups.composition": "{{name}} ({{classes}})",

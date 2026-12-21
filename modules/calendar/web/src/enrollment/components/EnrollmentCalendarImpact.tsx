@@ -24,6 +24,7 @@ export function EnrollmentCalendarImpact(props: EnrollmentImpactProps) {
       title={t("enrollmentImpact.title")}
       description={t("enrollmentImpact.hint")}
       load={loadImpact}
+      merge={(pages) => ({ ...pages[0], events: pages.flatMap((page) => page.events) })}
       count={(data) => data.events.length}
     >
       {(data) => (

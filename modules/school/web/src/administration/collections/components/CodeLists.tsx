@@ -11,8 +11,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -66,7 +66,7 @@ export function CodeLists() {
             <DateText value={addDays(detail.valid_to, -1)} />
           </p>
           <ul className="ui-plain-list">
-            {detail.entries.slice(start, start + 30).map((entry) => (
+            {detail.entries.slice(0, start + 30).map((entry) => (
               <RecordRow key={entry.code} title={entry.label}>
                 <TextContent>{entry.code}</TextContent>
               </RecordRow>
@@ -107,7 +107,7 @@ export function CodeLists() {
             <EmptyState title={t("admin.noCodeLists")} />
           ) : (
             <ul className="ui-plain-list">
-              {query.data.slice(start, start + 30).map((row) => (
+              {query.data.slice(0, start + 30).map((row) => (
                 <RecordRow
                   key={row.id}
                   title={row.version_label}
@@ -134,13 +134,7 @@ export function CodeLists() {
           )}
         </>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }

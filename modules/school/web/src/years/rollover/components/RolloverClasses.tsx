@@ -7,8 +7,8 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  MoreRows,
   NavigationButton,
-  Pagination,
   rowLabel,
   Select,
   searchText,
@@ -51,7 +51,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
   );
   const total = view === "classes" ? classes.length : students.length;
   const start = clampPageOffset(offset, total, m.pageSize);
-  const count = Math.min(m.pageSize, Math.max(0, total - start));
+
   return (
     <div className="ui-stack">
       <ViewSwitcher
@@ -86,7 +86,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
       )}
 
       {view === "classes"
-        ? classes.slice(start, start + m.pageSize).map((row) => (
+        ? classes.slice(0, start + m.pageSize).map((row) => (
             <DetailSection
               key={row.key}
               title={
@@ -193,7 +193,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
               </div>
             </DetailSection>
           ))
-        : students.slice(start, start + m.pageSize).map((row) => {
+        : students.slice(0, start + m.pageSize).map((row) => {
             const id = String(row.student_id),
               value = Object.hasOwn(m.destinations, id)
                 ? m.destinations[id] === null
@@ -244,13 +244,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
             );
           })}
       {!total && <EmptyState title={t("rollover.noMatches")} />}
-      <Pagination
-        offset={start}
-        count={count}
-        total={total}
-        pageSize={m.pageSize}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} total={total} pageSize={m.pageSize} onChange={setOffset} />
       {view === "classes" && <p>{t("rollover.classHint")}</p>}
       {view === "classes" && m.included.some((row) => !row.default_for_source) && (
         <p>{t("rollover.splitHint")}</p>

@@ -14,7 +14,7 @@ import {
   FormActions,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   rowLabel,
   Select,
   StepProgress,
@@ -185,7 +185,7 @@ export function FilteredGroupDialog({
               </ValueText>
             </ValueGroup>
             <p>{t("filtered.snapshot")}</p>
-            {m.offset > 0 && m.page.isPending ? (
+            {m.page.isPending ? (
               <LoadingState>{t("filtered.loading")}</LoadingState>
             ) : (
               <DataTable
@@ -211,24 +211,10 @@ export function FilteredGroupDialog({
                 ]}
               />
             )}
-            <Pagination
-              label={t("filtered.pages")}
-              offset={m.offset}
-              count={m.rows?.length ?? 0}
-              total={m.preview.total}
-              pageSize={m.pageSize}
-              pending={m.pending || m.page.isFetching}
-              onChange={m.setOffset}
-            />
+            <LoadMore {...m.page.continuation} />
           </DetailSection>
         )}
-        {m.error && (
-          <ErrorState
-            title={m.errorTitle}
-            error={m.errorDetail}
-            onRetry={m.offset > 0 && m.page.isError ? () => m.page.refetch() : undefined}
-          />
-        )}
+        {m.error && <ErrorState title={m.errorTitle} error={m.errorDetail} />}
         {m.uncertain && <p role="status">{t("filtered.retryHint")}</p>}
         <FormActions
           onCancel={close}
@@ -239,7 +225,14 @@ export function FilteredGroupDialog({
           backLabel={t(m.preview ? "filtered.edit" : "filtered.methodBack")}
           pending={m.pending}
           disabled={
-            m.preview ? !m.uncertain && (m.stale || m.page.isFetching || !!m.page.error) : !m.valid
+            m.preview
+              ? !m.uncertain &&
+                (m.stale ||
+                  m.page.isFetching ||
+                  !!m.page.error ||
+                  m.page.continuation.failed ||
+                  m.page.continuation.pending)
+              : !m.valid
           }
           onSubmit={() => (m.preview ? m.save.mutate() : m.prepare.mutate())}
           submitLabel={t(

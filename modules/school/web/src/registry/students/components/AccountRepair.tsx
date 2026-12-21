@@ -9,14 +9,15 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
   Textarea,
+  usePageSeries,
   useRouter,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { peopleQueries } from "../../../people/api";
@@ -36,12 +37,20 @@ function TargetPicker({
 }) {
   const { t } = useTranslation("school");
   const [search, setSearch] = useState("");
-  const [offset, setOffset] = useState(0);
+
   const term = search.trim();
-  const query = useQuery({
-    ...peopleQueries.list(term, offset, "registry", "student"),
-    enabled: !!term && !target,
-  });
+  const query = usePageSeries(
+    (offset) => ({
+      ...peopleQueries.list(term, offset, "registry", "student"),
+      enabled: !!term && !target,
+    }),
+    {
+      size: 30,
+      count: (p) => p.items.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) }),
+    },
+  );
   if (target)
     return (
       <ul className="ui-plain-list">
@@ -63,7 +72,6 @@ function TargetPicker({
         value={search}
         onChange={(event) => {
           setSearch(event.target.value);
-          setOffset(0);
         }}
       />
       {term &&
@@ -91,13 +99,7 @@ function TargetPicker({
                 />
               ))}
             </ul>
-            <Pagination
-              offset={offset}
-              pageSize={30}
-              count={candidates.length}
-              total={query.data.total}
-              onChange={setOffset}
-            />
+            <LoadMore {...query.continuation} />
           </>
         ))}
     </>

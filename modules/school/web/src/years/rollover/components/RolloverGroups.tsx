@@ -1,6 +1,6 @@
 import type { YearRolloverModel } from "../hooks/useYearRollover";
 
-import { DataTable, DetailSection, ErrorState, LoadingState, Pagination } from "@bod/core";
+import { DataTable, DetailSection, ErrorState, LoadingState, MoreRows } from "@bod/core";
 import { useState } from "react";
 
 import { useRolloverGroups } from "../hooks/useRolloverGroups";
@@ -9,7 +9,7 @@ export function RolloverGroups({ model }: { model: YearRolloverModel }) {
   const { t } = model;
   const { rows, pending, error, retry } = useRolloverGroups(model);
   const [offset, setOffset] = useState(0);
-  const visible = rows.slice(offset, offset + 10);
+  const visible = rows.slice(0, offset + 10);
   return (
     <DetailSection title={t("rollover.groupCheck")}>
       <p>{t("rollover.groupHint")}</p>
@@ -38,13 +38,7 @@ export function RolloverGroups({ model }: { model: YearRolloverModel }) {
             ]}
           />
           {rows.length > 10 && (
-            <Pagination
-              offset={offset}
-              count={visible.length}
-              total={rows.length}
-              pageSize={10}
-              onChange={setOffset}
-            />
+            <MoreRows offset={offset} total={rows.length} pageSize={10} onChange={setOffset} />
           )}
         </>
       )}

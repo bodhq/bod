@@ -5,14 +5,14 @@ import {
   Button,
   CommandForm,
   clampPageOffset,
-  DatePicker,
+  DateRangePicker,
   DateText,
   DetailList,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -63,7 +63,7 @@ export function DocumentsView({ institution }: { institution: string }) {
         <EmptyState title={t("admin.noDocuments")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => (
+          {rows.slice(0, start + 30).map((row) => (
             <RecordRow
               key={row.id}
               title={row.title}
@@ -115,13 +115,7 @@ export function DocumentsView({ institution }: { institution: string }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }
@@ -231,19 +225,13 @@ function DocumentForm({
             <option value={previous.owner_user_id}>{t("admin.ownerRecorded")}</option>
           )}
       </Select>
-      <div className="ui-form-grid">
-        <DatePicker
-          required
-          label={t("admin.validFrom")}
-          value={values.from}
-          onChange={(from) => set({ ...values, from })}
-        />
-        <DatePicker
-          label={t("admin.validTo")}
-          value={values.to}
-          onChange={(to) => set({ ...values, to })}
-        />
-      </div>
+      <DateRangePicker
+        required
+        allowOpenEnd
+        label={t("admin.period")}
+        value={{ from: values.from, to: values.to }}
+        onChange={(range) => set({ ...values, ...range })}
+      />
     </CommandForm>
   );
 }

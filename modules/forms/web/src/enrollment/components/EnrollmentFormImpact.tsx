@@ -21,6 +21,7 @@ export function EnrollmentFormImpact(props: EnrollmentImpactProps) {
       title={t("enrollmentImpact.title")}
       description={t("enrollmentImpact.hint")}
       load={loadImpact}
+      merge={(pages) => ({ ...pages[0], forms: pages.flatMap((page) => page.forms) })}
       count={(data) => data.forms.length}
     >
       {(data) => (

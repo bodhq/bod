@@ -5,6 +5,7 @@ import {
   request,
   rowLabel,
   usePermissions,
+  useQueryValue,
   useRecordCatalog,
   useRecordData,
   useRecordScope,
@@ -32,7 +33,9 @@ export function usePlanningGroups() {
   const can = usePermissions();
   const { getResource } = useRecordCatalog();
   const refresh = useWorkspaceRefresh();
-  const [selectedId, setSelectedId] = useState("");
+  const [classId] = useQueryValue("groupClass");
+  const [selection, select] = useState<{ classId: string; id: string }>();
+  const setSelectedId = (id: string) => select({ classId, id });
   const [adding, setAdding] = useState(false);
   const [creationMethod, setCreationMethod] = useState("choose");
   const [review, setReview] = useState(false);
@@ -49,7 +52,16 @@ export function usePlanningGroups() {
   const classes = data
     .rows("classes")
     .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
-  const selected = groups.find((row) => row.id === selectedId) ?? groups[0];
+  const sourceClass = classes.find((row) => row.id === classId);
+  const selected =
+    (selection?.classId === classId && groups.find((row) => row.id === selection.id)) ||
+    (classId
+      ? sourceClass &&
+        groups.find(
+          (row) =>
+            row.source_class_id === sourceClass.id && row.membership_mode === "class_enrollment",
+        )
+      : groups[0]);
   const context: GroupContext = {
     groups: data.rows("teaching_groups"),
     memberships: data.rows("teaching_group_memberships"),
@@ -155,6 +167,8 @@ export function usePlanningGroups() {
     scope,
     can,
     setSelectedId,
+    sourceClass,
+    missingClass: !!classId && !sourceClass,
     adding,
     setAdding,
     creationMethod,

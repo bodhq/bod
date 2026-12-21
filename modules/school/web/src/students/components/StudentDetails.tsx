@@ -13,11 +13,12 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   ProfilePreview,
   queryContent,
   RecordRow,
   today,
+  usePagedRows,
   useRecordScope,
   useReferenceNames,
   useTranslation,
@@ -277,8 +278,8 @@ function StudentOverview({
 }
 function StudentHistory({ student, kind }: { student: string; kind: "classes" | "groups" }) {
   const { t } = useTranslation("school");
-  const [offset, setOffset] = useState(0);
-  const query = useQuery(studentQueries.retired(student, kind, offset));
+
+  const query = usePagedRows((offset) => studentQueries.retired(student, kind, offset), 20);
   const names = useReferenceNames([kind === "classes" ? "classes" : "teaching_groups"]);
   return (
     <div className="ui-stack">
@@ -320,13 +321,7 @@ function StudentHistory({ student, kind }: { student: string; kind: "classes" | 
           )
         }
       </AsyncList>
-      <Pagination
-        offset={offset}
-        pageSize={20}
-        count={query.data?.length ?? 0}
-        pending={query.isFetching}
-        onChange={setOffset}
-      />
+      <LoadMore {...query.continuation} />
     </div>
   );
 }
