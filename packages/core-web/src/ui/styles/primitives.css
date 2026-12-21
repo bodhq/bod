@@ -249,6 +249,16 @@
     }
   }
 
+  .ui-glass-band {
+    pointer-events: none;
+    aspect-ratio: 8 / 3;
+    --glass-face: url("/brand/glass-band-light.webp");
+    background: var(--glass-face) center / 100% 100% no-repeat;
+  }
+  :root:is(.dark, [data-theme="dark"]) .ui-glass-band {
+    --glass-face: url("/brand/glass-band-dark.webp");
+  }
+
   .ui-logo-inline {
     display: inline-block;
     width: auto;

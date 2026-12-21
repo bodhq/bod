@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import { useActivityActions } from "../../api";
 import { LiveStudent } from "../components/LiveStudent";
+import { JoinVisual } from "../components/Orbit";
 
 export function LiveWorkspace() {
   const { t } = useTranslation("assignments");
@@ -38,33 +39,36 @@ export function LiveWorkspace() {
       />
     );
   return (
-    <CommandForm
-      recoverable
-      title={t("activity.live")}
-      submitLabel={t("activity.join")}
-      values={code}
-      onClose={() => {
-        setCode("");
-      }}
-      disabled={!/^[A-Za-z0-9_-]{8,16}$/.test(code.trim())}
-      onSubmit={() => actions.joinByCode({ code: code.trim() })}
-      onSaved={(result) => {
-        const session = result as JoinReceipt;
-        setJoined(session.session_id);
-        select(session.session_id);
-      }}
-    >
-      <p>{t("activity.joinHint")}</p>
-      <Input
-        required
-        label={t("activity.joinCode")}
-        maxLength={16}
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-      />
-    </CommandForm>
+    <div className="live-join">
+      <JoinVisual />
+      <CommandForm
+        recoverable
+        title={t("game.join")}
+        submitLabel={t("activity.join")}
+        values={code}
+        onClose={() => {
+          setCode("");
+        }}
+        disabled={!/^[A-Za-z0-9_-]{8,16}$/.test(code.trim())}
+        onSubmit={() => actions.joinByCode({ code: code.trim() })}
+        onSaved={(result) => {
+          const session = result as JoinReceipt;
+          setJoined(session.session_id);
+          select(session.session_id);
+        }}
+      >
+        <p>{t("activity.joinHint")}</p>
+        <Input
+          required
+          label={t("activity.joinCode")}
+          maxLength={16}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+        />
+      </CommandForm>
+    </div>
   );
 }

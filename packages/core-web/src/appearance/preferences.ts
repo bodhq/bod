@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { accentOptions } from "./accents";
+import { accentOptions } from "../ui/styles/accents";
 
 export const appearanceDefaults = {
   accentColor: "lime",

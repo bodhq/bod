@@ -9,8 +9,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -148,7 +148,7 @@ export function HostWorkspace() {
             <EmptyState title={t("host.noSessions")} />
           ) : (
             <ul className="ui-plain-list">
-              {rows.slice(page, page + 10).map((row) => (
+              {rows.slice(0, page + 10).map((row) => (
                 <RecordRow
                   key={row.id}
                   title={row.title}
@@ -166,14 +166,7 @@ export function HostWorkspace() {
               ))}
             </ul>
           )}
-          <Pagination
-            offset={page}
-            count={rows.slice(page, page + 10).length}
-            total={rows.length}
-            pageSize={10}
-            onChange={setOffset}
-            pending={query.isFetching}
-          />
+          <MoreRows offset={page} total={rows.length} pageSize={10} onChange={setOffset} />
         </>
       )}
     </Panel>

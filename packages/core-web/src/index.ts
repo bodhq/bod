@@ -139,6 +139,7 @@ export { Button, ButtonLink } from "./ui/actions/Button";
 export { bindButtonInteractions } from "./ui/actions/button-interactions";
 export { CancelButton } from "./ui/actions/CancelButton";
 export { type RowAction, RowActionItems, RowActions } from "./ui/actions/RowActions";
+export { Logo } from "./ui/brand/Logo";
 export { Avatar } from "./ui/feedback/Avatar";
 export { Badge, BadgeGroup } from "./ui/feedback/Badge";
 export { EmptyState } from "./ui/feedback/EmptyState";
@@ -186,6 +187,7 @@ export { Popover } from "./ui/overlays/Popover";
 export { Tooltip } from "./ui/overlays/Tooltip";
 export { useOverlayPresence } from "./ui/overlays/useOverlayPresence";
 export { searchText, textMatcher } from "./ui/search";
+export { QrCode } from "./ui/visuals/QrCode";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
 
 export interface ModuleExtensions extends CoreExtensions {}
