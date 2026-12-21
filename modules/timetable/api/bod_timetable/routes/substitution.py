@@ -7,6 +7,7 @@ from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.service import authorize, require
+from bod_school.class_context import display_name
 from fastapi import Query
 
 from ..calendar_history import cancelled_terms, previous_teaching
@@ -70,12 +71,7 @@ def own_teaching_context(
         def teacher_name(identity: UUID) -> str:
             if identity not in users:
                 users.update(referenced_people(current.repo, {identity}))
-            user = users[identity]
-            return (
-                user["display_name"]
-                or " ".join(p for p in (user["first_name"], user["last_name"]) if p)
-                or user["username"]
-            )
+            return display_name(users[identity])
 
         def named_lesson(
             row: dict[str, Any], *, retired: bool = False
@@ -194,7 +190,15 @@ def proposal_context(
                 if row["revision"] == revision:
                     decisions.append("apply")
         request = ChangeRequestRead.model_validate(row)
-        users = {u["id"]: u for u in current.repo.rows("people")}
+        teacher_ids = {
+            UUID(str(lesson["teacher_id"])) for lesson in request.original_lessons
+        }
+        teacher_ids.update(
+            change.replacement_teacher_id
+            for change in request.changes
+            if change.replacement_teacher_id is not None
+        )
+        users = referenced_people(current.repo, teacher_ids)
         rooms = {r["id"]: r for r in current.repo.rows("rooms")}
         groups = {g["id"]: g for g in current.repo.rows("teaching_groups")}
         subjects = {s["id"]: s for s in current.repo.rows("subjects")}
@@ -204,14 +208,6 @@ def proposal_context(
         changes = {c.lesson_occurrence_id: c for c in request.changes}
         before: list[RequestLessonView] = []
         after: list[RequestLessonView] = []
-
-        def display_name(identity: UUID) -> str:
-            user = users[identity]
-            return (
-                user["display_name"]
-                or " ".join(p for p in (user["first_name"], user["last_name"]) if p)
-                or user["username"]
-            )
 
         for original in request.original_lessons:
             occurrence_id = UUID(str(original["lesson_occurrence_id"]))
@@ -229,7 +225,7 @@ def proposal_context(
                 "subject_id": subject_id,
                 "subject_name": subjects[subject_id]["name"],
                 "teacher_id": teacher_id,
-                "teacher_name": display_name(teacher_id),
+                "teacher_name": display_name(users[teacher_id]),
                 "room_id": room_id,
                 "room_name": rooms[room_id]["name"] if room_id else None,
                 "starts_at": original["starts_at"],
@@ -251,7 +247,7 @@ def proposal_context(
             slot = slots.get(change.replacement_time_slot_id)
             data.update(
                 teacher_id=next_teacher,
-                teacher_name=display_name(next_teacher),
+                teacher_name=display_name(users[next_teacher]),
                 room_id=next_room,
                 room_name=rooms[next_room]["name"] if next_room else None,
                 starts_at=datetime.combine(
@@ -432,7 +428,12 @@ def recommendations(
                 continue
             change = LessonChangesCreate.model_validate(base_change | fields)
             try:
-                _state, result = substitution_state(current, snapshot, [change])
+                _state, result = substitution_state(
+                    current,
+                    snapshot,
+                    [change],
+                    fresh if "timetable.substitute" in fresh.permissions else None,
+                )
             except AccessError:
                 continue
             if not result.can_apply:

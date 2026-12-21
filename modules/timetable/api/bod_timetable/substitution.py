@@ -9,7 +9,7 @@ from bod_core.media.service import permitted
 from bod_core.modules import hook_results, run_hooks
 from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from .analysis.substitution import (
     SubstitutionIssueChanges,
@@ -86,6 +86,15 @@ class BatchLessonChangesResult(DomainRead):
     command_id: UUID
     revision: str
     changes: list[LessonChangesRead]
+
+
+def lesson_summary(lesson: dict[str, Any]) -> dict[str, Any]:
+    # zadost o zmenu hodiny nepotrebuje seznam zaku
+    result = lesson.copy()
+    students = result.pop("students", None)
+    if students is not None:
+        result["student_count"] = len(students)
+    return result
 
 
 def substitution_state(
@@ -189,6 +198,11 @@ def substitution_state(
         for item in impacts
         if item.blocking
     )
+    with_roster = actor is not None and "timetable.substitute" in actor.permissions
+    if not with_roster:
+        before = [lesson_summary(row) for row in before]
+        after = [lesson_summary(row) for row in after]
+        issues = [issue.model_copy(update={"student_ids": []}) for issue in issues]
     return proposed, SubstitutionPreview(
         revision=snapshot.revision(),
         expires_at=utcnow() + timedelta(minutes=15),
@@ -198,7 +212,7 @@ def substitution_state(
         after=jsonable_encoder(after),
         issues=issues,
         checked_dates=sorted(scope.dates),
-        issue_changes=issue_changes,
+        issue_changes=issue_changes if with_roster else None,
         unsupported_rules=sorted(
             {
                 UNVERIFIED_RULES[issue.code]
@@ -209,9 +223,7 @@ def substitution_state(
         affected_teacher_ids=sorted(
             {r["teacher_id"] for r in [*before, *after]}, key=str
         ),
-        affected_student_ids=sorted(
-            set().union(*(r["students"] for r in [*before, *after])), key=str
-        ),
+        affected_student_ids=sorted(scope.student_ids, key=str) if with_roster else [],
         agenda_impacts=impacts,
     )
 
@@ -332,6 +344,12 @@ class ChangeRequestRead(DomainRead):
     created_at: datetime
     decided_at: datetime | None
 
+    @field_validator("original_lessons")
+    @classmethod
+    def summarize_lessons(cls, lessons: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        # plati i pro drive ulozene zadosti a odpovedi na opakovany prikaz
+        return [lesson_summary(row) for row in lessons]
+
 
 def propose(
     current: TimetableService, actor: AccessContext, payload: ChangeProposal
@@ -360,7 +378,7 @@ def propose(
             created_by=fresh.user.id,
             reason=payload.reason,
             changes=[c.model_dump(mode="json") for c in payload.changes],
-            original_lessons=jsonable_encoder(lessons),
+            original_lessons=jsonable_encoder([lesson_summary(row) for row in lessons]),
             revision=snapshot.revision(),
         )
         current.repo.add(entity)
@@ -371,7 +389,6 @@ def propose(
             "timetable_change_requests",
             str(entity.id),
             after={
-                "reason": payload.reason,
                 "lesson_occurrence_ids": sorted(map(str, ids)),
             },
             operation="created",
@@ -470,7 +487,7 @@ def decide_proposal(
             "timetable.change_decided",
             "timetable_change_requests",
             str(request_id),
-            after={"status": entity.status, "note": entity.decision_note},
+            after={"status": entity.status},
             operation="updated",
         )
         return ChangeRequestRead.model_validate(entity)
