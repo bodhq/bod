@@ -6,7 +6,7 @@ from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import service
 from bod_core.media.models import MediaLink
 from bod_core.media.service import upload_permission
-from bod_core.operations.service import digest, execute, reject
+from bod_core.operations.service import execute
 from bod_core.users.models import utcnow
 from sqlmodel import Session
 
@@ -28,28 +28,14 @@ from .schemas import (
     SendMessage,
 )
 from .service import (
+    audience_revision,
+    confirmed_group_mentions,
     group_mentions,
     member,
     project_messages,
     rendered_content,
     require_writable_conversation,
 )
-
-
-def audience_revision(
-    actor: AccessContext,
-    conversation_id: UUID,
-    groups: list[GroupMention],
-    targets: set[UUID],
-) -> str:
-    return digest(
-        [
-            actor.user.id,
-            conversation_id,
-            [part.model_dump() for part in groups],
-            sorted(targets),
-        ]
-    )
 
 
 def preview_group_mentions(
@@ -196,19 +182,9 @@ def send(
                 payload.thread_root_id,
                 payload.reply_to_id,
             )
-            groups = [
-                part for part in payload.content if isinstance(part, GroupMention)
-            ]
-            targets = group_mentions(current, fresh, conversation_id, payload.content)
-            check_audience = payload.expected_audience_revision is not None or (
-                groups and (payload.attachments or files)
+            targets = confirmed_group_mentions(
+                current, fresh, conversation_id, payload, has_items=bool(items or files)
             )
-            if (
-                check_audience
-                and payload.expected_audience_revision
-                != audience_revision(fresh, conversation_id, groups, targets)
-            ):
-                reject("message_audience_stale", "Obnovte náhled zmínek.")
             addressed = set(payload.mention_user_ids) | targets
             entity = Message(
                 id=message_id,
