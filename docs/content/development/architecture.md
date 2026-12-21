@@ -361,11 +361,13 @@ drží `command_id` při opakování stejného požadavku po nejisté odpovědi;
 změněný obsah dostane nový identifikátor. Po úspěchu zneplatní cache agendy.
 Upravující příkazy předávají serverovou revizi, aby nepřepsaly souběžnou změnu.
 
-Pro průběžné načítání seznamu použijte `usePagedCollection` pro běžné
+Pro průběžné načítání seznamu použijte `useCollectionSeries` pro běžné
 požadavky GET, `usePagedRows` pro dotazy vracející pole nebo `usePageSeries`
 pro odpovědi se souhrny a počty. Každá dávka má v klíči dotazu vlastní
 `offset`. Do klíče zahrňte také filtry, řazení a rozsah dat. Změna klíče
-první dávky vrátí seznam na začátek.
+první dávky vrátí seznam na začátek. Starší agendy mohou dál používat
+`usePagedCollection` s hodnotami `offset` a `setOffset`. Při přechodu na
+`useCollectionSeries` předejte ovladači `LoadMore` vlastnosti z `continuation`.
 
 Nastavte velikost dávky podle limitu API. U složených odpovědí určuje
 `count` počet řádků v dávce a volitelné `total` počet všech výsledků.

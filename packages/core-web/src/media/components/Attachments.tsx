@@ -37,12 +37,12 @@ export function Attachments({
   const confirm = useConfirm();
   const [files, setFiles] = useState<File[]>([]);
   const busy = state.upload.isPending || state.remove.isPending;
-  const keepLast = keepLastHint && state.query.offset === 0 && state.query.data?.length === 1;
+  const keepLast = keepLastHint && state.query.data?.length === 1;
   useEffect(() => onBusyChange?.(busy), [onBusyChange, busy]);
   return (
     <div className="ui-stack">
       {state.remove.isError && <ErrorState error={state.remove.error} />}
-      {state.query.isSuccess && !state.query.data.length && !state.query.offset && !editable && (
+      {state.query.isSuccess && !state.query.data.length && !editable && (
         <EmptyState title={t("media.empty")} />
       )}
       <AttachmentGallery
@@ -150,7 +150,7 @@ function RecordFiles({ sourceAction, embedded, expected, ...source }: RecordFile
     return () => observer.disconnect();
   }, [visible]);
   const query = useAttachmentList(source.sourceType, source.sourceId, visible);
-  const hasFiles = !!query.data?.length || !!query.offset;
+  const hasFiles = !!query.data?.length;
   if (!hasFiles && query.isSuccess && !expected) return null;
   if (
     !expected &&

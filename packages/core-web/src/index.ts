@@ -28,6 +28,7 @@ export { accountPaths } from "./account/navigation";
 export { AccessView, AppearanceView, ProfileView, SecurityView, SystemView } from "./account/views";
 export { isUnauthenticated, isUncertainCommandError, localizedApiError } from "./api/api-errors";
 export { apiClient } from "./api/client";
+export { useCollectionSeries } from "./api/hooks/useCollectionSeries";
 export {
   getCommandStatus,
   useCommandSender,

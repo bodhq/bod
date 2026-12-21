@@ -8,8 +8,8 @@ import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { ContentColumns } from "../../ui/layout/ContentColumns";
+import { LoadMore } from "../../ui/navigation/LoadMore";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
-import { Pagination } from "../../ui/navigation/Pagination";
 import { type useAttachmentList, useAttachmentPreview } from "../hooks/useAttachments";
 import { isMediaImage, mediaFormats, mediaPath } from "../upload";
 import { AttachmentDownload, AttachmentPreview } from "./AttachmentPreview";
@@ -128,12 +128,7 @@ export function AttachmentGallery({
           ))}
         </ContentColumns>
       )}
-      <Pagination
-        offset={query.offset}
-        count={files.length}
-        pending={query.isFetching}
-        onChange={query.setOffset}
-      />
+      <LoadMore {...query.continuation} />
       {current && (
         <AttachmentPreview
           id={current.file_id}
