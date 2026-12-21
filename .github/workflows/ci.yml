@@ -23,6 +23,7 @@ jobs:
       build_packages: ${{ steps.scope.outputs.build_packages }}
       images: ${{ steps.scope.outputs.images }}
       installers: ${{ steps.scope.outputs.installers }}
+      deployments: ${{ steps.scope.outputs.deployments }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -341,15 +342,16 @@ jobs:
           name: release-catalog
           path: dist/release.json
   deployment:
-    needs: [changes, catalog]
+    name: Deploy ${{ matrix.binary || format('from registry on {0}', matrix.arch) }}
+    needs: [changes, catalog, installer]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       attestations: read
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.images) }}
+      matrix: ${{ fromJSON(needs.changes.outputs.deployments) }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
@@ -366,7 +368,50 @@ jobs:
       - run: gh attestation verify dist/release.json --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke
+      - uses: actions/download-artifact@v4
+        if: matrix.binary
+        with:
+          name: installer-${{ matrix.arch }}-${{ matrix.libc }}
+          path: dist/installer
+      - name: Verify the packaged manager before export
+        if: matrix.binary
+        working-directory: dist/installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          sha256sum "$BINARY" | cmp - "$BINARY.sha256"
+          gh attestation verify "$BINARY" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
+          chmod 755 "$BINARY"
+      - name: Export the embedded catalog for this platform
+        if: matrix.binary
+        env:
+          BASE: ${{ matrix.base }}
+          BINARY: ${{ matrix.binary }}
+        run: |
+          docker build --target exporter --build-arg BUILD_BASE="$BASE" \
+            --tag bod-export - < deploy/Dockerfile
+
+          mkdir "$RUNNER_TEMP/bundle"
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --group-add "$(stat -c %g /var/run/docker.sock)" \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            --volume "$PWD/dist/installer/$BINARY:/usr/local/bin/bod:ro" \
+            --volume "$RUNNER_TEMP/bundle:/bundle" \
+            bod-export --root /tmp/bod export /bundle --modules all
+      # po exportu jsou obrazy v Dockeru, takze spravce by archiv pri instalaci preskocil
+      - name: Check that Docker can read the exported images
+        if: matrix.binary
+        run: docker image load --input "$RUNNER_TEMP/bundle/images.tar"
+      - name: Check activation, login, update and recovery
+        shell: bash
+        env:
+          BINARY: ${{ matrix.binary }}
+        run: |
+          options=()
+          if [[ -n "$BINARY" ]]; then options+=(--bundle "$RUNNER_TEMP/bundle"); fi
+          scripts/run uv run --frozen --package bod-module-kit --no-dev python -m tests.deploy.smoke "${options[@]}"
   installer:
     needs: [changes, catalog]
     runs-on: ${{ matrix.runner }}
@@ -418,7 +463,7 @@ jobs:
             dist/install.sh
             dist/version.txt
   release:
-    needs: [catalog, installer, deployment]
+    needs: [changes, catalog, installer, deployment]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -432,21 +477,19 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ github.ref_name }}
+          INSTALLERS: ${{ needs.changes.outputs.installers }}
         run: |
           set -euo pipefail
           cd dist
           printf '%s\n' "$VERSION" > version.txt
           cp ../deploy/install.sh install.sh
-          for arch in amd64 arm64; do
-            for libc in gnu musl; do
-              folder="installers/installer-$arch-$libc"
-              name="bod-linux-$arch"
-              if [[ "$libc" == musl ]]; then name+="-musl"; fi
-              cmp install.sh "$folder/install.sh"
-              cmp version.txt "$folder/version.txt"
-              (cd "$folder" && sha256sum "$name" | cmp - "$name.sha256")
-              cp "$folder/$name" "$folder/$name.sha256" .
-            done
+          jq -er '.include[] | [.arch, .libc, .binary] | @tsv' <<< "$INSTALLERS" |
+          while read -r arch libc name; do
+            folder="installers/installer-$arch-$libc"
+            cmp install.sh "$folder/install.sh"
+            cmp version.txt "$folder/version.txt"
+            (cd "$folder" && sha256sum "$name" | cmp - "$name.sha256")
+            cp "$folder/$name" "$folder/$name.sha256" .
           done
       - uses: actions/download-artifact@v4
         with:
