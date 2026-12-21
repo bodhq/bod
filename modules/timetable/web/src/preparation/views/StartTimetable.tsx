@@ -1,4 +1,11 @@
-import { Button, EmptyState, ErrorState, LoadingState, useTranslation } from "@bod/core";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  useRecordScope,
+  useTranslation,
+} from "@bod/core";
 
 import { TimetableGuide } from "../../workspace/components/TimetableGuide";
 import { usePreparationStatus } from "../hooks/usePreparationStatus";
@@ -13,12 +20,20 @@ export function StartTimetable({
   onPrepare: (step: string) => void;
 }) {
   const { t } = useTranslation("timetable");
-  const { ready, loading, error, retry } = usePreparationStatus(planId, false);
+  const scope = useRecordScope();
+  const { ready, loading, error, retry, canOpenGroups } = usePreparationStatus(planId, false);
   if (loading) return <LoadingState>{t("planner.loading")}</LoadingState>;
   if (error) return <ErrorState title={t("planner.error")} error={error} onRetry={retry} />;
   const missing = ["cycle", "groups", "teaching", "setup"].find((id) =>
     id === "groups" ? ready[id] === false : ready[id] !== true,
   );
+  if (missing === "groups" && !canOpenGroups)
+    return (
+      <EmptyState
+        title={t("setup.needGroups")}
+        description={t("loads.askGroups", { year: scope?.interval.label ?? "" })}
+      />
+    );
   return (
     <EmptyState
       title={t(missing ? "planner.incomplete" : "planner.emptyDraft")}

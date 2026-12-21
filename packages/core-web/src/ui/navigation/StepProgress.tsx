@@ -46,6 +46,7 @@ export function StepProgress({
       >
         {steps.map((title, index) => {
           const done = isComplete(index);
+          const showStatus = !onChange || !!completed || current === index;
           const statusId = `${id}-${index}`;
           const content = (
             <>
@@ -53,15 +54,17 @@ export function StepProgress({
                 {done ? <Check /> : index + 1}
               </span>
               <span className="step-progress-title">{title}</span>
-              <span id={statusId} className="sr-only" aria-hidden={!!onChange || undefined}>
-                {t(
-                  done
-                    ? "steps.complete"
-                    : current === index
-                      ? "steps.current"
-                      : "steps.incomplete",
-                )}
-              </span>
+              {showStatus && (
+                <span id={statusId} className="sr-only" aria-hidden={!!onChange || undefined}>
+                  {t(
+                    done
+                      ? "steps.complete"
+                      : current === index
+                        ? "steps.current"
+                        : "steps.incomplete",
+                  )}
+                </span>
+              )}
             </>
           );
           return (
@@ -74,7 +77,7 @@ export function StepProgress({
                 <NavigationButton
                   size="default"
                   className="step-progress-link"
-                  aria-describedby={statusId}
+                  aria-describedby={showStatus ? statusId : undefined}
                   disabled={typeof disabled === "function" ? disabled(index) : disabled}
                   onClick={() => onChange(index)}
                 >

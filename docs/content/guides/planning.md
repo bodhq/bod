@@ -1,10 +1,11 @@
 ---
 title: Jak sestavím první rozvrh?
-description: V Rozvrhu otevřete Stálý rozvrh. Dokud nový návrh nezveřejníte, žáci dál vidí původní výuku.
+description: V Rozvrhu otevřete Tvorbu rozvrhu. Dokud nový návrh nezveřejníte, žáci dál vidí původní výuku.
 ---
 
-V **Rozvrhu** otevřete **Stálý rozvrh**. Dokud nový návrh nezveřejníte,
-žáci dál vidí původní výuku.
+V **Rozvrhu** otevřete **Tvorbu rozvrhu** a vyberte **Podklady**.
+Pokud Tvorbu rozvrhu nevidíte, požádejte správce školy o oprávnění
+k úpravě návrhů. Dokud nový návrh nezveřejníte, žáci dál vidí původní výuku.
 
 ## Co budu potřebovat?
 
@@ -22,6 +23,25 @@ kdo učí, koho učí a kolik hodin týdně má předmět mít.
 4. Ve zvonění vyberte **Připravit celý den**, zkontrolujte začátky hodin
    a přestávek a uložte je.
 5. V **Sestavení rozvrhu** vytvořte pracovní variantu s tímto zvoněním.
+
+## Jak uložím dotace pro různé týdny?
+
+V **Úvazcích** zadejte hodiny do příslušných týdnů. Nula znamená, že se
+v daném týdnu neučí. Prázdné pole znamená, že dotace ještě chybí.
+Při filtrování nebo přepnutí na Zvonění zůstanou rozepsané hodnoty
+u příslušného plánu. Před obnovením stránky nebo zavřením karty je uložte.
+
+Vyberte **Rozepsané dotace**. Porovnání zahrnuje i řádky skryté filtrem.
+Pokud někdo mezitím dotaci upravil, zkontrolujte novou hodnotu. Můžete
+se vrátit k úpravě nebo potvrdit přepsání. Potom zvolte **Uložit dotace**.
+Volba **Zahodit rozepsané dotace** ponechá uložené hodnoty beze změny.
+
+## Jak posoudím žádost o výuku?
+
+V **Úvazcích** otevřete **Žádosti o výuku**. Při každém otevření se seznam
+aktualizuje. Pokud ho máte otevřený delší dobu, použijte **Obnovit žádosti**.
+Před potvrzením ověřte jméno vyučujícího, skupinu, předmět, cílový rok
+a požadované období. Schválením žádosti nevzniká nový úvazek.
 
 ## Jak nastavím pravidla výuky?
 
@@ -63,10 +83,14 @@ Když se mezitím návrh změnil, znovu otevřete jeho náhled.
 
 ## Jak rozvrh zveřejním?
 
-1. V části **Kontrola a zveřejnění** projděte obě kontroly.
+1. V části **Kontrola a zveřejnění** zvolte **Nastavit platnost**, pokud
+   návrhu chybí platné období. Zadejte první den výuky a uložte změnu.
+   Potom zkontrolujte chyby návrhu a případné **Střety mezi rozvrhy**.
+   Do té doby jsou nálezy předběžné.
 2. Vyberte **Zveřejnit rozvrh** a ověřte název varianty, první a poslední
    den platnosti a upozornění.
-3. Potvrďte zveřejnění. V [rozvrhu třídy](timetable.md) otevřete první
-   týden platnosti a zkontrolujte, že žáci vidí novou výuku.
+3. Potvrďte zveřejnění. V kroku **Vydáno** ověřte první den platnosti.
+   S právem číst rozvrh můžete zvolit **Otevřít první týden platnosti**.
+   V [rozvrhu třídy](timetable.md) zkontrolujte, že žáci vidí novou výuku.
 
 Pokud už v daném období platí jiný rozvrh, [zkontrolujte jeho nahrazení](move.md#jak-nahradím-zveřejněný-rozvrh).

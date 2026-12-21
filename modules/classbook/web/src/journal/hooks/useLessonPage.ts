@@ -143,7 +143,7 @@ export function useLessonPage({
   const ends = current?.ends_at ?? lesson?.ends_at ?? "";
   const subject = current?.subject_id ?? lesson?.subject_id ?? "";
   const group = current?.group_id ?? lesson?.group_id ?? "";
-  const room = current?.actual_room_id ?? lesson?.room_id;
+  const room = current ? current.actual_room_id : lesson?.room_id;
   const status =
     current?.status === "signed"
       ? moduleI18n.t("classbook:copy.signed2")

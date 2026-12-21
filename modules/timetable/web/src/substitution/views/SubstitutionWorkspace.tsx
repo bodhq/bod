@@ -1,4 +1,4 @@
-import type { ChangeRequestRead, ScheduleLesson } from "@bod/api-client/types.gen";
+import type { ChangeRequestRead } from "@bod/api-client/types.gen";
 
 import {
   Badge,
@@ -13,9 +13,7 @@ import {
   Panel,
   PanelHeader,
   RecordRow,
-  ResourceManager,
   SubNavigation,
-  useRecordCatalog,
   useTranslation,
   useUnsavedChanges,
 } from "@bod/core";
@@ -27,6 +25,7 @@ import {
   dailySections,
   personalRequests,
 } from "../../workspace/navigation";
+import { TeacherAbsences } from "../absences/views/TeacherAbsences";
 import { CalendarImpacts } from "../calendar/views/CalendarImpacts";
 import { ExtraWorkspace } from "../extra/views/ExtraWorkspace";
 import { useSubstitution } from "../hooks/useSubstitution";
@@ -45,14 +44,12 @@ export function SubstitutionWorkspace({
   onDirtyChange?: (dirty: boolean) => void;
 } = {}) {
   const { t } = useTranslation("timetable"),
-    m = useSubstitution(),
-    { getResource } = useRecordCatalog();
-  const [editing, setEditing] = useState<ScheduleLesson[] | null>(null),
-    [request, setRequest] = useState<ChangeRequestRead | null>(null);
+    m = useSubstitution();
+  const [request, setRequest] = useState<ChangeRequestRead | null>(null);
   const [impactDirty, setImpactDirty] = useState(false);
   const [search, setSearch] = useState("");
   const personal = personalRequests(m.can, m.ownRequests);
-  const dirty = !!editing || !!m.draft || !!m.selected.length || !!request || impactDirty;
+  const dirty = !!m.editing || !!m.draft || !!m.selected.length || !!request || impactDirty;
   useUnsavedChanges(dirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -79,12 +76,7 @@ export function SubstitutionWorkspace({
       {m.section === "calendar" && <CalendarImpacts onDirtyChange={setImpactDirty} />}
       {m.section === "absences" &&
         (m.can("timetable.edit") || m.can("timetable.substitute") ? (
-          <ResourceManager
-            resource={{
-              ...getResource("teacher_unavailability"),
-              permission: m.can("timetable.substitute") ? "timetable.substitute" : "timetable.edit",
-            }}
-          />
+          <TeacherAbsences day={m.period.from} onOpenLesson={() => setSearch("")} />
         ) : (
           <Panel>
             <EmptyState
@@ -112,7 +104,7 @@ export function SubstitutionWorkspace({
             )}
           </div>
           {m.validPeriod && m.can("timetable.read") && (
-            <SubstitutionWork key={m.scopeKey} from={m.period.from} to={m.period.to} />
+            <SubstitutionWork key={`work:${m.scopeKey}`} from={m.period.from} to={m.period.to} />
           )}
           {!m.can("timetable.read") ? (
             <EmptyState title={t("daily.readRequired")} description={t("daily.readHint")} />
@@ -130,14 +122,14 @@ export function SubstitutionWorkspace({
               clearSearch={() => setSearch("")}
               selected={m.selected}
               onSelect={m.setSelected}
-              onEdit={() => setEditing(selected)}
+              onEdit={() => m.setEditing({ lessons: selected })}
               onRecommend={m.recommend}
               pending={m.recommendations.isPending}
             />
           )}
         </Panel>
       )}
-      <SubstitutionCandidates model={m} onEdit={(lesson) => setEditing([lesson])} />
+      <SubstitutionCandidates model={m} onEdit={(lesson) => m.setEditing({ lessons: [lesson] })} />
       {m.section === "requests" && m.ownRequests && !m.can("timetable.substitute") && (
         <TeacherRequests
           period={m.period}
@@ -212,15 +204,16 @@ export function SubstitutionWorkspace({
           onSaved={() => setRequest(null)}
         />
       )}
-      {editing && <ChangeLessons lessons={editing} model={m} onClose={() => setEditing(null)} />}
+      {m.editing && <ChangeLessons {...m.editing} model={m} onClose={() => m.setEditing(null)} />}
       {m.draft && (
         <SubstitutionReview
-          changes={m.draft}
-          names={m.draftNames}
+          changes={m.draft.changes}
+          names={m.draft.names}
+          onEdit={m.reviseDraft}
           lessons={lessons}
           onClose={() => m.setDraft(null)}
           onSaved={() => {
-            const applied = new Set(m.draft?.map((row) => row.lesson_occurrence_id));
+            const applied = new Set(m.draft?.changes.map((row) => row.lesson_occurrence_id));
             const changed = new Set(
               lessons
                 .filter((row) => row.lesson_occurrence_id && applied.has(row.lesson_occurrence_id))

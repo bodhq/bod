@@ -24,12 +24,17 @@ import {
   workspaceKey,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { periodTime } from "../../grid/periods";
+import {
+  isPlanningAccessDenied,
+  PlanningAccessDenied,
+} from "../../workspace/components/PlanningAccessDenied";
 import { usePlanningCommand } from "../../workspace/hooks/usePlanningCommand";
 import { usePlanningData } from "../../workspace/hooks/usePlanningData";
 import { substitutionApi } from "../api";
+import { LessonImpacts } from "../lessons/components/LessonImpacts";
 import { SubstitutionFindings } from "../lessons/components/SubstitutionFindings";
 import { requestApi } from "../requests/api";
 
@@ -38,6 +43,7 @@ export function SubstitutionReview({
   lessons,
   onClose,
   onSaved,
+  onEdit,
   request,
   onDecision,
   names = {},
@@ -46,6 +52,7 @@ export function SubstitutionReview({
   lessons: ScheduleLesson[];
   onClose: () => void;
   onSaved: () => void;
+  onEdit?: () => Promise<void>;
   request?: ChangeRequestRead;
   onDecision?: (decision: "apply" | "reject", note: string, revision: string) => Promise<unknown>;
   names?: Record<string, Record<string, string>>;
@@ -85,6 +92,21 @@ export function SubstitutionReview({
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
+  const [expired, setExpired] = useState(false);
+  const expiresAt = preview.data?.expires_at;
+  useEffect(() => {
+    setExpired(false);
+    if (!expiresAt) return;
+    const timer = window.setTimeout(
+      () => setExpired(true),
+      Math.max(0, Date.parse(expiresAt) - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
+  const edit = useMutation({ mutationFn: async () => onEdit?.() });
+  const impacts = preview.data?.agenda_impacts ?? [];
+  const blocked = impacts.some((item) => item.blocking);
+  const canApply = preview.isSuccess && preview.data.can_apply && !blocked;
   const save = useMutation({
     mutationFn: async (decision: "apply" | "reject") => {
       if (request && decision === "reject") {
@@ -93,8 +115,7 @@ export function SubstitutionReview({
           throw new Error(t("daily.staleRequest"));
         return onDecision("reject", note, context.current_revision);
       }
-      if (!preview.data || (decision === "apply" && !preview.data.can_apply))
-        throw new Error(t("commands.emptyPreview"));
+      if (!preview.data || !canApply) throw new Error(t("commands.emptyPreview"));
       if (Date.parse(preview.data.expires_at) <= Date.now()) throw new Error(t("commands.expired"));
       if (request) {
         if (
@@ -115,20 +136,30 @@ export function SubstitutionReview({
       onSaved();
     },
   });
+  const stale = !!save.error && "reason" in save.error && save.error.reason === "stale_revision";
   const staleRequest =
     !!request &&
-    (decisionContext.data?.stale || (!!preview.data && request.revision !== preview.data.revision));
-  const close = useDiscardChanges(!!note.trim(), save.isPending, onClose);
+    (stale ||
+      decisionContext.data?.stale ||
+      (!!preview.data && request.revision !== preview.data.revision));
+  const busy = save.isPending || edit.isPending;
+  const close = useDiscardChanges(!!note.trim() || !!onEdit, busy, onClose);
+  const revise = !!onEdit && (stale || expired || (preview.isSuccess && !canApply));
+  if ([save.error, preview.error, decisionContext.error, edit.error].some(isPlanningAccessDenied))
+    return <PlanningAccessDenied onClose={onClose} />;
   return (
     <Dialog
       open
       title={t(request ? "daily.reviewRequest" : "commands.previewTitle")}
       description={request?.reason ?? t("commands.previewHint")}
       onClose={close}
-      busy={save.isPending}
+      busy={busy}
       size="wide"
     >
       <div className="ui-stack">
+        {stale && !request && <p role="alert">{t("substitute.stale")}</p>}
+        {expired && !stale && <p role="alert">{t("commands.expired")}</p>}
+        {blocked && <p role="alert">{t("substitute.blocked")}</p>}
         {request && (
           <div className="ui-stack">
             <div className="page-actions">
@@ -202,6 +233,11 @@ export function SubstitutionReview({
                       .join(", ")}
                   </p>
                 )}
+                <LessonImpacts
+                  impacts={impacts.filter(
+                    (item) => item.occurrence_id === change.lesson_occurrence_id,
+                  )}
+                />
                 <ul>
                   {getResource("lesson_changes")
                     .fields.filter(
@@ -284,19 +320,24 @@ export function SubstitutionReview({
         {decisionContext.isError && (
           <ErrorState error={decisionContext.error} onRetry={decisionContext.refetch} />
         )}
-        {save.isError && <ErrorState error={save.error} />}
+        {save.isError && !stale && <ErrorState error={save.error} />}
+        {edit.isError && <ErrorState error={edit.error} />}
         {actionable ? (
           <FormActions
             onCancel={close}
-            dirty={!!note.trim()}
-            pending={save.isPending}
+            dirty={!!note.trim() || !!onEdit}
+            pending={busy}
+            onBack={onEdit && !revise ? () => edit.mutate() : undefined}
+            backLabel={t("substitute.edit")}
             disabled={
-              !preview.data?.can_apply ||
-              preview.isFetching ||
-              staleRequest ||
-              (!!request &&
-                (!decisionContext.data?.allowed_decisions.includes("apply") ||
-                  decisionContext.isFetching))
+              !revise &&
+              (!canApply ||
+                expired ||
+                preview.isFetching ||
+                staleRequest ||
+                (!!request &&
+                  (!decisionContext.data?.allowed_decisions.includes("apply") ||
+                    decisionContext.isFetching)))
             }
             status={
               request && (
@@ -305,6 +346,7 @@ export function SubstitutionReview({
                   tone="danger"
                   disabled={
                     save.isPending ||
+                    stale ||
                     decisionContext.isFetching ||
                     !decisionContext.data?.allowed_decisions.includes("reject")
                   }
@@ -314,8 +356,16 @@ export function SubstitutionReview({
                 </Button>
               )
             }
-            submitLabel={t(request ? "substitute.apply" : "commands.apply")}
-            onSubmit={() => save.mutate("apply")}
+            submitLabel={t(
+              revise
+                ? stale
+                  ? "commands.reload"
+                  : "substitute.edit"
+                : request
+                  ? "substitute.apply"
+                  : "commands.apply",
+            )}
+            onSubmit={() => (revise ? edit.mutate() : save.mutate("apply"))}
           />
         ) : (
           <div className="page-actions">

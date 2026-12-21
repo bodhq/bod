@@ -19,6 +19,10 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  isPlanningAccessDenied,
+  PlanningAccessDenied,
+} from "../../../workspace/components/PlanningAccessDenied";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { PlanningRules } from "../../analysis/components/PlanningRules";
@@ -29,6 +33,7 @@ import {
 } from "../../analysis/findings";
 import { placementApi } from "../api";
 import { placementChanges } from "../placements";
+import { PlacementConflict } from "./PlacementConflict";
 import { PlacementRoomSelect } from "./PlacementRoomSelect";
 import { PlacementTerms } from "./PlacementTerms";
 import { PlacementTime } from "./PlacementTime";
@@ -136,6 +141,10 @@ export function PlacementReview({
     ...model,
     entries: [...model.entries, ...(preview.data?.before ?? []), ...(preview.data?.after ?? [])],
   };
+  const conflict = apply.error ?? preview.error;
+  if (isPlanningAccessDenied(conflict)) return <PlanningAccessDenied onClose={onClose} />;
+  if (conflict && "reason" in conflict && conflict.reason === "stale_revision")
+    return <PlacementConflict model={model} revision={initial.revision} onClose={onClose} />;
   return (
     <Dialog
       open

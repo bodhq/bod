@@ -4,6 +4,7 @@ import { useAccountNavigation } from "../../account/layout/AccountNavigation";
 import { accountPaths } from "../../account/navigation";
 import { ThemeChoice } from "../../appearance/components/ThemeChoice";
 import { LogoutButton } from "../../auth/components/LogoutButton";
+import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useRoleLabel } from "../../auth/roles";
 import { accountDisplayName, useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
@@ -20,8 +21,10 @@ import { AccountPlaceholder, SidebarNotificationPlaceholder } from "./ShellFrame
 function useAccount() {
   const { t } = useTranslation();
   const user = useAuthUser();
+  const can = usePermissions();
   return {
     user,
+    avatarUrl: can("profile.self.read") ? user?.avatar_url : undefined,
     name: accountDisplayName(user) || t("nav.account"),
     href: user?.must_change_password ? accountPaths.security : accountPaths.profile,
   };
@@ -36,10 +39,10 @@ export function ShellNotifications() {
 
 export function MobileAccount() {
   const { t } = useTranslation();
-  const { user, name, href } = useAccount();
+  const { user, avatarUrl, name, href } = useAccount();
   return (
     <Link href={href} className="nav-link mobile-shell-account" aria-label={t("nav.account")}>
-      {user ? <Avatar src={user.avatar_url} name={name} /> : <Skeleton variant="avatar" />}
+      {user ? <Avatar src={avatarUrl} name={name} /> : <Skeleton variant="avatar" />}
     </Link>
   );
 }
@@ -67,12 +70,12 @@ export function SidebarAccount({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
-  const { user, name, href } = useAccount();
+  const { user, avatarUrl, name, href } = useAccount();
   const roleLabel = useRoleLabel();
   if (!user) return <AccountPlaceholder />;
   const detail = pending ? undefined : roleLabel(user.active_role);
   const label = detail ? t("nav.profileLabel", { name, role: detail }) : name;
-  const profile = { name, detail, avatarUrl: user.avatar_url };
+  const profile = { name, detail, avatarUrl };
   if (onNavigate)
     return (
       <>

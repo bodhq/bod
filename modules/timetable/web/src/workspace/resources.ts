@@ -407,20 +407,19 @@ export const resources: ResourceDefinition[] = [
     permission: "timetable.edit",
     keys: ["id"],
     fields: [
+      field("teacher_id", { namespace: "timetable", key: "copy.teacher3" }, "uuid", {
+        required: true,
+      }),
+      field("starts_at", { namespace: "timetable", key: "copy.starts" }, "date-time", {
+        required: true,
+      }),
       field("ends_at", { namespace: "timetable", key: "copy.ends" }, "date-time", {
         required: true,
       }),
       field("reason", { namespace: "timetable", key: "copy.reason" }, "string", { nullable: true }),
-      field("starts_at", { namespace: "timetable", key: "copy.starts" }, "date-time", {
-        required: true,
-      }),
-      field("teacher_id", { namespace: "timetable", key: "copy.teacher3" }, "uuid", {
-        required: true,
-        reference: "users",
-        referenceKey: "person_id",
-      }),
     ],
-    readFields: ["ends_at", "id", "reason", "starts_at", "teacher_id"],
+    readFields: ["teacher_id", "starts_at", "ends_at", "reason", "id"],
+    listFields: ["teacher_id", "starts_at", "ends_at", "reason"],
     createSchema: schemas.zTeacherUnavailabilityCreate,
     patchSchema: schemas.zTeacherUnavailabilityPatch,
   }),

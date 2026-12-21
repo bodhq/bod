@@ -183,6 +183,7 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
       <ScheduleLessonSummary
         targets={targets}
         lesson={lesson}
+        recordedRoom={model.recordedRoom}
         status={
           recorded && (
             <>

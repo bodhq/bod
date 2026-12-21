@@ -1,4 +1,4 @@
-import type { LessonChangesCreate, ScheduleLesson } from "@bod/api-client/types.gen";
+import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
   addDays,
@@ -7,6 +7,7 @@ import {
   useAuthUser,
   usePermissions,
   useQueryValue,
+  useTranslation,
   useWorkspaceRefresh,
   workspaceKey,
 } from "@bod/core";
@@ -19,10 +20,15 @@ import { scheduleQueries } from "../../schedule/queries";
 import { usePlanningCommand } from "../../workspace/hooks/usePlanningCommand";
 import { dailySection } from "../../workspace/navigation";
 import { substitutionApi } from "../api";
-import { substitutionLessonKey } from "../lessons/model";
+import {
+  type LessonSelection,
+  type SubstitutionDraft,
+  substitutionLessonKey,
+} from "../lessons/model";
 import { requestApi } from "../requests/api";
 
 export function useSubstitution() {
+  const { t } = useTranslation("timetable");
   const user = useAuthUser(),
     can = usePermissions(),
     command = usePlanningCommand(),
@@ -61,8 +67,26 @@ export function useSubstitution() {
     queryFn: ({ signal }) => requestApi.proposals({ query: { offset, limit: 20 }, signal }),
     enabled: section === "requests" && can("timetable.substitute"),
   });
-  const [draft, setDraft] = useState<LessonChangesCreate[] | null>(null);
-  const [draftNames, setDraftNames] = useState<Record<string, Record<string, string>>>({});
+  const [draft, setDraft] = useState<SubstitutionDraft | null>(null);
+  const [editing, setEditing] = useState<LessonSelection | null>(null);
+  const reviseDraft = async () => {
+    if (!draft) return;
+    const { data } = await schedule.refetch({ throwOnError: true });
+    const current = new Map(data?.map((row) => [row.lesson_occurrence_id, row]));
+    const lessons = draft.changes.map((change) => {
+      const lesson = current.get(change.lesson_occurrence_id);
+      if (!lesson || lesson.change_type === "cancelled") throw new Error(t("substitute.missing"));
+      return lesson;
+    });
+    // znovu pouzijeme jen rucni volby, predchozi suplovani nacteme z aktualnich dat
+    setEditing({
+      lessons,
+      initial: draft.values,
+      original: draft.original,
+      originalNotes: draft.originalNotes,
+    });
+    setDraft(null);
+  };
   const [materialized, setMaterialized] = useState<Record<string, string>>({});
   const hydrated = (schedule.data ?? []).map((lesson) => ({
     ...lesson,
@@ -152,15 +176,11 @@ export function useSubstitution() {
     setOffset,
     schedule,
     proposals,
+    editing,
+    setEditing,
     draft,
-    draftNames,
-    setDraft: (
-      value: LessonChangesCreate[] | null,
-      names: Record<string, Record<string, string>> = {},
-    ) => {
-      setDraft(value);
-      setDraftNames(names);
-    },
+    setDraft,
+    reviseDraft,
     materialize,
     recommendations,
     recommend,

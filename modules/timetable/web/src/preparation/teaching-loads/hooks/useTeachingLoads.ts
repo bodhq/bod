@@ -13,7 +13,7 @@ import {
   useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
-import { groupScopeIds } from "@bod/school";
+import { groupClassNames, groupScopeIds } from "@bod/school";
 import { useState } from "react";
 
 import { useVersionOverview } from "../../../planning/versions/hooks/useVersionOverview";
@@ -42,6 +42,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
     .sort((a, b) => Number(a.position) - Number(b.position));
   const label = (id: unknown, collection: string, fallback: string) => {
     const row = planning.rows(collection).find((item) => (item.id ?? item.code) === id);
+    if (row && collection === "teaching_groups") return groupLabel(row);
     return row ? rowLabel(row) : `${fallback} ${shortId(id)}`;
   };
   const teacherName = (id: unknown) =>
@@ -59,20 +60,37 @@ export function useTeachingLoads({ planId }: { planId: string }) {
   const compare = (a: string, b: string) =>
     a.localeCompare(b, i18n.resolvedLanguage, { numeric: true });
   const groupContext = {
-    groups: planning.rows("teaching_groups"),
+    groups: planning
+      .rows("teaching_groups")
+      .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id),
     memberships: planning.rows("teaching_group_memberships"),
     enrollments: planning.rows("class_enrollments"),
     from: scope?.interval.start ?? "0000-01-01",
     to: scope?.interval.end ?? "9999-12-31",
     membershipAvailable: planning.membershipAvailable,
   };
+  const classesFor = groupClassNames(
+    groupContext,
+    planning
+      .rows("classes")
+      .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id),
+  );
+  function groupLabel(row: Row) {
+    const name = rowLabel(row);
+    const classes = classesFor(row.id);
+    const year = scope?.interval.label;
+    if (!year) return name;
+    return classes && classes !== name
+      ? t("loads.context", { name, classes, year })
+      : t("loads.yearGroup", { name, year });
+  }
   const scopeGroups = groupScopeIds(group, groupContext);
   const assignedGroupIds = new Set(assignments.map((row) => String(row.group_id)));
   const groupOptions = groupContext.groups
     .filter((row) =>
       [...groupScopeIds(String(row.id), groupContext)].some((id) => assignedGroupIds.has(id)),
     )
-    .map((row) => ({ id: String(row.id), label: rowLabel(row) }))
+    .map((row) => ({ id: String(row.id), label: groupLabel(row) }))
     .sort((a, b) => compare(a.label, b.label));
   const rows = assignments
     .filter((row) => !focused || row.id === focused)
@@ -150,7 +168,10 @@ export function useTeachingLoads({ planId }: { planId: string }) {
               !scope ||
               row.school_year_id === scope.defaults.school_year_id,
           )
-          .map((row) => [String(row.id ?? row.code), rowLabel(row)]),
+          .map((row) => [
+            String(row.id ?? row.code),
+            field.reference === "teaching_groups" ? groupLabel(row) : rowLabel(row),
+          ]),
       );
       return [
         {

@@ -1,6 +1,19 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "rollover.firstYear": "Začněte založením prvního školního roku. Poté vytvořte třídy a skupiny.",
+  "rollover.needNext":
+    "Pro přechod nejprve založte navazující školní rok. Převod tříd a žáků spustíte až poté.",
+  "rollover.classesFor": "Třídy pro {{year}}",
+  "rollover.checkGroups": "Zkontrolovat skupiny v roce {{year}}",
+  "rollover.groupCheck": "Názvy a složení přenášených skupin",
+  "rollover.groupHint":
+    "U dělených a smíšených skupin může zůstat původní název. Porovnejte jej s očekávaným zařazením žáků. Skutečné složení ověřte po převodu.",
+  "rollover.expectedClasses": "Očekávané třídy žáků",
+  "rollover.groupSource": "Původní skupina",
+  "rollover.groupTarget": "Název po převodu",
+  "rollover.unconfirmed": "Ověřit po převodu",
+  "rollover.classCount": "{{name}} ({{count}})",
   "rollover.forgetMissing": "Zapomenout nedostupný odkaz",
   "rollover.missingSavedHint":
     "Server uložený převod už nenalezl. Zapomenutí odkazu neruší ani nevrací případný zápis. Před novým převodem zkontrolujte cílový rok.",
@@ -192,6 +205,18 @@ export const cs = {
 } as const;
 
 export const en = {
+  "rollover.firstYear": "Start by adding your first school year, then create classes and groups.",
+  "rollover.needNext": "Add the following school year first, then transfer classes and students.",
+  "rollover.classesFor": "Classes for {{year}}",
+  "rollover.checkGroups": "Review groups in {{year}}",
+  "rollover.groupCheck": "Names and membership of transferred groups",
+  "rollover.groupHint":
+    "Split and mixed groups may keep their original names. Compare the names with expected enrolments. Verify actual membership after the transfer.",
+  "rollover.expectedClasses": "Expected classes of students",
+  "rollover.groupSource": "Original group",
+  "rollover.groupTarget": "Name after transfer",
+  "rollover.unconfirmed": "Check after transfer",
+  "rollover.classCount": "{{name}} ({{count}})",
   "rollover.forgetMissing": "Forget unavailable reference",
   "rollover.missingSavedHint":
     "The server could not find this transfer. Forgetting the reference does not cancel or undo any changes. Check the target year before starting a new transfer.",

@@ -1,9 +1,27 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "review.publishedStep": "Vydáno",
+  "review.archivedStep": "Uzavřeno",
+  "review.limited": "Některé údaje o složení skupin nebo učebnách nejsou pro kontrolu dostupné.",
+  "review.errors": "Zjištěné problémy",
+  "review.archivedTitle": "Uzavřený rozvrh",
+  "review.openWeek": "Otevřít první týden platnosti",
+  "review.historicalFindings":
+    "Upozornění k této variantě. Případné změny připravte v nové pracovní kopii.",
   "review.warningCount": "Doplňující upozornění ({{count}})",
   "review.externalLesson": "Kolize zahrnuje i další výuku mimo tuto pracovní variantu.",
   "review.readyToApply": "Změnu lze uložit",
+  "review.conflict": "Rozvrh se mezitím změnil",
+  "review.reloadHint":
+    "Vaše změna se neuložila. Načtěte aktuální rozvrh a znovu zkontrolujte umístění.",
+  "review.recheck": "Porovnejte umístění. Před uložením znovu zkontrolujte dopad změny.",
+  "review.chooseAgain": "Tuto změnu je potřeba připravit znovu v aktuálním rozvrhu.",
+  "review.removed":
+    "Vybraná hodina už v rozvrhu není. Vraťte se do rozvrhu a vyberte jinou hodinu.",
+  "review.current": "Aktuální umístění",
+  "review.proposal": "Váš návrh",
+  "review.backToPlan": "Zpět do rozvrhu",
   "review.changeCount": "Změn: {{count}}",
   "review.changes": "Co se změní",
   "review.change.added": "Nové umístění",
@@ -13,8 +31,6 @@ export const cs = {
   "review.editPlacement": "Upravit umístění",
   "review.timeRange": "{{from}}–{{to}}",
   "review.publishedTitle": "Zveřejněný rozvrh",
-  "review.publishedDescription":
-    "Tato varianta je dostupná škole. Zde můžete znovu ověřit její stav.",
   "review.reason.invalid_start": "Doplňte první den platnosti ve vybraném školním roce.",
   "review.reason.invalid_end":
     "Poslední den platnosti musí následovat po začátku a patřit do vybraného školního roku.",
@@ -56,9 +72,26 @@ export const cs = {
 } as const;
 
 export const en = {
+  "review.publishedStep": "Published",
+  "review.archivedStep": "Archived",
+  "review.limited": "Some group or room data is unavailable for these checks.",
+  "review.errors": "Issues found",
+  "review.archivedTitle": "Archived timetable",
+  "review.openWeek": "Open the first week in effect",
+  "review.historicalFindings":
+    "Findings for this version. Prepare any changes in a new draft copy.",
   "review.warningCount": "Additional warnings ({{count}})",
   "review.externalLesson": "The conflict also involves teaching outside this working version.",
   "review.readyToApply": "Ready to save",
+  "review.conflict": "The timetable has changed",
+  "review.reloadHint":
+    "Your change was not saved. Reload the timetable and check the placement again.",
+  "review.recheck": "Compare the placements. Review the impact again before saving.",
+  "review.chooseAgain": "Start this change again in the updated timetable.",
+  "review.removed": "This lesson is no longer in the timetable. Go back and choose another lesson.",
+  "review.current": "Current placement",
+  "review.proposal": "Your proposal",
+  "review.backToPlan": "Back to timetable",
   "review.changeCount": "Changes: {{count}}",
   "review.changes": "What will change",
   "review.change.added": "New placement",
@@ -68,8 +101,6 @@ export const en = {
   "review.editPlacement": "Edit placement",
   "review.timeRange": "{{from}}–{{to}}",
   "review.publishedTitle": "Published timetable",
-  "review.publishedDescription":
-    "This version is available to the school. You can check its current state here.",
   "review.reason.invalid_start": "Set the first valid day within the selected school year.",
   "review.reason.invalid_end":
     "The validity must end after it starts and remain within the selected school year.",

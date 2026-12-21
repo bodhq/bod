@@ -1,6 +1,12 @@
 import type { Row } from "@bod/core";
 
-import { recordQueries, usePermissions, useRecordCatalog, useRecordScope } from "@bod/core";
+import {
+  recordQueries,
+  usePermissions,
+  useRecordCatalog,
+  useRecordScope,
+  useTranslation,
+} from "@bod/core";
 import { useQueries } from "@tanstack/react-query";
 
 import { usePlanningData } from "../../workspace/hooks/usePlanningData";
@@ -8,6 +14,7 @@ import { usePlanningData } from "../../workspace/hooks/usePlanningData";
 export function usePreparationStatus(planId: string, plansLoading: boolean) {
   const { getResource } = useRecordCatalog();
   const can = usePermissions();
+  const { t } = useTranslation("timetable");
   const scope = useRecordScope();
   const planning = usePlanningData({ collections: ["teaching_groups"], includeDirectory: false });
   const ids = [
@@ -71,7 +78,9 @@ export function usePreparationStatus(planId: string, plansLoading: boolean) {
     ready,
     canOpenGroups: can(getResource("teaching_groups").permission),
     loading: plansLoading || planning.loading || queries.some((query) => query.isLoading),
-    error: queries.find((query) => query.isError)?.error,
+    error:
+      queries.find((query) => query.isError)?.error ??
+      (planning.errors.length ? new Error(t("setup.recordsError")) : undefined),
     retry: () =>
       Promise.all([
         ...queries

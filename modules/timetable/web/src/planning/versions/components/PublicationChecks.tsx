@@ -2,13 +2,17 @@ import type { PublicationIssue } from "@bod/api-client/types.gen";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
+  addDays,
   Badge,
   BadgeGroup,
   Button,
   DateBadge,
+  DateText,
+  DisclosureSummary,
   ErrorState,
   LoadingState,
   NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   RecordRow,
@@ -59,6 +63,10 @@ export function PublicationChecks({
     { publication, diagnostics } = model;
   const [view, setView] = useState("");
   const published = model.version.status === "published";
+  const archived = model.version.status === "archived";
+  const historical = published || archived;
+  const from = String(model.version.valid_from ?? "");
+  const to = String(model.version.valid_to ?? "");
   const errors = model.additionalDiagnostics.filter((issue) => issue.severity === "error");
   const notes = combineStudentFindings(
     model.additionalDiagnostics.filter((issue) => issue.severity !== "error"),
@@ -136,7 +144,7 @@ export function PublicationChecks({
     name: model.name,
     entries: model.entries,
   };
-  const findings = published ? [] : (publication?.issues ?? []);
+  const findings = historical ? [] : (publication?.issues ?? []);
   const entryIds = new Set(model.entries.map((row) => String(row.id)));
   const {
     blockers: blockingFindings,
@@ -144,6 +152,7 @@ export function PublicationChecks({
     conflicts,
   } = splitPublicationIssues(findings, entryIds);
   const blockerCount = findings.length + errors.length;
+  const hasDiagnostics = blockerCount + warnings.length + preferences.length > 0;
   const currentView =
     (view === "conflicts" && !conflicts.length ? "blockers" : view) ||
     (blockerCount
@@ -157,6 +166,12 @@ export function PublicationChecks({
     diagnostics.isSuccess &&
     !diagnostics.isFetching &&
     diagnostics.data.revision === model.data.overview?.revision;
+  const validityIssues = findings.filter(
+    (issue) => issue.reason === "validity_start" || issue.reason === "validity_end",
+  );
+  const needsPeriod =
+    model.version.status === "draft" &&
+    (!model.version.valid_from || (complete && validityIssues.length > 0));
   const renderFinding = (issue: PublicationIssue, grouped: boolean) => {
     const assignment = model.assignments.find((row) =>
       issue.context.teaching_assignment_ids?.includes(String(row.id)),
@@ -275,24 +290,31 @@ export function PublicationChecks({
       </>
     );
   };
-  const status = published
-    ? "review.publishedTitle"
-    : diagnostics.isFetching
-      ? "review.checking"
-      : !complete
-        ? "publication.checksIncomplete"
-        : overlap
-          ? "publication.chooseValidity"
-          : model.publicationReady
-            ? "review.ready"
-            : "review.notReady";
-  const StatusIcon = diagnostics.isFetching
-    ? RefreshCw
-    : complete && overlap
+  const status = needsPeriod
+    ? "publication.periodFirst"
+    : published
+      ? "review.publishedTitle"
+      : archived
+        ? "review.archivedTitle"
+        : diagnostics.isFetching
+          ? "review.checking"
+          : !complete
+            ? "publication.checksIncomplete"
+            : overlap
+              ? "publication.chooseValidity"
+              : model.publicationReady
+                ? "review.ready"
+                : "review.notReady";
+  const StatusIcon =
+    archived || needsPeriod
       ? CalendarRange
-      : published || (complete && model.publicationReady)
-        ? CircleCheck
-        : CircleAlert;
+      : diagnostics.isFetching
+        ? RefreshCw
+        : complete && overlap
+          ? CalendarRange
+          : published || (complete && model.publicationReady)
+            ? CircleCheck
+            : CircleAlert;
   const visibleGroups =
     currentView === "blockers"
       ? publicationGroups(blockingFindings, errors)
@@ -306,14 +328,33 @@ export function PublicationChecks({
         title={<span role="status">{t(status)}</span>}
         icon={<StatusIcon size={19} />}
         description={
-          published
-            ? t("review.publishedDescription")
-            : complete && overlap
-              ? t("publication.overlapHint")
-              : undefined
+          needsPeriod ? (
+            t("publication.periodHint")
+          ) : historical && from ? (
+            <>
+              {t("version.from")} <DateText value={from} />
+              {to && (
+                <>
+                  {" – "}
+                  {t("version.to")} <DateText value={addDays(to, -1)} />
+                </>
+              )}
+            </>
+          ) : complete && overlap ? (
+            t(
+              model.can("timetable.publish")
+                ? "publication.overlapHint"
+                : "publication.overlapHandoff",
+            )
+          ) : undefined
         }
         actions={
           <>
+            {published && from && model.can("timetable.read") && (
+              <NavigationLink href={`/app/timetable?view=schedule&den=${encodeURIComponent(from)}`}>
+                {t("review.openWeek")}
+              </NavigationLink>
+            )}
             {!dismissible && onEdit && (
               <NavigationButton
                 title={t("studio.backToTimetable")}
@@ -324,17 +365,27 @@ export function PublicationChecks({
                 <ArrowLeft size={18} aria-hidden="true" />
               </NavigationButton>
             )}
-            {!dismissible && !overlap && model.writable && model.can("timetable.publish") && (
-              <Button disabled={!complete || !model.publicationReady} onClick={model.publish}>
-                {t("studio.publish")}
+            {needsPeriod && model.writable && (
+              <Button onClick={() => model.setEditingVersion(true)}>
+                {t("publication.setPeriod")}
               </Button>
             )}
-            {complete && overlap && model.writable && (
+            {!needsPeriod &&
+              !dismissible &&
+              !overlap &&
+              model.writable &&
+              model.can("timetable.publish") && (
+                <Button disabled={!complete || !model.publicationReady} onClick={model.publish}>
+                  {t("studio.publish")}
+                </Button>
+              )}
+            {!needsPeriod && complete && overlap && model.writable && (
               <Button variant="secondary" onClick={() => model.setEditingVersion(true)}>
                 {t("studio.versionSettings")}
               </Button>
             )}
-            {model.can("timetable.publish") &&
+            {!needsPeriod &&
+              model.can("timetable.publish") &&
               model.writable &&
               model.data.overview &&
               complete &&
@@ -370,7 +421,31 @@ export function PublicationChecks({
         ) : diagnostics.isError ? (
           <ErrorState error={diagnostics.error} onRetry={model.check} />
         ) : null)}
-      {complete && (
+      {complete && needsPeriod && (
+        <>
+          {validityIssues.map((issue) => (
+            <p key={issue.reason}>{t(publicationTitle(issue.reason))}</p>
+          ))}
+          {(findings.length > validityIssues.length || model.additionalDiagnostics.length > 0) && (
+            <details>
+              <DisclosureSummary>{t("publication.provisional")}</DisclosureSummary>
+              <p>{t("publication.provisionalHint")}</p>
+              <FindingGroups
+                groups={publicationGroups(
+                  findings.filter((issue) => !validityIssues.includes(issue)),
+                  model.additionalDiagnostics,
+                ).map(({ reason, findings }) => ({
+                  key: reason,
+                  title: t(publicationTitle(reason)),
+                  findings,
+                }))}
+                renderPage={(rows, group) => renderFindings(rows, !!group)}
+              />
+            </details>
+          )}
+        </>
+      )}
+      {complete && !needsPeriod && (!historical || hasDiagnostics) && (
         <>
           <ViewSwitcher
             label={t("review.findings")}
@@ -380,7 +455,13 @@ export function PublicationChecks({
               {
                 id: "blockers",
                 icon: overlap ? CalendarRange : CircleAlert,
-                title: t(overlap ? "publication.validityAndIssues" : "review.requiredFixes"),
+                title: t(
+                  historical
+                    ? "review.errors"
+                    : overlap
+                      ? "publication.validityAndIssues"
+                      : "review.requiredFixes",
+                ),
               },
               ...(conflicts.length
                 ? [
@@ -401,13 +482,15 @@ export function PublicationChecks({
           {hasFindings && !(overlap && currentView === "blockers") && (
             <p>
               {t(
-                currentView === "conflicts"
-                  ? "publication.externalConflictsHint"
-                  : currentView === "blockers"
-                    ? "review.blockersHint"
-                    : currentView === "warnings"
-                      ? "review.warningsHint"
-                      : "review.preferencesHint",
+                historical
+                  ? "review.historicalFindings"
+                  : currentView === "conflicts"
+                    ? "publication.externalConflictsHint"
+                    : currentView === "blockers"
+                      ? "review.blockersHint"
+                      : currentView === "warnings"
+                        ? "review.warningsHint"
+                        : "review.preferencesHint",
               )}
             </p>
           )}
@@ -434,7 +517,7 @@ export function PublicationChecks({
         </>
       )}
       {(!model.planning.membershipAvailable || model.planning.errors.length > 0) && (
-        <p>{t("review.partial")}</p>
+        <p>{t(historical ? "review.limited" : "review.partial")}</p>
       )}
     </Panel>
   );

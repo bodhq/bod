@@ -21,7 +21,8 @@ export const cs = {
   "assignmentRequests.approved": "Schváleno",
   "assignmentRequests.rejected": "Zamítnuto",
   "assignmentRequests.withdrawn": "Staženo",
-  "assignmentRequests.unknown": "Nedostupný údaj ({{id}})",
+  "assignmentRequests.unknown": "Nedostupný údaj",
+  "assignmentRequests.refresh": "Obnovit žádosti",
 } as const;
 
 export const en = {
@@ -45,5 +46,6 @@ export const en = {
   "assignmentRequests.approved": "Approved",
   "assignmentRequests.rejected": "Rejected",
   "assignmentRequests.withdrawn": "Withdrawn",
-  "assignmentRequests.unknown": "Unavailable value ({{id}})",
+  "assignmentRequests.unknown": "Unavailable value",
+  "assignmentRequests.refresh": "Refresh requests",
 } satisfies MessageShape<typeof cs>;

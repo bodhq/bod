@@ -79,6 +79,12 @@ export function useScheduleLessonDetail(
       .filter((item) => item.room_id)
       .map((item) => [item.room_id, item.room_code ?? item.room_name]),
   );
+  const recordedRoom =
+    recorded && (recorded.actual_room_id ?? null) !== (lesson.room_id ?? null)
+      ? recorded.actual_room_id
+        ? (rooms.get(recorded.actual_room_id) ?? moduleI18n.t("classbook:copy.differentRoom"))
+        : moduleI18n.t("classbook:copy.roomNotAssigned")
+      : undefined;
   const changes = [
     ...(Date.parse(lesson.original_starts_at) !== Date.parse(lesson.starts_at) ||
     Date.parse(lesson.original_ends_at) !== Date.parse(lesson.ends_at)
@@ -127,6 +133,7 @@ export function useScheduleLessonDetail(
     entries,
     detail,
     recorded,
+    recordedRoom,
     participants,
     excuses,
     changes,

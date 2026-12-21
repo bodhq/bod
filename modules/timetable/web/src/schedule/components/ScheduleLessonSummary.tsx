@@ -16,13 +16,19 @@ import { ArrowUpRight, CalendarDays, Clock } from "lucide-react";
 
 export function ScheduleLessonSummary({
   lesson,
+  recordedRoom,
   status,
   targets: related = [],
 }: Pick<LessonDetailProps, "lesson" | "targets"> & {
   status?: ReactNode;
+  recordedRoom?: string;
 }) {
   const { t } = useTranslation("timetable");
   const groupLinks = related.filter((item) => item.kind === "group" || item.kind === "class");
+  const singleGroup =
+    groupLinks.length === 1 && groupLinks[0]?.name === lesson.group_name
+      ? groupLinks[0]
+      : undefined;
   function link(item: (typeof related)[number]) {
     const label = `${t("board.switch")} – ${item.label}`;
     return (
@@ -79,8 +85,11 @@ export function ScheduleLessonSummary({
         items={[
           {
             key: "group",
+            fullWidth: !!recordedRoom,
             label: t("detail.group"),
-            value: !groupLinks.length ? (
+            value: singleGroup ? (
+              link(singleGroup)
+            ) : !groupLinks.length ? (
               <ValueText>{lesson.group_name}</ValueText>
             ) : (
               <ValueGroup>
@@ -93,9 +102,12 @@ export function ScheduleLessonSummary({
           },
           {
             key: "room",
-            label: t("detail.room"),
+            label: t(recordedRoom ? "detail.scheduledRoom" : "detail.room"),
             value: value("room", lesson.room_code ?? lesson.room_name ?? t("detail.noRoom")),
           },
+          ...(recordedRoom
+            ? [{ key: "recordedRoom", label: t("detail.recordedRoom"), value: recordedRoom }]
+            : []),
           {
             key: "teacher",
             fullWidth: true,

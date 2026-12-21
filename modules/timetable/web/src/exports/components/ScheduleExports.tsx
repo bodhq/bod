@@ -20,12 +20,14 @@ import { scheduleCalendar } from "../schedule-export";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
 
 export function ScheduleExports({
+  overview,
   lessons,
   pending,
   title,
   from,
   studentId = "",
 }: {
+  overview: boolean;
   lessons: BoardLesson[];
   pending: boolean;
   title: string;
@@ -38,7 +40,7 @@ export function ScheduleExports({
   const calendar = useMutation({
     mutationFn: async () =>
       downloadText(
-        "bod-timetable.ics",
+        "bod-timetable-personal.ics",
         await exportApi.calendar(from, addDays(from, 7), studentId),
         "text/calendar;charset=utf-8",
       ),
@@ -108,12 +110,12 @@ export function ScheduleExports({
               </Button>
               <Button
                 variant="secondary"
-                isLoading={calendar.isPending}
+                isLoading={!overview && calendar.isPending}
                 onClick={() =>
-                  personal
+                  personal && !overview
                     ? calendar.mutate()
                     : downloadText(
-                        "bod-timetable.ics",
+                        "bod-timetable-selected.ics",
                         scheduleCalendar(
                           sorted,
                           (lesson) =>
@@ -123,12 +125,24 @@ export function ScheduleExports({
                       )
                 }
               >
-                {t("export.calendar")}
+                {t(overview ? "export.selectedCalendar" : "export.calendar")}
               </Button>
             </div>
-            {calendar.isError && <ErrorState error={calendar.error} />}
+            {!overview && calendar.isError && <ErrorState error={calendar.error} />}
             {personal && (
-              <DetailSection title={t("export.subscription")}>
+              <DetailSection title={t(overview ? "export.personal" : "export.subscription")}>
+                {overview && (
+                  <>
+                    <Button
+                      variant="secondary"
+                      isLoading={calendar.isPending}
+                      onClick={() => calendar.mutate()}
+                    >
+                      {t("export.personalCalendar")}
+                    </Button>
+                    {calendar.isError && <ErrorState error={calendar.error} />}
+                  </>
+                )}
                 <CalendarSubscriptions studentId={studentId} key={studentId} />
               </DetailSection>
             )}

@@ -1,3 +1,5 @@
+import type { EntityDifference } from "@bod/api-client/types.gen";
+
 import { recordQueries, useRecordCatalog, workspaceKey } from "@bod/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -5,6 +7,23 @@ import { useState } from "react";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { versionApi } from "../api";
 import { versionQueries } from "../queries";
+
+// jedna stranka odpovida rozsahu serveru i exportu, soucty nesmi predstirat celou variantu
+function groupDifferences(rows: EntityDifference[]) {
+  const groups = new Map<string, { assignmentId?: string; changes: EntityDifference[] }>();
+  for (const row of rows) {
+    const id =
+      row.entity_type === "teaching_assignments"
+        ? (row.after_id ?? row.before_id)
+        : (row.after?.teaching_assignment_id ?? row.before?.teaching_assignment_id);
+    const assignmentId = typeof id === "string" ? id : undefined;
+    const key = assignmentId ?? row.entity_type;
+    const group = groups.get(key);
+    if (group) group.changes.push(row);
+    else groups.set(key, { assignmentId, changes: [row] });
+  }
+  return [...groups].map(([key, group]) => ({ key, ...group }));
+}
 
 export function useSnapshotComparison(versionId: string) {
   const client = useQueryClient();
@@ -85,6 +104,7 @@ export function useSnapshotComparison(versionId: string) {
   };
   return {
     versions,
+    groups: groupDifferences(comparison.data?.differences ?? []),
     pageSize,
     selected,
     setTarget: (value: string) => {

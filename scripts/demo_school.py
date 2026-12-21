@@ -11,6 +11,7 @@ import urllib.request
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 
@@ -77,6 +78,20 @@ class DemoSchool:
         self.admin = Api(args.url)
         credentials = json.loads(args.credentials.read_text())
         self.admin.login(credentials["username"], credentials["password"])
+        required = {
+            "users.manage",
+            "school.manage",
+            "rooms.manage",
+            "timetable.edit",
+            "timetable.publish",
+            "timetable.substitute",
+        }
+        missing = required.difference(self.admin.call("GET", "auth/me")["permissions"])
+        if missing:
+            raise ValueError(
+                "Pro přípravu ukázkové školy chybí oprávnění správce: "
+                + ", ".join(sorted(missing))
+            )
         self.existing_users = {row["username"] for row in self.admin.all("admin/users")}
 
     def save(self):
@@ -134,6 +149,54 @@ class DemoSchool:
             client.login(username, self.password)
         self.clients[username] = client
         return account
+
+    def prepare_parent_access(self, parent_id, student_id, year, anchor):
+        path = "school/parent-access-grants"
+        context = self.admin.call("GET", f"{path}/context/{parent_id}/{student_id}")
+        grants = self.admin.call(
+            "GET", f"{path}?parent_id={parent_id}&student_id={student_id}"
+        )
+        # i po preruseni rozhoduje server. odvolane povereni nesmime obnovit
+        if grants:
+            today = str(datetime.now(ZoneInfo("Europe/Prague")).date())
+            first = str(anchor - timedelta(days=14))
+            last = str(anchor - timedelta(days=5))
+            if not any(
+                grant["revoked_at"] is None
+                and grant["school_year_id"] in (None, year["id"])
+                and grant["access_from"] <= today
+                and (not grant["access_until"] or today < grant["access_until"])
+                and (not grant["record_from"] or grant["record_from"] <= first)
+                and (not grant["record_to"] or last < grant["record_to"])
+                and grant["can_read"]
+                and grant["can_request_excuse"]
+                for grant in grants
+            ):
+                raise ValueError(
+                    "Zkontrolujte dřívější oprávnění ukázkového rodiče. "
+                    "Skript je neobnovuje ani nerozšiřuje."
+                )
+            return
+        self.admin.call(
+            "POST",
+            path,
+            {
+                "parent_id": parent_id,
+                "student_id": student_id,
+                "school_year_id": year["id"],
+                "command_id": str(uuid4()),
+                "expected_revision": context["revision"],
+                "relationship": "parent",
+                "access_from": year["starts_on"],
+                "access_until": year["ends_on"],
+                "record_from": year["starts_on"],
+                "record_to": year["ends_on"],
+                "can_read": True,
+                "can_request_excuse": True,
+                "source": "Fiktivní rodina v místní ukázkové škole",
+                "replace_existing": False,
+            },
+        )
 
     def run(self):
         anchor = self.args.date - timedelta(days=self.args.date.weekday())
@@ -266,6 +329,9 @@ class DemoSchool:
                         "parent_id": parent["id"],
                         "student_id": students[child_index]["id"],
                     },
+                )
+                self.prepare_parent_access(
+                    parent["id"], students[child_index]["id"], year, anchor
                 )
         subjects = [
             self.ensure(

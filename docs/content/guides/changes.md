@@ -6,17 +6,42 @@ description: V Rozvrhu otevřete Suplování. Tady změníte konkrétní hodiny,
 V **Rozvrhu** otevřete **Suplování**. Tady změníte konkrétní hodiny,
 aniž byste upravili ostatní týdny.
 
+## Jak zjistím, za které hodiny potřebuji náhradu?
+
+1. V **Nepřítomnostech učitelů** vyberte **Přidat nepřítomnost**.
+2. Vyberte vyučujícího a zadejte začátek a konec nepřítomnosti.
+3. Zvolte **Uložit**. Pokud máte přístup k rozvrhu a suplování, v detailu
+   uvidíte hodiny z pravidelného rozvrhu, které do nepřítomnosti zasahují.
+   Delším obdobím můžete procházet po týdnech.
+4. Vyberte hodinu. Otevře se v části **Hodiny a změny**.
+
+Zápisem nepřítomnosti se náhrada sama nezajistí. Když nepřítomnost končí
+v 9.00, hodinu začínající přesně v 9.00 už v seznamu neuvidíte.
+
 ## Jak najdu náhradního učitele nebo učebnu?
 
 1. Vyberte datum a vyhledejte hodinu podle třídy, předmětu nebo učitele.
    Když ji nevidíte, přepněte na **Všechny hodiny**.
 2. Vyberte **Nahradit učitele** nebo **Nahradit učebnu**.
-   Volba **Najít náhradu** nabídne dostupné možnosti.
-3. Zvolte náhradu a ověřte, které hodiny změna ovlivní.
-4. Podle svého oprávnění změnu uložte nebo vyberte **Předat ke schválení**.
+3. U vhodné náhrady zvolte **Zkontrolovat změnu**. V náhledu ověřte
+   vyučujícího, učebnu i případné dopady na třídnici a rezervace.
+4. Zvolte **Potvrdit změnu**. Pokud uložení něco blokuje, u příslušné
+   hodiny najdete vysvětlení. Přes **Upravit změnu** se vrátíte k návrhu.
 
-Pokud změna čeká na schválení, najdete ji v **Návrzích změn**.
-Po schválení ověřte nový údaj přímo v rozvrhu pro daný den.
+## Co když se rozvrh během práce změnil?
+
+Zvolte **Obnovit podklady**. Porovnejte původní a aktuální údaje
+u dotčených hodin. Návrh náhrady a poznámka zůstanou vyplněné.
+Pokud byste přepsali změnu kolegy, upravte návrh nebo výslovně
+potvrďte přepsání. Před uložením znovu zkontrolujte náhled.
+
+## Jak požádám o přesun nebo zrušení vlastní hodiny?
+
+V části **Moje požadavky** vyberte svou hodinu a uveďte důvod změny.
+Pro přesun zvolte nový termín a použijte **Odeslat ke schválení**.
+Pokud už škola hodinu upravila, můžete požádat o její zrušení.
+Další přesun domluvte se správcem rozvrhu.
+Stav najdete v části **Podané požadavky**. Rozvrh se změní až po schválení.
 
 ## Jak navrhnu mimořádnou hodinu?
 

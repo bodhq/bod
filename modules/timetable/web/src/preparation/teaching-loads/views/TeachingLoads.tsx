@@ -1,3 +1,5 @@
+import type { useTeachingLoadDrafts } from "../hooks/useTeachingLoadDrafts";
+
 import {
   Badge,
   BadgeGroup,
@@ -17,6 +19,7 @@ import {
   RecordDialog,
   Select,
   usePermissions,
+  useRecordScope,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -28,12 +31,14 @@ import { WorkloadBatch } from "../components/WorkloadBatch";
 import { useTeachingLoads } from "../hooks/useTeachingLoads";
 
 export function TeachingLoads({
+  drafts,
   planId,
   editingBatch,
   setBatchPlan,
   readOnly,
   onSetCycle,
 }: {
+  drafts: ReturnType<typeof useTeachingLoadDrafts>;
   planId: string;
   editingBatch: boolean;
   setBatchPlan: (id: string) => void;
@@ -41,7 +46,9 @@ export function TeachingLoads({
   onSetCycle?: () => void;
 }) {
   const { t } = useTranslation("timetable");
-  const canEdit = usePermissions()("timetable.edit");
+  const can = usePermissions();
+  const scope = useRecordScope();
+  const canEdit = can("timetable.edit");
   const {
     focused,
     clearFocus,
@@ -111,7 +118,8 @@ export function TeachingLoads({
         close={() => setBatchPlan("")}
         key={planId}
         plan={planId}
-        assignments={rows}
+        assignments={drafts.count ? assignments : rows}
+        drafts={drafts.count ? drafts : undefined}
         weeks={weeks}
         loads={data.loads}
         title={(row) =>
@@ -132,7 +140,7 @@ export function TeachingLoads({
           actions={
             <div className="page-actions">
               <AssignmentRequestsButton />
-              {!readOnly && canEdit && !!weeks.length && !!rows.length && (
+              {!drafts.count && !readOnly && canEdit && !!weeks.length && !!rows.length && (
                 <Button variant="secondary" onClick={() => setBatchPlan(planId)}>
                   {t("workload.batch")}
                 </Button>
@@ -159,6 +167,21 @@ export function TeachingLoads({
             </div>
           }
         />
+        {drafts.count > 0 && (
+          <>
+            <p role="status">{t("loads.sessionHint")}</p>
+            <div className="page-actions">
+              {!readOnly && canEdit && (
+                <Button onClick={() => setBatchPlan(planId)}>
+                  {t("loads.unsaved", { count: drafts.count })}
+                </Button>
+              )}
+              <NavigationButton size="default" onClick={drafts.discard}>
+                {t("loads.discard")}
+              </NavigationButton>
+            </div>
+          </>
+        )}
         <BadgeGroup>
           {readOnly && (
             <Badge kind="locked" tone="info">
@@ -232,11 +255,20 @@ export function TeachingLoads({
       {!groupsAvailable && (
         <EmptyState
           title={t("setup.needGroups")}
-          description={t("setup.groupsHint")}
+          description={
+            can("school.manage")
+              ? t("setup.groupsHint")
+              : t("loads.askGroups", { year: scope?.interval.label ?? "" })
+          }
           action={
-            <ButtonLink variant="primary" href="/app/timetable?view=manage&step=groups">
-              {t("setup.openGroups")}
-            </ButtonLink>
+            can("school.manage") && (
+              <ButtonLink
+                variant="primary"
+                href={`/app/timetable?view=manage&step=groups&schoolYear=${encodeURIComponent(String(scope?.defaults.school_year_id ?? ""))}&plan=${encodeURIComponent(planId)}`}
+              >
+                {t("setup.openGroups")}
+              </ButtonLink>
+            )
           }
         />
       )}
@@ -297,6 +329,8 @@ export function TeachingLoads({
                   <div className="ui-stack gap-2">
                     {weeks.map((week) => (
                       <TeachingLoadValue
+                        drafts={drafts}
+                        review={() => setBatchPlan(planId)}
                         key={String(week.id)}
                         assignment={row}
                         label={t("loads.assignmentLabel", {

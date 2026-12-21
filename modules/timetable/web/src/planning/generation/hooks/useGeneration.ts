@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { getSchoolReadiness } from "../../analysis/api";
+import { versionQueries } from "../../versions/queries";
 import { generationApi } from "../api";
 import { generationInputProblems } from "../inputs";
 import { generationImpact, generationReviewState, generationRisks } from "../review";
@@ -53,7 +54,11 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
   });
   const limits = capabilities.data;
   const selectedIds =
-    scope === "selected" ? [inputs.assignment] : scope === "view" ? inputs.viewAssignments : [];
+    scope === "selected"
+      ? [inputs.assignment].filter(Boolean)
+      : scope === "view"
+        ? inputs.viewAssignments
+        : [];
   const expandedIds = new Set(selectedIds);
   const members = model.planning.rows("teaching_block_members");
   const planBlocks = new Set(
@@ -227,6 +232,27 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       await latestRuns.refetch();
     },
   });
+  const staleStart =
+    start.isError && "reason" in start.error && start.error.reason === "stale_revision";
+  const reloadInputs = useMutation({
+    retry: false,
+    mutationFn: async () => {
+      await refresh();
+      return client.fetchQuery(versionQueries.overview(String(model.version.id)));
+    },
+    onSuccess: (overview) => {
+      const currentIds = new Set(overview.assignments.map((row) => row.teaching_assignment_id));
+      // pri obnove nesmime bez souhlasu rozsirit vyber na celou variantu
+      setInputs((previous) => ({
+        ...previous,
+        revision: overview.revision,
+        viewAssignments: previous.viewAssignments.filter((id) => currentIds.has(id)),
+        assignment: currentIds.has(previous.assignment) ? previous.assignment : "",
+      }));
+      setIntent(crypto.randomUUID());
+      start.reset();
+    },
+  });
   const control = useMutation({
     mutationFn: ({
       action,
@@ -372,6 +398,8 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     setScope,
     inputs,
     start,
+    staleStart,
+    reloadInputs,
     control,
     act,
   };

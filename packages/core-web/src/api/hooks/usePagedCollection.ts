@@ -9,6 +9,7 @@ export function usePagedCollection<T>(
   filters: Record<string, string | number> = {},
   enabled = true,
   refetchInterval?: number,
+  refetchOnMount?: boolean | "always",
 ) {
   const [offset, setOffset] = useState(0);
   const query = useQuery({
@@ -20,6 +21,7 @@ export function usePagedCollection<T>(
       }),
     enabled,
     refetchInterval,
+    ...(refetchOnMount !== undefined && { refetchOnMount }),
   });
   return { ...query, offset, setOffset };
 }

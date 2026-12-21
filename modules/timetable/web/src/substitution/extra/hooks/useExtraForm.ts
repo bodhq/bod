@@ -40,7 +40,9 @@ export function useExtraForm(onSaved: () => void) {
     note: "",
   });
   const versions = useRecordOptions("timetable_versions");
-  const { years, resources } = useTeachingResources(values.starts.slice(0, 10), !teacher);
+  const { years, resources } = useTeachingResources(values.starts.slice(0, 10), {
+    enabled: !teacher,
+  });
   const groups = { rows: resources.data?.groups ?? [] };
   const subjects = { rows: resources.data?.subjects ?? [] };
   const users = { rows: resources.data?.teachers.filter((row) => row.is_active) ?? [] };

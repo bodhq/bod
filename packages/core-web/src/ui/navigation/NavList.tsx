@@ -126,7 +126,13 @@ const NavItems = memo(function NavItems({
     orientation === "horizontal" ? "tabs" : "vertical",
   );
   const wrap = (content: ReactNode) =>
-    orientation === "horizontal" ? <ResponsiveNavigation>{content}</ResponsiveNavigation> : content;
+    orientation === "horizontal" ? (
+      <ResponsiveNavigation label={ariaLabel} current={items[activeIndex]?.title}>
+        {content}
+      </ResponsiveNavigation>
+    ) : (
+      content
+    );
   return wrap(
     <nav
       ref={nav}

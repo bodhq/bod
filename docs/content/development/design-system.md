@@ -23,6 +23,14 @@ Navigaci, účet a vyhledávání zajišťuje hostitel. Registrujte obrazovku p�
 `modulePage` s dynamickým importem. Oprávnění vyhodnocujte při registraci
 i při zobrazení akcí. Kontrolu přístupu na serveru to nenahrazuje.
 
+Pro odkazy mezi stránkami použijte vodorovný `NavList`, pro přepínání obsahu
+na stejné stránce `ViewSwitcher`. Pojmenujte každou sadu voleb a určete
+aktivní položku. V prostoru užším než 40 rem se nabídka rozbalí tlačítkem
+s aktuální volbou. Klávesou Escape ji zavřete a vrátíte se na tlačítko.
+
+U volně přístupných kroků předejte do `StepProgress` obsluhu `onChange`.
+Pole `completed` vyplňte jen tehdy, když lze dokončení každého kroku ověřit.
+
 ## Ovládání a zpětná vazba
 
 - `Button` provádí akci, `ButtonLink` otevírá hlavní úlohu, `NavigationLink` vede na související stránku a `NavigationButton` mění místní pohled.
