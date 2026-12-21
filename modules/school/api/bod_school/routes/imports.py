@@ -172,6 +172,8 @@ def confirm(
             current.access.require(fresh, "people.manage")
 
         def apply() -> dict[str, Any]:
+            if plan.status == "revoked":
+                reject("import_preview_revoked", "Náhled importu byl odvolán.")
             require(plan.status == "preview", "Import byl již potvrzen.")
             request = ImportPreviewRequest.model_validate(plan.data["request"])
             profile = plan.data.get("profile")
@@ -252,7 +254,7 @@ def confirm(
 def recent_imports(
     actor: CurrentContextDep,
     session: SessionDep,
-    status: Literal["preview", "completed", "expired"] | None = None,
+    status: Literal["preview", "completed", "expired", "revoked"] | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
@@ -276,6 +278,13 @@ def recent_imports(
             plans.c.expires_at,
             plans.c.completed_at,
         ).where(plans.c.created_by == fresh.user.id, plans.c.kind == "school.import")
+        if "people.manage" not in fresh.permissions:
+            from sqlalchemy import func
+
+            query = query.where(
+                func.coalesce(plans.c.data["request"]["mode"].as_string(), "accounts")
+                == "accounts"
+            )
         if status:
             query = query.where(state == status)
         rows = current.repo.db.execute(
@@ -306,7 +315,7 @@ def profile_preview(
 
     def action(fresh: AccessContext) -> ImportPreview:
         request, ignored = parse_csv(checked_mapping(fresh, payload))
-        return preview_records(
+        preview = preview_records(
             current,
             fresh,
             request,
@@ -316,6 +325,15 @@ def profile_preview(
                 "content_digest": digest(payload.content),
             },
         )
+        current.access.repo.audit(
+            fresh,
+            "school.import_profile_selected",
+            "core_operation_plans",
+            str(preview.id),
+            after=payload.model_dump(exclude={"content"}),
+            operation="created",
+        )
+        return preview
 
     return current.transaction(actor, "school.manage", action)
 
@@ -331,6 +349,44 @@ def owned_import(
     if plan["data"]["request"].get("mode") == "records":
         current.access.require(actor, "people.manage")
     return plan
+
+
+@router.post("/{plan_id}/revoke", response_model=ImportSummary)
+def revoke_preview(
+    plan_id: UUID,
+    payload: RevisionCommand,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = SchoolDomainService(session, RESOURCES[0])
+
+    def action(fresh: AccessContext) -> ImportSummary:
+        owned_import(current, fresh, plan_id)
+
+        def apply() -> dict[str, Any]:
+            plan = current.repo.entity(OperationPlan, {"id": plan_id})
+            if (
+                plan.status != "preview"
+                or plan.revision != payload.expected_revision
+                or instant(plan.expires_at) <= utcnow()
+            ):
+                reject("stale_import_preview", "Náhled importu už není aktuální.")
+            plan.status = "revoked"
+            current.repo.add(plan)
+            current.repo.flush()
+            current.access.repo.audit(
+                fresh,
+                "school.import_preview_revoked",
+                "core_operation_plans",
+                str(plan_id),
+                after={"status": plan.status, "revision": plan.revision},
+            )
+            return {"plan_id": str(plan_id)}
+
+        execute(current.repo, fresh, payload, "school.import_revoke", plan_id, apply)
+        return ImportSummary.model_validate(owned_import(current, fresh, plan_id))
+
+    return current.transaction(actor, "school.manage", action)
 
 
 @router.get("/{plan_id}", response_model=ImportPreview)
