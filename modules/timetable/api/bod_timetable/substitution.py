@@ -241,15 +241,18 @@ def persist_changes(
         if item.source_type == "classbook_entries"
         and item.disposition == "update_draft"
     }
+    validated: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
     setattr(changes_service.repo, "_batch_classbook_updates", mutable_classbook)  # noqa: B010
     try:
         for change in payload.changes:
             old_rows = current.repo.rows(
                 "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
             )
-            changes_service.validate_change(
-                change.model_dump(), old_rows[0] if old_rows else None
-            )
+            old = old_rows[0] if old_rows else None
+            data = change.model_dump()
+            # validace prevadi nahradni slot na zvoneni cilove verze
+            changes_service.validate_change(data, old)
+            validated.append((data, old))
     finally:
         delattr(changes_service.repo, "_batch_classbook_updates")
     selected_ids = {change.lesson_occurrence_id for change in payload.changes}
@@ -265,30 +268,25 @@ def persist_changes(
     ]
     result = []
     written = []
-    for change in payload.changes:
-        old = current.repo.rows(
-            "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
-        )
+    for data, old in validated:
         entity = (
-            current.repo.entity(LessonChanges, {"id": old[0]["id"]})
+            current.repo.entity(LessonChanges, {"id": old["id"]})
             if old
             else LessonChanges(
-                **change.model_dump(),
+                **data,
                 created_by=fresh.user.id,
                 updated_by=fresh.user.id,
             )
         )
         if old:
-            for k, v in change.model_dump().items():
+            for k, v in data.items():
                 setattr(entity, k, v)
             entity.updated_by = fresh.user.id
             entity.updated_at = utcnow()
         current.repo.add(entity)
         current.repo.flush()
-        changes_service.audit(
-            fresh, entity, "updated" if old else "created", old[0] if old else None
-        )
-        written.append((entity.model_dump(), old[0] if old else None))
+        changes_service.audit(fresh, entity, "updated" if old else "created", old)
+        written.append((entity.model_dump(), old))
         result.append(LessonChangesRead.model_validate(entity))
     run_hooks(
         "timetable.apply_changes", current.repo, fresh, before_lessons, after_lessons
