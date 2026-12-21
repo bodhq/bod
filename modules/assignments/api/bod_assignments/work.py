@@ -2,9 +2,10 @@ from typing import Any
 
 from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
-from bod_core.domain.service import instant
 from bod_core.users.models import utcnow
 from sqlalchemy import and_, or_, select
+
+from .service import within_submission_window
 
 
 def work_items(
@@ -58,8 +59,9 @@ def work_items(
                 "state": "returned"
                 if row["workflow_status"] == "returned"
                 else "missing",
-                "action_available": bool(row["allow_late"])
-                or now <= instant(row["due_at"]),
+                "action_available": within_submission_window(
+                    row["due_at"], row["allow_late"], now
+                ),
             }
             for row in rows[:limit]
         ],

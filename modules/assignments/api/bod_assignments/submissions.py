@@ -28,7 +28,7 @@ from .schemas import (
     SubmissionRead,
     SubmitAssignment,
 )
-from .service import editable, project_submissions, view
+from .service import editable, project_submissions, view, within_submission_window
 
 
 def submit(
@@ -82,9 +82,13 @@ def submit(
                         or bool(current.repo.rows("media_links", file_id=identity)),
                         "Platnost dočasného souboru vypršela.",
                     )
-            late = utcnow() > instant(assignment["due_at"])
+            submitted_at = utcnow()
             require(
-                not late or assignment["allow_late"], "Termín odevzdání již uplynul."
+                within_submission_window(
+                    assignment["due_at"], assignment["allow_late"], submitted_at
+                ),
+                "Termín odevzdání již uplynul.",
+                reason="assignment_deadline_passed",
             )
             old = current.repo.rows(
                 "assignment_submissions",
@@ -114,8 +118,8 @@ def submit(
                 )
                 entity.attempt += 1
             entity.text = payload.text
-            entity.submitted_at = utcnow()
-            entity.late = late
+            entity.submitted_at = submitted_at
+            entity.late = submitted_at > instant(assignment["due_at"])
             entity.assignment_version_number = assignment["current_version_number"]
             entity.workflow_status = "submitted"
             entity.feedback = None
@@ -264,6 +268,14 @@ def return_submission(
                 "Tuto práci nelze vrátit k dopracování.",
                 reason="assignment_return_invalid",
             )
+            returned_at = utcnow()
+            require(
+                within_submission_window(
+                    assignment["due_at"], assignment["allow_late"], returned_at
+                ),
+                "Termín už uplynul. Můžeš přidat zpětnou vazbu bez žádosti o opravu.",
+                reason="assignment_deadline_passed",
+            )
             current.repo.add(
                 SubmissionRevision(
                     submission_id=entity.id, data=entity.model_dump(mode="json")
@@ -271,7 +283,7 @@ def return_submission(
             )
             entity.feedback = payload.feedback
             entity.feedback_by = fresh.user.id
-            entity.feedback_at = utcnow()
+            entity.feedback_at = returned_at
             entity.workflow_status = "returned"
             current.repo.add(entity)
             current.repo.flush()

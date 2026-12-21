@@ -18,7 +18,7 @@ from .schemas import (
     AssignmentDraftRead,
     SaveAssignmentDraft,
 )
-from .service import view
+from .service import view, within_submission_window
 
 
 def get_draft(*, assignment_id: UUID, actor: AccessContext, session: Session) -> object:
@@ -83,7 +83,9 @@ def save_draft(
                 "Úkol nebyl zadán přihlášenému žákovi.",
             )
             require(
-                assignment["allow_late"] or utcnow() <= instant(assignment["due_at"]),
+                within_submission_window(
+                    assignment["due_at"], assignment["allow_late"], utcnow()
+                ),
                 "Termín odevzdání již uplynul.",
                 reason="assignment_deadline_passed",
             )
