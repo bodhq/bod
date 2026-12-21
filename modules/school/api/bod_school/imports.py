@@ -1037,7 +1037,11 @@ def apply_import_plan(
 
 
 def preview_records(
-    current: SchoolDomainService, actor: AccessContext, payload: ImportPreviewRequest
+    current: SchoolDomainService,
+    actor: AccessContext,
+    payload: ImportPreviewRequest,
+    *,
+    profile: dict[str, Any] | None = None,
 ) -> ImportPreview:
     from .record_import import apply_records
 
@@ -1085,6 +1089,8 @@ def preview_records(
                 for item in error.errors(include_input=False)
             )
     revision = import_revision(current, include_parent_links=bool(payload.parent_links))
+    if profile is not None:
+        revision = digest([revision, profile, payload.model_dump(mode="json")])
     plan = OperationPlan(
         kind="school.import",
         created_by=actor.user.id,
@@ -1137,6 +1143,8 @@ def preview_records(
         "create_parent_account_count": 0,
         "create_person_count": create_count,
     }
+    if profile is not None:
+        plan.data["profile"] = profile
     current.repo.add(plan)
     current.repo.flush()
     return ImportPreview(

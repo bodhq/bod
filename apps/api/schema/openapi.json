@@ -27994,6 +27994,12 @@
             "title": "Format",
             "type": "string"
           },
+          "origin": {
+            "const": "built_in",
+            "default": "built_in",
+            "title": "Origin",
+            "type": "string"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -28003,6 +28009,18 @@
           },
           "profile_id": {
             "title": "Profile Id",
+            "type": "string"
+          },
+          "publisher": {
+            "const": "bodhq",
+            "default": "bodhq",
+            "title": "Publisher",
+            "type": "string"
+          },
+          "purpose": {
+            "const": "person_records",
+            "default": "person_records",
+            "title": "Purpose",
             "type": "string"
           },
           "revision": {
