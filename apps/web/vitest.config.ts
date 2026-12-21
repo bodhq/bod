@@ -4,7 +4,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-import { moduleNames, webPackage } from "./config/modules";
+import { moduleNames, webPackage } from "./config/modules.ts";
 
 export default defineConfig({
   plugins: [react()],

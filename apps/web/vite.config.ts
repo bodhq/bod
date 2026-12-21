@@ -1,21 +1,19 @@
 import { createHash } from "node:crypto";
-import { readFileSync, type Stats, unwatchFile, watchFile } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
 import { federation } from "@module-federation/vite";
 import tailwind from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import sbom from "rollup-plugin-sbom";
-import { defineConfig, normalizePath } from "vite";
+import { defineConfig } from "vite";
 
-// vite musi pri nacteni konfigurace zabalit i zdrojove tsx
-import { applyAppearance, ShellPlaceholder } from "../../packages/core-web/src/bootstrap";
-import { moduleNames, webPackage, workspace } from "./config/modules";
-import { schemaBuild } from "./config/schema-build";
-import { prepareAppearance } from "./src/bootstrap";
+import { appShell } from "./config/app-shell.ts";
+import { chunkBudget } from "./config/chunk-budget.ts";
+import { emojiData } from "./config/emoji-data.ts";
+import { moduleNames, webPackage, workspace } from "./config/modules.ts";
+import { refreshWorkspace } from "./config/refresh-workspace.ts";
+import { schemaBuild } from "./config/schema-build.ts";
 
 // spolecne sestaveni hostitele i samostatne distribuovanych agend
 export default defineConfig(({ mode }): import("vite").UserConfig => {
@@ -68,114 +66,20 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
     plugins: [
       react(),
       schemaBuild(),
-      mode === "production" && {
-        name: "bod-chunk-budget",
-        apply: "build",
-        enforce: "post",
-        generateBundle(_, bundle) {
-          const limit = id ? 420_000 : 1_000_000;
-          for (const chunk of Object.values(bundle)) {
-            if (chunk.type !== "chunk") continue;
-            const size = Buffer.byteLength(chunk.code);
-            if (size > limit) {
-              this.error(
-                `${chunk.fileName} má ${size} B a překračuje limit ${limit} B. Zkontrolujte importy a odložené načítání.`,
-              );
-            }
-          }
-        },
-      },
-      !id && {
-        name: "bod-emoji-data",
-        apply: "build",
-        enforce: "pre",
-        transform(code, file) {
-          if (!file.endsWith("/emojibase-data/en/data.json")) return;
-          // vynechame technicka pole, zachovame vsechny varianty i vyhledavaci hesla
-          return JSON.stringify(JSON.parse(code), [
-            "emoji",
-            "label",
-            "group",
-            "version",
-            "tone",
-            "tags",
-            "skins",
-          ]);
-        },
-      },
-      !id && {
-        name: "refresh-workspace-core",
-        apply: "serve",
-        configureServer(server) {
-          const coreSource = `${normalizePath(resolve(workspace, "packages/core-web/src"))}/`;
-          let timer: ReturnType<typeof setTimeout> | undefined;
-          let moduleTimer: ReturnType<typeof setTimeout> | undefined;
-          const moduleManifests = moduleNames.map((name) =>
-            resolve(workspace, "modules", name, "web/dist/mf-manifest.json"),
-          );
-          // hotovy manifest muze pri sestaveni zmizet a vzniknout znovu mimo strom hosta
-          const refreshModule = (current: Stats, previous: Stats) => {
-            if (!current.size || current.mtimeMs === previous.mtimeMs) return;
-            clearTimeout(moduleTimer);
-            moduleTimer = setTimeout(() => {
-              server.ws.send({ type: "full-reload" });
-            }, 250);
-          };
-          for (const manifest of moduleManifests)
-            watchFile(manifest, { interval: 500, persistent: false }, refreshModule);
-          // federovane jadro je predkompilovane; zmena zdroje vyzaduje i novou cache
-          const refreshCore = (file: string) => {
-            if (!normalizePath(file).startsWith(coreSource) || !/\.tsx?$/.test(file)) return;
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-              void server.restart(true).catch((error: Error) => {
-                server.config.logger.error(error.message);
-              });
-            }, 250);
-          };
-          server.watcher.add(coreSource);
-          server.watcher.on("change", refreshCore);
-          server.httpServer?.once("close", () => {
-            clearTimeout(timer);
-            clearTimeout(moduleTimer);
-            server.watcher.off("change", refreshCore);
-            for (const manifest of moduleManifests) unwatchFile(manifest, refreshModule);
-          });
-        },
-      },
-      !id && {
-        name: "app-shell-prerender",
-        transformIndexHtml(html) {
-          return {
-            html: html
-              .replace("<!--app-shell-->", renderToStaticMarkup(createElement(ShellPlaceholder)))
-              .replace(
-                /href="(\/brand\/(?:favicon\.svg|favicon\.png|apple-touch-icon\.png)|\/favicon\.ico)"/g,
-                `href="$1?v=${createHash("sha256")
-                  .update(readFileSync(resolve(import.meta.dirname, "public/brand/favicon.svg")))
-                  .digest("hex")
-                  .slice(0, 12)}"`,
-              ),
-            tags: [
-              {
-                tag: "script",
-                children: `(${prepareAppearance.toString()})(${applyAppearance.toString()})`,
-                injectTo: "head",
-              },
-            ],
-          };
-        },
-      },
+      mode === "production" && chunkBudget(id),
+      !id && emojiData(),
+      !id && refreshWorkspace(),
+      !id && appShell(root),
       process.env.BOD_SBOM === "1" &&
         sbom({
           specVersion: "1.6",
           outDir: "sbom",
           outFilename: "web.cdx",
           saveTimestamp: false,
-          generateSerial: true, // Required by GitHub's SBOM attestation parser.
+          generateSerial: true, // GitHub vyzaduje seriove cislo pri overeni SBOM
           includeWellKnown: false,
           beforeCollect(bom) {
-            // pnpm invokes every agenda build from the host package directory.
+            // pnpm spousti sestaveni vsech agend z adresare hostitele
             const component = bom.metadata.component;
             if (id && component) {
               component.name = id;
