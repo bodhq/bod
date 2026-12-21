@@ -26,25 +26,19 @@ class TimetableService(DomainService):
         from .repository import PlanningSnapshot
 
         if isinstance(self.repo, PlanningSnapshot):
-            user = self.repo.one("people", id=user_id)
-            scopes = {
-                r["role_code"]: r["school_role_code"]
-                for r in self.repo.rows("role_school_scopes")
-            }
-            scopes.update({code: code for code in ("student", "parent", "teacher")})
-            require(user["is_active"], "Účet musí být aktivní.")
             require(
-                any(
-                    scopes.get(r["role_code"]) == role
-                    for r in self.repo.rows(
-                        "user_roles", user_id=user.get("account_id")
-                    )
-                )
-                or any(
-                    r["role"] == role
-                    for r in self.repo.rows("school_person_roles", person_id=user_id)
+                bool(
+                    self.repo.rows("school_person_roles", person_id=user_id, role=role)
                 ),
-                f"Účet musí mít roli {role}.",
+                f"Osoba musí být evidována jako {role}.",
+                reason="person_role_missing",
+                context={"person_id": str(user_id), "role": role},
+            )
+            person = self.repo.one("people", id=user_id)
+            require(
+                person["is_active"],
+                "Evidenční osoba není aktivní.",
+                reason="person_inactive",
             )
             return
         super().user_role(user_id, role)

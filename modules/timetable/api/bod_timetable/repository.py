@@ -77,8 +77,6 @@ class PlanningSnapshot(DomainRepository):
             "room_unavailability",
             "buildings",
             "building_floors",
-            "role_school_scopes",
-            "user_roles",
             "timetable_occurrence_transfers",
             "timetable_occurrence_retirements",
             "timetable_extra_lessons",
@@ -191,11 +189,11 @@ class PlanningSnapshot(DomainRepository):
                 }
                 for row in self.data["timetable_extra_lessons"]
             ]
-        self.data["people"] = source.rows("people")
-        self.data["school_person_roles"] = source.rows("school_person_roles")
-        self.data["users"] = [
-            {key: row[key] for key in ("id", "person_id", "is_active")}
-            for row in source.rows("users")
+        # do snimku planovani neukladame kontakty ani ucty cele skoly
+        teachers = planning_teachers(source)
+        self.data["people"] = teachers
+        self.data["school_person_roles"] = [
+            {"person_id": row["id"], "role": "teacher"} for row in teachers
         ]
 
     def rows(self, table_name: str, **filters: Any) -> list[dict[str, Any]]:

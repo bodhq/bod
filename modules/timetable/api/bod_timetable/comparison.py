@@ -61,6 +61,23 @@ def frozen_snapshot(source: DomainRepository, data: dict[str, Any]) -> PlanningS
             row | {"account_id": row["id"], "redirected_to_id": None}
             for row in snapshot.data.get("users", [])
         ]
+    if "school_person_roles" not in snapshot.data:
+        # historicke snimky pred zavedenim skolnich roli evidovaly jen ucty
+        scopes = {
+            row["role_code"]: row["school_role_code"]
+            for row in snapshot.rows("role_school_scopes")
+        }
+        scopes["teacher"] = "teacher"
+        teachers = {
+            row["user_id"]
+            for row in snapshot.rows("user_roles")
+            if scopes.get(row["role_code"]) == "teacher"
+        }
+        snapshot.data["school_person_roles"] = [
+            {"person_id": row["id"], "role": "teacher"}
+            for row in snapshot.rows("people")
+            if row.get("account_id") in teachers
+        ]
     return snapshot
 
 
