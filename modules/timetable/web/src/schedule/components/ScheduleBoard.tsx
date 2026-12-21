@@ -400,6 +400,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
                   <AssignmentRequestsButton />
                   {canExport && !regular && (
                     <ScheduleExports
+                      overview={overview}
                       from={start}
                       studentId={student}
                       lessons={displayed}

@@ -42,6 +42,9 @@ export const cs = {
   "export.print": "Tisknout / PDF",
   "export.csv": "Stáhnout CSV",
   "export.calendar": "Stáhnout kalendář (.ics)",
+  "export.selectedCalendar": "Stáhnout vybraný rozvrh (.ics)",
+  "export.personal": "Osobní rozvrh bez filtrů",
+  "export.personalCalendar": "Stáhnout osobní rozvrh (.ics)",
   "export.popupBlocked":
     "Prohlížeč zablokoval tiskové okno. Povolte vyskakovací okna pro tuto stránku a zkuste to znovu.",
   "export.date": "Datum",
@@ -98,6 +101,9 @@ export const en = {
   "export.print": "Print / PDF",
   "export.csv": "Download CSV",
   "export.calendar": "Download calendar (.ics)",
+  "export.selectedCalendar": "Download selected timetable (.ics)",
+  "export.personal": "Personal timetable without filters",
+  "export.personalCalendar": "Download personal timetable (.ics)",
   "export.popupBlocked":
     "The browser blocked the print window. Allow pop-ups for this site and try again.",
   "export.date": "Date",
