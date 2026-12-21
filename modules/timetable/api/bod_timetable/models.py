@@ -530,6 +530,17 @@ class LessonOccurrences(SQLModel, table=True):
 
 class LessonChanges(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "lesson_changes"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {
+            "lesson_occurrence_id",
+            "change_type",
+            "replacement_teacher_id",
+            "replacement_date",
+            "replacement_time_slot_id",
+            "room_changed",
+            "replacement_room_id",
+        }
+    )
     __table_args__ = (
         ForeignKeyConstraint(["lesson_occurrence_id"], ["lesson_occurrences.id"]),
         ForeignKeyConstraint(["replacement_teacher_id"], ["persons.id"]),

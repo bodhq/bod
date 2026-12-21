@@ -65,6 +65,16 @@ def local_instant(naive: datetime, zone: ZoneInfo) -> datetime | None:
     return candidates[0] if len(candidates) == 1 else None
 
 
+def audit_snapshot(
+    entity: SQLModel, values: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    # agenda urcuje, ktere hodnoty muze obecny audit kopirovat
+    fields: frozenset[str] | None = getattr(type(entity), "audit_fields", None)
+    if fields is None or values is None:
+        return values
+    return {key: value for key, value in values.items() if key in fields}
+
+
 class DomainService:
     def __init__(self, session: Session, resource: Resource) -> None:
         self.repo = DomainRepository(session, resource.lock_namespace)
@@ -238,8 +248,8 @@ class DomainService:
             self.resource.name + "." + operation,
             self.resource.name,
             identity,
-            before=before,
-            after=None if operation == "deleted" else after,
+            before=audit_snapshot(entity, before),
+            after=None if operation == "deleted" else audit_snapshot(entity, after),
             operation=operation,
         )
 

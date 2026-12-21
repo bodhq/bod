@@ -55,6 +55,17 @@ class SchoolAssignment(SQLModel, table=True):
 
 class AssignmentSubmission(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "assignment_submissions"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {
+            "assignment_id",
+            "assignment_version_number",
+            "attempt",
+            "workflow_status",
+            "submitted_at",
+            "feedback_at",
+            "late",
+        }
+    )
     __table_args__ = (
         ForeignKeyConstraint(["assignment_id"], ["school_assignments.id"]),
         ForeignKeyConstraint(

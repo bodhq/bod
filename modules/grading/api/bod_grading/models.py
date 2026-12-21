@@ -20,6 +20,9 @@ from sqlmodel import Field, SQLModel
 
 class StudentGrade(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "student_grades"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"assessment_id", "status", "updated_at", "published_at"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(["created_by"], ["users.id"]),
         ForeignKeyConstraint(["student_id"], ["persons.id"]),
