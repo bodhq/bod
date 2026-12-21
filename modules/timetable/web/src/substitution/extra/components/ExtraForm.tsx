@@ -1,6 +1,6 @@
 import {
   CommandForm,
-  DateTimePicker,
+  DateTimeRangePicker,
   ErrorState,
   LoadingState,
   rowLabel,
@@ -84,20 +84,12 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       )}
-      <div className="ui-form-grid">
-        <DateTimePicker
-          label={t("extra.starts")}
-          value={m.values.starts}
-          onChange={(value) => change("starts", value)}
-          required
-        />
-        <DateTimePicker
-          label={t("extra.ends")}
-          value={m.values.ends}
-          onChange={(value) => change("ends", value)}
-          required
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        singleDay
+        value={{ from: m.values.starts, to: m.values.ends }}
+        onChange={({ from: starts, to: ends }) => m.setValues({ ...m.values, starts, ends })}
+      />
       <Select
         searchable
         label={t("extra.room")}

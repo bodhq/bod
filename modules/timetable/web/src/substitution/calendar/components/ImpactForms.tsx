@@ -5,7 +5,7 @@ import {
   CommandForm,
   DateText,
   ErrorState,
-  Pagination,
+  MoreRows,
   RecordRow,
   Textarea,
   useTranslation,
@@ -84,7 +84,7 @@ export function ApplyImpactForm({
       </p>
       <p>{t("eventImpact.permanentUnaffected")}</p>
       <ul className="ui-plain-list">
-        {items.slice(offset, offset + 30).map((row) => (
+        {items.slice(0, offset + 30).map((row) => (
           <RecordRow key={row.key} title={row.title}>
             <p>
               <DateText value={row.startsAt} includeTime />
@@ -94,13 +94,7 @@ export function ApplyImpactForm({
           </RecordRow>
         ))}
       </ul>
-      <Pagination
-        offset={offset}
-        pageSize={30}
-        count={items.slice(offset, offset + 30).length}
-        total={items.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={offset} pageSize={30} total={items.length} onChange={setOffset} />
       <Textarea
         required
         maxLength={1000}

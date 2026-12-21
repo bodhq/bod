@@ -7,7 +7,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -49,7 +49,7 @@ export function ImpactHistory({
         <EmptyState title={t("eventImpact.noDecisions")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => {
+          {rows.slice(0, start + 30).map((row) => {
             const needsExtra = row.changes.some((change) => change.kind === "extra_lesson");
             return (
               <RecordRow
@@ -81,13 +81,7 @@ export function ImpactHistory({
           })}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }

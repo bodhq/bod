@@ -9,8 +9,8 @@ import {
   ErrorState,
   isSchoolDate,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -78,7 +78,7 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
         <EmptyState title={t("eventImpact.noEvents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => (
+          {rows.slice(0, start + 30).map((row) => (
             <RecordRow
               key={row.occurrence_id ?? row.id}
               title={row.title}
@@ -107,13 +107,7 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }

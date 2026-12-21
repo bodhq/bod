@@ -6,8 +6,8 @@ import {
   Checkbox,
   ChoiceGroup,
   EmptyState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
   schoolTimeZone,
   timeLabel,
@@ -159,7 +159,7 @@ export function SubstitutionLessons({
       ) : (
         <>
           <ul className="ui-plain-list">
-            {matching.slice(offset, offset + 20).map((lesson) => {
+            {matching.slice(0, offset + 20).map((lesson) => {
               const id = substitutionLessonKey(lesson);
               return (
                 <RecordRow
@@ -244,9 +244,8 @@ export function SubstitutionLessons({
               );
             })}
           </ul>
-          <Pagination
+          <MoreRows
             offset={offset}
-            count={Math.min(20, matching.length - offset)}
             total={matching.length}
             pageSize={20}
             onChange={(value) => setPage({ scope, offset: value })}

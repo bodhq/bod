@@ -5,6 +5,7 @@ import {
   isSchoolDate,
   today,
   useAuthUser,
+  usePagedRows,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -49,8 +50,7 @@ export function useSubstitution() {
   const validPeriod =
     isSchoolDate(from) && isSchoolDate(to) && from <= to && to <= addDays(from, 92);
   const scopeKey = `${from}:${to}`;
-  const [selection, setSelection] = useState({ scope: scopeKey, ids: [] as string[] }),
-    [offset, setOffset] = useState(0);
+  const [selection, setSelection] = useState({ scope: scopeKey, ids: [] as string[] });
   const selected = selection.scope === scopeKey ? selection.ids : [];
   const schedule = useQuery({
     ...scheduleQueries.week(
@@ -62,11 +62,14 @@ export function useSubstitution() {
     enabled:
       section === "lessons" && can("timetable.substitute") && can("timetable.read") && validPeriod,
   });
-  const proposals = useQuery({
-    queryKey: [...workspaceKey, "substitution-proposals", offset],
-    queryFn: ({ signal }) => requestApi.proposals({ query: { offset, limit: 20 }, signal }),
-    enabled: section === "requests" && can("timetable.substitute"),
-  });
+  const proposals = usePagedRows(
+    (offset) => ({
+      queryKey: [...workspaceKey, "substitution-proposals", offset],
+      queryFn: ({ signal }) => requestApi.proposals({ query: { offset, limit: 20 }, signal }),
+      enabled: section === "requests" && can("timetable.substitute"),
+    }),
+    20,
+  );
   const [draft, setDraft] = useState<SubstitutionDraft | null>(null);
   const [editing, setEditing] = useState<LessonSelection | null>(null);
   const reviseDraft = async () => {
@@ -172,8 +175,7 @@ export function useSubstitution() {
       setSelection({ scope: scopeKey, ids: typeof value === "function" ? value(selected) : value });
       recommendations.reset();
     },
-    offset,
-    setOffset,
+
     schedule,
     proposals,
     editing,
