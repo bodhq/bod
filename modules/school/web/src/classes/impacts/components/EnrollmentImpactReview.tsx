@@ -8,6 +8,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  PAGE_SIZE,
   usePageSeries,
   useTranslation,
 } from "@bod/core";
@@ -36,7 +37,7 @@ export function EnrollmentImpactReview<T extends ImpactResult>({
   description: string;
   load: (
     body: EnrollmentTransferPreviewRequest & { expected_preview_revision: string },
-    offset: number,
+    query: { offset: number; limit: number },
     signal: AbortSignal,
   ) => Promise<T>;
   merge: (pages: [T, ...T[]]) => T;
@@ -48,13 +49,13 @@ export function EnrollmentImpactReview<T extends ImpactResult>({
   const body = { ...request, expected_preview_revision: preview.preview_revision };
   const query = usePageSeries(
     (offset) => ({
-      queryKey: [agenda, "enrollment-impact", body, offset],
-      queryFn: ({ signal }) => load(body, offset, signal),
+      queryKey: [agenda, "enrollment-impact", body, offset, PAGE_SIZE],
+      queryFn: ({ signal }) => load(body, { offset, limit: PAGE_SIZE }, signal),
       enabled: !disabled,
       gcTime: 0,
     }),
     {
-      size: 30,
+      size: PAGE_SIZE,
       revision: (page) => page.preview_revision,
       count,
       total: (page) => page.total,

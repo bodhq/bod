@@ -27,7 +27,7 @@ import {
 } from "@bod/core";
 import { useEffect, useState } from "react";
 
-import { eventImpactQueries, impactReason } from "../api";
+import { eventImpactQueries, impactLimits, impactReason } from "../api";
 import { ApplyImpactForm, type ImpactSelection, type SelectedImpactSummary } from "./ImpactForms";
 import { ImpactHistory } from "./ImpactHistory";
 
@@ -79,7 +79,7 @@ function ImpactPreview({
   const query = usePageSeries(
     (offset) => eventImpactQueries.preview(event.id, offset, event.occurrence_id),
     {
-      size: 30,
+      size: impactLimits.preview,
       revision: (page) => page.impact_revision,
       count: (p) => Math.max(p.lessons.length, p.extra_lessons.length),
       total: (p) => Math.max(p.total, p.extra_total),
@@ -109,7 +109,7 @@ function ImpactPreview({
   const choose = (key: string, value: Selected, checked: boolean) => {
     if (!preview || stale || query.isFetching) return;
     const next = new Map(selection);
-    if (checked && next.size < 100) next.set(key, value);
+    if (checked && next.size < impactLimits.selection) next.set(key, value);
     if (!checked) next.delete(key);
     select(next);
     setRevision(next.size ? preview.impact_revision : null);
@@ -133,7 +133,14 @@ function ImpactPreview({
       />
     );
   const caption = (row: CalendarEventLessonImpact | CalendarEventExtraLessonImpact) =>
-    [row.group_name, row.subject_name, row.teacher_name, row.room_name].filter(Boolean).join(", ");
+    [
+      row.group_name,
+      row.subject_name,
+      row.teacher_name,
+      row.room_name && t("eventImpact.roomLabel", { name: row.room_name }),
+    ]
+      .filter(Boolean)
+      .join(", ");
   const blockers = (row: CalendarEventLessonImpact | CalendarEventExtraLessonImpact) => {
     const reasons = new Set(row.selection_blockers ?? []);
     if (Date.parse(row.starts_at) <= Date.now())
@@ -211,7 +218,7 @@ function ImpactPreview({
               )}
               {stale && <p role="alert">{t("eventImpact.stale")}</p>}
               <p>{t("eventImpact.selection", { count: selection.size })}</p>
-              <p>{t("eventImpact.selectionHint")}</p>
+              <p>{t("eventImpact.selectionHint", { limit: impactLimits.selection })}</p>
               <ChoiceGroup
                 variant="filter"
                 label={t("eventImpact.teachingKind")}
@@ -254,7 +261,7 @@ function ImpactPreview({
                               disabled={
                                 !enabled ||
                                 !!blocked.length ||
-                                (!selection.has(key) && selection.size >= 100)
+                                (!selection.has(key) && selection.size >= impactLimits.selection)
                               }
                               onChange={(e) =>
                                 choose(
@@ -312,7 +319,7 @@ function ImpactPreview({
                               disabled={
                                 !enabled ||
                                 !!blocked.length ||
-                                (!selection.has(key) && selection.size >= 100)
+                                (!selection.has(key) && selection.size >= impactLimits.selection)
                               }
                               onChange={(e) =>
                                 choose(

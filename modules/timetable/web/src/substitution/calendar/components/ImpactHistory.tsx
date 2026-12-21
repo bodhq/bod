@@ -17,7 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { eventImpactQueries } from "../api";
+import { eventImpactQueries, impactLimits } from "../api";
 import { RevertImpactForm } from "./ImpactForms";
 
 export function ImpactHistory({
@@ -37,7 +37,7 @@ export function ImpactHistory({
   const rows = (query.data ?? []).filter(
     (row) => (row.occurrence_id ?? null) === (occurrence ?? null),
   );
-  const start = clampPageOffset(offset, rows.length, 30);
+  const start = clampPageOffset(offset, rows.length, impactLimits.history);
   return (
     <Panel className="ui-stack">
       <PanelHeader title={t("eventImpact.history")} description={t("eventImpact.historyHint")} />
@@ -49,7 +49,7 @@ export function ImpactHistory({
         <EmptyState title={t("eventImpact.noDecisions")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(0, start + 30).map((row) => {
+          {rows.slice(0, start + impactLimits.history).map((row) => {
             const needsExtra = row.changes.some((change) => change.kind === "extra_lesson");
             return (
               <RecordRow
@@ -81,7 +81,12 @@ export function ImpactHistory({
           })}
         </ul>
       )}
-      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      <MoreRows
+        offset={start}
+        pageSize={impactLimits.history}
+        total={rows.length}
+        onChange={setOffset}
+      />
     </Panel>
   );
 }

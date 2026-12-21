@@ -1,18 +1,9 @@
-import type {
-  EnrollmentCalendarImpactRead,
-  EnrollmentCalendarImpactRequest,
-} from "@bod/api-client";
 import type { EnrollmentImpactProps } from "@bod/school";
 
-import { DateText, RecordRow, request, usePermissions, useTranslation } from "@bod/core";
+import { DateText, RecordRow, usePermissions, useTranslation } from "@bod/core";
 import { EnrollmentImpactReview, EnrollmentImpactStudents } from "@bod/school";
 
-const loadImpact = (body: EnrollmentCalendarImpactRequest, offset: number, signal: AbortSignal) =>
-  request<EnrollmentCalendarImpactRead>("POST", "/api/v1/school-calendar/enrollment-impact", {
-    body,
-    query: { offset, limit: 30 },
-    signal,
-  });
+import { loadImpact } from "../api";
 
 export function EnrollmentCalendarImpact(props: EnrollmentImpactProps) {
   const { t } = useTranslation("calendar");

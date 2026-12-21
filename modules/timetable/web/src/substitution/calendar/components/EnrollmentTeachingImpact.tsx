@@ -18,7 +18,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
-import { eventImpactQueries } from "../api";
+import { eventImpactQueries, impactLimits } from "../api";
 
 export function EnrollmentTeachingImpact(props: EnrollmentImpactProps) {
   return EnrollmentTeachingImpact.canAccess(usePermissions()) ? (
@@ -54,7 +54,7 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
   const query = usePageSeries(
     (offset) => eventImpactQueries.enrollment(body, offset, valid && !disabled),
     {
-      size: 30,
+      size: impactLimits.enrollment,
       revision: (page) => page.teaching_revision,
       count: (p) => p.lessons.length,
       total: (p) => p.total,
