@@ -46596,6 +46596,14 @@
             "title": "Before",
             "type": "array"
           },
+          "blocking_reasons": {
+            "description": "K\u00f3dy chyb rozvrhu a blokuj\u00edc\u00edch dopad\u016f. Skryt\u00fd zdroj uv\u00e1d\u00ed pouze obecn\u00fd d\u016fvod restricted_dependency.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking Reasons",
+            "type": "array"
+          },
           "can_apply": {
             "title": "Can Apply",
             "type": "boolean"

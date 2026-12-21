@@ -328,13 +328,13 @@ def proposals(
 ) -> object:
     current = service(session, readonly=True)
 
-    def read(fresh: object) -> object:
+    def read(fresh: AccessContext) -> object:
         return sorted(
             [
                 r
                 for r in current.repo.rows("timetable_change_requests")
-                if "timetable.substitute" in actor.permissions
-                or r["created_by"] == actor.user.id
+                if "timetable.substitute" in fresh.permissions
+                or r["created_by"] == fresh.user.id
             ],
             key=lambda r: (r["created_at"], str(r["id"])),
             reverse=True,

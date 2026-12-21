@@ -59,6 +59,13 @@ class SubstitutionPreview(DomainRead):
     revision: str
     expires_at: datetime
     can_apply: bool
+    blocking_reasons: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Kódy chyb rozvrhu a blokujících dopadů. Skrytý zdroj uvádí "
+            "pouze obecný důvod restricted_dependency."
+        ),
+    )
     before: list[dict[str, Any]]
     after: list[dict[str, Any]]
     issues: list[TimetableIssue]
@@ -172,11 +179,21 @@ def substitution_state(
             item.disposition,
         )
     )
+    blocking_reasons: set[str] = {
+        issue.code for issue in issues if issue.severity == "error"
+    }
+    blocking_reasons.update(
+        "restricted_dependency"
+        if item.disposition == "restricted"
+        else "agenda_" + item.disposition
+        for item in impacts
+        if item.blocking
+    )
     return proposed, SubstitutionPreview(
         revision=snapshot.revision(),
         expires_at=utcnow() + timedelta(minutes=15),
-        can_apply=not any(i.severity == "error" for i in issues)
-        and not any(item.blocking for item in impacts),
+        can_apply=not blocking_reasons,
+        blocking_reasons=sorted(blocking_reasons),
         before=jsonable_encoder(before),
         after=jsonable_encoder(after),
         issues=issues,
@@ -210,6 +227,7 @@ def persist_changes(
         fail(
             "substitution_invalid",
             "Změna výuky porušuje pravidla.",
+            blocking_reasons=preview.blocking_reasons,
             issues=[i.model_dump(mode="json") for i in preview.issues],
             agenda_impacts=[
                 item.model_dump(mode="json") for item in preview.agenda_impacts
