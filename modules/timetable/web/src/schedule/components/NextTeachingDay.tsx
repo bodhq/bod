@@ -10,7 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 
-import { type BoardLesson, isCancelled } from "../board-lesson";
+import { type BoardLesson, hasMissingClassData, isCancelled } from "../board-lesson";
 import { belongs } from "../entities";
 import { scheduleQueries } from "../queries";
 
@@ -64,11 +64,7 @@ export function NextTeachingDay({
       />
     );
   }
-  if (
-    !current &&
-    scope.startsWith("class:") &&
-    extras.data?.some((row) => row.status === "published")
-  ) {
+  if (!current && scope.startsWith("class:") && hasMissingClassData(extras.data ?? [])) {
     return <p>{t("board.classExtras")}</p>;
   }
   const first =

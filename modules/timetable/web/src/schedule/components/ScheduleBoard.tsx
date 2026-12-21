@@ -34,7 +34,7 @@ import { classGroupLabel } from "../../grid/names";
 import { loadingPeriods, scheduleDays, schedulePeriods } from "../../grid/schedule-periods";
 import { AssignmentRequestsButton } from "../../preparation/assignment-requests/views/AssignmentRequests";
 import { PublishedExtraLessons } from "../../substitution/extra/components/PublishedExtraLessons";
-import { type BoardLesson, lessonKey, lessonRoom } from "../board-lesson";
+import { type BoardLesson, hasMissingClassData, lessonKey, lessonRoom } from "../board-lesson";
 import {
   belongs,
   commonClassLabel,
@@ -122,11 +122,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     [visible, scopedExtras],
   );
   const missingClassData =
-    showExtras &&
-    selected?.kind === "class" &&
-    publishedExtras.some(
-      (row) => row.status === "published" && (!("classes" in row) || !Array.isArray(row.classes)),
-    );
+    showExtras && selected?.kind === "class" && hasMissingClassData(publishedExtras);
   const incomplete = showExtras && (!extras.isSuccess || missingClassData || query.isError);
   const childProblem = parent && !student && !children.isPending;
   const pending =
