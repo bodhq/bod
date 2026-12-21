@@ -360,8 +360,11 @@ def public_extra_lessons(
         subjects = referenced_rows(
             current.repo, "subjects", {r["subject_id"] for r in visible}
         )
-        users = referenced_rows(
-            current.repo, "users", {r["teacher_id"] for r in visible}
+        teacher_ids = {r["teacher_id"] for r in visible}
+        teachers = referenced_rows(snapshot, "people", teacher_ids)
+        # sloucene osoby v projekci people chybi, hodina si ponechava puvodni osobu
+        teachers.update(
+            referenced_rows(current.repo, "persons", teacher_ids - teachers.keys())
         )
         rooms = referenced_rows(
             current.repo, "rooms", {r["room_id"] for r in visible if r["room_id"]}
@@ -370,7 +373,7 @@ def public_extra_lessons(
         teacher_absences = snapshot.rows("teacher_unavailability")
         room_absences = snapshot.rows("room_unavailability")
         for row in visible:
-            user = users[row["teacher_id"]]
+            teacher = teachers[row["teacher_id"]]
             unresolved = []
             if row["status"] == "published":
                 for code, field, absences in (
@@ -394,11 +397,14 @@ def public_extra_lessons(
                     | {
                         "group_name": groups[row["group_id"]]["name"],
                         "subject_name": subjects[row["subject_id"]]["name"],
-                        "teacher_name": user["display_name"]
+                        "teacher_name": teacher["display_name"]
                         or " ".join(
-                            p for p in (user["first_name"], user["last_name"]) if p
+                            p
+                            for p in (teacher["first_name"], teacher["last_name"])
+                            if p
                         )
-                        or user["username"],
+                        or teacher.get("username")
+                        or teacher["record_code"],
                         "room_name": rooms.get(row["room_id"], {}).get("name"),
                         "unresolved_reasons": unresolved,
                     }
