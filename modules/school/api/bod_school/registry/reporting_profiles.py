@@ -176,6 +176,10 @@ class FieldGuidance(DomainRead):
     code_list: str | None
     suggested_value: str | None
     issues: list[str]
+    study_warnings: list[str] = Field(
+        default_factory=list,
+        description="Upozornění ze studijní historie. Sama o sobě neblokují export.",
+    )
 
 
 class InstitutionChoice(DomainRead):

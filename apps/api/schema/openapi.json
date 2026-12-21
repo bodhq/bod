@@ -19475,6 +19475,14 @@
             ],
             "title": "Source Id"
           },
+          "study_warnings": {
+            "description": "Upozorn\u011bn\u00ed ze studijn\u00ed historie. Sama o sob\u011b neblokuj\u00ed export.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Study Warnings",
+            "type": "array"
+          },
           "suggested_value": {
             "anyOf": [
               {

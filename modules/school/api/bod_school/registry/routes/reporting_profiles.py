@@ -510,8 +510,9 @@ def field_guidance(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
-    from ..collection_engine import generated_attributes, study_findings
+    from ..collection_engine import generated_attributes, latest_records, study_findings
     from ..report_profile import FIELDS, validate_record
+    from ..study_review import adjacent_records, study_warnings
 
     current = service(
         session,
@@ -605,11 +606,28 @@ def field_guidance(
                 else None,
             )
         issues = validate_record(attributes) + study_findings(history, row, attributes)
+        preceding = [
+            item
+            for item in latest_records(
+                repo,
+                row["institution_id"],
+                row["school_part"],
+                student_id=row["student_id"],
+            )
+            if adjacent_records(item, row)
+        ]
+        previous = (
+            decrypt(preceding[0]["encrypted_attributes"])
+            if len(preceding) == 1
+            else None
+        )
+        warnings = study_warnings(history, row, attributes, previous)
         result = []
         identity: UUID | None
         for spec in FIELDS:
             name = spec.name
             codes = [i.code for i in issues if i.field == name]
+            review = [i.code for i in warnings if i.field == name]
             condition = None
             if name == "STITEK" and attributes.get("KSTPR") == "D":
                 condition = "KSTPR=D"
@@ -635,6 +653,7 @@ def field_guidance(
                 spec.required
                 or condition
                 or codes
+                or review
                 or attributes.get(name)
                 or name in suggestions
             ):
@@ -664,6 +683,7 @@ def field_guidance(
                     code_list=spec.code_list,
                     suggested_value=value,
                     issues=codes,
+                    study_warnings=review,
                 )
             )
         return result

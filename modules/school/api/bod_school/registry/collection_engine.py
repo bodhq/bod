@@ -21,15 +21,21 @@ from .report_profile import (
     profile_revision,
     validate_record,
 )
+from .study_review import adjacent_records, study_warnings
 
 
 def latest_records(
-    repo: DomainRepository, institution_id: UUID, school_part: str
+    repo: DomainRepository,
+    institution_id: UUID,
+    school_part: str,
+    *,
+    student_id: UUID | None = None,
 ) -> list[dict[str, Any]]:
     rows = repo.rows(
         "registry_reporting_records",
         institution_id=institution_id,
         profile_id=PROFILE_ID,
+        **({"student_id": student_id} if student_id is not None else {}),
     )
     superseded = {row["previous_id"] for row in rows if row["previous_id"] is not None}
     return sorted(
@@ -325,6 +331,7 @@ def calculate_snapshot(
                 )
             )
     prepared = []
+    values: dict[UUID, dict[str, str | None]] = {}
     sequences: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
     owners: dict[str, set[UUID]] = defaultdict(set)
     for record in records:
@@ -333,6 +340,19 @@ def calculate_snapshot(
         findings = validate_record(attributes)
         history = by_student.get(student["id"], [])
         findings.extend(study_findings(history, record, attributes))
+        sequence = sequences[student["id"]]
+        previous = sequence[-1] if sequence else None
+        findings.extend(
+            study_warnings(
+                history,
+                record,
+                attributes,
+                values[previous["id"]]
+                if previous and adjacent_records(previous, record)
+                else None,
+            )
+        )
+        values[record["id"]] = attributes
         for finding in findings:
             issues.append(
                 finding.model_copy(
@@ -359,7 +379,7 @@ def calculate_snapshot(
                 "attributes": attributes,
             }
         )
-        sequences[student["id"]].append(record)
+        sequence.append(record)
     for identities in owners.values():
         if len(identities) > 1:
             for identity in identities:
@@ -372,7 +392,7 @@ def calculate_snapshot(
                 )
     for identity, sequence in sequences.items():
         first = sequence[0]
-        initial = generated_attributes(first, institution)
+        initial = values[first["id"]]
         admission = parse_date(initial.get("ZAHDAT"))
         if admission and first["effective_from"] > max(WINDOW_START, admission):
             issues.append(
@@ -384,7 +404,7 @@ def calculate_snapshot(
                 )
             )
         last = sequence[-1]
-        current = generated_attributes(last, institution)
+        current = values[last["id"]]
         if current.get("KOD_VETY") in {"1", "2"} and (
             last["effective_to"] is not None and last["effective_to"] < REFERENCE_DATE
         ):
@@ -440,12 +460,7 @@ def calculate_snapshot(
                     )
                 )
         for previous, following in zip(sequence, sequence[1:], strict=False):
-            if (
-                previous["effective_to"] is None
-                or following["effective_from"].toordinal()
-                - previous["effective_to"].toordinal()
-                != 1
-            ):
+            if not adjacent_records(previous, following):
                 issues.append(
                     ReportIssue(
                         code="registry_record_sequence_gap_or_overlap",
@@ -461,7 +476,7 @@ def calculate_snapshot(
                 and (
                     record["effective_to"] is None or record["effective_to"] >= boundary
                 )
-                and decrypt(record["encrypted_attributes"]).get("KOD_VETY") == "1"
+                and values[record["id"]].get("KOD_VETY") == "1"
             ):
                 issues.append(
                     ReportIssue(
