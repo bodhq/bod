@@ -3,6 +3,7 @@ from uuid import UUID
 
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.router import domain_router
+from bod_core.domain.service import authorize
 from bod_core.operations.schemas import RevisionCommand
 from fastapi import Query, Response
 
@@ -11,6 +12,7 @@ from . import enrollment_impact as enrollment_impact_service
 from . import overview as overview_service
 from . import responses as responses_service
 from . import versions as versions_service
+from .fields import FIELD_RULES, FormFieldRules
 from .response_export import export_responses
 from .schemas import (
     ChangeResponse,
@@ -29,6 +31,18 @@ from .schemas import (
 )
 
 router = domain_router("/forms", "forms")
+
+
+@router.get("/field-rules", response_model=FormFieldRules)
+def field_rules(actor: CurrentContextDep) -> FormFieldRules:
+    authorize(
+        bool(
+            {"forms.read", "forms.respond", "forms.write", "forms.manage"}
+            & actor.permissions
+        ),
+        "K formulářům nemáš přístup.",
+    )
+    return FIELD_RULES
 
 
 @router.post("/enrollment-impact", response_model=EnrollmentFormImpactRead)
