@@ -124,6 +124,15 @@ function RepairSummary({
   target?: PersonChoice;
 }) {
   const { t } = useTranslation("school");
+  const history = plan.account_history;
+  const calendars =
+    history && "active_calendar_subscriptions" in history
+      ? history.active_calendar_subscriptions
+      : undefined;
+  const grants =
+    history && "unexpired_timetable_grants" in history
+      ? history.unexpired_timetable_grants
+      : undefined;
   const reason = Object.entries(blockedReasons).find(([key]) => key === plan.reason)?.[1];
   return (
     <>
@@ -147,6 +156,10 @@ function RepairSummary({
           })}
         </p>
       )}
+      {typeof calendars === "number" && (
+        <p>{t("correction.calendarCount", { count: calendars })}</p>
+      )}
+      {typeof grants === "number" && <p>{t("correction.timetableCount", { count: grants })}</p>}
       {plan.history_stays_with_account && <p>{t("correction.retained")}</p>}
       {plan.requires_personal_activation && <p role="alert">{t("correction.activation")}</p>}
       {plan.issue_separate_account && <p>{t("correction.separate")}</p>}

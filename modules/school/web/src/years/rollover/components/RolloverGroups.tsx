@@ -28,7 +28,12 @@ export function RolloverGroups({ model }: { model: YearRolloverModel }) {
               {
                 key: "target",
                 label: t("rollover.groupTarget"),
-                render: (row) => row.target_group_name,
+                render: (row) => (
+                  <>
+                    <div>{row.target_group_name}</div>
+                    {row.nameSource && <small>{row.nameSource}</small>}
+                  </>
+                ),
               },
               {
                 key: "classes",

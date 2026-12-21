@@ -19,7 +19,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { importPageSize, studentImportApi } from "../api";
 import { resolveClassNames } from "../class-names";
 import { contractVersion } from "../profile";
+import { useImportExpiry } from "./useImportExpiry";
 import { useImportSource } from "./useImportSource";
+import { useRevokePreview } from "./useRevokePreview";
 
 const preservedParams = ["schoolYear"];
 
@@ -69,16 +71,7 @@ export function useStudentImport(
   const [finished, setFinished] = useState(false);
 
   const [acknowledged, setAcknowledged] = useState(false);
-  const [now, setNow] = useState(Date.now);
   const [attempted, setAttempted] = useState(false);
-  useEffect(() => {
-    if (!plan) return;
-    const timer = setTimeout(
-      () => setNow(Date.now()),
-      Math.max(0, Date.parse(plan.expires_at) - Date.now() + 10),
-    );
-    return () => clearTimeout(timer);
-  }, [plan]);
   const classes = useQuery({
     ...recordQueries.all(getResource("classes")),
     enabled: kind === "student" || registry,
@@ -219,7 +212,12 @@ export function useStudentImport(
     retry: false,
   });
   const current = state.data ?? plan;
-  const expired = !!plan && Date.parse(plan.expires_at) <= now;
+  const hasExpired = useImportExpiry(current ? [current] : []);
+  const expired = !!current && hasExpired(current);
+  const revoked = current?.status === "revoked";
+  const revoke = useRevokePreview(
+    state.isSuccess && !state.isFetching && !expired && !attempted ? state.data : null,
+  );
   const completed = finished || current?.status === "completed";
   useEffect(() => {
     if (!completed || refreshed.current) return;
@@ -234,6 +232,7 @@ export function useStudentImport(
     mutationFn: async () => {
       assertSession();
       if (yearChanged && !attempted) throw new Error(t("import.yearChanged"));
+      if (revoked) throw new Error(t("import.revokedHint"));
       if (!plan || expired || !acknowledged) throw new Error(t("import.expired"));
       setAttempted(true);
       // stejny command_id umoznuje bezpecne opakovat potvrzeni po ztrate odpovedi
@@ -241,6 +240,7 @@ export function useStudentImport(
       assertSession();
       if (latest.status !== "completed") {
         if (
+          latest.status !== "preview" ||
           !latest.can_confirm ||
           latest.revision !== plan.revision ||
           Date.parse(latest.expires_at) <= Date.now()
@@ -302,15 +302,22 @@ export function useStudentImport(
     if (!dirty) return onClose();
     confirm({
       title: t("import.closeTitle"),
-      description: t(attempted ? "import.closeUncertain" : "import.closeDraft"),
+      description: t(
+        attempted && !revoked
+          ? "import.closeUncertain"
+          : plan && !expired && !revoked
+            ? "import.closePreview"
+            : "import.closeDraft",
+      ),
       confirmLabel: t("import.closeConfirm"),
       destructive: true,
       onConfirm: onClose,
     });
   }
   function edit() {
-    if (attempted) return;
+    if (pending || (attempted && !revoked)) return;
     setPlan(null);
+    setAttempted(false);
     setAcknowledged(false);
     preview.reset();
     execute.reset();
@@ -332,6 +339,8 @@ export function useStudentImport(
     plan,
     current,
     completed,
+    revoke,
+    revoked,
     expired,
     pending,
     dirty,

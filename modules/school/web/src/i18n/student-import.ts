@@ -4,6 +4,15 @@ export const cs = {
   "import.recent": "Moje poslední importy",
   "import.summary": "Podrobnosti importu",
   "import.draft": "Připravený náhled",
+
+  "import.revoked": "Náhled odvolán",
+  "import.revoke": "Odvolat náhled",
+  "import.revokeTitle": "Odvolat náhled importu?",
+  "import.revokeDescription":
+    "Tento náhled už nepůjde potvrdit. Pokud budete chtít pokračovat, vytvořte nový náhled.",
+  "import.revokedHint": "Tento náhled byl odvolán. Vraťte se k datům a vytvořte nový.",
+  "import.closePreview":
+    "Rozepsané úpravy ztratíte. Náhled na serveru zůstane aktivní. Nic se zatím neimportovalo.",
   "import.past": "Náhled vypršel",
   "import.historyCount": "Řádků {{count}}, nalezených problémů {{issues}}",
   "import.enrollment": "Zařazení v importu",
@@ -176,6 +185,15 @@ export const en = {
   "import.recent": "My recent imports",
   "import.summary": "Import details",
   "import.draft": "Preview ready",
+
+  "import.revoked": "Preview revoked",
+  "import.revoke": "Revoke preview",
+  "import.revokeTitle": "Revoke this import preview?",
+  "import.revokeDescription":
+    "This preview can no longer be confirmed. Create a new preview to continue.",
+  "import.revokedHint": "This preview has been revoked. Return to the data and create a new one.",
+  "import.closePreview":
+    "Closing discards local edits. The server preview will remain active. Nothing has been imported yet.",
   "import.past": "Preview expired",
   "import.historyCount": "Rows {{count}}, issues {{issues}}",
   "import.enrollment": "Enrollment in import",

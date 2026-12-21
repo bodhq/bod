@@ -11,6 +11,10 @@ export const cs = {
     "U dělených a smíšených skupin může zůstat původní název. Porovnejte jej s očekávaným zařazením žáků. Skutečné složení ověřte po převodu.",
   "rollover.expectedClasses": "Očekávané třídy žáků",
   "rollover.groupSource": "Původní skupina",
+
+  "rollover.groupNameOriginal": "Převzato z původní skupiny",
+  "rollover.groupNameClass": "Podle cílové třídy",
+  "rollover.groupNameExplicit": "Vlastní název",
   "rollover.groupTarget": "Název po převodu",
   "rollover.unconfirmed": "Ověřit po převodu",
   "rollover.classCount": "{{name}} ({{count}})",
@@ -214,6 +218,10 @@ export const en = {
     "Split and mixed groups may keep their original names. Compare the names with expected enrolments. Verify actual membership after the transfer.",
   "rollover.expectedClasses": "Expected classes of students",
   "rollover.groupSource": "Original group",
+
+  "rollover.groupNameOriginal": "Kept from the original group",
+  "rollover.groupNameClass": "Based on the target class",
+  "rollover.groupNameExplicit": "Custom name",
   "rollover.groupTarget": "Name after transfer",
   "rollover.unconfirmed": "Check after transfer",
   "rollover.classCount": "{{name}} ({{count}})",

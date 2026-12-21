@@ -11,6 +11,8 @@ export const cs = {
   "profiles.description":
     "Server školy uloží osoby a jejich role. Žáky zapíše také do matriky. Účty ani zařazení do tříd nevytvoří.",
   "profiles.revision": "Revize profilu",
+
+  "profiles.publisher": "Vydavatel vestavěného profilu",
   "profiles.contract": "Verze kontraktu",
   "profiles.digest": "Otisk profilu",
   "profiles.version": "Požadovaná verze jádra",
@@ -42,6 +44,8 @@ export const en = {
   "profiles.description":
     "The school server saves people and roles and adds students to the registry. It does not create accounts or class enrolments.",
   "profiles.revision": "Profile revision",
+
+  "profiles.publisher": "Built-in profile publisher",
   "profiles.contract": "Contract version",
   "profiles.digest": "Profile digest",
   "profiles.version": "Required core version",

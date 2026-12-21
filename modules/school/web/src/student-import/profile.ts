@@ -12,6 +12,7 @@ export function profileIssue(
   coreVersion: string,
   activeModules: readonly string[],
 ) {
+  if (!zMigrationProfile.safeParse(profile).success) return "profiles.unsupportedContract";
   if (profile.profile_id !== personImport.id || profile.source !== personImport.id)
     return "profiles.unknown";
   if (profile.revision !== personImport.revision) return "profiles.unsupportedRevision";

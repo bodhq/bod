@@ -79,7 +79,12 @@ export function StudentImportDialog({
   const plan = m.current;
   const year = m.plan?.year;
   const blocked =
-    m.yearChanged || m.expired || !plan?.can_confirm || !!m.state.error || m.state.isFetching;
+    m.yearChanged ||
+    m.expired ||
+    m.revoked ||
+    !plan?.can_confirm ||
+    !!m.state.error ||
+    m.state.isFetching;
   return (
     <Dialog
       open
@@ -241,11 +246,17 @@ export function StudentImportDialog({
               {!!plan.validation_issues?.length && (
                 <LinkedValidation issues={plan.validation_issues} />
               )}
-              {m.expired && <ErrorState message={t("import.expired")} />}
+              {m.revoked ? (
+                <p role="status">{t("import.revokedHint")}</p>
+              ) : (
+                m.expired && <ErrorState message={t("import.expired")} />
+              )}
               {!!m.state.error && (
                 <ErrorState error={m.state.error} onRetry={() => m.state.refetch()} />
               )}
-              {m.attempted && m.execute.isError && <p role="status">{t("import.retryHint")}</p>}
+              {!m.revoked && m.attempted && m.execute.isError && (
+                <p role="status">{t("import.retryHint")}</p>
+              )}
               <DetailSection title={t("import.mapping")}>
                 <DetailList
                   items={Object.entries(m.mapping).map(([field, column]) => ({
@@ -294,18 +305,34 @@ export function StudentImportDialog({
                   {t("import.ignored", { columns: m.plan.ignored_source_columns.join(", ") })}
                 </p>
               )}
-              <Checkbox
-                label={t("import.acknowledge")}
-                checked={m.acknowledged}
-                onChange={(event) => m.setAcknowledged(event.target.checked)}
-                disabled={blocked || m.pending}
-              />
+              {m.revoke && !m.expired && (
+                <div>
+                  <Button type="button" variant="secondary" disabled={m.pending} onClick={m.revoke}>
+                    {t("import.revoke")}
+                  </Button>
+                </div>
+              )}
+              {!m.revoked && (
+                <Checkbox
+                  label={t("import.acknowledge")}
+                  checked={m.acknowledged}
+                  onChange={(event) => m.setAcknowledged(event.target.checked)}
+                  disabled={blocked || m.pending}
+                />
+              )}
             </>
           )
         )}
         {m.preview.error && <ErrorState error={m.preview.error} />}
-        {!m.completed && m.execute.error && <ErrorState error={m.execute.error} />}
-        {m.completed ? (
+        {!m.completed && !m.revoked && m.execute.error && <ErrorState error={m.execute.error} />}
+        {m.revoked ? (
+          <FormActions
+            onCancel={m.close}
+            dirty={m.dirty}
+            onSubmit={m.edit}
+            submitLabel={t("import.edit")}
+          />
+        ) : m.completed ? (
           <FormActions onSubmit={m.close} submitLabel={t("import.finish")} />
         ) : (
           <FormActions

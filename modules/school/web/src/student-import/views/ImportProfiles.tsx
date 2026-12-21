@@ -65,6 +65,13 @@ export default function ImportProfiles({
             <DetailList
               items={[
                 { key: "source", label: t("import.source"), value: profile.source },
+                ...(known &&
+                "origin" in profile &&
+                profile.origin === "built_in" &&
+                "publisher" in profile &&
+                typeof profile.publisher === "string"
+                  ? [{ key: "publisher", label: t("profiles.publisher"), value: profile.publisher }]
+                  : []),
                 { key: "revision", label: t("profiles.revision"), value: profile.revision },
                 { key: "contract", label: t("profiles.contract"), value: profile.contract_version },
                 { key: "version", label: t("profiles.version"), value: profile.core_version },

@@ -282,6 +282,16 @@ function RecordEditor({
                   .map((field) => {
                     const key = String(field.name);
                     const hint = hints.get(key);
+                    const warnings =
+                      hint && "study_warnings" in hint && Array.isArray(hint.study_warnings)
+                        ? [
+                            ...new Set(
+                              hint.study_warnings.filter(
+                                (code): code is string => typeof code === "string",
+                              ),
+                            ),
+                          ]
+                        : [];
                     const label = [
                       labels.get(key) ?? key,
                       (hint?.required ?? (field.required && !field.allow_blank))
@@ -331,6 +341,16 @@ function RecordEditor({
                               issues: hint.issues.map((code) => t(reportIssueKey(code))).join(", "),
                             })}
                           </small>
+                        )}
+                        {warnings.length > 0 && (
+                          <div>
+                            <small>{t("report.studyCheck")}</small>
+                            <ul>
+                              {warnings.map((code) => (
+                                <li key={code}>{t(reportIssueKey(code))}</li>
+                              ))}
+                            </ul>
+                          </div>
                         )}
                         {hint?.suggested_value && values[key] !== hint.suggested_value && (
                           <Button

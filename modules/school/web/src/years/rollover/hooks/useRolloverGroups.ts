@@ -40,6 +40,15 @@ export function useRolloverGroups(m: YearRolloverModel) {
   );
   const rows = (m.preview?.group_targets ?? []).map((target) => {
     const source = byId.get(target.source_group_id);
+    const origin = "name_source" in target ? target.name_source : null;
+    const nameSource =
+      origin === "target_class"
+        ? m.t("rollover.groupNameClass")
+        : origin === "explicit"
+          ? m.t("rollover.groupNameExplicit")
+          : origin === "source_group"
+            ? m.t("rollover.groupNameOriginal")
+            : undefined;
     const counts = new Map<string, number>();
     if (source?.membership_mode === "explicit") {
       for (const id of members.get(source.id) ?? []) {
@@ -53,6 +62,7 @@ export function useRolloverGroups(m: YearRolloverModel) {
     ).join(", ");
     return {
       ...target,
+      nameSource,
       source: source ? rowLabel(source) : m.t("rollover.unconfirmed"),
       classes: names || target.target_class_name || m.t("rollover.unconfirmed"),
     };
