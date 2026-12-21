@@ -24830,6 +24830,7 @@
       },
       "LessonChangesCreate": {
         "additionalProperties": false,
+        "description": "V p\u0159\u00edm\u00e9 d\u00e1vce a n\u00e1hledu \u00fapravy zachovaj\u00ed vynechan\u00e1 pole dosavadn\u00ed hodnotu.\n\nV\u00fdslovn\u00e9 null ru\u0161\u00ed n\u00e1hradu u\u010ditele, data \u010di slotu nebo ma\u017ee pozn\u00e1mku.\nM\u00edstnost se zad\u00e1v\u00e1 jako celek. room_changed=false obnov\u00ed p\u016fvodn\u00ed u\u010debnu,\nroom_changed=true bez ID znamen\u00e1 v\u00fduku bez u\u010debny. Zru\u0161en\u00ed hodiny odstran\u00ed n\u00e1hrady.",
         "properties": {
           "change_type": {
             "enum": [
@@ -172074,7 +172075,7 @@
     },
     "/api/v1/timetable/lesson-changes/batch": {
       "post": {
-        "description": "Atomically create or replace changes, then check the resulting whole block.",
+        "description": "Atomically create or update changes, then check the resulting whole block.",
         "operationId": "batch_lesson_changes_api_v1_timetable_lesson_changes_batch_post",
         "parameters": [
           {

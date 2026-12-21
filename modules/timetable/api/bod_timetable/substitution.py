@@ -35,6 +35,10 @@ UNVERIFIED_RULES = {
 class BatchLessonChanges(PlanningCommand):
     changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
 
+    def command_data(self) -> dict[str, Any]:
+        # otisk musi odlisit vynechane hodnoty od vyslovneho zruseni nahrady
+        return self.model_dump(mode="json", exclude_unset=True)
+
 
 class AgendaImpact(DomainRead):
     source_occurrence_id: UUID | None = None
@@ -121,7 +125,7 @@ def substitution_state(
     pending = []
     for change in changes:
         old = existing.get(change.lesson_occurrence_id)
-        data = change.model_dump()
+        data = change.values_for_write(old)
         validator.validate_change(data, old, check_dependencies=False)
         pending.append(
             (
@@ -261,7 +265,7 @@ def persist_changes(
                 "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
             )
             old = old_rows[0] if old_rows else None
-            data = change.model_dump()
+            data = change.values_for_write(old)
             # validace prevadi nahradni slot na zvoneni cilove verze
             changes_service.validate_change(data, old)
             validated.append((data, old))

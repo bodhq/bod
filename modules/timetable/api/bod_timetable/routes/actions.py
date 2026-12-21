@@ -786,7 +786,7 @@ def schedule_bell_schedule(
 def batch_lesson_changes(
     payload: BatchLessonChanges, actor: CurrentContextDep, session: SessionDep
 ) -> object:
-    """Atomically create or replace changes, then check the resulting whole block."""
+    """Atomically create or update changes, then check the resulting whole block."""
     current = service(session, "lesson_changes")
 
     def action(fresh: Any) -> object:
@@ -798,7 +798,7 @@ def batch_lesson_changes(
                 "lesson_changes", lesson_occurrence_id=item.lesson_occurrence_id
             )
             old = existing[0] if existing else None
-            data = (old or {}) | item.model_dump()
+            data = (old or {}) | item.values_for_write(old)
             for field in ("created_by", "updated_by"):
                 if field not in data or field == "updated_by":
                     data[field] = fresh.user.id
