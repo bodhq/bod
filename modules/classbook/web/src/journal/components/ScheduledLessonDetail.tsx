@@ -19,7 +19,11 @@ import {
   ValueText,
   valueLabels,
 } from "@bod/core";
-import { type LessonDetailProps, ScheduleLessonSummary } from "@bod/timetable";
+import {
+  type LessonDetailProps,
+  ScheduleLessonChanges,
+  ScheduleLessonSummary,
+} from "@bod/timetable";
 import { useId, useState } from "react";
 
 import { excuseStates } from "../../attendance/attendance";
@@ -212,33 +216,12 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
           )
         }
       />
-      {(model.changes.length > 0 ||
+      {(model.hasChanges ||
         lesson.unresolved_reasons.length > 0 ||
         lesson.change_type === "modified") && (
         <DetailSection title={moduleI18n.t("classbook:copy.teachingChanges")}>
-          {model.changes.length > 0 && (
-            <DetailList
-              items={model.changes.map((change) => ({
-                key: change.label,
-                label: change.label,
-                value: (
-                  <div className="ui-stack">
-                    <ValueGroup>
-                      <ValueText>
-                        {moduleI18n.t("classbook:copy.previously")}
-                        {change.before}
-                      </ValueText>
-                      <ValueText tone="info">
-                        {moduleI18n.t("classbook:copy.now")}
-                        {change.after}
-                      </ValueText>
-                    </ValueGroup>
-                  </div>
-                ),
-              }))}
-            />
-          )}
-          {!model.changes.length && lesson.change_type === "modified" && (
+          <ScheduleLessonChanges lesson={lesson} schedule={schedule} />
+          {!model.hasChanges && lesson.change_type === "modified" && (
             <p>{moduleI18n.t("classbook:copy.thisLessonWasChangedFromTheOriginal")}</p>
           )}
           {lesson.unresolved_reasons.map((reason) => (

@@ -3,7 +3,7 @@ import type { EnrollmentContext } from "../hooks/useBulkEnrollment";
 import {
   addDays,
   Button,
-  DatePicker,
+  DateRangePicker,
   DateText,
   DetailList,
   Dialog,
@@ -78,20 +78,17 @@ export function EnrollmentDialog({
               </ValueGroup>
             )}
             <div className="ui-form-grid">
-              <DatePicker
-                label={t("enrollment.effectiveOn")}
+              <DateRangePicker
                 required
+                allowOpenEnd
+                label={t("student.period")}
                 min={m.scope?.interval.start}
                 max={m.scope?.interval.end ? addDays(m.scope.interval.end, -1) : undefined}
-                value={m.date}
-                onChange={m.setDate}
-              />
-              <DatePicker
-                label={t("people.lastDay")}
-                min={m.date}
-                max={m.scope?.interval.end ? addDays(m.scope.interval.end, -1) : undefined}
-                value={m.lastDay}
-                onChange={m.setLastDay}
+                value={{ from: m.date, to: m.lastDay }}
+                onChange={({ from, to }) => {
+                  if (from !== m.date) m.setDate(from);
+                  m.setLastDay(to);
+                }}
               />
               {m.classes.isSuccess && !!m.availableClasses.length && (
                 <Select

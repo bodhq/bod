@@ -55,6 +55,7 @@ function createSession(user: string, composeFor: string) {
     /* soukromy rezim nemusi zpristupnit uloziste */
   }
   const drafts = new Map<string, Draft>();
+  const deferred = new Map<string, Draft>();
   let draftRevision = 0;
   const positions = new Map<string, Position>();
   const listeners = new Set<() => void>();
@@ -80,9 +81,22 @@ function createSession(user: string, composeFor: string) {
         listeners.delete(listener);
       };
     },
-    dirty: () => drafts.size > 0,
+    dirty: () => drafts.size > 0 || deferred.size > 0,
     draftRevision: () => draftRevision,
-    draftKeys: () => [...drafts.keys()].join(","),
+    draftKeys: () => [...new Set([...drafts.keys(), ...deferred.keys()])].join(","),
+    deferred: (id: string) => deferred.get(id),
+    restoreAfterSubmit(id: string) {
+      const next = deferred.get(id);
+      deferred.delete(id);
+      this.setDraft(id, next ?? emptyDraft);
+    },
+    restore(id: string, next: Draft) {
+      const current = drafts.get(id);
+      if (current) deferred.set(id, current);
+      else deferred.delete(id);
+      this.composeFor = id;
+      this.setDraft(id, next);
+    },
     draft: (id: string) => drafts.get(id) ?? emptyDraft,
     setDraft: (id: string, draft: Draft) => {
       if (
@@ -123,7 +137,9 @@ export function ChatSession({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (compose) setCompose("", {}, { replace: true });
   }, [compose, setCompose]);
-  useUnsavedChanges(useSyncExternalStore(session.subscribe, session.dirty));
+  useUnsavedChanges(useSyncExternalStore(session.subscribe, session.dirty), {
+    preserveQuery: true,
+  });
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }
 export function useChatSession() {
@@ -134,7 +150,8 @@ export function useChatSession() {
 export function useChatDraft(key: string) {
   const session = useChatSession();
   const draft = useSyncExternalStore(session.subscribe, () => session.draft(key));
-  return { draft, update: (value: Draft) => session.setDraft(key, value) };
+  const deferred = useSyncExternalStore(session.subscribe, () => session.deferred(key));
+  return { draft, deferred, update: (value: Draft) => session.setDraft(key, value) };
 }
 export function useChatPreferences(id: string) {
   const session = useChatSession();

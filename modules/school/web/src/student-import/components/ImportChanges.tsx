@@ -1,6 +1,6 @@
 import type { ImportPreview } from "@bod/api-client/types.gen";
 
-import { DataTable, DetailSection, Pagination, useTranslation } from "@bod/core";
+import { DataTable, DetailSection, MoreRows, useTranslation } from "@bod/core";
 import { useState } from "react";
 
 import { importPageSize } from "../api";
@@ -39,7 +39,7 @@ export function ImportChanges({ plan }: { plan: ImportPreview }) {
     <DetailSection title={t("import.grantChanges")}>
       <DataTable
         label={t("import.grantChanges")}
-        rows={changes.slice(offset, offset + importPageSize)}
+        rows={changes.slice(0, offset + importPageSize)}
         getKey={(change) => change.key}
         columns={[
           { key: "row", label: t("import.row"), render: (change) => String(change.row + 1) },
@@ -57,10 +57,9 @@ export function ImportChanges({ plan }: { plan: ImportPreview }) {
           { key: "after", label: t("import.after"), render: (change) => valueText(change.after) },
         ]}
       />
-      <Pagination
+      <MoreRows
         offset={offset}
         pageSize={importPageSize}
-        count={changes.slice(offset, offset + importPageSize).length}
         total={changes.length}
         onChange={setOffset}
       />

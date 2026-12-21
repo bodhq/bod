@@ -6,13 +6,13 @@ import {
   ChoiceGroup,
   CommandForm,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   EmptyState,
   FormNavigation,
+  LoadMore,
   localInstant,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -28,7 +28,7 @@ import {
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
-import { type ComponentType, useState } from "react";
+import { useState } from "react";
 
 import { eventInterval, useEventOccurrences } from "../api";
 import { useEventActions } from "../hooks/useEvents";
@@ -62,9 +62,7 @@ function EventWorkspace({
   const [publish, setPublish] = useState(false);
   const [editing, setEditing] = useState<OccurrenceRead | "new" | null>(null);
   const [impactDirty, setImpactDirty] = useState(false);
-  const TeachingImpact = useExtension<
-    ComponentType<{ event: EventRead; onDirtyChange?: (dirty: boolean) => void }>
-  >("calendar.teaching-impact");
+  const TeachingImpact = useExtension("calendar.teaching-impact");
   const canCheckTeaching = editable && (can("timetable.edit") || can("timetable.substitute"));
   const [section, change] = useState("event");
   const navigate = useFormNavigation(impactDirty);
@@ -221,12 +219,7 @@ function EventWorkspace({
                 )
               }
             </AsyncList>
-            <Pagination
-              offset={occurrences.offset}
-              count={occurrences.data?.length ?? 0}
-              pending={occurrences.isFetching}
-              onChange={occurrences.setOffset}
-            />
+            <LoadMore {...occurrences.continuation} />
           </Panel>
           {editable && <EventSeries event={event} editable={editable} />}
         </>
@@ -257,9 +250,7 @@ function OccurrenceForm({
   });
   const interval = eventInterval(values.from, values.to);
   const can = usePermissions();
-  const ReservationImpact = useExtension<
-    ComponentType<{ id: string; starts_at: string; ends_at: string }>
-  >("calendar.reservation-impact");
+  const ReservationImpact = useExtension("calendar.reservation-impact");
   const future = !!interval && Date.parse(interval.starts_at) > Date.now();
   return (
     <CommandForm
@@ -280,20 +271,11 @@ function OccurrenceForm({
       }
     >
       <p>{t("events.singleOccurrenceHint")}</p>
-      <div className="ui-form-grid">
-        <DateTimePicker
-          required
-          label={t("starts")}
-          value={values.from}
-          onChange={(from) => set({ ...values, from })}
-        />
-        <DateTimePicker
-          required
-          label={t("ends")}
-          value={values.to}
-          onChange={(to) => set({ ...values, to })}
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        value={{ from: values.from, to: values.to }}
+        onChange={({ from, to }) => set({ ...values, from, to })}
+      />
       {!future && values.from && values.to && <p role="alert">{t("events.futureInterval")}</p>}
       {occurrence &&
         interval &&

@@ -14,6 +14,7 @@ import {
 } from "@bod/core";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
+import { RecommendationSummary } from "./RecommendationSummary";
 
 type Model = ReturnType<typeof useSubstitution>;
 
@@ -74,7 +75,7 @@ export function SubstitutionCandidates({
           recommendations.data && (
             <>
               {!!commonReasons.length && <p>{commonReasons.map(reasonLabel).join(". ")}</p>}
-              {!recommendations.data.search_complete && <p>{t("commands.searchLimit")}</p>}
+              <RecommendationSummary result={recommendations.data} />
               {!recommendations.data.candidates.length ? (
                 <EmptyState
                   title={t("substitute.noCandidates")}

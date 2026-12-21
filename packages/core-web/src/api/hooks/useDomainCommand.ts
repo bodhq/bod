@@ -52,6 +52,13 @@ export function useCommandSession() {
   }, [session]);
 }
 
+interface SdkCommand {
+  key: QueryKey;
+  body: Record<string, unknown>;
+  execute: (commandId: string) => Promise<unknown>;
+  refresh?: (key: QueryKey) => boolean;
+}
+
 interface Command {
   method?: "POST" | "PATCH" | "PUT";
   path: string;
@@ -83,9 +90,13 @@ export function useDomainCommand(scope: string) {
   const checkSession = useCommandSession();
   const mutation = useMutation({
     retry: false,
-    mutationFn: async ({ method = "POST", path, body }: Command) => {
+    mutationFn: async (input: Command | SdkCommand) => {
       checkSession();
-      const signature = JSON.stringify([method, path, body]);
+      const signature = JSON.stringify(
+        "execute" in input
+          ? [scope, input.key, input.body]
+          : [input.method ?? "POST", input.path, input.body],
+      );
       if (attempt.current?.signature !== signature) {
         attempt.current = { signature, id: crypto.randomUUID() };
       }
@@ -96,9 +107,12 @@ export function useDomainCommand(scope: string) {
         checkSession();
       }
       try {
-        const result = await request<unknown>(method, path, {
-          body: { ...body, command_id: current.id },
-        });
+        const result =
+          "execute" in input
+            ? await input.execute(current.id)
+            : await request<unknown>(input.method ?? "POST", input.path, {
+                body: { ...input.body, command_id: current.id },
+              });
         checkSession();
         attempt.current = null;
         return result;

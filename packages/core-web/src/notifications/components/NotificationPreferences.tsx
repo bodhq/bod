@@ -1,5 +1,4 @@
 import type { PreferenceWrite } from "@bod/api-client";
-import type { NotificationPresentation } from "../presentation";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -63,7 +62,7 @@ export function NotificationPreferences() {
   const [selected, setSelected] = useState("");
   const [filter, setFilter] = useState("");
   const { t } = useTranslation();
-  const presentation = useExtension<NotificationPresentation>("notifications.presentation");
+  const presentation = useExtension("notifications.presentation");
 
   const preferences = useQuery({
     queryKey: preferenceKey,

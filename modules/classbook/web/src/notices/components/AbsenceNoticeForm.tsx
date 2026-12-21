@@ -1,4 +1,4 @@
-import { CommandForm, DateTimePicker, Textarea } from "@bod/core";
+import { CommandForm, DateTimeRangePicker, Textarea } from "@bod/core";
 import { ChildPicker } from "@bod/school";
 
 import { useAbsenceNotice } from "../hooks/useAbsenceNotice";
@@ -10,7 +10,7 @@ export function AbsenceNoticeForm({
 }: {
   studentId: string;
   onClose: () => void;
-  onCreated?: (id: string) => void;
+  onCreated?: (id: string, student: string) => void;
 }) {
   const m = useAbsenceNotice(studentId, onCreated);
   return (
@@ -29,29 +29,21 @@ export function AbsenceNoticeForm({
         {m.parent && (
           <>
             <ChildPicker
-              value={m.student}
+              value={m.student || m.values.student}
               query={m.children}
               onChange={(student) => m.setValues({ ...m.values, student })}
             />
-            {!m.student && m.children.isSuccess && !!m.children.data.length && (
-              <p>{m.t("notice.selectChild")}</p>
-            )}
+            {!m.student &&
+              !m.values.student &&
+              m.children.isSuccess &&
+              !!m.children.data.length && <p>{m.t("notice.selectChild")}</p>}
           </>
         )}
-        <div className="ui-form-grid">
-          <DateTimePicker
-            label={m.t("notice.starts")}
-            value={m.values.starts}
-            required
-            onChange={(starts) => m.setValues({ ...m.values, starts })}
-          />
-          <DateTimePicker
-            label={m.t("notice.ends")}
-            value={m.values.ends}
-            required
-            onChange={(ends) => m.setValues({ ...m.values, ends })}
-          />
-        </div>
+        <DateTimeRangePicker
+          required
+          value={{ from: m.values.starts, to: m.values.ends }}
+          onChange={({ from: starts, to: ends }) => m.setValues({ ...m.values, starts, ends })}
+        />
         {m.issue && !m.uncertain && <p role="alert">{m.t(m.issue)}</p>}
         <Textarea
           label={m.t("excuses.requestReason")}

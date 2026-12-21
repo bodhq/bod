@@ -132,9 +132,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
     required_room_type_code: t("loads.roomType"),
     preferred_start_position: t("loads.preferredStart"),
   };
-  const equipmentControl = useExtension<NonNullable<FieldDefinition["control"]>>(
-    "rooms.equipment-requirements",
-  );
+  const equipmentControl = useExtension("rooms.equipment-requirements");
   const fields: FieldDefinition[] = [
     "group_id",
     "subject_id",

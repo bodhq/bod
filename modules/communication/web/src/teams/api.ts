@@ -19,15 +19,15 @@ import type {
 import {
   collectPages,
   request,
+  useCollectionSeries,
   useDomainCommand,
-  usePagedCollection,
   useTranslation,
 } from "@bod/core";
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/communication/teams";
 export const useTeamHistory = (teamId: string) =>
-  usePagedCollection<TeamEvent>("communication", `${path}/${teamId}/history`);
+  useCollectionSeries<TeamEvent>("communication", `${path}/${teamId}/history`);
 export const useTeams = () =>
   useQuery({
     queryKey: ["communication", "teams"],

@@ -7,8 +7,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -90,13 +90,7 @@ export function RequestHistory({
               </RecordRow>
             ))}
           </ul>
-          <Pagination
-            offset={m.offset}
-            pageSize={20}
-            count={m.requests.data.length}
-            pending={m.requests.isFetching}
-            onChange={m.setOffset}
-          />
+          <LoadMore {...m.requests.continuation} />
         </>
       )}
       {m.withdraw.isError && <ErrorState error={m.withdraw.error} />}

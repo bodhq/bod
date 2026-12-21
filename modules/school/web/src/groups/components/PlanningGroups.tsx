@@ -159,6 +159,17 @@ export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planI
       )}
       {selected ? (
         <GroupRelations model={studio} />
+      ) : studio.missingClass ? (
+        <EmptyState
+          title={t("groups.unavailableClass")}
+          action={
+            <NavigationLink href={`/app/school?${query}`}>{t("groups.openClasses")}</NavigationLink>
+          }
+        />
+      ) : studio.sourceClass ? (
+        <EmptyState title={t("groups.missingWhole", { name: rowLabel(studio.sourceClass) })}>
+          {t("groups.emptyDescription")}
+        </EmptyState>
       ) : classes.length ? (
         <EmptyState title={moduleI18n.t("school:copy.startByCreatingTheFirstGroup")}>
           {t("groups.emptyDescription")}
@@ -214,6 +225,11 @@ export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planI
         <RecordDialog
           title={t("groups.wholeClass")}
           description={t("groups.wholeClassDescription")}
+          initial={
+            studio.sourceClass && classOptions[String(studio.sourceClass.id)]
+              ? { source_class_id: studio.sourceClass.id }
+              : undefined
+          }
           fields={[
             field("source_class_id", t("groups.class"), "uuid", {
               required: true,

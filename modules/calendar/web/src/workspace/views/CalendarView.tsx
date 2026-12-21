@@ -11,10 +11,10 @@ import {
   daysInPeriod,
   EmptyState,
   isSchoolDate,
+  LoadMore,
   ModuleLayout,
   monthRange,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -68,7 +68,6 @@ export function CalendarView() {
     !monthly,
   );
   const setRange = (value: typeof range) => {
-    list.setOffset(0);
     selectFrom(value.from, { to: value.to, eventDay: "" });
   };
   const shift = (direction: 1 | -1) => {
@@ -228,12 +227,7 @@ export function CalendarView() {
         ) : (
           <>
             {agenda}
-            <Pagination
-              offset={list.offset}
-              count={list.data?.length ?? 0}
-              pending={list.isFetching}
-              onChange={list.setOffset}
-            />
+            <LoadMore {...list.continuation} />
           </>
         )}
       </Panel>

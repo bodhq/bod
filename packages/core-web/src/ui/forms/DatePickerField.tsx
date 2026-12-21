@@ -7,6 +7,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../actions/Button";
 import { NavigationButton } from "../navigation/NavigationButton";
+import { observeOverlayContent } from "../overlays/overlay-layout";
 import { PopupBounds } from "../overlays/PopupBounds";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 
@@ -37,7 +38,7 @@ export function DatePickerField({
   onApply?: () => void;
   applyLabel?: string;
   onClear?: () => void;
-  step?: "calendar" | "clock";
+  step?: "calendar" | "clock" | "range";
   timeOnly?: boolean;
   requiredValue?: string;
   actions?: ReactNode;
@@ -60,7 +61,7 @@ export function DatePickerField({
   const focusTarget = useCallback(
     () =>
       popup.current?.querySelector<HTMLElement>(
-        '.ui-calendar-day[tabindex="0"], .ui-clock input[type="radio"][tabindex="0"]',
+        '.ui-calendar-day[tabindex="0"], .ui-clock input[type="radio"][tabindex="0"], .ui-clock-range input',
       ),
     [],
   );
@@ -68,6 +69,7 @@ export function DatePickerField({
   useLayoutEffect(() => {
     if (open && step !== previousStep.current && popup.current) {
       popup.current.scrollTop = 0;
+      popup.current.querySelector<HTMLElement>(".ui-date-range-content")?.scrollTo({ top: 0 });
       focusTarget()?.focus({ preventScroll: true });
     }
     previousStep.current = step;
@@ -137,7 +139,7 @@ export function DatePickerField({
                   initialFocus={() => focusTarget() ?? true}
                   onKeyDown={(event) => {
                     if (
-                      step === "clock" &&
+                      (step === "clock" || step === "range") &&
                       event.key === "Enter" &&
                       !event.defaultPrevented &&
                       event.target instanceof HTMLInputElement &&
@@ -157,7 +159,9 @@ export function DatePickerField({
                       <X size={16} aria-hidden="true" />
                     </NavigationButton>
                   </div>
-                  {children}
+                  <div ref={observeOverlayContent} className="ui-date-range-content">
+                    {children}
+                  </div>
                   <div className="ui-date-range-footer">
                     {onClear && (
                       <NavigationButton

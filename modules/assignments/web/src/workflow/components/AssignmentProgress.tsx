@@ -8,7 +8,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   ProgressMeter,
@@ -135,12 +135,11 @@ export function AssignmentProgressView({
           })}
         </div>
       )}
-      <Pagination
+      <MoreRows
         offset={queue.offset}
         pageSize={queue.pageSize}
-        count={students.length}
         total={queue.matched}
-        onChange={(value) => queue.setPage(String(value / queue.pageSize))}
+        onChange={(value) => queue.setPage(String(value / queue.pageSize), {}, { replace: true })}
       />
     </Panel>
   );

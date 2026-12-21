@@ -26,13 +26,16 @@ export function clockValue({ hour, minute }: Clock) {
   return h && m ? `${h}:${m}` : "";
 }
 
-export function ClockFields({
+export function readClock(time: string): Clock {
+  const [hour, minute] = time.split(":");
+  return { hour: hour || "08", minute: minute || "00" };
+}
+
+export function ClockInputs({
   clock,
-  error,
   onChange,
 }: {
   clock: Clock;
-  error: string;
   onChange: (clock: Clock) => void;
 }) {
   const { t } = useTranslation();
@@ -83,12 +86,27 @@ export function ClockFields({
     );
   }
   return (
+    <div className="ui-clock-inputs">
+      {input("hour", 24)}
+      <span aria-hidden="true" />
+      {input("minute", 60)}
+    </div>
+  );
+}
+
+export function ClockFields({
+  clock,
+  error,
+  onChange,
+}: {
+  clock: Clock;
+  error: string;
+  onChange: (clock: Clock) => void;
+}) {
+  const { t } = useTranslation();
+  return (
     <div className="ui-clock">
-      <div className="ui-clock-inputs">
-        {input("hour", 24)}
-        <span aria-hidden="true" />
-        {input("minute", 60)}
-      </div>
+      <ClockInputs clock={clock} onChange={onChange} />
       {error && (
         <p className="field-error" role="alert">
           {error}

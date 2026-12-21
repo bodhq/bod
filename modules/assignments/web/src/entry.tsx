@@ -7,6 +7,7 @@ import { definition } from "./module";
 import "./styles.css";
 export default {
   ...definition,
+  extensionVersion: 1,
   extensions: {
     "records.source-choice.activity_versions": ActivityReferenceChoice,
     "records.link.activity_versions": (id: string) =>

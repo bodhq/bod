@@ -4,7 +4,22 @@ import type {
   RolloverSkippedWorkload,
   RolloverWorkloadReview,
 } from "@bod/api-client/types.gen";
-import type { Row } from "@bod/core";
+
+import { zClassTransition, zRolloverRequest } from "@bod/api-client/zod.gen";
+import { type Row, requireValue } from "@bod/core";
+
+const transition = zClassTransition.shape;
+const limits = zRolloverRequest.shape;
+const gradeRange = transition.target_grade_level.unwrap().unwrap();
+const firstGrade = requireValue(gradeRange.minValue);
+const lastGrade = requireValue(gradeRange.maxValue);
+export const gradeOptions = Array.from(
+  { length: lastGrade - firstGrade + 1 },
+  (_, i) => i + firstGrade,
+);
+const maxGraduating = requireValue(limits.graduate_class_ids.unwrap().toJSONSchema().maxItems);
+const maxSkipped = requireValue(limits.skip_class_ids.unwrap().toJSONSchema().maxItems);
+const maxClasses = requireValue(limits.classes.unwrap().toJSONSchema().maxItems);
 
 export type ClassOutcome = "transfer" | "graduate" | "skip";
 export type ClassDraft = ClassTransition & { key: string; outcome: ClassOutcome };
@@ -27,7 +42,8 @@ export function sameSelection(left: readonly string[], right: readonly string[])
 
 export function classDraft(row: Row): ClassDraft {
   const grade = Number(row.grade_level);
-  const next = Number.isInteger(grade) && grade >= 1 && grade < 13 ? grade + 1 : null;
+  const next =
+    Number.isInteger(grade) && grade >= firstGrade && grade < lastGrade ? grade + 1 : null;
   const name = String(row.name ?? "");
   return {
     key: String(row.id),
@@ -41,7 +57,7 @@ export function classDraft(row: Row): ClassDraft {
   };
 }
 
-export const targetNameLimit = 30;
+export const targetNameLimit = requireValue(transition.target_name.maxLength);
 
 export function targetNameTooLong(value: string) {
   return Array.from(value.trim()).length > targetNameLimit;
@@ -73,9 +89,9 @@ export function validTransitions(rows: ClassDraft[], existing: Row[]) {
         (other) => other.source_class_id === row.source_class_id && other.default_for_source,
       ),
     ) &&
-    rows.filter((row) => row.outcome === "graduate").length <= 200 &&
-    rows.filter((row) => row.outcome === "skip").length <= 200 &&
-    included.length <= 200 &&
+    rows.filter((row) => row.outcome === "graduate").length <= maxGraduating &&
+    rows.filter((row) => row.outcome === "skip").length <= maxSkipped &&
+    included.length <= maxClasses &&
     names.every((name) => name.length > 0 && !targetNameTooLong(name)) &&
     new Set(names).size === names.length &&
     names.every((name) => !existing.some((row) => row.name === name))

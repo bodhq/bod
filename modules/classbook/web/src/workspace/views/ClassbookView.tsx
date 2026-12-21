@@ -34,6 +34,8 @@ export function ClassbookView() {
   const personal = ["student", "parent"].includes(schoolRole(user) ?? "");
   const views = classbookViews(can, schoolRole(user));
   const [selected] = useQueryValue("view");
+  const [student] = useQueryValue("student");
+  const [absenceDay] = useQueryValue("absenceDay");
   const creatingExcuse =
     personal && selected === "attendance" && can("classbook.read") && can("attendance.request");
   const current = creatingExcuse
@@ -108,7 +110,9 @@ export function ClassbookView() {
           {current === "students" && <AttendanceReviewView />}
           {current === "lessons" && <LessonJournal onDirtyChange={setDirty} />}
           {current === "overview" && <OwnAttendanceOverview />}
-          {current === "attendance" && <OwnAttendance onDirtyChange={setDirty} />}
+          {current === "attendance" && (
+            <OwnAttendance key={JSON.stringify([student, absenceDay])} onDirtyChange={setDirty} />
+          )}
           {current === "excuses" && <OwnExcuses />}
           {current === "decide" && <ExcuseInbox />}
           {current === "manage" && <ClassbookManagement />}

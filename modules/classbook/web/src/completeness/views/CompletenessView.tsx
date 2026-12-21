@@ -6,7 +6,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -36,7 +36,7 @@ function SchoolOverview({
   const { t } = useTranslation("classbook");
   const [offset, setOffset] = useState(0);
   const start = offset < groups.length ? offset : 0;
-  const page = groups.slice(start, start + pageSize);
+  const page = groups.slice(0, start + pageSize);
   const results = useQueries({
     queries: page.map((row) => completenessQuery(row.id, period, 0, 1)),
   });
@@ -118,13 +118,7 @@ function SchoolOverview({
         })}
       </ul>
       {groups.length > pageSize && (
-        <Pagination
-          offset={start}
-          count={page.length}
-          pageSize={pageSize}
-          total={groups.length}
-          onChange={setOffset}
-        />
+        <MoreRows offset={start} pageSize={pageSize} total={groups.length} onChange={setOffset} />
       )}
     </>
   );

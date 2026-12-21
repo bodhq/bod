@@ -1,7 +1,7 @@
 import type { AttendanceGrouping } from "../attendance-overview";
 
 import { summaryApiV1ClassbookAttendanceSummaryGet } from "@bod/api-client/sdk.gen";
-import { addDays, apiClient, apiData, schoolDay, workspaceKey } from "@bod/core";
+import { addDays, apiClient, apiData, schoolDay, usePageSeries, workspaceKey } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -10,33 +10,40 @@ import { useAttendanceScope } from "./useAttendanceScope";
 export function useAttendanceOverview() {
   const attendance = useAttendanceScope();
   const [grouping, setGroupingValue] = useState<AttendanceGrouping>("subjects");
-  const [offset, setOffset] = useState(0);
-  const query = useQuery({
-    queryKey: [
-      ...workspaceKey,
-      "attendance-summary",
-      attendance.student,
-      attendance.period,
-      grouping,
-      offset,
-    ],
-    enabled: !!attendance.student && !attendance.rangeError && attendance.can("classbook.read"),
-    queryFn: async ({ signal }) =>
-      apiData(
-        await summaryApiV1ClassbookAttendanceSummaryGet({
-          client: apiClient,
-          signal,
-          query: {
-            student_id: attendance.student,
-            date_from: attendance.period.from,
-            date_to: addDays(attendance.period.to, 1),
-            group_by: grouping === "subjects" ? "subject" : "day",
-            offset,
-            limit: 20,
-          },
-        }),
-      ),
-  });
+  const query = usePageSeries(
+    (offset) => ({
+      queryKey: [
+        ...workspaceKey,
+        "attendance-summary",
+        attendance.student,
+        attendance.period,
+        grouping,
+        offset,
+      ],
+      enabled: !!attendance.student && !attendance.rangeError && attendance.can("classbook.read"),
+      queryFn: async ({ signal }) =>
+        apiData(
+          await summaryApiV1ClassbookAttendanceSummaryGet({
+            client: apiClient,
+            signal,
+            query: {
+              student_id: attendance.student,
+              date_from: attendance.period.from,
+              date_to: addDays(attendance.period.to, 1),
+              group_by: grouping === "subjects" ? "subject" : "day",
+              offset,
+              limit: 20,
+            },
+          }),
+        ),
+    }),
+    {
+      size: 20,
+      count: (p) => p.groups.length,
+      total: (p) => p.total_groups,
+      merge: (pages) => ({ ...pages[0], groups: pages.flatMap((p) => p.groups) }),
+    },
+  );
   const days =
     grouping === "days" && attendance.can("attendance.request")
       ? (query.data?.groups
@@ -69,19 +76,6 @@ export function useAttendanceOverview() {
     ...attendance,
     query,
     grouping,
-    setGrouping: (value: AttendanceGrouping) => {
-      setGroupingValue(value);
-      setOffset(0);
-    },
-    offset,
-    setOffset,
-    setPeriod: (period: typeof attendance.period) => {
-      attendance.setPeriod(period);
-      setOffset(0);
-    },
-    setStudent: (id: string) => {
-      attendance.setStudent(id);
-      setOffset(0);
-    },
+    setGrouping: setGroupingValue,
   };
 }

@@ -2,12 +2,157 @@
 \label{chap:frontend}
 \textbf{Autor části:} Eliáš Jan Procházka.
 
-\section{Architektura frontendu}
-Zde bude popsáno uspořádání aplikace, společné komponenty a hranice modulů.
+\section{Od vyučovací hodiny k údajům o škole}
 
-\section{Práce s rozvrhem}
-Popis přípravy podkladů, sestavování a kontroly rozvrhu bude doplněn
-podle skutečně implementovaných funkcí.
+Při změně učebny matematiky potřebuje rozvrhář vědět, koho se změna týká,
+zda je místnost volná a co po potvrzení uvidí ostatní. Pro žáka je u stejné
+hodiny nejdůležitější, kam má přijít. Oba pohledy proto vycházejí ze stejných
+údajů o výuce, ale liší se rozsahem dostupných úprav.
 
-\section{Propojení s API}
-Zde bude popsána komunikace s backendem, přihlášení a zpracování chyb.
+Výchozím bodem je týdenní rozvrh. Například u pondělní hodiny od 8.00
+do 8.45 lze porovnat označení třídy 1.A, předmět Matematika, vyučujícího
+a učebnu D206 s jejich záznamy ve školní evidenci. Vyučující může vést
+několik skupin téže třídy. Filtrování pouze podle jména nebo názvu třídy
+by proto nedokázalo odlišit všechny situace.
+
+Ve webovém klientu se volba filtru skládá z druhu záznamu a jeho
+identifikátoru. Při výběru učebny klient porovnává přímo identifikátor
+místnosti. U třídy kontroluje, zda se vybraná třída nachází mezi třídami
+přiřazenými k hodině. Výuka společná pro více tříd se tak může objevit
+v rozvrhu každé z nich. Výběr skupiny zúží pohled na konkrétní skupinu.
+Tato pravidla jsou soustředěna v souboru \texttt{schedule/entities.ts}
+v modulu rozvrhu~\cite{bod-rozvrh}.
+
+\section{Rozdělení webové aplikace}
+
+Hostitelská aplikace načítá seznam instalovaných agend a sestavuje hlavní
+navigaci podle přístupu uživatele. Jádro poskytuje přihlášení, nastavení
+vzhledu a společné prvky rozhraní. Vlastní zobrazení týdenní mřížky,
+výběr termínu a porovnání změn patří do modulu rozvrhu. Toto rozdělení
+umožňuje přidat agendu k existující instalaci a zachovat stejnou práci
+s účtem i navigací~\cite{bod-web}.
+
+Příkladem společného prvku je dialog s náhledem změny. Jádro řeší přesun
+zaměření při otevření a návrat po zavření. Rozvrh dodává obsah dialogu
+a rozhoduje, kdy lze změnu potvrdit. Na úzké obrazovce je důležité, aby
+rozvrhář mohl přečíst původní i navrženou hodnotu a dostal se klávesnicí
+k potvrzení i ke zrušení změny.
+
+\section{Přesun hodiny a kontrola kolizí}
+\label{fe:presun}
+
+Rozvrhář upravuje pracovní verzi rozvrhu. Při přesunu vybere hodinu
+a cílový čas nebo učebnu. Obsazená učebna představuje jiný problém než
+stav, kdy mezitím změnil rozvrh další člověk. V prvním případě je třeba
+upravit umístění. Ve druhém je nutné zjistit, co se od otevření návrhu
+změnilo.
+
+Při vytváření náhledu předává klient serveru identifikátor verze, očekávanou
+revizi a navržené rozmístění. Revize označuje stav podkladů, ze kterých
+rozvrhář vycházel. Server vrátí rozdíly oproti původnímu stavu, zjištěné
+problémy a informaci, zda lze návrh použít. Web nabídne potvrzení jen
+u platného náhledu se skutečnou změnou. Při potvrzení odkazuje na konkrétní
+náhled a jeho revizi. Po úspěšném zápisu znovu načte podklady.
+Zveřejnění verze pro žáky a učitele je samostatný krok~\cite{bod-rozvrh}.
+
+Pokud server odmítne zastaralou revizi, klient nabídne načtení aktuálních
+údajů. Původní hodinu vyhledá podle jejího identifikátoru. Jestliže uživatel
+měnil pouze učebnu, při přípravě nového návrhu zachová aktuální čas hodiny.
+Pokud mezitím někdo hodinu odstranil nebo zamkl, původní návrh nelze
+tímto způsobem přenést. Rozvrhář musí situaci posoudit znovu.
+
+Odlišný postup vyžaduje ztráta odpovědi při potvrzení. Server mohl příkaz
+provést ještě před přerušením spojení. Pro opakování téhož požadavku
+v otevřeném editoru proto klient uchovává identifikátor příkazu společně
+s původní revizí. Po změně návrhu vzniká nový požadavek.
+
+\section{Ověření souběžných úprav}
+
+Ověření proběhlo 20.~prosince 2026 na vývojové verzi s úpravami editoru
+nad revizí \texttt{bc08cae7}. Web, API, PostgreSQL~16 a Redis běžely
+na jednom počítači. Dvě oddělené relace měly oprávnění upravovat stejnou
+pracovní kopii rozvrhu fiktivní školy. Matematika třídy 1.A měla v týdnu pět
+termínů. V obou relacích byl připraven náhled před potvrzením první změny.
+První rozvrhář měnil pondělí a druhý úterý. Tabulka~\ref{fe:tab-soubeh}
+ukazuje stav uložený na serveru po jednotlivých krocích.
+
+\begin{table}[htbp]
+\centering
+\caption{Učebny matematiky ve stejné pracovní verzi rozvrhu}
+\label{fe:tab-soubeh}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Stav po provedení kroku & Pondělí & Úterý \\
+\midrule
+Výchozí stav & D206 & D206 \\
+Potvrzení první změny & D204 & D206 \\
+Odmítnutí zastaralého náhledu & D204 & D206 \\
+Potvrzení nového náhledu & D204 & D205 \\
+Vrácení druhé změny & D204 & D206 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Server při druhém potvrzení vrátil kód HTTP~409. Po obnovení podkladů
+a opětovné kontrole návrhu se podařilo uložit změnu úterní učebny bez
+přepsání pondělní úpravy. Zbývající tři termíny po celou dobu zůstaly
+v učebně D201. Pro zopakování postupu je podstatné otevřít stejnou verzi
+ve dvou relacích a odlišit návrh v dialogu od hodnoty získané novým čtením
+ze serveru.
+
+\clearpage
+\section{Časová kolize při suplování}
+
+V rozvrhu fiktivní školy již měla první vybraná vyučující v době
+matematiky 2.A v 11.50 vlastní výuku. Po výběru jiné vyučující pro stejnou
+hodinu v D201 server povolil potvrzení. Náhled přesto upozornil na chybějící
+údaje o přesunech a odbornosti. Rozvrhář tak viděl, co musí posoudit sám.
+Po potvrzení se změna objevila v přehledu upravených hodin a počet
+nevyřešených hodin klesl ze tří na dvě.
+
+\section{Vyhodnocení změny v analýze rozvrhu}
+\label{fe:analyza}
+
+Pro porovnání byla vybrána celá škola a týden od 14. do 20. prosince 2026.
+Rozhraní odeslalo 21.~prosinec jako první den mimo sledované období.
+Ve stejné variantě rozvrhu se změnila učebna jedné pondělní hodiny
+z D204 na D201. Poté byl přehled načten pro novou revizi.
+
+\begin{table}[htbp]
+\centering
+\caption{Výsledek analýzy před změnou učebny a po ní}
+\label{fe:tab-analyza}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Ukazatel & Před změnou & Po změně \\
+\midrule
+Počet hlášení & 1\,066 & 1\,064 \\
+Penalizace za nesplněné preference & 1\,040 & 1\,039 \\
+Součet oken vyučujících & 30 h & 30 h \\
+Součet oken žáků & 0 h & 0 h \\
+Doba od požadavku po přijetí odpovědi & 141 ms & 144 ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+V přehledu ubyla dvě hlášení. Započítávají se do nich i neúplné údaje,
+například chybějící doba přechodu mezi učebnami. Z rozdílu proto nelze
+vyvodit, že zmizely dvě kolize. Rozvrhář musí ověřit závažnost nálezů.
+
+Každý čas v tabulce~\ref{fe:tab-analyza} zachycuje jediný požadavek
+v prohlížeči včetně přenosu odpovědi. Pro porovnání rychlosti generátoru
+by bylo nutné samostatně měřit výpočet nad shodnými vstupy a porovnat
+kvalitu výsledků při stejném časovém limitu.
+
+\section{Kontrola po zveřejnění rozvrhu}
+
+Při nahrazení zveřejněného rozvrhu může být pro tutéž hodinu dostupná
+plánovaná učebna a učebna, kterou vyučující už zapsal do třídnice.
+Při ověření na fiktivních datech se tyto údaje lišily u čtyř ze 180
+podepsaných hodin. U matematiky třídy 1.A dne 14.~prosince v 8.00
+uváděl nový plán D206, zatímco v podepsaném zápisu zůstala D201.
+
+Detail hodiny proto při rozdílu označuje plánovanou a zapsanou učebnu
+zvlášť. Při shodě stačí název zobrazit jednou. Kontrola převodu spočívala
+v porovnání původních a převedených zápisů podle jednotlivých hodin.
+Kontrola samotného počtu hodin by nezachytila záměnu dvou zápisů.

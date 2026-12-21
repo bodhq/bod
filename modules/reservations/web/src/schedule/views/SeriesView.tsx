@@ -7,8 +7,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -62,12 +62,7 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
             )
           }
         </AsyncList>
-        <Pagination
-          offset={list.offset}
-          count={list.data?.length ?? 0}
-          pending={list.isFetching}
-          onChange={list.setOffset}
-        />
+        <LoadMore {...list.continuation} />
       </Panel>
     );
   if (detail.isPending) return <LoadingState layout="list" />;

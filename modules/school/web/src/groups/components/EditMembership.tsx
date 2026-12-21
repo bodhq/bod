@@ -3,10 +3,12 @@ import type { useGroupStudents } from "../hooks/useGroupStudents";
 import type { GroupContext } from "../membership";
 
 import {
+  addDays,
   Button,
   ChoiceGroup,
   CommandForm,
   DatePicker,
+  DateRangePicker,
   ErrorState,
   LoadingState,
   SelectionPicker,
@@ -121,15 +123,32 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
         }))}
       />
       {operation === "replace" && <p>{t("members.replaceHint")}</p>}
-      <DatePicker
-        label={t("members.start")}
-        value={start}
-        onChange={(value) => {
-          from(value);
-          select([]);
-        }}
-      />
-      {operation === "add" && <DatePicker label={t("members.end")} value={end} onChange={to} />}
+      {operation === "add" ? (
+        <DateRangePicker
+          required
+          label={t("manual.period")}
+          min={context.from}
+          max={addDays(context.to, -1)}
+          value={{ from: start, to: addDays(end, -1) }}
+          onChange={(range) => {
+            if (range.from !== start) select([]);
+            from(range.from);
+            to(addDays(range.to, 1));
+          }}
+        />
+      ) : (
+        <DatePicker
+          label={t("members.start")}
+          value={start}
+          required
+          min={context.from}
+          max={addDays(context.to, -1)}
+          onChange={(value) => {
+            from(value);
+            select([]);
+          }}
+        />
+      )}
       <SelectionPicker
         key={operation + start}
         bulk

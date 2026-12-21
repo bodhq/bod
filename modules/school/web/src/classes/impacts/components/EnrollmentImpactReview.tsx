@@ -7,11 +7,11 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
+  PAGE_SIZE,
+  usePageSeries,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 interface ImpactResult {
   preview_revision: string;
@@ -29,6 +29,7 @@ export function EnrollmentImpactReview<T extends ImpactResult>({
   description,
   load,
   count,
+  merge,
   children,
 }: EnrollmentImpactProps & {
   agenda: string;
@@ -36,21 +37,31 @@ export function EnrollmentImpactReview<T extends ImpactResult>({
   description: string;
   load: (
     body: EnrollmentTransferPreviewRequest & { expected_preview_revision: string },
-    offset: number,
+    query: { offset: number; limit: number },
     signal: AbortSignal,
   ) => Promise<T>;
+  merge: (pages: [T, ...T[]]) => T;
   count: (data: T) => number;
   children: (data: T) => ReactNode;
 }) {
   const { t } = useTranslation("school");
-  const [offset, setOffset] = useState(0);
+
   const body = { ...request, expected_preview_revision: preview.preview_revision };
-  const query = useQuery({
-    queryKey: [agenda, "enrollment-impact", body, offset],
-    queryFn: ({ signal }) => load(body, offset, signal),
-    enabled: !disabled,
-    gcTime: 0,
-  });
+  const query = usePageSeries(
+    (offset) => ({
+      queryKey: [agenda, "enrollment-impact", body, offset, PAGE_SIZE],
+      queryFn: ({ signal }) => load(body, { offset, limit: PAGE_SIZE }, signal),
+      enabled: !disabled,
+      gcTime: 0,
+    }),
+    {
+      size: PAGE_SIZE,
+      revision: (page) => page.preview_revision,
+      count,
+      total: (page) => page.total,
+      merge,
+    },
+  );
   const current = query.data?.preview_revision === preview.preview_revision;
   return (
     <DetailSection title={title}>
@@ -84,14 +95,7 @@ export function EnrollmentImpactReview<T extends ImpactResult>({
               ) : (
                 <EmptyState title={t("agendaImpact.empty")} />
               )}
-              <Pagination
-                offset={offset}
-                pageSize={30}
-                count={count(query.data)}
-                total={query.data.total}
-                onChange={setOffset}
-                pending={query.isFetching}
-              />
+              <LoadMore {...query.continuation} />
             </>
           ))
         )}

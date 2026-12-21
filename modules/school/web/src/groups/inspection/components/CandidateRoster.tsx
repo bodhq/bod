@@ -11,10 +11,11 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   recordQueries,
   rowLabel,
   today,
+  usePagedRows,
   useRecordCatalog,
   useRecordScope,
   useTranslation,
@@ -59,24 +60,25 @@ function CandidateRoster({ group }: { group: Row }) {
   const [search, setSearch] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [mode, setMode] = useState("all");
-  const [offset, setOffset] = useState(0);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setSubmitted(search);
-      setOffset(0);
     }, 250);
     return () => clearTimeout(timer);
   }, [search]);
   const ready = !group.division_id || !!division;
-  const query = useQuery(
-    groupInspectionQueries.candidates(
-      String(group.id),
-      day,
-      submitted,
-      mode === "new",
-      offset,
-      ready,
-    ),
+  const query = usePagedRows(
+    (offset) =>
+      groupInspectionQueries.candidates(
+        String(group.id),
+        day,
+        submitted,
+        mode === "new",
+        offset,
+        ready,
+      ),
+    20,
   );
   return (
     <div className="ui-stack">
@@ -100,7 +102,6 @@ function CandidateRoster({ group }: { group: Row }) {
               max={max}
               onChange={(value) => {
                 setDay(value);
-                setOffset(0);
               }}
             />
             <Input
@@ -117,7 +118,6 @@ function CandidateRoster({ group }: { group: Row }) {
             value={mode}
             onChange={(value) => {
               setMode(value);
-              setOffset(0);
             }}
             options={[
               { value: "all", label: t("inspection.all") },
@@ -164,13 +164,7 @@ function CandidateRoster({ group }: { group: Row }) {
           {!query.isPending && !query.isError && !query.data?.length && (
             <EmptyState title={t("inspection.empty")} />
           )}
-          <Pagination
-            offset={offset}
-            pageSize={20}
-            count={query.data?.length ?? 0}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </div>

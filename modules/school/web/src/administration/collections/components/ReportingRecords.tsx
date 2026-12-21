@@ -10,16 +10,18 @@ import {
   CommandForm,
   ContentColumns,
   DatePicker,
+  DateRangePicker,
   DateText,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   Select,
   SelectionButton,
+  usePagedRows,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -40,11 +42,14 @@ function studentName(row: RegistryStudentRead) {
 
 export function ReportingRecords({ profile, institution }: Props) {
   const { t } = useTranslation("school");
-  const [offset, setOffset] = useState(0);
+
   const [student, choose] = useState("");
   const [editing, edit] = useState("");
   const students = useQuery(registryQueries.students());
-  const list = useQuery(reporting.records(profile.id, institution, offset, student));
+  const list = usePagedRows(
+    (offset) => reporting.records(profile.id, institution, offset, student),
+    50,
+  );
   if (students.isError) return <ErrorState error={students.error} onRetry={students.refetch} />;
   if (students.isPending) return <LoadingState />;
   const props = { profile, institution, students: students.data, student, close: () => edit("") };
@@ -63,7 +68,6 @@ export function ReportingRecords({ profile, institution }: Props) {
         value={student}
         onValueChange={(value) => {
           choose(value);
-          setOffset(0);
         }}
       >
         <option value="">{t("report.all")}</option>
@@ -96,12 +100,7 @@ export function ReportingRecords({ profile, institution }: Props) {
           ))}
         </ul>
       )}
-      <Pagination
-        count={list.data?.length ?? 0}
-        offset={offset}
-        pending={list.isFetching}
-        onChange={setOffset}
-      />
+      <LoadMore {...list.continuation} />
     </Panel>
   );
 }
@@ -231,10 +230,16 @@ function RecordEditor({
                 maxLength={2}
                 onChange={(e) => setPart(e.target.value)}
               />
-              <ContentColumns>
-                <DatePicker required label={t("report.from")} value={from} onChange={setFrom} />
-                <DatePicker label={t("report.to")} min={from} value={to} onChange={setTo} />
-              </ContentColumns>
+              <DateRangePicker
+                required
+                allowOpenEnd
+                label={t("admin.period")}
+                value={{ from, to }}
+                onChange={(range) => {
+                  setFrom(range.from);
+                  setTo(range.to);
+                }}
+              />
               <Input
                 required
                 label={t("report.source")}
@@ -277,6 +282,16 @@ function RecordEditor({
                   .map((field) => {
                     const key = String(field.name);
                     const hint = hints.get(key);
+                    const warnings =
+                      hint && "study_warnings" in hint && Array.isArray(hint.study_warnings)
+                        ? [
+                            ...new Set(
+                              hint.study_warnings.filter(
+                                (code): code is string => typeof code === "string",
+                              ),
+                            ),
+                          ]
+                        : [];
                     const label = [
                       labels.get(key) ?? key,
                       (hint?.required ?? (field.required && !field.allow_blank))
@@ -326,6 +341,16 @@ function RecordEditor({
                               issues: hint.issues.map((code) => t(reportIssueKey(code))).join(", "),
                             })}
                           </small>
+                        )}
+                        {warnings.length > 0 && (
+                          <div>
+                            <small>{t("report.studyCheck")}</small>
+                            <ul>
+                              {warnings.map((code) => (
+                                <li key={code}>{t(reportIssueKey(code))}</li>
+                              ))}
+                            </ul>
+                          </div>
                         )}
                         {hint?.suggested_value && values[key] !== hint.suggested_value && (
                           <Button

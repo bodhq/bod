@@ -61,7 +61,15 @@ export function SchoolWorkspace({
     canonicalize: !section,
   });
   const activeId = section?.id ?? resource?.id;
-  const contextual = ["record", "section", "person", "zak", "familyAccess", "registryStudent"];
+  const contextual = [
+    "record",
+    "groupClass",
+    "section",
+    "person",
+    "zak",
+    "familyAccess",
+    "registryStudent",
+  ];
   const hrefForSection = (id: SchoolAdministrationSection) => {
     const query = new URLSearchParams(params.toString());
     query.set(
@@ -100,6 +108,7 @@ export function SchoolWorkspace({
           zak: "",
           familyAccess: "",
           registryStudent: "",
+          groupClass: "",
         }),
         isActive: () => activeId === item.id,
       }));

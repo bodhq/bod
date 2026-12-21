@@ -159,6 +159,9 @@ export function ConversationPane({
     },
     [jump, onOpenOriginal],
   );
+  const latestLabel = timeline.newBelow
+    ? t("messagesBelow", { count: timeline.newBelow })
+    : t("latestMessages");
   const latest = () => {
     timeline.showLatest();
     if (focusMessageId) onClearFocus?.();
@@ -187,11 +190,18 @@ export function ConversationPane({
   const lastOwn = items.at(-1)?.sent_by === user?.id ? items.at(-1)?.id : undefined;
   const renderHeader = (profile?: ReactElement) => (
     <WorkspaceHeader
-      title={profile ?? title}
+      title={
+        profile ?? (
+          <span className="communication-thread-title" title={title}>
+            {title}
+          </span>
+        )
+      }
       leading={
         <>
           <NavigationButton
             className="communication-back"
+            data-pane-focus=""
             aria-label={resultsPath ? backLabel : t("backToConversations")}
             onClick={resultsPath ? returnToResults : onClose}
           >
@@ -435,11 +445,15 @@ export function ConversationPane({
                     {backLabel}
                   </NavigationButton>
                 )}
-                <Button variant="secondary" size="sm" onClick={latest}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={latestLabel}
+                  title={latestLabel}
+                  onClick={latest}
+                >
                   <ArrowDown size={16} />
-                  {timeline.newBelow
-                    ? t("messagesBelow", { count: timeline.newBelow })
-                    : t("latestMessages")}
+                  <span className="communication-jump-label">{latestLabel}</span>
                 </Button>
               </div>
             )}

@@ -1,9 +1,9 @@
 import type { ReadGrantCreate, ReadGrantRead } from "@bod/api-client";
 
-import { useDomainCommand, usePagedCollection } from "@bod/core";
+import { useCollectionSeries, useDomainCommand } from "@bod/core";
 
 const path = "/api/v1/timetable/read-grants";
-export const useReadGrants = () => usePagedCollection<ReadGrantRead>("timetable", path);
+export const useReadGrants = () => useCollectionSeries<ReadGrantRead>("timetable", path);
 export function useReadGrantActions() {
   const command = useDomainCommand("timetable");
   return {

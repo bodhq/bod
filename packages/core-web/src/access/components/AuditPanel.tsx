@@ -14,7 +14,7 @@ import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
 import { Link } from "../../ui/navigation/Link";
-import { Pagination } from "../../ui/navigation/Pagination";
+import { LoadMore, MoreRows } from "../../ui/navigation/LoadMore";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { useAuditPresentation } from "../hooks/useAuditPresentation";
 import { AuditChanges } from "./AuditChanges";
@@ -23,7 +23,7 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
   const { t } = useTranslation();
   const [selected, setSelected] = useState<AuditEventRead | null>(null);
   const roleLabel = useRoleLabel();
-  const { auditQuery, auditOffset, setAuditOffset, auditActors, auditScope } = model;
+  const { auditQuery, filtered, auditOffset, setAuditOffset, auditActors, auditScope } = model;
   const { present, format, eventTitle } = useAuditPresentation(
     auditActors.data,
     model.permissionsQuery.data,
@@ -55,7 +55,9 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
         </p>
       )}
       <AsyncList
-        state={queryContent(auditQuery)}
+        state={queryContent(auditQuery, (rows) =>
+          filtered ? rows.slice(0, auditOffset + 50) : rows,
+        )}
         onRetry={() => auditQuery.refetch()}
         label={t("access.audit")}
         className="ui-plain-list"
@@ -75,13 +77,16 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
           );
         }}
       </AsyncList>
-      <Pagination
-        label={t("access.auditPagination")}
-        offset={auditOffset}
-        count={auditQuery.data?.length ?? 0}
-        pending={auditQuery.isFetching}
-        onChange={setAuditOffset}
-      />
+      {filtered ? (
+        <MoreRows
+          offset={auditOffset}
+          total={auditQuery.data?.length ?? 0}
+          pageSize={50}
+          onChange={setAuditOffset}
+        />
+      ) : (
+        <LoadMore {...auditQuery.continuation} />
+      )}
       {selected && selectedDetails && (
         <Dialog
           open

@@ -2,24 +2,48 @@ import type {
   CsvImportPreview,
   ImportPreviewRequest,
   ImportSummary,
+  ProfileSelection,
   RevisionCommand,
 } from "@bod/api-client/types.gen";
 import type { ImportKind } from "./model";
 
+import * as sdk from "@bod/api-client/sdk.gen";
 import {
   confirmApiV1SchoolImportsPlanIdConfirmPost,
+  migrationProfilesApiV1SchoolImportsProfilesGet,
   parentLinkResultPageApiV1SchoolImportsPlanIdParentLinkResultGet,
   parentResultPageApiV1SchoolImportsPlanIdParentResultGet,
   previewApiV1SchoolImportsPreviewsPost,
   previewCsvApiV1SchoolImportsCsvPreviewsPost,
+  profilePreviewApiV1SchoolImportsProfilePreviewsPost,
   recordsResultApiV1SchoolImportsPlanIdRecordsResultGet,
   resultPageApiV1SchoolImportsPlanIdResultGet,
   statusApiV1SchoolImportsPlanIdGet,
 } from "@bod/api-client/sdk.gen";
 import { apiClient, apiData, request } from "@bod/core";
 
+// se starsim klientem zustane odvolani skryte
+const revokePreview = (
+  sdk as typeof sdk & {
+    revokePreviewApiV1SchoolImportsPlanIdRevokePost?: (options: {
+      client: typeof apiClient;
+      path: { plan_id: string };
+      body: RevisionCommand;
+    }) => Promise<{
+      data?: ImportSummary;
+      error?: unknown;
+      response?: Response;
+      request?: Request;
+    }>;
+  }
+).revokePreviewApiV1SchoolImportsPlanIdRevokePost;
+
 export const importPageSize = 20;
 export const studentImportApi = {
+  profiles: async (signal: AbortSignal) =>
+    apiData(await migrationProfilesApiV1SchoolImportsProfilesGet({ client: apiClient, signal })),
+  previewProfile: async (body: ProfileSelection) =>
+    apiData(await profilePreviewApiV1SchoolImportsProfilePreviewsPost({ client: apiClient, body })),
   recent: (offset: number, signal: AbortSignal) =>
     request<ImportSummary[]>("GET", "/api/v1/school/imports", {
       query: { offset, limit: importPageSize },
@@ -33,6 +57,10 @@ export const studentImportApi = {
     apiData(
       await statusApiV1SchoolImportsPlanIdGet({ client: apiClient, path: { plan_id: id }, signal }),
     ),
+  revoke:
+    revokePreview &&
+    (async (id: string, body: RevisionCommand) =>
+      apiData(await revokePreview({ client: apiClient, path: { plan_id: id }, body }))),
   confirm: async (id: string, body: RevisionCommand) =>
     apiData(
       await confirmApiV1SchoolImportsPlanIdConfirmPost({

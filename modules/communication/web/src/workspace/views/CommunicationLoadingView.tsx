@@ -74,7 +74,7 @@ export function CommunicationPlaceholder() {
       active={!!selected}
       navigation={
         <Panel surface="plain" padded={false} aria-busy="true" className="communication-directory">
-          <WorkspaceHeader title={t(pane === "teams" ? "teams" : "conversations")} />
+          {pane === "teams" && <WorkspaceHeader title={t("teams")} />}
           <div className="communication-directory-body">
             <Skeleton variant="control" />
             <Skeleton variant="control" />

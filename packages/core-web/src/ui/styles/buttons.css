@@ -94,6 +94,20 @@
     transform: translateY(var(--button-travel));
     transition: transform var(--button-duration) var(--bod-easing-press);
   }
+  .ui-button[data-size="tile"] {
+    --button-rest-face: var(--color-brand-base);
+    --button-ink: var(--color-brand-text);
+    --button-content-justify: flex-start;
+    font-size: clamp(1.125rem, 3cqi, 2rem);
+    font-weight: var(--bod-type-bold);
+    min-height: 4.5em;
+    padding: var(--bod-space-4);
+    text-align: start;
+    border-radius: var(--bod-shape-panel);
+  }
+  .ui-button[data-size="tile"] > .button-content {
+    width: 100%;
+  }
   .ui-button[data-variant="secondary"] {
     --button-edge-mix: var(--action-secondary-edge-mix);
     --button-rest-face: var(--surface-secondary-action, var(--theme-surface-200));

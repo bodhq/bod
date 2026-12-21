@@ -6,8 +6,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
   useTranslation,
 } from "@bod/core";
@@ -56,7 +56,7 @@ function RetiredLessons({
     period.from <= period.to &&
     period.to <= addDays(period.from, 92);
   const query = useRetiredLessons(period.from, period.to, studentId, valid);
-  const rows = query.data?.slice(offset, offset + 20) ?? [];
+  const rows = query.data?.slice(0, offset + 20) ?? [];
   return (
     <Dialog
       open
@@ -105,11 +105,10 @@ function RetiredLessons({
             ))}
           </ul>
         )}
-        <Pagination
+        <MoreRows
           offset={offset}
+          total={query.data?.length ?? 0}
           pageSize={20}
-          count={rows.length}
-          pending={query.isFetching}
           onChange={setOffset}
         />
       </div>

@@ -1,5 +1,6 @@
 import type { Row, RowAction } from "@bod/core";
 import type { ReactNode } from "react";
+import type { AnalysisPosition } from "../../analysis/hooks/useTimetableAnalysis";
 
 import {
   ActionDropdown,
@@ -86,6 +87,8 @@ export function TimetableEditor({
   onPrepare?: (step: string, assignmentId?: string) => void;
 }) {
   const { t } = useTranslation("timetable");
+  // editor se pri zmene varianty vytvori znovu, navrat plati jen pro tuto variantu
+  const [analysisPosition, rememberPosition] = useState<AnalysisPosition>();
   const [requestedWorkspace, setWorkspace] = useQueryValue("workspace", "manual");
   const [pane, setPane] = useState<"calendar" | "work">("calendar");
   const calendar = useRef<HTMLDivElement>(null);
@@ -630,6 +633,8 @@ export function TimetableEditor({
       )}
       {analyzing && (
         <TimetableAnalysis
+          position={analysisPosition}
+          rememberPosition={rememberPosition}
           context={studio}
           embedded
           versionId={String(version.id)}

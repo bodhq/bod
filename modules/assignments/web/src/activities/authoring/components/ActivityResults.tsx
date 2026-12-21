@@ -6,18 +6,17 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationLink,
-  Pagination,
   Panel,
   PanelHeader,
   ProgressMeter,
   RecordRow,
+  usePagedRows,
   usePermissions,
   useTranslation,
   ValueGroup,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { activityQueries } from "../../api";
 
@@ -30,8 +29,8 @@ export function ActivityResults({
 }) {
   const { t } = useTranslation("assignments");
   const can = usePermissions();
-  const [offset, setOffset] = useState(0);
-  const query = useQuery(activityQueries.results(activity.id, offset));
+
+  const query = usePagedRows((offset) => activityQueries.results(activity.id, offset), 30);
   return (
     <Panel className="ui-stack">
       <PanelHeader
@@ -53,7 +52,7 @@ export function ActivityResults({
             <EmptyState title={t("author.noResults")} />
           ) : (
             <ul className="ui-plain-list">
-              {query.data.map((row) => {
+              {query.data.map((row, index) => {
                 const name = row.student_name || row.student_record_code;
                 return (
                   <RecordRow
@@ -72,7 +71,7 @@ export function ActivityResults({
                           <Button
                             variant="secondary"
                             disabled={!name}
-                            onClick={() => name && onGrade(row, name, offset)}
+                            onClick={() => name && onGrade(row, name, Math.floor(index / 30) * 30)}
                           >
                             {t(
                               row.grade_proposal_id
@@ -109,13 +108,7 @@ export function ActivityResults({
               })}
             </ul>
           )}
-          <Pagination
-            offset={offset}
-            count={query.data.length}
-            pageSize={30}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Panel>

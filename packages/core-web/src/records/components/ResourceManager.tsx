@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { FieldDefinition, ResourceDefinition, Row } from "../types";
 
-import { PAGE_SIZE } from "../../api/pagination";
 import { queryContent } from "../../api/query-content";
 import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { addDays, dateLabel } from "../../time/school";
@@ -12,7 +11,7 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { toast } from "../../ui/feedback/toast";
 import { Panel } from "../../ui/layout/Panel";
-import { Pagination } from "../../ui/navigation/Pagination";
+import { LoadMore } from "../../ui/navigation/LoadMore";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { searchText } from "../../ui/search";
 import { patchRow, request } from "../api";
@@ -53,8 +52,7 @@ export function ResourceManager({
     user,
     confirm,
     refresh,
-    offset,
-    setOffset,
+
     search,
     setSearch,
     editor,
@@ -228,16 +226,7 @@ export function ResourceManager({
             )
           }
         </AsyncContent>
-        {!Object.keys(bound).length && !search.trim() && (
-          <Pagination
-            label={moduleI18n.t("core:copy.pagination", { value0: resource.title })}
-            offset={offset}
-            count={query.data?.length ?? 0}
-            pageSize={PAGE_SIZE}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
-        )}
+        {!Object.keys(bound).length && !search.trim() && <LoadMore {...query.continuation} />}
       </Panel>
       {editor && (
         <RecordDialog

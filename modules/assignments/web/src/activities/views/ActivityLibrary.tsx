@@ -5,7 +5,7 @@ import {
   clampPageOffset,
   EmptyState,
   Input,
-  Pagination,
+  MoreRows,
   pageIndex,
   textMatcher,
   useQueryValue,
@@ -40,7 +40,7 @@ export function ActivityLibrary({
       );
     });
   const start = clampPageOffset(pageIndex(page) * 30, visible.length, 30);
-  const items = visible.slice(start, start + 30);
+  const items = visible.slice(0, start + 30);
   return (
     <div className="assignment-lane">
       {(rows.length > 4 || query) && (
@@ -112,12 +112,11 @@ export function ActivityLibrary({
           ))}
         </ul>
       )}
-      <Pagination
+      <MoreRows
         offset={start}
         pageSize={30}
-        count={items.length}
         total={visible.length}
-        onChange={(o) => setPage(String(o / 30))}
+        onChange={(o) => setPage(String(o / 30), {}, { replace: true })}
       />
     </div>
   );

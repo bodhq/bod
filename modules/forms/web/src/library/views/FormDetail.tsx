@@ -10,8 +10,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -31,8 +31,10 @@ import { useState } from "react";
 import { FormDraftEditor } from "../../authoring/components/FormDraftEditor";
 import { FormBuilder } from "../../authoring/views/FormBuilder";
 import { FormContext, FormContextEditor } from "../../connections/components/FormContext";
+import { readAnswers, visibleFields } from "../../responses/answers";
 import { FormPreview } from "../../responses/components/AnswerFields";
 import { ResponseForm } from "../../responses/views/ResponseForm";
+import { AnswerValue } from "../../results/components/AnswerValue";
 import { QuestionPreview } from "../../results/components/FieldSummary";
 import { FormProgress, ResponseHistory } from "../../results/components/FormProgress";
 import { FormResults } from "../../results/views/FormResults";
@@ -339,12 +341,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
                 )
               }
             </AsyncList>
-            <Pagination
-              offset={responses.offset}
-              count={responses.data?.length ?? 0}
-              pending={responses.isFetching}
-              onChange={responses.setOffset}
-            />
+            <LoadMore {...responses.continuation} />
           </DetailSection>
         )}
         {selectedResponse && (
@@ -386,19 +383,11 @@ function ResponseAnswers({ form, response }: { form: FormVersionRead; response: 
   return (
     <DetailSection title={t("questions")}>
       <DetailList
-        items={form.fields.map((field) => {
-          const value = response.answers[field.id];
-          return {
-            key: field.id,
-            label: field.label,
-            value:
-              typeof value === "boolean"
-                ? t(value ? "yes" : "no")
-                : Array.isArray(value)
-                  ? value.join(", ") || t("notAnswered")
-                  : String(value ?? "") || t("notAnswered"),
-          };
-        })}
+        items={visibleFields(form.fields, readAnswers(response.answers)).map((field) => ({
+          key: field.id,
+          label: field.label,
+          value: <AnswerValue field={field} value={response.answers[field.id]} />,
+        }))}
       />
     </DetailSection>
   );

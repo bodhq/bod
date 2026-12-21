@@ -6,6 +6,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { Button } from "../actions/Button";
 import { usePanelContext } from "../layout/Panel";
+import { focusDialogError } from "../overlays/focus";
 
 export interface ErrorStateProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   title?: React.ReactNode;
@@ -60,7 +61,7 @@ export function ErrorState({
   const recovery = action ?? (onRetry && <RetryButton secondary onRetry={onRetry} />);
   return (
     <div className={cn("ui-error", className)} {...props}>
-      <div className="ui-error-copy" role="alert">
+      <div className="ui-error-copy" ref={focusDialogError} role="alert">
         <AlertCircle aria-hidden="true" className="ui-error-icon" />
         <div>
           {title && <Heading>{title}</Heading>}

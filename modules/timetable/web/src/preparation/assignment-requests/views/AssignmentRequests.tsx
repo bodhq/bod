@@ -9,8 +9,8 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   personIdFor,
@@ -202,12 +202,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={query.offset}
-        count={query.data?.length ?? 0}
-        pending={query.isFetching}
-        onChange={query.setOffset}
-      />
+      <LoadMore {...query.continuation} />
     </div>
   );
   const heading = {

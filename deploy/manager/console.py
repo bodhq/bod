@@ -10,21 +10,26 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
-_active = contextvars.ContextVar("bod_console", default=None)
+_active: contextvars.ContextVar["Console | None"] = contextvars.ContextVar(
+    "bod_console", default=None
+)
 
 
-def current():
+def current() -> "Console | None":
     return _active.get()
 
 
-def interactive():
-    return sys.stdin.isatty() and not (current() and current().json_mode)
+def interactive() -> bool:
+    output = current()
+    return sys.stdin.isatty() and not (output and output.json_mode)
 
 
-def clean(value, secrets=()):
+def clean(value: object, secrets: Iterable[str] = ()) -> str:
     text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", str(value))
     text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", text)
     for secret in sorted(secrets, key=len, reverse=True):
@@ -39,32 +44,39 @@ def clean(value, secrets=()):
 
 
 class Console:
-    def __init__(self, root, command, *, verbose=False, json_mode=False):
+    def __init__(
+        self,
+        root: Path,
+        command: str,
+        *,
+        verbose: bool = False,
+        json_mode: bool = False,
+    ) -> None:
         self.root = Path(root)
         self.command = command
         self.verbose = verbose
         self.json_mode = json_mode
-        self.steps = []
-        self.details = []
-        self.fields = {}
-        self.secrets = set()
-        self.error = None
-        self.data = None
+        self.steps: list[dict[str, str | float]] = []
+        self.details: list[str] = []
+        self.fields: dict[str, object] = {}
+        self.secrets: set[str] = set()
+        self.error: dict[str, str] | None = None
+        self.data: object = None
         self.has_data = False
         self.delegated = False
         self.started = False
-        self.log = None
-        self.summary = None
+        self.log: str | None = None
+        self.summary: str | None = None
         self.color = sys.stderr.isatty() and "NO_COLOR" not in os.environ
 
-    def __enter__(self):
+    def __enter__(self) -> "Console":
         self.token = _active.set(self)
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> None:
         _active.reset(self.token)
 
-    def start(self):
+    def start(self) -> None:
         if self.started:
             return
         self.started = True
@@ -87,7 +99,7 @@ class Console:
             }.get(self.command, self.command)
             print(f"\nbod: {title}\n", flush=True)
 
-    def line(self, message, *, state=None):
+    def line(self, message: str, *, state: str = "") -> None:
         marker = {"running": "[...]", "ok": "[OK]", "error": "[CHYBA]"}.get(state, "")
         if self.color and state:
             color = {"running": "36", "ok": "32", "error": "31"}[state]
@@ -95,10 +107,14 @@ class Console:
         print(f"  {marker} {clean(message, self.secrets)}", file=sys.stderr, flush=True)
 
     @contextlib.contextmanager
-    def step(self, identifier, label):
+    def step(self, identifier: str, label: str) -> Iterator[None]:
         self.start()
         started = time.monotonic()
-        record = {"id": identifier, "label": label, "status": "running"}
+        record: dict[str, str | float] = {
+            "id": identifier,
+            "label": label,
+            "status": "running",
+        }
         self.steps.append(record)
         self.line(label, state="running")
         try:
@@ -113,13 +129,14 @@ class Console:
         finally:
             record["seconds"] = round(time.monotonic() - started, 2)
 
-    def notice(self, message):
+    def notice(self, message: str) -> None:
         safe = clean(message, self.secrets)
         self.details.append(safe)
         if not self.json_mode:
             print(f"  {safe}", flush=True)
 
-    def field(self, name, value, label=None):
+    def field(self, name: str, value: object, label: str | None = None) -> None:
+        safe: str | list[str] | int | float | None
         if isinstance(value, list):
             safe = [clean(item, self.secrets) for item in value]
         elif value is None or isinstance(value, (bool, int, float)):
@@ -131,24 +148,24 @@ class Console:
             display = ", ".join(safe) or "žádné" if isinstance(safe, list) else safe
             print(f"  {f'{label}:':<17} {display}", flush=True)
 
-    def result(self, data):
+    def result(self, data: object) -> None:
         self.data = data
         self.has_data = True
 
-    def outcome(self, message):
+    def outcome(self, message: str) -> None:
         self.summary = clean(message, self.secrets)
 
-    def table(self, headers, rows):
+    def table(self, headers: Sequence[str], rows: Iterable[Sequence[object]]) -> None:
         if self.json_mode:
             return
-        rows = [[clean(value, self.secrets) for value in row] for row in rows]
+        lines = [[clean(value, self.secrets) for value in row] for row in rows]
         widths = [
-            max([len(label), *(len(row[i]) for row in rows)])
+            max([len(label), *(len(row[i]) for row in lines)])
             for i, label in enumerate(headers)
         ]
         columns = shutil.get_terminal_size(fallback=(80, 24)).columns
         if sum(widths) + 2 * len(headers) + 2 <= columns:
-            for row in [headers, *rows]:
+            for row in [headers, *lines]:
                 print(
                     "  "
                     + "  ".join(
@@ -157,12 +174,18 @@ class Console:
                 )
         else:
             # uzky terminal zachova vsechny hodnoty ve svislem seznamu
-            for row in rows:
+            for row in lines:
                 for label, value in zip(headers, row, strict=True):
                     print(f"  {label}: {value}")
                 print()
 
-    def fail(self, message, *, code="operation_failed", recovery=None):
+    def fail(
+        self,
+        message: str,
+        *,
+        code: str = "operation_failed",
+        recovery: str | None = None,
+    ) -> None:
         self.start()
         self.error = {"code": code, "message": clean(message, self.secrets)}
         if recovery:
@@ -171,10 +194,10 @@ class Console:
         if recovery:
             self.line(f"Další krok: {recovery}")
 
-    def finish(self, exit_code):
+    def finish(self, exit_code: int) -> None:
         if self.delegated:
             return
-        payload = {
+        payload: dict[str, object] = {
             "status": "ok" if exit_code == 0 else "error",
             "command": self.command,
             "steps": self.steps,
@@ -185,6 +208,23 @@ class Console:
             payload["message"] = self.summary
         if self.error:
             payload["error"] = self.error
+        self._save_log(payload)
+        if self.log:
+            payload["log"] = self.log
+        if self.json_mode:
+            print(
+                json.dumps(
+                    self.data if exit_code == 0 and self.has_data else payload,
+                    ensure_ascii=False,
+                )
+            )
+        else:
+            if (self.steps or self.summary) and exit_code == 0:
+                self.line(self.summary or "Hotovo.", state="ok")
+            if self.log and (exit_code or self.verbose):
+                self.line(f"Diagnostika: {self.log}")
+
+    def _save_log(self, payload: dict[str, object]) -> None:
         # diagnostika uklada jen nase udalosti, nikdy syrove vystupy podprocesu
         if self.root.is_dir() and (self.steps or self.error):
             folder = self.root / "logs"
@@ -202,57 +242,43 @@ class Console:
                         old.unlink()
             except OSError:
                 self.line("Diagnostiku se nepodařilo uložit.")
-        if self.log:
-            payload["log"] = self.log
-        if self.json_mode:
-            print(
-                json.dumps(
-                    self.data if exit_code == 0 and self.has_data else payload,
-                    ensure_ascii=False,
-                )
-            )
-        else:
-            if (self.steps or self.summary) and exit_code == 0:
-                self.line(self.summary or "Hotovo.", state="ok")
-            if self.log and (exit_code or self.verbose):
-                self.line(f"Diagnostika: {self.log}")
 
 
-def notice(message):
+def notice(message: str) -> None:
     if console := current():
         console.notice(message)
     else:
         print(message)
 
 
-def field(name, value, label=None):
+def field(name: str, value: object, label: str | None = None) -> None:
     if console := current():
         console.field(name, value, label)
     elif label:
         print(f"{label}: {value}")
 
 
-def result(data):
+def result(data: object) -> None:
     if console := current():
         console.result(data)
     else:
         print(json.dumps(data, ensure_ascii=False))
 
 
-def outcome(message):
+def outcome(message: str) -> None:
     if console := current():
         console.outcome(message)
     else:
         print(message)
 
 
-def table(headers, rows):
+def table(headers: Sequence[str], rows: Iterable[Sequence[object]]) -> None:
     console = current() or Console(Path.cwd(), "")
     console.table(headers, rows)
 
 
 @contextlib.contextmanager
-def step(identifier, label):
+def step(identifier: str, label: str) -> Iterator[None]:
     if console := current():
         with console.step(identifier, label):
             yield
@@ -260,7 +286,7 @@ def step(identifier, label):
         yield
 
 
-def run(command, **kwargs):
+def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
     console = current()
     if console is None or kwargs.get("capture_output"):
         return subprocess.run(command, **kwargs)
@@ -287,7 +313,7 @@ def run(command, **kwargs):
     return completed
 
 
-def decode(value):
+def decode(value: object) -> str:
     return (
         value.decode("utf-8", errors="replace")
         if isinstance(value, bytes)
@@ -295,5 +321,5 @@ def decode(value):
     )
 
 
-def recovery(root, command="status"):
+def recovery(root: Path, command: str = "status") -> str:
     return f"bod --root {shlex.quote(str(root))} {command}"

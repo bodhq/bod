@@ -249,6 +249,16 @@
     }
   }
 
+  .ui-glass-band {
+    pointer-events: none;
+    aspect-ratio: 8 / 3;
+    --glass-face: url("/brand/glass-band-light.webp");
+    background: var(--glass-face) center / 100% 100% no-repeat;
+  }
+  :root:is(.dark, [data-theme="dark"]) .ui-glass-band {
+    --glass-face: url("/brand/glass-band-dark.webp");
+  }
+
   .ui-logo-inline {
     display: inline-block;
     width: auto;
@@ -1530,6 +1540,17 @@
     color: var(--status-destructive);
     background: var(--status-danger-background);
   }
+  @container (width < 18rem) {
+    .ui-error-copy {
+      align-items: flex-start;
+      gap: var(--bod-space-2);
+    }
+    .ui-error-icon {
+      inline-size: 1.5em;
+      block-size: 1.5em;
+      padding: 0.2em;
+    }
+  }
   .ui-recovery-page {
     justify-content: center;
     align-items: center;
@@ -1709,12 +1730,39 @@
   .dialog-footer {
     flex-shrink: 0;
     min-width: 0;
-    max-height: 45dvh;
-    overflow: auto;
     padding: var(--bod-space-3) var(--dialog-padding);
     padding-bottom: max(var(--bod-space-3), var(--bod-safe-bottom));
     border-top: 1px solid var(--color-border);
     background: var(--color-surface-100);
+  }
+  :is(.app-dialog[data-presentation="dialog"], .ui-date-range-popup)[data-scroll-all] {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--bod-space-2);
+  }
+  [data-scroll-all] > :is(.dialog-content, .ui-date-range-content) {
+    flex: none;
+    overflow: visible;
+  }
+  .app-dialog [role="alert"]:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: min(var(--radius-control), var(--bod-space-2));
+  }
+  /* prazdny zivy region zustava dostupny ctecce */
+  .dialog-footer
+  .form-action-status:has(> .ui-form-feedback:only-child > [role="status"]:only-child:empty) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  @container (16rem <= width <= 26rem) {
+    .dialog-footer .form-actions:has(> .ui-button + .ui-button:last-child) > .ui-button {
+      flex-basis: calc((100% - var(--bod-space-2)) / 2);
+      align-self: stretch;
+    }
   }
   .dialog-footer .form-actions {
     padding: 0;
@@ -2474,6 +2522,22 @@
 }
 
 @layer components {
+  .ui-load-more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--bod-space-2);
+    font-size: var(--bod-type-caption);
+    color: var(--color-text-secondary);
+  }
+  .ui-load-more > :empty {
+    display: none;
+  }
+  .ui-load-more .ui-navigation-button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .ui-pagination {
     display: flex;
     flex-wrap: wrap;

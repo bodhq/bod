@@ -1,0 +1,9 @@
+{
+  "migration": {
+    "bakalari": "Bakaláři",
+    "edupage": "EduPage",
+    "online": "Škola OnLine"
+  },
+  "reporting": { "msmt": "MŠMT" },
+  "admissions": { "dipsy": "DiPSy" }
+}

@@ -69,7 +69,7 @@ export function Composer({
     session.composeFor = "";
     input.current.focus({ preventScroll: true });
   }, [enabled, focusRequested, session, input]);
-  const { draft, update } = useChatDraft(key);
+  const { draft, deferred, update } = useChatDraft(key);
   const { body, reply, files, records = [] } = draft;
   // revize plati pro vsechny zminene skupiny v poradi ve zprave
   const groups = draft.mentions.flatMap(({ group }) => (group ? [group] : []));
@@ -212,7 +212,8 @@ export function Composer({
       return;
     }
     if (!submit(conversationId, threadId, resolved, audience.data?.revision)) return;
-    update(emptyDraft);
+    if (deferred) session.restoreAfterSubmit(key);
+    else update(emptyDraft);
     setCaret(-1);
     setError("");
     afterSubmit();
@@ -226,6 +227,23 @@ export function Composer({
   return (
     <div className="communication-composer">
       <div className="communication-compose-extras">
+        {deferred && (
+          <div className="ui-stack gap-1">
+            <span>{t("chat.deferred")}</span>
+            <NavigationButton
+              size="default"
+              aria-label={t("chat.swapDraft")}
+              onClick={() => {
+                session.restore(key, deferred);
+                setCaret(-1);
+                setError("");
+                input.current?.focus();
+              }}
+            >
+              {t("chat.swapDraft")}
+            </NavigationButton>
+          </div>
+        )}
         {error && (
           <div role="alert" className="communication-composer-error">
             {error}

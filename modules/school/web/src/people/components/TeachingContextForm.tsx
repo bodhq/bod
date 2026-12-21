@@ -1,13 +1,13 @@
 import type { ChannelRead, ContextCreate, ScheduleLesson } from "@bod/api-client";
-import type { ChannelChoiceProps, LessonChoiceProps } from "../context-choice-contracts";
+import type { LessonChoiceProps } from "../context-choice-contracts";
 
 import { CommandForm, DetailSection, useExtension, usePermissions } from "@bod/core";
-import { type ComponentType, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 export function useTeachingContextChoices() {
   const can = usePermissions();
-  const lesson = useExtension<ComponentType<LessonChoiceProps>>("records.lesson-choice");
-  const channel = useExtension<ComponentType<ChannelChoiceProps>>("records.channel-choice");
+  const lesson = useExtension("records.lesson-choice");
+  const channel = useExtension("records.channel-choice");
   const LessonChoice = can("timetable.read") ? lesson : undefined;
   const ChannelChoice = can("communication.use") ? channel : undefined;
   return { LessonChoice, ChannelChoice, available: !!(LessonChoice || ChannelChoice) };

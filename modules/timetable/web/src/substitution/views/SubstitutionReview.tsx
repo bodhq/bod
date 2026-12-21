@@ -8,17 +8,13 @@ import {
   Badge,
   Button,
   DateBadge,
-  DateText,
   Dialog,
   ErrorState,
   FormActions,
   LoadingState,
   NavigationButton,
-  RecordRow,
   Textarea,
-  timeLabel,
   useDiscardChanges,
-  useRecordCatalog,
   useTranslation,
   useWorkspaceRefresh,
   workspaceKey,
@@ -26,17 +22,19 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { periodTime } from "../../grid/periods";
 import {
   isPlanningAccessDenied,
   PlanningAccessDenied,
 } from "../../workspace/components/PlanningAccessDenied";
 import { usePlanningCommand } from "../../workspace/hooks/usePlanningCommand";
-import { usePlanningData } from "../../workspace/hooks/usePlanningData";
 import { substitutionApi } from "../api";
-import { LessonImpacts } from "../lessons/components/LessonImpacts";
+import { DirectChangeSummary } from "../lessons/components/DirectChangeSummary";
 import { SubstitutionFindings } from "../lessons/components/SubstitutionFindings";
-import { requestApi } from "../requests/api";
+import { additionalBlockers, blockingReasons } from "../reasons";
+import { requestLimits } from "../requests/api";
+import { requestPreviewChanges, requestPreviewMatches } from "../requests/comparison";
+import { RequestComparison } from "../requests/components/RequestChangeSummary";
+import { requestComparison } from "../requests/queries";
 
 export function SubstitutionReview({
   changes,
@@ -59,34 +57,22 @@ export function SubstitutionReview({
 }) {
   const { t } = useTranslation("timetable"),
     command = usePlanningCommand(),
-    refresh = useWorkspaceRefresh(),
-    { getResource } = useRecordCatalog(),
-    planning = usePlanningData({
-      collections: ["rooms", "subjects", "teaching_groups", "time_slots"],
-    });
-  const recordName = (collection: string, id: unknown) => {
-    const known = names[collection]?.[String(id)];
-    if (known) return known;
-    const row = planning.rows(collection).find((item) => item.id === id);
-    if (!row) return undefined;
-    const label =
-      row.display_name ??
-      row.code ??
-      row.name ??
-      [row.first_name, row.last_name].filter(Boolean).join(" ");
-    return label ? String(label) : undefined;
-  };
+    refresh = useWorkspaceRefresh();
   const [note, setNote] = useState("");
   const actionable = !request || request.status === "proposed";
-  const decisionContext = useQuery({
-    queryKey: [...workspaceKey, "substitution-request-context", request?.id],
-    queryFn: ({ signal }) => requestApi.requestContext(request?.id ?? "", signal),
-    enabled: !!request && actionable,
-    staleTime: 0,
-  });
+  const decisionContext = useQuery(requestComparison(request));
+  const comparison = decisionContext.data?.rows;
+  const unsafe =
+    !!request &&
+    (!decisionContext.isSuccess ||
+      decisionContext.fetchStatus !== "idle" ||
+      !comparison ||
+      comparison.some((row) => row.unexpected));
+  const previewChanges = request ? requestPreviewChanges(changes) : changes;
   const preview = useQuery({
-    queryKey: [...workspaceKey, "substitution-preview", changes],
-    queryFn: ({ signal }) => substitutionApi.previewSubstitution({ body: { changes }, signal }),
+    queryKey: [...workspaceKey, "substitution-preview", previewChanges],
+    queryFn: ({ signal }) =>
+      substitutionApi.previewSubstitution({ body: { changes: previewChanges }, signal }),
     enabled: actionable,
     staleTime: 0,
     gcTime: 0,
@@ -105,13 +91,34 @@ export function SubstitutionReview({
   }, [expiresAt]);
   const edit = useMutation({ mutationFn: async () => onEdit?.() });
   const impacts = preview.data?.agenda_impacts ?? [];
-  const blocked = impacts.some((item) => item.blocking);
-  const canApply = preview.isSuccess && preview.data.can_apply && !blocked;
+  const blocked =
+    impacts.some((item) => item.blocking) ||
+    (!!preview.data && blockingReasons(preview.data).length > 0);
+  const mismatch =
+    !!request &&
+    actionable &&
+    !unsafe &&
+    !!comparison &&
+    preview.isSuccess &&
+    preview.fetchStatus === "idle" &&
+    !requestPreviewMatches(comparison, preview.data);
+  const canApply =
+    preview.isSuccess &&
+    preview.fetchStatus === "idle" &&
+    preview.data.can_apply &&
+    !blocked &&
+    !mismatch &&
+    !unsafe;
   const save = useMutation({
     mutationFn: async (decision: "apply" | "reject") => {
       if (request && decision === "reject") {
         const context = decisionContext.data;
-        if (!context?.allowed_decisions.includes("reject") || !onDecision)
+        if (
+          !decisionContext.isSuccess ||
+          decisionContext.fetchStatus !== "idle" ||
+          !context?.allowed_decisions.includes("reject") ||
+          !onDecision
+        )
           throw new Error(t("daily.staleRequest"));
         return onDecision("reject", note, context.current_revision);
       }
@@ -138,7 +145,8 @@ export function SubstitutionReview({
   });
   const stale = !!save.error && "reason" in save.error && save.error.reason === "stale_revision";
   const staleRequest =
-    !!request &&
+    request?.status === "proposed" &&
+    decisionContext.data?.request.status === "proposed" &&
     (stale ||
       decisionContext.data?.stale ||
       (!!preview.data && request.revision !== preview.data.revision));
@@ -180,117 +188,22 @@ export function SubstitutionReview({
             {request.decision_note && <p>{request.decision_note}</p>}
           </div>
         )}
-        <ul className="ui-plain-list">
-          {changes.map((change) => {
-            const current = lessons.find(
-              (row) => row.lesson_occurrence_id === change.lesson_occurrence_id,
-            );
-            const lesson =
-              current ??
-              request?.original_lessons.find(
-                (row) => row.lesson_occurrence_id === change.lesson_occurrence_id,
-              );
-            const startsAt = typeof lesson?.starts_at === "string" ? lesson.starts_at : undefined;
-            return (
-              <RecordRow
-                key={change.lesson_occurrence_id}
-                title={String(
-                  lesson?.subject_name ??
-                    recordName("subjects", lesson?.subject_id) ??
-                    t("substitute.lesson"),
-                )}
-                metadata={
-                  <Badge
-                    kind="status"
-                    tone={change.change_type === "cancelled" ? "warning" : "info"}
-                  >
-                    {t(change.change_type === "cancelled" ? "detail.cancelled" : "detail.modified")}
-                  </Badge>
-                }
-              >
-                {(lesson?.group_name || recordName("teaching_groups", lesson?.group_id)) && (
-                  <p>
-                    {String(lesson?.group_name ?? recordName("teaching_groups", lesson?.group_id))}
-                  </p>
-                )}
-                {startsAt && (
-                  <p>
-                    <DateText value={startsAt} />
-                    {", "}
-                    {timeLabel(startsAt)}
-                    {current && (
-                      <>
-                        {"–"}
-                        {timeLabel(current.ends_at)}
-                      </>
-                    )}
-                  </p>
-                )}
-                {current && (
-                  <p>
-                    {[current.teacher_name, current.room_code ?? current.room_name]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </p>
-                )}
-                <LessonImpacts
-                  impacts={impacts.filter(
-                    (item) => item.occurrence_id === change.lesson_occurrence_id,
-                  )}
-                />
-                <ul>
-                  {getResource("lesson_changes")
-                    .fields.filter(
-                      (field) =>
-                        field.name !== "lesson_occurrence_id" &&
-                        field.name !== "change_type" &&
-                        field.name !== "room_changed" &&
-                        (change[field.name as keyof LessonChangesCreate] != null ||
-                          (field.name === "replacement_room_id" && change.room_changed)),
-                    )
-                    .map((field) => {
-                      const value = change[field.name as keyof LessonChangesCreate];
-                      const target = planning
-                        .rows(
-                          field.name === "replacement_teacher_id"
-                            ? "users"
-                            : field.name === "replacement_time_slot_id"
-                              ? "time_slots"
-                              : "rooms",
-                        )
-                        .find((row) => row.id === value);
-                      return (
-                        <li key={field.name}>
-                          {field.label}
-                          {": "}
-                          {field.name === "replacement_date" && typeof value === "string" ? (
-                            <DateText value={value} />
-                          ) : field.name === "replacement_room_id" && value == null ? (
-                            t("daily.roomRemoved")
-                          ) : target && field.name === "replacement_time_slot_id" ? (
-                            t("daily.slotTime", periodTime(target))
-                          ) : field.name.endsWith("_id") ? (
-                            (recordName(
-                              field.name === "replacement_teacher_id"
-                                ? "users"
-                                : field.name === "replacement_time_slot_id"
-                                  ? "time_slots"
-                                  : "rooms",
-                              value,
-                            ) ?? t("daily.unavailableName"))
-                          ) : typeof value === "boolean" ? (
-                            t(value ? "review.ready" : "review.notReady")
-                          ) : (
-                            String(value)
-                          )}
-                        </li>
-                      );
-                    })}
-                </ul>
-              </RecordRow>
-            );
-          })}
-        </ul>
+        {request ? (
+          decisionContext.isPending ? (
+            <LoadingState />
+          ) : decisionContext.isError ? (
+            <ErrorState error={decisionContext.error} onRetry={decisionContext.refetch} />
+          ) : (
+            <RequestComparison rows={decisionContext.data.rows} impacts={impacts} />
+          )
+        ) : (
+          <DirectChangeSummary
+            changes={changes}
+            lessons={lessons}
+            names={names}
+            impacts={impacts}
+          />
+        )}
         {!actionable ? null : preview.isPending ? (
           <LoadingState>{t("review.checking")}</LoadingState>
         ) : preview.isError ? (
@@ -303,6 +216,11 @@ export function SubstitutionReview({
                 students: preview.data.affected_student_ids.length,
               })}
             </p>
+            {additionalBlockers(preview.data).map((label) => (
+              <p key={label}>
+                <strong>{t(label)}</strong>
+              </p>
+            ))}
             <SubstitutionFindings preview={preview.data} />
             {!!preview.data.unsupported_rules?.length && <p>{t("substitute.unverified")}</p>}
           </>
@@ -312,14 +230,12 @@ export function SubstitutionReview({
             label={t("substitute.note")}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            maxLength={10000}
+            maxLength={requestLimits.decision}
             disabled={save.isPending}
           />
         )}
+        {mismatch && !staleRequest && <p role="alert">{t("requests.previewMismatch")}</p>}
         {staleRequest && <p role="status">{t("daily.staleRequest")}</p>}
-        {decisionContext.isError && (
-          <ErrorState error={decisionContext.error} onRetry={decisionContext.refetch} />
-        )}
         {save.isError && !stale && <ErrorState error={save.error} />}
         {edit.isError && <ErrorState error={edit.error} />}
         {actionable ? (
@@ -347,7 +263,8 @@ export function SubstitutionReview({
                   disabled={
                     save.isPending ||
                     stale ||
-                    decisionContext.isFetching ||
+                    !decisionContext.isSuccess ||
+                    decisionContext.fetchStatus !== "idle" ||
                     !decisionContext.data?.allowed_decisions.includes("reject")
                   }
                   onClick={() => save.mutate("reject")}

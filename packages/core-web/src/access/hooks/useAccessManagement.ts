@@ -26,8 +26,8 @@ import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiClient } from "../../api/client";
+import { usePagedRows, usePageSeries } from "../../api/hooks/usePageSeries";
 import { collectPages, PAGE_SIZE } from "../../api/pagination";
-import { keepPreviousPage } from "../../api/query-content";
 import { apiData, apiVoid } from "../../api/result";
 import { refreshAuthUser } from "../../auth/session";
 import { useAuthStore, useAuthUser } from "../../auth/store";
@@ -60,7 +60,7 @@ export function useAccessManagement() {
   const auditScope = { entity: params.get("entity") ?? "", record: params.get("record") ?? "" };
   const [section, setSection] = useQueryValue("section", "accounts");
   const [focusedAccount, setFocusedAccount] = useQueryValue("account");
-  const [accountsOffset, setAccountsOffset] = useState(0);
+
   const [auditOffset, setAuditOffset] = useState(0);
   const auditScopeKey = JSON.stringify(auditScope);
   const previousAuditScope = useRef(auditScopeKey);
@@ -102,31 +102,39 @@ export function useAccessManagement() {
           : "audit";
   const accountsScope = ["access", "users", accountsSearch.trim(), accountsFilter, focusedAccount];
   const auditQueryScope = ["access", "audit", auditScope];
-  const accountsQuery = useQuery({
-    queryKey: [...accountsScope, accountsOffset],
-    placeholderData: keepPreviousPage(accountsScope),
-    queryFn: async ({ signal }) => {
-      if (focusedAccount) {
-        const account = await getAccount(focusedAccount, signal);
-        return { items: account ? [account] : [], total: account ? 1 : 0 };
-      }
-      return apiData(
-        await userDirectoryApiV1AdminUserDirectoryGet({
-          client: apiClient,
-          signal,
-          query: {
-            offset: accountsOffset,
-            limit: PAGE_SIZE,
-            search: accountsSearch.trim(),
-            active:
-              accountsFilter.status === "all" ? undefined : accountsFilter.status === "active",
-            role: accountsFilter.role || undefined,
-          },
-        }),
-      );
+  const accountsQuery = usePageSeries(
+    (accountsOffset) => ({
+      queryKey: [...accountsScope, accountsOffset],
+
+      queryFn: async ({ signal }) => {
+        if (focusedAccount) {
+          const account = await getAccount(focusedAccount, signal);
+          return { items: account ? [account] : [], total: account ? 1 : 0 };
+        }
+        return apiData(
+          await userDirectoryApiV1AdminUserDirectoryGet({
+            client: apiClient,
+            signal,
+            query: {
+              offset: accountsOffset,
+              limit: PAGE_SIZE,
+              search: accountsSearch.trim(),
+              active:
+                accountsFilter.status === "all" ? undefined : accountsFilter.status === "active",
+              role: accountsFilter.role || undefined,
+            },
+          }),
+        );
+      },
+      enabled: canManageUsers && activeSection === "accounts",
+    }),
+    {
+      size: PAGE_SIZE,
+      count: (p) => p.items.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) }),
     },
-    enabled: canManageUsers && activeSection === "accounts",
-  });
+  );
   const rolesQuery = useQuery({
     queryKey: ["access", "roles"],
     queryFn: async ({ signal }) =>
@@ -147,36 +155,32 @@ export function useAccessManagement() {
   });
   const { entity, record } = auditScope;
   const filtered = !!(entity || record);
-  const selectAuditPage = useCallback(
+  const selectAuditRows = useCallback(
     (rows: AuditEventRead[]) => {
       if (!entity && !record) return rows;
-      const page: AuditEventRead[] = [];
-      let matched = 0;
-      for (const event of rows) {
-        if ((entity && event.entity_type !== entity) || (record && event.entity_id !== record))
-          continue;
-        if (matched++ < auditOffset) continue;
-        page.push(event);
-        if (page.length === PAGE_SIZE) break;
-      }
-      return page;
+      return rows.filter(
+        (event) =>
+          (!entity || event.entity_type === entity) && (!record || event.entity_id === record),
+      );
     },
-    [entity, record, auditOffset],
+    [entity, record],
   );
-  const auditQuery = useQuery({
-    queryKey: filtered ? ["access", "audit", "all"] : [...auditQueryScope, auditOffset],
-    placeholderData: filtered ? undefined : keepPreviousPage(auditQueryScope),
-    queryFn: ({ signal }) => {
-      const load = async (offset: number, limit: number) =>
-        apiData(
-          await auditApiV1AdminAuditGet({ client: apiClient, signal, query: { offset, limit } }),
-        );
-      // api podporuje jen strankovani, filtry proto sdileji jednu kopii protokolu
-      return filtered ? collectPages(load, signal) : load(auditOffset, PAGE_SIZE);
-    },
-    select: selectAuditPage,
-    enabled: canReadAudit && activeSection === "audit",
-  });
+  const auditQuery = usePagedRows(
+    (offset) => ({
+      queryKey: filtered ? ["access", "audit", "all"] : [...auditQueryScope, offset],
+      queryFn: ({ signal }) => {
+        const load = async (offset: number, limit: number) =>
+          apiData(
+            await auditApiV1AdminAuditGet({ client: apiClient, signal, query: { offset, limit } }),
+          );
+        // api podporuje jen strankovani, filtry proto sdileji jednu kopii protokolu
+        return filtered ? collectPages(load, signal) : load(offset, PAGE_SIZE);
+      },
+      select: selectAuditRows,
+      enabled: canReadAudit && activeSection === "audit",
+    }),
+    filtered ? Infinity : PAGE_SIZE,
+  );
   const actorIds = [
     ...new Set(
       (auditQuery.data ?? []).flatMap((event) =>
@@ -408,26 +412,24 @@ export function useAccessManagement() {
   const visibleSections = sections.filter((item) => item.visible);
   return {
     setSection,
-    accountsOffset,
+
     focusedAccount,
     showAllAccounts: () => {
       setFocusedAccount("");
       setAccountsFilter({ status: "all", role: "" });
       setAccountsSearch("");
-      setAccountsOffset(0);
     },
-    setAccountsOffset,
+
+    filtered,
     auditOffset,
     setAuditOffset,
     accountsFilter,
     setAccountsFilter: (value: { status: string; role: string }) => {
       setAccountsFilter(value);
-      setAccountsOffset(0);
     },
     accountsSearch,
     setAccountsSearch: (value: string) => {
       setAccountsSearch(value);
-      setAccountsOffset(0);
     },
     auditActors,
     auditScope,

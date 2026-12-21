@@ -1,9 +1,8 @@
-"""One school installation: configuration, service lifecycle and recoverable backups."""
+"""konfigurace, sluzby, zalohy a obnova jedne skoly."""
 
 import base64
 import contextlib
 import fcntl
-import hashlib
 import json
 import os
 import re
@@ -13,65 +12,44 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from . import DEPLOY_ROOT, console
-from .images import SERVICE_IMAGES
-from .release import Release, unpack
+from .backup import BACKUP, Backup
+from .files import (
+    TEMPLATES,
+    checksum,
+    read_env,
+    runtime_files,
+    sync_directory,
+    write_env,
+    write_file,
+)
+from .release import Release
+from .restore import RestoreCandidate
+
+# nastroje pro nasazeni pouzivaji stejny vstup i po rozdeleni spravce
+__all__ = [
+    "APP",
+    "BACKUP",
+    "TEMPLATES",
+    "Installation",
+    "Release",
+    "checksum",
+    "doctor",
+    "prepare",
+    "read_env",
+    "school_domain",
+    "write_env",
+]
 
 APP = ("caddy", "api")
-BACKUP = (
-    "config.env",
-    "images.env",
-    "database.dump",
-    "media.tar.gz",
-    "runtime.tar.gz",
-    "release.json",
-)
-TEMPLATES = ("compose.yml", "Caddyfile")
 
 
-def runtime_files(folder):
-    paths = [folder / name for name in TEMPLATES]
-    if not any(path.exists() for path in paths):
-        return []  # Older image-only updates and backups.
-    if any(
-        path.is_symlink() or not path.is_file() or not path.stat().st_size
-        for path in paths
-    ):
-        raise ValueError("Vydání musí obsahovat platné compose.yml i Caddyfile.")
-    return paths
-
-
-def write_file(path, data):
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "wb") as output:
-            output.write(data)
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary, path)
-        sync_directory(path.parent)
-    finally:
-        Path(temporary).unlink(missing_ok=True)
-
-
-def sync_directory(path):
-    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-
-
-def checksum(path):
-    with path.open("rb") as source:
-        return hashlib.file_digest(source, "sha256").hexdigest()
-
-
-def school_domain(value):
+def school_domain(value: str) -> str:
     domain = value.strip().rstrip(".").encode("idna").decode("ascii").lower()
     if (
         len(domain) > 253
@@ -85,8 +63,8 @@ def school_domain(value):
     return domain
 
 
-def doctor(root):
-    """Check prerequisites without starting or changing school services."""
+def doctor(root: Path) -> None:
+    """overime predpoklady bez spousteni skolnich sluzeb."""
     if shutil.which("docker") is None:
         raise ValueError("Chybí Docker Engine. Nainstaluj jej včetně Compose pluginu.")
     for command in (("compose", "version"), ("info", "--format", "{{.ServerVersion}}")):
@@ -102,8 +80,8 @@ def doctor(root):
         print("Docker, Compose a volné místo jsou v pořádku.")
 
 
-def prepare(root, bundle):
-    """Seed a new installation; never replace an existing school's configuration."""
+def prepare(root: Path, bundle: Path) -> None:
+    """doplnime pouze chybejici sablony, aby zustaly zachovane upravy skoly."""
     for name in TEMPLATES:
         if not (bundle / name).is_file():
             raise ValueError(f"V instalačním balíčku chybí {name}.")
@@ -116,32 +94,18 @@ def prepare(root, bundle):
                 output.write((bundle / name).read_bytes())
 
 
-def read_env(path):
-    result = {}
-    for line in path.read_text().splitlines():
-        if line and not line.startswith("#"):
-            if "=" not in line:
-                raise ValueError("Neplatný konfigurační soubor.")
-            key, value = line.split("=", 1)
-            if key in result:
-                raise ValueError("Konfigurace obsahuje opakovaný klíč.")
-            result[key] = value
-    return result
-
-
-def write_env(path, values):
-    write_file(
-        path, "".join(f"{key}={value}\n" for key, value in values.items()).encode()
-    )
-
-
 class Installation:
-    def __init__(self, root):
+    def __init__(self, root: Path) -> None:
         self.root = root.resolve()
         self.config = self.root / "config.env"
         self.images = self.root / "images.env"
 
-    def recovery_command(self):
+    def installed_state(self) -> dict[str, Any]:
+        runtime = Path(read_env(self.images)["BOD_RUNTIME"])
+        state: dict[str, Any] = json.loads((runtime / "modules.json").read_text())
+        return state
+
+    def recovery_command(self) -> str | None:
         pending = self.root / ".pending-update"
         if pending.is_file():
             backup = pending.read_text().strip()
@@ -153,14 +117,14 @@ class Installation:
 
     def compose(
         self,
-        *args,
-        project=None,
-        config=None,
-        images=None,
-        definition=None,
-        display=False,
-        **kwargs,
-    ):
+        *args: str,
+        project: str | None = None,
+        config: Path | None = None,
+        images: Path | None = None,
+        definition: Path | None = None,
+        display: bool = False,
+        **kwargs: Any,
+    ) -> subprocess.CompletedProcess[Any]:
         # promenne vyvojoveho prostredi nesmeji prepsat konfiguraci skoly
         env = dict(os.environ)
         env.pop("COOKIE_SECURE", None)
@@ -196,7 +160,7 @@ class Installation:
         return runner(command + list(args), env=env, check=True, **kwargs)
 
     @contextlib.contextmanager
-    def lock(self):
+    def lock(self) -> Iterator[None]:
         with (self.root / ".lock").open("a") as handle:
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -204,7 +168,16 @@ class Installation:
                 raise ValueError("Jiná údržba této instalace už běží.") from None
             yield
 
-    def running(self):
+    def start_services(
+        self, *services: str, offline: bool = False, **options: Any
+    ) -> None:
+        # nejdriv musi projit zdravotni kontroly, teprve pak je sestava pripravena
+        pull = ("--pull", "never") if offline else ()
+        self.compose(
+            "up", "-d", "--wait", "--wait-timeout", "180", *pull, *services, **options
+        )
+
+    def running(self) -> list[str]:
         result = self.compose(
             "ps",
             "--all",
@@ -220,13 +193,13 @@ class Installation:
                 active.append(name)
         return active
 
-    def require_space(self):
+    def require_space(self) -> None:
         if shutil.disk_usage(self.root).free < 3 * 1024**3:
             raise ValueError(
                 "Před změnou instalace uvolni alespoň 3 GiB na instalačním disku."
             )
 
-    def ensure_identity_key(self):
+    def ensure_identity_key(self) -> None:
         if not self.config.exists():
             return
         values = read_env(self.config)
@@ -236,12 +209,18 @@ class Installation:
             ).decode()
             write_env(self.config, values)
 
-    def install(self, domain, proxy, offline=False):
+    def install(
+        self, domain: str | None, proxy: bool | None, offline: bool = False
+    ) -> None:
         self.require_space()
         if (self.root / "installation.json").exists():
             raise ValueError("Starší offline instalace vyžaduje samostatný převod.")
         if not self.config.exists():
-            domain = school_domain(domain or input("Doména, například bod.skola.cz: "))
+            if not domain:
+                raise ValueError(
+                    "Doména školy není zadaná. Spusť bod install s --domain."
+                )
+            domain = school_domain(domain)
             password = secrets.token_hex(24)
             write_env(
                 self.config,
@@ -265,14 +244,7 @@ class Installation:
         if not offline:
             self.compose("pull", "--policy", "missing")
         with console.step("services", "Spuštění služeb"):
-            self.compose(
-                "up",
-                "-d",
-                "--wait",
-                "--wait-timeout",
-                "180",
-                *(["--pull", "never"] if offline else []),
-            )
+            self.start_services(offline=offline)
         marker = self.root / ".initialized"
         if not marker.exists():
             with console.step("admin", "Příprava správce"):
@@ -300,11 +272,23 @@ class Installation:
             console.field("url", origins[0], "Otevřít")
         console.notice("Dočasné heslo správce změňte při prvním přihlášení.")
 
-    def backup(self, destination, *, resume=True):
+    def backup(
+        self, destination: Path, *, resume: bool = True, offline: bool = False
+    ) -> Path:
         destination = destination.resolve()
         runtime = Path(read_env(self.images)["BOD_RUNTIME"]).resolve()
         if destination.is_relative_to(runtime):
             raise ValueError("Zálohu ukládej mimo aktivní runtime aplikace.")
+        if offline:
+            # zaloha pouziva dosavadni obraz i pri prechodu na jinou verzi jadra
+            image = read_env(self.images)["API_IMAGE"]
+            if console.run(
+                ["docker", "image", "inspect", image], capture_output=True
+            ).returncode:
+                raise ValueError(
+                    "Pro zálohu médií chybí obraz stávajícího API. "
+                    "Před aktualizací jej obnov z původního vydání."
+                )
         destination.mkdir(parents=True, exist_ok=True, mode=0o700)
         if any(destination.iterdir()):
             raise ValueError("Cílový adresář zálohy musí být prázdný.")
@@ -332,6 +316,7 @@ class Installation:
             with (destination / "media.tar.gz").open("wb") as output:
                 self.compose(
                     "run",
+                    *(["--pull", "never"] if offline else []),
                     "--rm",
                     "--no-deps",
                     "-T",
@@ -347,22 +332,7 @@ class Installation:
                 )
             with tarfile.open(destination / "runtime.tar.gz", "w:gz") as archive:
                 archive.add(runtime, arcname=".")
-            names = (*BACKUP, *(path.name for path in templates))
-            for name in names:
-                os.chmod(destination / name, 0o600)
-                with (destination / name).open("rb") as source:
-                    os.fsync(source.fileno())
-            write_file(
-                destination / ".complete",
-                json.dumps(
-                    {
-                        "format": 1,
-                        "sha256": {
-                            name: checksum(destination / name) for name in names
-                        },
-                    }
-                ).encode(),
-            )
+            Backup(destination).seal()
             complete = True
         finally:
             if running and (resume or not complete):
@@ -370,143 +340,25 @@ class Installation:
         console.field("backup", str(destination), "Záloha")
         return destination
 
-    def validate_backup(self, source):
-        if not (source / ".complete").is_file():
-            raise ValueError("Záloha není dokončená.")
-        for name in BACKUP:
-            path = source / name
-            if path.is_symlink() or not path.is_file() or not path.stat().st_size:
-                raise ValueError(f"Chybí platná část zálohy: {name}")
-        templates = runtime_files(source)
-        marker = (source / ".complete").read_text()
-        if marker:  # Empty markers belong to the original backup format.
-            try:
-                manifest = json.loads(marker)
-            except json.JSONDecodeError:
-                raise ValueError(
-                    "Záloha má neplatný záznam kontrolních součtů."
-                ) from None
-            expected = {*BACKUP, *(path.name for path in templates)}
-            if (
-                not isinstance(manifest, dict)
-                or manifest.get("format") != 1
-                or not isinstance(manifest.get("sha256"), dict)
-                or set(manifest["sha256"]) != expected
-                or any(
-                    checksum(source / name) != digest
-                    for name, digest in manifest["sha256"].items()
-                )
-            ):
-                raise ValueError(
-                    "Kontrolní součty zálohy nesouhlasí. Použij nepoškozenou zálohu."
-                )
-        for archive_name in ("media.tar.gz", "runtime.tar.gz"):
-            self.validate_archive(source / archive_name)
-        with tarfile.open(source / "media.tar.gz") as archive:
-            for member in archive:
-                parts = Path(member.name).parts
-                if (
-                    member.name.startswith("/")
-                    or ".." in parts
-                    or not (member.isfile() or member.isdir())
-                ):
-                    raise ValueError(
-                        "Archiv médií obsahuje nebezpečnou cestu nebo odkaz."
-                    )
-        images = read_env(source / "images.env")
-        required = {"API_IMAGE", "BOD_RUNTIME"}
-        if set(images) not in (required, required | SERVICE_IMAGES.keys()):
-            raise ValueError("Záloha obsahuje neplatné odkazy na obrazy.")
-        return read_env(source / "config.env")
+    def validate_backup(self, source: Path) -> tuple[dict[str, str], bool]:
+        return Backup(source).validate()
 
-    def validate_archive(self, path):
-        with tarfile.open(path) as archive:
-            for member in archive:
-                if (
-                    member.name.startswith("/")
-                    or ".." in Path(member.name).parts
-                    or not (member.isfile() or member.isdir())
-                ):
-                    raise ValueError("Záloha obsahuje nebezpečnou cestu nebo odkaz.")
-
-    def restore(self, source):
+    def restore(self, source: Path, *, bundle: Path | None = None) -> None:
         self.require_space()
-        source = source.resolve()
-        config = self.validate_backup(source)
-        release = Release(source / "release.json")
-        runtime = self.root / "runtimes" / ("restore-" + secrets.token_hex(8))
-        unpack(source / "runtime.tar.gz", runtime)
-        restored_images = read_env(source / "images.env")
-        restored_images = release.service_images | restored_images
-        origins = {"API_IMAGE": release.api_image, **release.service_images}
-        for key, reference in origins.items():
-            if restored_images[key].startswith("sha256:"):
-                present = console.run(
-                    ["docker", "image", "inspect", restored_images[key]],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                if present.returncode != 0:
-                    restored_images[key] = reference
-        restored_images["BOD_RUNTIME"] = str(runtime)
-        image_file = runtime / "restore-images.env"
-        write_env(image_file, restored_images)
-        candidate = config["BOD_PROJECT"][:30] + "-r-" + secrets.token_hex(6)
-        arguments = {
-            "project": candidate,
-            "config": source / "config.env",
-            "images": image_file,
-        }
-        templates = runtime_files(source)
-        if templates:
-            arguments["definition"] = source / "compose.yml"
-        console.field("restored_project", candidate, "Obnova")
-        try:
-            self.compose("pull", "--policy", "missing", **arguments)
-            self.compose("up", "-d", "--wait", "db", "redis", **arguments)
-            with (source / "database.dump").open("rb") as data:
-                self.compose(
-                    "exec",
-                    "-T",
-                    "db",
-                    "sh",
-                    "-c",
-                    'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
-                    "--exit-on-error --no-owner",
-                    stdin=data,
-                    **arguments,
-                )
-            with (source / "media.tar.gz").open("rb") as data:
-                self.compose(
-                    "run",
-                    "--rm",
-                    "--no-deps",
-                    "-T",
-                    "--entrypoint",
-                    "tar",
-                    "api",
-                    "-C",
-                    "/var/lib/bod/media",
-                    "-xzf",
-                    "-",
-                    stdin=data,
-                    **arguments,
-                )
-        except BaseException:
-            with contextlib.suppress(
-                OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired
-            ):
-                self.compose("stop", "db", "redis", **arguments)
-            raise
-        previous = {
-            path: read_env(path) if path.exists() else None
-            for path in (self.config, self.images)
-        }
-        previous_templates = {
-            self.root / path.name: (self.root / path.name).read_bytes()
-            if (self.root / path.name).exists()
-            else None
-            for path in templates
+        candidate = RestoreCandidate.prepare(self.root, source, bundle)
+        candidate.restore_data(self)
+        self._switch_to(candidate)
+        (self.root / ".pending-update").unlink(missing_ok=True)
+        sync_directory(self.root)
+        console.outcome("Obnova dokončena. Původní datové svazky zůstaly zachované.")
+
+    def _switch_to(self, candidate: RestoreCandidate) -> None:
+        # pri selhani vratime soubory vcetne komentaru a poradi radku konfigurace
+        previous = read_env(self.config) if self.config.exists() else None
+        files = [self.config, self.images, self.root / "release.json"]
+        files.extend(self.root / path.name for path in candidate.templates)
+        snapshot = {
+            path: path.read_bytes() if path.exists() else None for path in files
         }
         running = self.running() if self.config.exists() else []
         marker = self.root / ".initialized"
@@ -514,60 +366,51 @@ class Installation:
         try:
             if running:
                 self.compose("stop", *running)
-            for path in templates:
+            for path in candidate.templates:
                 write_file(self.root / path.name, path.read_bytes())
-            self.compose("up", "-d", "--wait", "--wait-timeout", "180", **arguments)
-            config["BOD_PROJECT"] = candidate
-            write_env(self.images, restored_images)
-            write_env(self.config, config)
+            self.start_services(offline=candidate.offline, **candidate.options)
+            write_env(self.images, candidate.images)
+            write_env(self.config, candidate.config)
             marker.touch(mode=0o600)
             write_file(
-                self.root / "release.json", (source / "release.json").read_bytes()
+                self.root / "release.json",
+                (candidate.source / "release.json").read_bytes(),
             )
         except BaseException:
             try:
-                self.compose("stop", **arguments)
+                self.compose("stop", **candidate.options)
             finally:
-                for path, values in previous.items():
-                    if values is None:
+                for path, content in snapshot.items():
+                    if content is None:
                         path.unlink(missing_ok=True)
                     else:
-                        write_env(path, values)
-                for path, data in previous_templates.items():
-                    if data is None:
-                        path.unlink(missing_ok=True)
-                    else:
-                        write_file(path, data)
+                        write_file(path, content)
                 if not initialized:
                     marker.unlink(missing_ok=True)
                 if running:
                     self.compose("start", *running)
             raise
-        if previous[self.config]:
+        # puvodni databazi odstavime az po uspesnem spusteni obnovene skoly
+        if previous:
             try:
-                self.compose(
-                    "stop", "db", "redis", project=previous[self.config]["BOD_PROJECT"]
-                )
+                self.compose("stop", "db", "redis", project=previous["BOD_PROJECT"])
             except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 print(
-                    "Obnova je dokončená; původní databázový projekt "
+                    "Obnova je dokončená. Původní databázový projekt "
                     "ještě ručně zastav.",
                     file=sys.stderr,
                 )
-        (self.root / ".pending-update").unlink(missing_ok=True)
-        sync_directory(self.root)
-        console.outcome("Obnova dokončena. Původní volumes zůstaly zachované.")
 
     def activate(
         self,
-        release,
-        runtime,
+        release: Release,
+        runtime: Path,
         *,
-        offline=False,
-        updating=False,
-        domain=None,
-        proxy=None,
-    ):
+        offline: bool = False,
+        updating: bool = False,
+        domain: str | None = None,
+        proxy: bool | None = None,
+    ) -> bool:
         recovery = self.recovery_command()
         if recovery:
             raise ValueError(f"Nedokončená aktualizace. Obnov zálohu: {recovery}")
@@ -599,19 +442,12 @@ class Installation:
             console.field("changed", False)
             console.field("core_version", release.data["core"]["version"])
             with console.step("health", "Kontrola běžících služeb"):
-                self.compose(
-                    "up",
-                    "-d",
-                    "--wait",
-                    "--wait-timeout",
-                    "180",
-                    *(["--pull", "never"] if offline else []),
-                )
+                self.start_services(offline=offline)
             write_file(
                 self.root / "release.json", json.dumps(release.data, indent=2).encode()
             )
             console.outcome("Verze i instalované moduly jsou aktuální.")
-            return
+            return False
         backup = None
         if updating:
             with console.step("backup", "Záloha před změnou"):
@@ -620,6 +456,7 @@ class Installation:
                     / "backups"
                     / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
                     resume=False,
+                    offline=offline,
                 )
         try:
             if updating:
@@ -633,21 +470,14 @@ class Installation:
                 write_file(self.root / path.name, path.read_bytes())
             if updating:
                 with console.step("services", "Spuštění nové sestavy"):
-                    self.compose(
-                        "up",
-                        "-d",
-                        "--wait",
-                        "--wait-timeout",
-                        "180",
-                        *(["--pull", "never"] if offline else []),
-                    )
+                    self.start_services(offline=offline)
             else:
                 self.install(domain, proxy, offline)
         except BaseException:
             if backup:
                 raise ValueError(
-                    "Aktualizace selhala. Data mohou mít nové schéma; "
-                    f"obnov zálohu příkazem bod --root {shlex.quote(str(self.root))} "
+                    "Aktualizace selhala. Data mohou mít nové schéma. "
+                    f"Obnov zálohu příkazem bod --root {shlex.quote(str(self.root))} "
                     f"restore {shlex.quote(str(backup))}."
                 ) from None
             raise
@@ -663,3 +493,4 @@ class Installation:
             list(json.loads((runtime / "modules.json").read_text())["modules"]),
             "Moduly",
         )
+        return True

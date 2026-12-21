@@ -128,6 +128,22 @@
   min-height: 0;
   overflow-y: auto;
 }
+.communication-welcome {
+  height: 100%;
+  justify-content: safe center;
+  overflow: auto;
+}
+@container master-detail (max-width: 22rem) {
+  .communication-directory-body:has(.communication-inbox-search) .communication-conversations {
+    flex: none;
+    overflow: visible;
+  }
+}
+.communication-inbox-search {
+  display: grid;
+  gap: var(--bod-space-1);
+  min-width: 0;
+}
 .communication-search-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -431,6 +447,19 @@
   overflow: hidden;
   container: thread / inline-size;
 }
+.communication-thread-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@container thread (max-width: 30rem) {
+  .communication-thread-title {
+    font-size: var(--bod-type-control);
+    line-height: 1.25;
+  }
+}
 .communication-heading-avatar {
   display: flex;
   align-items: center;
@@ -656,23 +685,11 @@
   overflow-wrap: anywhere;
 }
 .communication-message-copy time,
-.communication-compact-time,
 .communication-message-identity small,
 .communication-delivery {
   font-size: var(--bod-type-caption);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
-}
-.communication-compact-time {
-  align-self: start;
-  display: grid;
-  align-items: center;
-  min-height: var(--bod-layout-inline-action);
-  opacity: 0;
-  line-height: 1.5rem;
-}
-.communication-message:is(:hover, :focus-within) .communication-compact-time {
-  opacity: 1;
 }
 .communication-message-text {
   white-space: pre-wrap;
@@ -682,10 +699,6 @@
 .communication-message[data-deleted="true"] .communication-message-text {
   color: var(--color-text-secondary);
   font-style: italic;
-}
-.communication-message[data-compact="true"][data-editing="false"] .communication-message-text {
-  padding-block-start: max(0px, calc((var(--bod-layout-inline-action) - 1.5em) / 2));
-  padding-block-end: var(--bod-space-1);
 }
 .communication-message-text > strong {
   color: var(--color-primary-accessible);
@@ -722,6 +735,55 @@
   float: inline-end;
   margin-inline-start: var(--bod-space-2);
 }
+.communication-message[data-chat="true"] {
+  align-items: start;
+}
+.communication-message[data-chat="true"][data-own="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.communication-message[data-chat="true"][data-own="true"] .communication-message-avatar {
+  display: none;
+}
+.communication-message[data-chat="true"] .communication-message-copy {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: var(--bod-space-2);
+}
+.communication-message[data-chat="true"][data-own="true"] .communication-message-copy {
+  flex-direction: row;
+}
+.communication-message[data-chat="true"] .communication-message-content {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--bod-space-1);
+  align-content: center;
+  max-width: 42rem;
+}
+.communication-message[data-chat="true"][data-own="true"] .communication-message-content {
+  justify-items: end;
+}
+.communication-message[data-chat="true"][data-editing="true"] .communication-message-content {
+  flex: 1;
+  max-width: none;
+}
+.communication-message[data-chat="true"] .communication-message-tools {
+  margin: 0;
+  flex: none;
+  align-self: center;
+}
+.communication-menu-reactions {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .communication-add-reaction {
+    display: none;
+  }
+  .communication-menu-reactions {
+    display: block;
+  }
+}
 .communication-message[data-editing="true"] .communication-message-tools {
   display: none;
 }
@@ -731,7 +793,11 @@
     pointer-events: none;
     transition: opacity var(--bod-motion-instant);
   }
-  .communication-message:is(:hover, :focus-within, :has([aria-expanded="true"])) {
+  .communication-message:not([data-chat="true"]):is(
+    :hover,
+    :focus-within,
+    :has([aria-expanded="true"])
+  ) {
     background: var(--theme-surface-hover);
   }
   .communication-message:is(:hover, :focus-within, :has([aria-expanded="true"], [aria-busy="true"]))
@@ -744,11 +810,14 @@
   .communication-reaction-shortcut {
     display: none;
   }
-  .communication-message-copy header:not(.sr-only) {
+  .communication-message:not([data-chat="true"]) .communication-message-copy header:not(.sr-only) {
     min-height: var(--bod-layout-inline-action);
     align-items: center;
   }
-  .communication-message-copy header:not(.sr-only) + * {
+  .communication-message:not([data-chat="true"])
+    .communication-message-copy
+    header:not(.sr-only)
+    + * {
     clear: inline-end;
   }
 }
@@ -877,8 +946,42 @@
     padding-inline: var(--bod-space-1);
     gap: var(--bod-space-1);
   }
+  .communication-message[data-chat="true"] .communication-message-tools {
+    align-self: flex-start;
+  }
+}
+@container thread (width < 22rem) {
+  .communication-jump-label {
+    display: none;
+  }
+  .communication-jump {
+    justify-content: flex-end;
+  }
 }
 @container thread (width < 18rem) {
+  .communication-timeline {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .communication-jump {
+    position: static;
+    padding-inline: var(--bod-space-2);
+  }
+  .communication-message[data-chat="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .communication-message[data-chat="true"] .communication-message-avatar:not(:empty) {
+    position: absolute;
+    inset-inline-start: var(--bod-space-1);
+    inset-block-start: var(--bod-space-2);
+    z-index: 1;
+  }
+  .communication-message[data-chat="true"]:has(.communication-message-avatar:not(:empty))
+    .communication-message-content
+    > header {
+    padding-inline-start: calc(max(2rem, var(--bod-layout-touch)) + var(--bod-space-2));
+    min-block-size: max(2rem, var(--bod-layout-touch));
+  }
   .communication-compose-line {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
@@ -1088,13 +1191,6 @@
   font-weight: normal;
 }
 
-.communication-message-avatar .communication-sent {
-  position: absolute;
-  top: calc((var(--bod-layout-inline-action) - 14px) / 2);
-}
-.communication-message:is(:hover, :focus-within) .communication-message-avatar .communication-sent {
-  visibility: hidden;
-}
 .communication-message[data-editing="true"] form {
   transition:
     opacity var(--bod-motion-control),

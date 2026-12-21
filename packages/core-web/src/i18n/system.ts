@@ -2,6 +2,10 @@ import type { MessageShape } from "./catalog";
 
 export const cs = {
   "command.verify": "Ověřit výsledek",
+  "command.reload": "Načíst uložený koncept",
+  "command.reloadTitle": "Nahradit rozepsané změny?",
+  "command.reloadHint":
+    "Uložený koncept nahradí obsah editoru včetně výběru příloh. Neuložené změny ztratíte.",
   "command.saved": "Uloženo",
   "command.inputsMissing": "Chybí aktuální podklady. Obnovte údaje a zkuste akci znovu.",
   "command.uncertain":
@@ -11,6 +15,7 @@ export const cs = {
     "Zápis už mohl být uložen. Zavření jej nevrátí zpět. Před další úpravou ověřte aktuální stav.",
   "command.sessionChanged": "Přihlášení se změnilo. Otevřete formulář znovu.",
   "system.title": "Systém",
+  "system.modules": "Knihovna modulů",
   "system.configuration": "Jazyk a čas školy",
   "system.configurationHint":
     "Výchozí jazyk školy se použije, pokud uživatel nemá vlastní volbu jazyka.",
@@ -64,6 +69,10 @@ export const cs = {
 
 export const en = {
   "command.verify": "Verify result",
+  "command.reload": "Load saved draft",
+  "command.reloadTitle": "Replace your changes?",
+  "command.reloadHint":
+    "The saved draft will replace your work and selected attachments. You will lose unsaved changes.",
   "command.saved": "Saved",
   "command.inputsMissing": "Current inputs are missing. Refresh the data and try again.",
   "command.uncertain":
@@ -73,6 +82,7 @@ export const en = {
     "The change may already be saved. Closing does not undo it. Verify the current state before making another change.",
   "command.sessionChanged": "Your session has changed. Open the form again.",
   "system.title": "System",
+  "system.modules": "Module library",
   "system.configuration": "School language and time",
   "system.configurationHint":
     "The school default is used when a user has no personal language preference.",

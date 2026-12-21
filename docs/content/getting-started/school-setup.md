@@ -15,7 +15,8 @@ Pokud už máte loňské třídy, přejděte rovnou na [nový školní rok](#př
 3. Uložte změny a ověřte, že se v nabídce objevila **Škola**.
 
 Změna role platí pro všechny, kdo ji používají. Pokud má rozvrh zveřejňovat
-jen jeden člověk, vytvořte pro něj samostatnou roli.
+jen jeden člověk, vytvořte pro něj samostatnou roli. Pro vývojovou verzi
+je k dispozici také [postup přidělení přístupu k matrice](../preview/school.md#jak-přidělit-přístup-k-matrice).
 
 ## Rok, účty a třídy
 

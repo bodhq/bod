@@ -116,4 +116,11 @@ odevzdané práci, kontrolu kódu, testování a údržbu odpovídají autoři p
 
 ## Licence
 
-[MIT](LICENSE)
+Zdrojový kód bodu je dostupný pod [licencí MIT](LICENSE). Při dalším šíření
+kopií nebo podstatných částí zachovejte oznámení o autorských právech a text
+licence. Pravidla pro [přispívání k maturitní práci](CONTRIBUTING.md) se týkají
+vývoje v tomto repozitáři.
+
+Převzaté knihovny, data a [písmo Plus Jakarta Sans](apps/web/public/fonts/OFL.txt)
+mají vlastní licenční podmínky. Umístění licencí v sestavené aplikaci popisuje
+[návod k vydávání](docs/content/development/releases.md#licence-webu).

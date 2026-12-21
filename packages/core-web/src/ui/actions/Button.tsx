@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
+import type { accentOptions } from "../styles/accents";
 
 import { Loader2 } from "lucide-react";
 import { forwardRef } from "react";
@@ -10,7 +11,8 @@ import { Link } from "../navigation/Link";
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary";
   tone?: "danger" | "warning" | "info" | "success";
-  size?: "default" | "sm" | "lg" | "icon";
+  size?: "default" | "sm" | "lg" | "icon" | "tile";
+  accent?: (typeof accentOptions)[number];
   isLoading?: boolean;
   isPressed?: boolean;
   contentClassName?: string;
@@ -36,6 +38,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     variant = "primary",
     tone,
     size = "default",
+    accent,
     isLoading = false,
     isPressed,
     disabled,
@@ -56,6 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       tabIndex={tabIndex}
       disabled={disabled || isLoading}
+      data-accent={size === "tile" ? accent : undefined}
       aria-busy={isLoading || undefined}
       data-description={description != null || undefined}
       aria-pressed={props["aria-pressed"] ?? isPressed}

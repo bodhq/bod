@@ -4,6 +4,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
   ProfilePreview,
   Select,
@@ -260,9 +261,11 @@ export function PeoplePicker({
           ))}
           {matches.length > visible && (
             <li>
-              <NavigationButton size="default" onClick={() => setVisible(visible + 40)}>
-                {t("teamMorePeople")}
-              </NavigationButton>
+              <LoadMore
+                loaded={visible}
+                hasMore={matches.length > visible}
+                onLoad={() => setVisible(visible + 40)}
+              />
             </li>
           )}
         </ul>

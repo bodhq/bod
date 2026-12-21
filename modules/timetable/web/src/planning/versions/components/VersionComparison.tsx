@@ -10,7 +10,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   RecordRow,
@@ -173,8 +173,8 @@ export function VersionComparison({
                 <div className="ui-stack">
                   <p>
                     {t("compare.pageRange", {
-                      first: m.offset + 1,
-                      last: m.offset + result.differences.length,
+                      first: 1,
+                      last: result.differences.length,
                       total: result.total,
                     })}
                   </p>
@@ -236,15 +236,9 @@ export function VersionComparison({
                   })}
                 </div>
               )}
-              <Pagination
-                label={t("compare.title")}
-                offset={m.offset}
-                pageSize={20}
-                count={result.differences.length}
-                total={result.total}
-                onChange={m.setOffset}
-                pending={m.comparison.isFetching}
-              />
+              {result.differences.length < result.total && (
+                <LoadMore {...m.comparison.continuation} />
+              )}
               {!!result.total_metric_differences && (
                 <details>
                   <DisclosureSummary>{t("snapshots.metrics")}</DisclosureSummary>
@@ -268,15 +262,9 @@ export function VersionComparison({
                       />
                     ))}
                   </ul>
-                  <Pagination
-                    label={t("snapshots.metrics")}
-                    offset={m.metricOffset}
-                    pageSize={20}
-                    count={result.metric_differences.length}
-                    total={result.total_metric_differences}
-                    onChange={m.setMetricOffset}
-                    pending={m.comparison.isFetching}
-                  />
+                  {result.metric_differences.length < result.total_metric_differences && (
+                    <LoadMore {...m.comparison.continuation} />
+                  )}
                 </details>
               )}
             </>

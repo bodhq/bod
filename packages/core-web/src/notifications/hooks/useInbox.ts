@@ -1,5 +1,4 @@
 import type { NotificationRead } from "@bod/api-client";
-import type { NotificationPresentation } from "../presentation";
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -12,7 +11,7 @@ type InboxOptions = { enabled: boolean; preview?: boolean; unread?: boolean; bef
 
 export function useInbox({ enabled, preview, unread = false, before }: InboxOptions) {
   const { t } = useTranslation();
-  const presentation = useExtension<NotificationPresentation>("notifications.presentation");
+  const presentation = useExtension("notifications.presentation");
   const read = useDomainCommand("notifications");
   const inbox = useQuery({
     queryKey: ["notifications", "inbox", unread, before],

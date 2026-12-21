@@ -3,7 +3,7 @@ import { MessageSquareText, PencilLine } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 import { useConversationTitles } from "../../conversations/api";
-import { useChatDraft, useChatSession } from "./ChatSession";
+import { emptyDraft, useChatDraft, useChatSession } from "./ChatSession";
 import { useOutbox } from "./Outbox";
 
 type Resume = (id: string, thread: string) => void;
@@ -33,15 +33,21 @@ export function DraftList({
   const rows = [...ids].flatMap((key) => {
     const [id = "", root = ""] = key.split(":");
     const title = titleFor(id) ?? t("conversation");
-    const draft = pending[key]?.draft ?? session.draft(key);
+    const drafts = [pending[key]?.draft, session.draft(key), session.deferred(key)];
     if (
       search &&
       !searchText(
         [
           title,
-          draft.body,
-          ...draft.files.map((f) => f.name),
-          ...(draft.records?.map((r) => r.title) ?? []),
+          ...drafts.flatMap((draft) =>
+            draft
+              ? [
+                  draft.body,
+                  ...draft.files.map((f) => f.name),
+                  ...(draft.records?.map((r) => r.title) ?? []),
+                ]
+              : [],
+          ),
         ].join(" "),
       ).includes(needle)
     )
@@ -78,12 +84,12 @@ function DraftRow({
   resume: () => void;
 }) {
   const { t } = useTranslation("communication");
-  const { draft } = useChatDraft(draftId);
+  const { draft, deferred } = useChatDraft(draftId);
   const delivery = useOutbox().pending[draftId];
-  const value = delivery?.draft ?? draft;
+  const value = delivery?.draft ?? (draft === emptyDraft && deferred ? deferred : draft);
   return (
     <li>
-      <SelectionButton variant="list" selected={selected} onClick={resume}>
+      <SelectionButton data-pane-trigger="" variant="list" selected={selected} onClick={resume}>
         {thread ? <MessageSquareText size={17} /> : <PencilLine size={17} />}
         <span className="communication-conversation-copy">
           <span className="communication-conversation-heading">

@@ -17,16 +17,14 @@ import { useWeek } from "./useWeek";
 export function usePersonalDay(
   selection: ReturnType<typeof import("@bod/school").useChildren> | null,
 ) {
-  const { classbook, timetable } = useOverviewApis();
+  const { school, classbook, timetable } = useOverviewApis();
   const user = useAuthUser();
   const can = usePermissions();
   const parent = selection?.parent ?? false;
   const children = selection?.children;
   const [selected, setSelected] = useQueryValue("student");
-  const student = parent
-    ? (children?.data?.find((child) => child.student_id === selected)?.student_id ??
-      children?.data?.[0]?.student_id ??
-      "")
+  const student = selection?.parent
+    ? (school?.resolveChild(selection.available, selected)?.student_id ?? "")
     : (personIdFor(user) ?? "");
   const { day, now } = useSchoolDay();
   const from = `${day.slice(0, 7)}-01`;
@@ -62,6 +60,7 @@ export function usePersonalDay(
     parent,
     children,
     student,
+    childValue: student || selected,
     setSelected,
     day,
     now,

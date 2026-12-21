@@ -5,10 +5,10 @@ import {
   isSchoolDate,
   today,
   useAuthUser,
+  usePagedRows,
   usePermissions,
   useQueryValue,
   useTranslation,
-  useWorkspaceRefresh,
   workspaceKey,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
@@ -25,14 +25,13 @@ import {
   type SubstitutionDraft,
   substitutionLessonKey,
 } from "../lessons/model";
-import { requestApi } from "../requests/api";
+import { requestApi, requestLimits } from "../requests/api";
 
 export function useSubstitution() {
   const { t } = useTranslation("timetable");
   const user = useAuthUser(),
     can = usePermissions(),
-    command = usePlanningCommand(),
-    refresh = useWorkspaceRefresh();
+    command = usePlanningCommand();
   const [requestedSection] = useQueryValue("changesTab");
   const ownRequests = schoolRole(user) === "teacher" && can("timetable.read");
   const [legacyResource] = useQueryValue("evidence");
@@ -49,8 +48,7 @@ export function useSubstitution() {
   const validPeriod =
     isSchoolDate(from) && isSchoolDate(to) && from <= to && to <= addDays(from, 92);
   const scopeKey = `${from}:${to}`;
-  const [selection, setSelection] = useState({ scope: scopeKey, ids: [] as string[] }),
-    [offset, setOffset] = useState(0);
+  const [selection, setSelection] = useState({ scope: scopeKey, ids: [] as string[] });
   const selected = selection.scope === scopeKey ? selection.ids : [];
   const schedule = useQuery({
     ...scheduleQueries.week(
@@ -62,11 +60,15 @@ export function useSubstitution() {
     enabled:
       section === "lessons" && can("timetable.substitute") && can("timetable.read") && validPeriod,
   });
-  const proposals = useQuery({
-    queryKey: [...workspaceKey, "substitution-proposals", offset],
-    queryFn: ({ signal }) => requestApi.proposals({ query: { offset, limit: 20 }, signal }),
-    enabled: section === "requests" && can("timetable.substitute"),
-  });
+  const proposals = usePagedRows(
+    (offset) => ({
+      queryKey: [...workspaceKey, "substitution-proposals", offset],
+      queryFn: ({ signal }) =>
+        requestApi.proposals({ query: { offset, limit: requestLimits.page }, signal }),
+      enabled: section === "requests" && can("timetable.substitute"),
+    }),
+    requestLimits.page,
+  );
   const [draft, setDraft] = useState<SubstitutionDraft | null>(null);
   const [editing, setEditing] = useState<LessonSelection | null>(null);
   const reviseDraft = async () => {
@@ -121,7 +123,7 @@ export function useSubstitution() {
     }) => {
       const [id] = await materialize([lesson]);
       return substitutionApi.substitutes({
-        body: { lesson_occurrence_id: id ?? "", replace, limit: 10, max_evaluations: 100 },
+        body: { lesson_occurrence_id: id ?? "", replace },
       });
     },
   });
@@ -148,10 +150,6 @@ export function useSubstitution() {
         (body) => requestApi.decide({ path: { request_id: id }, body }),
       );
     },
-    onSuccess: async () => {
-      await refresh();
-      await proposals.refetch();
-    },
   });
   return {
     ownRequests,
@@ -172,8 +170,7 @@ export function useSubstitution() {
       setSelection({ scope: scopeKey, ids: typeof value === "function" ? value(selected) : value });
       recommendations.reset();
     },
-    offset,
-    setOffset,
+
     schedule,
     proposals,
     editing,

@@ -1,69 +1,73 @@
-import type { ChangeRequestRead } from "@bod/api-client/types.gen";
+import type { AgendaImpact, ChangeRequestRead, RequestLessonView } from "@bod/api-client";
+import type { compareRequest } from "../comparison";
 
-import {
-  DateText,
-  ErrorState,
-  LoadingState,
-  timeLabel,
-  useTranslation,
-  workspaceKey,
-} from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
+import { DateText, ErrorState, LoadingState, timeLabel, useTranslation } from "@bod/core";
 
-import { requestApi } from "../api";
+import { LessonImpacts } from "../../lessons/components/LessonImpacts";
+import { useRequestSummary } from "../hooks/useRequestSummary";
 
-export function RequestChangeSummary({ request }: { request: ChangeRequestRead }) {
+function RequestSlot({ label, lesson }: { label: string; lesson: RequestLessonView }) {
   const { t } = useTranslation("timetable");
-  const context = useQuery({
-    queryKey: [...workspaceKey, "substitution-request-context", request.id, request.status],
-    queryFn: ({ signal }) => requestApi.requestContext(request.id, signal),
-  });
-  if (context.isPending) return <LoadingState />;
-  if (context.isError) return <ErrorState error={context.error} onRetry={context.refetch} />;
+  return (
+    <div>
+      <strong>{label}</strong>
+      <p>
+        <DateText value={lesson.starts_at} />
+        {", "}
+        {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
+      </p>
+      <p>
+        {lesson.teacher_name}
+        {", "}
+        {lesson.room_name ?? t(lesson.room_id ? "daily.unavailableName" : "requests.noRoom")}
+      </p>
+    </div>
+  );
+}
+
+export function RequestComparison({
+  rows,
+  impacts = [],
+}: {
+  rows: ReturnType<typeof compareRequest>;
+  impacts?: AgendaImpact[];
+}) {
+  const { t } = useTranslation("timetable");
+  if (!rows) return <ErrorState title={t("requests.incomplete")} />;
   return (
     <ul className="ui-plain-list">
-      {context.data.before.map((before) => {
-        const after = context.data.after.find(
-          (item) => item.lesson_occurrence_id === before.lesson_occurrence_id,
-        );
-        return (
-          <li key={before.lesson_occurrence_id} className="ui-stack">
-            <p>
-              <strong>{before.subject_name}</strong>
-              {", "}
-              {before.group_name}
-            </p>
-            <p>
-              <DateText value={before.starts_at} />
-              {", "}
-              {timeLabel(before.starts_at)}
-              {"–"}
-              {timeLabel(before.ends_at)}
-            </p>
-            {after && after.change_type !== "cancelled" ? (
-              <p>
-                {t("requests.move")}
-                {": "}
-                <DateText value={after.starts_at} />
-                {", "}
-                {timeLabel(after.starts_at)}
-                {"–"}
-                {timeLabel(after.ends_at)}
-                {", "}
-                {after.teacher_name}
-                {after.room_name && (
-                  <>
-                    {", "}
-                    {after.room_name}
-                  </>
-                )}
-              </p>
-            ) : (
-              <p>{t("requests.cancelLesson")}</p>
-            )}
-          </li>
-        );
-      })}
+      {rows.map(({ current, proposed, unexpected, note }) => (
+        <li key={current.lesson_occurrence_id} className="ui-stack" data-compact="true">
+          <strong>
+            {current.subject_name}
+            {", "}
+            {current.group_name}
+          </strong>
+          <RequestSlot label={t("requests.before")} lesson={current} />
+          {proposed ? (
+            <RequestSlot label={t("requests.after")} lesson={proposed} />
+          ) : (
+            <p>{t("requests.cancelLesson")}</p>
+          )}
+          {note && <p>{note}</p>}
+          {unexpected && <ErrorState title={t("requests.unexpectedAssignment")} />}
+          <LessonImpacts
+            impacts={impacts.filter((item) => item.occurrence_id === current.lesson_occurrence_id)}
+          />
+        </li>
+      ))}
     </ul>
   );
+}
+
+export function RequestChangeSummary({ request }: { request: ChangeRequestRead }) {
+  const { context, anchor } = useRequestSummary(request);
+  if (context.isPending)
+    return (
+      <div ref={anchor}>
+        <LoadingState layout="inline" />
+      </div>
+    );
+  if (context.isError) return <ErrorState error={context.error} onRetry={context.refetch} />;
+  return <RequestComparison rows={context.data.rows} />;
 }

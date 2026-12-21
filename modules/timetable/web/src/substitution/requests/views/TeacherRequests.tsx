@@ -117,7 +117,6 @@ export function TeacherRequests({
           onSaved={() => {
             setSelected(null);
             setHistory(true);
-            m.setOffset(0);
           }}
         />
       ) : (

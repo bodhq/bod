@@ -74,7 +74,7 @@ export const cs = {
   "registry.matchesFound": "Možné shody ve škole",
   "registry.verifyNames":
     "Ověřte, zda žák už v matrice je. U jmenovce můžete pokračovat v založení nového žáka.",
-  "registry.selectPage": "Vybrat aktivní na stránce ({{count}})",
+  "registry.selectPage": "Vybrat načtené aktivní ({{count}})",
   "registry.title": "Žáci v matrice",
   "registry.hint": "Založte žáka, zařaďte ho do třídy a podle potřeby mu vydejte přístup.",
   "registry.search": "Jméno žáka nebo evidenční kód",
@@ -262,7 +262,7 @@ export const en = {
   "registry.matchesFound": "Possible matches at school",
   "registry.verifyNames":
     "Check whether this student is already registered. If these are different people, you can continue creating the new student.",
-  "registry.selectPage": "Select active on this page ({{count}})",
+  "registry.selectPage": "Select loaded active accounts ({{count}})",
   "registry.title": "Student register",
   "registry.hint": "Register students, assign classes and issue access when needed.",
   "registry.search": "Student name or record code",

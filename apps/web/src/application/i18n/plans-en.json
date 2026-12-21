@@ -1,0 +1,15 @@
+{
+  "category.migration": "School data migration",
+  "category.reporting": "School registry reporting",
+  "category.admissions": "Admissions",
+  "scope.bakalari": "Import people and classes from a Bakaláři export.",
+  "limit.bakalari": "Export version, family relationships and repeat imports without duplicates.",
+  "scope.edupage": "Transfer people, classes and links between EduPage files.",
+  "limit.edupage": "File encoding and stable identifiers when changing classes.",
+  "scope.online": "Transfer student records and class enrolments from Škola OnLine.",
+  "limit.online": "Enrolment dates when transferring or leaving school.",
+  "scope.msmt": "Prepare and check files for a specific MŠMT reporting period.",
+  "limit.msmt": "File format version, attachments and acceptance for that reporting period.",
+  "scope.dipsy": "Transfer applications and results for a specific DiPSy round.",
+  "limit.dipsy": "Matching applicants, programmes and rounds, and the transfer process."
+}

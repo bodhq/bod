@@ -12,6 +12,7 @@ import * as groupsCommon from "./groups/common";
 import * as groupsInspection from "./groups/inspection";
 import * as identity from "./identity";
 import * as people from "./people";
+import * as profiles from "./profiles";
 import * as qualifications from "./qualifications";
 import * as registry from "./registry";
 import * as reportIssues from "./report-issues";
@@ -34,6 +35,7 @@ const messagesCatalog = mergeMessages(
   qualifications,
   identity,
   people,
+  profiles,
   registry,
   reportIssues,
   studentImport,

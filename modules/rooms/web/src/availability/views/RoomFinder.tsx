@@ -9,8 +9,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   rowLabel,
@@ -49,8 +49,8 @@ export function RoomFinder({
   }));
   const [scope, setScope] = useState<RoomSearch | null>(null);
   const roomType = types.find((type) => type.code === v.type);
-  const [offset, setOffset] = useState(0);
-  const query = useRoomAvailability(scope, offset, !!building);
+
+  const query = useRoomAvailability(scope, !!building);
   const results = new Map(query.data?.map((item) => [item.id, item]));
   const shown = model.groupRooms(new Set(results.keys()), building);
   const [error, setError] = useState<unknown>(null);
@@ -104,7 +104,6 @@ export function RoomFinder({
                 building={building}
                 setBuilding={(value) => {
                   setBuilding(value);
-                  setOffset(0);
                 }}
               />
             )}
@@ -125,7 +124,7 @@ export function RoomFinder({
                       q: v.q,
                       available_only: v.available,
                     });
-                    setOffset(0);
+
                     setError(null);
                   } catch (reason) {
                     setError(reason);
@@ -257,15 +256,7 @@ export function RoomFinder({
                     }
                   />
                 ) : null}
-                {!building && (
-                  <Pagination
-                    offset={offset}
-                    pageSize={20}
-                    count={query.data?.length ?? 0}
-                    pending={query.isFetching}
-                    onChange={setOffset}
-                  />
-                )}
+                {!building && <LoadMore {...query.continuation} />}
               </>
             )}
           </Panel>

@@ -98,6 +98,9 @@ export const cs = {
   "correction.terminate": "Ukončit pověření",
   "correction.separate": "Jinému člověku vydejte vlastní účet na jeho kartě.",
   "correction.retained": "Členství, konverzace, zprávy a soubory zůstanou u účtu.",
+
+  "correction.calendarCount": "Aktivní odběry kalendáře ({{count}})",
+  "correction.timetableCount": "Dosud nevypršelá oprávnění k rozvrhu ({{count}})",
   "correction.accountHistory":
     "Aktivní týmy {{active_teams}}, soukromé konverzace {{direct_conversations}}, zprávy {{authored_messages}}, soubory {{uploaded_files}}.",
   "correction.activation":
@@ -214,6 +217,9 @@ export const en = {
   "correction.terminate": "End authority",
   "correction.separate": "Issue a separate account from the other person’s record.",
   "correction.retained": "Memberships, conversations, messages and files stay with the account.",
+
+  "correction.calendarCount": "Active calendar subscriptions ({{count}})",
+  "correction.timetableCount": "Unexpired timetable permissions ({{count}})",
   "correction.accountHistory":
     "Active teams {{active_teams}}, direct conversations {{direct_conversations}}, messages {{authored_messages}}, files {{uploaded_files}}.",
   "correction.activation":

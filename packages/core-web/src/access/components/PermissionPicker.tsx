@@ -35,7 +35,7 @@ export function PermissionPicker({
   const [search, setSearch] = useState("");
   const [area, setArea] = useState("");
   const [onlySelected, setOnlySelected] = useState(false);
-  const extensions = useExtension<Record<string, string>>("access.permission-groups") ?? {};
+  const extensions = useExtension("access.permission-groups") ?? {};
   const labels: Record<string, string> = {
     ...extensions,
     profile: t("access.areaProfile"),

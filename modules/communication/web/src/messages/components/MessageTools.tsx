@@ -12,9 +12,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   MenuAction,
   NavigationButton,
-  Pagination,
   Textarea,
   TextContent,
   useConfirm,
@@ -130,6 +130,13 @@ export function MessageTools({
                   <Reply size={18} />
                   {replyLabel}
                 </MenuAction>
+              )}
+              {canWrite && !message.deleted_at && (
+                <div className="communication-menu-reactions">
+                  <ActionMenu orientation="horizontal" label={t("reactions")}>
+                    <ReactionTools controls={reactions} onChoose={close} />
+                  </ActionMenu>
+                </div>
               )}
               {message.body && !message.deleted_at && (
                 <CopyMenuAction label={t("copyMessage")} text={message.body} close={close} />
@@ -338,12 +345,7 @@ function MessageHistory({ id, onClose }: { id: string; onClose: () => void }) {
               <TextContent linkify>{item.previous_body}</TextContent>
             </DetailSection>
           ))}
-          <Pagination
-            offset={query.offset}
-            count={query.data.length}
-            pending={query.isFetching}
-            onChange={query.setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Dialog>

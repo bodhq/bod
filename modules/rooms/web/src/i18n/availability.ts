@@ -33,7 +33,12 @@ export const cs = {
   "finder.reservation_coverage_missing": "Rezervace nejsou pro celé období ověřené.",
   "finder.impactTitle": "Dopad změny učebny",
   "finder.impactHint":
-    "Náhled ukazuje dotčenou výuku a rezervace jen ve vybraném období. Uložení znovu ověří serverové podmínky; tento náhled změnu neprovádí.",
+    "Zkontrolujte výuku a rezervace ve vybraném období. Změnu potvrdíte až při uložení.",
+  "finder.staleImpact": "Dopady se změnily. Před uložením zkontrolujte nový náhled.",
+  "finder.incompleteImpact":
+    "Změna se týká i výuky nebo rezervací mimo vybrané období. Rozšiřte období a znovu zkontrolujte dopady.",
+  "finder.expandImpact": "Zkontrolovat celé období",
+  "finder.refreshImpact": "Obnovit náhled",
   "finder.impactPeriod": "Zadejte období, které ještě neskončilo a není delší než jeden rok.",
   "finder.noImpact": "Ve zvoleném období nebyl nalezen dopad na výuku ani rezervace.",
   "finder.impact.lesson": "Běžná výuka",
@@ -99,7 +104,12 @@ export const en = {
   "finder.reservation_coverage_missing": "Reservations are not verified for the whole period.",
   "finder.impactTitle": "Room change impact",
   "finder.impactHint":
-    "This preview covers affected teaching and reservations only in the selected period. Saving rechecks server conditions; the preview does not apply the change.",
+    "Review lessons and reservations in the selected period. Saving confirms the change.",
+  "finder.staleImpact": "The impact has changed. Check a new preview before saving.",
+  "finder.incompleteImpact":
+    "This change also affects lessons or reservations outside the selected period. Extend the period and review the impact again.",
+  "finder.expandImpact": "Review the full period",
+  "finder.refreshImpact": "Refresh preview",
   "finder.impactPeriod": "Enter a period that has not ended and is no longer than one year.",
   "finder.noImpact": "No impact on teaching or reservations was found in the selected period.",
   "finder.impact.lesson": "Regular teaching",

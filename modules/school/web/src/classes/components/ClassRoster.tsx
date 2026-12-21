@@ -15,8 +15,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  MoreRows,
   NavigationLink,
-  Pagination,
   Panel,
   PanelHeader,
   ProfilePreview,
@@ -298,14 +298,7 @@ export function ClassRoster({
           })}
         </ul>
       )}
-      <Pagination
-        offset={offset}
-        pageSize={pageSize}
-        count={rows.length}
-        total={matched}
-        pending={context.isFetching}
-        onChange={setOffset}
-      />
+      <MoreRows offset={offset} pageSize={pageSize} total={matched} onChange={setOffset} />
       {enrolling && (
         <EnrollmentDialog
           target={String(classroom.id)}

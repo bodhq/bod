@@ -1,20 +1,24 @@
 @import "../../styles/layers.css";
 
 @layer components {
+  .toast-portal {
+    display: contents;
+  }
   .ui-toaster {
+    --toast-inset-left: max(var(--bod-space-4), var(--bod-safe-left));
+    --toast-inset-right: max(var(--bod-space-4), var(--bod-safe-right));
     position: fixed;
-    right: max(var(--bod-space-4), var(--bod-safe-right));
-    bottom: max(var(--bod-space-4), var(--bod-safe-bottom));
+    right: 0;
+    bottom: 0;
     z-index: var(--layer-feedback);
-    width: min(
-      400px,
-      calc(
-        100vw -
-        max(var(--bod-space-4), var(--bod-safe-left)) -
-        max(var(--bod-space-4), var(--bod-safe-right))
-      )
-    );
-    height: var(--toast-frontmost-height, 0px);
+    display: flex;
+    flex-direction: column-reverse;
+    width: min(100%, calc(400px + var(--toast-inset-left) + var(--toast-inset-right)));
+    max-height: 100dvh;
+    padding: max(var(--bod-space-4), var(--bod-safe-top)) var(--toast-inset-right)
+      max(var(--bod-space-4), var(--bod-safe-bottom)) var(--toast-inset-left);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     pointer-events: none;
     outline: none;
     container-type: inline-size;
@@ -23,9 +27,9 @@
     --toast-tone: var(--color-text-secondary);
     --toast-slide: 0px;
     --toast-slide-x: 0px;
-    position: absolute;
-    right: 0;
-    bottom: 0;
+    position: relative;
+    flex: none;
+    margin-block-start: var(--bod-space-2);
     z-index: calc(3 - var(--toast-index));
     width: 100%;
     border: 1px solid var(--theme-border-subtle);
@@ -36,23 +40,16 @@
     opacity: 1;
     pointer-events: auto;
     transform: translateX(calc(var(--toast-swipe-movement-x, 0px) + var(--toast-slide-x)))
-      translateY(
-        calc(
-          -1 *
-          var(--toast-offset-y, 0px) -
-          var(--toast-index) *
-          var(--bod-space-2) +
-          var(--toast-slide) +
-          var(--toast-swipe-movement-y, 0px)
-        )
-      );
+      translateY(calc(var(--toast-slide) + var(--toast-swipe-movement-y, 0px)));
     transition:
+      margin-block-start var(--bod-motion-surface) var(--bod-easing-enter),
       transform var(--bod-motion-surface) var(--bod-easing-enter),
       opacity var(--bod-motion-fast) ease;
   }
   .ui-toast[data-starting-style],
   .ui-toast[data-ending-style] {
     --toast-slide: var(--bod-space-3);
+    margin-block-start: calc(-1 * var(--toast-height, 0px));
     opacity: 0;
     pointer-events: none;
   }
@@ -60,8 +57,7 @@
     --toast-slide-x: 110%;
   }
   .ui-toast[data-limited] {
-    visibility: hidden;
-    pointer-events: none;
+    display: none;
   }
   .ui-toast[data-swiping] {
     transition: none;

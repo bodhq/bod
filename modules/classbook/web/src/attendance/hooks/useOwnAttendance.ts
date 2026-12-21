@@ -81,6 +81,7 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
     },
     onError: (error: ApiError, payload, version) => {
       if (version !== useAuthStore.getState().sessionVersion) return;
+      if (error.status === 403 && data.parent) void data.children.refetch();
       if (error.status === 409) setConflict(payload.scope);
       if (error.status === 409 || isUncertainClassbookError(error)) void query.refetch();
     },
@@ -142,11 +143,13 @@ export function useOwnAttendance(onDirtyChange?: (dirty: boolean) => void) {
     send,
     cancel: () => leave(() => setView("excuses", { student, request: "", absenceDay: "" })),
     submit: () => {
-      if (uncertain && send.variables && !send.isPending) {
+      if (!student || (data.parent && data.children.isFetching)) return;
+      if (uncertain && send.variables?.scope === scope && !send.isPending) {
         send.mutate(send.variables);
         return;
       }
       if (
+        uncertain ||
         !reason.trim() ||
         !chosen.length ||
         chosen.length > lessonLimit ||

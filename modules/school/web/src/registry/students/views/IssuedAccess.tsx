@@ -8,11 +8,12 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   RecordRow,
   recordQueries,
+  usePagedRows,
   usePermissions,
   useTranslation,
   ValueGroup,
@@ -46,10 +47,10 @@ export function IssuedAccess() {
 }
 function Invitations() {
   const { t } = useTranslation("school");
-  const [offset, page] = useState(0);
+
   const [q, setQ] = useState("");
   const [status, choose] = useState<InvitationRead["status"]>("pending");
-  const list = useQuery(registryQueries.invitations(q.trim(), status, offset));
+  const list = usePagedRows((offset) => registryQueries.invitations(q.trim(), status, offset), 20);
   const [selected, open] = useState("");
   const namesAllowed = usePermissions()("users.manage");
   const directory = useQuery({
@@ -77,7 +78,7 @@ function Invitations() {
         value={q}
         onChange={(event) => {
           setQ(event.target.value);
-          page(0);
+
           open("");
         }}
       />
@@ -86,7 +87,7 @@ function Invitations() {
         value={status}
         onChange={(value) => {
           choose(value);
-          page(0);
+
           open("");
         }}
         options={(["pending", "used", "expired", "revoked"] as const).map((value) => ({
@@ -116,16 +117,7 @@ function Invitations() {
           ))}
         </ul>
       )}
-      <Pagination
-        count={list.data?.length ?? 0}
-        offset={offset}
-        pageSize={20}
-        pending={list.isFetching}
-        onChange={(next) => {
-          page(next);
-          open("");
-        }}
-      />
+      <LoadMore {...list.continuation} />
     </>
   );
 }
@@ -172,8 +164,8 @@ function InvitationRow({
 }
 function Batches() {
   const { t } = useTranslation("school");
-  const [offset, page] = useState(0);
-  const query = useQuery(registryQueries.batches(offset));
+
+  const query = usePagedRows((offset) => registryQueries.batches(offset), 20);
   return (
     <>
       {query.isError ? (
@@ -195,13 +187,7 @@ function Batches() {
           ))}
         </ul>
       )}
-      <Pagination
-        count={query.data?.length ?? 0}
-        pageSize={20}
-        offset={offset}
-        pending={query.isFetching}
-        onChange={page}
-      />
+      <LoadMore {...query.continuation} />
     </>
   );
 }

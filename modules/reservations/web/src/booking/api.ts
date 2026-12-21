@@ -1,15 +1,15 @@
-import type {
-  AvailabilityRead,
-  AvailableResource,
-  ReservationImpact,
-  ReservationOccupancyRead,
-  ResourceRead,
-  SeriesPreview,
-  SeriesPreviewInput,
-} from "@bod/api-client";
+import type { ReservationImpact, SeriesPreview, SeriesPreviewInput } from "@bod/api-client";
 
-import { collectPages, request, requireValue } from "@bod/core";
+import {
+  availableResourcesApiV1ReservationsResourcesAvailableGet,
+  resourceAvailabilityApiV1ReservationsResourcesResourceIdAvailabilityGet,
+  resourceOccupancyApiV1ReservationsResourcesResourceIdOccupancyGet,
+  resourcesApiV1ReservationsResourcesGet,
+} from "@bod/api-client/sdk.gen";
+import { apiClient, apiData, collectPages, request, requireValue } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
+
+import { quantityRule } from "./model";
 
 export interface BookingWindow {
   starts_at: string;
@@ -33,11 +33,14 @@ export const bookingQueries = {
       queryKey: ["reservations", "all-resources"],
       queryFn: ({ signal }) =>
         collectPages(
-          (offset, limit) =>
-            request<ResourceRead[]>("GET", "/api/v1/reservations/resources", {
-              signal,
-              query: { offset, limit },
-            }),
+          async (offset, limit) =>
+            apiData(
+              await resourcesApiV1ReservationsResourcesGet({
+                client: apiClient,
+                signal,
+                query: { offset, limit },
+              }),
+            ),
           signal,
         ),
     }),
@@ -45,13 +48,17 @@ export const bookingQueries = {
     queryOptions({
       queryKey: ["reservations", "available-resources", window, quantity],
       enabled: enabled && !!window,
+      staleTime: 0,
       queryFn: ({ signal }) =>
         collectPages(
-          (offset, limit) =>
-            request<AvailableResource[]>("GET", "/api/v1/reservations/resources/available", {
-              signal,
-              query: { ...requireValue(window), quantity, offset, limit },
-            }),
+          async (offset, limit) =>
+            apiData(
+              await availableResourcesApiV1ReservationsResourcesAvailableGet({
+                client: apiClient,
+                signal,
+                query: { ...requireValue(window), quantity, offset, limit },
+              }),
+            ),
           signal,
         ),
     }),
@@ -63,32 +70,35 @@ export const bookingQueries = {
   ) =>
     queryOptions({
       queryKey: ["reservations", "availability", resource, window, quantity, reservation],
-      enabled:
-        !!resource && !!window && Number.isInteger(quantity) && quantity > 0 && quantity <= 10000,
+      enabled: !!resource && !!window && quantityRule.safeParse(quantity).success,
       staleTime: 0,
-      queryFn: ({ signal }) =>
-        request<AvailabilityRead>(
-          "GET",
-          `/api/v1/reservations/resources/${resource}/availability`,
-          {
+      queryFn: async ({ signal }) =>
+        apiData(
+          await resourceAvailabilityApiV1ReservationsResourcesResourceIdAvailabilityGet({
+            client: apiClient,
+            path: { resource_id: resource },
             signal,
             query: {
               ...requireValue(window),
               quantity,
               ...(reservation ? { reservation_id: reservation } : {}),
             },
-          },
+          }),
         ),
     }),
   occupancy: (resource: string, window: BookingWindow | null) =>
     queryOptions({
       queryKey: ["reservations", "occupancy", resource, window],
       enabled: !!resource && !!window,
-      queryFn: ({ signal }) =>
-        request<ReservationOccupancyRead>(
-          "GET",
-          `/api/v1/reservations/resources/${resource}/occupancy`,
-          { signal, query: { ...requireValue(window) } },
+      staleTime: 0,
+      queryFn: async ({ signal }) =>
+        apiData(
+          await resourceOccupancyApiV1ReservationsResourcesResourceIdOccupancyGet({
+            client: apiClient,
+            path: { resource_id: resource },
+            signal,
+            query: { ...requireValue(window) },
+          }),
         ),
     }),
   series: (body: SeriesPreviewInput | null) =>

@@ -12,7 +12,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  Pagination,
+  MoreRows,
   RecordRow,
   rowLabel,
   Select,
@@ -227,7 +227,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
       ) : (
         <DataTable
           label={m.t("allocation.studentsStep")}
-          rows={m.visible.slice(offset, offset + 30)}
+          rows={m.visible.slice(0, offset + 30)}
           pending={m.candidates.isPending}
           getKey={(row) => row.id}
           columns={[
@@ -289,13 +289,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
       {!m.candidates.isPending && !m.candidates.isError && !m.visible.length && (
         <EmptyState title={m.t("allocation.empty")} />
       )}
-      <Pagination
-        offset={offset}
-        pageSize={30}
-        count={m.visible.slice(offset, offset + 30).length}
-        total={m.visible.length}
-        onChange={m.setOffset}
-      />
+      <MoreRows offset={offset} pageSize={30} total={m.visible.length} onChange={m.setOffset} />
     </div>
   );
 }

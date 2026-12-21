@@ -1,5 +1,6 @@
 import { useTranslation } from "../../i18n/runtime";
 import { errorDetail } from "../feedback/ErrorState";
+import { focusDialogError } from "../overlays/focus";
 
 type FormFeedbackProps = {
   id?: string;
@@ -20,7 +21,11 @@ export function FormFeedback({ id, hint, error, fallback, status, saved }: FormF
       <span role="status" aria-atomic="true">
         {failure ? null : status}
       </span>
-      {failure && <span role="alert">{failure}</span>}
+      {failure && (
+        <span ref={focusDialogError} role="alert">
+          {failure}
+        </span>
+      )}
     </div>
   );
 }

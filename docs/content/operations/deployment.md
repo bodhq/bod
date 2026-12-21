@@ -55,6 +55,24 @@ bod modules list
 bod logs api --tail 100
 ```
 
+## Knihovna modulů ve škole
+
+V účtu s oprávněním `school.manage` otevřete **Systém → Knihovna modulů**.
+Na kartě **Agendy** najdete verzi jádra, verze webových agend z katalogu
+školy a jejich závislosti. Stav **Načteno** potvrzuje načtení webové části
+v tomto prohlížeči. Provoz serveru ověřte příkazem `bod status`.
+Karta **Komunita** popisuje připravované integrace. Instalace z ní zatím
+není dostupná.
+
+Pokud se načetla agenda Škola a máte také oprávnění `people.manage`,
+vyberte na kartě **Agendy** modul **Škola** a otevřete **Importovat osoby z CSV**.
+Tím zobrazíte [vestavěný import osob](../development/modules.md#vestavěný-import-osob).
+Zkontrolujte revizi, otisk profilu, požadovaná oprávnění a sloupce CSV.
+Výběr platí pro jeden import. Vložte obsah CSV a odešlete ho ke kontrole
+na server školy.
+Teprve po kontrole náhledu potvrďte zápis. Import uloží osoby a role,
+žáky zapíše také do matriky. Účty ani zařazení do tříd nevytvoří.
+
 ## Výstup příkazů
 
 Od `v0.1.5` používají instalační a aktualizační kroky společný stručný výstup.
@@ -139,6 +157,22 @@ verzi aplikace. Restart nejdřív zastaví vybrané služby a potom je znovu
 spustí. Restart databáze nebo Redis za běhu API může krátce přerušit požadavky.
 Stop zachovává kontejnery i data. Prohlížení stavu a průběžných logů neblokuje
 údržbu instalace. Sledování logů ukončí Ctrl+C.
+
+### Nedostupná agenda
+
+1. Otevřete přímý odkaz na agendu. Pokud stránka uvádí chybějící závislost,
+   začněte tou. Například rozvrh vyžaduje učebny.
+2. Porovnejte výstup `bod modules list --json` a `bod modules info timetable`
+   s katalogem `/api/v1/system/plugins` v síťovém panelu přihlášeného webu.
+   Pro jinou agendu nahraďte `timetable` jejím identifikátorem.
+3. V síťovém panelu zkontrolujte odpověď na adresu `entry` z katalogu
+   a následné požadavky na soubory agendy. V konzoli vyhledejte
+   `module_load_failed`. Záznam obsahuje identifikátor agendy a název
+   vstupu. Samotné upozornění `module_preload_failed` ještě neznamená,
+   že se agenda nespustila.
+4. Po nápravě použijte „Zkusit znovu“. Ověřte otevření původní stránky
+   a načtení dat. Pokud chybí celý katalog, zkontrolujte stav API a jeho
+   logy podle příkazů výše.
 
 ### Odebrání modulů
 
@@ -235,12 +269,9 @@ souboru: opakované `bod update` také ověří běh a healthchecky služeb.
 
 Na novém serveru stejné architektury obnova chybějící obrazy stáhne podle
 přesných digestů z katalogu zálohy. Lokální Docker ID z offline instalace
-použije pouze tehdy, když obraz skutečně existuje. Bez internetu před obnovou
-načtěte `images.tar` stejného vydání přes `docker image load --input images.tar`.
-Samotná datová záloha obrazy nekopíruje; odpovídající offline vydání uchovejte
-společně s ní. Vydané OCI artefakty se během jejich podpory nemažou.
-Certifikáty Caddy se v novém projektu vydají znovu; pro obnovu bez internetu
-použijte školní HTTPS proxy.
+použije pouze tehdy, když obraz skutečně existuje. Datová záloha obrazy
+nekopíruje. Pro obnovu bez přístupu k registru uchovejte i odpovídající
+[offline vydání](#offline-instalace) pro stejnou architekturu.
 
 Pro provoz nastavte pravidelné spouštění `bod backup` přes školní plánovač,
 kopii mimo server a pravidelnou zkušební obnovu. Místní záloha před aktualizací
@@ -250,10 +281,13 @@ nenahrazuje pravidelnou zálohu školních dat.
 
 Příkaz `bod verify` zkontroluje soubory zálohy. U aktuálního formátu porovná
 také součty v souboru `.complete`. Starší zálohy s prázdným souborem
-`.complete` tyto součty nemají. Výsledek přihlášení a dostupnost příloh
-zjistíte až po obnovení služeb.
+`.complete` tyto součty nemají. Při automatizaci kontrolujte návratový kód
+příkazu a ve výstupu `bod verify /bezpecna/cesta/zaloha --json` také pole
+`checksums_verified`. Po úspěšném porovnání má hodnotu `true`, u staršího
+formátu bez součtů `false`. Při neshodě součtů příkaz skončí chybou.
+Přihlášení a dostupnost příloh ověřte až po obnovení služeb.
 
-1. Na odděleném serveru stejné architektury připravte prázdnou instalaci
+1. Na odděleném serveru stejné architektury připravte prázdný adresář
    a kopii zálohy. Zamezte přístupu uživatelů a odesílání pošty či upozornění
    ze zkušební instance. Produkční DNS ponechte beze změny.
 2. Zaznamenejte čas začátku, verzi správce a poslední známý zápis před zálohou.
@@ -276,6 +310,11 @@ Na počítači s Linuxem stejné architektury, Dockerem a připojením k interne
 bod export ./bod-offline --modules timetable
 ```
 
+Zvolte prázdný cílový adresář. Správce nejprve připraví balíčky a obrazy
+v dočasném podadresáři na stejném disku. Katalog `release.json` přesune
+na místo jako poslední. Po chybě během stahování můžete export do prázdného
+adresáře zopakovat. Přenášejte pouze výsledek úspěšně dokončeného příkazu.
+
 Přeneste adresář, příslušný instalační binární soubor a jeho kontrolní součet
 na školní server. Ověřte součet a spusťte:
 
@@ -287,7 +326,33 @@ Na Alpine použijte variantu `-musl`. Bez internetu HTTPS ukončuje školní pro
 automatické vydání veřejného certifikátu vyžaduje internet. Export obsahuje stejné OCI artefakty jako
 online instalace v jednom OCI layoutu a jednou exportované Docker runtime
 obrazy. Závislosti nemají samostatné kopie celého systému. Offline aktualizace
-používá `bod update --bundle /cesta/k/nove-verzi`.
+používá `bod update --bundle /cesta/k/nove-verzi`. Nové vydání musí
+obsahovat všechny zachované agendy. Ponechte v Dockeru i obraz dosavadního
+API. Správce ho potřebuje pro zálohu médií a jeho dostupnost ověří ještě
+před zastavením služeb. Při přípravě prostředí a offline záloze správce
+zakáže Dockeru chybějící obraz stáhnout.
+
+### Obnova bez stahování obrazů
+
+V adresáři offline vydání ponechte společně `release.json`, `images.json`
+a `images.tar`. Použijte vydání se stejným jádrem a provozními obrazy,
+jaké obsahuje katalog zálohy. Záloha uchovává také původní konfiguraci
+domény a portů. Před obnovou zkontrolujte, že na cílovém serveru odpovídají
+zapojení školní proxy. Nový projekt Caddy nemá původní veřejné certifikáty.
+
+Zkontrolujte v `bod restore --help`, že váš správce podporuje `--bundle`.
+Na odděleném serveru použijte například tyto příkazy.
+
+```sh
+bod verify /bezpecna/cesta/zaloha
+bod --root /srv/bod restore /bezpecna/cesta/zaloha --bundle ./bod-offline
+bod --root /srv/bod status
+```
+
+Správce porovná katalogy a identifikátory obrazů. Chybějící obrazy načte
+z archivu a při spuštění obnovy zakáže Compose jejich stažení. Web a agendy
+obnoví ze zálohy. Při neshodě ověřte, ke kterému vydání export patří.
+Po spuštění dokončete [kontrolu obnovených dat](#zkouška-obnovy).
 
 ## Provozní soubory
 

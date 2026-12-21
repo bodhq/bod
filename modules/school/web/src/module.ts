@@ -12,6 +12,11 @@ export const definition: ModuleDefinition = {
   id: "school",
   loading: SchoolLoadingView,
   audience: schoolRole,
+  roleLabels: {
+    teacher: { namespace: "school", key: "people.teacher" },
+    student: { namespace: "school", key: "copy.student" },
+    parent: { namespace: "school", key: "copy.parent" },
+  },
   navigation: {
     get title() {
       return moduleI18n.t("school:copy.school");

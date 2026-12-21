@@ -11,7 +11,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordPicker,
@@ -84,7 +84,7 @@ export function StudyHistory({ institution }: { institution: string }) {
         <EmptyState title={t("admin.noStudyEvents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => (
+          {rows.slice(0, start + 30).map((row) => (
             <RecordRow
               key={row.id}
               title={t(`admin.study.${row.event_type}`)}
@@ -123,13 +123,7 @@ export function StudyHistory({ institution }: { institution: string }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }

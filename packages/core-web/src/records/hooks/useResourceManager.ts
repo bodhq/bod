@@ -3,7 +3,8 @@ import type { ResourceDefinition, Row, WorkflowDefinition } from "../types";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { keepPreviousPage } from "../../api/query-content";
+import { usePagedRows } from "../../api/hooks/usePageSeries";
+import { PAGE_SIZE } from "../../api/pagination";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useAuthUser } from "../../auth/store";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
@@ -25,7 +26,7 @@ export function useResourceManager({
   const user = useAuthUser();
   const confirm = useConfirm();
   const refresh = useWorkspaceRefresh();
-  const [offset, setOffset] = useState(0);
+
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState<{ row?: Row } | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
@@ -38,25 +39,26 @@ export function useResourceManager({
     resource.readFields.flatMap((field) => (field.reference ? [field.reference] : [])),
   );
   const queryScope = [...workspaceKey, "records", resource.id, bound, !!search.trim()];
-  const query = useQuery({
-    queryKey: [...queryScope, search.trim() ? 0 : offset],
-    placeholderData: keepPreviousPage(queryScope),
-    queryFn: async ({ signal }) =>
-      Object.keys(bound).length || search.trim()
-        ? (await listAllRows(resource, signal)).filter((row) =>
-            Object.entries(bound).every(([key, value]) => row[key] === value),
-          )
-        : listRows(resource, offset, signal),
-    enabled: can(resource.permission),
-  });
+  const query = usePagedRows(
+    (offset) => ({
+      queryKey: [...queryScope, offset],
+      queryFn: async ({ signal }) =>
+        Object.keys(bound).length || search.trim()
+          ? (await listAllRows(resource, signal)).filter((row) =>
+              Object.entries(bound).every(([key, value]) => row[key] === value),
+            )
+          : listRows(resource, offset, signal),
+      enabled: can(resource.permission),
+    }),
+    Object.keys(bound).length || search.trim() ? Infinity : PAGE_SIZE,
+  );
   return {
     workflows,
     can,
     user,
     confirm,
     refresh,
-    offset,
-    setOffset,
+
     search,
     setSearch,
     editor,

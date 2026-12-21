@@ -12,8 +12,8 @@ import {
   daysInPeriod,
   EmptyState,
   ErrorState,
+  LoadMore,
   monthRange,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -186,7 +186,6 @@ export function ReservationSchedule({
         label={t("period")}
         value={monthly ? "month" : "all"}
         onChange={(value) => {
-          list.setOffset(0);
           setMode(value);
         }}
         options={[
@@ -208,12 +207,7 @@ export function ReservationSchedule({
       ) : (
         <>
           {agenda}
-          <Pagination
-            offset={list.offset}
-            count={list.data?.length ?? 0}
-            pending={list.isFetching}
-            onChange={list.setOffset}
-          />
+          <LoadMore {...list.continuation} />
         </>
       )}
     </Panel>

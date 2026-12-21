@@ -24,6 +24,9 @@ export function DateRangePicker({
   max,
   presets = false,
   allowOpenEnd = false,
+  allowOpenStart = false,
+  fixedStart = false,
+  required,
   ...field
 }: FieldProps & {
   value: DateRangeValue;
@@ -33,19 +36,22 @@ export function DateRangePicker({
   max?: string;
   presets?: boolean;
   allowOpenEnd?: boolean;
+  allowOpenStart?: boolean;
+  fixedStart?: boolean;
+  required?: boolean;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState<DateRange | undefined>();
-  const [openEnded, setOpenEnded] = useState(false);
+  const [openSide, setOpenSide] = useState<"from" | "to" | null>(null);
   const [month, setMonth] = useState(
     () => calendarDate(value.from) ?? calendarDate(today()) ?? new Date(),
   );
-  const minDate = calendarDate(min);
+  const minDate = calendarDate(fixedStart ? value.from : min);
   const maxDate = calendarDate(max);
   const stage = (range: DateRange | undefined) => {
     setDraft(range);
-    setOpenEnded(false);
+    setOpenSide(null);
   };
   const current = today();
   const monthStart = `${current.slice(0, 7)}-01`;
@@ -61,9 +67,22 @@ export function DateRangePicker({
       ? calendarRangeLabel(from, to, formatLocale(i18n.language))
       : from && allowOpenEnd
         ? t("date.fromOnward", { date: dateLabel(calendarValue(from)) })
-        : t("date.chooseRange");
+        : to && allowOpenStart
+          ? t("date.until", { date: dateLabel(calendarValue(to)) })
+          : t("date.chooseRange");
   const summary = formatRange(calendarDate(value.from), calendarDate(value.to));
-  const ready = !!draft?.from && (!!draft.to || openEnded);
+  const from = openSide === "from" ? undefined : draft?.from;
+  const to = openSide === "from" ? draft?.from : draft?.to;
+  const withinBounds = (day: Date) => (!minDate || day >= minDate) && (!maxDate || day <= maxDate);
+  const ready =
+    !!draft?.from &&
+    withinBounds(draft.from) &&
+    (openSide !== null || (!!draft.to && withinBounds(draft.to) && draft.to >= draft.from));
+  function toggleOpen(side: "from" | "to") {
+    setOpenSide(openSide === side ? null : side);
+    setDraft({ from: side === "from" ? (draft?.to ?? draft?.from) : draft?.from });
+  }
+  const complete = (value.from || allowOpenStart) && (value.to || allowOpenEnd);
   return (
     <DatePickerField
       {...field}
@@ -71,34 +90,47 @@ export function DateRangePicker({
       title={title}
       applyLabel={t("date.applyRange")}
       summary={summary}
+      requiredValue={required ? (complete ? value.from || value.to : "") : undefined}
+      onClear={
+        required === false && !fixedStart && (value.from || value.to)
+          ? () => onChange({ from: "", to: "" })
+          : undefined
+      }
       onOpen={() => {
-        setDraft({ from: calendarDate(value.from), to: calendarDate(value.to) });
-        setOpenEnded(allowOpenEnd && !!value.from && !value.to);
-        const initial = calendarDate(value.from) ?? calendarDate(today()) ?? new Date();
+        const from = calendarDate(value.from);
+        const to = calendarDate(value.to);
+        const initial = from ?? to ?? minDate ?? calendarDate(today()) ?? new Date();
+        if (allowOpenStart && to && !from) {
+          setDraft({ from: to });
+          setOpenSide("from");
+        } else {
+          setDraft({ from, to });
+          setOpenSide(allowOpenEnd && from && !to ? "to" : null);
+        }
         setMonth(new Date(initial.getFullYear(), initial.getMonth(), 1));
       }}
       onApply={
         ready
           ? () => {
-              if (!draft?.from) return;
-              onChange({
-                from: calendarValue(draft.from),
-                to: openEnded ? "" : draft.to ? calendarValue(draft.to) : "",
-              });
+              onChange({ from: from ? calendarValue(from) : "", to: to ? calendarValue(to) : "" });
             }
           : undefined
       }
     >
       <p className="ui-date-range-hint" role="status">
-        {ready
-          ? t("date.selection", {
-              value: formatRange(draft?.from, openEnded ? undefined : draft?.to),
-            })
-          : draft?.from
-            ? t("date.chooseEnd", { date: dateLabel(calendarValue(draft.from)) })
-            : t("date.chooseStart")}
+        {fixedStart && minDate && !to
+          ? t("date.fixedStart", { date: dateLabel(calendarValue(minDate)) })
+          : ready
+            ? t("date.selection", {
+                value: formatRange(from, to),
+              })
+            : draft?.from
+              ? t("date.chooseEnd", {
+                  date: dateLabel(calendarValue(draft.from)),
+                })
+              : t("date.chooseStart")}
       </p>
-      {presets && (
+      {presets && !fixedStart && (
         <div className="ui-date-range-presets">
           {shortcuts.map((range) => (
             <NavigationButton
@@ -119,9 +151,13 @@ export function DateRangePicker({
       )}
       <Calendar
         mode="range"
+        required
         resetOnSelect
         selected={draft}
-        onSelect={stage}
+        onSelect={(range, day) => {
+          if (fixedStart) stage({ from: minDate, to: day });
+          else stage(range);
+        }}
         month={month}
         onMonthChange={setMonth}
         minDate={minDate}
@@ -131,18 +167,26 @@ export function DateRangePicker({
           ...(maxDate ? [{ after: maxDate }] : []),
         ]}
       />
-      {allowOpenEnd && (
+      {(allowOpenEnd || allowOpenStart) && (
         <div className="ui-date-range-presets">
-          <SelectionButton
-            selected={openEnded}
-            disabled={!draft?.from}
-            onClick={() => {
-              setOpenEnded(true);
-              setDraft((previous) => ({ from: previous?.from, to: undefined }));
-            }}
-          >
-            {t("date.noEnd")}
-          </SelectionButton>
+          {allowOpenStart && (
+            <SelectionButton
+              selected={openSide === "from"}
+              disabled={!draft?.from}
+              onClick={() => toggleOpen("from")}
+            >
+              {t("date.noStart")}
+            </SelectionButton>
+          )}
+          {allowOpenEnd && (
+            <SelectionButton
+              selected={openSide === "to"}
+              disabled={!draft?.from}
+              onClick={() => toggleOpen("to")}
+            >
+              {t("date.noEnd")}
+            </SelectionButton>
+          )}
         </div>
       )}
     </DatePickerField>

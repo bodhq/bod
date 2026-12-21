@@ -1,71 +1,73 @@
 import type {
   AssignmentCreate,
   AssignmentLifecycle,
-  AssignmentRead,
   AssignmentUpdate,
   Feedback,
   LinkChannel,
   LinkLesson,
   RevisionCommand,
-  SubmissionHistoryRead,
-  SubmissionRead,
-  SubmitAssignment,
   WorkGroupCreate,
 } from "@bod/api-client";
 
-import { collectPages, request, useDomainCommand, usePagedCollection } from "@bod/core";
+import { useAuthStore, useDomainCommand, usePagedRows } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-export const useAssignments = () =>
-  useQuery({
-    queryKey: ["assignments", "inbox"],
-    queryFn: ({ signal }) =>
-      collectPages(
-        (offset, limit) =>
-          request<AssignmentRead[]>("GET", "/api/v1/assignments", {
-            signal,
-            query: { offset, limit },
-          }),
-        signal,
-      ),
-  });
 
-export const useSubmissions = (id: string, enabled = true) =>
-  usePagedCollection<SubmissionRead>(
-    "assignments",
-    `/api/v1/assignments/${id}/submissions`,
-    {},
+import { submissionQueries } from "../../submissions/api";
+import { assignmentApi, assignmentWorkflowQueries } from "../api";
+
+export function useAssignments() {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return useQuery(assignmentWorkflowQueries.inbox(session));
+}
+
+export function useSubmissions(id: string, enabled = true) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return usePagedRows((offset) => ({
+    ...submissionQueries.list(id, session, offset),
     enabled,
-  );
-export const useSubmissionHistory = (id: string, enabled = true) =>
-  usePagedCollection<SubmissionHistoryRead>(
-    "assignments",
-    `/api/v1/assignments/submissions/${id}/history`,
-    {},
+  }));
+}
+
+export function useSubmissionHistory(id: string, enabled = true) {
+  const session = useAuthStore((state) => state.sessionVersion);
+  return usePagedRows((offset) => ({
+    ...submissionQueries.history(id, session, offset),
     enabled,
-  );
+  }));
+}
+
 export function useAssignmentActions() {
   const command = useDomainCommand("assignments");
+  function send<T extends Record<string, unknown>>(
+    key: string[],
+    body: T,
+    execute: (payload: T & { command_id: string }) => Promise<unknown>,
+  ) {
+    return command.mutateAsync({
+      key,
+      body,
+      execute: (command_id) => execute({ ...body, command_id }),
+    });
+  }
   return {
     ...command,
     create: (body: Omit<AssignmentCreate, "command_id">) =>
-      command.mutateAsync({ path: "/api/v1/assignments", body }),
+      send(["create"], body, assignmentApi.create),
     publish: (id: string, body: Omit<RevisionCommand, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/${id}/publish`, body }),
-    submit: (id: string, body: Omit<SubmitAssignment, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/${id}/submissions`, body }),
+      send(["publish", id], body, (payload) => assignmentApi.publish(id, payload)),
     feedback: (id: string, body: Omit<Feedback, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/submissions/${id}/feedback`, body }),
+      send(["feedback", id], body, (payload) => assignmentApi.feedback(id, payload)),
     returnWork: (id: string, body: Omit<Feedback, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/submissions/${id}/return`, body }),
+      send(["returnWork", id], body, (payload) => assignmentApi.returnWork(id, payload)),
     update: (id: string, body: Omit<AssignmentUpdate, "command_id">) =>
-      command.mutateAsync({ method: "PATCH", path: `/api/v1/assignments/${id}`, body }),
+      send(["update", id], body, (payload) => assignmentApi.update(id, payload)),
     lifecycle: (id: string, body: Omit<AssignmentLifecycle, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/${id}/lifecycle`, body }),
+      send(["lifecycle", id], body, (payload) => assignmentApi.lifecycle(id, payload)),
     createWorkGroup: (id: string, body: Omit<WorkGroupCreate, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/${id}/work-groups`, body }),
+      send(["createWorkGroup", id], body, (payload) => assignmentApi.createWorkGroup(id, payload)),
     linkLesson: (id: string, body: Omit<LinkLesson, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/${id}/lesson-link`, body }),
+      send(["linkLesson", id], body, (payload) => assignmentApi.linkLesson(id, payload)),
     linkChannel: (id: string, body: Omit<LinkChannel, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/${id}/channel-link`, body }),
+      send(["linkChannel", id], body, (payload) => assignmentApi.linkChannel(id, payload)),
   };
 }

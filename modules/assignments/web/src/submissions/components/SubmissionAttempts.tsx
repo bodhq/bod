@@ -1,16 +1,16 @@
-import type { ComponentType } from "react";
-import type { AttemptGradingProps } from "../../public";
-
 import {
   ChoiceGroup,
   DateText,
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordAttachments,
   TextContent,
+  useAuthStore,
+  useAuthUser,
   useExtension,
   usePermissions,
   useQueryValue,
@@ -19,6 +19,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 
 import { attemptQueries } from "../api";
+import { PublishedAttemptGrades } from "./PublishedAttemptGrades";
 
 export function SubmissionAttempts({
   assignmentId,
@@ -46,18 +47,30 @@ export function SubmissionAttempts({
   const { t } = useTranslation("assignments");
   const can = usePermissions();
 
-  const query = useQuery(attemptQueries.list(submissionId));
+  const user = useAuthUser();
+  const context = user?.active_context ?? user?.active_role;
+  const session = useAuthStore((state) => state.sessionVersion);
+  const family = context === "student" || context === "parent";
+  const query = useQuery(attemptQueries.list(submissionId, session));
   const [selected, setSelected] = useQueryValue("attempt");
-  const rows = [...(query.data ?? [])].sort((a, b) => b.number - a.number);
-  const attempt = rows.find((row) => row.id === selected) ?? rows[0];
-  const Grading = useExtension<ComponentType<AttemptGradingProps>>("assignments.attempt-grading");
-  const gradingAllowed =
-    query.data !== undefined &&
-    !!attempt &&
-    editable &&
-    !!Grading &&
-    (can("grading.write") || can("grading.manage"));
-  const links = useQuery(attemptQueries.grades(attempt?.id ?? "", gradingAllowed));
+  const rows = (query.data ?? [])
+    .filter((row) => row.assignment_id === assignmentId && row.submission_id === submissionId)
+    .sort((a, b) => b.number - a.number);
+  const attempt = query.isSuccess
+    ? selected
+      ? rows.find((row) => row.id === selected)
+      : rows[0]
+    : undefined;
+  const Grading = useExtension("assignments.attempt-grading");
+  const gradeLink = useExtension("records.link.student_grades");
+  const editor = !family && editable && Grading && (can("grading.write") || can("grading.manage"));
+  const reader =
+    family &&
+    gradeLink &&
+    can("grading.read") &&
+    (can("assignments.read") || can("assignments.submit"));
+  const access = editor ? "editor" : reader ? "reader" : null;
+  const links = useQuery(attemptQueries.grades(attempt?.id ?? "", access, session));
   return (
     <div className="ui-stack">
       <Panel className="ui-stack">
@@ -66,6 +79,17 @@ export function SubmissionAttempts({
           <LoadingState />
         ) : query.error ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : selected && !attempt ? (
+          <EmptyState
+            title={t("attempts.unavailable")}
+            action={
+              rows.length ? (
+                <NavigationButton size="default" onClick={() => setSelected("")}>
+                  {t("attempts.latest")}
+                </NavigationButton>
+              ) : undefined
+            }
+          />
         ) : !attempt ? (
           <>
             <EmptyState title={t("attempts.empty")} />
@@ -88,6 +112,7 @@ export function SubmissionAttempts({
               />
             )}
             <div className="assignment-facts">
+              {rows.length === 1 && <span>{t("attempt", { number: attempt.number })}</span>}
               <strong>
                 <DateText value={attempt.submitted_at} includeTime />
               </strong>
@@ -109,14 +134,25 @@ export function SubmissionAttempts({
           </>
         )}
       </Panel>
-      {gradingAllowed && (
+      {attempt && access && (
         <>
           {links.error && (
             <Panel>
               <ErrorState error={links.error} onRetry={() => links.refetch()} />
             </Panel>
           )}
-          {links.data?.available && attempt && Grading ? (
+          {links.isSuccess &&
+            links.data &&
+            access === "reader" &&
+            gradeLink &&
+            !links.isFetching && (
+              <PublishedAttemptGrades
+                number={attempt.number}
+                ids={links.data.grade_ids}
+                link={gradeLink}
+              />
+            )}
+          {links.isSuccess && links.data && access === "editor" && Grading ? (
             <Grading
               key={attempt.id}
               assignmentId={assignmentId}

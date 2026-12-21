@@ -7,7 +7,7 @@ import {
   dateLabel,
   ErrorState,
   LoadingState,
-  Pagination,
+  MoreRows,
   RecordRow,
   useReferenceNames,
   useTranslation,
@@ -71,7 +71,7 @@ export function DivisionCompleteness({ division }: { division: string }) {
                 />
               )}
               <ul className="ui-plain-list">
-                {issues.slice(offset, offset + 10).map((issue: DivisionInterval) => (
+                {issues.slice(0, offset + 10).map((issue: DivisionInterval) => (
                   <RecordRow
                     key={`${issue.valid_from}:${issue.valid_to}`}
                     title={t("inspection.interval", {
@@ -90,13 +90,7 @@ export function DivisionCompleteness({ division }: { division: string }) {
                   </RecordRow>
                 ))}
               </ul>
-              <Pagination
-                offset={offset}
-                pageSize={10}
-                count={issues.slice(offset, offset + 10).length}
-                total={issues.length}
-                onChange={setOffset}
-              />
+              <MoreRows offset={offset} pageSize={10} total={issues.length} onChange={setOffset} />
             </>
           )}
         </>

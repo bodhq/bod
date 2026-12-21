@@ -72,26 +72,41 @@ export function useMessageReactions(
 
 type Controls = ReturnType<typeof useMessageReactions>;
 
-export function ReactionTools({ controls }: { controls: Controls }) {
+export function ReactionTools({
+  controls,
+  onChoose,
+}: {
+  controls: Controls;
+  onChoose?: () => void;
+}) {
   const { t } = useTranslation("communication");
   return (
     <>
-      {direct.map((emoji) => (
-        <ReactionButton
-          key={emoji}
-          className="communication-reaction-shortcut"
-          {...controls.button(emoji)}
-        />
-      ))}
+      {direct.map((emoji) => {
+        const button = controls.button(emoji);
+        return (
+          <ReactionButton
+            key={emoji}
+            className={onChoose ? undefined : "communication-reaction-shortcut"}
+            {...button}
+            onClick={() => {
+              if (controls.pending) return;
+              button.onClick();
+              onChoose?.();
+            }}
+          />
+        );
+      })}
       <Popover
         lazy
         size="compact"
         align="end"
-        triggerRef={controls.trigger}
+        triggerRef={onChoose ? undefined : controls.trigger}
         label={t("reactions")}
         trigger={(props) => (
           <NavigationButton
             {...props}
+            className={onChoose ? undefined : "communication-add-reaction"}
             aria-label={t("addReaction")}
             title={t("addReaction")}
             aria-busy={!!controls.pending}
@@ -105,6 +120,7 @@ export function ReactionTools({ controls }: { controls: Controls }) {
             if (controls.pending) return;
             close();
             controls.select(emoji);
+            onChoose?.();
           };
           return (
             <div className="ui-reaction-chooser">

@@ -1,10 +1,10 @@
 import {
   Avatar,
-  Button,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
   Panel,
   searchText,
@@ -98,7 +98,7 @@ export function SavedMessages({
         {saved.isPending ||
         (!saved.isError && !!term && (saved.loadMore || chats.isLoading || references.pending)) ? (
           <LoadingState layout="list" />
-        ) : saved.isError ? (
+        ) : saved.isError && !saved.isFetchNextPageError ? (
           <ErrorState error={saved.error} onRetry={saved.refetch} />
         ) : !rows.length ? (
           <EmptyState
@@ -171,13 +171,17 @@ export function SavedMessages({
             })}
             {(visible < rows.length || saved.hasNextPage) && (
               <li>
-                <Button
-                  variant="secondary"
-                  isLoading={saved.loadMore}
-                  onClick={() => setVisible((count) => count + 30)}
-                >
-                  {t("chat.savedMore")}
-                </Button>
+                <LoadMore
+                  hasMore
+                  loaded={visible}
+                  failed={saved.isFetchNextPageError}
+                  pending={saved.isFetching || (saved.loadMore && !saved.isFetchNextPageError)}
+                  onLoad={() => {
+                    if (saved.isFetchNextPageError)
+                      void saved.fetchNextPage({ cancelRefetch: false });
+                    else setVisible((count) => count + 30);
+                  }}
+                />
               </li>
             )}
           </ul>

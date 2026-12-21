@@ -65,6 +65,8 @@ export const cs = {
     "Položky odpovídají metodice výkazu. Návrhy ze školní evidence převezměte až po kontrole.",
   "report.search": "Najít položku nebo číselník",
   "report.required": "Povinné",
+
+  "report.studyCheck": "Historie studia ke kontrole (bez blokace exportu)",
   "report.reviewField": "Zkontrolujte původní hodnotu ({{issues}})",
   "report.suggested": "Použít návrh {{value}}",
   "admin.xmlLabel": "XML",
@@ -291,6 +293,8 @@ export const en = {
     "Fields follow the report specification. Check suggestions from school records before applying them.",
   "report.search": "Find a field or code list",
   "report.required": "Required",
+
+  "report.studyCheck": "Study history to review (does not block export)",
   "report.reviewField": "Review the original value ({{issues}})",
   "report.suggested": "Use suggestion {{value}}",
   "admin.xmlLabel": "XML",

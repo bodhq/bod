@@ -7,21 +7,34 @@ import {
   DetailSection,
   ErrorState,
   Input,
+  PanelToolbar,
   Select,
   Textarea,
   useTranslation,
 } from "@bod/core";
-import { Download } from "lucide-react";
+import { Download, Upload } from "lucide-react";
+import { type ReactNode, useRef } from "react";
 
-import { importFields, importKinds, separators, templateFields } from "../model";
+import { genders } from "../class-names";
+import { importKinds, recordKinds, separators, templateFields } from "../model";
 
-export function ImportData({ model: m }: { model: ReturnType<typeof useStudentImport> }) {
+export function ImportData({
+  model: m,
+  selector,
+}: {
+  model: ReturnType<typeof useStudentImport>;
+  selector?: ReactNode;
+}) {
   const { t } = useTranslation("school");
+  const picker = useRef<HTMLInputElement>(null);
   function downloadTemplate() {
     const url = URL.createObjectURL(
-      new Blob(["\uFEFF", templateFields(m.kind).join(separators[m.delimiter]), "\r\n"], {
-        type: "text/csv;charset=utf-8",
-      }),
+      new Blob(
+        ["\uFEFF", templateFields(m.kind, m.registry).join(separators[m.delimiter]), "\r\n"],
+        {
+          type: "text/csv;charset=utf-8",
+        },
+      ),
     );
     const link = document.createElement("a");
     link.href = url;
@@ -31,19 +44,56 @@ export function ImportData({ model: m }: { model: ReturnType<typeof useStudentIm
   }
   return (
     <>
-      <p>{t(m.kind === "person" ? "import.recordsHint" : "import.description")}</p>
-      {m.kind !== "person" && (
-        <ChoiceGroup
-          label={t("import.type")}
-          options={importKinds.map((value) => ({ value, label: t(`import.type.${value}`) }))}
-          value={m.kind}
-          onChange={(kind) => {
-            m.setKind(kind);
-            m.setColumns({});
-          }}
-          disabled={m.pending}
-        />
-      )}
+      <p>{t(m.registry ? "import.recordsHint" : "import.description")}</p>
+      <ChoiceGroup
+        label={t("import.type")}
+        options={(m.registry ? recordKinds : importKinds).map((value) => ({
+          value,
+          label: t(value === "person" ? "import.type.student" : `import.type.${value}`),
+        }))}
+        value={m.kind}
+        onChange={m.setKind}
+        disabled={m.pending}
+      />
+      {m.mapping.gender && <p>{t("import.genderHint", { values: genders.join(", ") })}</p>}
+      {(m.kind === "student" || m.kind === "person") &&
+        (selector || m.classes.error || (!m.mapping.class_id && !m.mapping.class_name)) && (
+          <>
+            <fieldset className="ui-form-grid" disabled={m.pending}>
+              {selector}
+              {m.classes.error ? (
+                <ErrorState error={m.classes.error} onRetry={() => m.classes.refetch()} />
+              ) : !m.mapping.class_id && !m.mapping.class_name ? (
+                <Select
+                  key={m.classUnavailable ? "unavailable" : "available"}
+                  label={t("import.defaultClass")}
+                  description={
+                    m.classUnavailable
+                      ? undefined
+                      : t(m.kind === "person" ? "import.recordClass" : "import.classHint")
+                  }
+                  value={m.classUnavailable ? "unavailable" : m.classId}
+                  error={m.classUnavailable ? t("import.classUnavailable") : undefined}
+                  onValueChange={m.setClassId}
+                  disabled={m.pending || m.classes.isPending}
+                >
+                  {m.classUnavailable && (
+                    <option value="unavailable" disabled>
+                      {t("import.chooseClass")}
+                    </option>
+                  )}
+                  <option value="">{t("import.noClass")}</option>
+                  {m.availableClasses.map((row) => (
+                    <option key={String(row.id)} value={String(row.id)}>
+                      {String(row.name)}
+                    </option>
+                  ))}
+                </Select>
+              ) : null}
+            </fieldset>
+            {m.classId && <p>{t("import.classDates")}</p>}
+          </>
+        )}
       <Input
         label={t("import.source")}
         description={t("import.sourceHint")}
@@ -60,38 +110,51 @@ export function ImportData({ model: m }: { model: ReturnType<typeof useStudentIm
           label: t(`import.delimiter.${value}`),
         }))}
         value={m.delimiter}
-        onChange={(value) => {
-          m.setDelimiter(value);
-          m.setColumns({});
-        }}
+        onChange={m.setDelimiter}
         disabled={m.pending}
       />
-      <div>
+      <PanelToolbar compact>
+        <Button variant="secondary" disabled={m.pending} onClick={() => picker.current?.click()}>
+          <Upload size={16} aria-hidden="true" />
+          {t("import.file")}
+        </Button>
         <Button variant="secondary" onClick={downloadTemplate}>
           <Download size={16} aria-hidden="true" />
           {t("import.template")}
         </Button>
-      </div>
-      <Input
+      </PanelToolbar>
+      <input
+        ref={picker}
+        hidden
         type="file"
-        label={t("import.file")}
         accept=".csv,.tsv,text/csv,text/tab-separated-values"
         disabled={m.pending}
         onChange={(event) => {
           const selected = event.target.files?.[0];
+          event.target.value = "";
           if (selected) m.file.mutate(selected);
         }}
       />
-      {m.file.error && <ErrorState error={m.file.error} />}
+      {m.file.isError ? (
+        <ErrorState
+          title={t("import.failedFile", { name: m.file.variables?.name ?? "" })}
+          error={m.file.error}
+          action={
+            m.text.trim() ? (
+              <Button variant="secondary" onClick={() => m.file.reset()}>
+                {t("import.keepText")}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : m.fileName && !m.file.isPending ? (
+        <p role="status">{t("import.loadedFile", { name: m.fileName })}</p>
+      ) : null}
       <Textarea
         label={t("import.data")}
-        description={t("import.dataHint")}
+        description={m.file.isError && m.text ? t("import.previousData") : t("import.dataHint")}
         value={m.text}
-        onChange={(event) => {
-          m.setText(event.target.value);
-          m.setColumns({});
-          m.file.reset();
-        }}
+        onChange={(event) => m.setText(event.target.value)}
         rows={5}
         maxLength={4 * 1024 * 1024}
         disabled={m.pending}
@@ -100,6 +163,9 @@ export function ImportData({ model: m }: { model: ReturnType<typeof useStudentIm
       {!!m.headers.length && (
         <DetailSection title={t("import.mapping")}>
           <p>{t("import.mappingHint")}</p>
+          {!!m.removed.length && (
+            <p role="status">{t("import.removedColumns", { columns: m.removed.join(", ") })}</p>
+          )}
           <div className="ui-form-grid">
             {m.headers.map((header) => (
               <Select
@@ -107,19 +173,10 @@ export function ImportData({ model: m }: { model: ReturnType<typeof useStudentIm
                 label={header}
                 value={Object.entries(m.mapping).find(([, column]) => column === header)?.[0] ?? ""}
                 disabled={m.pending}
-                onValueChange={(field) =>
-                  m.setColumns((previous) => {
-                    const next = { ...previous };
-                    for (const target of importFields[m.kind]) {
-                      if (m.mapping[target] === header) next[target] = "";
-                    }
-                    if (field) next[field] = header;
-                    return next;
-                  })
-                }
+                onValueChange={(field) => m.assignColumn(header, field)}
               >
                 <option value="">{t("import.unmapped")}</option>
-                {importFields[m.kind].map((field) => (
+                {m.fields.map((field) => (
                   <option key={field} value={field}>
                     {t(`import.field.${field}`)}
                   </option>
@@ -129,60 +186,30 @@ export function ImportData({ model: m }: { model: ReturnType<typeof useStudentIm
           </div>
         </DetailSection>
       )}
-      {m.kind === "person" && !m.mapping.class_name && m.named?.error && (
+      {m.named?.error && (
         <ErrorState
           title={t("import.checkMapping")}
           message={t(m.named.error, { row: m.named.row ?? "" })}
         />
       )}
-      {(m.kind === "student" || m.kind === "person") && (
-        <>
-          {m.classes.error ? (
-            <ErrorState error={m.classes.error} onRetry={() => m.classes.refetch()} />
-          ) : m.mapping.class_name ? (
-            <>
-              {m.named?.error && (
-                <ErrorState
-                  title={t("import.checkMapping")}
-                  message={t(m.named.error, { row: m.named.row ?? "" })}
-                />
-              )}
-              {m.named?.rows && (
-                <div role="status">
-                  <DetailList
-                    items={[
-                      { key: "rows", label: t("import.rows"), value: String(m.named.rows.length) },
-                      {
-                        key: "classes",
-                        label: t("import.matchedClasses"),
-                        value: String(m.named.counts.size),
-                      },
-                    ]}
-                  />
-                  <p>{t("import.classByName")}</p>
-                </div>
-              )}
-            </>
-          ) : !m.mapping.class_id ? (
-            <Select
-              label={t("import.defaultClass")}
-              description={t(m.kind === "person" ? "import.recordClass" : "import.classHint")}
-              value={m.classId}
-              onValueChange={m.setClassId}
-              disabled={m.pending || m.classes.isPending}
-            >
-              <option value="">{t("import.noClass")}</option>
-              {m.availableClasses.map((row) => (
-                <option key={String(row.id)} value={String(row.id)}>
-                  {String(row.name)}
-                </option>
-              ))}
-            </Select>
-          ) : null}
-          {!m.mapping.class_id && !m.mapping.class_name && m.classId && (
-            <p>{t("import.classDates")}</p>
-          )}
-        </>
+      {m.mapping.class_name && m.named?.rows && (
+        <div role="status">
+          <DetailList
+            items={[
+              {
+                key: "rows",
+                label: t("import.rows"),
+                value: String(m.registry ? m.named.people.length : m.named.rows.length),
+              },
+              {
+                key: "classes",
+                label: t("import.matchedClasses"),
+                value: String(m.named.counts.size),
+              },
+            ]}
+          />
+          <p>{t("import.classByName")}</p>
+        </div>
       )}
       {m.kind === "parent_link" && <p>{t("import.parentHint")}</p>}
     </>

@@ -1,10 +1,11 @@
-import type { ImportPreview } from "@bod/api-client/types.gen";
-import type { ApiError } from "@bod/core";
+import type { ImportPreview, ProfileDescription } from "@bod/api-client/types.gen";
+import type { ApiError, RecordScope } from "@bod/core";
 
 import {
   recordQueries,
   useAuthStore,
   useConfirm,
+  usePageSeries,
   useRecordCatalog,
   useRecordScope,
   useTranslation,
@@ -17,16 +18,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { importPageSize, studentImportApi } from "../api";
 import { resolveClassNames } from "../class-names";
-import { csvHeaders, type Delimiter, type ImportKind, importFields } from "../model";
+import { contractVersion } from "../profile";
+import { useImportExpiry } from "./useImportExpiry";
+import { useImportSource } from "./useImportSource";
+import { useRevokePreview } from "./useRevokePreview";
 
-export function useStudentImport(onClose: () => void, registry = false) {
+const preservedParams = ["schoolYear"];
+
+export function useStudentImport(
+  onClose: () => void,
+  registry = false,
+  selection?: ProfileDescription,
+) {
   const { t } = useTranslation("school");
   const confirm = useConfirm();
   const refresh = useWorkspaceRefresh();
   const queryClient = useQueryClient();
   const refreshed = useRef(false);
-  const scope = useRecordScope();
-  const [year] = useState(() => scope);
+  const year = useRecordScope();
   const { getResource } = useRecordCatalog();
   const [session] = useState(() => useAuthStore.getState().sessionVersion);
   const mounted = useRef(true);
@@ -40,39 +49,29 @@ export function useStudentImport(onClose: () => void, registry = false) {
     if (!mounted.current || session !== useAuthStore.getState().sessionVersion)
       throw new Error(t("import.sessionChanged"));
   }
-  const [kind, setKind] = useState<ImportKind>(registry ? "person" : "student");
-  const [source, setSource] = useState("school-csv");
-  const [text, setText] = useState("");
-  const [delimiter, setDelimiter] = useState<Delimiter>("semicolon");
-  const [columns, setColumns] = useState<Record<string, string>>({});
-  const [classId, setClassId] = useState("");
+  const profile = selection?.profile;
+  const data = useImportSource(
+    registry || profile ? "person" : "student",
+    assertSession,
+    registry,
+    profile?.columns,
+  );
+  const { kind, text, file, delimiter, headers, mapping } = data;
+  const [source, setSource] = useState(profile?.source ?? "school-csv");
+  const [chosenClass, setClassId] = useState("");
   const [plan, setPlan] = useState<
-    (ImportPreview & { commandId: string; classCounts?: Map<string, number> }) | null
+    | (ImportPreview & {
+        commandId: string;
+        classCounts?: Map<string, number>;
+        className?: string;
+        year?: RecordScope["interval"] & { id: string };
+      })
+    | null
   >(null);
   const [finished, setFinished] = useState(false);
-  const [offset, setOffset] = useState(0);
+
   const [acknowledged, setAcknowledged] = useState(false);
-  const [now, setNow] = useState(Date.now);
   const [attempted, setAttempted] = useState(false);
-  useEffect(() => {
-    if (!plan) return;
-    const timer = setTimeout(
-      () => setNow(Date.now()),
-      Math.max(0, Date.parse(plan.expires_at) - Date.now() + 10),
-    );
-    return () => clearTimeout(timer);
-  }, [plan]);
-  const headers = useMemo(() => csvHeaders(text, delimiter), [text, delimiter]);
-  const mapping = useMemo<Record<string, string>>(
-    () =>
-      Object.fromEntries(
-        importFields[kind].flatMap((field) => {
-          const column = columns[field] ?? (headers.includes(field) ? field : "");
-          return column && headers.includes(column) ? [[field, column]] : [];
-        }),
-      ),
-    [columns, headers, kind],
-  );
   const classes = useQuery({
     ...recordQueries.all(getResource("classes")),
     enabled: kind === "student" || registry,
@@ -82,6 +81,25 @@ export function useStudentImport(onClose: () => void, registry = false) {
     () => (classes.data ?? []).filter((row) => row.school_year_id === yearId),
     [classes.data, yearId],
   );
+  const studentRecords = registry && kind === "person";
+  const usesDefault =
+    (studentRecords || kind === "student") && !mapping.class_name && !mapping.class_id;
+  const selectedClass =
+    usesDefault && chosenClass ? availableClasses.find((row) => row.id === chosenClass) : undefined;
+  const classId = selectedClass ? chosenClass : "";
+  const classUnavailable = usesDefault && !!chosenClass && !selectedClass;
+  const review =
+    year && (studentRecords || (kind === "student" && !mapping.class_id))
+      ? {
+          year: { ...year.interval, id: yearId },
+          className: selectedClass ? String(selectedClass.name) : undefined,
+        }
+      : {};
+  const yearChanged =
+    !!plan?.year &&
+    (plan.year.id !== yearId ||
+      plan.year.start !== year?.interval.start ||
+      plan.year.end !== year?.interval.end);
   const named = useMemo(
     () =>
       (mapping.class_name || registry) && classes.isSuccess && !plan && headers.length
@@ -91,7 +109,7 @@ export function useStudentImport(onClose: () => void, registry = false) {
             mapping,
             availableClasses,
             year?.interval,
-            registry,
+            registry && kind !== "student" ? kind : undefined,
             classId,
           )
         : null,
@@ -104,15 +122,43 @@ export function useStudentImport(onClose: () => void, registry = false) {
       delimiter,
       availableClasses,
       registry,
+      kind,
       classId,
       headers,
     ],
   );
-  const namesBlocked = (!!mapping.class_name || registry) && !named?.rows;
+  const invalidHeaders =
+    !!profile &&
+    (headers.length !== Object.keys(mapping).length ||
+      Object.values(mapping).some((column) => !headers.includes(column)));
+  const previewBlocked =
+    file.isError ||
+    !text.trim() ||
+    !source.trim() ||
+    !headers.length ||
+    !Object.keys(mapping).length ||
+    invalidHeaders ||
+    classUnavailable ||
+    ((!!mapping.class_name || registry) && !named?.rows);
   const preview = useMutation({
     retry: false,
     mutationFn: async () => {
       assertSession();
+      if (previewBlocked) return;
+      if (profile && selection) {
+        if (profile.contract_version !== contractVersion) return;
+        const result = await studentImportApi.previewProfile({
+          content: text,
+          approved_digest: selection.approval_digest,
+          contract_version: profile.contract_version,
+          revision: profile.revision,
+          profile_id: profile.profile_id,
+        });
+        assertSession();
+        setPlan({ ...result, commandId: crypto.randomUUID() });
+        setAcknowledged(false);
+        return;
+      }
       if (mapping.class_name || registry) {
         if (!named?.rows) return;
         const result = await studentImportApi.previewRows({
@@ -120,23 +166,15 @@ export function useStudentImport(onClose: () => void, registry = false) {
           ...(registry
             ? {
                 mode: "records",
-                records: named.rows.map(
-                  ({ external_id, first_name, last_name, class_id, valid_from, valid_to }) => ({
-                    external_id,
-                    first_name: first_name ?? "",
-                    last_name: last_name ?? "",
-                    role: "student",
-                    class_id,
-                    valid_from,
-                    valid_to,
-                  }),
-                ),
+                records: named.people,
+                parent_links: named.grants,
               }
             : { rows: named.rows }),
         });
         assertSession();
         setPlan({
           ...result,
+          ...review,
           commandId: crypto.randomUUID(),
           classCounts: mapping.class_name ? named.counts : undefined,
           ignored_source_columns: named.ignored,
@@ -161,7 +199,7 @@ export function useStudentImport(onClose: () => void, registry = false) {
         defaults,
       });
       assertSession();
-      setPlan({ ...result, commandId: crypto.randomUUID() });
+      setPlan({ ...result, ...review, commandId: crypto.randomUUID() });
       setAcknowledged(false);
     },
   });
@@ -174,7 +212,12 @@ export function useStudentImport(onClose: () => void, registry = false) {
     retry: false,
   });
   const current = state.data ?? plan;
-  const expired = !!plan && Date.parse(plan.expires_at) <= now;
+  const hasExpired = useImportExpiry(current ? [current] : []);
+  const expired = !!current && hasExpired(current);
+  const revoked = current?.status === "revoked";
+  const revoke = useRevokePreview(
+    state.isSuccess && !state.isFetching && !expired && !attempted ? state.data : null,
+  );
   const completed = finished || current?.status === "completed";
   useEffect(() => {
     if (!completed || refreshed.current) return;
@@ -188,6 +231,8 @@ export function useStudentImport(onClose: () => void, registry = false) {
     retry: false,
     mutationFn: async () => {
       assertSession();
+      if (yearChanged && !attempted) throw new Error(t("import.yearChanged"));
+      if (revoked) throw new Error(t("import.revokedHint"));
       if (!plan || expired || !acknowledged) throw new Error(t("import.expired"));
       setAttempted(true);
       // stejny command_id umoznuje bezpecne opakovat potvrzeni po ztrate odpovedi
@@ -195,6 +240,7 @@ export function useStudentImport(onClose: () => void, registry = false) {
       assertSession();
       if (latest.status !== "completed") {
         if (
+          latest.status !== "preview" ||
           !latest.can_confirm ||
           latest.revision !== plan.revision ||
           Date.parse(latest.expires_at) <= Date.now()
@@ -215,32 +261,29 @@ export function useStudentImport(onClose: () => void, registry = false) {
       void state.refetch();
     },
   });
-  const results = useQuery({
-    queryKey: [...workspaceKey, "school", "import-results", session, plan?.id, kind, offset],
-    queryFn: ({ signal }) => studentImportApi.results(plan?.id ?? "", kind, offset, signal),
-    enabled: !!plan && completed,
-    gcTime: 0,
-  });
-  const file = useMutation({
-    retry: false,
-    mutationFn: async (file: File) => {
-      assertSession();
-      if (file.size > 4 * 1024 * 1024) throw new Error(t("import.fileError"));
-      let content: string;
-      try {
-        content = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-      } catch {
-        throw new Error(t("import.fileError"));
-      }
-      assertSession();
-      setText(content);
-      setColumns({});
-      if (file.name.toLowerCase().endsWith(".tsv")) setDelimiter("tab");
+  const results = usePageSeries(
+    (offset) => ({
+      queryKey: [...workspaceKey, "school", "import-results", session, plan?.id, kind, offset],
+      queryFn: ({ signal }) =>
+        studentImportApi.results(
+          plan?.id ?? "",
+          registry && kind === "parent" ? "person" : kind,
+          offset,
+          signal,
+        ),
+      enabled: !!plan && completed,
+      gcTime: 0,
+    }),
+    {
+      size: importPageSize,
+      count: (p) => p.entries.length,
+      total: (p) => p.total_rows,
+      merge: (pages) => ({ ...pages[0], entries: pages.flatMap((p) => p.entries) }),
     },
-  });
+  );
   const running = useRef(false);
   function submit() {
-    if (running.current || file.isPending) return;
+    if (running.current || file.isPending || (!plan && previewBlocked)) return;
     running.current = true;
     const mutation = plan ? execute : preview;
     mutation.mutate(undefined, {
@@ -251,42 +294,43 @@ export function useStudentImport(onClose: () => void, registry = false) {
   }
   const pending = preview.isPending || execute.isPending || file.isPending;
   const dirty = !!text && !completed;
-  useUnsavedChanges(dirty || pending);
+  useUnsavedChanges(dirty || pending, {
+    preserveQuery: profile || plan || pending ? undefined : preservedParams,
+  });
   function close() {
     if (pending) return;
     if (!dirty) return onClose();
     confirm({
       title: t("import.closeTitle"),
-      description: t(attempted ? "import.closeUncertain" : "import.closeDraft"),
+      description: t(
+        attempted && !revoked
+          ? "import.closeUncertain"
+          : plan && !expired && !revoked
+            ? "import.closePreview"
+            : "import.closeDraft",
+      ),
       confirmLabel: t("import.closeConfirm"),
       destructive: true,
       onConfirm: onClose,
     });
   }
   function edit() {
-    if (attempted) return;
+    if (pending || (attempted && !revoked)) return;
     setPlan(null);
+    setAttempted(false);
     setAcknowledged(false);
     preview.reset();
     execute.reset();
   }
   return {
-    year,
-    file,
+    ...data,
     submit,
-    kind,
-    setKind,
     source,
     setSource,
-    text,
-    setText,
-    delimiter,
-    setDelimiter,
-    columns,
-    setColumns,
-    headers,
-    mapping,
-    namesBlocked,
+    invalidHeaders,
+    previewBlocked,
+    yearChanged: yearChanged && !attempted,
+    classUnavailable,
     named,
     classId,
     setClassId,
@@ -295,6 +339,8 @@ export function useStudentImport(onClose: () => void, registry = false) {
     plan,
     current,
     completed,
+    revoke,
+    revoked,
     expired,
     pending,
     dirty,
@@ -305,8 +351,7 @@ export function useStudentImport(onClose: () => void, registry = false) {
     results,
     acknowledged,
     setAcknowledged,
-    offset,
-    setOffset,
+
     pageSize: importPageSize,
     close,
     edit,

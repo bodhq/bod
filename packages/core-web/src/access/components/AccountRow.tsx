@@ -1,5 +1,4 @@
 import type { UserRead } from "@bod/api-client/types.gen";
-import type { ComponentType } from "react";
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
 import { useRoleLabel } from "../../auth/roles";
@@ -25,7 +24,7 @@ export function AccountRow({
   const { t } = useTranslation();
   const confirm = useConfirm();
   const roleLabel = useRoleLabel();
-  const Actions = useExtension<ComponentType<{ account: UserRead }>>("access.account-actions");
+  const Actions = useExtension("access.account-actions");
   const {
     accountRolesQuery: rolesQuery,
     canManageRoles,

@@ -1,17 +1,35 @@
 import type { TimetableAnalysis } from "@bod/api-client/types.gen";
 import type { ReadinessFilters } from "../api";
 
-import { addDays, isSchoolDate, monday, rowLabel, today, workspaceKey } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
+import {
+  addDays,
+  isSchoolDate,
+  monday,
+  rowLabel,
+  today,
+  usePageSeries,
+  workspaceKey,
+} from "@bod/core";
 import { useState } from "react";
 
 import { usePlanningData } from "../../../workspace/hooks/usePlanningData";
 import { useVersionOverview } from "../../versions/hooks/useVersionOverview";
-import { getSchoolReadiness, getTimetableAnalysis } from "../api";
+import { findingPageSize, getSchoolReadiness, getTimetableAnalysis, metricPageSize } from "../api";
 
 export type AnalysisEntity = "school" | "class" | "group" | "teacher" | "room";
 
-export function useTimetableAnalysis(versionId: string) {
+export type AnalysisPosition = {
+  metricView: string;
+  audience: "teacher" | "student";
+  entity: AnalysisEntity;
+  entityId: string;
+  metricPages: number;
+  findingPages: number;
+  target: { kind: "finding"; key: string } | { kind: "metric"; key: string; entryId: string };
+  period: { from: string; to: string };
+};
+
+export function useTimetableAnalysis(versionId: string, initial?: AnalysisPosition) {
   const overview = useVersionOverview(versionId);
   const planning = usePlanningData({
     collections: ["school_years", "classes", "rooms"],
@@ -19,20 +37,18 @@ export function useTimetableAnalysis(versionId: string) {
     schoolYearId: overview.overview?.plan.school_year_id,
   });
   const [view, setView] = useState("metrics");
-  const [metricView, setMetricView] = useState("summary");
-  const [audience, setAudience] = useState<"teacher" | "student">("teacher");
+  const [metricView, setMetricView] = useState(initial?.metricView ?? "summary");
+  const [audience, setAudience] = useState<"teacher" | "student">(initial?.audience ?? "teacher");
   const dailyMetric = metricView === "gaps" || metricView === "day_span";
-  const [entity, setEntity] = useState<AnalysisEntity>("school");
+  const [entity, setEntity] = useState<AnalysisEntity>(initial?.entity ?? "school");
   const metricEntity =
     entity === "teacher"
       ? "teacher"
       : entity === "class" || entity === "group"
         ? "student"
         : audience;
-  const [entityId, setEntityId] = useState("");
-  const [issueOffset, setIssueOffset] = useState(0);
-  const [offset, setOffset] = useState(0);
-  const [readinessOffset, setReadinessOffset] = useState(0);
+  const [entityId, setEntityId] = useState(initial?.entityId ?? "");
+
   const [readinessFilters, setReadinessFilters] = useState<ReadinessFilters>({});
   const version = overview.overview?.version;
   const year = planning
@@ -50,7 +66,9 @@ export function useTimetableAnalysis(versionId: string) {
   const start =
     lower && week < lower ? lower : upper && week >= upper ? lower || addDays(upper, -7) : week;
   const end = upper && addDays(start, 7) > upper ? upper : addDays(start, 7);
-  const [chosenPeriod, setChosenPeriod] = useState<{ from: string; to: string } | null>(null);
+  const [chosenPeriod, setChosenPeriod] = useState<AnalysisPosition["period"] | null>(
+    initial?.period ?? null,
+  );
   const period = chosenPeriod ?? { from: start, to: addDays(end, -1) };
   const exclusiveEnd = isSchoolDate(period.to) ? addDays(period.to, 1) : "";
   const valid =
@@ -63,21 +81,17 @@ export function useTimetableAnalysis(versionId: string) {
     ...workspaceKey,
     "timetable-analysis",
     versionId,
+    overview.overview?.revision,
     period.from,
     exclusiveEnd,
     entity,
     entityId,
-    offset,
     metricView,
     metricEntity,
   ];
-  const analysis = useQuery<TimetableAnalysis>({
-    queryKey: [...analysisScope, issueOffset],
-    placeholderData: (previous, previousQuery) =>
-      JSON.stringify(previousQuery?.queryKey.slice(0, -1)) === JSON.stringify(analysisScope)
-        ? previous
-        : undefined,
-    queryFn: ({ signal }) =>
+  const analysisOptions = (offset: number, issueOffset: number) => ({
+    queryKey: [...analysisScope, offset, issueOffset],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
       getTimetableAnalysis(
         versionId,
         {
@@ -107,18 +121,42 @@ export function useTimetableAnalysis(versionId: string) {
       valid &&
       (entity === "school" || !!entityId),
   });
-  const readiness = useQuery({
-    queryKey: [
-      ...workspaceKey,
-      "timetable-readiness",
-      versionId,
-      readinessOffset,
-      readinessFilters,
-    ],
-    queryFn: ({ signal }) =>
-      getSchoolReadiness(versionId, readinessOffset, signal, readinessFilters),
-    enabled: view === "readiness",
+  const analysis = usePageSeries<TimetableAnalysis>((offset) => analysisOptions(offset, 0), {
+    initialPages: initial?.metricPages,
+    size: metricPageSize,
+    revision: (page) => page.revision,
+    count: (p) => p.metrics.length,
+    total: (p) => p.total_metrics,
+    merge: (pages) => ({ ...pages[0], metrics: pages.flatMap((p) => p.metrics) }),
   });
+  const findings = usePageSeries<TimetableAnalysis>((offset) => analysisOptions(0, offset), {
+    initialPages: initial?.findingPages,
+    size: findingPageSize,
+    revision: (page) => page.revision,
+    count: (p) => p.issues.length,
+    total: (p) => p.total_issues,
+    merge: (pages) => ({ ...pages[0], issues: pages.flatMap((p) => p.issues) }),
+  });
+  const readiness = usePageSeries(
+    (readinessOffset) => ({
+      queryKey: [
+        ...workspaceKey,
+        "timetable-readiness",
+        versionId,
+        readinessOffset,
+        readinessFilters,
+      ],
+      queryFn: ({ signal }) =>
+        getSchoolReadiness(versionId, readinessOffset, signal, readinessFilters),
+      enabled: view === "readiness",
+    }),
+    {
+      size: 50,
+      count: (p) => p.findings.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], findings: pages.flatMap((p) => p.findings) }),
+    },
+  );
   const names: Record<string, Record<string, string>> = {
     ...overview.names,
     users: {
@@ -149,22 +187,23 @@ export function useTimetableAnalysis(versionId: string) {
   return {
     overview,
     planning,
+    position: {
+      metricView,
+      audience,
+      entity,
+      entityId,
+      metricPages: Math.max(1, Math.ceil(analysis.continuation.loaded / metricPageSize)),
+      findingPages: Math.max(1, Math.ceil(findings.continuation.loaded / findingPageSize)),
+      period,
+    },
     names,
     view,
     setView,
     metricView,
     dailyMetric,
     metricEntity,
-    setMetricView: (value: string) => {
-      setMetricView(value);
-      setIssueOffset(0);
-      setOffset(0);
-    },
-    setAudience: (value: "teacher" | "student") => {
-      setAudience(value);
-      setIssueOffset(0);
-      setOffset(0);
-    },
+    setMetricView,
+    setAudience,
     entity,
     entityId,
     options,
@@ -175,33 +214,17 @@ export function useTimetableAnalysis(versionId: string) {
     analysis,
     readiness,
     readinessFilters,
-    setReadinessFilters: (value: ReadinessFilters) => {
-      setReadinessFilters(value);
-      setReadinessOffset(0);
-    },
-    offset,
-    setOffset,
-    issueOffset,
-    setIssueOffset,
-    readinessOffset,
-    setReadinessOffset,
+    setReadinessFilters,
+    findings,
     setPeriod: (value: { from: string; to: string }) => {
       setChosenPeriod(value);
-      setOffset(0);
-      setIssueOffset(0);
     },
     setScope: (value: AnalysisEntity) => {
       setEntity(value);
       if (value === "room" && (dailyMetric || metricView === "summary"))
         setMetricView("room_utilization");
       setEntityId("");
-      setOffset(0);
-      setIssueOffset(0);
     },
-    setEntityId: (value: string) => {
-      setEntityId(value);
-      setOffset(0);
-      setIssueOffset(0);
-    },
+    setEntityId,
   };
 }

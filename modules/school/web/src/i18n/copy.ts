@@ -2,6 +2,7 @@ import type { MessageShape } from "@bod/core";
 
 export const cs = {
   "copy.reviewGroups": "Zkontrolovat skupiny",
+  "copy.childUnavailable": "Vybrané dítě není dostupné. Vyberte jiné dítě.",
   "copy.couldNotLoadChildren": "Děti se nepodařilo načíst",
   "copy.noChildIsLinkedToYourAccount": "Nemáte propojené dítě",
   "copy.aSchoolAdministratorManagesParentStudentLinks":
@@ -154,6 +155,7 @@ export const cs = {
 
 export const en = {
   "copy.reviewGroups": "Review groups",
+  "copy.childUnavailable": "The selected child is unavailable. Choose another child.",
   "copy.couldNotLoadChildren": "Could not load children",
   "copy.noChildIsLinkedToYourAccount": "No child is linked to your account",
   "copy.aSchoolAdministratorManagesParentStudentLinks":

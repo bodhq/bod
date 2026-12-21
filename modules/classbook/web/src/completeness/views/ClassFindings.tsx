@@ -9,11 +9,12 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   monday,
   NavigationLink,
-  Pagination,
   Select,
   schoolDay,
+  usePageSeries,
   usePermissions,
   useReferenceNames,
   useTranslation,
@@ -57,9 +58,14 @@ export function ClassFindings({
     dateStyle: "medium",
     timeZone: "UTC",
   });
-  const [offset, setOffset] = useState(0);
+
   const [filter, setFilter] = useState("all");
-  const query = useQuery(completenessQuery(classId, period, offset));
+  const query = usePageSeries((offset) => completenessQuery(classId, period, offset), {
+    size: 500,
+    count: (p) => p.issues.length,
+    total: (p) => p.total_issues,
+    merge: (pages) => ({ ...pages[0], issues: pages.flatMap((p) => p.issues) }),
+  });
   const names = useReferenceNames(["users", "subjects", "teaching_groups"]);
   const can = usePermissions();
   const canReadSchedule = can("timetable.read");
@@ -85,7 +91,7 @@ export function ClassFindings({
     schedule.data?.map((row) => [[row.timetable_entry_id, row.scheduled_date].join(":"), row]),
   );
   const journal = new Map(entries.data?.map((row) => [row.id, row]));
-  const morePages = data && (offset > 0 || data.total_issues > data.limit);
+  const morePages = query.continuation.hasMore;
   return (
     <>
       <ValueGroup>
@@ -217,20 +223,7 @@ export function ClassFindings({
               }}
             />
           )}
-          {morePages && (
-            <Pagination
-              offset={offset}
-              count={data.issues.length}
-              pageSize={data.limit}
-              total={data.total_issues}
-              pending={query.isFetching}
-              onChange={(value) => {
-                pickWeek("");
-                setFilter("all");
-                setOffset(value);
-              }}
-            />
-          )}
+          {morePages && <LoadMore {...query.continuation} />}
           <p className="attendance-hint">{t("completeness.hint")}</p>
         </>
       )}

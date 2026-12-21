@@ -4,13 +4,13 @@ import {
   CommandForm,
   DateRangePicker,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   RecordPicker,
   RecordRow,
   schoolInstant,
@@ -129,12 +129,7 @@ function ReadGrants({
             ))}
           </ul>
         )}
-        <Pagination
-          offset={list.offset}
-          count={list.data?.length ?? 0}
-          pending={list.isFetching}
-          onChange={list.setOffset}
-        />
+        <LoadMore {...list.continuation} />
         {command.isError && <ErrorState error={command.error} />}
       </div>
     </Dialog>
@@ -209,20 +204,12 @@ function GrantForm({ onClose }: { onClose: () => void }) {
         value={{ from: v.from, to: v.to }}
         onChange={(value) => set({ ...v, ...value })}
       />
-      <div className="ui-form-grid">
-        <DateTimePicker
-          label={t("access.starts")}
-          value={v.starts}
-          required
-          onChange={(starts) => set({ ...v, starts })}
-        />
-        <DateTimePicker
-          label={t("access.ends")}
-          value={v.ends}
-          required
-          onChange={(ends) => set({ ...v, ends })}
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        label={t("access.validity")}
+        value={{ from: v.starts, to: v.ends }}
+        onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
+      />
       <p>{t("access.hint")}</p>
     </CommandForm>
   );

@@ -11,7 +11,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   useTranslation,
@@ -65,7 +65,7 @@ export function CollectionsView({ institution }: { institution: string }) {
         <EmptyState title={t("admin.noCollections")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => (
+          {rows.slice(0, start + 30).map((row) => (
             <li key={row.id} className="ui-stack">
               <div className="page-actions">
                 <Button variant="secondary" onClick={() => setDetail(row)}>
@@ -78,13 +78,7 @@ export function CollectionsView({ institution }: { institution: string }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }

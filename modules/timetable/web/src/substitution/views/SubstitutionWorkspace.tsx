@@ -8,8 +8,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -181,13 +181,7 @@ export function SubstitutionWorkspace({
                   </RecordRow>
                 ))}
               </ul>
-              <Pagination
-                offset={m.offset}
-                pageSize={20}
-                count={m.proposals.data.length}
-                onChange={m.setOffset}
-                pending={m.proposals.isFetching}
-              />
+              <LoadMore {...m.proposals.continuation} />
             </>
           )}
         </Panel>

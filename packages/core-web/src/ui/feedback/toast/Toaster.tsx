@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Info, TriangleAlert } from "lucide-react";
 
 import { useTranslation } from "../../../i18n/runtime";
 import { NavigationButton } from "../../navigation/NavigationButton";
+import { useOverlayContainer } from "../../overlays/useOverlayContainer";
 import { type ToastData, toastManager } from "./toast";
 import "./toast.css";
 
@@ -38,11 +39,22 @@ function ToastList() {
 }
 
 export function Toaster() {
+  const container = useOverlayContainer();
   const { t } = useTranslation();
   return (
     <BaseToast.Provider toastManager={toastManager} limit={3}>
-      <BaseToast.Portal>
-        <BaseToast.Viewport className="ui-toaster" aria-label={t("common.notifications")}>
+      <BaseToast.Portal container={container} className="toast-portal">
+        <BaseToast.Viewport
+          className="ui-toaster"
+          aria-label={t("common.notifications")}
+          onKeyDown={(event) => {
+            // Escape po zavreni oznameni nesmi zavrit i nativni dialog
+            if (event.key === "Escape" && event.target !== event.currentTarget) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+        >
           <ToastList />
         </BaseToast.Viewport>
       </BaseToast.Portal>

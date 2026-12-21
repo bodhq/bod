@@ -5,14 +5,13 @@ import {
   dateLabel,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   schoolDay,
+  usePageSeries,
   useQueryValue,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { scheduleQueries } from "../../../schedule/queries";
 import { substitutionLessonKey } from "../../lessons/model";
@@ -30,15 +29,18 @@ export function AffectedLessons({
   const end = String(absence.ends_at);
   const firstDay = schoolDay(start);
   const lastDay = schoolDay(new Date(Date.parse(end) - 1).toISOString());
-  const [offset, setOffset] = useState(0);
-  const from = addDays(firstDay, offset);
+
   const days = Math.round((Date.parse(lastDay) - Date.parse(firstDay)) / 86400000) + 1;
-  const count = Math.min(days - offset, 7);
-  const to = addDays(from, count);
-  const schedule = useQuery({
-    ...scheduleQueries.week(from, to),
-    staleTime: 0,
-  });
+  const schedule = usePageSeries(
+    (offset) => ({
+      ...scheduleQueries.week(
+        addDays(firstDay, offset),
+        addDays(firstDay, Math.min(days, offset + 7)),
+      ),
+      staleTime: 0,
+    }),
+    { size: 7, count: () => 7, total: () => days, merge: (pages) => pages.flat() },
+  );
   const lessons = (schedule.data ?? []).filter(
     (lesson) =>
       lesson.teacher_id === absence.teacher_id &&
@@ -51,9 +53,9 @@ export function AffectedLessons({
       <h3>{t("absence.lessons")}</h3>
       {days > 7 && (
         <p>
-          {dateLabel(from)}
+          {dateLabel(firstDay)}
           {" – "}
-          {dateLabel(addDays(to, -1))}
+          {dateLabel(addDays(firstDay, Math.min(days, schedule.continuation.loaded || 7) - 1))}
         </p>
       )}
       {schedule.isPending ? (
@@ -90,16 +92,7 @@ export function AffectedLessons({
       ) : (
         <p>{t("absence.noLessons")}</p>
       )}
-      {days > 7 && (
-        <Pagination
-          offset={offset}
-          pageSize={7}
-          count={count}
-          total={days}
-          onChange={setOffset}
-          pending={schedule.isFetching}
-        />
-      )}
+      {days > 7 && <LoadMore {...schedule.continuation} />}
     </section>
   );
 }

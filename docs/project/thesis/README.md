@@ -25,21 +25,33 @@ lze stejným způsobem přidat další soubory.
 
 ## Sestavení
 
-Z kořene repozitáře s TeX Live, latexmk a Biberem:
+### Místní TeX Live
+
+Z kořene repozitáře spusť následující příkaz. Potřebuješ TeX Live
+s českými jazykovými balíčky, latexmk a Biber.
+
+```sh
+scripts/latex
+```
+
+Pokud univerzální Biber na macOS nedokáže vybrat architekturu procesoru,
+skript použije `lipo` a dočasnou kopii Biberu pro aktuální architekturu.
+Po sestavení ji odstraní. Systémová instalace se nezmění.
+
+### Docker a CI
+
+GitHub Actions i GitLab CI používají stejný postup v kontejneru.
+Potřebuješ Docker s podporou `linux/amd64`, na Apple Silicon také emulaci.
+Při prvním spuštění Docker stáhne obraz s TeX Live.
 
 ```sh
 scripts/docs
 ```
 
-Stejný build v připnutém kontejneru používá CI:
-
-```sh
-scripts/docs
-```
-
-Kontejner používá Linux/amd64; na Apple Silicon vyžaduje emulaci.
-Výsledkem je `dist/docs/bod-dokumentace.pdf`. GitHub Actions i GitLab CI
-zveřejňují stejné PDF jako artefakt. PDF a pomocné soubory se necommitují.
+Oba postupy zapisují do `dist/docs/bod-dokumentace.pdf`. Počkej na úspěšné
+dokončení příkazu. PDF může vzniknout už před zpracováním citací a obsahu.
+V dokumentu zkontroluj obě zadání, obě autorské kapitoly i seznam zdrojů.
+CI ukládá PDF jako artefakt. PDF a pomocné soubory se necommitují.
 
 ## Šablona a obsah
 

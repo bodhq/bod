@@ -1,80 +1,64 @@
-import type { RoomsPatch } from "@bod/api-client";
+import type { RoomImpactRequest } from "@bod/api-client";
+import type { ApiError } from "@bod/core";
+import type { ImpactConfirmation } from "../hooks/useRoomImpactReview";
 
 import {
-  addDays,
+  Button,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   EmptyState,
   ErrorState,
   FormActions,
   LoadingState,
   RecordRow,
-  schoolInstant,
-  today,
   useTranslation,
 } from "@bod/core";
-import { useState } from "react";
 
 import { roomReason } from "../../i18n/availability";
-import { useRoomImpact } from "../api";
+import { useRoomImpactReview } from "../hooks/useRoomImpactReview";
+
 export function RoomImpactReview({
   roomId,
   changes,
   pending,
   error,
+  clearError,
   onBack,
   onClose,
   onConfirm,
 }: {
   roomId: string;
-  changes: RoomsPatch;
+  changes: RoomImpactRequest["changes"];
   pending: boolean;
-  error?: unknown;
+  error: ApiError | null;
+  clearError: () => void;
   onBack: () => void;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (confirmation: ImpactConfirmation) => void;
 }) {
   const { t } = useTranslation("rooms");
-  const [v, set] = useState({ starts: `${today()}T00:00`, ends: `${addDays(today(), 30)}T23:59` });
-  let starts = "",
-    ends = "";
-  try {
-    starts = schoolInstant(v.starts);
-    ends = schoolInstant(v.ends);
-  } catch {
-    /* neuplny cas zatim nespousti kontrolu */
-  }
-  const valid =
-    !!starts &&
-    !!ends &&
-    starts < ends &&
-    Date.parse(ends) > Date.now() &&
-    Date.parse(ends) - Date.parse(starts) <= 366 * 86400000;
-  const query = useRoomImpact(roomId, valid ? { starts_at: starts, ends_at: ends, changes } : null);
+  const { query, range, valid, preview, changeRange, refresh, incomplete, stale, suggested } =
+    useRoomImpactReview(roomId, changes, error, clearError);
   return (
     <div className="ui-stack">
       <p>{t("finder.impactHint")}</p>
-      <div className="ui-form-grid">
-        <DateTimePicker
-          label={t("finder.starts")}
-          value={v.starts}
-          disabled={pending}
-          required
-          onChange={(starts) => set({ ...v, starts })}
-        />
-        <DateTimePicker
-          label={t("finder.ends")}
-          value={v.ends}
-          disabled={pending}
-          required
-          onChange={(ends) => set({ ...v, ends })}
-        />
-      </div>
+      <DateTimeRangePicker required disabled={pending} value={range} onChange={changeRange} />
       {!valid ? (
         <p role="alert">{t("finder.impactPeriod")}</p>
-      ) : query.isPending ? (
+      ) : stale || incomplete ? (
+        <ErrorState
+          message={t(incomplete ? "finder.incompleteImpact" : "finder.staleImpact")}
+          action={
+            stale || suggested ? (
+              <Button type="button" onClick={refresh}>
+                {t(suggested ? "finder.expandImpact" : "finder.refreshImpact")}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : query.isPending || query.fetchStatus !== "idle" ? (
         <LoadingState />
-      ) : query.isError ? (
+      ) : query.isError || !query.data ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
       ) : (
         <>
@@ -87,9 +71,11 @@ export function RoomImpactReview({
                   key={`${item.source}:${item.object_id}:${item.starts_at}`}
                   title={t(`finder.impact.${item.kind}`)}
                 >
-                  <DateText value={item.starts_at} includeTime />
-                  {" – "}
-                  <DateText value={item.ends_at} includeTime />
+                  <span>
+                    <DateText value={item.starts_at} includeTime />
+                    {" – "}
+                    <DateText value={item.ends_at} includeTime />
+                  </span>
                   {item.student_count != null && (
                     <p>{t("finder.students", { count: item.student_count })}</p>
                   )}
@@ -115,15 +101,19 @@ export function RoomImpactReview({
           </p>
         </>
       )}
-      {error != null && <ErrorState error={error} />}
+      {error != null && !stale && !incomplete && <ErrorState error={error} />}
       <FormActions
         dirty
         pending={pending}
         onCancel={onClose}
         onBack={onBack}
         submitLabel={t("finder.saveRoom")}
-        disabled={!valid || !query.isSuccess || query.isFetching}
-        onSubmit={onConfirm}
+        disabled={!preview}
+        onSubmit={() => {
+          if (!preview) return;
+          const { starts_at, ends_at, preview_revision } = preview;
+          onConfirm({ starts_at, ends_at, preview_revision });
+        }}
       />
     </div>
   );

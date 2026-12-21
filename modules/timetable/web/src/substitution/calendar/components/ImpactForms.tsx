@@ -5,7 +5,7 @@ import {
   CommandForm,
   DateText,
   ErrorState,
-  Pagination,
+  MoreRows,
   RecordRow,
   Textarea,
   useTranslation,
@@ -13,7 +13,7 @@ import {
 } from "@bod/core";
 import { useState } from "react";
 
-import { impactReason, useEventImpactActions, useSelectionPreview } from "../api";
+import { impactLimits, impactReason, useEventImpactActions, useSelectionPreview } from "../api";
 
 export type ImpactSelection = Omit<ApplyTeachingImpact, "command_id" | "reason">;
 export interface SelectedImpactSummary {
@@ -84,7 +84,7 @@ export function ApplyImpactForm({
       </p>
       <p>{t("eventImpact.permanentUnaffected")}</p>
       <ul className="ui-plain-list">
-        {items.slice(offset, offset + 30).map((row) => (
+        {items.slice(0, offset + impactLimits.preview).map((row) => (
           <RecordRow key={row.key} title={row.title}>
             <p>
               <DateText value={row.startsAt} includeTime />
@@ -94,16 +94,15 @@ export function ApplyImpactForm({
           </RecordRow>
         ))}
       </ul>
-      <Pagination
+      <MoreRows
         offset={offset}
-        pageSize={30}
-        count={items.slice(offset, offset + 30).length}
+        pageSize={impactLimits.preview}
         total={items.length}
         onChange={setOffset}
       />
       <Textarea
         required
-        maxLength={1000}
+        maxLength={impactLimits.reason}
         label={t("eventImpact.reason")}
         value={reason}
         onChange={(e) => {
@@ -165,7 +164,7 @@ export function RevertImpactForm({
       <p>{t("eventImpact.revertHint")}</p>
       <Textarea
         required
-        maxLength={1000}
+        maxLength={impactLimits.revert}
         label={t("eventImpact.reason")}
         value={reason}
         onChange={(e) => setReason(e.target.value)}

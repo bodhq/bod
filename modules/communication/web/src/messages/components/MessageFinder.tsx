@@ -5,15 +5,15 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   RecordAttachments,
   useActiveNavigation,
+  usePagedRows,
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, FilterX, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -53,7 +53,7 @@ export function MessageFinder({
   });
   const [query, setQuery] = useState(origin?.term ?? initialQuery);
   const [term, setTerm] = useState(query);
-  const [offset, setOffset] = useState(origin?.offset ?? 0);
+
   const [composing, setComposing] = useState(false);
   useEffect(() => {
     const next = query.trim();
@@ -63,7 +63,6 @@ export function MessageFinder({
         session.lastResult = undefined;
         setOrigin(undefined);
         setTerm(next);
-        setOffset(0);
       },
       next ? 280 : 0,
     );
@@ -81,29 +80,33 @@ export function MessageFinder({
       : attachments === "with";
   const filtered = !!dates.from || !!dates.to || attachments !== "all";
   const ready = !!term || !!authorId || filesOnly || filtered;
-  const source = useQuery({
-    queryKey: [
-      "communication",
-      "search",
-      term,
-      conversationId,
-      authorId,
-      offset,
-      hasAttachments,
-      dates,
-    ],
-    queryFn: ({ signal }) =>
-      messageApi.search({
-        q: term,
+  const source = usePagedRows(
+    (offset) => ({
+      queryKey: [
+        "communication",
+        "search",
+        term,
         conversationId,
         authorId,
         offset,
         hasAttachments,
         dates,
-        signal,
-      }),
-    enabled: ready,
-  });
+      ],
+      queryFn: ({ signal }) =>
+        messageApi.search({
+          q: term,
+          conversationId,
+          authorId,
+          offset,
+          hasAttachments,
+          dates,
+          signal,
+        }),
+      enabled: ready,
+    }),
+    50,
+    1 + (origin?.offset ?? 0) / 50,
+  );
   const items = source.data ?? [];
   const references = useReferenceCards(items);
   const titleFor = useConversationTitles(!conversationId && items.length > 0);
@@ -117,7 +120,6 @@ export function MessageFinder({
     session.lastResult = undefined;
     setOrigin(undefined);
     setTerm(query.trim());
-    setOffset(0);
   };
   return (
     <Panel surface="plain" padded={false} className="communication-directory">
@@ -258,7 +260,7 @@ export function MessageFinder({
                   dates,
                   attachments,
                   expanded,
-                  offset,
+                  offset: Math.max(0, Math.ceil(items.length / 50) - 1) * 50,
                 };
                 onOpen(item.conversation_id, item.id);
               };
@@ -289,14 +291,13 @@ export function MessageFinder({
                 </li>
               );
             })}
+            {source.continuation.hasMore && (
+              <li>
+                <LoadMore {...source.continuation} />
+              </li>
+            )}
           </ul>
         )}
-        <Pagination
-          offset={offset}
-          count={items.length}
-          pending={source.isFetching}
-          onChange={setOffset}
-        />
       </div>
     </Panel>
   );

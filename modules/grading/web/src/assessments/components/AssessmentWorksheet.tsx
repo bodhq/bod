@@ -9,8 +9,8 @@ import {
   FormActions,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   ProgressMeter,
@@ -40,8 +40,8 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
   const editable =
     can("grading.manage") || (can("grading.write") && assessment.created_by === user?.id);
   const [incompleteOnly, setIncompleteOnly] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const roster = useAssessmentRoster(assessment, offset, true);
+
+  const roster = useAssessmentRoster(assessment, true);
   const outcomes = useOutcomes(assessment.id, editable);
   const actions = useAssessmentActions();
   const confirm = useConfirm();
@@ -167,7 +167,9 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                 )
               }
             >
-              {t("batchPublish")}
+              {t("batchPublish", {
+                count: mode === "grades" ? grades.length : visibleOutcomes.length,
+              })}
             </Button>
           ) : undefined
         }
@@ -348,15 +350,7 @@ export function AssessmentWorksheet({ assessment }: { assessment: AssessmentRead
                   : []),
               ]}
             />
-            <Pagination
-              offset={offset}
-              count={students.length}
-              pending={roster.isFetching || dirty}
-              onChange={(next) => {
-                setOffset(next);
-                setIncompleteOnly(false);
-              }}
-            />
+            <LoadMore {...roster.continuation} />
             {editable && (
               <>
                 {mode === "outcomes" && newEntries.length > 0 && (

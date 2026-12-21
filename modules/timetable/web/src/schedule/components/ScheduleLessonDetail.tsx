@@ -1,6 +1,6 @@
 import type { LessonDetailProps } from "./LessonDetailContext";
 
-import { DateText, useTranslation } from "@bod/core";
+import { DetailList, dateLabel, useTranslation, ValueGroup, ValueText } from "@bod/core";
 import { ChevronRight } from "lucide-react";
 
 import { LessonPopover } from "../../grid/components/LessonPopover";
@@ -35,45 +35,87 @@ export function ScheduleLessonDetail(props: LessonDetailProps) {
 
 function LessonSummaryWithChanges({ lesson, schedule, targets }: LessonDetailProps) {
   const { t } = useTranslation("timetable");
-  const change = lessonChanges(lesson);
-  const beforeTeacher = schedule.find((item) => item.teacher_id === lesson.original_teacher_id);
-  const beforeRoom = lesson.original_room_id
-    ? schedule.find((item) => item.room_id === lesson.original_room_id)
-    : null;
   return (
     <>
       <ScheduleLessonSummary lesson={lesson} targets={targets} />
-      {lesson.change_type === "modified" && (change.teacher || change.room || change.time) && (
-        <div className="ui-stack gap-1">
-          <h3 className="font-semibold">{t("board.before")}</h3>
-          {change.teacher && (
-            <p>
-              {beforeTeacher
-                ? t("copy.teacher", { value0: beforeTeacher.teacher_name })
-                : t("board.teacherChange")}
-            </p>
-          )}
-          {change.room && (
-            <p>
-              {lesson.original_room_id
-                ? beforeRoom
-                  ? t("copy.room2", {
-                      value0: beforeRoom.room_code ?? beforeRoom.room_name ?? t("copy.room"),
-                    })
-                  : t("board.roomChange")
-                : t("board.noRoom")}
-            </p>
-          )}
-          {change.time && (
-            <p>
-              <DateText value={lesson.original_starts_at} includeTime />
-              {" – "}
-              <DateText value={lesson.original_ends_at} includeTime />
-            </p>
-          )}
-        </div>
+      {lesson.change_type === "modified" && (
+        <ScheduleLessonChanges lesson={lesson} schedule={schedule} />
       )}
       {lesson.unresolved_reasons.length > 0 && <p>{t("copy.substitutionRequired")}</p>}
     </>
+  );
+}
+
+export function ScheduleLessonChanges({
+  lesson,
+  schedule,
+}: Pick<LessonDetailProps, "lesson" | "schedule">) {
+  const { t } = useTranslation("timetable");
+  const change = lessonChanges(lesson);
+  const items = [];
+  if (change.time)
+    items.push({
+      key: "time",
+      unknown: undefined,
+      label: t("detail.time"),
+      before: [lesson.original_starts_at, lesson.original_ends_at]
+        .map((time) => dateLabel(time, true))
+        .join(" – "),
+      after: [lesson.starts_at, lesson.ends_at].map((time) => dateLabel(time, true)).join(" – "),
+    });
+  if (change.teacher) {
+    // pri vyslovnem null neodvozujeme skryte jmeno z jine hodiny
+    const before =
+      "original_teacher_name" in lesson
+        ? lesson.original_teacher_name
+        : schedule.find(
+            (item) => item.teacher_id === lesson.original_teacher_id && item.teacher_name,
+          )?.teacher_name;
+    items.push({
+      key: "teacher",
+      label: t("detail.teacher"),
+      before: typeof before === "string" ? before : undefined,
+      unknown: t("detail.teacherChanged"),
+      after: lesson.teacher_name,
+    });
+  }
+  if (change.room) {
+    const previous =
+      "original_room_name" in lesson
+        ? undefined
+        : schedule.find(
+            (item) =>
+              item.room_id === lesson.original_room_id && (item.room_code || item.room_name),
+          );
+    const before =
+      "original_room_name" in lesson
+        ? lesson.original_room_name
+        : previous?.room_code || previous?.room_name;
+    items.push({
+      key: "room",
+      label: t("detail.room"),
+      before: lesson.original_room_id
+        ? typeof before === "string"
+          ? before
+          : undefined
+        : t("detail.noRoom"),
+      unknown: t("detail.roomChanged"),
+      after: lesson.room_code || lesson.room_name || t("detail.noRoom"),
+    });
+  }
+  if (!items.length) return null;
+  return (
+    <DetailList
+      items={items.map(({ key, label, before, after, unknown }) => ({
+        key,
+        label,
+        value: (
+          <ValueGroup>
+            <ValueText>{before ? t("detail.previous", { value: before }) : unknown}</ValueText>
+            <ValueText tone="info">{t("detail.now", { value: after })}</ValueText>
+          </ValueGroup>
+        ),
+      }))}
+    />
   );
 }

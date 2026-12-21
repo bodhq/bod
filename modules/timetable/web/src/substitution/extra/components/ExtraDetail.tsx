@@ -30,7 +30,7 @@ import { useState } from "react";
 import { PlanningIssues } from "../../../planning/analysis/components/PlanningIssues";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { useTeachingChoices } from "../../../workspace/hooks/useTeachingChoices";
-import { extraApi } from "../api";
+import { extraApi, extraLimits } from "../api";
 
 export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation("timetable");
@@ -50,7 +50,14 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
   const save = useMutation({
     retry: false,
     mutationFn: async () => {
-      if (!context.data || !chosen || context.isFetching) throw new Error(t("commands.changed"));
+      if (
+        !context.isSuccess ||
+        !chosen ||
+        !allowed.includes(chosen) ||
+        context.fetchStatus !== "idle" ||
+        (chosen === "publish" && blocked)
+      )
+        throw new Error(t("commands.changed"));
       await command(
         `extra-decision:${id}`,
         context.data.revision,
@@ -178,7 +185,7 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
                     <Textarea
                       label={t("extra.decisionNote")}
                       value={note}
-                      maxLength={10000}
+                      maxLength={extraLimits.decision}
                       onChange={(event) => setNote(event.target.value)}
                       disabled={save.isPending}
                     />
@@ -223,7 +230,8 @@ export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }
             submitTone={chosen && chosen !== "publish" ? "danger" : undefined}
             disabled={
               !chosen ||
-              context.isFetching ||
+              !context.isSuccess ||
+              context.fetchStatus !== "idle" ||
               !row ||
               !allowed.includes(chosen) ||
               (chosen === "publish" && blocked)

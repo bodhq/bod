@@ -10,7 +10,7 @@ export interface EnrollmentImpactProps {
   disabled: boolean;
 }
 
-type ImpactView = ComponentType<EnrollmentImpactProps> & {
+export type ImpactView = ComponentType<EnrollmentImpactProps> & {
   canAccess: (can: ReturnType<typeof usePermissions>) => boolean;
 };
 export function EnrollmentImpacts({
@@ -20,10 +20,10 @@ export function EnrollmentImpacts({
   const can = usePermissions();
   const { t } = useTranslation("school");
   const [selected, select] = useState("enrollment");
-  const timetable = useExtension<ImpactView>("school.enrollment-impact.timetable");
-  const assignments = useExtension<ImpactView>("school.enrollment-impact.assignments");
-  const forms = useExtension<ImpactView>("school.enrollment-impact.forms");
-  const calendar = useExtension<ImpactView>("school.enrollment-impact.calendar");
+  const timetable = useExtension("school.enrollment-impact.timetable");
+  const assignments = useExtension("school.enrollment-impact.assignments");
+  const forms = useExtension("school.enrollment-impact.forms");
+  const calendar = useExtension("school.enrollment-impact.calendar");
   const installed = { timetable, assignments, forms, calendar };
   const views = (["timetable", "assignments", "forms", "calendar"] as const).flatMap((id) => {
     const View = installed[id];

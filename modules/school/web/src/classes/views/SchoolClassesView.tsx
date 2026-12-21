@@ -32,6 +32,9 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   const [plan] = useQueryValue("fromPlan");
   const can = usePermissions();
   const fromPlan = !!plan && can("timetable.edit");
+  const groupQuery = new URLSearchParams({ schoolYear: String(model.yearId) });
+  if (model.selected) groupQuery.set("groupClass", String(model.selected.id));
+  if (fromPlan) groupQuery.set("plan", plan);
   const pending =
     model.classes.isPending || model.enrollments.isPending || model.students?.isPending;
   const failed = model.classes.isError || model.enrollments.isError;
@@ -45,8 +48,8 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
             <NavigationLink
               href={
                 fromPlan
-                  ? `/app/timetable?view=manage&step=groups&schoolYear=${encodeURIComponent(String(model.yearId))}&plan=${encodeURIComponent(plan)}`
-                  : `/app/school?evidence=teaching_groups&schoolYear=${encodeURIComponent(String(model.yearId))}`
+                  ? `/app/timetable?view=manage&step=groups&${groupQuery}`
+                  : `/app/school?evidence=teaching_groups&${groupQuery}`
               }
             >
               {t(fromPlan ? "groups.backToPlan" : "groups.openGroups")}

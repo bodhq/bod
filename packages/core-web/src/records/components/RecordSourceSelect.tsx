@@ -10,7 +10,7 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { SelectionButton } from "../../ui/forms/SelectionButton";
-import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { LoadMore } from "../../ui/navigation/LoadMore";
 import { searchText } from "../../ui/search";
 
 const chunk = 40;
@@ -135,13 +135,11 @@ function SourceOptionsList<T extends RecordSourceOption>({
           })}
           {matches.length > limit && (
             <li>
-              <NavigationButton
-                aria-label={t("records.more")}
-                size="default"
-                onClick={() => setLimit(limit + chunk)}
-              >
-                {t("records.more")}
-              </NavigationButton>
+              <LoadMore
+                loaded={limit}
+                hasMore={matches.length > limit}
+                onLoad={() => setLimit(limit + chunk)}
+              />
             </li>
           )}
         </ul>

@@ -7,7 +7,7 @@ import {
   DateText,
   DetailSection,
   dateLabel,
-  Pagination,
+  MoreRows,
   RecordRow,
   ValueGroup,
   ValueText,
@@ -23,7 +23,7 @@ export function EnrollmentReview({ m }: { m: EnrollmentModel }) {
   const offset = clampPageOffset(m.offset, preview.rows.length, 30);
   const rows = [...preview.rows]
     .sort((a, b) => Number(!!b.conflicts.length) - Number(!!a.conflicts.length))
-    .slice(offset, offset + 30);
+    .slice(0, offset + 30);
   return (
     <div className="ui-stack">
       <div className="ui-inline-summary">
@@ -135,13 +135,11 @@ export function EnrollmentReview({ m }: { m: EnrollmentModel }) {
             ))}
           </ul>
         </fieldset>
-        <Pagination
+        <MoreRows
           offset={offset}
           pageSize={30}
-          count={rows.length}
           total={preview.rows.length}
           onChange={m.setOffset}
-          pending={m.pending}
         />
         {m.resolutionChanged && <p role="status">{m.t("enrollment.recheckRequired")}</p>}
       </EnrollmentImpacts>

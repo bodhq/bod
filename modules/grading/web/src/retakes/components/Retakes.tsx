@@ -18,12 +18,12 @@ import {
   dateLabel,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
   Select,
   Textarea,
+  useCollectionSeries,
   useDomainCommand,
-  usePagedCollection,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -120,7 +120,7 @@ export function Retakes({ grade }: { grade: GradeRead }) {
 }
 function RetakeForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }) {
   const { t } = useTranslation("grading");
-  const candidates = usePagedCollection<GradeRead>("grading", "/api/v1/grading/grades", {
+  const candidates = useCollectionSeries<GradeRead>("grading", "/api/v1/grading/grades", {
     student_id: grade.student_id,
     subject_id: grade.subject_id,
     group_id: grade.group_id,
@@ -180,15 +180,7 @@ function RetakeForm({ grade, onClose }: { grade: GradeRead; onClose: () => void 
                 </option>
               ))}
           </Select>
-          <Pagination
-            offset={candidates.offset}
-            count={candidates.data?.length ?? 0}
-            pending={candidates.isFetching}
-            onChange={(offset) => {
-              set({ ...values, target: "" });
-              candidates.setOffset(offset);
-            }}
-          />
+          <LoadMore {...candidates.continuation} />
         </>
       )}
       <ChoiceGroup

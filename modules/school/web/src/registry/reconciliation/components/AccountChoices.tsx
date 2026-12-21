@@ -7,7 +7,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
   useTranslation,
   ValueText,
@@ -78,13 +78,7 @@ export function AccountChoices({
           })}
         </ul>
       )}
-      <Pagination
-        offset={m.offset}
-        pageSize={20}
-        count={m.query.data?.length ?? 0}
-        pending={m.query.isPending}
-        onChange={m.setOffset}
-      />
+      <LoadMore {...m.query.continuation} />
     </div>
   );
 }

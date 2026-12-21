@@ -485,49 +485,49 @@
     background: color-mix(in srgb, var(--color-brand-base) 35%, transparent);
   }
 }
-:root[data-accent="lime"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="lime"] {
   --color-brand-base: var(--bod-accents-lime-base);
   --edge-primary: var(--bod-accents-lime-edge);
   --color-brand-accessible: var(--bod-accents-lime-accessible);
   --color-brand-text: var(--bod-accents-lime-text);
 }
-:root[data-accent="cyan"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="cyan"] {
   --color-brand-base: var(--bod-accents-cyan-base);
   --edge-primary: var(--bod-accents-cyan-edge);
   --color-brand-accessible: var(--bod-accents-cyan-accessible);
   --color-brand-text: var(--bod-accents-cyan-text);
 }
-:root[data-accent="purple"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="purple"] {
   --color-brand-base: var(--bod-accents-purple-base);
   --edge-primary: var(--bod-accents-purple-edge);
   --color-brand-accessible: var(--bod-accents-purple-accessible);
   --color-brand-text: var(--bod-accents-purple-text);
 }
-:root[data-accent="pink"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="pink"] {
   --color-brand-base: var(--bod-accents-pink-base);
   --edge-primary: var(--bod-accents-pink-edge);
   --color-brand-accessible: var(--bod-accents-pink-accessible);
   --color-brand-text: var(--bod-accents-pink-text);
 }
-:root[data-accent="orange"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="orange"] {
   --color-brand-base: var(--bod-accents-orange-base);
   --edge-primary: var(--bod-accents-orange-edge);
   --color-brand-accessible: var(--bod-accents-orange-accessible);
   --color-brand-text: var(--bod-accents-orange-text);
 }
-:root[data-accent="mint"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="mint"] {
   --color-brand-base: var(--bod-accents-mint-base);
   --edge-primary: var(--bod-accents-mint-edge);
   --color-brand-accessible: var(--bod-accents-mint-accessible);
   --color-brand-text: var(--bod-accents-mint-text);
 }
-:root[data-accent="yellow"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="yellow"] {
   --color-brand-base: var(--bod-accents-yellow-base);
   --edge-primary: var(--bod-accents-yellow-edge);
   --color-brand-accessible: var(--bod-accents-yellow-accessible);
   --color-brand-text: var(--bod-accents-yellow-text);
 }
-:root[data-accent="neutral"] {
+:is(:root, .ui-button[data-size="tile"])[data-accent="neutral"] {
   --color-brand-base: var(--bod-accents-neutral-base);
   --edge-primary: var(--bod-accents-neutral-edge);
   --color-brand-accessible: var(--bod-accents-neutral-accessible);

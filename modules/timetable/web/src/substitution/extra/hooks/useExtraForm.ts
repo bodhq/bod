@@ -1,9 +1,6 @@
-import type { VersionOverview } from "@bod/api-client";
-
 import {
   addDays,
   personIdFor,
-  request,
   rowLabel,
   schoolInstant,
   today,
@@ -16,6 +13,7 @@ import { schoolRole } from "@bod/school";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { getVersionOverview } from "../../../planning/versions/api";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { useTeachingChoices } from "../../../workspace/hooks/useTeachingChoices";
 import { useTeachingResources } from "../../hooks/useTeachingResources";
@@ -72,7 +70,8 @@ export function useExtraForm(onSaved: () => void) {
     gcTime: 0,
     mutationFn: async () => {
       if (!valid) throw new Error(t("extra.invalid"));
-      const versionId = versions.rows[0]?.id;
+      const id = versions.rows[0]?.id;
+      const versionId = typeof id === "string" ? id : "";
       if (!teacher && !versionId) throw new Error(t("extra.noContext"));
       const payload = {
         ...selected,
@@ -85,12 +84,7 @@ export function useExtraForm(onSaved: () => void) {
       if (prepared.current?.key !== key) {
         const revision = teacher
           ? (await requestApi.ownTeaching(today(), addDays(today(), 1), 0)).revision
-          : (
-              await request<VersionOverview>(
-                "GET",
-                `/api/v1/timetable/timetable-versions/${versionId}/overview`,
-              )
-            ).revision;
+          : (await getVersionOverview(versionId)).revision;
         prepared.current = { key, revision };
       }
       try {
