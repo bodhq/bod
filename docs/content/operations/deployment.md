@@ -65,7 +65,8 @@ Karta **Komunita** popisuje připravované integrace. Instalace z ní zatím
 není dostupná.
 
 Pokud se načetla agenda Škola a máte také oprávnění `people.manage`,
-na kartě **Profily** můžete vybrat vestavěný [profil osob](../development/modules.md#komunitní-datové-profily).
+vyberte na kartě **Agendy** modul **Škola** a otevřete **Importovat osoby z CSV**.
+Tím zobrazíte [vestavěný import osob](../development/modules.md#vestavěný-import-osob).
 Zkontrolujte revizi, otisk profilu, požadovaná oprávnění a sloupce CSV.
 Výběr platí pro jeden import. Vložte obsah CSV a odešlete ho ke kontrole
 na server školy.

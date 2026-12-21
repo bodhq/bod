@@ -122,13 +122,84 @@ Příkaz předpokládá, že je agenda zapojená do uv/pnpm workspace a má pot�
 manifesty. Nevydávejte odlišný obsah pod stejnou verzí. Celý postup publikace,
 platformních variant a release katalogu popisuje [CI a vydávání](releases.md).
 
-## Komunitní datové profily
+## Komunitní moduly
 
-### Implementovaný kontrakt 1
+Školní agenda, integrace i převod dat mohou používat stejný manifest
+`module.json`. Identitu, závislosti, vlastnictví tabulek a oprávnění kontroluje
+[společný balíček bod-module-kit](../../../packages/module-kit/bod_module_kit/__init__.py).
+Původ modulu a jeho účel jsou samostatné údaje.
+
+V knihovně školy rozlišujte tři různé informace.
+
+| Zdroj | Co z něj zjistíte |
+| --- | --- |
+| [Plány](../../../apps/web/src/application/module-library/plans.json) | Zamýšlený rozsah integrace a podmínky, které zbývá ověřit |
+| [Přehled vydání](../../../apps/web/src/application/module-library/community.json) | Zveřejněné verze, požadované jádro a případné stažení vydání |
+| API školy | Agendy dostupné v konkrétní instalaci |
+
+Přehled vydání je součástí sestavení webu. K jeho zobrazení škola
+nepotřebuje připojení k externímu katalogu. Záznam v přehledu nespouští
+kód modulu, nepřiděluje oprávnění ani neprovádí instalaci. Příkaz `bod`
+pro správu školy používá [katalog instalačních balíčků](releases.md)
+konkrétního vydání systému.
+
+### Převzetí přehledu vydání
+
+V kořeni bodu ověřte formát místního přehledu. Máte-li nový soubor
+`public.json`, ověřte před zápisem jeho původ a revizi. Následující příkazy
+postupně zkontrolují místní data, převezmou novou revizi a porovnají výsledek
+se zdrojem.
+
+```sh
+pnpm catalog:check
+pnpm catalog:check /cesta/k/public.json --write
+pnpm catalog:check /cesta/k/public.json
+```
+
+[Validátor přehledu](../../../apps/web/src/application/module-library/community-index.ts)
+kontroluje formát, jedinečnost vydání a soulad revize se stavem vydání.
+[Při zápisu](../../../apps/web/config/community-index.ts) nelze smazat
+historii ani změnit obsah existující verze. Zařazenou verzi lze pouze
+stáhnout z nabídky.
+
+### Výběr verze ve školní knihovně
+
+Každý modul má v knihovně jeden detail. Výchozí volbou je nejnovější
+zařazená verze pro jádro školy. Pokud taková verze chybí, zobrazí se
+nejnovější zařazené vydání s požadavkem na jiné jádro, případně historie
+stažených verzí. Shoda verzí jádra sama nedokládá funkčnost modulu.
+Školní katalog zobrazuje jen webové agendy. Závislost bez potvrzení
+může být na serveru dostupná bez webového rozhraní. Seznam oprávnění
+popisuje vlastní oprávnění modulu a neurčuje práva přihlášeného uživatele.
+
+Po zařazení prvního vydání nahradí detail modulu plán se stejným ID.
+Přímé odkazy zůstávají platné. Stažení se projeví po převzetí nové revize
+a opětovném nasazení webu. Školní data ani běžící instalaci tím nezměníte.
+
+### Jak přidat záměr do katalogu
+
+Záměr popisuje budoucí použití a jeho omezení. Nezakládá instalační
+balíček, oprávnění ani nový zdroj dat pro školu.
+
+1. V [seznamu plánů](../../../apps/web/src/application/module-library/plans.json)
+   přidejte do příslušné skupiny stabilní identifikátor a název.
+   Identifikátor musí být jedinečný napříč skupinami i agendami.
+2. Do [českého](../../../apps/web/src/application/i18n/plans-cs.json)
+   a [anglického](../../../apps/web/src/application/i18n/plans-en.json)
+   slovníku přidejte `scope.<id>` pro rozsah a `limit.<id>` pro konkrétní
+   podmínku, kterou zbývá ověřit. Nová skupina potřebuje také
+   `category.<skupina>`. Pro kontrolu spusťte `pnpm --filter @bod/web typecheck`.
+Lokální plány jsou dostupné i při prázdném přehledu vydání.
+
+## Vestavěný import osob
+
+Import osob je funkce agendy Škola. Profil popisuje konkrétní mapování
+sloupců CSV pro tento import. K jeho použití stačí školní server s agendou
+Škola a příslušná oprávnění.
 
 Vestavěný [profil osob](../../../modules/school/api/bod_school/import_profiles.py)
 popisuje formát CSV, mapování hlaviček, stabilní zdroj, verzi kontraktu,
-identifikátor a revizi profilu. Vyžaduje jádro `0.2.1`, agendu `school`
+identifikátor a revizi profilu. Vyžaduje shodnou verzi jádra, agendu `school`
 a oprávnění `school.manage` a `people.manage`. Žádná oprávnění nepřidává.
 Vlastníkem schématu a migrací zůstává agenda školy. Profil nemá SQL ani
 spustitelné výrazy. Server udržuje vlastní mapování, klient předává pouze
@@ -144,26 +215,3 @@ Před vytvořením náhledu se ověří oprávnění, známá verze kontraktu, k
 jádra a otisk profilu včetně požadovaných práv. Nový otisk musí správce
 výslovně vybrat. Automatické převzetí nového otisku klientem by obešlo účel
 tohoto kroku. Kontrola otisku sama o sobě neověřuje původ balíčku.
-
-### Návrh pro externí pluginy
-
-Adaptéry jednotlivých systémů mají žít mimo tento repozitář. Před návrhem
-adaptéru potřebujeme anonymizovanou ukázku, verzi formátu, kódování a popis
-změn mezi dvěma exporty. Pro přijímací řízení musí obsahovat stabilní ID
-uchazeče, přihlášky, školy, oboru a kola. U školní evidence potřebujeme
-oddělené identifikátory osoby, rodičovské vazby, třídy, školního roku a období
-platnosti. Zahrňte shodná jména, sourozence, změnu třídy a zrušenou vazbu.
-
-Budoucí správce rozšíření má před aktivací ověřit podpis vydavatele vůči
-schválenému klíči školy, otisk obsahu a verzi kontraktu. Uloží rozhodnutí
-správce pro školu, vydavatele, verzi a přesný rozsah oprávnění. Přidání práva
-nebo změna vydavatele zastaví aktualizaci do nového schválení. Nepodporovaná
-verze či nevyřešená závislost zastaví instalaci před migrací.
-
-Nedůvěryhodný kód se nesmí importovat do procesu API. Případný převodník
-poběží v odděleném procesu bez přístupu k databázi, síti a klíčům školy.
-Dostane pouze schválený vstup, časový a paměťový limit. Jádro znovu ověří
-datový výstup a předá jej existujícímu náhledu agendy. Odebrání zakáže nový
-import, zruší oprávnění pluginu a odstraní jeho pracovní soubory. Importované
-osoby a historii agendy zachová. Instalátor, úložiště podpisů a izolované
-spouštění externího kódu jsou zatím návrh.

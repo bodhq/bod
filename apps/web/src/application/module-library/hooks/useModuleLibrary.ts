@@ -12,14 +12,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useModuleFailures, useModules } from "../../catalog";
-
-const plans = [
-  ["bakalari", "Bakaláři", "migration"],
-  ["edupage", "EduPage", "migration"],
-  ["online", "Škola OnLine", "migration"],
-  ["msmt", "MŠMT", "reporting"],
-  ["dipsy", "DiPSy", "admissions"],
-] as const;
+import { extensionOwner } from "../../module-extensions";
+import { index } from "../community";
+import { useCommunityModules } from "./useCommunityModules";
 
 export function useModuleLibrary() {
   const { t } = useTranslation("library");
@@ -30,6 +25,7 @@ export function useModuleLibrary() {
   const role = modules.map((module) => module.audience?.(user)).find(Boolean);
   const catalog = useQuery(pluginCatalogQuery);
   const profiles = useExtension("system.import-profiles");
+  const owner = extensionOwner("system.import-profiles");
   const Profiles = can("people.manage") && can("school.manage") ? profiles : undefined;
   const [requested, setSection] = useQueryValue("library");
   const [selection, select] = useQueryValue("moduleId");
@@ -37,9 +33,8 @@ export function useModuleLibrary() {
   const sections = [
     { value: "installed", label: t("installedTab") },
     { value: "community", label: t("communityTab") },
-    ...(Profiles ? [{ value: "profiles", label: t("profilesTab") }] : []),
   ];
-  const section = sections.find((item) => item.value === requested)?.value ?? "installed";
+  const section = requested === "community" ? "community" : "installed";
   const active = new Map(modules.map((module) => [module.id, module]));
   const name = (id: string) => {
     const item = active.get(id);
@@ -48,20 +43,10 @@ export function useModuleLibrary() {
       : (catalog.data?.modules.find((row) => row.id === id)?.title ?? id);
   };
   const matches = textMatcher(query, "words");
+  const { entries, chooseVersion } = useCommunityModules(catalog.data?.core_version, active, name);
   const items =
     section === "community"
-      ? plans.map(([value, label, purpose]) => ({
-          value,
-          label,
-          status: "planned" as const,
-          description: t(`scope.${value}`),
-          details: [
-            { key: "purpose", label: t("purpose"), value: t(purpose) },
-            { key: "limit", label: t("limit"), value: t(`limit.${value}`) },
-          ],
-          dependency: undefined,
-          href: undefined,
-        }))
+      ? entries
       : (catalog.data?.modules ?? []).map(({ id, version, requires }) => {
           const module = active.get(id);
           const failure = failures.find((row) => row.id === id);
@@ -102,13 +87,35 @@ export function useModuleLibrary() {
       item.value,
       item.description,
       t(item.status),
+      ...("versions" in item
+        ? item.versions.flatMap((row) => [row.version, row.core, t(row.status)])
+        : []),
       ...item.details.map((row) => row.value),
     ),
   );
+  const current = visible.find((item) => item.value === selection) ?? visible[0];
   return {
     t,
+    revision: index.revision,
+    release:
+      current && "versions" in current
+        ? {
+            version: current.selectedVersion,
+            options: current.versions,
+            select: (next: string) => chooseVersion({ id: current.value, version: next }),
+          }
+        : undefined,
     catalog,
-    Profiles,
+    Profiles: requested === "profiles" ? Profiles : undefined,
+    openImport:
+      Profiles && current?.status === "ready" && current.value === owner
+        ? () => setSection("profiles", { moduleId: owner })
+        : undefined,
+    closeImport: () => {
+      search("");
+      setSection("installed", { moduleId: owner });
+    },
+    ownerName: name(owner),
     activeModules: [...active.keys()],
     sections,
     section,
@@ -124,6 +131,6 @@ export function useModuleLibrary() {
       select(id);
     },
     select: (id: string) => select(id, {}, { replace: true }),
-    current: visible.find((item) => item.value === selection) ?? visible[0],
+    current,
   };
 }

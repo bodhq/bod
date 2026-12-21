@@ -65,6 +65,11 @@ protože prohlížeč i federovaný runtime mohou uchovávat neúspěšný impor
 
 ## Moduly
 
+[Komunitní moduly](modules.md#komunitní-moduly) sdílejí s agendami bodu
+manifest a pravidla závislostí. Registr návrhů vydání, katalog instalačních
+balíčků a seznam agend právě běžících ve škole mají různé účely. Samotné
+zařazení do registru ve škole žádný modul neaktivuje.
+
 Backend se distribuuje jako wheel s entry pointem ve skupině `bod.modules`.
 Jádro ho objeví přes `importlib.metadata.entry_points`, načte metadata a
 v pořadí závislostí zaregistruje jeho modely a routery. Nikdy neinstalovaný modul

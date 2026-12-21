@@ -35,6 +35,10 @@ const owners = {
   "timetable.lesson-detail": "classbook",
 } satisfies Record<Exclude<keyof ModuleExtensions, "access.audit-titles">, string>;
 
+export function extensionOwner(key: keyof typeof owners) {
+  return owners[key];
+}
+
 function validContribution(id: string, key: string, value: unknown) {
   if (!Object.hasOwn(owners, key) || owners[key as keyof typeof owners] !== id) return false;
   if (typeof value !== "function") return false;

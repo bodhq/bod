@@ -2,13 +2,7 @@ import type { ProfileDescription } from "@bod/api-client/types.gen";
 
 import { zMigrationProfile } from "@bod/api-client/zod.gen";
 
-// server nabizi profily, web umi zobrazit nahled jen pro overenou revizi importu osob
-const personImport = {
-  id: "school-person-csv",
-  revision: 1,
-  permissions: ["school.manage", "people.manage"],
-  columns: ["external_id", "first_name", "last_name", "role"],
-} as const;
+import personImport from "./person-profile.json";
 
 export const contractVersion = zMigrationProfile.shape.contract_version.parse(undefined);
 const format = zMigrationProfile.shape.format.parse(undefined);
@@ -24,8 +18,8 @@ export function profileIssue(
   if (profile.contract_version !== contractVersion || profile.format !== format)
     return "profiles.unsupportedContract";
   if (
-    profile.dependencies.length !== 1 ||
-    profile.dependencies[0] !== "school" ||
+    profile.dependencies.length !== personImport.dependencies.length ||
+    !personImport.dependencies.every((id) => profile.dependencies.includes(id)) ||
     profile.permissions.length !== personImport.permissions.length ||
     !personImport.permissions.every((permission) => profile.permissions.includes(permission))
   )

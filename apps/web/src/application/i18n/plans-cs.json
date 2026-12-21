@@ -1,0 +1,15 @@
+{
+  "category.migration": "Převod dat do školy",
+  "category.reporting": "Výkazy školní matriky",
+  "category.admissions": "Přijímací řízení",
+  "scope.bakalari": "Import osob a tříd z exportu Bakalářů.",
+  "limit.bakalari": "Verzi exportu, rodinné vazby a opakovaný import bez duplicit.",
+  "scope.edupage": "Převod osob, tříd a vazeb mezi soubory EduPage.",
+  "limit.edupage": "Kódování souborů a zachování identifikátorů při změně třídy.",
+  "scope.online": "Převod údajů o žácích a jejich zařazení do tříd ze Školy OnLine.",
+  "limit.online": "Platnost zařazení při přestupu nebo ukončení studia.",
+  "scope.msmt": "Příprava a kontrola výstupů pro konkrétní sběr MŠMT.",
+  "limit.msmt": "Verzi formátu, přílohy a přijetí výstupu pro daný sběr.",
+  "scope.dipsy": "Převod přihlášek a výsledků pro konkrétní kolo DiPSy.",
+  "limit.dipsy": "Spárování uchazeče, oboru a kola i způsob předávání dat."
+}

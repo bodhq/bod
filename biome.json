@@ -69,6 +69,10 @@
   },
   "overrides": [
     {
+      "includes": ["apps/web/src/application/module-library/community.json"],
+      "formatter": { "enabled": false }
+    },
+    {
       "includes": ["modules/school/api/bod_school/registry/data/ss_026_code_lists.json"],
       "formatter": {
         "enabled": false

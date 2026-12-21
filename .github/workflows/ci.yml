@@ -73,6 +73,7 @@ jobs:
       - uses: ./.github/actions/setup-env
         with:
           python: "false"
+      - run: corepack pnpm catalog:check
       - run: corepack pnpm gen:client
       - run: scripts/run python3 scripts/checks.py lint
       - run: scripts/run python3 scripts/checks.py typecheck

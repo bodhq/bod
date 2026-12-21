@@ -1,8 +1,8 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
-  "profiles.title": "Importní profily školy",
-  "profiles.hint": "Profily nabízí server této školy. Před zápisem zkontrolujete náhled změn.",
+  "profiles.title": "Import osob",
+  "profiles.hint": "Vyberte formát souboru. Před zápisem zkontrolujete náhled změn.",
   "profiles.empty": "Server nenabízí žádné importní profily.",
   "profiles.person": "Import osob z CSV",
   "profiles.role": "Role osoby",
@@ -31,8 +31,8 @@ export const cs = {
 };
 
 export const en = {
-  "profiles.title": "School import profiles",
-  "profiles.hint": "Profiles come from this school's server. Review the changes before saving.",
+  "profiles.title": "Import people",
+  "profiles.hint": "Choose the file format. Review the changes before saving.",
   "profiles.empty": "The server offers no import profiles.",
   "profiles.person": "Import people from CSV",
   "profiles.role": "Person role",
