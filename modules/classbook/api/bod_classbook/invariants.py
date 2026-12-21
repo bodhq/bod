@@ -147,9 +147,17 @@ def timetable_apply_changes(
         "Zápis třídnice nelze automaticky upravit.",
         reason="classbook_change_requires_correction",
     )
+    audit_fields = {
+        "lesson_occurrence_id",
+        "starts_at",
+        "ends_at",
+        "actual_teacher_id",
+        "actual_room_id",
+        "updated_at",
+    }
     for item in impacts:
         entity = repo.entity(ClassbookEntries, {"id": item["source_id"]})
-        old = entity.model_dump(mode="json")
+        old = entity.model_dump(mode="json", include=audit_fields)
         target = targets[item["occurrence_id"]]
         entity.starts_at, entity.ends_at = target["starts_at"], target["ends_at"]
         entity.actual_teacher_id, entity.actual_room_id = (
@@ -165,6 +173,7 @@ def timetable_apply_changes(
             "classbook_entries",
             str(entity.id),
             before=old,
-            after=entity.model_dump(mode="json") | {"reason": "timetable_change"},
+            after=entity.model_dump(mode="json", include=audit_fields)
+            | {"reason": "timetable_change"},
             operation="updated",
         )
