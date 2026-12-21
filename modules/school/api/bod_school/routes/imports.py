@@ -238,11 +238,12 @@ def confirm(
             plan.data = plan.data | {"result": response}
             current.repo.add(plan)
             current.repo.flush()
-            return response
+            return {"plan_id": str(plan_id)}
 
-        return execute(
-            current.repo, fresh, payload, "school.import_confirm", plan_id, apply
-        )
+        execute(current.repo, fresh, payload, "school.import_confirm", plan_id, apply)
+        if plan.status != "completed" or "result" not in plan.data:
+            reject("import_result_unavailable", "Výsledek importu není dostupný.")
+        return dict(plan.data["result"])
 
     return current.transaction(actor, "school.manage", action)
 
@@ -319,18 +320,25 @@ def profile_preview(
     return current.transaction(actor, "school.manage", action)
 
 
+def owned_import(
+    current: SchoolDomainService, actor: AccessContext, plan_id: UUID
+) -> dict[str, Any]:
+    plan = current.repo.one("core_operation_plans", id=plan_id)
+    authorize(
+        plan["kind"] == "school.import" and plan["created_by"] == actor.user.id,
+        "Import není dostupný.",
+    )
+    if plan["data"]["request"].get("mode") == "records":
+        current.access.require(actor, "people.manage")
+    return plan
+
+
 @router.get("/{plan_id}", response_model=ImportPreview)
 def status(plan_id: UUID, actor: CurrentContextDep, session: SessionDep) -> object:
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> ImportPreview:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
-        if plan["data"]["request"].get("mode") == "records":
-            current.access.require(fresh, "people.manage")
+        plan = owned_import(current, fresh, plan_id)
         profile = plan["data"].get("profile")
         can_confirm = (
             plan["status"] == "preview"
@@ -391,11 +399,7 @@ def result_page(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> dict[str, Any]:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
+        plan = owned_import(current, fresh, plan_id)
         result = plan["data"].get("result", {}).get("rows", [])
         return {
             "plan_id": plan_id,
@@ -420,11 +424,7 @@ def parent_link_result_page(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> dict[str, Any]:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
+        plan = owned_import(current, fresh, plan_id)
         result = plan["data"].get("result", {}).get("parent_links", [])
         return {
             "plan_id": plan_id,
@@ -449,11 +449,7 @@ def parent_result_page(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> dict[str, Any]:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
+        plan = owned_import(current, fresh, plan_id)
         result = plan["data"].get("result", {}).get("parents", [])
         return {
             "plan_id": plan_id,
@@ -558,12 +554,9 @@ def records_result(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> object:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
-        current.access.require(fresh, "people.manage")
+        plan = owned_import(current, fresh, plan_id)
+        if plan["data"]["request"].get("mode") != "records":
+            current.access.require(fresh, "people.manage")
         records = plan["data"].get("result", {}).get("records", [])
         if unissued_only:
             from sqlalchemy import select
