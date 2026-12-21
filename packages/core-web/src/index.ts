@@ -65,8 +65,10 @@ export {
   Attachments,
   RecordAttachments,
 } from "./media/components/Attachments";
+export { StoredAttachments } from "./media/components/StoredAttachments";
 export { readDelimited } from "./media/delimited";
 export { useAttachmentList } from "./media/hooks/useAttachments";
+export { useAttachmentUploads } from "./media/hooks/useAttachmentUploads";
 export { type PluginCatalog, pluginCatalogQuery } from "./modules/catalog";
 export { ExtensionProvider, useExtension } from "./modules/extensions";
 export { modulePage } from "./modules/module-page";
@@ -98,6 +100,7 @@ export { ResourceWorkspace } from "./records/components/ResourceWorkspace";
 export { WorkflowDialog } from "./records/components/WorkflowDialog";
 export { field } from "./records/fields";
 export { rowLabel, shortId, valueLabels } from "./records/format";
+export { useDraftSave } from "./records/hooks/useDraftSave";
 export { useRecordData, useRecordQuery } from "./records/hooks/useRecordData";
 export { useRecordOptions } from "./records/hooks/useRecordOptions";
 export { useReferenceNames } from "./records/hooks/useReferenceNames";

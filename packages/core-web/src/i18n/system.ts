@@ -2,6 +2,10 @@ import type { MessageShape } from "./catalog";
 
 export const cs = {
   "command.verify": "Ověřit výsledek",
+  "command.reload": "Načíst uložený koncept",
+  "command.reloadTitle": "Nahradit rozepsané změny?",
+  "command.reloadHint":
+    "Uložený koncept nahradí obsah editoru včetně výběru příloh. Neuložené změny ztratíte.",
   "command.saved": "Uloženo",
   "command.inputsMissing": "Chybí aktuální podklady. Obnovte údaje a zkuste akci znovu.",
   "command.uncertain":
@@ -65,6 +69,10 @@ export const cs = {
 
 export const en = {
   "command.verify": "Verify result",
+  "command.reload": "Load saved draft",
+  "command.reloadTitle": "Replace your changes?",
+  "command.reloadHint":
+    "The saved draft will replace your work and selected attachments. You will lose unsaved changes.",
   "command.saved": "Saved",
   "command.inputsMissing": "Current inputs are missing. Refresh the data and try again.",
   "command.uncertain":

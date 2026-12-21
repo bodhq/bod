@@ -9,7 +9,6 @@ import type {
   RevisionCommand,
   SubmissionHistoryRead,
   SubmissionRead,
-  SubmitAssignment,
   WorkGroupCreate,
 } from "@bod/api-client";
 
@@ -51,8 +50,6 @@ export function useAssignmentActions() {
       command.mutateAsync({ path: "/api/v1/assignments", body }),
     publish: (id: string, body: Omit<RevisionCommand, "command_id">) =>
       command.mutateAsync({ path: `/api/v1/assignments/${id}/publish`, body }),
-    submit: (id: string, body: Omit<SubmitAssignment, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/assignments/${id}/submissions`, body }),
     feedback: (id: string, body: Omit<Feedback, "command_id">) =>
       command.mutateAsync({ path: `/api/v1/assignments/submissions/${id}/feedback`, body }),
     returnWork: (id: string, body: Omit<Feedback, "command_id">) =>

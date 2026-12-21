@@ -14,8 +14,8 @@ import { LocalAttachment } from "./AttachmentPreview";
 
 export function useMediaSelection() {
   const { t } = useTranslation();
-  return (files: File[], incoming: File[], multiple = true) => {
-    const selection = selectMediaFiles(multiple ? files : [], incoming, multiple ? 20 : 1);
+  return (files: File[], incoming: File[], multiple = true, limit?: number) => {
+    const selection = selectMediaFiles(multiple ? files : [], incoming, multiple ? limit : 1);
     const skipped = selection.rejected[0];
     if (!skipped) return { files: selection.files, error: "" };
     if (!multiple) return { files, error: t("media.invalid") };
@@ -68,22 +68,31 @@ export function AttachmentPicker({
   onChange,
   disabled,
   multiple = false,
+  limit,
 }: {
   files: File[];
   onChange: (files: File[]) => void;
   disabled?: boolean;
   multiple?: boolean;
+  limit?: number;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState("");
+  const [warning, setWarning] = useState<{ message: string; selection: File[]; limit?: number }>();
+  const error =
+    warning &&
+    warning.limit === limit &&
+    warning.selection.length === files.length &&
+    warning.selection.every((file, i) => file === files[i])
+      ? warning.message
+      : undefined;
   const [dragging, setDragging] = useState(false);
   const choose = useMediaSelection();
   const select = (incoming: File[]) => {
     if (disabled || !incoming.length) return;
-    const next = choose(files, incoming, multiple);
-    setError(next.error);
+    const next = choose(files, incoming, multiple, limit);
+    setWarning(next.error ? { message: next.error, selection: next.files, limit } : undefined);
     if (next.files.length && (!multiple || next.files.length > files.length)) onChange(next.files);
   };
   const label = t(
@@ -149,13 +158,13 @@ export function AttachmentPicker({
       </NavigationButton>
       {error && (
         <p className="media-error" role="alert">
-          {error} {t("media.accepted")}
+          {error}
         </p>
       )}
       <AttachmentQueue
         files={files}
         onChange={(next) => {
-          setError("");
+          setWarning(undefined);
           onChange(next);
         }}
         disabled={disabled}

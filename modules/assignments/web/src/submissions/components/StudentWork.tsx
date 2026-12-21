@@ -1,25 +1,58 @@
-import type { AssignmentDraftRead, SaveAssignmentDraft } from "@bod/api-client";
+import type { AssignmentDraftRead } from "@bod/api-client";
 
+import { zSaveAssignmentDraft, zSubmitAssignment } from "@bod/api-client/zod.gen";
 import {
   AttachmentPicker,
   Button,
   CommandForm,
   DateText,
   ErrorState,
-  isUncertainCommandError,
   LoadingState,
   Panel,
   PanelHeader,
+  StoredAttachments,
   Textarea,
+  TextContent,
   toast,
-  useConfirm,
+  useDraftSave,
   usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { useWorkActions, workQuery } from "../work-api";
+
+const fileLimit = zSaveAssignmentDraft.shape.file_ids.unwrap().unwrap().toJSONSchema().maxItems;
+const submissionLimit = zSubmitAssignment.shape.file_ids.unwrap().toJSONSchema().maxItems;
+const textLimit = zSaveAssignmentDraft.shape.text.unwrap().unwrap().maxLength ?? undefined;
+const submitText = zSubmitAssignment.shape.text;
+
+export function ClosedDraft({ assignmentId }: { assignmentId: string }) {
+  const { t } = useTranslation("assignments");
+  const query = useQuery(workQuery(assignmentId));
+  const draft = query.data;
+  return (
+    <Panel className="ui-stack">
+      <PanelHeader title={t("work.title")} description={t("work.closed")} />
+      {query.isPending ? (
+        <LoadingState />
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : draft ? (
+        <>
+          <p>
+            {t("work.saved")} <DateText value={draft.updated_at} includeTime />
+          </p>
+          {draft.text && <TextContent>{draft.text}</TextContent>}
+          <StoredAttachments ids={draft.file_ids ?? []} label={t("work.title")} />
+        </>
+      ) : (
+        <p>{t("work.unavailable")}</p>
+      )}
+    </Panel>
+  );
+}
 
 export function StudentWork({
   assignmentId,
@@ -78,73 +111,33 @@ function WorkEditor({
 }) {
   const { t } = useTranslation("assignments");
   const { t: coreT } = useTranslation();
-  const confirm = useConfirm();
+
   const actions = useWorkActions(assignmentId);
-  const canAttach = usePermissions()("profile.self.update");
+  const can = usePermissions();
+  const canAttach = can("media.upload") || can("profile.self.update");
+  const [ids, setIds] = useState(draft?.file_ids ?? []);
   const [files, setFiles] = useState<File[]>([]);
   const [stored, setStored] = useState(draft);
   const [text, setText] = useState(draft?.text ?? previous ?? "");
-  const [saving, setSaving] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [conflict, setConflict] = useState(false);
-  const original = useRef<Omit<SaveAssignmentDraft, "command_id"> | null>(null);
-  const modified = files.length > 0 || text !== (stored?.text ?? previous ?? "");
-  const close = () => {
-    if (saving) return;
-    if (!uncertain) return onClose();
-    confirm({
-      title: coreT("command.closeTitle"),
-      description: coreT("command.closeHint"),
-      confirmLabel: coreT("common.close"),
-      onConfirm: onClose,
-    });
+  const count = ids.length + files.length;
+  const removed = ids.length !== (stored?.file_ids?.length ?? 0);
+  const modified = removed || files.length > 0 || text !== (stored?.text ?? previous ?? "");
+  const restore = (current: AssignmentDraftRead | null) => {
+    setStored(current);
+    setText(current?.text ?? previous ?? "");
+    setIds(current?.file_ids ?? []);
+    setFiles([]);
   };
-  const save = async () => {
-    if (saving) return;
-    const body = original.current ?? { text, expected_revision: stored?.revision ?? null };
-    original.current = body;
-    setSaving(true);
-    setError(null);
-    try {
-      const saved = await actions.save(body);
-      original.current = null;
-      setUncertain(false);
-      setConflict(false);
-      setStored(saved);
-    } catch (reason) {
-      const unknown = isUncertainCommandError(reason);
-      setUncertain(unknown);
-      setConflict((reason as { status?: number } | null)?.status === 409);
-      if (!unknown) original.current = null;
-      setError(reason);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const reload = () => {
-    confirm({
-      title: t("work.reloadTitle"),
-      description: t("work.reloadHint"),
-      confirmLabel: t("work.reload"),
-      destructive: true,
-      onConfirm: async () => {
-        setSaving(true);
-        try {
-          const current = await onReload();
-          setStored(current);
-          setText(current?.text ?? previous ?? "");
-          setConflict(false);
-          setError(null);
-          original.current = null;
-        } catch (reason) {
-          setError(reason);
-        } finally {
-          setSaving(false);
-        }
-      },
-    });
-  };
+  const { save, saving, conflict, uncertain, error, replace } = useDraftSave({
+    prepare: async () => ({
+      ...(await actions.prepare(text, ids, files)),
+      expected_revision: stored?.revision ?? null,
+    }),
+    write: actions.save,
+    saved: restore,
+    restore,
+    reload: onReload,
+  });
   return (
     <CommandForm
       recoverable
@@ -158,18 +151,20 @@ function WorkEditor({
       }}
       submitLabel={t("submit")}
       disabled={
-        (!text.trim() && !files.length) ||
-        (files.length > 0 && !canAttach) ||
+        (!text.trim() && !count) ||
+        (count > 0 && !canAttach) ||
+        (submissionLimit != null && count > submissionLimit) ||
+        !submitText.safeParse(text).success ||
         saving ||
         uncertain ||
         conflict
       }
-      onClose={close}
-      onSubmit={() => actions.submit(text, files)}
+      onClose={onClose}
+      onSubmit={() => actions.submit(text, ids, files)}
     >
-      {previous !== undefined && <p>{t("work.resendFiles")}</p>}
+      {previous !== undefined && !stored && <p>{t("work.resendFiles")}</p>}
       {stored && (
-        <p>
+        <p role="status">
           {t("work.saved")} <DateText value={stored.updated_at} includeTime />
         </p>
       )}
@@ -179,43 +174,59 @@ function WorkEditor({
         value={text}
         onChange={(event) => setText(event.target.value)}
         disabled={saving || uncertain}
-        required={!files.length}
-        maxLength={50000}
+        required={!count}
+        maxLength={textLimit}
         rows={8}
       />
+      <StoredAttachments
+        ids={ids}
+        label={t("work.title")}
+        onChange={canAttach && !saving && !uncertain ? setIds : undefined}
+      />
+      {!canAttach && count > 0 && <p role="alert">{t("work.permission")}</p>}
       {canAttach && (
         <div className="ui-stack">
-          <AttachmentPicker
-            multiple
-            files={files}
-            onChange={setFiles}
-            disabled={saving || uncertain}
-          />
+          {(fileLimit == null || ids.length < fileLimit) && (
+            <AttachmentPicker
+              multiple
+              files={files}
+              onChange={setFiles}
+              limit={fileLimit == null ? undefined : fileLimit - ids.length}
+              disabled={saving || uncertain}
+            />
+          )}
           {actions.uploading ? (
             <p role="status">
               {t("work.uploading", { current: actions.uploading, count: files.length })}
             </p>
           ) : (
-            !!files.length && <p>{t("work.filesHint")}</p>
+            !!count && <p>{t("work.hint")}</p>
           )}
         </div>
       )}
       <div className="page-actions">
         <Button
           variant="secondary"
-          disabled={saving || conflict || (!uncertain && text === (stored?.text ?? previous ?? ""))}
+          disabled={
+            saving ||
+            conflict ||
+            (!uncertain &&
+              (!modified ||
+                (!canAttach && (removed || !!files.length)) ||
+                (fileLimit != null && count > fileLimit)))
+          }
           isLoading={saving}
           onClick={() => void save()}
         >
           {uncertain ? coreT("command.verify") : t("work.save")}
         </Button>
         {conflict && (
-          <Button variant="secondary" disabled={saving} onClick={reload}>
-            {t("work.reload")}
+          <Button variant="secondary" disabled={saving} onClick={replace}>
+            {coreT("command.reload")}
           </Button>
         )}
       </div>
-      {uncertain && <p role="alert">{t("work.uncertain")}</p>}
+      {uncertain && <p role="alert">{coreT("command.uncertain")}</p>}
       {error != null && <ErrorState error={error} />}
     </CommandForm>
   );
