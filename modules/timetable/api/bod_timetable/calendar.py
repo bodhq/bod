@@ -144,9 +144,10 @@ def calendar_content(
                 or actor.person_id in row["historical_teacher_ids"]
                 or row["lesson_occurrence_id"] in previous_teaching
             )
-            return own, row["change_type"] == "cancelled" or row[
-                "teacher_id"
-            ] != actor.user.id
+            return own, (
+                row["change_type"] == "cancelled"
+                or row["teacher_id"] != actor.person_id
+            )
         if target not in row["students"]:
             return False, False
         if parent:
