@@ -55,20 +55,30 @@ def link_answer_files(
     source_type: str,
     source_id: UUID,
 ) -> None:
-    for files in answer_files(fields, answers).values():
-        for file_id in files:
-            if not repo.rows(
-                "media_links",
-                file_id=file_id,
-                source_type=source_type,
-                source_id=source_id,
-            ):
-                repo.add(
-                    MediaLink(
-                        file_id=file_id,
-                        source_type=source_type,
-                        source_id=source_id,
-                        created_by=actor.user.id,
-                    )
+    files = dict.fromkeys(
+        file_id
+        for values in answer_files(fields, answers).values()
+        for file_id in values
+    )
+    existing = {
+        row["file_id"]: row["id"]
+        for row in repo.rows(
+            "media_links", source_type=source_type, source_id=source_id
+        )
+    }
+    # odeslane odpovedi uchovavaji i prilohy predchozich revizi
+    if source_type == "form_response_drafts":
+        for file_id, link_id in existing.items():
+            if file_id not in files:
+                repo.remove_rows("media_links", id=link_id)
+    for file_id in files:
+        if file_id not in existing:
+            repo.add(
+                MediaLink(
+                    file_id=file_id,
+                    source_type=source_type,
+                    source_id=source_id,
+                    created_by=actor.user.id,
                 )
-                repo.flush()
+            )
+    repo.flush()
