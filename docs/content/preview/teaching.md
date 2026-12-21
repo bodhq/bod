@@ -25,6 +25,46 @@ učitel nebo žák změněné hodiny, tlačítko s kalendářem ukáže jejich p
 Otevřete **Změny v týdnu** a vyberte hodinu. Denní rozvrh se posune přímo
 k ní. Stálý rozvrh ukazuje obvyklou výuku bez těchto výjimek.
 
+## Žádost učitele o změnu hodiny
+
+V **Rozvrhu** otevřete **Moje požadavky** a vyberte **Návrhy změn**.
+Vyhledejte předmět, třídu nebo učebnu. U přesunuté hodiny vybírejte den,
+kdy se má skutečně učit.
+
+1. Vyberte hodinu. Pro přesun zvolte **Změnit termín**, nové datum a hodinu
+   podle zvonění. Pro zrušení zvolte **Zrušit hodinu**.
+2. Napište důvod a odešlete požadavek. Rozvrh se změní až po schválení.
+3. Výsledek najdete v **Podaných požadavcích**. Dokud škola nerozhodne,
+   můžete požadavek stáhnout.
+
+U již změněné hodiny můžete požádat o zrušení. Další přesun domluvte se
+správcem rozvrhu, aby zkontroloval také suplujícího a učebnu.
+
+Pokud se mezitím změnil rozvrh, další odeslání znovu ověří vybranou
+hodinu. Když se změnila přímo tato hodina, vraťte se na seznam a vyberte
+aktuální termín. Při ztrátě odpovědi použijte **Zopakovat stejné odeslání**.
+Pokud jste formulář zavřeli, zkontrolujte nejdřív podané požadavky.
+
+## Kontrola změny při suplování
+
+V **Suplování** otevřete **Návrhy změn** a vyberte **Prohlédnout požadavek**.
+Porovnejte datum, čas, vyučujícího a učebnu před změnou a podle návrhu.
+Pokud by přesun bez výslovného požadavku změnil také vyučujícího nebo
+učebnu, web schválení zablokuje. Do poznámky k rozhodnutí napište důvod,
+požadavek zamítněte a potřebný přesun připravte v **Hodinách a změnách**.
+
+## Výuka při školní akci
+
+V **Suplování** otevřete **Školní akce** a u příslušné akce zvolte
+**Zkontrolovat dopad do výuky**. Vyberte konkrétní termíny, zkontrolujte
+dotčené skupiny a přes **Zkontrolovat vybranou změnu** doplňte důvod.
+Zvolte **Ověřit vybrané hodiny**. Teprve **Zrušit vybrané hodiny** změní
+výuku. Rezervace zkontrolujte samostatně.
+
+Pokud se akce přesune, otevřete **Provedené změny výuky** a zvolte
+**Vrátit změny výuky**. Zadejte důvod a uložte ho. Pokud se dotčené
+hodiny mezitím změnily, zkontrolujte aktuální rozvrh.
+
 ## Souběžné úpravy rozvrhu
 
 Když jiný rozvrhář mezitím uloží změnu stejného návrhu, použijte

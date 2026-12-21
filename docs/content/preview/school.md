@@ -7,6 +7,26 @@ description: Import osob, matrika, třídy, kontakty a převod do nového školn
 > Pokud jste systém instalovali z vydání, použijte
 > [návody pro vydanou verzi](../getting-started/introduction.md).
 
+## Jak přidělit přístup k matrice
+
+1. Ve **Správě přístupu** otevřete **Role a oprávnění** a zvolte **Nová role**.
+   K vytvoření role potřebujete `roles.manage`.
+2. Zadejte název **Matrikář** a volný kód, například `matrikar`. Ponechte
+   **Provozní role**. Vyberte pouze **Spravovat matriční evidenci**
+   (`registry.manage`) a zvolte **Uložit roli**. Toto oprávnění zahrnuje
+   také úpravy a export. Pro člověka, který smí údaje jen číst, je příliš široké.
+3. V **Účtech** otevřete u konkrétního člověka **Přiřadit role**. Zachovejte
+   jeho dosavadní role, přidejte novou a zvolte **Uložit role účtu**. Ke správě
+   účtu potřebujete `users.manage` a pro přidělení role `roles.manage` nebo
+   odpovídající pověření `accounts.roles.assign`.
+4. V profilu přepněte na novou aktivní roli a otevřete **Škola → Matrika**.
+   Ověřte seznam žáků a zkontrolujte, že běžná role bez `registry.manage`
+   matriku nezpřístupní. Správce s `audit.read` může vytvoření role a změnu
+   účtu ověřit v části **Záznamy změn**.
+
+Samotný název role ani správa školy přístup k matrice nezaručují. Přidáním
+oprávnění do společné role by ho získali všichni její držitelé.
+
 ## Základ matriky
 
 Ve **Škole → Matrika** je evidence osob nezávislá na přihlašovacích účtech.
@@ -53,8 +73,40 @@ obnovte náhled. Při nejisté odpovědi opakování potvrzení ve stejném dial
 použije původní příkaz; před ověřením výsledek neupravujte.
 
 Z detailu propojené matriční osoby lze otevřít zařazení žáka a podle
-oprávnění také rodičovské vazby. Samostatnou osobu bez propojeného účtu
-zatím nelze zařadit do třídy. Založení matričního záznamu účet nevytváří.
+oprávnění také rodičovské vazby. Založení matričního záznamu účet nevytváří.
+
+## Import žáků a rodin bez účtů
+
+V **Škole → Matrika** otevřete **Importovat do matriky**. Kromě přístupu do
+matriky potřebujete `school.manage` a `people.manage`. Vyberte školní rok.
+Pro každou část importu použijte stejný zdroj. Identifikátor `external_id`
+musí ve zdroji trvale patřit jediné osobě, i mezi žáky a rodiči.
+
+1. Pro **Žáky** přiřaďte `external_id`, `first_name` a `last_name`. Třídu
+   vyberte společně nebo přiřaďte `class_name` s jednoznačným názvem v daném
+   roce. Bez vlastních sloupců `valid_from` a `valid_to` platí zařazení po
+   celý školní rok. Koncové datum je první den mimo zařazení. K zařazení
+   můžete doplnit školní identifikátory `study_field_id` a `specialization_id`.
+2. Pro **Rodiče** použijte samostatný soubor se stejnými třemi povinnými
+   údaji osoby. U obou druhů osob lze doplnit evidenční kód `record_code`,
+   e-mail `email`, telefon `phone` a pohlaví `gender` podle nabídky u mapování.
+   Při neshodě identity ověřte zdroj a opravte údaje před potvrzením.
+3. **Vazby rodičů** přidejte až po ověření obou osob. Vyplňte
+   `parent_external_id` a `student_external_id`, vztah, počátek a případný
+   konec přístupu a jeho podklad. Pro čtení, omlouvání a souhlas zletilého
+   uveďte jednotlivě `true` nebo `false`. Omlouvání vyžaduje i čtení.
+   Rozsah a dobu přístupu vždy zkontrolujte podle doloženého pověření.
+4. U každého souboru zvolte **Zkontrolovat na serveru**. Ověřte přiřazení
+   sloupců, počty, období a upozornění. Pak zvolte **Potvrdit import**.
+   Každý soubor se ukládá samostatně. Odmítnutí vazby nevrátí předchozí
+   import osob. Při opakování stejných dat zkontrolujte počet nových osob
+   a výsledek jednotlivých řádků.
+
+Přístupy se vydávají samostatně. U žáka bez účtu použijte **Vydat přístup**.
+Pověřený správce potřebuje `accounts.issue` a právo přidělit příslušnou
+roli. Ověřte osobu, uživatelské jméno a způsob předání. Zvolte
+**Zkontrolovat přístupy** a po kontrole **Vytvořit účty a pozvánky**.
+Založení osoby rodiče ani jeho pověření samo o sobě přístupové údaje nevydá.
 
 ## Hromadný nástup žáků a rodičů
 
