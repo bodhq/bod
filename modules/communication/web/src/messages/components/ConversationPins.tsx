@@ -1,6 +1,13 @@
 import type { ConversationView } from "@bod/api-client";
 
-import { AsyncList, Button, EmptyState, queryContent, RecordRow, useTranslation } from "@bod/core";
+import {
+  AsyncList,
+  EmptyState,
+  LoadMore,
+  queryContent,
+  RecordRow,
+  useTranslation,
+} from "@bod/core";
 
 import { useMembers, useMessages } from "../../conversations/api";
 import { ReferenceCardsError, useReferenceCards } from "../../references/components/ReferenceCards";
@@ -52,16 +59,14 @@ export function ConversationPins({
             )
           }
         </AsyncList>
+        <LoadMore
+          loaded={messages.data?.pages.length ?? 0}
+          hasMore={messages.hasNextPage}
+          failed={messages.isFetchNextPageError}
+          pending={messages.isFetching}
+          onLoad={() => void messages.fetchNextPage({ cancelRefetch: false })}
+        />
       </div>
-      {messages.hasNextPage && (
-        <Button
-          variant="secondary"
-          isLoading={messages.isFetchingNextPage}
-          onClick={() => void messages.fetchNextPage()}
-        >
-          {t("older")}
-        </Button>
-      )}
     </div>
   );
 }

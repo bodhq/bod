@@ -1,7 +1,6 @@
 import type { ChannelWork, SharedItem } from "@bod/api-client";
 
 import {
-  Button,
   ChoiceGroup,
   DateText,
   EmptyState,
@@ -9,6 +8,7 @@ import {
   Input,
   Link,
   LoadingState,
+  LoadMore,
   SelectionButton,
   useAuthUser,
   useExtension,
@@ -58,7 +58,7 @@ export function SharedItems({
           })),
         ]}
       />
-      {items.isError ? (
+      {items.isError && !items.isFetchNextPageError ? (
         <ErrorState error={items.error} onRetry={items.refetch} />
       ) : items.isPending ? (
         <LoadingState />
@@ -94,15 +94,13 @@ export function SharedItems({
           })}
         </ul>
       )}
-      {items.hasNextPage && (
-        <Button
-          variant="secondary"
-          isLoading={items.isFetchingNextPage}
-          onClick={() => void items.fetchNextPage()}
-        >
-          {t("notice.more")}
-        </Button>
-      )}
+      <LoadMore
+        loaded={items.data?.pages.length ?? 0}
+        hasMore={items.hasNextPage}
+        failed={items.isFetchNextPageError}
+        pending={items.isFetching}
+        onLoad={() => void items.fetchNextPage({ cancelRefetch: false })}
+      />
     </div>
   );
 }

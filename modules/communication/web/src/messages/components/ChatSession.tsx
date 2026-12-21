@@ -123,7 +123,9 @@ export function ChatSession({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (compose) setCompose("", {}, { replace: true });
   }, [compose, setCompose]);
-  useUnsavedChanges(useSyncExternalStore(session.subscribe, session.dirty));
+  useUnsavedChanges(useSyncExternalStore(session.subscribe, session.dirty), {
+    preserveQuery: true,
+  });
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }
 export function useChatSession() {

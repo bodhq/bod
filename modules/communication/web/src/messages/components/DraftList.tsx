@@ -83,7 +83,7 @@ function DraftRow({
   const value = delivery?.draft ?? draft;
   return (
     <li>
-      <SelectionButton variant="list" selected={selected} onClick={resume}>
+      <SelectionButton data-pane-trigger="" variant="list" selected={selected} onClick={resume}>
         {thread ? <MessageSquareText size={17} /> : <PencilLine size={17} />}
         <span className="communication-conversation-copy">
           <span className="communication-conversation-heading">

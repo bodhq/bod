@@ -40,9 +40,12 @@ export function ConversationPreview({ conversation }: { conversation: Conversati
       : last?.body || (last?.has_attachments ? t("workspace.attachmentOnly") : "");
   const text = delivery
     ? t(delivery.error ? "chat.failed" : "chat.sending")
-    : draft.body.trim() || draft.files.length || draft.records?.length
+    : draft.body.trim() || draft.files.length || draft.records?.length || draft.reply
       ? t("workspace.draftPreview", {
-          body: draft.body.trim() || draft.records?.[0]?.title || t("chat.oneFile"),
+          body:
+            draft.body.trim() ||
+            draft.records?.[0]?.title ||
+            (draft.files.length ? t("chat.oneFile") : t("reply")),
         })
       : last?.sent_by === user?.id && preview
         ? t("chat.sentByYou", { body: preview })
@@ -89,6 +92,7 @@ export function ConversationRow({
   return (
     <li {...contextSurface} data-chat-row="" data-unread={unread > 0 && !muted} data-muted={muted}>
       <SelectionButton
+        data-pane-trigger=""
         variant="list"
         selected={selected}
         onClick={onOpen}
