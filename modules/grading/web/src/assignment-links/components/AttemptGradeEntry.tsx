@@ -9,6 +9,7 @@ import {
   PanelHeader,
   toast,
   today,
+  usePermissions,
   useReferenceNames,
   useTranslation,
 } from "@bod/core";
@@ -33,14 +34,28 @@ export function AttemptGradeEntry({
   const [day] = useState(today);
   const { studentId, groupId, subjectId, assignmentTitle, attemptId } = context;
   const teaching = useTeachingContext(day);
+  const can = usePermissions();
+  const needsTeaching = teaching.teacher && !can("grading.manage");
   const users = useReferenceNames(["users"]);
   const course = teaching.choices.data?.find(
     (row) => row.group_id === groupId && row.subject_id === subjectId,
   );
+  const student = course?.students.find((row) => row.id === studentId);
   const name =
-    course?.students.find((student) => student.id === studentId)?.name ??
-    users.users?.[studentId] ??
-    grades[0]?.student_name;
+    student?.name ??
+    (needsTeaching
+      ? undefined
+      : (grades.find(
+          (row) =>
+            row.student_id === studentId &&
+            row.group_id === groupId &&
+            row.subject_id === subjectId,
+        )?.student_name ?? users.users?.[studentId]));
+  const missing = !teaching.teacher
+    ? "unknownPerson"
+    : !course
+      ? "attemptLinks.missingCourse"
+      : "attemptLinks.missingStudent";
   const send = useAttemptLinkActions();
   const link = useMutation({
     mutationFn: (grade: GradeRead) => send(grade, attemptId),
@@ -64,11 +79,15 @@ export function AttemptGradeEntry({
             </NavigationButton>
           </div>
         </>
-      ) : !name && teaching.choices.isLoading ? (
+      ) : !name && teaching.choices.isFetching ? (
         <LoadingState />
       ) : !name ? (
         <>
-          <p>{t("unknownPerson")}</p>
+          {teaching.choices.error ? (
+            <ErrorState error={teaching.choices.error} onRetry={() => teaching.choices.refetch()} />
+          ) : (
+            <p>{t(missing)}</p>
+          )}
           <div className="page-actions">
             <NavigationButton size="default" onClick={onClose}>
               {t("attemptLinks.backToAttempt")}

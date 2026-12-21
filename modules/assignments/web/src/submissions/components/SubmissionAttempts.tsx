@@ -4,6 +4,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordAttachments,
@@ -46,7 +47,7 @@ export function SubmissionAttempts({
   const query = useQuery(attemptQueries.list(submissionId));
   const [selected, setSelected] = useQueryValue("attempt");
   const rows = [...(query.data ?? [])].sort((a, b) => b.number - a.number);
-  const attempt = rows.find((row) => row.id === selected) ?? rows[0];
+  const attempt = selected ? rows.find((row) => row.id === selected) : rows[0];
   const Grading = useExtension("assignments.attempt-grading");
   const gradingAllowed =
     query.data !== undefined &&
@@ -63,6 +64,17 @@ export function SubmissionAttempts({
           <LoadingState />
         ) : query.error ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : selected && !attempt ? (
+          <EmptyState
+            title={t("attempts.unavailable")}
+            action={
+              rows.length ? (
+                <NavigationButton size="default" onClick={() => setSelected("")}>
+                  {t("attempts.latest")}
+                </NavigationButton>
+              ) : undefined
+            }
+          />
         ) : !attempt ? (
           <>
             <EmptyState title={t("attempts.empty")} />
@@ -85,6 +97,7 @@ export function SubmissionAttempts({
               />
             )}
             <div className="assignment-facts">
+              {rows.length === 1 && <span>{t("attempt", { number: attempt.number })}</span>}
               <strong>
                 <DateText value={attempt.submitted_at} includeTime />
               </strong>

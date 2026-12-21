@@ -25,7 +25,7 @@ export const cs = {
   "board.progressCount": "{{label}} ({{count}})",
   "board.studentWork": "Odevzdané řešení",
   "board.earlier":
-    "Prohlížíte starší pokus. Hodnocení a vrácení práce se vztahuje k poslednímu odevzdání.",
+    "Prohlížíte starší pokus. Zpětná vazba a žádosti o opravu se týkají posledního odevzdání.",
   "board.activityQuestions": "Počet otázek: {{count}}",
   "board.activityAnswers": "Zodpovězeno {{count}} z {{total}}",
   "board.continueQuiz": "První nezodpovězená otázka",
