@@ -252,6 +252,25 @@ class ClassbookRepository(DomainRepository):
     def reason_scope(self, actor: AccessContext) -> ColumnElement[bool]:
         return self.record_scope(actor, permission="reason")
 
+    def lesson_attendance(
+        self, actor: AccessContext, entry_id: UUID, student_ids: set[UUID]
+    ) -> list[dict[str, Any]]:
+        records = self.table("attendance_records")
+        query = select(
+            records, self.reason_scope(actor).label("_can_view_reason")
+        ).where(
+            records.c.classbook_entry_id == entry_id,
+            records.c.student_id.in_(student_ids),
+        )
+        result = []
+        for row in self.db.execute(query).mappings():
+            record = dict(row)
+            can_view_reason = record.pop("_can_view_reason")
+            if actor.context_type not in {"student", "parent"} and not can_view_reason:
+                record["excuse_reason"] = None
+            result.append(record)
+        return result
+
     def can_decide(self, actor: AccessContext, record_id: UUID) -> bool:
         records = self.table("attendance_records")
         return (

@@ -20,7 +20,7 @@ def person_name(user: dict[str, Any]) -> str:
 
 
 def public_record(row: dict[str, Any], *, internal: bool = False) -> dict[str, Any]:
-    # Notes are internal; topics and explicit excuse reasons are public.
+    # pristup k duvodu omluvy se posuzuje oddelene od interni poznamky
     return row if internal else row | {"note": None}
 
 
@@ -68,7 +68,9 @@ def lesson_detail(
         ]
     records = {
         row["student_id"]: public_record(row, internal=internal)
-        for row in repo.rows("attendance_records", classbook_entry_id=entry_id)
+        for row in repo.lesson_attendance(
+            actor, entry_id, {p["student_id"] for p in participants}
+        )
     }
     users = referenced_people(repo, {p["student_id"] for p in participants})
     return {

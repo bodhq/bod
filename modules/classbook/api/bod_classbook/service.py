@@ -546,9 +546,10 @@ class ClassbookDomainService(DomainService):
         *,
         _actor: AccessContext | None = None,
     ) -> Any:
+        from .repository import ClassbookRepository
         from .resources import RESOURCES
 
-        # The same audited CRUD path validates teacher ownership and roster membership.
+        # spolecna validace overuje ucitele hodiny a ucast zaka
         data = payload.model_dump()
         data["classbook_entry_id"] = entry_id
         resource = next(r for r in RESOURCES if r.name == "attendance_records")
@@ -582,6 +583,10 @@ class ClassbookDomainService(DomainService):
 
             link_notices(self, fresh, entry_id)
             service.audit(fresh, entity, operation, old)
+            if entity.excuse_reason is not None and not ClassbookRepository(
+                self.repo.db
+            ).can_view_reason(fresh, entity.id):
+                return entity.model_dump() | {"excuse_reason": None}
             return entity
 
         if _actor is not None:
