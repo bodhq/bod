@@ -454,37 +454,7 @@ class TimetableService(DomainService):
         if data.get("replacement_room_id"):
             room = self.repo.one("rooms", id=data["replacement_room_id"])
             require(room["is_active"], "Náhradní místnost není aktivní.")
-        if data["change_type"] == "cancelled":
-            require(
-                not any(
-                    data.get(k)
-                    for k in (
-                        "replacement_teacher_id",
-                        "room_changed",
-                        "replacement_room_id",
-                        "replacement_date",
-                        "replacement_time_slot_id",
-                    )
-                ),
-                "Zrušená hodina nesmí mít náhrady.",
-            )
-        else:
-            require(
-                any(
-                    data.get(k)
-                    for k in (
-                        "replacement_teacher_id",
-                        "room_changed",
-                        "replacement_date",
-                        "replacement_time_slot_id",
-                    )
-                ),
-                "Změna je prázdná.",
-            )
-        require(
-            data.get("room_changed") or data.get("replacement_room_id") is None,
-            "Náhradní místnost vyžaduje room_changed.",
-        )
+        validate_replacements(data)
 
     def validate_delete(self, old: dict[str, Any], actor: AccessContext) -> None:
         self.frozen(old)
@@ -688,3 +658,24 @@ class TimetableService(DomainService):
             return entity
 
         return self.transaction(actor, "timetable.publish", action)
+
+
+def validate_replacements(data: dict[str, Any]) -> None:
+    replacements = any(
+        data.get(key)
+        for key in (
+            "replacement_teacher_id",
+            "room_changed",
+            "replacement_room_id",
+            "replacement_date",
+            "replacement_time_slot_id",
+        )
+    )
+    if data["change_type"] == "cancelled":
+        require(not replacements, "Zrušená hodina nesmí mít náhrady.")
+    else:
+        require(replacements, "Změna je prázdná.")
+    require(
+        data.get("room_changed") or data.get("replacement_room_id") is None,
+        "Náhradní místnost vyžaduje room_changed.",
+    )

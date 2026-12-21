@@ -24,7 +24,7 @@ from .planning_schemas import PlanningCommand
 from .repository import PlanningSnapshot, resolved_lessons
 from .resources import RESOURCES
 from .schemas import LessonChangesCreate, LessonChangesRead
-from .service import TimetableService
+from .service import TimetableService, validate_replacements
 
 UNVERIFIED_RULES = {
     "teacher_qualification_unknown": "unrecorded_teacher_qualifications",
@@ -337,6 +337,9 @@ def propose(
             ),
             "Navrhnout lze změnu vlastní výuky.",
         )
+        require(len(payload.changes) == len(ids), "Hodina je v žádosti vícekrát.")
+        for change in payload.changes:
+            validate_replacements(change.model_dump())
         entity = TimetableChangeRequests(
             created_by=fresh.user.id,
             reason=payload.reason,
@@ -378,6 +381,35 @@ class ProposalDecision(PlanningCommand):
     note: str | None = Field(default=None, max_length=10000)
 
 
+def proposal_changes(
+    snapshot: PlanningSnapshot, requested: list[dict[str, Any]]
+) -> list[LessonChangesCreate]:
+    existing = {
+        row["lesson_occurrence_id"]: row for row in snapshot.rows("lesson_changes")
+    }
+    result = []
+    for item in requested:
+        change = LessonChangesCreate.model_validate(item)
+        validate_replacements(change.model_dump())
+        old = existing.get(change.lesson_occurrence_id)
+        if old is not None:
+            # interni poznamku neprenasime do zadosti ani do odpovedi zadateli
+            if old["note"] is not None:
+                change.note = old["note"]
+            if change.change_type == "modified" and old["change_type"] == "modified":
+                if change.replacement_teacher_id is None:
+                    change.replacement_teacher_id = old["replacement_teacher_id"]
+                if not change.room_changed:
+                    change.room_changed = old["room_changed"]
+                    change.replacement_room_id = old["replacement_room_id"]
+                if change.replacement_date is None:
+                    change.replacement_date = old["replacement_date"]
+                if change.replacement_time_slot_id is None:
+                    change.replacement_time_slot_id = old["replacement_time_slot_id"]
+        result.append(change)
+    return result
+
+
 def decide_proposal(
     current: TimetableService,
     actor: AccessContext,
@@ -408,10 +440,7 @@ def decide_proposal(
                     BatchLessonChanges(
                         command_id=payload.command_id,
                         expected_revision=payload.expected_revision,
-                        changes=[
-                            LessonChangesCreate.model_validate(c)
-                            for c in entity.changes
-                        ],
+                        changes=proposal_changes(snapshot, entity.changes),
                     ),
                 )
             entity.status = "applied" if payload.decision == "apply" else "rejected"

@@ -219,20 +219,16 @@ def proposal_context(
             }
             before.append(RequestLessonView.model_validate(data))
             change = changes[occurrence_id]
-            base_teacher = UUID(str(original["original_teacher_id"]))
-            base_room = (
-                UUID(str(original["original_room_id"]))
-                if original["original_room_id"]
-                else None
-            )
-            next_teacher = change.replacement_teacher_id or base_teacher
-            next_room = change.replacement_room_id if change.room_changed else base_room
-            base_start = datetime.fromisoformat(original["original_starts_at"])
-            base_end = datetime.fromisoformat(original["original_ends_at"])
-            day = change.replacement_date or date.fromisoformat(
-                original["scheduled_date"]
-            )
+            if change.change_type == "cancelled":
+                data["change_type"] = "cancelled"
+                after.append(RequestLessonView.model_validate(data))
+                continue
+            next_teacher = change.replacement_teacher_id or teacher_id
+            next_room = change.replacement_room_id if change.room_changed else room_id
             zone = ZoneInfo(plans[versions[version_id]["teaching_plan_id"]]["timezone"])
+            base_start = datetime.fromisoformat(original["starts_at"]).astimezone(zone)
+            base_end = datetime.fromisoformat(original["ends_at"]).astimezone(zone)
+            day = change.replacement_date or base_start.date()
             slot = slots.get(change.replacement_time_slot_id)
             data.update(
                 teacher_id=next_teacher,
@@ -389,6 +385,8 @@ def recommendations(
                 "change_type": "modified",
             }
         )
+        if "timetable.substitute" not in fresh.permissions:
+            base_change["note"] = None
         candidates = []
         evaluated = 0
         from time import monotonic
