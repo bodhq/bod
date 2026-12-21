@@ -4,6 +4,7 @@ from uuid import UUID
 
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainInput, DomainRead
+from bod_core.domain.service import instant
 from bod_core.modules import enabled, hook_results
 from bod_core.operations.service import digest
 from pydantic import Field
@@ -74,7 +75,9 @@ def room_impact(
         )
         for item in source
     ]
-    impacts.sort(key=lambda item: (item.starts_at, item.source, str(item.object_id)))
+    impacts.sort(
+        key=lambda item: (instant(item.starts_at), item.source, str(item.object_id))
+    )
     checked = [name for name in ("timetable", "reservations") if enabled(name)]
     return RoomImpactPreview(
         room=RoomsRead.model_validate(old),
