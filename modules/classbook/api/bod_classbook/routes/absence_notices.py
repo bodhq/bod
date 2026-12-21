@@ -114,15 +114,22 @@ def announce(
             current.repo.add(entity)
             current.repo.flush()
             current.audit(fresh, entity, "created", None)
-            return AbsenceExcuseRequestsRead.model_validate(entity).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "classbook.absence_notice", None, apply
         )
+        return current.submitted_request(fresh, payload.student_id, UUID(result["id"]))
 
     return current.transaction(actor, "attendance.request", action)
+
+
+def linked_lesson(
+    current: ClassbookDomainService, actor: AccessContext, entry_id: UUID
+) -> dict[str, Any]:
+    entry = current.repo.one("classbook_entries", id=entry_id)
+    current.owns_lesson(actor, entry)
+    return ClassbookEntriesRead.model_validate(entry).model_dump(mode="json")
 
 
 @router.post("/lessons/{entry_id}/link-occurrence", response_model=ClassbookEntriesRead)
@@ -210,11 +217,10 @@ def link_actual_lesson(
                     "correction_reason": payload.correction_reason,
                 },
             )
-            return ClassbookEntriesRead.model_validate(entity).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
-            current.repo, fresh, payload, "classbook.link_actual", entry_id, apply
-        )
+        execute(current.repo, fresh, payload, "classbook.link_actual", entry_id, apply)
+        return linked_lesson(current, fresh, entry_id)
 
     return current.transaction(actor, "classbook.write", action)
 
@@ -310,11 +316,12 @@ def link_extra_lesson(
                     "correction_reason": payload.correction_reason,
                 },
             )
-            return ClassbookEntriesRead.model_validate(entity).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
+        execute(
             current.repo, fresh, payload, "classbook.link_extra_lesson", entry_id, apply
         )
+        return linked_lesson(current, fresh, entry_id)
 
     return current.transaction(actor, "classbook.write", action)
 
@@ -373,17 +380,14 @@ def close_notice(
             current.repo.add(entity)
             current.repo.flush()
             current.audit(fresh, entity, "updated", before)
-            result = AbsenceExcuseRequestsRead.model_validate(entity).model_dump(
-                mode="json"
-            )
-            if not ClassbookRepository(session).can_view_request_reason(
-                fresh, request_id
-            ):
-                result["reason"] = None
-            return result
+            return {"id": str(entity.id)}
 
-        result = execute(
+        execute(
             current.repo, fresh, payload, "classbook.close_notice", request_id, apply
+        )
+        notice = current.repo.one("absence_excuse_requests", id=request_id)
+        result = AbsenceExcuseRequestsRead.model_validate(notice).model_dump(
+            mode="json"
         )
         if not ClassbookRepository(session).can_view_request_reason(fresh, request_id):
             result["reason"] = None

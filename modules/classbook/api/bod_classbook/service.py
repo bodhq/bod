@@ -605,6 +605,19 @@ class ClassbookDomainService(DomainService):
 
         return self.transaction(actor, "attendance.mark", action)
 
+    def submitted_request(
+        self, actor: AccessContext, student_id: UUID, request_id: UUID
+    ) -> dict[str, Any]:
+        from .schemas import AbsenceExcuseRequestsRead
+
+        request = self.repo.one(
+            "absence_excuse_requests",
+            id=request_id,
+            requested_by=actor.user.id,
+            student_id=student_id,
+        )
+        return AbsenceExcuseRequestsRead.model_validate(request).model_dump(mode="json")
+
     def request_excuse(
         self,
         actor: AccessContext,
@@ -691,8 +704,6 @@ class ClassbookDomainService(DomainService):
             from bod_core.operations.schemas import IdempotentCommand
             from bod_core.operations.service import execute
 
-            from .schemas import AbsenceExcuseRequestsRead
-
             class SubmissionCommand(IdempotentCommand):
                 student_id: UUID
                 reason: str
@@ -704,16 +715,15 @@ class ClassbookDomainService(DomainService):
                 reason=reason,
                 attendance_record_ids=record_ids,
             )
-            return execute(
+            result = execute(
                 self.repo,
                 fresh,
                 payload,
                 "classbook.excuse_submit",
                 student_id,
-                lambda: AbsenceExcuseRequestsRead.model_validate(apply()).model_dump(
-                    mode="json"
-                ),
+                lambda: {"id": str(apply().id)},
             )
+            return self.submitted_request(fresh, student_id, UUID(result["id"]))
 
         return self.transaction(actor, "attendance.request", action)
 
