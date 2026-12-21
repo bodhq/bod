@@ -138,9 +138,12 @@ async def upload(
                     after={"size_bytes": len(data), "content_type": content_type},
                     operation="created",
                 )
-                return MediaFileRead.model_validate(entity).model_dump(mode="json")
+                return {"id": str(entity.id)}
 
-            return execute(current.repo, fresh, command, "media.upload", None, apply)
+            result = execute(current.repo, fresh, command, "media.upload", None, apply)
+            file = authorized_file(current, fresh, UUID(result["id"]))
+            authorize(file["uploaded_by"] == fresh.user.id, "Soubor patří jinému účtu.")
+            return MediaFileRead.model_validate(file).model_dump(mode="json")
 
         return current.transaction(actor, upload_permission(actor), action)
 
@@ -191,9 +194,17 @@ def attach(
                 after=MediaLinkRead.model_validate(entity).model_dump(mode="json"),
                 operation="created",
             )
-            return MediaLinkRead.model_validate(entity).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(current.repo, fresh, payload, "media.attach", None, apply)
+        result = execute(current.repo, fresh, payload, "media.attach", None, apply)
+        link = current.repo.one(
+            "media_links",
+            id=UUID(result["id"]),
+            file_id=payload.file_id,
+            source_type=payload.source_type,
+            source_id=payload.source_id,
+        )
+        return MediaLinkRead.model_validate(link).model_dump(mode="json")
 
     return current.transaction(actor, upload_permission(actor), action)
 
