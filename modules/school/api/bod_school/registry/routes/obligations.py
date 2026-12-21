@@ -133,15 +133,7 @@ def update_obligation(
                 setattr(entity, key, value)
             current.repo.add(entity)
             current.repo.flush()
-            current.access.repo.audit(
-                fresh,
-                "registry.obligation_updated",
-                "registry_obligations",
-                str(entity.id),
-                before=old,
-                after=entity.model_dump(mode="json") | {"reason": payload.reason},
-                operation="updated",
-            )
+            audit(current, fresh, "registry.obligation_updated", entity, old)
             return ObligationRead.model_validate(view(entity.model_dump())).model_dump(
                 mode="json"
             )

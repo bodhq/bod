@@ -231,7 +231,16 @@ def confirm_profile(
                 "registry.profile_scope_confirmed",
                 "registry_profile_confirmations",
                 str(entity.id),
-                after=entity.model_dump(mode="json"),
+                after=entity.model_dump(
+                    mode="json",
+                    include={
+                        "institution_id",
+                        "profile_id",
+                        "profile_revision",
+                        "role",
+                        "primary_file_only_applicable",
+                    },
+                ),
             )
             return ProfileConfirmationRead.model_validate(entity).model_dump(
                 mode="json"

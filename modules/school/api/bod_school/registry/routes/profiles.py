@@ -95,15 +95,7 @@ def update_organization(
             )
             current.repo.add(entity)
             current.repo.flush()
-            current.access.repo.audit(
-                fresh,
-                "registry.organization_updated",
-                "registry_organizations",
-                str(entity.id),
-                before=old,
-                after=entity.model_dump(mode="json") | {"reason": payload.reason},
-                operation="updated",
-            )
+            audit(current, fresh, "registry.organization_updated", entity, old)
             return OrganizationRead.model_validate(
                 view(entity.model_dump())
             ).model_dump(mode="json")
@@ -200,15 +192,7 @@ def update_institution(
             entity.activity_codes = payload.activity_codes
             current.repo.add(entity)
             current.repo.flush()
-            current.access.repo.audit(
-                fresh,
-                "registry.institution_updated",
-                "registry_institutions",
-                str(entity.id),
-                before=old,
-                after=entity.model_dump(mode="json") | {"reason": payload.reason},
-                operation="updated",
-            )
+            audit(current, fresh, "registry.institution_updated", entity, old)
             return InstitutionRead.model_validate(view(entity.model_dump())).model_dump(
                 mode="json"
             )

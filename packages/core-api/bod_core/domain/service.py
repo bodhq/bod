@@ -70,8 +70,8 @@ def audit_snapshot(
 ) -> dict[str, Any] | None:
     # agenda urcuje, ktere hodnoty muze obecny audit kopirovat
     fields: frozenset[str] | None = getattr(type(entity), "audit_fields", None)
-    if fields is None or values is None:
-        return values
+    if not fields or values is None:
+        return None
     return {key: value for key, value in values.items() if key in fields}
 
 

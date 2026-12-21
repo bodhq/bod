@@ -308,7 +308,6 @@ def repair(
                     "account_id": str(uid) if uid else None,
                     "target_person_id": str(target),
                     "same_person_confirmed": payload.same_person_confirmed,
-                    "reason": payload.reason,
                     "revision": revision,
                 },
                 operation="updated",

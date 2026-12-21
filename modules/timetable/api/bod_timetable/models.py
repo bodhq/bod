@@ -335,6 +335,9 @@ class TimeSlots(SQLModel, table=True):
 
 
 class TimetableVersions(SQLModel, table=True):
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"id", "status", "is_fully_replaced", "valid_from", "valid_to"}
+    )
     __tablename__: ClassVar[Any] = "timetable_versions"
     __table_args__ = (
         ForeignKeyConstraint(["teaching_plan_id"], ["teaching_plans.id"]),

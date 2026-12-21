@@ -5,7 +5,7 @@ from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.router import domain_router
 from bod_core.domain.service import authorize, require
-from bod_core.domain.workflows import service
+from bod_core.domain.workflows import audit, service
 from bod_core.operations.service import digest, execute, reject
 from fastapi import Query
 from sqlalchemy import exists, or_, select
@@ -240,14 +240,7 @@ def confirm(
                 )
                 current.repo.add(entity)
                 current.repo.flush()
-                current.access.repo.audit(
-                    fresh,
-                    "registry.student_reconciled",
-                    "registry_students",
-                    str(entity.id),
-                    after=entity.model_dump(mode="json") | {"reason": payload.reason},
-                    operation="created",
-                )
+                audit(current, fresh, "registry.student_reconciled", entity)
                 students.append(
                     ReconciledStudent(
                         account_id=entry.account_id, registry_student_id=entity.id
