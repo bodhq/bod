@@ -24,7 +24,9 @@ export function AnswerOptions({
   values,
   onChange,
   minimum = 1,
-  maximum = 100,
+  maximum,
+  maxLength,
+  unique = true,
   multiple = false,
   correct,
 }: {
@@ -32,6 +34,8 @@ export function AnswerOptions({
   onChange: (options: string[], correct: number) => void;
   minimum?: number;
   maximum?: number;
+  maxLength?: number;
+  unique?: boolean;
   multiple?: boolean;
   correct?: number;
 }) {
@@ -42,7 +46,9 @@ export function AnswerOptions({
   const replace = (start: number, count: number, items: string[]) => {
     const next = [...values];
     next.splice(start, count, ...items);
-    const invalid = next.length > maximum || next.some((item) => item.length > 1000);
+    const invalid =
+      (maximum != null && next.length > maximum) ||
+      (maxLength != null && next.some((item) => item.length > maxLength));
     setError(invalid);
     if (invalid) return;
     const selected = correct ?? -1;
@@ -57,7 +63,9 @@ export function AnswerOptions({
       {values.map((value, index) => {
         const label = t("questions.option", { number: index + 1 });
         const duplicate =
-          value.trim() && values.slice(0, index).some((option) => option.trim() === value.trim());
+          unique &&
+          value.trim() &&
+          values.slice(0, index).some((option) => option.trim() === value.trim());
         return (
           <div className="ui-question-option" key={label}>
             {correct === undefined ? (
@@ -81,7 +89,7 @@ export function AnswerOptions({
               aria-label={label}
               placeholder={label}
               required
-              maxLength={1000}
+              maxLength={maxLength}
               value={value}
               ref={(element) => {
                 if (element) inputs.current.set(index, element);
@@ -98,7 +106,8 @@ export function AnswerOptions({
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
                 event.preventDefault();
-                if (value.trim() && values.length < maximum) replace(index + 1, 0, [""]);
+                if (value.trim() && (maximum == null || values.length < maximum))
+                  replace(index + 1, 0, [""]);
               }}
               onPaste={(event) => {
                 const text = event.clipboardData.getData("text/plain");
@@ -124,12 +133,12 @@ export function AnswerOptions({
           </div>
         );
       })}
-      {error && <p role="alert">{t("questions.optionLimit", { count: maximum })}</p>}
+      {error && <p role="alert">{t("questions.optionLimit")}</p>}
       <div className="page-actions">
         <NavigationButton
           size="default"
           aria-label={t("questions.extra")}
-          disabled={values.length >= maximum}
+          disabled={maximum != null && values.length >= maximum}
           onClick={() => replace(values.length, 0, [""])}
         >
           <Plus aria-hidden="true" />
@@ -142,6 +151,7 @@ export function AnswerOptions({
 
 export function QuestionWorkspace<T extends { id: string }>({
   fields,
+  maximum,
   onChange,
   create,
   complete,
@@ -149,6 +159,7 @@ export function QuestionWorkspace<T extends { id: string }>({
   children,
 }: {
   fields: T[];
+  maximum?: number;
   onChange: (fields: T[]) => void;
   create: (copy?: T) => T;
   complete: (field: T) => boolean;
@@ -204,7 +215,7 @@ export function QuestionWorkspace<T extends { id: string }>({
     {
       label: t("questions.duplicate"),
       icon: Copy,
-      disabled: fields.length >= 100,
+      disabled: maximum != null && fields.length >= maximum,
       run: () => add(field),
     },
     { label: t("questions.delete"), icon: Trash2, disabled: fields.length <= 1, run: remove },
@@ -229,7 +240,11 @@ export function QuestionWorkspace<T extends { id: string }>({
               </SelectionButton>
             ))}
           </div>
-          <Button variant="secondary" disabled={fields.length >= 100} onClick={() => add()}>
+          <Button
+            variant="secondary"
+            disabled={maximum != null && fields.length >= maximum}
+            onClick={() => add()}
+          >
             <Plus aria-hidden="true" />
             {t("questions.add")}
           </Button>

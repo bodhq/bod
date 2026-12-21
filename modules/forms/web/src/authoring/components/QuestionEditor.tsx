@@ -3,40 +3,27 @@ import type { FormField } from "@bod/api-client";
 import {
   AnswerOptions,
   Checkbox,
-  ChoiceGroup,
   Input,
   QuestionWorkspace,
+  Select,
   useTranslation,
 } from "@bod/core";
 import { useRef } from "react";
 
-import { FieldSummary, fieldIcons } from "../../results/components/FieldSummary";
+import { defaultRequired, fieldTypes, formLimits } from "../../library/field-contract";
+import { FieldSummary } from "../../results/components/FieldSummary";
+import { changeType, completeQuestion, hasOptions, validRatingLabel } from "../question-rules";
+import { QuestionConditions, QuestionLimits } from "./QuestionRules";
 
 export function question(source?: FormField): FormField {
   return {
     label: "",
     type: "text",
-    required: true,
+    required: defaultRequired,
     options: [],
     ...source,
     id: `question_${crypto.randomUUID().replaceAll("-", "")}`,
   };
-}
-
-function hasOptions(type: FormField["type"]) {
-  return type === "choice" || type === "multiple_choice";
-}
-
-export function completeQuestion(field: FormField) {
-  const values = (field.options ?? []).map((option) => option.trim());
-  return (
-    !!field.label.trim() &&
-    (!hasOptions(field.type) ||
-      (values.length > 0 &&
-        values.length <= 100 &&
-        values.every((value) => value.length > 0 && value.length <= 1000) &&
-        new Set(values).size === values.length))
-  );
 }
 
 export function QuestionEditor({
@@ -49,12 +36,14 @@ export function QuestionEditor({
   const { t } = useTranslation("forms");
 
   const previousOptions = useRef(new Map<string, string[]>());
+  const previousLabels = useRef(new Map<string, string[]>());
   return (
     <QuestionWorkspace
       fields={fields}
+      maximum={formLimits.questions}
       onChange={onChange}
       create={question}
-      complete={completeQuestion}
+      complete={(item) => completeQuestion(item, fields)}
       summary={(item) => <FieldSummary field={item} compact />}
     >
       {(field, update) => (
@@ -63,50 +52,74 @@ export function QuestionEditor({
             aria-label={t("question")}
             placeholder={t("library.blank")}
             required
-            maxLength={500}
+            maxLength={formLimits.label}
             value={field.label}
             onChange={(event) => update({ label: event.target.value })}
           />
-          <ChoiceGroup
+          <Select
             label={t("type")}
-            showLabel
-            layout="wrap"
-            stretch={false}
             value={field.type}
-            onChange={(type) => {
+            onValueChange={(value) => {
+              const type = fieldTypes.find((type) => type === value);
+              if (!type || type === field.type) return;
               if (field.options?.length) previousOptions.current.set(field.id, field.options);
-              update({
-                type,
-                options: hasOptions(type)
-                  ? (previousOptions.current.get(field.id) ?? ["", ""])
-                  : [],
-              });
+              if (field.rating_labels?.length)
+                previousLabels.current.set(field.id, field.rating_labels);
+              update(
+                changeType(
+                  type,
+                  previousOptions.current.get(field.id),
+                  previousLabels.current.get(field.id),
+                ),
+              );
             }}
-            options={(
-              [
-                ["text", "text"],
-                ["choice", "library.single"],
-                ["multiple_choice", "library.multiple"],
-                ["boolean", "boolean"],
-              ] as const
-            ).map(([value, label]) => {
-              const Icon = fieldIcons[value];
-              return { value, label: t(label), icon: <Icon aria-hidden="true" /> };
-            })}
-          />
+          >
+            {fieldTypes.map((type) => (
+              <option key={type} value={type}>
+                {t(type)}
+              </option>
+            ))}
+          </Select>
+          {field.type === "rating" && (
+            <fieldset className="ui-field">
+              <legend>{t("field.labels")}</legend>
+              <AnswerOptions
+                key={field.id}
+                values={field.rating_labels ?? []}
+                minimum={formLimits.minimumRatings}
+                maximum={formLimits.ratings}
+                maxLength={formLimits.ratingLabelLength}
+                unique={false}
+                onChange={(rating_labels) => update({ rating_labels })}
+              />
+              {formLimits.ratingLabelLength != null &&
+                field.rating_labels?.some((label) => !validRatingLabel(label)) && (
+                  <p role="alert" className="field-error">
+                    {t("field.ratingLimit", { limit: formLimits.ratingLabelLength })}
+                  </p>
+                )}
+            </fieldset>
+          )}
           {hasOptions(field.type) && (
             <AnswerOptions
               key={field.id}
               values={field.options ?? []}
+              maximum={formLimits.options}
+              maxLength={formLimits.optionLength}
               multiple={field.type === "multiple_choice"}
               onChange={(options) => update({ options })}
             />
           )}
+          <QuestionLimits field={field} update={update} />
           <Checkbox
             label={t("required")}
-            checked={field.required !== false}
+            checked={field.required ?? defaultRequired}
             onChange={(e) => update({ required: e.target.checked })}
           />
+          <QuestionConditions fields={fields} field={field} update={update} />
+          {formLimits.questions != null && fields.length > formLimits.questions && (
+            <p role="alert">{t("field.limit", { limit: formLimits.questions })}</p>
+          )}
         </>
       )}
     </QuestionWorkspace>

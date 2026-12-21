@@ -1,27 +1,30 @@
-import type { FormVersionRead } from "@bod/api-client";
+import type { FormField, FormVersionRead } from "@bod/api-client";
 import type { FieldResults } from "../hooks/useFormResults";
 
 import {
   EmptyState,
   ErrorState,
   LoadingState,
-  LoadMore,
+  MoreRows,
+  PAGE_SIZE,
   ProgressMeter,
-  TextContent,
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
 
+import { AnswerValue } from "../components/AnswerValue";
 import { useFormResults } from "../hooks/useFormResults";
 
-function Comments({ items }: { items: FieldResults["comments"] }) {
-  const [limit, setLimit] = useState(3);
+function Comments({ field, items }: { field: FormField; items: FieldResults["comments"] }) {
+  const [offset, setOffset] = useState(0);
   return (
     <div className="form-comments">
-      {items.slice(0, limit).map((item) => (
-        <TextContent key={item.id}>{item.text}</TextContent>
+      {items.slice(0, offset + PAGE_SIZE).map((item) => (
+        <div key={item.id}>
+          <AnswerValue field={field} value={item.value} />
+        </div>
       ))}
-      <LoadMore loaded={limit} hasMore={items.length > limit} onLoad={() => setLimit(limit + 10)} />
+      <MoreRows offset={offset} total={items.length} pageSize={PAGE_SIZE} onChange={setOffset} />
     </div>
   );
 }
@@ -43,7 +46,12 @@ export function FormResults({ form }: { form: FormVersionRead }) {
                 { id: "true", name: t("yes") },
                 { id: "false", name: t("no") },
               ]
-            : field.options?.map((option) => ({ id: option, name: option }));
+            : field.type === "rating"
+              ? field.rating_labels?.map((label, index) => ({
+                  id: String(index + 1),
+                  name: t("answer.score", { score: index + 1, label }),
+                }))
+              : field.options?.map((option) => ({ id: option, name: option }));
         return (
           <section className="form-result" key={field.id}>
             <div className="form-result-heading">
@@ -53,8 +61,8 @@ export function FormResults({ form }: { form: FormVersionRead }) {
             </div>
             {!stats.total ? (
               <p>{t("notAnswered")}</p>
-            ) : field.type === "text" ? (
-              <Comments items={stats.comments} />
+            ) : stats.comments.length ? (
+              <Comments field={field} items={stats.comments} />
             ) : (
               <ul className="form-breakdown">
                 {options?.map((option) => {

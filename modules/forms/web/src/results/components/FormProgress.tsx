@@ -5,6 +5,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  PAGE_SIZE,
   ProgressMeter,
   usePagedRows,
   usePageSeries,
@@ -30,7 +31,7 @@ export function FormProgress({
       queryFn: ({ signal }) => formApi.progress(id, offset, signal),
     }),
     {
-      size: 50,
+      size: PAGE_SIZE,
       count: (p) => p.missing.length,
       total: (p) => p.matched_count,
       merge: (pages) => ({ ...pages[0], missing: pages.flatMap((p) => p.missing) }),
@@ -97,7 +98,7 @@ export function ResponseHistory({
       queryKey: ["forms", "response-history", versionId, responseId, offset],
       queryFn: ({ signal }) => formApi.history(versionId, responseId, offset, signal),
     }),
-    50,
+    PAGE_SIZE,
   );
   return (
     <DetailSection title={t("responseHistory")}>

@@ -1,5 +1,6 @@
 import type { FormVersionRead } from "@bod/api-client";
 
+import { zCreateForm } from "@bod/api-client/zod.gen";
 import {
   CommandForm,
   DateText,
@@ -17,8 +18,10 @@ import { RecipientPicker } from "@bod/school";
 import { useState } from "react";
 
 import { useFormActions } from "../../library/api";
+import { formLimits, rejectedField } from "../../library/field-contract";
 import { QuestionPreview } from "../../results/components/FieldSummary";
-import { completeQuestion, QuestionEditor, question } from "../components/QuestionEditor";
+import { QuestionEditor, question } from "../components/QuestionEditor";
+import { completeQuestion, prepareFields } from "../question-rules";
 export function FormBuilder({
   previous,
   editing = false,
@@ -36,14 +39,23 @@ export function FormBuilder({
   const actions = useFormActions();
   const [v, set] = useState(() => ({
     title: previous?.title ?? "",
-    allow_response_edit: previous?.allow_response_edit ?? false,
-    allow_response_withdrawal: previous?.allow_response_withdrawal ?? false,
+    allow_response_edit:
+      previous?.allow_response_edit ?? zCreateForm.shape.allow_response_edit.parse(undefined),
+    allow_response_withdrawal:
+      previous?.allow_response_withdrawal ??
+      zCreateForm.shape.allow_response_withdrawal.parse(undefined),
     due_at: editing && previous ? localInstant(previous.due_at) : "",
     recipient_ids: recipients,
     fields: previous?.fields ?? [question()],
   }));
-  const contentValid = !!v.title.trim() && v.fields.length > 0 && v.fields.every(completeQuestion);
-  const deliveryValid = !!v.due_at && v.recipient_ids.length > 0 && v.recipient_ids.length <= 10000;
+  const rejected = v.fields.find((item) => item.id === rejectedField(actions.error));
+  const contentValid =
+    !!v.title.trim() &&
+    zCreateForm.shape.title.safeParse(v.title).success &&
+    zCreateForm.shape.fields.safeParse(v.fields).success &&
+    v.fields.every((item) => completeQuestion(item, v.fields));
+  const deliveryValid =
+    !!v.due_at && zCreateForm.shape.recipient_ids.safeParse(v.recipient_ids).success;
   const valid = contentValid && deliveryValid;
   return (
     <CommandForm
@@ -56,7 +68,7 @@ export function FormBuilder({
       onSubmit={() =>
         editing && previous
           ? actions.updateDraft(previous.id, {
-              fields: v.fields,
+              fields: prepareFields(v.fields),
               recipient_ids: v.recipient_ids,
               due_at: schoolInstant(v.due_at),
               allow_response_edit: v.allow_response_edit,
@@ -64,8 +76,16 @@ export function FormBuilder({
               expected_revision: previous.revision,
             })
           : previous
-            ? actions.version(previous.form_id, { ...v, due_at: schoolInstant(v.due_at) })
-            : actions.create({ ...v, due_at: schoolInstant(v.due_at) })
+            ? actions.version(previous.form_id, {
+                ...v,
+                fields: prepareFields(v.fields),
+                due_at: schoolInstant(v.due_at),
+              })
+            : actions.create({
+                ...v,
+                fields: prepareFields(v.fields),
+                due_at: schoolInstant(v.due_at),
+              })
       }
       recoverable
       steps={[
@@ -80,9 +100,15 @@ export function FormBuilder({
                 value={v.title}
                 onChange={(e) => set({ ...v, title: e.target.value })}
                 required
-                maxLength={200}
+                maxLength={formLimits.title}
               />
-              <QuestionEditor fields={v.fields} onChange={(fields) => set({ ...v, fields })} />
+              <QuestionEditor
+                fields={v.fields}
+                onChange={(fields) => {
+                  if (actions.error) actions.reset();
+                  set({ ...v, fields });
+                }}
+              />
             </>
           ),
         },
@@ -94,7 +120,7 @@ export function FormBuilder({
               <RecipientPicker
                 purpose="forms"
                 multiple
-                limit={10000}
+                limit={formLimits.recipients}
                 label={t("recipient")}
                 value={v.recipient_ids}
                 onChange={(recipient_ids) => set({ ...v, recipient_ids })}
@@ -160,6 +186,12 @@ export function FormBuilder({
           ),
         },
       ]}
-    />
+    >
+      {rejected && (
+        <p role="alert" className="field-error">
+          {t("field.rejected", { label: rejected.label })}
+        </p>
+      )}
+    </CommandForm>
   );
 }

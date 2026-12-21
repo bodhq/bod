@@ -1,12 +1,14 @@
-import type { FormVersionRead, ResponseRead } from "@bod/api-client";
+import type { FormVersionRead } from "@bod/api-client";
 
-import { request } from "@bod/core";
+import { PAGE_SIZE } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
+import { formApi } from "../../library/api";
+import { blank, readAnswers, visibleFields } from "../../responses/answers";
 export type FieldResults = {
   total: number;
   counts: Map<string, number>;
-  comments: { id: string; text: string }[];
+  comments: { id: string; value: unknown }[];
 };
 
 export function useFormResults(form: FormVersionRead) {
@@ -21,28 +23,20 @@ export function useFormResults(form: FormVersionRead) {
         ]),
       );
       const seen = new Set<string>();
-      const limit = 100;
-      for (let offset = 0; ; offset += limit) {
-        const page = await request<ResponseRead[]>(
-          "GET",
-          `/api/v1/forms/versions/${form.id}/responses`,
-          { signal, query: { status: "submitted", limit, offset } },
-        );
+      for (let offset = 0; ; offset += PAGE_SIZE) {
+        const page = await formApi.submitted(form.id, offset, signal);
         for (const row of page) {
           if (row.status === "withdrawn" || seen.has(row.id)) continue;
           seen.add(row.id);
-          for (const field of form.fields) {
-            const value = row.answers[field.id];
+          const answers = readAnswers(row.answers);
+          for (const field of visibleFields(form.fields, answers)) {
+            if (!Object.hasOwn(answers, field.id)) continue;
+            const value = answers[field.id];
             const summary = fields.get(field.id);
-            if (
-              !summary ||
-              value == null ||
-              value === "" ||
-              (Array.isArray(value) && value.length === 0)
-            )
-              continue;
+            if (!summary || blank(value)) continue;
             summary.total += 1;
-            if (field.type === "text") summary.comments.push({ id: row.id, text: String(value) });
+            if (!["boolean", "choice", "multiple_choice", "rating"].includes(field.type))
+              summary.comments.push({ id: row.id, value });
             else
               for (const item of new Set(Array.isArray(value) ? value : [value])) {
                 const key = String(item);
@@ -50,7 +44,7 @@ export function useFormResults(form: FormVersionRead) {
               }
           }
         }
-        if (page.length < limit) break;
+        if (page.length < PAGE_SIZE) break;
       }
       return { fields, total: seen.size };
     },
