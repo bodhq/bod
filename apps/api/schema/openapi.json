@@ -36957,6 +36957,14 @@
           "revision": {
             "title": "Revision",
             "type": "string"
+          },
+          "transferred_lessons": {
+            "description": "Hodiny po p\u0159evodu do n\u00e1hradn\u00ed varianty v\u010detn\u011b platn\u00fdch zm\u011bn. S occurrence_transfers se p\u00e1ruj\u00ed p\u0159es lesson_occurrence_id. P\u016fvodn\u00ed nab\u00eddka pro v\u00fdb\u011br c\u00edle z\u016fst\u00e1v\u00e1 v replacement_lessons.",
+            "items": {
+              "$ref": "#/components/schemas/ReplacedLesson"
+            },
+            "title": "Transferred Lessons",
+            "type": "array"
           }
         },
         "required": [
