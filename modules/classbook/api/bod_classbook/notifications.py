@@ -144,6 +144,25 @@ def audit_recorded(session: Session, event: AuditEvent) -> None:
     )
 
 
+def _owns_excuse_request(
+    repo: DomainRepository,
+    actor: AccessContext,
+    request: dict[str, Any],
+    *,
+    purpose: str = "read",
+) -> bool:
+    from .resources import RESOURCES
+    from .service import ClassbookDomainService
+
+    return (
+        actor.context_type in {"student", "parent"}
+        and "attendance.request" in actor.permissions
+        and ClassbookDomainService(repo.db, RESOURCES[0]).owns_request(
+            actor, request, purpose=purpose
+        )
+    )
+
+
 def notification_authorize(
     repo: DomainRepository, actor: AccessContext, event: dict[str, Any]
 ) -> bool | None:
@@ -169,14 +188,7 @@ def notification_authorize(
     request = rows[0]
     if "classbook.manage" in actor.permissions:
         return True
-    from .resources import RESOURCES
-    from .service import ClassbookDomainService
-
-    current = ClassbookDomainService(repo.db, RESOURCES[0])
-    own = actor.context_type in {"student", "parent"} and current.owns_request(
-        actor, request
-    )
-    if own and "attendance.request" in actor.permissions:
+    if _owns_excuse_request(repo, actor, request):
         return True
     if "attendance.excuse" in actor.permissions:
         source = ClassbookRepository(repo.db)
@@ -243,22 +255,14 @@ def media_authorize(
             actor, source_id
         )
     if write:
-        from .resources import RESOURCES
-        from .service import ClassbookDomainService
-
-        current = ClassbookDomainService(repo.db, RESOURCES[0])
         return (
             row["requested_by"] == actor.user.id
-            and actor.context_type in {"student", "parent"}
-            and current.owns_request(actor, row, purpose="request_excuse")
-            and "attendance.request" in actor.permissions
             and row["status"] == "open"
+            and _owns_excuse_request(repo, actor, row, purpose="request_excuse")
         )
     if actor.context_type == "teacher" and "attendance.excuse" in actor.permissions:
         return source.can_view_request_reason(actor, source_id)
-    return notification_authorize(
-        repo, actor, {"source_type": source_type, "source_id": str(source_id)}
-    )
+    return _owns_excuse_request(repo, actor, row)
 
 
 def reminder_types() -> set[str]:
