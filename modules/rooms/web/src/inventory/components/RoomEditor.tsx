@@ -74,6 +74,7 @@ export function RoomEditor({
     return (
       <Dialog
         open
+        contentKey="impact"
         size="wide"
         title={moduleI18n.t("rooms:finder.impactTitle")}
         onClose={close}
@@ -99,6 +100,7 @@ export function RoomEditor({
   return (
     <Dialog
       open
+      contentKey="edit"
       title={initial ? moduleI18n.t("rooms:copy.editRoom") : moduleI18n.t("rooms:copy.newRoom")}
       onClose={close}
       busy={save.isPending}

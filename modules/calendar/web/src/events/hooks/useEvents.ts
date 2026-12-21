@@ -11,7 +11,7 @@ import type {
   SetRegistration,
 } from "@bod/api-client";
 
-import { collectPages, request, useCommandSender, usePagedCollection } from "@bod/core";
+import { collectPages, request, useCollectionSeries, useCommandSender } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 export function useMonthEvents(date_from: string, date_to: string, enabled: boolean) {
   return useQuery({
@@ -29,7 +29,7 @@ export function useMonthEvents(date_from: string, date_to: string, enabled: bool
   });
 }
 export const useEvents = (date_from: string, date_to: string, enabled = true) =>
-  usePagedCollection<EventRead>(
+  useCollectionSeries<EventRead>(
     "calendar",
     "/api/v1/school-calendar/events",
     {

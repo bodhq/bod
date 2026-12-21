@@ -8,7 +8,7 @@ import type {
   SettingsRead,
 } from "@bod/api-client";
 
-import { request, requireValue, schoolInstant, usePagedCollection } from "@bod/core";
+import { request, requireValue, schoolInstant, useCollectionSeries } from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
 
 export function eventInterval(from: string, to: string) {
@@ -35,13 +35,13 @@ export const audienceQuery = (event: string, body: AudiencePreviewRequest | null
   });
 
 export const useEventOccurrences = (event: string) =>
-  usePagedCollection<OccurrenceRead>(
+  useCollectionSeries<OccurrenceRead>(
     "calendar",
     `/api/v1/school-calendar/events/${event}/occurrences`,
   );
 
 export const useEventSeries = (event: string) =>
-  usePagedCollection<SeriesRead>("calendar", `/api/v1/school-calendar/events/${event}/series`);
+  useCollectionSeries<SeriesRead>("calendar", `/api/v1/school-calendar/events/${event}/series`);
 
 export const seriesQuery = (event: string, series: string) =>
   queryOptions({
@@ -85,7 +85,7 @@ export const registrationQueries = {
 };
 
 export const useRegistrationParticipants = (event: string, enabled: boolean) =>
-  usePagedCollection<RegistrationParticipant>(
+  useCollectionSeries<RegistrationParticipant>(
     "calendar",
     `/api/v1/school-calendar/events/${event}/registration-participants`,
     {},

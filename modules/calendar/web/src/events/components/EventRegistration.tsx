@@ -9,7 +9,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   queryContent,
@@ -108,12 +108,7 @@ function RegistrationManagement({ event }: { event: EventRead }) {
               )
             }
           </AsyncList>
-          <Pagination
-            offset={list.offset}
-            count={list.data?.length ?? 0}
-            pending={list.isFetching}
-            onChange={list.setOffset}
-          />
+          <LoadMore {...list.continuation} />
         </>
       )}
       {removing && (

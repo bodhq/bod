@@ -7,7 +7,7 @@ import {
   CommandForm,
   ContentColumns,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailSection,
   EmptyState,
   ErrorState,
@@ -204,30 +204,16 @@ export function BookingEditor({
     >
       <ContentColumns layout="paired">
         <div className="ui-stack">
-          <div className="ui-form-grid">
-            <DateTimePicker
-              required
-              label={t("starts")}
-              value={values.starts_at}
-              onChange={(starts_at) => {
-                if (starts_at.slice(0, 10) !== values.starts_at.slice(0, 10)) setExcluded([]);
-                set({
-                  ...values,
-                  starts_at,
-                  ends_at: minutes ? endAfter(starts_at, minutes) : values.ends_at,
-                });
-              }}
-            />
-            <DateTimePicker
-              required
-              label={t("ends")}
-              value={values.ends_at}
-              onChange={(ends_at) => {
-                setMinutes(presetMinutes(bookingInterval(values.starts_at, ends_at)));
-                set({ ...values, ends_at });
-              }}
-            />
-          </div>
+          <DateTimeRangePicker
+            required
+            endForStart={minutes ? (start) => endAfter(start, minutes) : undefined}
+            value={{ from: values.starts_at, to: values.ends_at }}
+            onChange={({ from: starts_at, to: ends_at }) => {
+              if (starts_at.slice(0, 10) !== values.starts_at.slice(0, 10)) setExcluded([]);
+              setMinutes(presetMinutes(bookingInterval(starts_at, ends_at)));
+              set({ ...values, starts_at, ends_at });
+            }}
+          />
           <ChoiceGroup
             label={t("duration")}
             stretch={false}

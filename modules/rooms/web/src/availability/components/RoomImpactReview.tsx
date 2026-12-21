@@ -3,7 +3,7 @@ import type { RoomsPatch } from "@bod/api-client";
 import {
   addDays,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   EmptyState,
   ErrorState,
   FormActions,
@@ -54,22 +54,12 @@ export function RoomImpactReview({
   return (
     <div className="ui-stack">
       <p>{t("finder.impactHint")}</p>
-      <div className="ui-form-grid">
-        <DateTimePicker
-          label={t("finder.starts")}
-          value={v.starts}
-          disabled={pending}
-          required
-          onChange={(starts) => set({ ...v, starts })}
-        />
-        <DateTimePicker
-          label={t("finder.ends")}
-          value={v.ends}
-          disabled={pending}
-          required
-          onChange={(ends) => set({ ...v, ends })}
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        disabled={pending}
+        value={{ from: v.starts, to: v.ends }}
+        onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
+      />
       {!valid ? (
         <p role="alert">{t("finder.impactPeriod")}</p>
       ) : query.isPending ? (

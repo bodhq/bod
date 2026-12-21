@@ -6,13 +6,13 @@ import {
   ChoiceGroup,
   CommandForm,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   EmptyState,
   FormNavigation,
+  LoadMore,
   localInstant,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -219,12 +219,7 @@ function EventWorkspace({
                 )
               }
             </AsyncList>
-            <Pagination
-              offset={occurrences.offset}
-              count={occurrences.data?.length ?? 0}
-              pending={occurrences.isFetching}
-              onChange={occurrences.setOffset}
-            />
+            <LoadMore {...occurrences.continuation} />
           </Panel>
           {editable && <EventSeries event={event} editable={editable} />}
         </>
@@ -276,20 +271,11 @@ function OccurrenceForm({
       }
     >
       <p>{t("events.singleOccurrenceHint")}</p>
-      <div className="ui-form-grid">
-        <DateTimePicker
-          required
-          label={t("starts")}
-          value={values.from}
-          onChange={(from) => set({ ...values, from })}
-        />
-        <DateTimePicker
-          required
-          label={t("ends")}
-          value={values.to}
-          onChange={(to) => set({ ...values, to })}
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        value={{ from: values.from, to: values.to }}
+        onChange={({ from, to }) => set({ ...values, from, to })}
+      />
       {!future && values.from && values.to && <p role="alert">{t("events.futureInterval")}</p>}
       {occurrence &&
         interval &&

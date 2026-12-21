@@ -4,8 +4,8 @@ import {
   Checkbox,
   dateLabel,
   EmptyState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   ProgressMeter,
   RecordRow,
   useTranslation,
@@ -40,7 +40,7 @@ export function SeriesAvailability({
   const issues = included.filter((row) => row.status !== "available" || !row.verified);
   const shown = issuesOnly && issues.length ? issues : entries;
   const start = offset < shown.length ? offset : 0;
-  const page = shown.slice(start, start + size);
+  const page = shown.slice(0, start + size);
   const count = included.length - issues.length;
   const summary = t("booking.seriesReady", { count, total: included.length });
   return (
@@ -128,13 +128,7 @@ export function SeriesAvailability({
         </ul>
       )}
       {shown.length > size && (
-        <Pagination
-          offset={start}
-          total={shown.length}
-          count={page.length}
-          pageSize={size}
-          onChange={setOffset}
-        />
+        <MoreRows offset={start} total={shown.length} pageSize={size} onChange={setOffset} />
       )}
     </div>
   );

@@ -6,7 +6,7 @@ import {
   ChoiceGroup,
   CommandForm,
   DateRangePicker,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   ErrorState,
   Input,
@@ -165,20 +165,11 @@ export function EventForm({
           }
         />
       ) : (
-        <div className="ui-form-grid">
-          <DateTimePicker
-            label={t("starts")}
-            value={values.starts_at}
-            onChange={(starts_at) => set({ ...values, starts_at })}
-            required
-          />
-          <DateTimePicker
-            label={t("ends")}
-            value={values.ends_at}
-            onChange={(ends_at) => set({ ...values, ends_at })}
-            required
-          />
-        </div>
+        <DateTimeRangePicker
+          required
+          value={{ from: values.starts_at, to: values.ends_at }}
+          onChange={({ from: starts_at, to: ends_at }) => set({ ...values, starts_at, ends_at })}
+        />
       )}
       {values.starts_at && values.ends_at && !interval && (
         <p role="alert">{t("invalidInterval")}</p>
