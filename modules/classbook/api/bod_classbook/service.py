@@ -231,29 +231,32 @@ class ClassbookDomainService(DomainService):
                 == day,
                 "Výuka musí začít i skončit ve stejný školní den.",
             )
-            if not old:
+            if not old or old["actual_teacher_id"] != data["actual_teacher_id"]:
                 from .repository import ClassbookRepository
 
+                if old:
+                    self.repo.lock_records("teacher:" + str(data["actual_teacher_id"]))
                 conflict(
                     ClassbookRepository(self.repo.db).has_lesson_conflict(data),
                     "Výuka koliduje s již uloženým zápisem učitele nebo skupiny.",
                 )
-                if not data.get("lesson_occurrence_id") and not data.get(
-                    "extra_lesson_id"
-                ):
-                    authorize(
-                        "classbook.manage" in actor.permissions
-                        or bool(
-                            self.repo.rows(
-                                "teaching_assignments",
-                                group_id=data["group_id"],
-                                teacher_id=actor.person_id,
-                                subject_id=data["subject_id"],
-                            )
-                        ),
-                        "Mimořádnou výuku lze zapsat pouze "
-                        "pro vlastní předmět a skupinu.",
-                    )
+            if (
+                not old
+                and not data.get("lesson_occurrence_id")
+                and not data.get("extra_lesson_id")
+            ):
+                authorize(
+                    "classbook.manage" in actor.permissions
+                    or bool(
+                        self.repo.rows(
+                            "teaching_assignments",
+                            group_id=data["group_id"],
+                            teacher_id=actor.person_id,
+                            subject_id=data["subject_id"],
+                        )
+                    ),
+                    "Mimořádnou výuku lze zapsat pouze pro vlastní předmět a skupinu.",
+                )
             if not old and data.get("extra_lesson_id"):
                 extra = self.repo.one(
                     "timetable_extra_lessons", id=data["extra_lesson_id"]
