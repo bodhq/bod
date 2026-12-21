@@ -13,6 +13,8 @@ from bod_school.repository import RosterSnapshot
 from sqlalchemy import select
 from sqlmodel import SQLModel
 
+from .calendar_history import PreviousTerm
+
 SCHOOL_ZONE = ZoneInfo("Europe/Prague")
 
 
@@ -231,6 +233,7 @@ def resolved_lessons(
     date_to: date | None = None,
     include_cancelled: bool = False,
     include_change_details: bool = False,
+    cancelled_terms: dict[UUID, PreviousTerm] | None = None,
 ) -> list[dict[str, Any]]:
     if versions is None:
         versions = [
@@ -256,6 +259,15 @@ def resolved_lessons(
     changes: dict[Any, dict[str, Any]] = {
         c["lesson_occurrence_id"]: c for c in repo.rows("lesson_changes")
     }
+    # posledni termin slouzi pouze pro osobni prehled a kalendar
+    if include_cancelled and cancelled_terms:
+        for identity, term in cancelled_terms.items():
+            previous = changes.get(identity)
+            if previous and previous["change_type"] == "cancelled":
+                changes[identity] = previous | {
+                    "replacement_date": term.day,
+                    "replacement_time_slot_id": term.slot_id,
+                }
     change: dict[str, Any] | None
     occurrence: dict[str, Any] | None
     moved_dates: dict[Any, set[date]] = {}
@@ -344,8 +356,13 @@ def resolved_lessons(
                 slot_id = (
                     change["replacement_time_slot_id"] if change else None
                 ) or entry["time_slot_id"]
-                slot = slots[slot_id]
-                if slot["time_grid_id"] != version["time_grid_id"]:
+                cancelled = change is not None and change["change_type"] == "cancelled"
+                slot = (
+                    slots.get(slot_id, slots[entry["time_slot_id"]])
+                    if cancelled
+                    else slots[slot_id]
+                )
+                if not cancelled and slot["time_grid_id"] != version["time_grid_id"]:
                     from bod_core.domain.service import require
 
                     equivalent = [
@@ -507,7 +524,10 @@ def retired_occurrence_lesson(
 
 
 def retired_occurrence_lessons(
-    repo: DomainRepository, retirements: list[dict[str, Any]]
+    repo: DomainRepository,
+    retirements: list[dict[str, Any]],
+    *,
+    cancelled_terms: dict[UUID, PreviousTerm] | None = None,
 ) -> dict[UUID, dict[str, Any]]:
     entries = {row["id"]: row for row in repo.rows("timetable_entries")}
     versions = {row["id"]: row for row in repo.rows("timetable_versions")}
@@ -525,7 +545,9 @@ def retired_occurrence_lessons(
             "valid_to": day + timedelta(days=1),
             "is_fully_replaced": False,
         }
-        for row in resolved_lessons(repo, [historical], include_cancelled=True):
+        for row in resolved_lessons(
+            repo, [historical], include_cancelled=True, cancelled_terms=cancelled_terms
+        ):
             if (row["timetable_entry_id"], row["lesson_occurrence_id"]) in identities:
                 result[row["lesson_occurrence_id"]] = row
     return result

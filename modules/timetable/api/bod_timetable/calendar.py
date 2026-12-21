@@ -11,7 +11,7 @@ from bod_school.repository import RosterSnapshot
 from pydantic import Field
 from sqlalchemy import select, text
 
-from .calendar_history import previous_teaching
+from .calendar_history import cancelled_terms, previous_teaching
 from .icalendar import CalendarEvent, render_calendar
 from .repository import resolved_lessons
 
@@ -121,7 +121,13 @@ def calendar_content(
     previously_taught = (
         previous_teaching(current.repo, actor.person_id)
         if actor.context_type == "teacher"
-        else set()
+        else {}
+    )
+    cancellations = cancelled_terms(current.repo)
+    slots = (
+        {slot["id"]: slot for slot in current.repo.rows("time_slots")}
+        if previously_taught
+        else {}
     )
 
     def visible(row: dict[str, Any]) -> tuple[bool, bool]:
@@ -156,8 +162,27 @@ def calendar_content(
             if row["lesson_occurrence_id"]
             else row["scheduled_date"]
         )
+        starts_at, ends_at = row["starts_at"], row["ends_at"]
+        if actor.context_type == "teacher" and personal_cancel:
+            term = previously_taught.get(row["lesson_occurrence_id"])
+            if term is not None and row["teacher_id"] != actor.person_id:
+                day = term.day or row["scheduled_date"]
+                slot = slots.get(term.slot_id)
+                starts_at = datetime.combine(
+                    day,
+                    slot["start_time"] if slot else row["original_starts_at"].time(),
+                    starts_at.tzinfo,
+                )
+                ends_at = datetime.combine(
+                    day,
+                    slot["end_time"] if slot else row["original_ends_at"].time(),
+                    ends_at.tzinfo,
+                )
+            elif row["change_type"] != "cancelled":
+                starts_at, ends_at = row["original_starts_at"], row["original_ends_at"]
         if not (
-            start <= row["scheduled_date"] < end
+            start <= starts_at.date() < end
+            or start <= row["scheduled_date"] < end
             or start <= row["starts_at"].date() < end
             or start <= identity_date < end
         ):
@@ -181,11 +206,6 @@ def calendar_content(
             ]
         )
         is_cancelled = cancelled or personal_cancel
-        use_original = (
-            actor.context_type == "teacher"
-            and personal_cancel
-            and row["change_type"] != "cancelled"
-        )
         return CalendarEvent(
             timetable_entry_id=calendar_identity(
                 occurrences[row["lesson_occurrence_id"]]["timetable_entry_id"]
@@ -193,8 +213,8 @@ def calendar_content(
                 else row["timetable_entry_id"]
             ),
             scheduled_date=identity_date,
-            starts_at=row["original_starts_at"] if use_original else row["starts_at"],
-            ends_at=row["original_ends_at"] if use_original else row["ends_at"],
+            starts_at=starts_at,
+            ends_at=ends_at,
             last_modified=modified,
             sequence=sequence,
             summary=subjects[row["subject_id"]]["name"]
@@ -210,7 +230,10 @@ def calendar_content(
 
     events: dict[tuple[UUID, date], CalendarEvent] = {}
     for row in resolved_lessons(
-        current.repo, list(versions.values()), include_cancelled=True
+        current.repo,
+        list(versions.values()),
+        include_cancelled=True,
+        cancelled_terms=cancellations,
     ):
         item = event(row, cancelled=False)
         if item:
@@ -226,7 +249,10 @@ def calendar_content(
                 "is_fully_replaced": False,
             }
             for row in resolved_lessons(
-                current.repo, [historical], include_cancelled=True
+                current.repo,
+                [historical],
+                include_cancelled=True,
+                cancelled_terms=cancellations,
             ):
                 if row["scheduled_date"] < cutoff:
                     continue

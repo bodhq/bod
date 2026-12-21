@@ -1,3 +1,5 @@
+from datetime import date
+from typing import NamedTuple
 from uuid import UUID
 
 from bod_core.audit.models import AuditEvent
@@ -16,6 +18,8 @@ def record_history(db: Session | Connection, event: AuditEvent) -> None:
         occurrence = after.get("lesson_occurrence_id") or before.get(
             "lesson_occurrence_id"
         )
+        if before.get("change_type") == after.get("change_type") == "cancelled":
+            return
         if not occurrence:
             return
         row = LessonChangeHistory.model_validate(
@@ -56,15 +60,53 @@ def store(db: Session | Connection, row: SQLModel) -> None:
     db.execute(insert(table).values(**row.model_dump()).on_conflict_do_nothing())
 
 
-def previous_teaching(repo: DomainRepository, person_id: UUID) -> set[UUID]:
+class PreviousTerm(NamedTuple):
+    day: date | None
+    slot_id: UUID | None
+
+
+def cancelled_terms(repo: DomainRepository) -> dict[UUID, PreviousTerm]:
     history = repo.table("timetable_lesson_change_history")
-    return set(
-        repo.db.execute(
-            select(history.c.lesson_occurrence_id).where(
-                or_(
-                    history.c.previous_teacher_id == person_id,
-                    history.c.next_teacher_id == person_id,
-                )
-            )
-        ).scalars()
+    changes = repo.table("lesson_changes")
+    query = (
+        select(
+            history.c.lesson_occurrence_id,
+            history.c.previous_date,
+            history.c.previous_time_slot_id,
+        )
+        .join(changes, changes.c.lesson_occurrence_id == history.c.lesson_occurrence_id)
+        .where(history.c.cancelled.is_(True), changes.c.change_type == "cancelled")
+        .order_by(history.c.changed_at, history.c.event_id)
     )
+    return {
+        identity: PreviousTerm(day, slot)
+        for identity, day, slot in repo.db.execute(query)
+    }
+
+
+def previous_teaching(
+    repo: DomainRepository, person_id: UUID
+) -> dict[UUID, PreviousTerm]:
+    history = repo.table("timetable_lesson_change_history")
+    query = (
+        select(
+            history.c.lesson_occurrence_id,
+            history.c.previous_teacher_id,
+            history.c.previous_date,
+            history.c.previous_time_slot_id,
+        )
+        .where(
+            or_(
+                history.c.previous_teacher_id == person_id,
+                history.c.next_teacher_id == person_id,
+            )
+        )
+        .order_by(history.c.changed_at, history.c.event_id)
+    )
+    result: dict[UUID, PreviousTerm] = {}
+    for identity, previous, day, slot in repo.db.execute(query):
+        if previous == person_id:
+            result[identity] = PreviousTerm(day, slot)
+        else:
+            result.setdefault(identity, PreviousTerm(None, None))
+    return result

@@ -9,11 +9,16 @@ from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.service import authorize, require
 from fastapi import Query
 
-from ..calendar_history import previous_teaching
+from ..calendar_history import cancelled_terms, previous_teaching
 from ..mobility import qualification_status
 from ..planning import service
 from ..preferences import preference_issues
-from ..repository import PlanningSnapshot, resolved_lessons, retired_occurrence_lessons
+from ..repository import (
+    PlanningSnapshot,
+    referenced_people,
+    resolved_lessons,
+    retired_occurrence_lessons,
+)
 from ..schemas import LessonChangesCreate
 from ..substitution import (
     BatchLessonChanges,
@@ -57,11 +62,14 @@ def own_teaching_context(
         snapshot = PlanningSnapshot(current.repo)
         subjects = {row["id"]: row for row in current.repo.rows("subjects")}
         groups = {row["id"]: row for row in current.repo.rows("teaching_groups")}
-        users = {row["id"]: row for row in current.repo.rows("people")}
+        users = {row["id"]: row for row in snapshot.rows("people")}
         rooms = {row["id"]: row for row in current.repo.rows("rooms")}
         previously_taught = previous_teaching(current.repo, fresh.person_id)
+        cancelled = cancelled_terms(current.repo)
 
         def teacher_name(identity: UUID) -> str:
+            if identity not in users:
+                users.update(referenced_people(current.repo, {identity}))
             user = users[identity]
             return (
                 user["display_name"]
@@ -116,7 +124,11 @@ def own_teaching_context(
         lessons = [
             named_lesson(row)
             for row in resolved_lessons(
-                snapshot, date_from=date_from, date_to=date_to, include_cancelled=True
+                snapshot,
+                date_from=date_from,
+                date_to=date_to,
+                include_cancelled=True,
+                cancelled_terms=cancelled,
             )
             if belongs(row)
         ]
@@ -128,6 +140,11 @@ def own_teaching_context(
             for retirement in snapshot.rows("timetable_occurrence_retirements")
             if date_from <= retirement["source_scheduled_date"] < date_to
             or (
+                (term := cancelled.get(retirement["lesson_occurrence_id"])) is not None
+                and term.day is not None
+                and date_from <= term.day < date_to
+            )
+            or (
                 (
                     moved := changes_by_occurrence.get(
                         retirement["lesson_occurrence_id"], {}
@@ -137,7 +154,9 @@ def own_teaching_context(
                 and date_from <= moved < date_to
             )
         ]
-        for row in retired_occurrence_lessons(snapshot, retirements).values():
+        for row in retired_occurrence_lessons(
+            snapshot, retirements, cancelled_terms=cancelled
+        ).values():
             if date_from <= row["starts_at"].date() < date_to and belongs(row):
                 lessons.append(named_lesson(row, retired=True))
         lessons.sort(key=lambda row: (row.starts_at, str(row.timetable_entry_id)))
