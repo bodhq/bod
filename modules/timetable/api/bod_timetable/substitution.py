@@ -591,6 +591,14 @@ class SubstituteRecommendations(DomainRead):
     candidates: list[SubstituteRecommendation]
     evaluated_candidates: int
     search_complete: bool
+    stop_reason: Literal["evaluation_limit", "time_limit"] | None = None
+    rejection_counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Počty vyřazených kandidátů podle důvodu. Jeden kandidát může mít "
+            "více důvodů. Nevyhodnocení kandidáti se nezapočítávají."
+        ),
+    )
 
 
 class SubstituteRequest(DomainInput):

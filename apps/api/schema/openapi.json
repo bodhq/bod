@@ -46375,6 +46375,14 @@
             "title": "Evaluated Candidates",
             "type": "integer"
           },
+          "rejection_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Po\u010dty vy\u0159azen\u00fdch kandid\u00e1t\u016f podle d\u016fvodu. Jeden kandid\u00e1t m\u016f\u017ee m\u00edt v\u00edce d\u016fvod\u016f. Nevyhodnocen\u00ed kandid\u00e1ti se nezapo\u010d\u00edt\u00e1vaj\u00ed.",
+            "title": "Rejection Counts",
+            "type": "object"
+          },
           "revision": {
             "title": "Revision",
             "type": "string"
@@ -46382,6 +46390,21 @@
           "search_complete": {
             "title": "Search Complete",
             "type": "boolean"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "evaluation_limit",
+                  "time_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
           }
         },
         "required": [

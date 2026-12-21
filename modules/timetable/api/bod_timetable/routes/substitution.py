@@ -1,4 +1,6 @@
+from collections import Counter
 from datetime import date, datetime
+from time import monotonic
 from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -390,7 +392,8 @@ def recommendations(
         )
         require(original is not None, "Konkrétní výuka nebyla nalezena.")
         assert original is not None
-        if "timetable.substitute" not in fresh.permissions:
+        can_substitute = "timetable.substitute" in fresh.permissions
+        if not can_substitute:
             authorize(
                 fresh.context_type == "teacher"
                 and payload.replace == "room"
@@ -399,16 +402,11 @@ def recommendations(
                 "Výběr místnosti je dostupný pouze pro vlastní výuku.",
             )
         if payload.replace == "teacher":
-            teacher_ids = {
-                role["person_id"]
-                for role in snapshot.rows("school_person_roles", role="teacher")
-            }
+            # projekce people v planovacim snimku obsahuje pouze skolni ucitele
             choices = [
                 person
                 for person in snapshot.rows("people")
-                if person["is_active"]
-                and person["id"] in teacher_ids
-                and person["id"] != original["teacher_id"]
+                if person["is_active"] and person["id"] != original["teacher_id"]
             ]
         else:
             choices = [
@@ -427,15 +425,19 @@ def recommendations(
                 "change_type": "modified",
             }
         )
-        if "timetable.substitute" not in fresh.permissions:
+        if not can_substitute:
             base_change["note"] = None
         candidates = []
         evaluated = 0
-        from time import monotonic
-
+        rejected: Counter[str] = Counter()
+        stopped: Literal["evaluation_limit", "time_limit"] | None = None
         started = monotonic()
         for choice in sorted(choices, key=lambda r: str(r["id"])):
-            if evaluated >= payload.max_evaluations or monotonic() - started >= 5:
+            if evaluated >= payload.max_evaluations:
+                stopped = "evaluation_limit"
+                break
+            if monotonic() - started >= 5:
+                stopped = "time_limit"
                 break
             evaluated += 1
             fields = (
@@ -443,15 +445,17 @@ def recommendations(
                 if payload.replace == "teacher"
                 else {"room_changed": True, "replacement_room_id": choice["id"]}
             )
-            qualification = qualification_status(
-                snapshot,
-                choice["id"]
-                if payload.replace == "teacher"
-                else original["teacher_id"],
-                original["subject_id"],
-                original["starts_at"].date(),
-            )
-            if payload.replace == "teacher" and qualification == "not_qualified":
+            if (
+                payload.replace == "teacher"
+                and qualification_status(
+                    snapshot,
+                    choice["id"],
+                    original["subject_id"],
+                    original["starts_at"].date(),
+                )
+                == "not_qualified"
+            ):
+                rejected["teacher_not_qualified"] += 1
                 continue
             change = LessonChangesCreate.model_validate(base_change | fields)
             try:
@@ -459,24 +463,18 @@ def recommendations(
                     current,
                     snapshot,
                     [change],
-                    fresh if "timetable.substitute" in fresh.permissions else None,
+                    fresh if can_substitute else None,
                 )
             except AccessError:
+                rejected["candidate_validation_failed"] += 1
                 continue
             if not result.can_apply:
+                rejected.update(result.blocking_reasons)
                 continue
             candidates.append(
                 SubstituteRecommendation(
                     change=change,
-                    teacher_name=(
-                        choice["display_name"]
-                        or " ".join(
-                            part
-                            for part in (choice["first_name"], choice["last_name"])
-                            if part
-                        )
-                        or choice["username"]
-                    )
+                    teacher_name=display_name(choice)
                     if payload.replace == "teacher"
                     else None,
                     room_code=choice["code"] if payload.replace == "room" else None,
@@ -522,7 +520,9 @@ def recommendations(
             revision=snapshot.revision(),
             candidates=candidates[: payload.limit],
             evaluated_candidates=evaluated,
-            search_complete=evaluated == len(choices),
+            search_complete=stopped is None,
+            stop_reason=stopped,
+            rejection_counts=dict(sorted(rejected.items())),
         )
 
     return current.transaction(
