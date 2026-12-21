@@ -2,12 +2,11 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from bod_core.access.service import AccessContext
-from bod_core.domain.service import authorize, instant, require
+from bod_core.domain.service import require
 from bod_core.domain.workflows import service
 from bod_core.media.models import MediaLink
-from bod_core.media.service import upload_permission
+from bod_core.media.service import authorize_attachment, upload_permission
 from bod_core.operations.service import execute
-from bod_core.users.models import utcnow
 from sqlmodel import Session
 
 from .attachments import (
@@ -164,16 +163,7 @@ def send(
             if files:
                 current.access.require(fresh, upload_permission(fresh))
                 for identity in files:
-                    file = current.repo.one("media_files", id=identity)
-                    authorize(
-                        file["uploaded_by"] == fresh.user.id,
-                        "Soubor patří jinému uživateli.",
-                    )
-                    authorize(
-                        instant(file["expires_at"]) > utcnow()
-                        or bool(current.repo.rows("media_links", file_id=identity)),
-                        "Platnost dočasného souboru vypršela.",
-                    )
+                    authorize_attachment(current, fresh, identity)
             root_id = destination_root(
                 current.repo,
                 fresh.user.id,

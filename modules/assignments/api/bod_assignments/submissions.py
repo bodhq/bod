@@ -5,7 +5,7 @@ from bod_core.access.service import AccessContext
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, service
 from bod_core.media.models import MediaLink
-from bod_core.media.service import upload_permission
+from bod_core.media.service import authorize_attachment, upload_permission
 from bod_core.notifications.service import emit
 from bod_core.operations.service import execute
 from bod_core.users.models import utcnow
@@ -72,16 +72,7 @@ def submit(
             if payload.file_ids:
                 current.access.require(fresh, upload_permission(fresh))
                 for identity in payload.file_ids:
-                    file = current.repo.one("media_files", id=identity)
-                    authorize(
-                        file["uploaded_by"] == fresh.user.id,
-                        "Soubor patří jinému uživateli.",
-                    )
-                    authorize(
-                        instant(file["expires_at"]) > utcnow()
-                        or bool(current.repo.rows("media_links", file_id=identity)),
-                        "Platnost dočasného souboru vypršela.",
-                    )
+                    authorize_attachment(current, fresh, identity)
             submitted_at = utcnow()
             require(
                 within_submission_window(

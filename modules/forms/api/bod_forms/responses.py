@@ -50,9 +50,7 @@ def respond(
                 utcnow() <= instant(version["due_at"]), "Termín odpovědi již uplynul."
             )
             validate_submitted_answers(version["fields"], payload.answers)
-            validate_answer_files(
-                current.repo, fresh, version["fields"], payload.answers
-            )
+            validate_answer_files(current, fresh, version["fields"], payload.answers)
             if current.repo.rows(
                 "form_responses", version_id=version_id, responded_by=fresh.user.id
             ):
@@ -212,7 +210,7 @@ def change_response(
                 assert payload.answers is not None
                 validate_submitted_answers(version["fields"], payload.answers)
                 validate_answer_files(
-                    current.repo, fresh, version["fields"], payload.answers
+                    current, fresh, version["fields"], payload.answers
                 )
             else:
                 require(

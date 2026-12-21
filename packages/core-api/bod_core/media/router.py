@@ -11,7 +11,7 @@ from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.config import settings
 from bod_core.domain.router import domain_router
-from bod_core.domain.service import authorize, instant, require
+from bod_core.domain.service import authorize, require
 from bod_core.exceptions import AppException, ErrorCode
 from bod_core.operations.schemas import IdempotentCommand
 from bod_core.operations.service import execute
@@ -26,6 +26,7 @@ from .schemas import (
     MediaPreview,
 )
 from .service import (
+    authorize_attachment,
     authorized_file,
     permitted,
     preview_office,
@@ -159,19 +160,10 @@ def attach(
         )
 
         def apply() -> dict[str, Any]:
-            file = current.repo.one("media_files", id=payload.file_id)
+            authorize_attachment(current, fresh, payload.file_id)
             authorize(
                 permitted(current, fresh, payload.source_type, payload.source_id, True),
                 "Nemáš právo připojit přílohu k záznamu.",
-            )
-            authorize(
-                file["uploaded_by"] == fresh.user.id,
-                "Dočasný soubor patří jinému uživateli.",
-            )
-            authorize(
-                instant(file["expires_at"]) > utcnow()
-                or bool(current.repo.rows("media_links", file_id=payload.file_id)),
-                "Platnost dočasného souboru vypršela.",
             )
             old = current.repo.rows(
                 "media_links",

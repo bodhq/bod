@@ -71,9 +71,7 @@ def save_response_draft(
                 reason="form_response_already_submitted",
             )
             validate_submitted_answers(version["fields"], payload.answers, partial=True)
-            validate_answer_files(
-                current.repo, fresh, version["fields"], payload.answers
-            )
+            validate_answer_files(current, fresh, version["fields"], payload.answers)
             rows = current.repo.rows(
                 "form_response_drafts",
                 version_id=version_id,
