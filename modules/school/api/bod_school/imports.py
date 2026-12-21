@@ -519,6 +519,17 @@ def import_revision(current: SchoolDomainService, *, include_parent_links: bool)
     )
 
 
+def records_revision(
+    current: SchoolDomainService,
+    request: dict[str, Any],
+    profile: dict[str, Any] | None,
+) -> str:
+    base = import_revision(
+        current, include_parent_links=bool(request.get("parent_links"))
+    )
+    return digest([base, profile, request])
+
+
 def grant_values(row: ImportParentLinkRow) -> dict[str, Any]:
     return row.model_dump(
         exclude={
@@ -1088,9 +1099,8 @@ def preview_records(
                 )
                 for item in error.errors(include_input=False)
             )
-    revision = import_revision(current, include_parent_links=bool(payload.parent_links))
-    if profile is not None:
-        revision = digest([revision, profile, payload.model_dump(mode="json")])
+    request = payload.model_dump(mode="json")
+    revision = records_revision(current, request, profile)
     plan = OperationPlan(
         kind="school.import",
         created_by=actor.user.id,
@@ -1134,7 +1144,7 @@ def preview_records(
     )
     plan.data = {
         "changes": changes.model_dump(),
-        "request": payload.model_dump(mode="json"),
+        "request": request,
         "issues": [issue.model_dump(mode="json") for issue in issues],
         "validation_issues": [
             issue.model_dump(mode="json") for issue in validation_issues

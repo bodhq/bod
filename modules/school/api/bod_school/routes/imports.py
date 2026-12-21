@@ -42,6 +42,7 @@ from ..imports import (
     preview_parent_rows,
     preview_records,
     preview_rows,
+    records_revision,
 )
 from ..people import RecordImportRow
 from ..resources import RESOURCES
@@ -161,9 +162,6 @@ def confirm(
         def apply() -> dict[str, Any]:
             require(plan.status == "preview", "Import byl již potvrzen.")
             request = ImportPreviewRequest.model_validate(plan.data["request"])
-            revision = import_revision(
-                current, include_parent_links=bool(request.parent_links)
-            )
             profile = plan.data.get("profile")
             if profile is not None:
                 active = available_profile(fresh)
@@ -172,7 +170,13 @@ def confirm(
                         "import_profile_changed",
                         "Profil se změnil. Potvrď aktuální verzi a vytvoř nový náhled.",
                     )
-                revision = digest([revision, profile, plan.data["request"]])
+            revision = (
+                records_revision(current, plan.data["request"], profile)
+                if request.mode == "records"
+                else import_revision(
+                    current, include_parent_links=bool(request.parent_links)
+                )
+            )
             if (
                 revision != plan.revision
                 or revision != payload.expected_revision
@@ -322,25 +326,31 @@ def status(plan_id: UUID, actor: CurrentContextDep, session: SessionDep) -> obje
         if plan["data"]["request"].get("mode") == "records":
             current.access.require(fresh, "people.manage")
         profile = plan["data"].get("profile")
-        profile_current = True
-        if plan["status"] == "preview" and profile is not None:
-            try:
-                active = available_profile(fresh)
-                profile_current = profile["approved_digest"] == digest(
-                    active.model_dump()
-                )
-            except AccessError:
-                profile_current = False
+        can_confirm = (
+            plan["status"] == "preview"
+            and instant(plan["expires_at"]) > utcnow()
+            and not plan["data"]["issues"]
+            and not plan["data"].get("validation_issues")
+        )
+        request = plan["data"]["request"]
+        if can_confirm and request.get("mode") == "records":
+            if profile is not None:
+                try:
+                    active = available_profile(fresh)
+                    can_confirm = profile["approved_digest"] == digest(
+                        active.model_dump()
+                    )
+                except AccessError:
+                    can_confirm = False
+            can_confirm = can_confirm and plan["revision"] == records_revision(
+                current, request, profile
+            )
         return ImportPreview(
             id=plan_id,
             status=plan["status"],
             revision=plan["revision"],
             expires_at=plan["expires_at"],
-            can_confirm=plan["status"] == "preview"
-            and profile_current
-            and instant(plan["expires_at"]) > utcnow()
-            and not plan["data"]["issues"]
-            and not plan["data"].get("validation_issues"),
+            can_confirm=can_confirm,
             validation_issues=plan["data"].get("validation_issues", []),
             mode=plan["data"]["request"].get("mode", "accounts"),
             create_person_count=plan["data"].get("create_person_count", 0),
