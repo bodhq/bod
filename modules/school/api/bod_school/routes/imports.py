@@ -42,7 +42,6 @@ from ..imports import (
     preview_parent_rows,
     preview_records,
     preview_rows,
-    records_revision,
 )
 from ..people import RecordImportRow
 from ..resources import RESOURCES
@@ -83,15 +82,14 @@ def create_preview(
         issues.extend(link_issues)
         updates = identity_updates(current, payload)
         replacements = grant_replacements(current, payload)
-        revision = import_revision(
-            current, include_parent_links=bool(payload.parent_links)
-        )
+        request = payload.model_dump(mode="json")
+        revision = import_revision(current, request)
         plan = OperationPlan(
             kind="school.import",
             created_by=fresh.user.id,
             revision=revision,
             data={
-                "request": payload.model_dump(mode="json"),
+                "request": request,
                 "ignored_source_columns": ignored_source_columns,
                 "issues": [i.model_dump(mode="json") for i in issues],
                 "identity_updates": [item.model_dump(mode="json") for item in updates],
@@ -184,13 +182,7 @@ def confirm(
                         "import_profile_changed",
                         "Profil se změnil. Potvrď aktuální verzi a vytvoř nový náhled.",
                     )
-            revision = (
-                records_revision(current, plan.data["request"], profile)
-                if request.mode == "records"
-                else import_revision(
-                    current, include_parent_links=bool(request.parent_links)
-                )
-            )
+            revision = import_revision(current, plan.data["request"], profile)
             if (
                 revision != plan.revision
                 or revision != payload.expected_revision
@@ -347,7 +339,7 @@ def status(plan_id: UUID, actor: CurrentContextDep, session: SessionDep) -> obje
             and not plan["data"].get("validation_issues")
         )
         request = plan["data"]["request"]
-        if can_confirm and request.get("mode") == "records":
+        if can_confirm:
             if profile is not None:
                 try:
                     active = available_profile(fresh)
@@ -356,12 +348,8 @@ def status(plan_id: UUID, actor: CurrentContextDep, session: SessionDep) -> obje
                     )
                 except AccessError:
                     can_confirm = False
-            can_confirm = can_confirm and plan["revision"] == records_revision(
+            can_confirm = can_confirm and plan["revision"] == import_revision(
                 current, request, profile
-            )
-        elif can_confirm:
-            can_confirm = plan["revision"] == import_revision(
-                current, include_parent_links=bool(request.get("parent_links"))
             )
         return ImportPreview(
             id=plan_id,

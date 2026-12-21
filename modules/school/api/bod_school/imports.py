@@ -510,38 +510,27 @@ def preview_parent_rows(
     return parsed, issues, new_count
 
 
-def import_revision(current: SchoolDomainService, *, include_parent_links: bool) -> str:
+def import_revision(
+    current: SchoolDomainService,
+    request: dict[str, Any],
+    profile: dict[str, Any] | None = None,
+) -> str:
     base = digest(
         {
             "selection": selection_revision(current),
             "linked_inputs": hook_results("school.roster_revision", current.repo),
         }
     )
-    if not include_parent_links:
-        return base
-    return digest(
-        {
-            "base": base,
-            **{
-                name: sorted(current.repo.rows(name), key=digest)
-                for name in (
-                    "parent_students",
-                    "parent_access_grants",
-                    "student_access_contexts",
-                )
-            },
+    if request.get("parent_links"):
+        related = {
+            name: sorted(current.repo.rows(name), key=digest)
+            for name in (
+                "parent_students",
+                "parent_access_grants",
+                "student_access_contexts",
+            )
         }
-    )
-
-
-def records_revision(
-    current: SchoolDomainService,
-    request: dict[str, Any],
-    profile: dict[str, Any] | None,
-) -> str:
-    base = import_revision(
-        current, include_parent_links=bool(request.get("parent_links"))
-    )
+        base = digest({"base": base, **related})
     return digest([base, profile, request])
 
 
@@ -1116,7 +1105,7 @@ def preview_records(
                 for item in error.errors(include_input=False)
             )
     request = payload.model_dump(mode="json")
-    revision = records_revision(current, request, profile)
+    revision = import_revision(current, request, profile)
     plan = OperationPlan(
         kind="school.import",
         created_by=actor.user.id,
