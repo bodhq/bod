@@ -112,7 +112,7 @@ def ensure_person(mapper: Any, connection: Any, user: User) -> None:
 
 @event.listens_for(User, "before_insert")
 def assign_generated_avatar(mapper: Any, connection: Any, user: User) -> None:
-    from .generated_avatar import GENERATOR_VERSION, generated_url, materialize_avatar
+    from .generated_avatar import GENERATOR_VERSION, generated_url
 
     version = user.avatar_style_version or GENERATOR_VERSION
     if user.avatar_url is None:
@@ -120,7 +120,8 @@ def assign_generated_avatar(mapper: Any, connection: Any, user: User) -> None:
     if user.avatar_url is None or user.avatar_url == generated_url(
         user.id, version, name=user.avatar_name
     ):
-        user.avatar_url = materialize_avatar(user.id, version, name=user.avatar_name)
+        # obrazek vytvori az prvni povolene cteni po potvrzeni transakce
+        user.avatar_url = generated_url(user.id, version, name=user.avatar_name)
         user.avatar_kind = "generated"
         user.avatar_style_version = version
     else:
@@ -132,7 +133,7 @@ def assign_generated_avatar(mapper: Any, connection: Any, user: User) -> None:
 def refresh_generated_avatar(mapper: Any, connection: Any, user: User) -> None:
     from sqlalchemy import inspect
 
-    from .generated_avatar import GENERATOR_VERSION, materialize_avatar
+    from .generated_avatar import GENERATOR_VERSION, generated_url
 
     state = inspect(user)
     if user.avatar_kind != "generated" or state is None:
@@ -141,8 +142,7 @@ def refresh_generated_avatar(mapper: Any, connection: Any, user: User) -> None:
         state.attrs[field].history.has_changes()
         for field in ("first_name", "last_name", "display_name", "username")
     ):
-        # stary soubor po potvrzeni transakce odstrani bezny uklid sirotku
-        user.avatar_url = materialize_avatar(user.id, name=user.avatar_name)
+        user.avatar_url = generated_url(user.id, name=user.avatar_name)
         user.avatar_style_version = GENERATOR_VERSION
 
 
