@@ -1,6 +1,14 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "review.publishedStep": "Vydáno",
+  "review.archivedStep": "Uzavřeno",
+  "review.limited": "Některé údaje o složení skupin nebo učebnách nejsou pro kontrolu dostupné.",
+  "review.errors": "Zjištěné problémy",
+  "review.archivedTitle": "Uzavřený rozvrh",
+  "review.openWeek": "Otevřít první týden platnosti",
+  "review.historicalFindings":
+    "Upozornění k této variantě. Případné změny připravte v nové pracovní kopii.",
   "review.warningCount": "Doplňující upozornění ({{count}})",
   "review.externalLesson": "Kolize zahrnuje i další výuku mimo tuto pracovní variantu.",
   "review.readyToApply": "Změnu lze uložit",
@@ -23,8 +31,6 @@ export const cs = {
   "review.editPlacement": "Upravit umístění",
   "review.timeRange": "{{from}}–{{to}}",
   "review.publishedTitle": "Zveřejněný rozvrh",
-  "review.publishedDescription":
-    "Tato varianta je dostupná škole. Zde můžete znovu ověřit její stav.",
   "review.reason.invalid_start": "Doplňte první den platnosti ve vybraném školním roce.",
   "review.reason.invalid_end":
     "Poslední den platnosti musí následovat po začátku a patřit do vybraného školního roku.",
@@ -66,6 +72,14 @@ export const cs = {
 } as const;
 
 export const en = {
+  "review.publishedStep": "Published",
+  "review.archivedStep": "Archived",
+  "review.limited": "Some group or room data is unavailable for these checks.",
+  "review.errors": "Issues found",
+  "review.archivedTitle": "Archived timetable",
+  "review.openWeek": "Open the first week in effect",
+  "review.historicalFindings":
+    "Findings for this version. Prepare any changes in a new draft copy.",
   "review.warningCount": "Additional warnings ({{count}})",
   "review.externalLesson": "The conflict also involves teaching outside this working version.",
   "review.readyToApply": "Ready to save",
@@ -87,8 +101,6 @@ export const en = {
   "review.editPlacement": "Edit placement",
   "review.timeRange": "{{from}}–{{to}}",
   "review.publishedTitle": "Published timetable",
-  "review.publishedDescription":
-    "This version is available to the school. You can check its current state here.",
   "review.reason.invalid_start": "Set the first valid day within the selected school year.",
   "review.reason.invalid_end":
     "The validity must end after it starts and remain within the selected school year.",

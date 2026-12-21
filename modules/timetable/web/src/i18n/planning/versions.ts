@@ -1,6 +1,13 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "publication.setPeriod": "Nastavit platnost",
+  "publication.periodFirst": "Nejprve nastavte platnost rozvrhu",
+  "publication.periodHint":
+    "Zvolte začátek ve školním roce. Konec můžete nechat prázdný. Po uložení se kolize přepočítají. Rozvrh zůstane návrhem.",
+  "publication.provisional": "Předběžné nálezy před nastavením platnosti",
+  "publication.provisionalHint":
+    "Některé střety mohou po nastavení období zmizet. Než přesunete hodiny, zkontrolujte platnost.",
   "snapshots.hint":
     "Porovnejte dva stavy rozvrhu. Můžete vybrat i jinou variantu. Uložení snímku hodiny nezmění.",
   "snapshots.capture": "Uložit aktuální snímek",
@@ -96,6 +103,8 @@ export const cs = {
   "publication.acknowledgeRequired": "Před zveřejněním potvrďte kontrolu upozornění.",
   "publication.returnToReview": "Vrátit se ke kontrole",
   "publication.chooseValidity": "V tomto období už platí jiný rozvrh",
+  "publication.overlapHandoff":
+    "V nastavení změňte období platnosti. Pokud potřebujete nahradit stávající rozvrh, požádejte o to osobu s oprávněním zveřejňovat rozvrhy.",
   "publication.overlapHint":
     "V nastavení změňte období platnosti. Pokud má nový rozvrh navázat na původní, nejprve zkontrolujte náhled nahrazení.",
   "publication.validityAndIssues": "Období a chyby návrhu",
@@ -138,6 +147,13 @@ export const cs = {
 } as const;
 
 export const en = {
+  "publication.setPeriod": "Set validity dates",
+  "publication.periodFirst": "Set the timetable dates first",
+  "publication.periodHint":
+    "Choose a start date within the school year. The end date is optional. Saving recalculates conflicts and keeps the timetable in draft.",
+  "publication.provisional": "Preliminary findings before setting the dates",
+  "publication.provisionalHint":
+    "Some conflicts may disappear once dates are set. Check the dates before moving lessons.",
   "snapshots.hint":
     "Compare two saved timetables. You can also choose another version. Saving a snapshot leaves lessons unchanged.",
   "snapshots.capture": "Capture current snapshot",
@@ -235,6 +251,8 @@ export const en = {
   "publication.acknowledgeRequired": "Confirm that you reviewed the warnings before publishing.",
   "publication.returnToReview": "Return to review",
   "publication.chooseValidity": "Another timetable already covers this period",
+  "publication.overlapHandoff":
+    "Change the effective dates in the draft settings. To replace the existing timetable, ask someone with permission to publish timetables.",
   "publication.overlapHint":
     "Change the effective dates in the draft settings. To replace the existing timetable, review the replacement preview first.",
   "publication.validityAndIssues": "Dates and draft issues",

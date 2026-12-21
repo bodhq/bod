@@ -268,7 +268,13 @@ export function PlannerWorkspace({
                 <StepProgress
                   compactOnNarrow
                   label={t("planner.navigation")}
-                  steps={phases.map((item) => t(item.titleKey))}
+                  steps={phases.map((item) => {
+                    if (item.id === "review") {
+                      if (version?.status === "published") return t("review.publishedStep");
+                      if (version?.status === "archived") return t("review.archivedStep");
+                    }
+                    return t(item.titleKey);
+                  })}
                   current={plannerPhase(step)}
                   onChange={(index) => go(phases[index]?.id ?? "prepare")}
                 />

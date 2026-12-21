@@ -96,7 +96,7 @@ export function useTimetableStudio({
   };
   const [workflowId, setWorkflowId] = useState("");
   const [showChecks, setShowChecks] = useState(false);
-  const writable = !!data.overview?.editable && can("timetable.edit");
+  const writable = version.status === "draft" && !!data.overview?.editable && can("timetable.edit");
   const diagnostics = useQuery({
     queryKey: [...workspaceKey, "version-diagnostics", version.id, data.overview?.revision],
     queryFn: ({ signal }) => getVersionDiagnostics(String(version.id), signal),
@@ -301,6 +301,7 @@ export function useTimetableStudio({
   );
   const publicationReady =
     writable &&
+    !!version.valid_from &&
     diagnostics.isSuccess &&
     diagnostics.data.revision === data.overview?.revision &&
     diagnostics.data.publication.can_publish &&
@@ -316,7 +317,7 @@ export function useTimetableStudio({
   };
   const publish = async () => {
     setShowChecks(true);
-    if (!writable || !can("timetable.publish")) return;
+    if (!writable || !version.valid_from || !can("timetable.publish")) return;
     const result = await check();
     const current = queryClient.getQueryData<VersionOverview>(
       versionQueries.overview(String(version.id)).queryKey,

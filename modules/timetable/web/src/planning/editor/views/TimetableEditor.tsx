@@ -648,6 +648,13 @@ export function TimetableEditor({
       {editingVersion && (
         <TimetableVersionDialog
           version={version}
+          requirePeriod={
+            (mode === "review" || showChecks) &&
+            (!version.valid_from ||
+              !!studio.publication?.issues.some(
+                (issue) => issue.reason === "validity_start" || issue.reason === "validity_end",
+              ))
+          }
           onClose={() => setEditingVersion(false)}
           onSave={async (body) => {
             const versions = studio.getResource("timetable_versions");
