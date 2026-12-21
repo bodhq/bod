@@ -1,3 +1,4 @@
+# lokalne bezi web a API na hostiteli, porty datovych sluzeb patri jen na loopback
 services:
   db:
     image: postgres:16-alpine
