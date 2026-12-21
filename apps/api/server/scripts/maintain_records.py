@@ -1,4 +1,5 @@
 import argparse
+import json
 from datetime import timedelta
 
 from bod_core.auth.models import IdentityDelivery, IdentityRateBucket, IdentityToken
@@ -12,7 +13,59 @@ from bod_core.modules import run_hooks
 from bod_core.notifications.models import NotificationEvent
 from bod_core.notifications.service import RETENTION_DAYS, recover
 from bod_core.users.models import utcnow
+from sqlalchemy import func, select
 from sqlmodel import Session
+
+
+def audit_retention_preview(session: Session) -> dict[str, object]:
+    repo = DomainRepository(session)
+    policies = repo.table("data_policies")
+    events = repo.table("audit_events")
+    now = utcnow()
+    policy = session.execute(
+        select(policies.c.retention_days, policies.c.reviewed_at).where(
+            policies.c.dataset == "core.audit"
+        )
+    ).one_or_none()
+    days = policy.retention_days if policy else None
+    report: dict[str, object] = {
+        "dataset": "core.audit",
+        "as_of": now.isoformat(),
+        "policy_reviewed_at": instant(policy.reviewed_at).isoformat()
+        if policy
+        else None,
+        "retention_days": days,
+        "status": "policy_missing" if policy is None else "duration_unspecified",
+        "older_than_policy": None,
+        "holds_checked": False,
+        "backups_checked": False,
+        "deleted": 0,
+    }
+    if days is None:
+        return report
+
+    cutoff = now - timedelta(days=days)
+    recovery_start = now - timedelta(days=RETENTION_DAYS)
+    counts = session.execute(
+        select(
+            events.c.entity_type,
+            func.count().label("total"),
+            func.count().filter(events.c.created_at >= recovery_start).label("recent"),
+        )
+        .where(events.c.created_at < cutoff)
+        .group_by(events.c.entity_type)
+        .order_by(events.c.entity_type)
+    ).all()
+    # prekroceni lhuty samo o sobe neznamena souhlas s vymazem
+    report.update(
+        status="preview_only",
+        cutoff=cutoff.isoformat(),
+        older_than_policy=sum(row.total for row in counts),
+        within_notification_window=sum(row.recent for row in counts),
+        notification_window_days=RETENTION_DAYS,
+        by_entity_type={row.entity_type: row.total for row in counts},
+    )
+    return report
 
 
 def main() -> None:
@@ -22,8 +75,18 @@ def main() -> None:
             "a nepřipojené přílohy."
         )
     )
-    parser.add_argument("--backfill-notifications", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--backfill-notifications", action="store_true")
+    mode.add_argument(
+        "--audit-retention-preview",
+        action="store_true",
+        help="Pouze spočítá auditní události starší než nastavená lhůta. Nic nemaže.",
+    )
     options = parser.parse_args()
+    if options.audit_retention_preview:
+        with Session(engine) as session:
+            print(json.dumps(audit_retention_preview(session), ensure_ascii=False))
+        return
     storage = MediaStorage(settings.media_root)
     removed = []
     with Session(engine) as session:
