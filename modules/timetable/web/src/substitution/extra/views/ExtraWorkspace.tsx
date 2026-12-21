@@ -20,7 +20,7 @@ import { schoolRole } from "@bod/school";
 import { useState } from "react";
 
 import { useTeachingChoices } from "../../../workspace/hooks/useTeachingChoices";
-import { extraApi } from "../api";
+import { extraApi, extraLimits } from "../api";
 import { ExtraDetail } from "../components/ExtraDetail";
 import { ExtraForm } from "../components/ExtraForm";
 
@@ -37,7 +37,7 @@ export function ExtraWorkspace() {
       queryKey: [...workspaceKey, "extra-requests", offset],
       queryFn: ({ signal }) => extraApi.list(offset, signal),
     }),
-    20,
+    extraLimits.page,
   );
   if (creating) return <ExtraForm onClose={() => setCreating(false)} />;
   return (

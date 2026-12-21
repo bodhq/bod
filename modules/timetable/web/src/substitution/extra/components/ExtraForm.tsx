@@ -9,6 +9,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { extraLimits } from "../api";
 import { useExtraForm } from "../hooks/useExtraForm";
 
 export function ExtraForm({ onClose }: { onClose: () => void }) {
@@ -105,7 +106,7 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
       </Select>
       <Textarea
         label={t("extra.note")}
-        maxLength={10000}
+        maxLength={extraLimits.proposal}
         value={m.values.note}
         onChange={(event) => change("note", event.target.value)}
       />

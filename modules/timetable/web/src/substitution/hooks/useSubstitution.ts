@@ -9,7 +9,6 @@ import {
   usePermissions,
   useQueryValue,
   useTranslation,
-  useWorkspaceRefresh,
   workspaceKey,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
@@ -26,14 +25,13 @@ import {
   type SubstitutionDraft,
   substitutionLessonKey,
 } from "../lessons/model";
-import { requestApi } from "../requests/api";
+import { requestApi, requestLimits } from "../requests/api";
 
 export function useSubstitution() {
   const { t } = useTranslation("timetable");
   const user = useAuthUser(),
     can = usePermissions(),
-    command = usePlanningCommand(),
-    refresh = useWorkspaceRefresh();
+    command = usePlanningCommand();
   const [requestedSection] = useQueryValue("changesTab");
   const ownRequests = schoolRole(user) === "teacher" && can("timetable.read");
   const [legacyResource] = useQueryValue("evidence");
@@ -65,10 +63,11 @@ export function useSubstitution() {
   const proposals = usePagedRows(
     (offset) => ({
       queryKey: [...workspaceKey, "substitution-proposals", offset],
-      queryFn: ({ signal }) => requestApi.proposals({ query: { offset, limit: 20 }, signal }),
+      queryFn: ({ signal }) =>
+        requestApi.proposals({ query: { offset, limit: requestLimits.page }, signal }),
       enabled: section === "requests" && can("timetable.substitute"),
     }),
-    20,
+    requestLimits.page,
   );
   const [draft, setDraft] = useState<SubstitutionDraft | null>(null);
   const [editing, setEditing] = useState<LessonSelection | null>(null);
@@ -124,7 +123,7 @@ export function useSubstitution() {
     }) => {
       const [id] = await materialize([lesson]);
       return substitutionApi.substitutes({
-        body: { lesson_occurrence_id: id ?? "", replace, limit: 10, max_evaluations: 100 },
+        body: { lesson_occurrence_id: id ?? "", replace },
       });
     },
   });
@@ -150,10 +149,6 @@ export function useSubstitution() {
         { decision, note: note || null },
         (body) => requestApi.decide({ path: { request_id: id }, body }),
       );
-    },
-    onSuccess: async () => {
-      await refresh();
-      await proposals.refetch();
     },
   });
   return {

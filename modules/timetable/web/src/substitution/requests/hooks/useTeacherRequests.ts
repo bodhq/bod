@@ -13,7 +13,7 @@ import { useMemo } from "react";
 import { scheduleQueries } from "../../../schedule/queries";
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
 import { canProposeChange } from "../../lessons/model";
-import { requestApi } from "../api";
+import { requestApi, requestLimits } from "../api";
 
 export function useTeacherRequests(period: { from: string; to: string }) {
   const user = useAuthUser();
@@ -32,9 +32,10 @@ export function useTeacherRequests(period: { from: string; to: string }) {
   const requests = usePagedRows(
     (offset) => ({
       queryKey: [...workspaceKey, "own-change-requests", offset],
-      queryFn: ({ signal }) => requestApi.proposals({ query: { offset, limit: 20 }, signal }),
+      queryFn: ({ signal }) =>
+        requestApi.proposals({ query: { offset, limit: requestLimits.page }, signal }),
     }),
-    20,
+    requestLimits.page,
   );
   const withdraw = useMutation({
     mutationFn: async (id: string) => {
