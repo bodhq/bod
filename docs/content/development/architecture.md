@@ -111,7 +111,13 @@ s hodnotou `undefined` a zachovejte základní postup bez rozšíření.
 U `access.audit-titles` hostitel spojí slovníky všech agend. Kód události
 musí začínat identifikátorem agendy a tečkou. Pro překlad použijte stejný
 identifikátor v poli `namespace`. Kontexty, výchozí
-role a názvy rolí přebírá hostitel z katalogu API. Skupiny oprávnění
+role a názvy rolí přebírá hostitel z katalogu API. Vlastní překlad vestavěné
+role může agenda připojit v `ModuleDefinition.roleLabels` jako odkaz na klíč
+svého slovníku. Hostitel spojí příspěvky podle kódu role. Další agenda, která
+jen doplňuje oprávnění, tím překlad nepřepíše. V profilu i nabídce účtu
+vyhodnocuje `useRoleLabel` překlad při vykreslení. Pro roli bez překladu
+ponechá název z katalogu, případně kód, pokud účet zná jen ten.
+Skupiny oprávnění
 a zobrazení oznámení sestavuje při vykreslení podle dostupných agend.
 
 Společný přehled načítá veřejná API potřebných agend přes asynchronní
@@ -123,6 +129,10 @@ dostupná navigace do ostatních částí aplikace.
 
 Host přednačítá soubory registrovaných agend souběžně přes
 [`preloadRemote`](https://module-federation.io/guide/runtime/runtime-api#preloadremote).
+Odkazy na skripty a styly přednačítá se stejným nastavením
+`crossorigin="anonymous"`, jaké používá Vite při importu. Při odlišném
+režimu může prohlížeč pro stejný soubor odeslat další požadavek.
+
 Samotná inicializace dodržuje pořadí závislostí z katalogu API už při načítání
 definic. Veřejné API každé agendy se dokončí před její definicí a před dalším
 modulem; teprve poté se inicializují pluginy. Definice se hostu zpřístupňují
@@ -137,6 +147,11 @@ limitu vynechá danou agendu a agendy, které ji podle `requires` potřebují.
 Pořadí z katalogu kontroluje při načítání veřejných API i při spouštění
 pluginů. Přehled obdrží pouze API úspěšně spuštěných agend. Když definice
 chybí, hostitel rozpozná přímý odkaz podle cesty `/app/<id>`.
+
+Před registrací hostitel ověří identifikátor agendy, navigaci a strukturu
+záznamů a stránek. Vstupy `definition` a `plugin` musí uvádět stejnou hlavní
+cestu. Při selhání uchová hostitel pro knihovnu fázi načítání a případně
+identifikátor chybějící závislosti.
 
 Na adrese nedostupné agendy se zobrazí možnost opakovat načtení.
 Pokud chybí povinná závislost, stránka uvede její název. Opakování obnoví
@@ -357,9 +372,19 @@ vložené do tisku.
 
 Menší agendy oddělují typovaný adaptér v `api.ts` od obrazovek v `views`.
 Příkazové vstupy používají typy generovaného klienta. Sdílený `useDomainCommand`
-drží `command_id` při opakování stejného požadavku po nejisté odpovědi;
-změněný obsah dostane nový identifikátor. Po úspěchu zneplatní cache agendy.
+drží `command_id` při opakování stejného požadavku po nejisté odpovědi.
+Změněný obsah dostane nový identifikátor. Po úspěchu zneplatní cache agendy.
 Upravující příkazy předávají serverovou revizi, aby nepřepsaly souběžnou změnu.
+
+Pro operace SDK předejte do `mutateAsync` klíč `key` s názvem operace
+a všemi parametry cesty, tělo `body` bez identifikátoru příkazu a funkci
+`execute`. Jádro při opakování porovná klíč i tělo. Funkce `execute` dostane
+identifikátor příkazu, přidá ho do odesílaného těla jako `command_id`
+a vyhodnotí odpověď přes `apiData`. Příklad je v `useFormActions`
+v souboru `modules/forms/web/src/library/api.ts`.
+Limity polí a výchozí hodnoty čtěte z generovaných schémat a z definice
+konkrétní otázky. Pokud je kontrakt neposkytuje, zpracujte odmítnutí
+serverem u pole určeného v `context.field_id` nebo `context.path`.
 
 Pro průběžné načítání seznamu použijte `useCollectionSeries` pro běžné
 požadavky GET, `usePagedRows` pro dotazy vracející pole nebo `usePageSeries`
@@ -397,9 +422,13 @@ který vyhledá konverzaci mezi čitelnými kanály.
 
 U odevzdání úkolu posílej identifikátory nahraných souborů v `file_ids`
 společně s textem. Přílohy konkrétního pokusu čti přes `assignment_attempts`.
-Starší přílohy odevzdání zůstávají na `assignment_submissions`. Uložení
-konceptu uchovává jen text. Při opakování požadavku se stejnými soubory
-použij původní identifikátory nahrávání.
+Starší přílohy odevzdání zůstávají na `assignment_submissions`. Při ukládání
+konceptu předávej také jeho revizi a v `file_ids` ponechané i nově nahrané
+přílohy. Prázdný seznam odebere všechny přílohy, vynechání pole je zachová.
+Po uzavření odevzdávání zpřístupni vlastní koncept pouze ke čtení.
+Pro náhled uložených souborů použij `StoredAttachments`. Při opakování
+požadavku se stejnými soubory zachová `useAttachmentUploads` v otevřeném
+editoru původní identifikátory nahrávání.
 
 ### Lokalizace
 

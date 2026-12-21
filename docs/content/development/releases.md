@@ -7,21 +7,25 @@ description: Od kontroly změny po platformní balíčky, attestace a nové vyd�
 
 GitHub zajišťuje kontroly a vydání, GitLab je školní mirror a sestavuje PDF.
 Workflow volá stejné příkazy `pnpm` jako vývojář. Závislosti zamykají uv a pnpm.
-`scripts/ci.py` řeší metadata PR a výběr ovlivněných jobů. Formát nových
-commitů kontroluje `scripts/commit_conventions.py`, společný pro lokální
+V [scripts/ci.py](../../../scripts/ci.py) vybírá `ChangeSet` kontroly podle
+změněných souborů a manifestů agend. Při vydání nebo chybě porovnání v Gitu
+proběhnou všechny kontroly. Funkce `build_matrices` určuje kombinace balíčků,
+architektur a variant správce pro sestavení i nasazení.
+
+Formát nových commitů kontroluje `scripts/commit_conventions.py`, společný pro lokální
 hooky a krátký PR job. Pravidla a zapnutí hooků popisuje
 kořenový `CONTRIBUTING.md`.
 
 Pull request spouští jen části ovlivněné změnou. Python a web se kontrolují
-paralelně, každý pouze se svým toolchainem. Změna npm locku nespouští backendové
-testy; změna testu nebo kódu agendy nesestavuje obraz jádra. Dokumentace
+paralelně, každý pouze se svými nástroji. Změna `pnpm-lock.yaml` nespouští
+testy API. Změna testu nebo zdrojového kódu agendy nesestavuje obraz jádra. Dokumentace
 a školní PDF nástroje nesestavují aplikaci. Úprava názvu PR spustí jen krátký
 workflow `pull-request.yml`, nerestartuje rozběhnuté kontroly kódu.
 
-Backendové unit testy běží přes pytest-xdist ve dvou procesech s oddělenými
-databázemi a dočasnými adresáři; pytest-cov slučuje pokrytí do stejného limitu.
-PostgreSQL a Redis scénáře mají vlastní integrační job a neopakují se v unit
-jobu. Lokální `pnpm test` zůstává standardně sériové; stejný paralelní režim
+Jednotkové testy API běží přes pytest-xdist ve dvou procesech s oddělenými
+databázemi a dočasnými adresáři. Pytest-cov vyhodnotí společné pokrytí.
+Scénáře pro PostgreSQL a Redis běží pouze v samostatné integrační úloze.
+Místní `pnpm test` spouští testy API sériově. Stejný paralelní režim jako v CI
 lze zvolit pomocí `PYTEST_ADDOPTS="-n 2 -m 'not postgres and not redis'"`.
 
 Pro pilotní řadu 0.2.x sleduje pytest-cov host API, jádro a agendy Škola,
@@ -40,10 +44,6 @@ blokuje navazující vydání. Běžné PR tyto síťové kontroly neopakují.
 
 Pro pull request se dotčené balíčky sestavují v jednom prostředí pro amd64.
 Změny webu dokumentace spouštějí kontrolu Astro a sestavení nápovědy.
-Odkazy na zdrojové soubory v nápovědě používají revizi sestavení. Vercel ji
-předává v `VERCEL_GIT_COMMIT_SHA`, místní sestavení ji čte z `HEAD`.
-Pokud sestavujete archiv bez údajů o revizi a bez Gitu, odkazy vedou do
-větve `main`. Místní změny uvidíte na GitHubu až po odeslání commitu.
 
 Ruční spuštění CI provede kontroly bez publikování. Právo zapisovat do
 registru mají pouze úlohy vydání při pushi verzovaného tagu.
@@ -51,6 +51,13 @@ registru mají pouze úlohy vydání při pushi verzovaného tagu.
 Při vydání se balíčky sestavují paralelně pro amd64 a arm64 bez instalace
 vývojových závislostí API. Web jádra vzniká jednou, obraz API jednou pro
 každou architekturu. Úloha `check` shrnuje výsledky všech příslušných kontrol.
+
+## Revize zdrojových souborů
+
+[Web nápovědy](../../../apps/docs/src/repository.ts) používá pro odkazy do
+kódu revizi z `VERCEL_GIT_COMMIT_SHA`. Při místním sestavení ji zjistí
+z `HEAD`. Pokud sestavujete archiv bez údajů o revizi a bez Gitu, odkazy
+vedou do větve `main`. Místní změny uvidíte na GitHubu až po odeslání commitu.
 
 ## Release
 
@@ -66,13 +73,35 @@ každou architekturu. Úloha `check` shrnuje výsledky všech příslušných ko
    artefakty pod tagy v existujícím veřejném repozitáři `ghcr.io/bodhq/bod/web`.
 5. OCI index spojí varianty agendy. Katalog `release.json` připne všechny artefakty na digest. Instalační
    binární soubory obsahují tento katalog, ORAS, licence a Compose šablony.
-6. CI připraví draft GitHub release s instalátory pro amd64/arm64 a glibc/musl,
+6. Úloha `deployment` nasadí sestavu přímo z registru pro každou architekturu.
+   Pro každou variantu instalátoru navíc použije export popsaný níže.
+   Při selhání některého průchodu se návrh vydání nevytvoří.
+7. CI připraví draft GitHub release s instalátory pro amd64/arm64 a glibc/musl,
    bootstrap skriptem, katalogem a kontrolními součty. Zveřejnění draftu je
    poslední krok po ověření dostupnosti artefaktů.
 
 Školní instalace nepoužívá zdrojový checkout ani sestavování. Offline vydání
 připraví `bod export` ze stejných publikovaných artefaktů pro zvolenou
 architekturu. Není nutné předem publikovat archivy všech kombinací modulů.
+
+### Jak číst výsledky nasazení
+
+Řádky s názvem binárky používají instalační soubor ze stejného běhu CI.
+Po stažení se kontroluje součet SHA-256 a doklad původu pro daný tag a workflow.
+Správce běží ve stejném základním obrazu jako při sestavení. Příkaz
+`bod export` přečte vestavěný katalog a připraví všechny agendy pro danou
+architekturu. Export vyžaduje připojení k registru a přístup k Dockeru
+jednorázového runneru. Balíček zůstává na tomto runneru. Samostatný krok
+`docker image load` načte `images.tar` i v případě, že všechny provozní obrazy
+už jsou místně dostupné a správce by načtení přeskočil.
+
+V obou případech provede `tests.deploy.smoke` aktivaci jádra, přidání agend,
+aktualizaci, zálohu a obnovu. Při použití `--bundle` získá balíčky z exportu.
+Aktivaci provádí přímo přes Python. Při záloze v tomto režimu správce
+vyžaduje místní obraz API. Při obnově použije stejný export a chybějící
+obrazy načte z jeho archivu. Na runneru ale mohou zůstat obrazy z exportu.
+Úspěšný výsledek proto sám o sobě nedokládá načtení všech obrazů na prázdném
+serveru, instalaci přes `install.sh` ani výměnu správce.
 
 ## Lokálně
 
