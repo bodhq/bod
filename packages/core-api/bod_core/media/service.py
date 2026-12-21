@@ -53,13 +53,19 @@ def permitted(
     return any(c is True for c in checks) and not any(c is False for c in checks)
 
 
-def linked_file_readable(
+def file_access_allowed(
     current: DomainService, actor: AccessContext, links: list[dict[str, Any]]
 ) -> bool:
     return not any(
         result is False
         for result in hook_results("media.file_access", current.repo, actor, links)
-    ) and any(
+    )
+
+
+def linked_file_readable(
+    current: DomainService, actor: AccessContext, links: list[dict[str, Any]]
+) -> bool:
+    return file_access_allowed(current, actor, links) and any(
         permitted(current, actor, link["source_type"], link["source_id"], False)
         for link in links
     )

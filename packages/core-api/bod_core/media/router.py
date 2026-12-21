@@ -28,6 +28,7 @@ from .schemas import (
 from .service import (
     authorize_attachment,
     authorized_file,
+    file_access_allowed,
     permitted,
     preview_office,
     service,
@@ -371,10 +372,28 @@ def attachments(
             .join(files, files.c.id == links.c.file_id)
             .where(links.c.source_type == source_type, links.c.source_id == source_id)
             .order_by(links.c.created_at, links.c.id)
-            .offset(offset)
-            .limit(limit)
         )
-        return [dict(row) for row in session.execute(query).mappings()]
+        # dalsi vazba muze zakazat i zobrazeni nazvu souboru v seznamu
+        visible: list[dict[str, Any]] = []
+        skip = offset
+        with session.execute(query.execution_options(yield_per=100)) as result:
+            for batch in result.mappings().partitions(100):
+                by_file: dict[UUID, list[dict[str, Any]]] = {
+                    row["file_id"]: [] for row in batch
+                }
+                related = select(links).where(links.c.file_id.in_(list(by_file)))
+                for link in session.execute(related).mappings():
+                    by_file[link["file_id"]].append(dict(link))
+                for row in batch:
+                    if not file_access_allowed(current, fresh, by_file[row["file_id"]]):
+                        continue
+                    if skip:
+                        skip -= 1
+                        continue
+                    visible.append(dict(row))
+                    if len(visible) == limit:
+                        return visible
+        return visible
 
     return current.transaction(
         actor,
