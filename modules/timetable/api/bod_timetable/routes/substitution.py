@@ -377,52 +377,24 @@ def recommendations(
                 in {original["teacher_id"], original["original_teacher_id"]},
                 "Výběr místnosti je dostupný pouze pro vlastní výuku.",
             )
-        scopes = {
-            r["role_code"]: r["school_role_code"]
-            for r in snapshot.rows("role_school_scopes")
-        }
-        scopes.update({"teacher": "teacher"})
-        teacher_ids = {
-            r["user_id"]
-            for r in snapshot.rows("user_roles")
-            if scopes.get(r["role_code"]) == "teacher"
-        }
-        choices = (
-            [
-                u
-                for u in snapshot.rows("people")
-                if u["is_active"]
-                and u["id"] in teacher_ids
-                and u["id"] != original["teacher_id"]
-            ]
-            if payload.replace == "teacher"
-            else [
-                r
-                for r in snapshot.rows("rooms")
-                if r["is_active"] and r["id"] != original["room_id"]
-            ]
-        )
-        candidate_teachers = {}
         if payload.replace == "teacher":
-            users = current.repo.table("people")
-            candidate_ids = {
-                choice["id"]
-                for choice in sorted(choices, key=lambda row: str(row["id"]))[
-                    : payload.max_evaluations
-                ]
+            teacher_ids = {
+                role["person_id"]
+                for role in snapshot.rows("school_person_roles", role="teacher")
             }
-            candidate_teachers = {
-                row["id"]: dict(row)
-                for row in current.repo.db.execute(
-                    select(
-                        users.c.id,
-                        users.c.display_name,
-                        users.c.first_name,
-                        users.c.last_name,
-                        users.c.username,
-                    ).where(users.c.id.in_(candidate_ids))
-                ).mappings()
-            }
+            choices = [
+                person
+                for person in snapshot.rows("people")
+                if person["is_active"]
+                and person["id"] in teacher_ids
+                and person["id"] != original["teacher_id"]
+            ]
+        else:
+            choices = [
+                room
+                for room in snapshot.rows("rooms")
+                if room["is_active"] and room["id"] != original["room_id"]
+            ]
         existing_changes = snapshot.rows(
             "lesson_changes", lesson_occurrence_id=payload.lesson_occurrence_id
         )
@@ -465,24 +437,20 @@ def recommendations(
                 continue
             if not result.can_apply:
                 continue
-            teacher = candidate_teachers.get(choice["id"], {})
             candidates.append(
                 SubstituteRecommendation(
                     change=change,
                     teacher_name=(
-                        teacher.get("display_name")
+                        choice["display_name"]
                         or " ".join(
                             part
-                            for part in (
-                                teacher.get("first_name"),
-                                teacher.get("last_name"),
-                            )
+                            for part in (choice["first_name"], choice["last_name"])
                             if part
                         )
-                        or teacher.get("username")
-                        if teacher
-                        else None
-                    ),
+                        or choice["username"]
+                    )
+                    if payload.replace == "teacher"
+                    else None,
                     room_code=choice["code"] if payload.replace == "room" else None,
                     room_name=choice["name"] if payload.replace == "room" else None,
                     score=sum(
