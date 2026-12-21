@@ -36503,7 +36503,7 @@
           },
           "same_person_confirmed": {
             "default": false,
-            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b p\u0159i\u0159azen\u00ed bude \u00fa\u010det vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
+            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b osoby se zru\u0161\u00ed odb\u011bry kalend\u00e1\u0159e a dosud nevypr\u0161el\u00e1 pov\u011b\u0159en\u00ed k rozvrhu. \u00da\u010det bude vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
             "title": "Same Person Confirmed",
             "type": "boolean"
           },
@@ -36607,7 +36607,7 @@
           },
           "same_person_confirmed": {
             "default": false,
-            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b p\u0159i\u0159azen\u00ed bude \u00fa\u010det vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
+            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b osoby se zru\u0161\u00ed odb\u011bry kalend\u00e1\u0159e a dosud nevypr\u0161el\u00e1 pov\u011b\u0159en\u00ed k rozvrhu. \u00da\u010det bude vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
             "title": "Same Person Confirmed",
             "type": "boolean"
           },

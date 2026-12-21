@@ -7,12 +7,11 @@ from bod_core.domain.service import DomainService, require
 from bod_core.modules import table_available
 from bod_core.operations.schemas import RevisionCommand
 from bod_core.operations.service import digest, execute, reject
-from bod_core.people.accounts import require_new_activation
 from bod_core.users.models import utcnow
 from pydantic import Field, StrictBool
 from sqlalchemy import Select, func, select, update
 
-from ..people import identity_conflict
+from ..people import identity_conflict, reassign_account
 from .models import RegistryStudent
 
 
@@ -21,7 +20,8 @@ class RepairRequest(DomainInput):
         default=False,
         description=(
             "Správce ověřil, že obě ID patří téže fyzické osobě. "
-            "Při změně přiřazení bude účet vyžadovat novou osobní aktivaci. "
+            "Při změně osoby se zruší odběry kalendáře a dosud nevypršelá "
+            "pověření k rozvrhu. Účet bude vyžadovat novou osobní aktivaci. "
             "Pro jinou osobu vydejte samostatný účet."
         ),
     )
@@ -283,8 +283,7 @@ def repair(
                 user = current.access.repo.user(uid, lock=True)
                 if user.person_id != source:
                     reject("stale_revision", "Obnovte náhled opravy.")
-                user.person_id = target
-                require_new_activation(current, user)
+                reassign_account(current, fresh, user, target)
                 imports = repo.table("school_import_identities")
                 repo.db.execute(
                     update(imports).where(imports.c.user_id == uid).values(user_id=None)

@@ -91,6 +91,7 @@
       "assignments.validate_lesson_link": "assignment_link.validate_lesson_link",
       "activities.validate_lesson_link": "assignment_link.validate_activity_lesson",
       "school.roster_changed": "invariants.roster_changed",
+      "school.account_reassigned": "read_grants.revoke_reassigned",
       "school.roster_revision": "invariants.roster_revision",
       "rooms.changed": "invariants.rooms_changed",
       "school.membership_lessons": "workloads.membership_lessons",
