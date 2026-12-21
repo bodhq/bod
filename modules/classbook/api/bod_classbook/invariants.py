@@ -37,8 +37,22 @@ def timetable_change_impacts(
 ) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     targets = {lesson["lesson_occurrence_id"]: lesson for lesson in after}
-    affected = {lesson["lesson_occurrence_id"] for lesson in before}
     entries = repo.rows("classbook_entries")
+    affected = {lesson["lesson_occurrence_id"] for lesson in before}
+    if not any(row["lesson_occurrence_id"] in affected for row in entries):
+        return []
+    # pri spolecnem presunu porovnavame i cilove terminy uvnitr davky
+    schedule = [
+        targets.get(entry["lesson_occurrence_id"])
+        or {
+            "lesson_occurrence_id": entry["lesson_occurrence_id"],
+            "group_id": entry["group_id"],
+            "teacher_id": entry["actual_teacher_id"],
+            "starts_at": entry["starts_at"],
+            "ends_at": entry["ends_at"],
+        }
+        for entry in entries
+    ]
     for lesson in before:
         target = targets.get(lesson["lesson_occurrence_id"])
         for row in (
@@ -68,11 +82,10 @@ def timetable_change_impacts(
                 and instant(row["ends_at"]) == instant(lesson["ends_at"])
             )
             conflict_exists = target is not None and any(
-                other["id"] != row["id"]
-                and other["lesson_occurrence_id"] not in affected
+                other["lesson_occurrence_id"] != row["lesson_occurrence_id"]
                 and (
                     other["group_id"] == target["group_id"]
-                    or other["actual_teacher_id"] == target["teacher_id"]
+                    or other["teacher_id"] == target["teacher_id"]
                 )
                 and overlaps(
                     other["starts_at"],
@@ -80,7 +93,7 @@ def timetable_change_impacts(
                     target["starts_at"],
                     target["ends_at"],
                 )
-                for other in entries
+                for other in schedule
             )
             can_update = bool(
                 allowed
@@ -92,6 +105,16 @@ def timetable_change_impacts(
                 and instant(target["starts_at"]) > utcnow()
                 and not repo.rows("attendance_records", classbook_entry_id=row["id"])
                 and not conflict_exists
+                and (
+                    lesson["starts_at"].date() == target["starts_at"].date()
+                    or target["students"]
+                    == {
+                        item["student_id"]
+                        for item in repo.rows(
+                            "classbook_participants", classbook_entry_id=row["id"]
+                        )
+                    }
+                )
             )
             result.append(
                 {
