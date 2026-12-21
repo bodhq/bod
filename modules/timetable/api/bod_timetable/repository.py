@@ -232,6 +232,7 @@ def resolved_lessons(
     include_cancelled: bool = False,
     include_change_details: bool = False,
     cancelled_terms: dict[UUID, PreviousTerm] | None = None,
+    calendar_archive: bool = False,
 ) -> list[dict[str, Any]]:
     if versions is None:
         versions = [
@@ -360,7 +361,12 @@ def resolved_lessons(
                     if cancelled
                     else slots[slot_id]
                 )
-                if not cancelled and slot["time_grid_id"] != version["time_grid_id"]:
+                # po prevodu muze novy cas chybet ve starem zvoneni rusene udalosti
+                if (
+                    not cancelled
+                    and not calendar_archive
+                    and slot["time_grid_id"] != version["time_grid_id"]
+                ):
                     from bod_core.domain.service import require
 
                     equivalent = [

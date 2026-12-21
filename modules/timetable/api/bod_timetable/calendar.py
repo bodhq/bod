@@ -245,6 +245,7 @@ def calendar_content(
         ).where(archives.c.version_id.in_(versions))
         for identity, cutoff, old_end in current.repo.db.execute(query):
             historical = versions[identity] | {
+                "valid_from": cutoff,
                 "valid_to": old_end,
                 "is_fully_replaced": False,
             }
@@ -253,9 +254,8 @@ def calendar_content(
                 [historical],
                 include_cancelled=True,
                 cancelled_terms=cancellations,
+                calendar_archive=True,
             ):
-                if row["scheduled_date"] < cutoff:
-                    continue
                 item = event(row, cancelled=True)
                 if item:
                     events.setdefault(
