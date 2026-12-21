@@ -7,6 +7,7 @@ import { useId, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { LoadingState } from "../feedback/LoadingState";
 import { Link } from "../navigation/Link";
+import { observeHighlightedItem } from "../navigation/reveal";
 import { textMatcher } from "../search";
 import { Dialog } from "./Dialog";
 
@@ -57,7 +58,7 @@ export function CommandPalette({
           <Autocomplete.Input
             className="ui-control"
             data-initial-focus
-            placeholder={t("palette.title")}
+            placeholder={t("palette.open")}
             aria-label={t("palette.input")}
             aria-describedby={hint}
             autoComplete="off"
@@ -72,7 +73,7 @@ export function CommandPalette({
         ) : (
           <Autocomplete.Empty className="ui-command-empty">{t("palette.empty")}</Autocomplete.Empty>
         )}
-        <Autocomplete.List className="ui-command-results">
+        <Autocomplete.List ref={observeHighlightedItem} className="ui-command-results">
           {(group: CommandGroup) => (
             <Autocomplete.Group key={group.title} items={group.items} className="ui-selection-list">
               <Autocomplete.GroupLabel className="ui-command-heading">

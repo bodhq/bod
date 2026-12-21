@@ -2,6 +2,7 @@
   .ui-command-palette.app-dialog {
     --overlay-offset: translateY(calc(-1 * var(--bod-space-2)));
     --dialog-padding: var(--bod-space-4);
+    --search-height: max(var(--bod-layout-touch), var(--control-height));
     width: min(36rem, calc(100vw - var(--bod-space-6)));
     margin-block-start: min(12dvh, 7rem);
     max-height: 82dvh;
@@ -11,7 +12,8 @@
   }
   .ui-command-palette .dialog-header {
     position: absolute;
-    inset-block-start: var(--bod-space-2);
+    inset-block-start: calc(var(--bod-space-2) + var(--search-height) / 2);
+    translate: 0 -50%;
     inset-inline-end: var(--bod-space-2);
     z-index: 1;
     padding: 0;
@@ -55,12 +57,13 @@
     text-overflow: ellipsis;
     border-color: transparent;
     background: transparent;
-    min-height: max(var(--bod-layout-touch), var(--control-height));
+    min-height: var(--search-height);
   }
   .ui-command-search:focus-within > svg {
     color: var(--color-text-primary);
   }
   .ui-command-results {
+    --focus-scroll-margin: 0px;
     max-height: min(56dvh, 30rem);
     min-height: 0;
     overflow-y: auto;
@@ -111,15 +114,12 @@
     }
   }
   .ui-command-item {
-    --selection-background: var(--theme-surface-hover);
-    --selection-border: transparent;
     cursor: pointer;
     min-height: var(--bod-layout-touch);
     font-size: var(--bod-type-navigation);
     font-weight: var(--bod-type-medium);
     color: var(--color-text-primary);
     overflow-wrap: anywhere;
-    scroll-margin: 0;
   }
   .ui-command-item > svg {
     color: var(--color-text-secondary);

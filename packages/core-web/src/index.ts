@@ -110,6 +110,7 @@ export {
   useRecordScope,
 } from "./records/scope";
 export { BrowserRouter, Link, usePathname, useRouter, useSearchParams } from "./routing";
+export { HistoryGuard } from "./routing/HistoryGuard";
 export { AppShell } from "./shell/components/AppShell";
 export { HOME_NAVIGATION, navigationTitle } from "./shell/navigation";
 export { SchoolConfigurationProvider } from "./system/components/SchoolConfigurationProvider";
