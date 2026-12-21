@@ -1,5 +1,6 @@
 \begin{document}
 \MakeTitlePage
+\hypersetup{pageanchor=false}
 \pagenumbering{gobble}
 \setcounter{page}{2}
 \includepdf[pages=-]{../assignments/prochazkaelias23-zadani.pdf}
@@ -54,6 +55,7 @@ Eliáš Jan Procházka & Filip Nagy
 \edef\FirstTextPage{\arabic{page}}
 \pagenumbering{arabic}
 \setcounter{page}{\FirstTextPage}
+\hypersetup{pageanchor=true}
 
 \tocchapter{Úvod}
 Školní informační systém propojuje správu uživatelů, výukových skupin,
@@ -98,7 +100,9 @@ nepředstavuje tvrzení o dokončení zadání.
 \StartAppendices
 \chapter{Použité nástroje}
 Dokument je sestaven ze školní šablony pro dlouhodobé maturitní práce.
-K inicializaci struktury dokumentace a sestavovacích skriptů byl použit
-asistent OpenAI Codex. Odborný text, zdroje a výsledky musí ověřit autoři.
-Další využití asistivních nástrojů bude popsáno podle skutečné práce autorů.
+Asistent OpenAI Codex byl použit při přípravě struktury dokumentace,
+úpravách sestavovacích skriptů a při práci na webovém klientu. Pomohl
+také při ověřování uživatelských postupů a vytvořil pracovní návrh
+kapitoly~\ref{chap:frontend} na základě zdrojového kódu a záznamů měření.
+Odborný text, zdroje a výsledky musí před odevzdáním ověřit autoři.
 \end{document}
