@@ -12,6 +12,7 @@ import { appShell } from "./config/app-shell.ts";
 import { chunkBudget } from "./config/chunk-budget.ts";
 import { emojiData } from "./config/emoji-data.ts";
 import { moduleNames, webPackage, workspace } from "./config/modules.ts";
+import { projectLicense } from "./config/project-license.ts";
 import { refreshWorkspace } from "./config/refresh-workspace.ts";
 import { schemaBuild } from "./config/schema-build.ts";
 
@@ -66,6 +67,7 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
     plugins: [
       react(),
       schemaBuild(),
+      projectLicense(),
       mode === "production" && chunkBudget(id),
       !id && emojiData(),
       !id && refreshWorkspace(),
@@ -111,6 +113,8 @@ export default defineConfig(({ mode }): import("vite").UserConfig => {
     resolve: { alias: { "@": resolve(workspace, "apps/web/src") } },
     build: {
       target: "es2022",
+      // vychozi adresar .vite se do archivu webu nepribaluje
+      license: { fileName: "third-party-licenses.txt" },
       outDir: resolve(root, "dist"),
       // otevrene vyvojove stranky musi docist i chunky predchoziho sestaveni
       emptyOutDir: !id || mode !== "development",

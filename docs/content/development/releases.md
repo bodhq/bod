@@ -170,3 +170,17 @@ balíčku přímo z grafu bundleru.
 Před instalací v CI se ověří původ katalogu včetně identity workflow
 a tagu. Pro glibc se binárka sestavuje a ověřuje na Rocky Linuxu 8,
 pro musl na Alpine.
+
+## Licence webu
+
+Vite přidá do kořene každého `web.tar.gz` kopii licence projektu
+(`license.txt`) a přehled licencí přibalených závislostí
+(`third-party-licenses.txt`). Správce tyto soubory rozbalí spolu s aplikací.
+U hostitele jsou dostupné přímo pod `/`, u agendy pod
+`/modules/<id>/<verze>/`. Licence písma je na `/fonts/OFL.txt`.
+
+Při změně závislostí porovnejte názvy a verze s `sbom/web.cdx.json` ze
+stejného sestavení s `BOD_SBOM=1`. Zkontrolujte i obsah oznámení. Vite může
+u balíčku bez licenčního souboru vypsat jen identifikátor licence.
+U samostatně kopírovaných souborů zkontrolujte původ, podmínky šíření
+a případná další povinná oznámení zvlášť.
