@@ -6,13 +6,20 @@ from bod_core.access.service import AccessContext
 from bod_core.audit.models import AuditEvent
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import instant
-from bod_core.notifications.service import emit
+from bod_core.notifications.service import emit, missing_notification_events
 from bod_core.operations.configuration import school_zone
 from bod_core.people.repository import person_id
 from sqlalchemy import or_, select
 from sqlmodel import Session
 
 from .repository import ClassbookRepository
+
+
+def backfill(repo: DomainRepository) -> None:
+    for event in missing_notification_events(
+        repo, "absence_excuse_requests", "absence_excuse_items"
+    ):
+        audit_recorded(repo.db, event)
 
 
 def audit_recorded(session: Session, event: AuditEvent) -> None:

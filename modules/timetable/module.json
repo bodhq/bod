@@ -99,6 +99,7 @@
       "system.startup": "generation.service.start_worker",
       "system.shutdown": "generation.service.stop_worker",
       "audit.recorded": "notifications.audit_recorded",
+      "notification.backfill": "notifications.backfill",
       "notification.authorize": "notifications.notification_authorize",
       "school.teaches_group": "invariants.teaches_group",
       "school.teaching_choices": "invariants.teaching_choices",

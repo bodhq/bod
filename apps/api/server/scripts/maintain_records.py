@@ -1,7 +1,6 @@
 import argparse
 from datetime import timedelta
 
-from bod_core.audit.models import AuditEvent
 from bod_core.auth.models import IdentityDelivery, IdentityRateBucket, IdentityToken
 from bod_core.config import settings
 from bod_core.database import engine
@@ -13,8 +12,7 @@ from bod_core.modules import run_hooks
 from bod_core.notifications.models import NotificationEvent
 from bod_core.notifications.service import RETENTION_DAYS, recover
 from bod_core.users.models import utcnow
-from sqlalchemy import select
-from sqlmodel import Session, col
+from sqlmodel import Session
 
 
 def main() -> None:
@@ -33,14 +31,7 @@ def main() -> None:
         repo.lock_school(shared=False)
         repo.lock_records("notification-recovery")
         if options.backfill_notifications:
-            cutoff = utcnow() - timedelta(days=RETENTION_DAYS)
-            events = session.scalars(
-                select(AuditEvent)
-                .where(col(AuditEvent.created_at) >= cutoff)
-                .order_by(col(AuditEvent.created_at), col(AuditEvent.id))
-            )
-            for event in events:
-                run_hooks("audit.recorded", session, event)
+            run_hooks("notification.backfill", repo)
         recover(repo)
         run_hooks("maintenance.cleanup", session)
         for file in repo.rows("media_files"):

@@ -1,8 +1,10 @@
+from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
+from bod_core.audit.models import AuditEvent
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import instant
 from bod_core.modules import enabled, hook_results
@@ -129,6 +131,31 @@ def visible(repo: DomainRepository, actor: AccessContext) -> list[dict[str, Any]
                 | {"event": event}
             )
     return result
+
+
+def missing_notification_events(
+    repo: DomainRepository, *entity_types: str
+) -> Iterator[AuditEvent]:
+    from sqlalchemy import String, cast, exists, select
+
+    audit = repo.table("audit_events")
+    delivered = repo.table("notification_events")
+    # obnovujeme jen chybejici oznameni, bez opakovani ostatnich ucinku auditu
+    query = (
+        select(AuditEvent)
+        .where(
+            audit.c.entity_type.in_(entity_types),
+            audit.c.created_at >= utcnow() - timedelta(days=RETENTION_DAYS),
+            ~exists(
+                select(1).where(
+                    delivered.c.deduplication_key == "audit:" + cast(audit.c.id, String)
+                )
+            ),
+        )
+        .order_by(audit.c.created_at, audit.c.id)
+        .execution_options(yield_per=500)
+    )
+    yield from repo.db.scalars(query)
 
 
 def recover(repo: DomainRepository) -> None:

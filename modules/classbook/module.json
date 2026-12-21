@@ -52,6 +52,7 @@
       "timetable.change_impacts": "invariants.timetable_change_impacts",
       "timetable.apply_changes": "invariants.timetable_apply_changes",
       "audit.recorded": "notifications.audit_recorded",
+      "notification.backfill": "notifications.backfill",
       "notification.types": "notifications.reminder_types",
       "notification.authorize": "notifications.notification_authorize",
       "media.authorize": "notifications.media_authorize"

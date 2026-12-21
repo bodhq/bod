@@ -5,7 +5,7 @@ from uuid import UUID
 from bod_core.access.service import AccessContext
 from bod_core.audit.models import AuditEvent
 from bod_core.domain.repository import DomainRepository
-from bod_core.notifications.service import emit
+from bod_core.notifications.service import emit, missing_notification_events
 from bod_school.repository import group_students
 from sqlmodel import Session
 
@@ -15,6 +15,15 @@ from .repository import resolved_lessons
 
 def audit_recorded(session: Session, event: AuditEvent) -> None:
     record_history(session, event)
+    notify_lesson_change(session, event)
+
+
+def backfill(repo: DomainRepository) -> None:
+    for event in missing_notification_events(repo, "lesson_changes"):
+        notify_lesson_change(repo.db, event)
+
+
+def notify_lesson_change(session: Session, event: AuditEvent) -> None:
     if event.entity_type != "lesson_changes":
         return
     data = event.after_data or event.before_data or {}
