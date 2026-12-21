@@ -40,6 +40,11 @@ blokuje navazující vydání. Běžné PR tyto síťové kontroly neopakují.
 
 Pro pull request se dotčené balíčky sestavují v jednom prostředí pro amd64.
 Změny webu dokumentace spouštějí kontrolu Astro a sestavení nápovědy.
+Odkazy na zdrojové soubory v nápovědě používají revizi sestavení. Vercel ji
+předává v `VERCEL_GIT_COMMIT_SHA`, místní sestavení ji čte z `HEAD`.
+Pokud sestavujete archiv bez údajů o revizi a bez Gitu, odkazy vedou do
+větve `main`. Místní změny uvidíte na GitHubu až po odeslání commitu.
+
 Ruční spuštění CI provede kontroly bez publikování. Právo zapisovat do
 registru mají pouze úlohy vydání při pushi verzovaného tagu.
 
