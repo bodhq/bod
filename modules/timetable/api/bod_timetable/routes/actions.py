@@ -927,6 +927,7 @@ def schedule(
         )
     plans = {p["id"]: p for p in current.repo.rows("teaching_plans")}
     versions = {v["id"]: v for v in current.repo.rows("timetable_versions")}
+    personal = not manager and actor.context_type in {"student", "parent"}
     result = []
     for lesson in resolved_lessons(
         current.repo,
@@ -976,6 +977,14 @@ def schedule(
             )
         )
         if visible:
+            if personal:
+                # opravneni k hodine nezpristupnuje tridy ostatnich clenu skupiny
+                scope = (
+                    {actor.person_id} if actor.context_type == "student" else children
+                )
+                if student_id is not None:
+                    scope = scope & {student_id}
+                lesson["students"] = lesson["students"] & scope
             result.append(lesson)
     groups = referenced_rows(
         current.repo, "teaching_groups", {r["group_id"] for r in result}
@@ -1031,14 +1040,16 @@ def schedule(
                     for a in absences
                 ):
                     reasons.append(name)
+        group = groups[lesson["group_id"]]
+        visible_classes = classes.for_day(
+            lesson["students"], actual_day, group, include_source=not personal
+        )
+        source = group["source_class_id"]
+        if personal and not any(item.id == source for item in visible_classes):
+            source = None
         lesson.update(
-            classes=classes.for_day(
-                lesson["students"],
-                actual_day,
-                groups[lesson["group_id"]],
-                include_source=True,
-            ),
-            group_source_class_id=groups[lesson["group_id"]]["source_class_id"],
+            classes=visible_classes,
+            group_source_class_id=source,
             group_name=groups[lesson["group_id"]]["name"],
             subject_code=subject["code"],
             subject_name=subject["name"],
