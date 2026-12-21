@@ -261,11 +261,11 @@ def excuse_inbox(
     current = service(session, "absence_excuse_requests")
 
     def read(fresh: Any) -> list[dict[str, Any]]:
-        from bod_timetable.repository import referenced_rows
+        from bod_timetable.repository import referenced_people
 
         repo = ClassbookRepository(session)
         requests = repo.requests(fresh, page.offset, page.limit, inbox=True)
-        users = referenced_rows(repo, "users", {row["student_id"] for row in requests})
+        students = referenced_people(repo, {row["student_id"] for row in requests})
         result = []
         for row in requests:
             reason_visible = repo.can_view_request_reason(fresh, row["id"])
@@ -275,7 +275,7 @@ def excuse_inbox(
             result.append(
                 row
                 | {
-                    "student_name": person_name(users[row["student_id"]]),
+                    "student_name": person_name(students[row["student_id"]]),
                     "can_view_reason": reason_visible,
                     "reason": row["reason"] if reason_visible else None,
                     "announced_from": row["announced_from"] if notice_visible else None,

@@ -5,7 +5,7 @@ from uuid import UUID
 
 from bod_core.access.service import AccessContext
 from bod_core.domain.service import authorize
-from bod_timetable.repository import referenced_rows
+from bod_timetable.repository import referenced_people, referenced_rows
 
 from .repository import ClassbookRepository
 from .service import ClassbookDomainService
@@ -70,7 +70,7 @@ def lesson_detail(
         row["student_id"]: public_record(row, internal=internal)
         for row in repo.rows("attendance_records", classbook_entry_id=entry_id)
     }
-    users = referenced_rows(repo, "people", {p["student_id"] for p in participants})
+    users = referenced_people(repo, {p["student_id"] for p in participants})
     return {
         "lesson": lesson_summaries(repo, [public_record(lesson, internal=internal)])[0],
         "participants": sorted(
@@ -177,7 +177,7 @@ def excuse_detail(
         or repo.can_decide_notice(actor, request_id),
         "Nemáš přístup k této žádosti.",
     )
-    user = repo.one("people", id=request["student_id"])
+    user = referenced_people(repo, {request["student_id"]})[request["student_id"]]
     reason_visible = owner or manager or repo.can_view_request_reason(actor, request_id)
     notice_visible = (
         owner
