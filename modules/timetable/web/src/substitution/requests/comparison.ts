@@ -1,4 +1,9 @@
-import type { ChangeRequestContext, LessonChangesCreate } from "@bod/api-client";
+import type {
+  ChangeRequestContext,
+  LessonChangesCreate,
+  RequestLessonView,
+  SubstitutionPreview,
+} from "@bod/api-client";
 
 export function compareRequest(context: ChangeRequestContext, changes: LessonChangesCreate[]) {
   const before = new Map(context.before.map((row) => [row.lesson_occurrence_id, row]));
@@ -27,4 +32,54 @@ export function compareRequest(context: ChangeRequestContext, changes: LessonCha
     rows.push({ current, proposed: cancelled ? null : proposed, unexpected, note: change.note });
   }
   return rows;
+}
+
+// v ulozene zadosti znamenaji vychozi hodnoty zachovani stavajici nahrady.
+// primy nahled naopak rozlisuje vynechane pole od vyslovneho zruseni.
+export function requestPreviewChanges(changes: LessonChangesCreate[]): LessonChangesCreate[] {
+  return changes.map((change) => {
+    const { lesson_occurrence_id, change_type } = change;
+    const result: LessonChangesCreate = { lesson_occurrence_id, change_type };
+    if (change_type === "cancelled") return result;
+    if (change.replacement_teacher_id)
+      result.replacement_teacher_id = change.replacement_teacher_id;
+    if (change.replacement_date) result.replacement_date = change.replacement_date;
+    if (change.replacement_time_slot_id)
+      result.replacement_time_slot_id = change.replacement_time_slot_id;
+    if (change.room_changed) {
+      result.room_changed = true;
+      result.replacement_room_id = change.replacement_room_id ?? null;
+    }
+    return result;
+  });
+}
+
+function matchesLesson(actual: Record<string, unknown> | undefined, expected: RequestLessonView) {
+  return (
+    !!actual &&
+    actual.change_type === expected.change_type &&
+    actual.teacher_id === expected.teacher_id &&
+    actual.room_id === expected.room_id &&
+    actual.subject_id === expected.subject_id &&
+    actual.group_id === expected.group_id &&
+    typeof actual.starts_at === "string" &&
+    Date.parse(actual.starts_at) === Date.parse(expected.starts_at) &&
+    typeof actual.ends_at === "string" &&
+    Date.parse(actual.ends_at) === Date.parse(expected.ends_at)
+  );
+}
+
+export function requestPreviewMatches(
+  rows: NonNullable<ReturnType<typeof compareRequest>>,
+  preview: SubstitutionPreview,
+) {
+  if (preview.before.length !== rows.length || preview.after.length !== rows.length) return false;
+  const before = new Map(preview.before.map((row) => [row.lesson_occurrence_id, row]));
+  const after = new Map(preview.after.map((row) => [row.lesson_occurrence_id, row]));
+  return rows.every(({ current, proposed }) => {
+    const id = current.lesson_occurrence_id;
+    if (!matchesLesson(before.get(id), current)) return false;
+    const result = after.get(id);
+    return proposed ? matchesLesson(result, proposed) : result?.change_type === "cancelled";
+  });
 }

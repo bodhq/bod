@@ -44,8 +44,11 @@ function entities(
     );
     byId.set(id, { kind, id, name, label });
   };
-  for (const lesson of lessons)
-    for (const row of lesson.classes ?? []) add("class", row.id, row.name);
+  for (const lesson of [...lessons, ...extras]) {
+    if ("classes" in lesson) {
+      for (const row of lesson.classes ?? []) add("class", row.id, row.name);
+    }
+  }
   for (const lesson of [...lessons, ...template, ...extras]) {
     if (
       !("group_source_class_id" in lesson) ||

@@ -37,6 +37,18 @@ export const cs = {
   "substitute.existingFindings": "Dřívější upozornění ({{count}})",
   "substitute.existingFindingsHint": "Tato upozornění existovala už před změnou a návrh je neřeší.",
   "substitute.resolvedFindings": "Vyřešené nálezy ({{count}})",
+
+  "substitute.timeLimit":
+    "Hledání ukončil časový limit. Některé možnosti ještě neprošly kontrolou.",
+  "substitute.evaluationLimit":
+    "Hledání dosáhlo limitu kontrolovaných možností. Výsledky nejsou úplné.",
+  "substitute.rejections": "Proč některé možnosti nevyhověly (prověřeno {{count}})",
+  "substitute.evaluated": "Prověřeno možností: {{count}}",
+  "substitute.overlap": "Jedna možnost může mít víc důvodů k vyřazení.",
+  "substitute.validationFailed": "Možnost se nepodařilo ověřit",
+  "substitute.restrictedBlock": "Překážka v nepřístupném záznamu",
+  "substitute.classbookBlock": "Zápis v třídnici vyžaduje opravu",
+  "substitute.agendaConflict": "Kolize se souvisejícím záznamem",
   "substitute.noCandidates": "V prověřeném rozsahu se nenašla vhodná náhrada.",
   "substitute.manual": "Upravit hodinu ručně",
   "substitute.keep": "Beze změny",
@@ -119,6 +131,16 @@ export const en = {
   "substitute.existingFindingsHint":
     "These warnings existed before the change and remain unresolved.",
   "substitute.resolvedFindings": "Resolved findings ({{count}})",
+
+  "substitute.timeLimit": "The search ran out of time before all options could be checked.",
+  "substitute.evaluationLimit": "The search reached the evaluation limit. Results are incomplete.",
+  "substitute.rejections": "Why some options were ruled out ({{count}} checked)",
+  "substitute.evaluated": "Options checked: {{count}}",
+  "substitute.overlap": "One option may be ruled out for several reasons.",
+  "substitute.validationFailed": "Option could not be verified",
+  "substitute.restrictedBlock": "Blocked by a restricted record",
+  "substitute.classbookBlock": "Class record needs a correction",
+  "substitute.agendaConflict": "Conflict with a related record",
   "substitute.noCandidates": "No suitable substitute was found among the checked candidates.",
   "substitute.manual": "Edit lesson manually",
   "substitute.keep": "Keep unchanged",

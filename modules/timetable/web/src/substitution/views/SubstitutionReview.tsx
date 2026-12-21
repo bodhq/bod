@@ -30,7 +30,9 @@ import { usePlanningCommand } from "../../workspace/hooks/usePlanningCommand";
 import { substitutionApi } from "../api";
 import { DirectChangeSummary } from "../lessons/components/DirectChangeSummary";
 import { SubstitutionFindings } from "../lessons/components/SubstitutionFindings";
+import { additionalBlockers, blockingReasons } from "../reasons";
 import { requestLimits } from "../requests/api";
+import { requestPreviewChanges, requestPreviewMatches } from "../requests/comparison";
 import { RequestComparison } from "../requests/components/RequestChangeSummary";
 import { requestComparison } from "../requests/queries";
 
@@ -66,9 +68,11 @@ export function SubstitutionReview({
       decisionContext.fetchStatus !== "idle" ||
       !comparison ||
       comparison.some((row) => row.unexpected));
+  const previewChanges = request ? requestPreviewChanges(changes) : changes;
   const preview = useQuery({
-    queryKey: [...workspaceKey, "substitution-preview", changes],
-    queryFn: ({ signal }) => substitutionApi.previewSubstitution({ body: { changes }, signal }),
+    queryKey: [...workspaceKey, "substitution-preview", previewChanges],
+    queryFn: ({ signal }) =>
+      substitutionApi.previewSubstitution({ body: { changes: previewChanges }, signal }),
     enabled: actionable,
     staleTime: 0,
     gcTime: 0,
@@ -87,12 +91,23 @@ export function SubstitutionReview({
   }, [expiresAt]);
   const edit = useMutation({ mutationFn: async () => onEdit?.() });
   const impacts = preview.data?.agenda_impacts ?? [];
-  const blocked = impacts.some((item) => item.blocking);
+  const blocked =
+    impacts.some((item) => item.blocking) ||
+    (!!preview.data && blockingReasons(preview.data).length > 0);
+  const mismatch =
+    !!request &&
+    actionable &&
+    !unsafe &&
+    !!comparison &&
+    preview.isSuccess &&
+    preview.fetchStatus === "idle" &&
+    !requestPreviewMatches(comparison, preview.data);
   const canApply =
     preview.isSuccess &&
     preview.fetchStatus === "idle" &&
     preview.data.can_apply &&
     !blocked &&
+    !mismatch &&
     !unsafe;
   const save = useMutation({
     mutationFn: async (decision: "apply" | "reject") => {
@@ -201,6 +216,11 @@ export function SubstitutionReview({
                 students: preview.data.affected_student_ids.length,
               })}
             </p>
+            {additionalBlockers(preview.data).map((label) => (
+              <p key={label}>
+                <strong>{t(label)}</strong>
+              </p>
+            ))}
             <SubstitutionFindings preview={preview.data} />
             {!!preview.data.unsupported_rules?.length && <p>{t("substitute.unverified")}</p>}
           </>
@@ -214,6 +234,7 @@ export function SubstitutionReview({
             disabled={save.isPending}
           />
         )}
+        {mismatch && !staleRequest && <p role="alert">{t("requests.previewMismatch")}</p>}
         {staleRequest && <p role="status">{t("daily.staleRequest")}</p>}
         {save.isError && !stale && <ErrorState error={save.error} />}
         {edit.isError && <ErrorState error={edit.error} />}

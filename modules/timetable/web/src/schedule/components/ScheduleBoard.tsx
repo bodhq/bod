@@ -121,11 +121,13 @@ export function ScheduleBoard({ model }: { model: Model }) {
     () => [...visible, ...scopedExtras.filter((lesson) => lesson.status === "published")],
     [visible, scopedExtras],
   );
-  const classScope =
+  const missingClassData =
     showExtras &&
     selected?.kind === "class" &&
-    publishedExtras.some((row) => row.status === "published");
-  const incomplete = showExtras && (!extras.isSuccess || classScope || query.isError);
+    publishedExtras.some(
+      (row) => row.status === "published" && (!("classes" in row) || !Array.isArray(row.classes)),
+    );
+  const incomplete = showExtras && (!extras.isSuccess || missingClassData || query.isError);
   const childProblem = parent && !student && !children.isPending;
   const pending =
     !childProblem &&
@@ -315,7 +317,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     !published.ready ? (
       <EmptyState title={t("board.noPublished")} />
     ) : null
-  ) : classScope ? (
+  ) : missingClassData ? (
     <p role="status">{t("board.classExtras")}</p>
   ) : !displayed.length ? (
     <div className="schedule-empty">

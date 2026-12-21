@@ -24,6 +24,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
+import { transferOutcomes } from "../transfers";
 
 export function lessonKey(lesson: { timetable_entry_id: string; scheduled_date?: string | null }) {
   return `${lesson.timetable_entry_id}:${lesson.scheduled_date}`;
@@ -68,7 +69,11 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
   const save = useMutation({
     retry: false,
     mutationFn: async (result: ReplacementPreview) => {
-      if (!result.can_confirm || acknowledged !== result.preview_revision)
+      if (
+        !result.can_confirm ||
+        transferOutcomes(result)?.incomplete ||
+        acknowledged !== result.preview_revision
+      )
         throw new Error(t("replacement.acknowledge"));
       return command(
         `replace-published:${overview.version.id}`,
@@ -117,6 +122,10 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
     refetchOnWindowFocus: false,
     retry: false,
   });
+  const outcomes = useMemo(
+    () => (preview.data ? transferOutcomes(preview.data) : null),
+    [preview.data],
+  );
   const choose = (id: string, value: ReplacedLesson | "retire" | undefined) => {
     setAcknowledged("");
     setMappings((current) => [
@@ -180,6 +189,7 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
     return { page, total: lessons.length };
   }, [preview.data, mappings, retired, offset]);
   return {
+    outcomes,
     plans,
     versions,
     choices,
@@ -187,7 +197,7 @@ export function useReplacement(overview: VersionOverview, onClose: () => void) {
     preview,
     save,
     submit: () => {
-      if (preview.data && !preview.isFetching && !preview.isPlaceholderData && !save.isPending)
+      if (preview.isSuccess && !preview.isFetching && !preview.isPlaceholderData && !save.isPending)
         save.mutate(preview.data);
     },
     dirty,

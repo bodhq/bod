@@ -23,6 +23,7 @@ import { useState } from "react";
 
 import { lessonKey, useReplacement } from "../hooks/useReplacement";
 import { publicationTitle } from "../publication";
+import { TransferOutcomes } from "./TransferOutcomes";
 
 export function ReplacePublishedButton({ overview }: { overview: VersionOverview }) {
   const { t } = useTranslation("timetable");
@@ -189,7 +190,22 @@ function ReplacePublishedDialog({
                       </ul>
                     </DetailSection>
                   )}
-                  {p.can_confirm && (
+                  {!m.preview.isFetching && !m.preview.isPlaceholderData && m.outcomes && (
+                    <>
+                      <TransferOutcomes
+                        key={p.preview_revision}
+                        overview={overview}
+                        outcomes={m.outcomes}
+                      />
+                      {m.outcomes.incomplete && (
+                        <ErrorState
+                          message={t("replacement.incomplete")}
+                          onRetry={m.preview.refetch}
+                        />
+                      )}
+                    </>
+                  )}
+                  {p.can_confirm && !m.outcomes?.incomplete && (
                     <Checkbox
                       label={t("replacement.acknowledge")}
                       checked={m.acknowledged === p.preview_revision}
@@ -220,7 +236,9 @@ function ReplacePublishedDialog({
           submitLabel={t("replacement.confirm")}
           pending={m.save.isPending}
           disabled={
+            !m.preview.isSuccess ||
             !p?.can_confirm ||
+            m.outcomes?.incomplete ||
             m.preview.isPlaceholderData ||
             m.preview.isFetching ||
             m.acknowledged !== p.preview_revision

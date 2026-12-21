@@ -63,25 +63,41 @@ export function ScheduleLessonChanges({
         .join(" – "),
       after: [lesson.starts_at, lesson.ends_at].map((time) => dateLabel(time, true)).join(" – "),
     });
-  if (change.teacher)
+  if (change.teacher) {
+    // pri vyslovnem null neodvozujeme skryte jmeno z jine hodiny
+    const before =
+      "original_teacher_name" in lesson
+        ? lesson.original_teacher_name
+        : schedule.find(
+            (item) => item.teacher_id === lesson.original_teacher_id && item.teacher_name,
+          )?.teacher_name;
     items.push({
       key: "teacher",
       label: t("detail.teacher"),
-      before: schedule.find(
-        (item) => item.teacher_id === lesson.original_teacher_id && item.teacher_name,
-      )?.teacher_name,
+      before: typeof before === "string" ? before : undefined,
       unknown: t("detail.teacherChanged"),
       after: lesson.teacher_name,
     });
+  }
   if (change.room) {
-    const previous = schedule.find(
-      (item) => item.room_id === lesson.original_room_id && (item.room_code || item.room_name),
-    );
+    const previous =
+      "original_room_name" in lesson
+        ? undefined
+        : schedule.find(
+            (item) =>
+              item.room_id === lesson.original_room_id && (item.room_code || item.room_name),
+          );
+    const before =
+      "original_room_name" in lesson
+        ? lesson.original_room_name
+        : previous?.room_code || previous?.room_name;
     items.push({
       key: "room",
       label: t("detail.room"),
       before: lesson.original_room_id
-        ? previous?.room_code || previous?.room_name
+        ? typeof before === "string"
+          ? before
+          : undefined
         : t("detail.noRoom"),
       unknown: t("detail.roomChanged"),
       after: lesson.room_code || lesson.room_name || t("detail.noRoom"),

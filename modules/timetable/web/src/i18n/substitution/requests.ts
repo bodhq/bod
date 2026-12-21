@@ -4,6 +4,9 @@ export const cs = {
   "requests.before": "Před změnou",
   "requests.after": "Podle návrhu",
   "requests.noRoom": "Bez učebny",
+
+  "requests.previewMismatch":
+    "Náhled neodpovídá hodinám v žádosti. Zavřete ji a znovu načtěte rozvrh. Do té doby nelze žádost schválit.",
   "requests.incomplete": "Chybí údaje pro porovnání hodin. Požadavek nelze schválit.",
   "requests.unexpectedAssignment":
     "Návrh by změnil i vyučujícího nebo učebnu bez výslovné žádosti. Pro zachování suplování upravte hodinu přímo v rozvrhu.",
@@ -49,6 +52,9 @@ export const en = {
   "requests.before": "Before the change",
   "requests.after": "Proposed lesson",
   "requests.noRoom": "No room assigned",
+
+  "requests.previewMismatch":
+    "The preview does not match the lessons in the request. Close the request and reload the timetable before approving it.",
   "requests.incomplete": "Lesson details are missing. This request cannot be approved.",
   "requests.unexpectedAssignment":
     "The proposal would also change the teacher or room without an explicit request. Edit the lesson directly in the timetable to keep the substitution.",
