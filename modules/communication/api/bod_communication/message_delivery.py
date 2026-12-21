@@ -201,7 +201,7 @@ def send(
             ]
             targets = group_mentions(current, fresh, conversation_id, payload.content)
             check_audience = payload.expected_audience_revision is not None or (
-                groups and payload.attachments
+                groups and (payload.attachments or files)
             )
             if (
                 check_audience

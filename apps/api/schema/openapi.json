@@ -43074,6 +43074,7 @@
                 "type": "null"
               }
             ],
+            "description": "Revize z n\u00e1hledu skupinov\u00fdch zm\u00ednek. P\u0159i zm\u00ednce skupiny se souborem nebo jinou p\u0159\u00edlohou je povinn\u00e1 i p\u0159i pou\u017eit\u00ed file_ids.",
             "title": "Expected Audience Revision"
           },
           "expected_preview_revision": {

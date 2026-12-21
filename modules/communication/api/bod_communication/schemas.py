@@ -158,7 +158,12 @@ def plain_message_body(value: str) -> str:
 
 class SendMessage(IdempotentCommand):
     expected_audience_revision: str | None = Field(
-        default=None, pattern=r"^[0-9a-f]{64}$"
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description=(
+            "Revize z náhledu skupinových zmínek. Při zmínce skupiny se souborem "
+            "nebo jinou přílohou je povinná i při použití file_ids."
+        ),
     )
     destination: Literal["main", "thread"] | None = None
     thread_root_id: UUID | None = None
