@@ -119,12 +119,19 @@ def save_response_draft(
                 after={"version_id": str(version_id), "revision": record_revision(row)},
                 operation="updated" if rows else "created",
             )
-            return ResponseDraftRead.model_validate(
-                row | {"revision": record_revision(row)}
-            ).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "forms.response_draft", version_id, apply
         )
+        draft = current.repo.one(
+            "form_response_drafts",
+            id=UUID(result["id"]),
+            version_id=version_id,
+            responded_by=fresh.user.id,
+        )
+        return ResponseDraftRead.model_validate(
+            draft | {"revision": record_revision(draft)}
+        ).model_dump(mode="json")
 
     return current.transaction(actor, "forms.respond", action)
