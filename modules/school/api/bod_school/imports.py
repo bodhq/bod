@@ -225,7 +225,7 @@ def identity_updates(
     payload: ImportPreviewRequest,
 ) -> list[ImportIdentityUpdate]:
     identities = {
-        row["external_id"]: row["user_id"]
+        row["external_id"]: row
         for row in current.repo.rows("school_import_identities", source=payload.source)
     }
     users = {row["id"]: row for row in current.repo.rows("users")}
@@ -239,8 +239,15 @@ def identity_updates(
                 row = model.model_validate(data)
             except ValidationError:
                 continue
-            user = users.get(identities.get(row.external_id))
-            if not row.update_identity or not user or user["username"] != row.username:
+            identity = identities.get(row.external_id)
+            if not row.update_identity or not identity:
+                continue
+            user = users.get(identity["user_id"])
+            if (
+                not user
+                or user["username"] != row.username
+                or user["person_id"] != identity["person_id"]
+            ):
                 continue
             if (
                 user["first_name"] == row.first_name
@@ -300,6 +307,22 @@ def apply_identity_update(
     )
 
 
+def mapped_account(
+    identity: dict[str, Any] | None, user: dict[str, Any] | None
+) -> UUID | None:
+    if identity is None:
+        return None
+    require(
+        user is not None
+        and identity["user_id"] == user["id"]
+        and identity["person_id"] == user["person_id"],
+        "Externí identita neodpovídá účtu a jeho evidenční osobě.",
+        reason="school_import_account_identity_mismatch",
+    )
+    account_id: UUID = identity["user_id"]
+    return account_id
+
+
 def preview_rows(
     current: SchoolDomainService, payload: ImportPreviewRequest, actor: AccessContext
 ) -> tuple[list[ImportStudentRow], list[ImportRowIssue], int]:
@@ -309,7 +332,7 @@ def preview_rows(
     usernames: set[str] = set()
     new_count = 0
     identities = {
-        r["external_id"]: r["user_id"]
+        r["external_id"]: r
         for r in current.repo.rows("school_import_identities", source=payload.source)
     }
     users = {r["username"]: r for r in current.repo.rows("users")}
@@ -377,11 +400,7 @@ def preview_rows(
                     "Zaměření nepatří vybranému oboru.",
                 )
             user = users.get(row.username)
-            identity = identities.get(row.external_id)
-            require(
-                not identity or user is not None and user["id"] == identity,
-                "Externí identita je již propojena s jiným účtem.",
-            )
+            identity = mapped_account(identities.get(row.external_id), user)
             if user is None:
                 current.access.require(actor, "users.manage")
                 new_count += 1
@@ -438,7 +457,7 @@ def preview_parent_rows(
     keys = {row.external_id for row in students}
     usernames = {row.username for row in students}
     identities = {
-        row["external_id"]: row["user_id"]
+        row["external_id"]: row
         for row in current.repo.rows("school_import_identities", source=payload.source)
     }
     users = {row["username"]: row for row in current.repo.rows("users")}
@@ -469,11 +488,7 @@ def preview_parent_rows(
             keys.add(row.external_id)
             usernames.add(row.username)
             user = users.get(row.username)
-            identity = identities.get(row.external_id)
-            require(
-                not identity or user is not None and user["id"] == identity,
-                "Externí identita je již propojena s jiným účtem.",
-            )
+            identity = mapped_account(identities.get(row.external_id), user)
             if user is None:
                 current.access.require(actor, "users.manage")
                 new_count += 1
@@ -666,7 +681,7 @@ def grant_replacements(
     current: SchoolDomainService, payload: ImportPreviewRequest
 ) -> list[ImportGrantReplacement]:
     identities = {
-        row["external_id"]: row["user_id"]
+        row["external_id"]: row["person_id"]
         for row in current.repo.rows("school_import_identities", source=payload.source)
     }
     result = []
@@ -1143,8 +1158,10 @@ def preview_records(
         skipped=sum(r["change"] == "skipped" for r in simulated),
         unresolved=len(payload.records) - len(simulated),
     )
+    replacements = grant_replacements(current, payload)
     plan.data = {
         "changes": changes.model_dump(),
+        "grant_replacements": [item.model_dump(mode="json") for item in replacements],
         "request": request,
         "ignored_source_columns": ignored_source_columns,
         "issues": [issue.model_dump(mode="json") for issue in issues],
@@ -1167,6 +1184,7 @@ def preview_records(
         ignored_source_columns=ignored_source_columns,
         create_person_count=create_count,
         changes=changes,
+        grant_replacements=replacements,
         can_confirm=not issues and not validation_issues,
         total_rows=len(payload.records),
         create_account_count=0,
