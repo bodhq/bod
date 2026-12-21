@@ -46,6 +46,7 @@ import { BellSchedule } from "../../preparation/bells/views/BellSchedule";
 import { CommonTeachingBlocks } from "../../preparation/blocks/views/CommonTeachingBlocks";
 import { AcademicCalendar } from "../../preparation/calendar/views/AcademicCalendar";
 import { CycleDesigner } from "../../preparation/cycles/views/CycleDesigner";
+import { useTeachingLoadDrafts } from "../../preparation/teaching-loads/hooks/useTeachingLoadDrafts";
 import { TeachingLoads } from "../../preparation/teaching-loads/views/TeachingLoads";
 import { StartTimetable } from "../../preparation/views/StartTimetable";
 import { usePlannerWorkspace } from "../hooks/usePlannerWorkspace";
@@ -95,6 +96,7 @@ export function PlannerWorkspace({
     resource,
     bound,
   } = usePlannerWorkspace({ onDirtyChange });
+  const drafts = useTeachingLoadDrafts(activePlanId);
   const go = (value: string, assignmentId?: string) => {
     if (value !== step || assignmentId)
       navigate(() =>
@@ -321,8 +323,18 @@ export function PlannerWorkspace({
             </div>
           </Panel>
         )}
+      {drafts.count > 0 && step !== "teaching" && (
+        <Panel>
+          <div className="page-actions">
+            <NavigationButton size="default" onClick={() => go("teaching")}>
+              {t("loads.unsaved", { count: drafts.count })}
+            </NavigationButton>
+            <ValueText>{t("loads.sessionHint")}</ValueText>
+          </div>
+        </Panel>
+      )}
       {step === "groups" ? (
-        <PlanningGroups />
+        <PlanningGroups planId={activePlanId} />
       ) : needsPlan && plans.isPending ? (
         <LoadingState>{t("planner.loading")}</LoadingState>
       ) : needsPlan && !plan ? (
@@ -407,6 +419,7 @@ export function PlannerWorkspace({
                   <PlanningPreferences version={version} />
                 ) : resourceId === "teaching_assignments" ? (
                   <TeachingLoads
+                    drafts={drafts}
                     editingBatch={editingLoads}
                     setBatchPlan={setBatchPlan}
                     planId={activePlanId}

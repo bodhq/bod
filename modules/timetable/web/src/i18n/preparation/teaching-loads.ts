@@ -1,6 +1,24 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "loads.unsaved": "Rozepsané dotace ({{count}})",
+  "loads.sessionHint":
+    "Změny zůstanou v této kartě do obnovení stránky. Před sestavením je uložte.",
+  "loads.discard": "Zahodit rozepsané dotace",
+  "loads.discardHint":
+    "Zahodíte všechny rozepsané dotace tohoto plánu včetně skrytých řádků. Uložené hodnoty zůstanou stejné.",
+  "loads.changed":
+    "Uložená dotace se změnila. Původně {{before}}, nyní {{current}}. Před uložením zkontrolujte rozdíl.",
+  "loads.changedConfirm": "Chci přepsat změněné dotace svými hodnotami.",
+  "loads.revert": "Vrátit uloženou hodnotu",
+  "loads.retryPreview": "Načíst nové porovnání",
+  "loads.recheck": "Dotace se mezitím změnily. Zkontrolujte aktuální hodnoty před dalším uložením.",
+  "loads.invalidDraft":
+    "Zkontrolujte rozepsané hodnoty i ve skrytých řádcích. Každý týden potřebuje celé nezáporné číslo. Pro týden bez výuky zadejte 0.",
+  "loads.askGroups":
+    "Požádejte správce školy, aby pro rok {{year}} připravil třídy a skupiny výuky.",
+  "loads.context": "{{name}} ({{classes}}, {{year}})",
+  "loads.yearGroup": "{{name}} ({{year}})",
   "loads.equipment": "Požadované pevné vybavení",
   "workload.select": "Výběr",
   "workload.needSelection": "Nejdřív vyberte úvazky v prvním kroku.",
@@ -74,6 +92,24 @@ export const cs = {
 } as const;
 
 export const en = {
+  "loads.unsaved": "Unsaved weekly hours ({{count}})",
+  "loads.sessionHint":
+    "Changes stay in this tab until you reload. Save before building the timetable.",
+  "loads.discard": "Discard unsaved hours",
+  "loads.discardHint":
+    "Discard all unsaved hours in this plan, including hidden rows. Saved values will stay the same.",
+  "loads.changed":
+    "Saved hours changed from {{before}} to {{current}}. Review the difference before saving.",
+  "loads.changedConfirm": "Overwrite changed hours with my values.",
+  "loads.revert": "Restore saved value",
+  "loads.retryPreview": "Refresh comparison",
+  "loads.recheck": "Weekly hours have changed. Review the current values before saving again.",
+  "loads.invalidDraft":
+    "Check draft values, including hidden rows. Enter a non-negative integer for each week, or 0 for no lessons.",
+  "loads.askGroups":
+    "Ask the school administrator to prepare classes and teaching groups for {{year}}.",
+  "loads.context": "{{name}} ({{classes}}, {{year}})",
+  "loads.yearGroup": "{{name}} ({{year}})",
   "loads.equipment": "Required fixed equipment",
   "workload.select": "Selection",
   "workload.needSelection": "Select assignments in the first step.",

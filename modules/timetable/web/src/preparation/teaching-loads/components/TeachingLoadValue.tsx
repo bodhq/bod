@@ -1,7 +1,8 @@
 import type { Row } from "@bod/core";
+import type { useTeachingLoadDrafts } from "../hooks/useTeachingLoadDrafts";
 
 import { Button, Input, Quantity, SaveStatus, useTranslation, ValueText } from "@bod/core";
-import { Save } from "lucide-react";
+import { Save, Undo2 } from "lucide-react";
 import { useId } from "react";
 
 import { useTeachingLoadValue } from "../hooks/useTeachingLoadValue";
@@ -13,6 +14,8 @@ export function TeachingLoadValue({
   week,
   current,
   readOnly,
+  drafts,
+  review,
 }: {
   assignment: Row;
   label: string;
@@ -20,21 +23,28 @@ export function TeachingLoadValue({
   week: Row;
   current?: Row;
   readOnly: boolean;
+  drafts: ReturnType<typeof useTeachingLoadDrafts>;
+  review: () => void;
 }) {
   const { t } = useTranslation("timetable");
   const feedbackId = useId();
-  const { value, setValue, dirty, save } = useTeachingLoadValue({ assignment, week, current });
+  const { value, setValue, dirty, stored, original } = useTeachingLoadValue({
+    assignment,
+    week,
+    current,
+    drafts,
+  });
   return (
     <form
       className="ui-stack gap-1"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!readOnly && dirty && !save.isPending) save.mutate();
+        if (!readOnly && dirty) review();
       }}
     >
       {showWeek && <ValueText>{t("loads.week", { code: String(week.code) })}</ValueText>}
-      {!current && <ValueText tone="warning">{t("loads.missing")}</ValueText>}
-      {current && Number(current.periods) === 0 && (
+      {!dirty && !current && <ValueText tone="warning">{t("loads.missing")}</ValueText>}
+      {!dirty && current && Number(current.periods) === 0 && (
         <ValueText>{t("commands.noTeaching")}</ValueText>
       )}
       {readOnly ? (
@@ -51,31 +61,43 @@ export function TeachingLoadValue({
             aria-label={t("loads.hoursLabel", { assignment: label, week: String(week.code) })}
             aria-describedby={feedbackId}
             value={value}
-            disabled={save.isPending}
             onChange={(event) => setValue(event.target.value)}
           />
           <Button
             type="submit"
             variant="secondary"
             size="icon"
-            aria-label={t("loads.save")}
-            title={t("loads.save")}
+            aria-label={t("workload.preview")}
+            title={t("workload.preview")}
             disabled={!dirty}
-            className={dirty || save.isPending ? undefined : "invisible"}
-            isLoading={save.isPending}
+            className={dirty ? undefined : "invisible"}
           >
             <Save aria-hidden="true" />
           </Button>
+          {dirty && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              aria-label={t("loads.revert")}
+              title={t("loads.revert")}
+              onClick={() => setValue(stored)}
+            >
+              <Undo2 aria-hidden="true" />
+            </Button>
+          )}
         </div>
       )}
+      {dirty && original !== stored && (
+        <p role="status">
+          {t("loads.changed", {
+            before: original || t("workload.empty"),
+            current: stored || t("workload.empty"),
+          })}
+        </p>
+      )}
       {!readOnly && (
-        <SaveStatus
-          id={feedbackId}
-          pending={save.isPending}
-          dirty={dirty}
-          saved={save.isSuccess}
-          error={save.error}
-        />
+        <SaveStatus id={feedbackId} pending={false} dirty={dirty} saved={false} error={null} />
       )}
     </form>
   );
