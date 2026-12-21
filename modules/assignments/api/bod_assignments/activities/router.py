@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
+from bod_core.domain.repository import DomainRepository
 from bod_core.domain.router import domain_router
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, service
@@ -486,6 +487,18 @@ def own_attempts(
     return current.transaction(actor, "activities.respond", read)
 
 
+def current_attempt(
+    repo: DomainRepository, actor: AccessContext, version_id: UUID, attempt_id: UUID
+) -> dict[str, Any]:
+    row = repo.one(
+        "activity_attempts",
+        id=attempt_id,
+        version_id=version_id,
+        student_id=actor.person_id,
+    )
+    return AttemptRead.model_validate(view(row)).model_dump(mode="json")
+
+
 @router.post(
     "/versions/{version_id}/attempts", response_model=AttemptRead, status_code=201
 )
@@ -527,13 +540,12 @@ def start_attempt(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.attempt_started", entity)
-            return AttemptRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.attempt_start", version_id, apply
         )
+        return current_attempt(current.repo, fresh, version_id, UUID(result["id"]))
 
     return current.transaction(actor, "activities.respond", action)
 
@@ -578,12 +590,13 @@ def save_attempt(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.attempt_saved", entity, before)
-            return AttemptRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.attempt_save", attempt_id, apply
+        )
+        return current_attempt(
+            current.repo, fresh, attempt["version_id"], UUID(result["id"])
         )
 
     return current.transaction(actor, "activities.respond", action)
@@ -642,12 +655,13 @@ def submit_attempt(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "activities.attempt_submitted", entity, before)
-            return AttemptRead.model_validate(view(entity.model_dump())).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "activities.attempt_submit", attempt_id, apply
+        )
+        return current_attempt(
+            current.repo, fresh, attempt["version_id"], UUID(result["id"])
         )
 
     return current.transaction(actor, "activities.respond", action)
