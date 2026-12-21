@@ -149,6 +149,10 @@ class RolloverGroupTarget(DomainRead):
     target_group_id: UUID
     target_class_name: str | None
     target_group_name: str
+    name_source: Literal["source_group", "target_class", "explicit"] | None = Field(
+        default=None,
+        description="Zdroj cílového názvu skupiny. U starších náhledů nemusí být znám.",
+    )
 
 
 class RolloverPreview(DomainRead):
@@ -186,6 +190,7 @@ def revision(current: SchoolDomainService, teams: list[UUID] | None = None) -> s
                 if teams
                 else {}
             ),
+            "group_naming_revision": 2,
             "school": selection_revision(current),
             "group_rules": {
                 name: sorted(current.repo.rows(name), key=digest)

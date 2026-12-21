@@ -27,7 +27,13 @@ def group_plan(
         return [], []
     repo = current.repo
     divisions = {r["id"]: r for r in repo.rows("group_divisions")}
-    classes = {r["id"]: r for r in repo.rows("classes")}
+    existing_names = {
+        row["name"]
+        for row in repo.rows(
+            "teaching_groups", school_year_id=request.target_school_year_id
+        )
+    }
+    planned_names: dict[str, str | None] = {}
     target_ids = {
         row.target_class_id: row.target_name
         for row in request.classes
@@ -119,20 +125,34 @@ def group_plan(
             },
         )
         for target_name, custom_name in selected:
-            name = group["name"]
-            if group["membership_mode"] == "class_enrollment":
-                name = target_name
-            elif source_class and target_name:
-                source_name = classes[source_class]["name"]
-                if name.startswith(source_name + " / "):
-                    name = target_name + name[len(source_name) :]
-                if len(sources_by_target[target_name]) > 1:
-                    name = target_name + " / " + source_name + " / " + name
+            if custom_name is not None:
+                name, name_source = custom_name, "explicit"
+            elif group["membership_mode"] == "class_enrollment":
+                name, name_source = target_name, "target_class"
+            else:
+                name, name_source = group["name"], "source_group"
+            # stejne jmeno muze pri slouceni oznacovat jednu cilovou skupinu
+            if (
+                name in existing_names
+                or planned_names.setdefault(name, target_name) != target_name
+            ):
+                issues.append(
+                    {
+                        "code": "rollover_group_name_conflict",
+                        "context": {
+                            "group_id": str(group["id"]),
+                            "group_name": name,
+                            "target_class_name": target_name,
+                            "field": "group_destinations",
+                        },
+                    }
+                )
             result.append(
                 {
                     "source_group_id": group["id"],
                     "target_class_name": target_name,
-                    "name": custom_name or name,
+                    "name": name,
+                    "name_source": name_source,
                 }
             )
     return result, issues

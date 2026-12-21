@@ -281,6 +281,7 @@ def preview(
                         ),
                         "target_class_name": row["target_class_name"],
                         "target_group_name": row["name"],
+                        "name_source": row["name_source"],
                     }
                     for row in group_rows
                 ],

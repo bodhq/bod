@@ -39569,6 +39569,23 @@
       },
       "RolloverGroupTarget": {
         "properties": {
+          "name_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_group",
+                  "target_class",
+                  "explicit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zdroj c\u00edlov\u00e9ho n\u00e1zvu skupiny. U star\u0161\u00edch n\u00e1hled\u016f nemus\u00ed b\u00fdt zn\u00e1m.",
+            "title": "Name Source"
+          },
           "source_group_id": {
             "format": "uuid",
             "title": "Source Group Id",
