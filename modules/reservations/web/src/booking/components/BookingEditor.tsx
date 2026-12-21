@@ -139,24 +139,23 @@ export function BookingEditor({
     seriesBody &&
     series.isSuccess &&
     !series.isPlaceholderData &&
-    !series.isFetching &&
+    series.fetchStatus === "idle" &&
     purpose === previewPurpose &&
-    series.data.confirmation_available;
+    series.data.confirmation_available &&
+    series.data.entries.every(
+      (row) => row.status === "excluded" || (row.status === "available" && row.verified),
+    );
   const selected = resources.data?.find((row) => row.id === values.resource_id);
   const unavailable =
     !!initialInterval && resources.isSuccess && (!selected?.is_active || selected.kind !== "room");
   const listReady = !needsList || (available.isSuccess && available.fetchStatus === "idle");
   const checked = availability.isSuccess && availability.fetchStatus === "idle";
+  const bookable = checked && availability.data.available && availability.data.verified;
   const supply = new Map(
     (needsList && listReady ? available.data : [])?.map((item) => [item.id, item]),
   );
-  const mismatch =
-    needsList &&
-    listReady &&
-    checked &&
-    availability.data.available &&
-    !supply.has(values.resource_id);
-  if (!checked || !availability.data.available) supply.delete(values.resource_id);
+  const mismatch = needsList && listReady && bookable && !supply.has(values.resource_id);
+  if (!bookable) supply.delete(values.resource_id);
   const options =
     reservation || initialInterval || !interval || showSeries
       ? (resources.data ?? []).filter((row) => row.is_active || row.id === values.resource_id)
@@ -185,9 +184,7 @@ export function BookingEditor({
         !validQuantity ||
         (!!initialInterval && (!resources.isSuccess || unavailable)) ||
         !values.purpose.trim() ||
-        (showSeries
-          ? !ready
-          : !listReady || !checked || !availability.data.available || mismatch) ||
+        (showSeries ? !ready : !listReady || !bookable || mismatch) ||
         reservation?.status === "cancelled"
       }
       onSubmit={async () => {
@@ -198,6 +195,7 @@ export function BookingEditor({
             expected_preview_revision: series.data.preview_revision,
           });
         }
+        if (!bookable || !listReady || mismatch) throw new Error(t("booking.recheck"));
         const body = {
           ...requireValue(interval),
           quantity: values.quantity,
@@ -211,7 +209,8 @@ export function BookingEditor({
           if (
             error instanceof Error &&
             "reason" in error &&
-            error.reason === "reservation_capacity_exceeded" &&
+            (error.reason === "reservation_capacity_exceeded" ||
+              error.reason === "reservation_coverage_unverified") &&
             !isUncertainCommandError(error)
           ) {
             const keys = [
