@@ -34,10 +34,14 @@ type Delivery = {
   uploads: { command: string; id?: string }[];
   uploaded: number;
   approved?: SendMessage;
+  dispatched?: boolean;
   error?: unknown;
 };
 type Review = { audience?: string; attachments?: string };
 
+function uncertainDelivery(item: Delivery) {
+  return !!item.dispatched && isUncertainCommandError(item.error);
+}
 function stalePreview(error: unknown) {
   const failure = error as ApiError | undefined;
   return (
@@ -134,6 +138,7 @@ export function Outbox({ children }: { children: ReactNode }) {
           expected_preview_revision: preview.preview_revision,
         };
       }
+      item.dispatched = true;
       return apiData(
         await sendApiV1CommunicationConversationsConversationIdMessagesPost({
           client: apiClient,
@@ -171,6 +176,7 @@ export function Outbox({ children }: { children: ReactNode }) {
       if (
         current() &&
         navigator.onLine &&
+        item.dispatched &&
         isUncertainCommandError(error) &&
         uploads.every((upload) => upload.id)
       ) {
@@ -230,16 +236,8 @@ export function Outbox({ children }: { children: ReactNode }) {
           const key = draftKey(item.conversation, item.thread);
           if (active.current.has(key)) return;
           if (restore) {
-            if (
-              isUncertainCommandError(item.error) ||
-              session.draft(key).records?.length ||
-              session.draft(key).mentionAll ||
-              session.draft(key).body ||
-              session.draft(key).reply ||
-              session.draft(key).files.length
-            )
-              return;
-            session.setDraft(key, item.draft);
+            if (uncertainDelivery(item)) return;
+            session.restore(key, item.draft);
           }
           finish(key);
         },
@@ -272,15 +270,22 @@ function DeliveryReview({ item }: { item: Delivery }) {
       ),
   });
   const required = [...(groups.length ? [audience] : []), ...(attachments.length ? [preview] : [])];
+  const refresh = () => {
+    for (const query of required) void query.refetch();
+  };
   const failed = required.find((query) => query.isError);
-  if (failed) return <ErrorState error={failed.error} onRetry={() => failed.refetch()} />;
+  if (failed) return <ErrorState error={failed.error} onRetry={refresh} />;
   if (required.some((query) => !query.isSuccess || query.fetchStatus !== "idle"))
     return <LoadingState />;
   if (attachments.length && !preview.data?.confirmation_available)
-    return <ErrorState title={t("shared.denied")} />;
+    return <ErrorState title={t("shared.denied")} onRetry={refresh} />;
   return (
     <div className="ui-stack">
       {!!groups.length && <p>{t("notice.people", { count: audience.data?.count ?? 0 })}</p>}
+      <NavigationButton size="default" aria-label={t("chat.refreshReview")} onClick={refresh}>
+        <RotateCcw />
+        {t("chat.refreshReview")}
+      </NavigationButton>
       <Button
         variant="secondary"
         disabled={!!groups.length && !audience.data?.count}
@@ -300,7 +305,7 @@ function DeliveryReview({ item }: { item: Delivery }) {
 export function PendingMessage({ item, canSend }: { item: Delivery; canSend: boolean }) {
   const { t } = useTranslation("communication");
   const { draft } = useChatDraft(draftKey(item.conversation, item.thread));
-  const canRestore =
+  const empty =
     !draft.body &&
     !draft.files.length &&
     !draft.records?.length &&
@@ -339,11 +344,7 @@ export function PendingMessage({ item, canSend }: { item: Delivery; canSend: boo
         <>
           <ErrorState
             title={t(
-              stale
-                ? "chat.stale"
-                : isUncertainCommandError(item.error)
-                  ? "chat.uncertain"
-                  : "chat.failed",
+              stale ? "chat.stale" : uncertainDelivery(item) ? "chat.uncertain" : "chat.failed",
             )}
             error={stale ? undefined : item.error}
           />
@@ -356,14 +357,14 @@ export function PendingMessage({ item, canSend }: { item: Delivery; canSend: boo
                 {t("chat.retry")}
               </Button>
             )}
-            {canRestore && !isUncertainCommandError(item.error) && (
+            {!uncertainDelivery(item) && (
               <NavigationButton
                 size="default"
-                aria-label={t("chat.restore")}
+                aria-label={t(empty ? "chat.restore" : "chat.deferAndRestore")}
                 onClick={() => cancel(item, true)}
               >
                 <Undo2 />
-                {t("chat.restore")}
+                {t(empty ? "chat.restore" : "chat.deferAndRestore")}
               </NavigationButton>
             )}
             <NavigationButton

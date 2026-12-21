@@ -28,24 +28,38 @@ export function GroupAudience({
 }) {
   const { t } = useTranslation("communication");
   const manager = usePermissions()("school.manage");
-  const groups = useRosterGroups().filter((row) => row.kind === "group" && (manager || row.course));
+  const roster = useRosterGroups();
+  const groups = new Map<string, string>();
+  for (const row of roster) {
+    // trida se zminuje pres navazanou vyukovou skupinu, nikdy pres id tridy
+    const id =
+      row.kind === "group" && (manager || row.course)
+        ? row.id
+        : manager
+          ? row.candidateGroupId
+          : undefined;
+    if (id && !groups.has(id)) groups.set(id, row.name);
+  }
   const [selected, select] = useState("");
-  const group = groups.find((row) => row.id === selected);
+  const group = groups.get(selected);
   const day = today();
-  const mention: GroupMention | undefined = group && {
-    type: "group",
-    group_id: group.id,
-    on_date: day,
-  };
+  const mention: GroupMention | undefined =
+    group === undefined
+      ? undefined
+      : {
+          type: "group",
+          group_id: selected,
+          on_date: day,
+        };
   const preview = useQuery(groupAudience(conversation, mention ? [mention] : []));
   return (
     <Dialog open title={t("shared.mention")} onClose={close} size="compact">
-      {groups.length ? (
+      {groups.size ? (
         <Select searchable label={t("groupMention")} value={selected} onValueChange={select}>
           <option value="">{t("shared.choose")}</option>
-          {groups.map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.name}
+          {Array.from(groups, ([id, name]) => (
+            <option key={id} value={id}>
+              {name}
             </option>
           ))}
         </Select>
@@ -62,10 +76,12 @@ export function GroupAudience({
         ))}
       <FormActions
         onCancel={close}
-        disabled={!group || preview.isFetching || !preview.data?.count || !!preview.error}
+        disabled={
+          !group || preview.fetchStatus !== "idle" || !preview.data?.count || !!preview.error
+        }
         submitLabel={t("shared.mention")}
         onSubmit={() => {
-          if (group && mention) insert(mention, group.name);
+          if (group && mention) insert(mention, group);
           close();
         }}
       />
