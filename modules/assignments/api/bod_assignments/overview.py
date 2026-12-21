@@ -36,7 +36,7 @@ def assignments(
         audience = SchoolAudience(current.repo, fresh)
         table = current.repo.table("school_assignments")
         candidate_students = (
-            {fresh.user.id}
+            {fresh.person_id}
             if fresh.context_type == "student"
             else audience.access.students()
             if audience.access is not None
@@ -169,10 +169,12 @@ def assignments(
         for row in visible:
             eligible = eligible_by_assignment[row["id"]]
             own = submissions_by_assignment.get(row["id"], [])
+            is_recipient = (
+                fresh.context_type == "student" and fresh.person_id in eligible
+            )
             can_submit = (
-                fresh.context_type == "student"
+                is_recipient
                 and "assignments.submit" in fresh.permissions
-                and fresh.user.id in eligible
                 and row["status"] == "published"
                 and (row["allow_late"] or utcnow() <= instant(row["due_at"]))
                 and (
@@ -204,7 +206,7 @@ def assignments(
                         if own
                         else "missing"
                     )
-                    if fresh.context_type == "student" and fresh.user.id in eligible
+                    if is_recipient
                     else None,
                 }
             )
