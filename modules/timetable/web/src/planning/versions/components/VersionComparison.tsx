@@ -170,46 +170,74 @@ export function VersionComparison({
               {!result.total ? (
                 <EmptyState title={t("compare.noChanges")} />
               ) : (
-                <ul className="ui-plain-list">
-                  {result.differences.map((row, index) => (
-                    <RecordRow
-                      key={`${row.entity_type}:${row.root_id ?? row.before_id ?? row.after_id ?? index}:${JSON.stringify(row.fields)}`}
-                      title={title(row)}
-                      metadata={
-                        <Badge
-                          kind="status"
-                          tone={
-                            row.kind === "added"
-                              ? "success"
-                              : row.kind === "removed"
-                                ? "warning"
-                                : "info"
-                          }
-                        >
-                          {t(`compare.${row.kind}`)}
-                        </Badge>
-                      }
-                    >
-                      <DetailList
-                        items={fields(row).map((field) => ({
-                          key: field,
-                          label: label(row.entity_type, field),
-                          value:
-                            row.kind === "added"
-                              ? value(row, field, "after")
-                              : row.kind === "removed"
-                                ? value(row, field, "before")
-                                : t("snapshots.value", {
-                                    before: value(row, field, "before"),
-                                    after: value(row, field, "after"),
-                                  }),
-                        }))}
-                      />
-                    </RecordRow>
-                  ))}
-                </ul>
+                <div className="ui-stack">
+                  <p>
+                    {t("compare.pageRange", {
+                      first: m.offset + 1,
+                      last: m.offset + result.differences.length,
+                      total: result.total,
+                    })}
+                  </p>
+                  {m.groups.map(({ key, assignmentId, changes }) => {
+                    const assignment =
+                      assignmentId &&
+                      (bLabels.assignments.find((row) => row.id === assignmentId) ??
+                        aLabels.assignments.find((row) => row.id === assignmentId));
+                    const groupName = assignment
+                      ? [assignment.subject_name, assignment.group_name, assignment.teacher_name]
+                          .filter(Boolean)
+                          .join(", ")
+                      : (resource(changes[0]?.entity_type ?? "")?.title ?? t("compare.record"));
+                    return (
+                      <details key={key}>
+                        <DisclosureSummary>
+                          {t("compare.group", { name: groupName, count: changes.length })}
+                        </DisclosureSummary>
+                        <ul className="ui-plain-list">
+                          {changes.map((row, index) => (
+                            <RecordRow
+                              key={`${row.entity_type}:${row.root_id ?? row.before_id ?? row.after_id ?? index}:${JSON.stringify(row.fields)}`}
+                              title={title(row)}
+                              metadata={
+                                <Badge
+                                  kind="status"
+                                  tone={
+                                    row.kind === "added"
+                                      ? "success"
+                                      : row.kind === "removed"
+                                        ? "warning"
+                                        : "info"
+                                  }
+                                >
+                                  {t(`compare.${row.kind}`)}
+                                </Badge>
+                              }
+                            >
+                              <DetailList
+                                items={fields(row).map((field) => ({
+                                  key: field,
+                                  label: label(row.entity_type, field),
+                                  value:
+                                    row.kind === "added"
+                                      ? value(row, field, "after")
+                                      : row.kind === "removed"
+                                        ? value(row, field, "before")
+                                        : t("snapshots.value", {
+                                            before: value(row, field, "before"),
+                                            after: value(row, field, "after"),
+                                          }),
+                                }))}
+                              />
+                            </RecordRow>
+                          ))}
+                        </ul>
+                      </details>
+                    );
+                  })}
+                </div>
               )}
               <Pagination
+                label={t("compare.title")}
                 offset={m.offset}
                 pageSize={20}
                 count={result.differences.length}
@@ -241,6 +269,7 @@ export function VersionComparison({
                     ))}
                   </ul>
                   <Pagination
+                    label={t("snapshots.metrics")}
                     offset={m.metricOffset}
                     pageSize={20}
                     count={result.metric_differences.length}

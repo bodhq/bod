@@ -93,22 +93,21 @@ export function TimetableAnalysis({
       />
       {m.view === "metrics" ? (
         <>
-          <ChoiceGroup
-            variant="filter"
+          <ViewSwitcher
             label={t("analysis.metricView")}
             value={m.metricView}
             onChange={m.setMetricView}
-            options={[
-              { value: "summary", label: t("analysis.summary") },
+            items={[
+              { id: "summary", title: t("analysis.summary") },
               ...(m.entity !== "room"
                 ? [
-                    { value: "gaps", label: t("analysis.gaps") },
-                    { value: "day_span", label: t("analysis.daySpanView") },
+                    { id: "gaps", title: t("analysis.gaps") },
+                    { id: "day_span", title: t("analysis.daySpanView") },
                   ]
                 : []),
-              { value: "cycle_workload_coverage", label: t("analysis.coverageView") },
-              { value: "room_utilization", label: t("analysis.room_utilization") },
-              { value: "all", label: t("analysis.allMetrics") },
+              { id: "cycle_workload_coverage", title: t("analysis.coverageView") },
+              { id: "room_utilization", title: t("analysis.room_utilization") },
+              { id: "all", title: t("analysis.allMetrics") },
             ]}
           />
           {m.dailyMetric && m.entity === "school" && (
@@ -270,6 +269,7 @@ export function TimetableAnalysis({
                   />
                 )}
                 <Pagination
+                  label={t("analysis.metrics")}
                   offset={m.offset}
                   count={m.analysis.data.metrics.length}
                   total={m.analysis.data.total_metrics}
@@ -406,6 +406,7 @@ export function TimetableAnalysis({
                   </ul>
                 )}
                 <Pagination
+                  label={t("analysis.readiness")}
                   offset={m.readinessOffset}
                   count={m.readiness.data.findings.length}
                   total={m.readiness.data.total}
@@ -445,6 +446,7 @@ export function TimetableAnalysis({
             ) : (
               <>
                 <PlanningIssues
+                  grouped={false}
                   issues={m.analysis.data.issues}
                   context={context}
                   onLocate={(id, week) => {
@@ -453,6 +455,7 @@ export function TimetableAnalysis({
                   }}
                 />
                 <Pagination
+                  label={t("analysis.findings")}
                   offset={m.issueOffset}
                   count={m.analysis.data.issues.length}
                   total={m.analysis.data.total_issues}

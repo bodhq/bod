@@ -124,6 +124,9 @@ export const cs = {
   "compare.removed": "Odebráno",
   "compare.changed": "Změněno",
   "compare.record": "Položka",
+  "compare.pageRange":
+    "Změny {{first}} až {{last}} z {{total}}. Počty u výuky platí pro tuto stránku.",
+  "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Ano",
   "compare.no": "Ne",
   "compare.noChanges": "V tomto výběru nejsou změny umístění.",
@@ -260,6 +263,9 @@ export const en = {
   "compare.removed": "Removed",
   "compare.changed": "Changed",
   "compare.record": "Item",
+  "compare.pageRange":
+    "Changes {{first}} to {{last}} of {{total}}. Counts by assignment apply to this page.",
+  "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Yes",
   "compare.no": "No",
   "compare.noChanges": "No placement changes in this selection.",
