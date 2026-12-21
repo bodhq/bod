@@ -16,27 +16,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { studentImportApi } from "../api";
+import { profileIssue } from "../profile";
 import { StudentImportDialog } from "./StudentImport";
-
-const columns = ["external_id", "first_name", "last_name", "role"];
-
-function supported({ profile, approval_digest }: ProfileDescription) {
-  return (
-    profile.profile_id === "school-person-csv" &&
-    profile.source === profile.profile_id &&
-    profile.revision === 1 &&
-    profile.contract_version === 1 &&
-    profile.format === "csv" &&
-    !!approval_digest.trim() &&
-    profile.dependencies.length === 1 &&
-    profile.dependencies[0] === "school" &&
-    profile.permissions.length === 2 &&
-    profile.permissions.includes("school.manage") &&
-    profile.permissions.includes("people.manage") &&
-    Object.keys(profile.columns).length === columns.length &&
-    columns.every((key) => profile.columns[key] === key)
-  );
-}
 
 export default function ImportProfiles({
   coreVersion,
@@ -65,15 +46,15 @@ export default function ImportProfiles({
       <PanelHeader title={t("profiles.title")} description={t("profiles.hint")} />
       {query.data.map((item) => {
         const { profile } = item;
-        const known = supported(item);
-        const compatible =
-          known && profile.core_version === coreVersion && activeModules.includes("school");
+        const issue = profileIssue(item, coreVersion, activeModules);
+        const known =
+          !issue || issue === "profiles.coreMismatch" || issue === "profiles.incompatible";
         return (
           <DetailSection
-            key={item.approval_digest}
+            key={item.approval_digest || `${profile.profile_id}:${profile.revision}`}
             title={known ? t("profiles.person") : profile.profile_id}
             actions={
-              compatible && (
+              !issue && (
                 <Button disabled={query.isFetching} onClick={() => choose(item)}>
                   {t("profiles.approve", { revision: profile.revision })}
                 </Button>
@@ -110,15 +91,9 @@ export default function ImportProfiles({
                 },
               ]}
             />
-            {!compatible && (
+            {issue && (
               <ErrorState
-                message={
-                  !known
-                    ? t("profiles.unknown")
-                    : profile.core_version !== coreVersion
-                      ? t("profiles.coreMismatch", { version: coreVersion })
-                      : t("profiles.incompatible")
-                }
+                message={t(issue, { version: coreVersion, revision: profile.revision })}
               />
             )}
           </DetailSection>

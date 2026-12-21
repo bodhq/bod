@@ -20,7 +20,7 @@ import {
 import { GraduationCap, School } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { targetNameLimit, targetNameTooLong } from "../model";
+import { gradeOptions, targetNameLimit, targetNameTooLong } from "../model";
 
 export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
   const { t } = m;
@@ -137,7 +137,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                       }
                     >
                       <option value="">{t("rollover.unspecified")}</option>
-                      {Array.from({ length: 13 }, (_, i) => i + 1).map((grade) => (
+                      {gradeOptions.map((grade) => (
                         <option key={grade} value={grade}>
                           {t("rollover.gradeValue", { grade })}
                         </option>

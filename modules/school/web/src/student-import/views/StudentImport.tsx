@@ -145,7 +145,7 @@ export function StudentImportDialog({
                         label: t("import.resultStatus"),
                         render: (row) => t(row.created ? "import.created" : "import.retained"),
                       },
-                      ...(m.kind === "student" || registry
+                      ...(m.kind === "student" || m.kind === "person"
                         ? [
                             {
                               key: "enrollment",
@@ -159,7 +159,7 @@ export function StudentImportDialog({
                             },
                           ]
                         : []),
-                      ...(m.kind === "parent_link" || m.kind === "person"
+                      ...(m.kind === "parent_link" || m.kind === "person" || registry
                         ? []
                         : [
                             {
@@ -179,7 +179,7 @@ export function StudentImportDialog({
                 </>
               )}
             </DetailSection>
-            {m.kind !== "parent_link" && m.kind !== "person" && (
+            {!registry && m.kind !== "parent_link" && m.kind !== "person" && (
               <div className="ui-stack">
                 <p>{t("import.credentialsHint")}</p>
                 <div>
@@ -195,6 +195,17 @@ export function StudentImportDialog({
             <>
               <DetailList
                 items={[
+                  ...(registry && !profile
+                    ? [
+                        {
+                          key: "kind",
+                          label: t("import.type"),
+                          value: t(
+                            m.kind === "person" ? "import.type.student" : `import.type.${m.kind}`,
+                          ),
+                        },
+                      ]
+                    : []),
                   { key: "source", label: t("import.source"), value: m.source.trim() },
                   ...(m.fileName
                     ? [{ key: "file", label: t("import.fileName"), value: m.fileName }]
@@ -211,15 +222,9 @@ export function StudentImportDialog({
                   },
                   {
                     key: "accounts",
-                    label: t(
-                      profile
-                        ? "profiles.people"
-                        : registry
-                          ? "import.newStudents"
-                          : "import.newAccounts",
-                    ),
+                    label: t(profile || registry ? "profiles.people" : "import.newAccounts"),
                     value: String(
-                      m.kind === "person"
+                      m.kind === "person" || registry
                         ? (plan.create_person_count ?? 0)
                         : plan.create_account_count + (plan.create_parent_account_count ?? 0),
                     ),

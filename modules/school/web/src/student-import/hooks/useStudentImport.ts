@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { importPageSize, studentImportApi } from "../api";
 import { resolveClassNames } from "../class-names";
+import { contractVersion } from "../profile";
 import { useImportSource } from "./useImportSource";
 
 const preservedParams = ["schoolYear"];
@@ -50,6 +51,7 @@ export function useStudentImport(
   const data = useImportSource(
     registry || profile ? "person" : "student",
     assertSession,
+    registry,
     profile?.columns,
   );
   const { kind, text, file, delimiter, headers, mapping } = data;
@@ -86,13 +88,15 @@ export function useStudentImport(
     () => (classes.data ?? []).filter((row) => row.school_year_id === yearId),
     [classes.data, yearId],
   );
-  const usesDefault = (registry || kind === "student") && !mapping.class_name && !mapping.class_id;
+  const studentRecords = registry && kind === "person";
+  const usesDefault =
+    (studentRecords || kind === "student") && !mapping.class_name && !mapping.class_id;
   const selectedClass =
     usesDefault && chosenClass ? availableClasses.find((row) => row.id === chosenClass) : undefined;
   const classId = selectedClass ? chosenClass : "";
   const classUnavailable = usesDefault && !!chosenClass && !selectedClass;
   const review =
-    year && (registry || (kind === "student" && !mapping.class_id))
+    year && (studentRecords || (kind === "student" && !mapping.class_id))
       ? {
           year: { ...year.interval, id: yearId },
           className: selectedClass ? String(selectedClass.name) : undefined,
@@ -112,7 +116,7 @@ export function useStudentImport(
             mapping,
             availableClasses,
             year?.interval,
-            registry,
+            registry && kind !== "student" ? kind : undefined,
             classId,
           )
         : null,
@@ -125,6 +129,7 @@ export function useStudentImport(
       delimiter,
       availableClasses,
       registry,
+      kind,
       classId,
       headers,
     ],
@@ -148,7 +153,7 @@ export function useStudentImport(
       assertSession();
       if (previewBlocked) return;
       if (profile && selection) {
-        if (profile.contract_version !== 1) return;
+        if (profile.contract_version !== contractVersion) return;
         const result = await studentImportApi.previewProfile({
           content: text,
           approved_digest: selection.approval_digest,
@@ -168,17 +173,8 @@ export function useStudentImport(
           ...(registry
             ? {
                 mode: "records",
-                records: named.rows.map(
-                  ({ external_id, first_name, last_name, class_id, valid_from, valid_to }) => ({
-                    external_id,
-                    first_name: first_name ?? "",
-                    last_name: last_name ?? "",
-                    role: "student",
-                    class_id,
-                    valid_from,
-                    valid_to,
-                  }),
-                ),
+                records: named.people,
+                parent_links: named.grants,
               }
             : { rows: named.rows }),
         });
@@ -268,7 +264,13 @@ export function useStudentImport(
   const results = usePageSeries(
     (offset) => ({
       queryKey: [...workspaceKey, "school", "import-results", session, plan?.id, kind, offset],
-      queryFn: ({ signal }) => studentImportApi.results(plan?.id ?? "", kind, offset, signal),
+      queryFn: ({ signal }) =>
+        studentImportApi.results(
+          plan?.id ?? "",
+          registry && kind === "parent" ? "person" : kind,
+          offset,
+          signal,
+        ),
       enabled: !!plan && completed,
       gcTime: 0,
     }),

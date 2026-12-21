@@ -2,15 +2,17 @@ import { useTranslation } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
-import { csvHeaders, type Delimiter, type ImportKind, importFields } from "../model";
+import { csvHeaders, type Delimiter, type ImportKind, mappedFields } from "../model";
 
 export function useImportSource(
   initialKind: ImportKind,
   assertSession: () => void,
+  registry: boolean,
   profileColumns?: Record<string, string>,
 ) {
   const { t } = useTranslation("school");
   const [kind, setKind] = useState(initialKind);
+  const fields = mappedFields(kind, registry);
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState("");
   const [delimiter, setDelimiter] = useState<Delimiter>("semicolon");
@@ -20,19 +22,19 @@ export function useImportSource(
     () =>
       profileColumns ??
       Object.fromEntries(
-        importFields[kind].flatMap((field) => {
+        fields.flatMap((field) => {
           const column = columns[field] ?? field;
           return column && headers.includes(column) ? [[field, column]] : [];
         }),
       ),
-    [columns, headers, kind, profileColumns],
+    [columns, headers, fields, profileColumns],
   );
 
   const removed = Object.values(columns).filter((column) => column && !headers.includes(column));
 
   function assignColumn(header: string, field: string) {
     const next = { ...columns };
-    for (const target of importFields[kind]) {
+    for (const target of fields) {
       if (mapping[target] === header) next[target] = "";
     }
     if (field) next[field] = header;
@@ -73,6 +75,8 @@ export function useImportSource(
 
   return {
     kind,
+    registry,
+    fields,
     setKind: (next: ImportKind) => {
       setKind(next);
       setColumns({});

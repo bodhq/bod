@@ -20,8 +20,17 @@ export const cs = {
   "import.relationship.authorized_contact": "Pověřená osoba",
   "import.open": "Importovat žáky a rodiče",
   "import.registry": "Importovat do matriky",
+  "import.field.record_code": "Evidenční kód",
+  "import.field.email": "E-mail",
+  "import.field.phone": "Telefon",
+  "import.field.gender": "Pohlaví",
+  "import.genderHint": "Sloupec pohlaví přijímá hodnoty {{values}}.",
+  "import.invalidRecord":
+    "Na řádku {{row}} zkontrolujte údaje osoby, datum a případné identifikátory.",
+  "import.invalidLink": "Na řádku {{row}} zkontrolujte údaje vazby, období, oprávnění a souhlas.",
   "import.recordsHint":
-    "Žáci se zaevidují bez účtů. Pošleme jen vybrané sloupce. Pro opakovaný import zachovejte zdroj a identifikátory žáků.",
+    "Import nevytvoří přihlašovací účty. Nejdřív zaevidujte žáky a rodiče, potom jejich vazby. Zachovejte stejný zdroj a jedinečné identifikátory osob. Odešlou se jen vybrané sloupce.",
+
   "import.newStudents": "Noví žáci",
   "import.recordClass":
     "Třídu můžete doplnit později. Pro více tříd přiřaďte sloupec s názvem třídy.",
@@ -183,8 +192,16 @@ export const en = {
   "import.relationship.authorized_contact": "Authorized contact",
   "import.open": "Import students and parents",
   "import.registry": "Import into register",
+  "import.field.record_code": "Record code",
+  "import.field.email": "Email",
+  "import.field.phone": "Phone",
+  "import.field.gender": "Gender",
+  "import.genderHint": "The gender column accepts {{values}}.",
+  "import.invalidRecord": "Check the personal details, dates and identifiers on row {{row}}.",
+  "import.invalidLink": "Check the relationship, dates, permissions and consent on row {{row}}.",
   "import.recordsHint":
-    "Students are registered without accounts. Only mapped columns are sent. Reuse the same source and student identifiers when importing again.",
+    "This import does not create sign-in accounts. Import students and parents before linking them. Keep the same source and unique person identifiers. Only mapped columns are sent.",
+
   "import.newStudents": "New students",
   "import.recordClass":
     "You can assign classes later. To import multiple classes, map the class name column.",

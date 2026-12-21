@@ -16,8 +16,13 @@ export const cs = {
   "profiles.version": "Požadovaná verze jádra",
   "profiles.permissions": "Požadovaná oprávnění",
   "profiles.dependencies": "Požadované agendy",
-  "profiles.incompatible":
-    "Tento profil nelze použít. Zkontrolujte verzi jádra, oprávnění a dostupnost požadovaných agend.",
+  "profiles.incompatible": "Požadovaná agenda školy není spuštěná.",
+  "profiles.unsupportedRevision": "Web zatím nepodporuje revizi {{revision}} tohoto profilu.",
+  "profiles.unsupportedContract":
+    "Web nepodporuje formát souboru nebo verzi kontraktu tohoto profilu.",
+  "profiles.changedAccess": "Profil vyžaduje jiné agendy nebo oprávnění než schválený import osob.",
+  "profiles.changedMapping": "Sloupce profilu neodpovídají sloupcům importu osob.",
+  "profiles.missingDigest": "Server neposlal otisk profilu. Bez něj nelze revizi schválit.",
   "profiles.unknown": "Tuto variantu profilu web nepodporuje.",
   "profiles.approve": "Použít revizi {{revision}} pro tento import",
   "profiles.columns":
@@ -42,8 +47,16 @@ export const en = {
   "profiles.version": "Required core version",
   "profiles.permissions": "Required permissions",
   "profiles.dependencies": "Required modules",
-  "profiles.incompatible":
-    "This profile is unavailable. Check the core version, permissions and required modules.",
+  "profiles.incompatible": "The required school module is not running.",
+  "profiles.unsupportedRevision":
+    "The web app does not support revision {{revision}} of this profile yet.",
+  "profiles.unsupportedContract":
+    "The web app does not support this file format or contract version.",
+  "profiles.changedAccess":
+    "This profile requires different modules or permissions than the approved people import.",
+  "profiles.changedMapping": "The profile columns do not match the people import.",
+  "profiles.missingDigest":
+    "The server did not send a profile digest. This revision cannot be approved without it.",
   "profiles.unknown": "This profile variant is not supported on the web.",
   "profiles.approve": "Use revision {{revision}} for this import",
   "profiles.columns":

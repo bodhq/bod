@@ -15,7 +15,8 @@ import {
 import { Download, Upload } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 
-import { importFields, importKinds, separators, templateFields } from "../model";
+import { genders } from "../class-names";
+import { importKinds, recordKinds, separators, templateFields } from "../model";
 
 export function ImportData({
   model: m,
@@ -28,9 +29,12 @@ export function ImportData({
   const picker = useRef<HTMLInputElement>(null);
   function downloadTemplate() {
     const url = URL.createObjectURL(
-      new Blob(["\uFEFF", templateFields(m.kind).join(separators[m.delimiter]), "\r\n"], {
-        type: "text/csv;charset=utf-8",
-      }),
+      new Blob(
+        ["\uFEFF", templateFields(m.kind, m.registry).join(separators[m.delimiter]), "\r\n"],
+        {
+          type: "text/csv;charset=utf-8",
+        },
+      ),
     );
     const link = document.createElement("a");
     link.href = url;
@@ -40,16 +44,18 @@ export function ImportData({
   }
   return (
     <>
-      <p>{t(m.kind === "person" ? "import.recordsHint" : "import.description")}</p>
-      {m.kind !== "person" && (
-        <ChoiceGroup
-          label={t("import.type")}
-          options={importKinds.map((value) => ({ value, label: t(`import.type.${value}`) }))}
-          value={m.kind}
-          onChange={m.setKind}
-          disabled={m.pending}
-        />
-      )}
+      <p>{t(m.registry ? "import.recordsHint" : "import.description")}</p>
+      <ChoiceGroup
+        label={t("import.type")}
+        options={(m.registry ? recordKinds : importKinds).map((value) => ({
+          value,
+          label: t(value === "person" ? "import.type.student" : `import.type.${value}`),
+        }))}
+        value={m.kind}
+        onChange={m.setKind}
+        disabled={m.pending}
+      />
+      {m.mapping.gender && <p>{t("import.genderHint", { values: genders.join(", ") })}</p>}
       {(m.kind === "student" || m.kind === "person") &&
         (selector || m.classes.error || (!m.mapping.class_id && !m.mapping.class_name)) && (
           <>
@@ -170,7 +176,7 @@ export function ImportData({
                 onValueChange={(field) => m.assignColumn(header, field)}
               >
                 <option value="">{t("import.unmapped")}</option>
-                {importFields[m.kind].map((field) => (
+                {m.fields.map((field) => (
                   <option key={field} value={field}>
                     {t(`import.field.${field}`)}
                   </option>
@@ -190,7 +196,11 @@ export function ImportData({
         <div role="status">
           <DetailList
             items={[
-              { key: "rows", label: t("import.rows"), value: String(m.named.rows.length) },
+              {
+                key: "rows",
+                label: t("import.rows"),
+                value: String(m.registry ? m.named.people.length : m.named.rows.length),
+              },
               {
                 key: "classes",
                 label: t("import.matchedClasses"),
