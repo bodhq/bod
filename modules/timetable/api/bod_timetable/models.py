@@ -789,7 +789,7 @@ class CalendarSubscriptions(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "timetable_calendar_subscriptions"
     __table_args__ = (
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE"),
-        ForeignKeyConstraint(["student_id"], ["users.id"], ondelete="CASCADE"),
+        ForeignKeyConstraint(["student_id"], ["persons.id"], ondelete="CASCADE"),
         UniqueConstraint("token_hash"),
         Index("ix_timetable_calendar_subscriptions_owner", "owner_id"),
     )

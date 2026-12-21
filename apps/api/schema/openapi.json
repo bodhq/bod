@@ -862,6 +862,11 @@
       },
       "AccountHistory": {
         "properties": {
+          "active_calendar_subscriptions": {
+            "default": 0,
+            "title": "Active Calendar Subscriptions",
+            "type": "integer"
+          },
           "active_teams": {
             "default": 0,
             "title": "Active Teams",

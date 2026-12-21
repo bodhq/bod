@@ -46,6 +46,7 @@ class AccountHistory(DomainRead):
     direct_conversations: int = 0
     authored_messages: int = 0
     uploaded_files: int = 0
+    active_calendar_subscriptions: int = 0
 
 
 def account_history(current: DomainService, uid: UUID | None) -> AccountHistory:
@@ -57,6 +58,15 @@ def account_history(current: DomainService, uid: UUID | None) -> AccountHistory:
     result.uploaded_files = repo.db.execute(
         select(func.count()).select_from(files).where(files.c.uploaded_by == uid)
     ).scalar_one()
+    if table_available("timetable_calendar_subscriptions"):
+        subscriptions = repo.table("timetable_calendar_subscriptions")
+        result.active_calendar_subscriptions = repo.db.execute(
+            select(func.count())
+            .select_from(subscriptions)
+            .where(
+                subscriptions.c.owner_id == uid, subscriptions.c.revoked_at.is_(None)
+            )
+        ).scalar_one()
     if table_available("communication_team_members"):
         teams = repo.table("communication_team_members")
         messages = repo.table("messages")
@@ -179,6 +189,7 @@ def repair(
                 roles,
                 users[0]["is_active"] if users else None,
                 users[0]["activation_pending"] if users else None,
+                users[0]["updated_at"] if users else None,
             ]
         )
         impact = account_history(current, uid)
