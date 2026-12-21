@@ -2,7 +2,6 @@ import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types
 
 import {
   addDays,
-  dateLabel,
   i18n as moduleI18n,
   personIdFor,
   schoolDay,
@@ -12,6 +11,7 @@ import {
   workspaceKey,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
+import { lessonChanges } from "@bod/timetable";
 import { useQuery } from "@tanstack/react-query";
 
 import { getLessonDetail, getMyLessons } from "../api";
@@ -73,7 +73,6 @@ export function useScheduleLessonDetail(
       !!entry &&
       participants.some((person) => person.attendance && person.attendance.status !== "present"),
   });
-  const teachers = new Map(schedule.map((item) => [item.teacher_id, item.teacher_name]));
   const rooms = new Map(
     schedule
       .filter((item) => item.room_id)
@@ -85,43 +84,6 @@ export function useScheduleLessonDetail(
         ? (rooms.get(recorded.actual_room_id) ?? moduleI18n.t("classbook:copy.differentRoom"))
         : moduleI18n.t("classbook:copy.roomNotAssigned")
       : undefined;
-  const changes = [
-    ...(Date.parse(lesson.original_starts_at) !== Date.parse(lesson.starts_at) ||
-    Date.parse(lesson.original_ends_at) !== Date.parse(lesson.ends_at)
-      ? [
-          {
-            label: moduleI18n.t("classbook:copy.lessonTime"),
-            before: `${dateLabel(lesson.original_starts_at, true)}–${dateLabel(lesson.original_ends_at, true)}`,
-            after: `${dateLabel(lesson.starts_at, true)}–${dateLabel(lesson.ends_at, true)}`,
-          },
-        ]
-      : []),
-    ...(lesson.original_teacher_id !== lesson.teacher_id
-      ? [
-          {
-            label: moduleI18n.t("classbook:copy.teacher"),
-            before:
-              teachers.get(lesson.original_teacher_id) ??
-              moduleI18n.t("classbook:copy.originalTeacher"),
-            after: lesson.teacher_name,
-          },
-        ]
-      : []),
-    ...(lesson.original_room_id !== lesson.room_id
-      ? [
-          {
-            label: moduleI18n.t("classbook:copy.room"),
-            before: lesson.original_room_id
-              ? (rooms.get(lesson.original_room_id) ?? moduleI18n.t("classbook:copy.originalRoom"))
-              : moduleI18n.t("classbook:copy.roomNotAssigned"),
-            after:
-              lesson.room_code ??
-              lesson.room_name ??
-              moduleI18n.t("classbook:copy.roomNotAssigned"),
-          },
-        ]
-      : []),
-  ];
   return {
     day,
     canRead,
@@ -136,7 +98,7 @@ export function useScheduleLessonDetail(
     recordedRoom,
     participants,
     excuses,
-    changes,
+    hasChanges: Object.values(lessonChanges(lesson)).some(Boolean),
     loading: canRead && (entries.isPending || (!!entry && detail.isPending)),
     error: entries.error ?? detail.error,
     retry: () => {
