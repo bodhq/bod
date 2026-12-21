@@ -40453,6 +40453,137 @@
         "title": "RoomBatch",
         "type": "object"
       },
+      "RoomChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "floor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Id"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "room_type_code": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Type Code"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "title": "RoomChanges",
+        "type": "object"
+      },
       "RoomChoice": {
         "properties": {
           "capacity": {
@@ -40775,6 +40906,33 @@
         "title": "RoomImpact",
         "type": "object"
       },
+      "RoomImpactConfirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "preview_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Revision",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "preview_revision"
+        ],
+        "title": "RoomImpactConfirmation",
+        "type": "object"
+      },
       "RoomImpactItem": {
         "properties": {
           "ends_at": {
@@ -40880,7 +41038,7 @@
             "type": "array"
           },
           "preview_revision": {
-            "description": "Otisk n\u00e1hledu; b\u011b\u017en\u00e1 zm\u011bna m\u00edstnosti jej automaticky neov\u011b\u0159uje.",
+            "description": "Otisk n\u00e1vrhu, obdob\u00ed, kontrolovan\u00fdch agend a jejich dopad\u016f.",
             "title": "Preview Revision",
             "type": "string"
           },
@@ -40919,7 +41077,7 @@
         "additionalProperties": false,
         "properties": {
           "changes": {
-            "$ref": "#/components/schemas/RoomsPatch"
+            "$ref": "#/components/schemas/RoomChanges"
           },
           "ends_at": {
             "format": "date-time",
@@ -41315,6 +41473,17 @@
               }
             ],
             "title": "Height"
+          },
+          "impact_confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoomImpactConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "P\u0159i sn\u00ed\u017een\u00ed kapacity, deaktivaci nebo zm\u011bn\u011b typu potvr\u010f n\u00e1hled pokr\u00fdvaj\u00edc\u00ed v\u0161echny dot\u010den\u00e9 rezervace a v\u00fduku v p\u0159\u00ed\u0161t\u00edch 366 dnech."
           },
           "is_active": {
             "anyOf": [

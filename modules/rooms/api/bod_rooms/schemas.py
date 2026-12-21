@@ -82,12 +82,28 @@ class RoomsCreate(RoomLayoutInput):
     is_active: StrictBool = Field(default=True)
 
 
-class RoomsPatch(RoomLayoutInput):
+class RoomChanges(RoomLayoutInput):
     code: str | None = Field(default=None, max_length=30, min_length=1)
     name: str | None = Field(default=None, max_length=100)
     room_type_code: str | None = Field(default=None, max_length=50, min_length=1)
     capacity: StrictInt | None = Field(default=None)
     is_active: StrictBool | None = Field(default=None)
+
+
+class RoomImpactConfirmation(DomainInput):
+    starts_at: datetime
+    ends_at: datetime
+    preview_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class RoomsPatch(RoomChanges):
+    impact_confirmation: RoomImpactConfirmation | None = Field(
+        default=None,
+        description=(
+            "Při snížení kapacity, deaktivaci nebo změně typu potvrď náhled "
+            "pokrývající všechny dotčené rezervace a výuku v příštích 366 dnech."
+        ),
+    )
 
 
 class RoomsRead(DomainRead):

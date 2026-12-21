@@ -1,8 +1,16 @@
+from datetime import timedelta
 from typing import Any
 
 from bod_core.access.service import AccessContext
-from bod_core.domain.service import DomainService, conflict, require
+from bod_core.domain.service import DomainService, conflict, instant, overlaps, require
 from bod_core.modules import run_hooks
+from bod_core.operations.service import reject
+from bod_core.users.models import utcnow
+from pydantic import BaseModel
+from sqlmodel import SQLModel
+
+from .schemas import RoomsCreate, RoomsPatch
+from .search import room_impact
 
 
 class RoomsDomainService(DomainService):
@@ -49,6 +57,68 @@ class RoomsDomainService(DomainService):
             conflict(
                 data["from_room_id"] == data["to_room_id"],
                 "Spojnice musí vést mezi různými místnostmi.",
+            )
+
+    def apply_patch(
+        self, fresh: AccessContext, key: dict[str, Any], payload: BaseModel
+    ) -> SQLModel:
+        if self.resource.name == "rooms" and isinstance(payload, RoomsPatch):
+            self.check_room_impact(key, payload)
+        return super().apply_patch(fresh, key, payload)
+
+    def check_room_impact(self, key: dict[str, Any], payload: RoomsPatch) -> None:
+        old = self.repo.one("rooms", **key)
+        changes = payload.model_dump(
+            exclude_unset=True, exclude={"impact_confirmation"}
+        )
+        proposed = old | changes
+        RoomsCreate.model_validate({k: proposed[k] for k in RoomsCreate.model_fields})
+        confirmation = payload.impact_confirmation
+        restricted = (
+            proposed["capacity"] < old["capacity"]
+            or proposed["room_type_code"] != old["room_type_code"]
+            or old["is_active"]
+            and not proposed["is_active"]
+        )
+        if not restricted and confirmation is None:
+            return
+
+        now = utcnow()
+        horizon = now + timedelta(days=366)
+        if confirmation is not None:
+            start, end = confirmation.starts_at, confirmation.ends_at
+            if not (start < end <= start + timedelta(days=366) and now < end):
+                reject("room_impact_stale", "Obnov náhled dopadu změny místnosti.")
+            # presny zacatek z odpovedi zachovame i pri potvrzeni o chvili pozdeji
+            preview = room_impact(self.repo, old, proposed, start, end)
+            if confirmation.preview_revision != preview.preview_revision:
+                reject(
+                    "room_impact_stale", "Dopady se změnily. Obnov náhled místnosti."
+                )
+            if not restricted:
+                return
+
+        # kratsi interval nesmi umoznit vynechani dalsich dotcenych zaznamu
+        future = room_impact(self.repo, old, proposed, now, horizon)
+        if not future.impacts:
+            return
+        if confirmation is None:
+            reject("room_impact_required", "Zkontroluj dopady změny místnosti.")
+            return
+        if any(
+            not overlaps(
+                confirmation.starts_at,
+                confirmation.ends_at,
+                instant(item.starts_at),
+                instant(item.ends_at),
+            )
+            for item in future.impacts
+        ):
+            reject(
+                "room_impact_incomplete",
+                "Náhled nepokrývá všechny dopady změny místnosti.",
+                starts_at=now.isoformat(),
+                ends_at=horizon.isoformat(),
             )
 
     def validate_layout(
