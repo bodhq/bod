@@ -59,6 +59,34 @@ scripts/run uv run --locked --all-packages python -m server.scripts.bootstrap_ad
 Skript vypíše náhodné dočasné heslo. Při prvním přihlášení aplikace vyžádá
 jeho změnu. Přihlašovací údaje neukládejte do repozitáře.
 
+## Místní ukázková škola
+
+Pro předvedení rozvrhu, suplování a třídnice použijte prázdnou místní instalaci
+s agendami školy, učeben, rozvrhu a třídnice. Skript vytvoří 49 účtů se
+společným heslem. Používejte ho pouze v oddělené ukázce s fiktivními daty.
+
+Aktivní role správce potřebuje `users.manage`, `school.manage`, `rooms.manage`,
+`timetable.edit`, `timetable.publish` a `timetable.substitute`. Skript před
+vytvářením dat vypíše chybějící oprávnění. Role sám nemění.
+
+Do soukromého souboru JSON mimo repozitář uložte pole `username` a `password`
+správce po změně prvního hesla. Proměnnou prostředí `BOD_DEMO_PASSWORD`
+nastavte na jiné heslo o délce 12 až 128 znaků. Datum zvolte v aktuálním
+školním roce tak, aby do něj patřily i dva předchozí týdny výuky.
+
+```sh
+python3 scripts/demo_school.py --url http://localhost:3000 \
+  --credentials "$HOME/bod-demo/admin.json" \
+  --state "$HOME/bod-demo/state.json" --date RRRR-MM-DD
+```
+
+Nahraďte `RRRR-MM-DD` datem ukázky. Při přerušení ponechte stejnou adresu,
+datum, heslo a soubor stavu. Soubor může obsahovat dočasná hesla.
+Každý ze šesti rodičů dostane pro dvě děti přístup ke čtení a podávání
+omluvenek na daný školní rok. Pokud přístup někdo odvolal nebo omezil,
+zkontrolujte [oprávnění rodiče](../preview/school.md#přístup-rodičů-a-kontaktů).
+Skript odvolané oprávnění neobnoví.
+
 ## API klient
 
 Při prvním spuštění `pnpm dev:setup` vygeneruje klienta z verzovaného
