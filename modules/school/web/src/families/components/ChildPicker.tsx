@@ -1,5 +1,3 @@
-import type { useChildren } from "../hooks/useChildren";
-
 import {
   EmptyState,
   ErrorState,
@@ -9,18 +7,23 @@ import {
 } from "@bod/core";
 import { UsersRound } from "lucide-react";
 
+import { resolveChild } from "../child-selection";
+import { childOptions, type useChildren } from "../hooks/useChildren";
+
 export function ChildPicker({
   value,
   onChange,
   query,
   all = false,
   compact = false,
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   query: ReturnType<typeof useChildren>["children"];
   all?: boolean;
   compact?: boolean;
+  disabled?: boolean;
 }) {
   useModuleTranslation("school");
   if (query.isError)
@@ -31,25 +34,29 @@ export function ChildPicker({
         onRetry={() => query.refetch()}
       />
     );
-  if (!query.isPending && !query.data?.length)
+  const options = childOptions(query);
+  const loading = !options;
+  if (!loading && !options.length)
     return (
       <EmptyState title={moduleI18n.t("school:copy.noChildIsLinkedToYourAccount")}>
         {moduleI18n.t("school:copy.aSchoolAdministratorManagesParentStudentLinks")}
       </EmptyState>
     );
+  const unavailable = !loading && !!value && !resolveChild(options, value);
   return (
     <Select
       label={compact ? undefined : moduleI18n.t("school:copy.child")}
       aria-label={compact ? moduleI18n.t("school:copy.child") : undefined}
       variant={compact ? "navigation" : "field"}
       icon={compact ? UsersRound : undefined}
-      value={value}
-      disabled={query.isPending}
+      value={loading ? "" : value}
+      error={unavailable ? moduleI18n.t("school:copy.childUnavailable") : undefined}
+      disabled={disabled || loading}
       onValueChange={(value) => onChange(value)}
     >
-      {query.isPending && <option value="">{moduleI18n.t("school:copy.loadingChildren")}</option>}
-      {all && <option value="">{moduleI18n.t("school:copy.allChildren")}</option>}
-      {(query.data ?? []).map((child) => (
+      {loading && <option value="">{moduleI18n.t("school:copy.loadingChildren")}</option>}
+      {!loading && all && <option value="">{moduleI18n.t("school:copy.allChildren")}</option>}
+      {options?.map((child) => (
         <option key={child.student_id} value={child.student_id}>
           {child.name}
         </option>

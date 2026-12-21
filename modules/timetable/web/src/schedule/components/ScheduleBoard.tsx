@@ -77,8 +77,8 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const overview = can("timetable.edit") || can("timetable.substitute");
   const teacher = schoolRole(user) === "teacher" ? personIdFor(user) : undefined;
   const locale = i18n.resolvedLanguage ?? "cs";
-  const lessons = query.data ?? empty;
   const authorized = !parent || !!student;
+  const lessons = authorized && (!parent || !query.isError) ? (query.data ?? empty) : empty;
   const publication = usePublishedTemplate(
     { from: start, studentId: student },
     regular && authorized,
@@ -126,15 +126,15 @@ export function ScheduleBoard({ model }: { model: Model }) {
     selected?.kind === "class" &&
     publishedExtras.some((row) => row.status === "published");
   const incomplete = showExtras && (!extras.isSuccess || classScope || query.isError);
-  const childProblem =
-    parent && !children.isPending && (children.isError || !children.data?.length);
+  const childProblem = parent && !student && !children.isPending;
   const pending =
     !childProblem &&
     (!authorized ||
       query.isLoading ||
       (regular ? published.query.isPending : bellSchedule.isPending));
   const error = query.error ?? (regular ? published.query.error : bellSchedule.error);
-  const failed = !!error && (!query.data || (regular ? !published.query.data : !bellSchedule.data));
+  const failed =
+    !!error && (parent || !query.data || (regular ? !published.query.data : !bellSchedule.data));
   const retry = () => {
     void query.refetch();
     void (regular ? published.query : bellSchedule).refetch();
@@ -302,7 +302,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     />
   );
   const info = childProblem ? (
-    <ChildPicker value={student} onChange={setStudent} query={children} />
+    <ChildPicker value={model.childValue} onChange={setStudent} query={children} />
   ) : error ? (
     <ErrorState title={t("copy.couldNotLoadTheTimetable")} error={error} onRetry={retry} />
   ) : pending ? null : showExtras && extras.isError ? (

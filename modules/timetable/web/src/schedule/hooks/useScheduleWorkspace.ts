@@ -8,9 +8,9 @@ import {
   usePermissions,
   useQueryValue,
 } from "@bod/core";
-import { useChildren } from "@bod/school";
+import { resolveChild, useChildren } from "@bod/school";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 
 import { prepareWeek, scheduleQueries } from "../queries";
 
@@ -18,15 +18,12 @@ export function childPreferenceKey(userId = "") {
   return `bod:timetable:child:${userId}`;
 }
 
-export function selectedChild(key: string, ids: string[], requested: string) {
-  if (ids.includes(requested)) return requested;
+export function childPreference(key: string) {
   try {
-    const saved = localStorage.getItem(key);
-    if (saved && ids.includes(saved)) return saved;
+    return localStorage.getItem(key) ?? "";
   } catch {
-    // pri zakazanem ulozisti pouzij prvni dostupne dite
+    return "";
   }
-  return ids[0] ?? "";
 }
 
 export function useScheduleWorkspace() {
@@ -46,19 +43,12 @@ export function useScheduleWorkspace() {
   const start = monday(day);
 
   const [requestedStudent, setStudent] = useQueryValue("student");
-  const { parent, children } = useChildren();
+  const { parent, children, available } = useChildren();
   const childKey = childPreferenceKey(user?.id);
-  const student = useMemo(
-    () =>
-      parent
-        ? selectedChild(
-            childKey,
-            children.data?.map((child) => child.student_id) ?? [],
-            requestedStudent,
-          )
-        : requestedStudent,
-    [parent, childKey, children.data, requestedStudent],
-  );
+  const student = parent
+    ? (resolveChild(available, requestedStudent, requestedStudent ? "" : childPreference(childKey))
+        ?.student_id ?? "")
+    : requestedStudent;
   useEffect(() => {
     if (!parent || !student) return;
     if (student !== requestedStudent) setStudent(student, {}, { replace: true });
@@ -100,6 +90,7 @@ export function useScheduleWorkspace() {
     shiftDay,
     setDay,
     setStudent,
+    childValue: student || requestedStudent,
     student,
     parent,
     children,

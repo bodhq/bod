@@ -20,6 +20,7 @@ export type { ChannelChoiceProps, LessonChoiceProps } from "./people/context-cho
 
 export { EnrollmentImpactReview } from "./classes/impacts/components/EnrollmentImpactReview";
 export { EnrollmentImpactStudents } from "./classes/impacts/components/EnrollmentImpactStudents";
+export { resolveChild } from "./families/child-selection";
 export { ChildPicker } from "./families/components/ChildPicker";
 export { useChildren } from "./families/hooks/useChildren";
 export { schoolQueries } from "./families/queries";
