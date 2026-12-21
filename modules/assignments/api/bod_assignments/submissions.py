@@ -2,12 +2,13 @@ from typing import Any
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
+from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, service
 from bod_core.media.models import MediaLink
 from bod_core.media.service import authorize_attachment, upload_permission
 from bod_core.notifications.service import emit
-from bod_core.operations.service import execute
+from bod_core.operations.service import execute, reject
 from bod_core.users.models import utcnow
 from bod_school.audiences import (
     record_recipient_allowed,
@@ -28,7 +29,23 @@ from .schemas import (
     SubmissionRead,
     SubmitAssignment,
 )
-from .service import editable, project_submissions, view, within_submission_window
+from .service import editable, project_submissions, within_submission_window
+
+
+def current_submission(
+    repo: DomainRepository, result: dict[str, Any], *, student_id: UUID | None = None
+) -> dict[str, Any]:
+    row = repo.one("assignment_submissions", id=UUID(result["id"]))
+    if student_id is not None:
+        authorize(row["student_id"] == student_id, "Odevzdání patří jinému žákovi.")
+    if row["attempt"] != result["attempt"]:
+        reject(
+            "assignment_attempt_superseded",
+            "Mezitím byl odevzdán další pokus. Obnov přehled práce.",
+        )
+    return SubmissionRead.model_validate(
+        project_submissions(repo, [row])[0]
+    ).model_dump(mode="json")
 
 
 def submit(
@@ -162,21 +179,12 @@ def submit(
             audit(
                 current, fresh, "assignments.submitted", entity, old[0] if old else None
             )
-            legacy = current.repo.rows(
-                "media_links", source_type="assignment_submissions", source_id=entity.id
-            )
-            return SubmissionRead.model_validate(
-                view(entity.model_dump())
-                | {
-                    "attempt_id": attempt.id,
-                    "attachment_ids": payload.file_ids,
-                    "legacy_attachment_ids": [row["file_id"] for row in legacy],
-                }
-            ).model_dump(mode="json")
+            return {"id": str(entity.id), "attempt": entity.attempt}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "assignments.submit", assignment_id, apply
         )
+        return current_submission(current.repo, result, student_id=fresh.person_id)
 
     return current.transaction(actor, "assignments.submit", action)
 
@@ -297,13 +305,12 @@ def return_submission(
                     current.repo, assignment, {entity.student_id}
                 ),
             )
-            return SubmissionRead.model_validate(
-                project_submissions(current.repo, [entity.model_dump()])[0]
-            ).model_dump(mode="json")
+            return {"id": str(entity.id), "attempt": entity.attempt}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "assignments.return", submission_id, apply
         )
+        return current_submission(current.repo, result)
 
     return current.transaction(actor, permission, action)
 
@@ -361,12 +368,11 @@ def feedback(
                     current.repo, assignment, {entity.student_id}
                 ),
             )
-            return SubmissionRead.model_validate(
-                project_submissions(current.repo, [entity.model_dump()])[0]
-            ).model_dump(mode="json")
+            return {"id": str(entity.id), "attempt": entity.attempt}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "assignments.feedback", submission_id, apply
         )
+        return current_submission(current.repo, result)
 
     return current.transaction(actor, "assignments.write", action)

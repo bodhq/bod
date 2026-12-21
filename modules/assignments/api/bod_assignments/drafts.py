@@ -2,6 +2,7 @@ from typing import Any
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
+from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import record_revision, service
 from bod_core.media.models import MediaLink
@@ -19,6 +20,18 @@ from .schemas import (
     SaveAssignmentDraft,
 )
 from .service import view, within_submission_window
+
+
+def draft_view(repo: DomainRepository, row: dict[str, Any]) -> dict[str, Any]:
+    links = repo.rows(
+        "media_links", source_type="assignment_drafts", source_id=row["id"]
+    )
+    return view(row) | {
+        "file_ids": [
+            link["file_id"]
+            for link in sorted(links, key=lambda link: (link["created_at"], link["id"]))
+        ]
+    }
 
 
 def get_draft(*, assignment_id: UUID, actor: AccessContext, session: Session) -> object:
@@ -39,17 +52,7 @@ def get_draft(*, assignment_id: UUID, actor: AccessContext, session: Session) ->
         )
         if not rows:
             return None
-        links = current.repo.rows(
-            "media_links", source_type="assignment_drafts", source_id=rows[0]["id"]
-        )
-        return view(rows[0]) | {
-            "file_ids": [
-                link["file_id"]
-                for link in sorted(
-                    links, key=lambda link: (link["created_at"], link["id"])
-                )
-            ]
-        }
+        return draft_view(current.repo, rows[0])
 
     return current.transaction(actor, "assignments.submit", read)
 
@@ -184,12 +187,19 @@ def save_draft(
                 },
                 operation="updated" if rows else "created",
             )
-            return AssignmentDraftRead.model_validate(
-                view(row) | {"file_ids": files}
-            ).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "assignments.draft", assignment_id, apply
         )
+        draft = current.repo.one(
+            "assignment_drafts",
+            id=UUID(result["id"]),
+            assignment_id=assignment_id,
+            student_id=fresh.person_id,
+        )
+        return AssignmentDraftRead.model_validate(
+            draft_view(current.repo, draft)
+        ).model_dump(mode="json")
 
     return current.transaction(actor, "assignments.submit", action)
