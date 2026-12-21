@@ -1,3 +1,5 @@
+import type { FormField } from "@bod/api-client";
+
 import { zCreateForm, zFieldCondition, zFormField, zManageVersion } from "@bod/api-client/zod.gen";
 
 const field = zFormField.shape;
@@ -38,4 +40,20 @@ export function rejectedField(error: unknown) {
   const path = context?.path;
   const id = context?.field_id ?? (Array.isArray(path) ? path[1] : undefined);
   return typeof id === "string" ? id : undefined;
+}
+
+export type FieldRules = {
+  default_max_files: number;
+  default_text_max_length: Record<string, number>;
+  max_option_length: number;
+  max_rating_label_length: number;
+  min_rating_labels: number;
+};
+
+export function withFieldDefaults(field: FormField, rules?: FieldRules | null): FormField {
+  if (!rules) return field;
+  if (field.type === "file" && field.max_files == null)
+    return { ...field, max_files: rules.default_max_files };
+  const max = rules.default_text_max_length[field.type];
+  return field.max_length == null && max != null ? { ...field, max_length: max } : field;
 }

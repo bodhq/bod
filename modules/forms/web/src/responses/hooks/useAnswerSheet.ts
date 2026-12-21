@@ -4,6 +4,8 @@ import type { Answer, PendingFiles } from "../answers";
 import { useAttachmentUploads } from "@bod/core";
 import { useState } from "react";
 
+import { useFieldRules } from "../../library/api";
+import { withFieldDefaults } from "../../library/field-contract";
 import { answerSheet, pendingFiles, readAnswers } from "../answers";
 
 export function useAnswerSheet(fields: FormField[], initial: Record<string, unknown> = {}) {
@@ -11,7 +13,12 @@ export function useAnswerSheet(fields: FormField[], initial: Record<string, unkn
   const [files, setFiles] = useState<PendingFiles>({});
   const [saved, setSaved] = useState(() => JSON.stringify(values));
   const upload = useAttachmentUploads();
-  const sheet = answerSheet(fields, values, files);
+  const rules = useFieldRules();
+  const sheet = answerSheet(
+    fields.map((field) => withFieldDefaults(field, rules.data)),
+    values,
+    files,
+  );
   const [failure, setFailure] = useState<{ id: string; error: unknown }>();
   const [uploading, setUploading] = useState(false);
   const update = (id: string, value: Answer) => {
@@ -63,6 +70,7 @@ export function useAnswerSheet(fields: FormField[], initial: Record<string, unkn
     setSaved(JSON.stringify(next));
   }
   return {
+    rules,
     ...sheet,
     values,
     files,

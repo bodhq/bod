@@ -1,16 +1,22 @@
 import type { FormField } from "@bod/api-client";
+import type { FieldRules } from "../../library/field-contract";
 import type { UpdateField } from "../question-rules";
 
 import { DateRangePicker, Input, NavigationButton, Select, useTranslation } from "@bod/core";
 import { Plus, X } from "lucide-react";
 
-import { bounds, defaultOperator, formLimits } from "../../library/field-contract";
+import {
+  bounds,
+  defaultOperator,
+  formLimits,
+  withFieldDefaults,
+} from "../../library/field-contract";
 import { AnswerInput } from "../../responses/components/AnswerFields";
 import { operators, questionSources, validConditions, validLimits } from "../question-rules";
 
-type Props = { field: FormField; update: UpdateField };
+type Props = { defaults?: FieldRules | null; field: FormField; update: UpdateField };
 
-export function QuestionLimits({ field, update }: Props) {
+export function QuestionLimits({ field, update, defaults }: Props) {
   const { t } = useTranslation("forms");
   const input = (
     key: keyof typeof bounds,
@@ -41,7 +47,7 @@ export function QuestionLimits({ field, update }: Props) {
     />
   );
   if (field.type === "boolean" || field.type === "choice" || field.type === "rating") return null;
-  const valid = validLimits(field);
+  const valid = validLimits(withFieldDefaults(field, defaults));
   const count = field.options?.length ?? 0;
   return (
     <>
@@ -62,7 +68,7 @@ export function QuestionLimits({ field, update }: Props) {
           ) : (
             <div className="ui-form-grid">
               {field.type === "file" ? (
-                input("max_files", t("field.files"))
+                input("max_files", t("field.files"), defaults?.default_max_files)
               ) : field.type === "number" ? (
                 <>
                   {input("minimum", t("field.min"))}
@@ -77,7 +83,11 @@ export function QuestionLimits({ field, update }: Props) {
               ) : (
                 <>
                   {input("min_length", t("field.minLength"))}
-                  {input("max_length", t("field.maxLength"))}
+                  {input(
+                    "max_length",
+                    t("field.maxLength"),
+                    defaults?.default_text_max_length[field.type],
+                  )}
                 </>
               )}
             </div>
@@ -93,7 +103,12 @@ export function QuestionLimits({ field, update }: Props) {
   );
 }
 
-export function QuestionConditions({ fields, field, update }: Props & { fields: FormField[] }) {
+export function QuestionConditions({
+  fields,
+  field,
+  update,
+  defaults,
+}: Props & { fields: FormField[] }) {
   const { t } = useTranslation("forms");
   const sources = questionSources(fields, field);
   const rules = field.visible_when ?? [];
@@ -131,11 +146,11 @@ export function QuestionConditions({ fields, field, update }: Props & { fields: 
                   label={t("field.operator")}
                   value={rule.operator ?? defaultOperator}
                   onValueChange={(value) => {
-                    const op = operators(source).find((op) => op === value);
+                    const op = operators(source, defaults).find((op) => op === value);
                     if (op) set(index, { operator: op, value: undefined });
                   }}
                 >
-                  {operators(source).map((op) => (
+                  {operators(source, defaults).map((op) => (
                     <option key={op} value={op}>
                       {t(`field.${op}`)}
                     </option>
@@ -148,7 +163,7 @@ export function QuestionConditions({ fields, field, update }: Props & { fields: 
               (rule.operator ?? defaultOperator) !== "answered" && (
                 <AnswerInput
                   field={{
-                    ...source,
+                    ...withFieldDefaults(source, defaults),
                     required: true,
                     label: t("field.value"),
                     type: source.type === "multiple_choice" ? "choice" : source.type,
@@ -169,7 +184,7 @@ export function QuestionConditions({ fields, field, update }: Props & { fields: 
           </div>
         );
       })}
-      {!validConditions(field, fields) && (
+      {!validConditions(field, fields, defaults) && (
         <p role="alert" className="field-error">
           {t("field.invalidCondition")}
         </p>

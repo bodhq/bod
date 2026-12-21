@@ -1,4 +1,5 @@
 import type { FormField } from "@bod/api-client";
+import type { FieldRules } from "../../library/field-contract";
 
 import {
   AnswerOptions,
@@ -28,13 +29,17 @@ export function question(source?: FormField): FormField {
 
 export function QuestionEditor({
   fields,
+  rules,
   onChange,
 }: {
   fields: FormField[];
+  rules?: FieldRules | null;
   onChange: (fields: FormField[]) => void;
 }) {
   const { t } = useTranslation("forms");
 
+  const minimumRatings = rules?.min_rating_labels ?? formLimits.minimumRatings;
+  const ratingLength = rules?.max_rating_label_length ?? formLimits.ratingLabelLength;
   const previousOptions = useRef(new Map<string, string[]>());
   const previousLabels = useRef(new Map<string, string[]>());
   return (
@@ -43,7 +48,7 @@ export function QuestionEditor({
       maximum={formLimits.questions}
       onChange={onChange}
       create={question}
-      complete={(item) => completeQuestion(item, fields)}
+      complete={(item) => completeQuestion(item, fields, rules)}
       summary={(item) => <FieldSummary field={item} compact />}
     >
       {(field, update) => (
@@ -70,6 +75,7 @@ export function QuestionEditor({
                   type,
                   previousOptions.current.get(field.id),
                   previousLabels.current.get(field.id),
+                  minimumRatings,
                 ),
               );
             }}
@@ -86,16 +92,16 @@ export function QuestionEditor({
               <AnswerOptions
                 key={field.id}
                 values={field.rating_labels ?? []}
-                minimum={formLimits.minimumRatings}
+                minimum={minimumRatings}
                 maximum={formLimits.ratings}
-                maxLength={formLimits.ratingLabelLength}
+                maxLength={ratingLength}
                 unique={false}
                 onChange={(rating_labels) => update({ rating_labels })}
               />
-              {formLimits.ratingLabelLength != null &&
-                field.rating_labels?.some((label) => !validRatingLabel(label)) && (
+              {ratingLength != null &&
+                field.rating_labels?.some((label) => !validRatingLabel(label, rules)) && (
                   <p role="alert" className="field-error">
-                    {t("field.ratingLimit", { limit: formLimits.ratingLabelLength })}
+                    {t("field.ratingLimit", { limit: ratingLength })}
                   </p>
                 )}
             </fieldset>
@@ -105,18 +111,18 @@ export function QuestionEditor({
               key={field.id}
               values={field.options ?? []}
               maximum={formLimits.options}
-              maxLength={formLimits.optionLength}
+              maxLength={rules?.max_option_length ?? formLimits.optionLength}
               multiple={field.type === "multiple_choice"}
               onChange={(options) => update({ options })}
             />
           )}
-          <QuestionLimits field={field} update={update} />
+          <QuestionLimits defaults={rules} field={field} update={update} />
           <Checkbox
             label={t("required")}
             checked={field.required ?? defaultRequired}
             onChange={(e) => update({ required: e.target.checked })}
           />
-          <QuestionConditions fields={fields} field={field} update={update} />
+          <QuestionConditions defaults={rules} fields={fields} field={field} update={update} />
           {formLimits.questions != null && fields.length > formLimits.questions && (
             <p role="alert">{t("field.limit", { limit: formLimits.questions })}</p>
           )}

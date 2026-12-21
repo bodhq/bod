@@ -9,6 +9,7 @@ import {
   dateLabel,
   ErrorState,
   Input,
+  LoadingState,
   NavigationButton,
   Select,
   StoredAttachments,
@@ -50,6 +51,10 @@ export function AnswerFields({
     sheet.visible.find((f) => sheet.missing.includes(f.id));
   return (
     <div ref={list} className="form-answer-fields">
+      {sheet.rules.isPending && <LoadingState layout="inline" />}
+      {sheet.rules.isError && (
+        <ErrorState error={sheet.rules.error} onRetry={sheet.rules.refetch} />
+      )}
       {sheet.hidden && (
         <p role="status" className="form-field-description">
           {t("answer.hidden")}

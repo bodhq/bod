@@ -1,8 +1,9 @@
 import type { FieldCondition, FormField } from "@bod/api-client";
+import type { FieldRules } from "../library/field-contract";
 
 import { zFormField } from "@bod/api-client/zod.gen";
 
-import { conditionOperators, defaultOperator } from "../library/field-contract";
+import { conditionOperators, defaultOperator, withFieldDefaults } from "../library/field-contract";
 import { blank, fieldProblem, numeric } from "../responses/answers";
 
 export type UpdateField = (patch: Partial<FormField>) => void;
@@ -15,11 +16,15 @@ export function changeType(
   type: FormField["type"],
   options?: string[],
   labels?: string[],
+  minimumRatings?: number,
 ): Partial<FormField> {
   return {
     type,
     options: hasOptions(type) ? (options ?? ["", ""]) : [],
-    rating_labels: type === "rating" ? (labels ?? ["", ""]) : undefined,
+    rating_labels:
+      type === "rating"
+        ? (labels ?? Array.from({ length: minimumRatings ?? 2 }, () => ""))
+        : undefined,
     min_length: undefined,
     max_length: undefined,
     minimum: undefined,
@@ -33,11 +38,15 @@ export function changeType(
   };
 }
 
-export function operators(source: FormField): NonNullable<FieldCondition["operator"]>[] {
+export function operators(
+  source: FormField,
+  rules?: FieldRules | null,
+): NonNullable<FieldCondition["operator"]>[] {
   return conditionOperators.filter((operator) => {
     if (operator === "answered") return true;
     if (operator === "contains")
-      return source.type === "multiple_choice" && (source.min_choices ?? 0) <= 1;
+      // starsi API overuje podminku jako hotovou odpoved s jedinou volbou
+      return source.type === "multiple_choice" && (!!rules || (source.min_choices ?? 0) <= 1);
     return source.type !== "file" && source.type !== "multiple_choice";
   });
 }
@@ -74,16 +83,19 @@ export function prepareFields(fields: FormField[]) {
   }));
 }
 
-export function validConditions(field: FormField, fields: FormField[]) {
+export function validConditions(field: FormField, fields: FormField[], rules?: FieldRules | null) {
   if (!field.visible_when?.length) return true;
   const sources = questionSources(fields, field);
   return field.visible_when.every((condition) => {
     const source = sources.find((item) => item.id === condition.field_id);
     const op = condition.operator ?? defaultOperator;
-    if (!source || !operators(source).includes(op)) return false;
+    if (!source || !operators(source, rules).includes(op)) return false;
     if (op === "answered") return true;
     const value = expected(source, condition.value);
-    return !blank(value) && !fieldProblem(source, op === "contains" ? [value] : value);
+    // podminka se pta na jednu volbu, nikoliv na celou odpoved
+    if (op === "contains")
+      return typeof value === "string" && !blank(value) && !!source.options?.includes(value);
+    return !blank(value) && !fieldProblem(withFieldDefaults(source, rules), value);
   });
 }
 
@@ -111,21 +123,27 @@ export function validLimits(field: FormField) {
   }
 }
 
-export function validRatingLabel(label: string) {
-  return zFormField.shape.rating_labels.unwrap().element.safeParse(label).success;
+export function validRatingLabel(label: string, rules?: FieldRules | null) {
+  return (
+    (!rules || Array.from(label.trim()).length <= rules.max_rating_label_length) &&
+    zFormField.shape.rating_labels.unwrap().element.safeParse(label).success
+  );
 }
 
-export function completeQuestion(field: FormField, fields: FormField[]) {
+export function completeQuestion(field: FormField, fields: FormField[], rules?: FieldRules | null) {
   if (
     !zFormField.safeParse(field).success ||
     !field.label.trim() ||
-    !validLimits(field) ||
-    !validConditions(field, fields)
+    !validLimits(withFieldDefaults(field, rules)) ||
+    !validConditions(field, fields, rules)
   )
     return false;
   if (field.type === "rating") {
     const labels = field.rating_labels ?? [];
-    return labels.length > 0 && labels.every((label) => !!label.trim() && validRatingLabel(label));
+    return (
+      labels.length >= (rules?.min_rating_labels ?? 1) &&
+      labels.every((label) => !!label.trim() && validRatingLabel(label, rules))
+    );
   }
   if (!hasOptions(field.type)) return true;
   const values = (field.options ?? []).map((option) => option.trim());
@@ -133,7 +151,9 @@ export function completeQuestion(field: FormField, fields: FormField[]) {
     values.length > 0 &&
     values.every(
       (value) =>
-        value.length > 0 && zFormField.shape.options.unwrap().element.safeParse(value).success,
+        value.length > 0 &&
+        (!rules || Array.from(value).length <= rules.max_option_length) &&
+        zFormField.shape.options.unwrap().element.safeParse(value).success,
     ) &&
     new Set(values).size === values.length
   );

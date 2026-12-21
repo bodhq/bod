@@ -9,7 +9,9 @@ import type {
   SaveResponseDraft,
   UpdateDraft,
 } from "@bod/api-client";
+import type { FieldRules } from "./field-contract";
 
+import * as sdk from "@bod/api-client/sdk.gen";
 import {
   changeResponseApiV1FormsVersionsVersionIdResponsesResponseIdChangePost,
   createApiV1FormsPost,
@@ -39,6 +41,32 @@ import {
   usePagedRows,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
+
+// sestaveni se starsim OpenAPI nema operaci pro vychozi meze
+const loadRules = (
+  sdk as typeof sdk & {
+    fieldRulesApiV1FormsFieldRulesGet?: (options: {
+      client: typeof apiClient;
+      signal: AbortSignal;
+    }) => Promise<{
+      data?: FieldRules;
+      error?: unknown;
+      response?: Response;
+      request?: Request;
+    }>;
+  }
+).fieldRulesApiV1FormsFieldRulesGet;
+
+export function useFieldRules() {
+  return useQuery({
+    queryKey: ["forms", "field-rules"],
+    queryFn: async ({ signal }) =>
+      loadRules ? apiData(await loadRules({ client: apiClient, signal })) : null,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export const useForms = () =>
   useQuery({
     queryKey: ["forms", "inbox"],

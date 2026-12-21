@@ -56,7 +56,7 @@ function AnswersForm({
   const draftActions = useFormActions();
   const sheet = useAnswerSheet(form.fields, response?.answers ?? draft?.answers);
   const [draftRevision, setDraftRevision] = useState(draft?.revision ?? null);
-  const valid = !sheet.errors.size && !sheet.missing.length;
+  const valid = sheet.rules.isSuccess && !sheet.errors.size && !sheet.missing.length;
   const [serverField, setServerField] = useState<string>();
   const failed = (error: unknown) => {
     const id = rejectedField(error);
@@ -140,7 +140,10 @@ function AnswersForm({
               disabled={
                 !draftSave.conflict &&
                 !draftSave.uncertain &&
-                (!sheet.changed || !!sheet.errors.size || actions.isPending)
+                (!sheet.rules.isSuccess ||
+                  !sheet.changed ||
+                  !!sheet.errors.size ||
+                  actions.isPending)
               }
               isLoading={draftSave.saving}
               onClick={draftSave.conflict ? draftSave.replace : draftSave.save}

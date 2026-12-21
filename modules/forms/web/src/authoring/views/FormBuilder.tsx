@@ -7,7 +7,9 @@ import {
   DateTimePicker,
   DetailList,
   DetailSection,
+  ErrorState,
   Input,
+  LoadingState,
   localInstant,
   SettingsList,
   SwitchField,
@@ -17,7 +19,7 @@ import {
 import { RecipientPicker } from "@bod/school";
 import { useState } from "react";
 
-import { useFormActions } from "../../library/api";
+import { useFieldRules, useFormActions } from "../../library/api";
 import { formLimits, rejectedField } from "../../library/field-contract";
 import { QuestionPreview } from "../../results/components/FieldSummary";
 import { QuestionEditor, question } from "../components/QuestionEditor";
@@ -36,6 +38,7 @@ export function FormBuilder({
   onCreated?: (record: FormVersionRead) => void;
 }) {
   const { t } = useTranslation("forms");
+  const rules = useFieldRules();
   const actions = useFormActions();
   const [v, set] = useState(() => ({
     title: previous?.title ?? "",
@@ -50,10 +53,11 @@ export function FormBuilder({
   }));
   const rejected = v.fields.find((item) => item.id === rejectedField(actions.error));
   const contentValid =
+    rules.isSuccess &&
     !!v.title.trim() &&
     zCreateForm.shape.title.safeParse(v.title).success &&
     zCreateForm.shape.fields.safeParse(v.fields).success &&
-    v.fields.every((item) => completeQuestion(item, v.fields));
+    v.fields.every((item) => completeQuestion(item, v.fields, rules.data));
   const deliveryValid =
     !!v.due_at && zCreateForm.shape.recipient_ids.safeParse(v.recipient_ids).success;
   const valid = contentValid && deliveryValid;
@@ -102,7 +106,10 @@ export function FormBuilder({
                 required
                 maxLength={formLimits.title}
               />
+              {rules.isPending && <LoadingState layout="inline" />}
+              {rules.isError && <ErrorState error={rules.error} onRetry={rules.refetch} />}
               <QuestionEditor
+                rules={rules.data}
                 fields={v.fields}
                 onChange={(fields) => {
                   if (actions.error) actions.reset();
