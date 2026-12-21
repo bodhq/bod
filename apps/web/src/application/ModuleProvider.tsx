@@ -46,6 +46,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const failed = isError ? "catalog" : error;
   const modules = loaded?.modules;
   const unavailable = loaded?.failures.find((item) => matchesNavigationPath(pathname, item.href));
+  const dependency = unavailable?.dependencyId;
   const emptyOverview =
     pathname === authPaths.home && !modules?.length && !!loaded?.failures.length;
   const apis = useMemo(() => loaded && overviewApis(loaded.publicApis), [loaded]);
@@ -59,6 +60,10 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const installed = useMemo<FrontendModule[]>(
     () => modules ?? definitions.map((definition) => ({ ...definition, pages: [] })),
     [modules, definitions],
+  );
+  const moduleCatalog = useMemo(
+    () => ({ modules: installed, failures: loaded?.failures ?? [] }),
+    [installed, loaded],
   );
   const role = installed.map((module) => module.audience?.(user)).find(Boolean);
   const personal = role === "student" || role === "parent";
@@ -113,7 +118,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     [pathname, params, resources, can, role, installed],
   );
   return (
-    <ModuleCatalog.Provider value={installed}>
+    <ModuleCatalog.Provider value={moduleCatalog}>
       <RecordCatalogProvider catalog={catalog}>
         <ExtensionProvider value={extensions}>
           <AuthProvider
@@ -144,8 +149,12 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
                   kind="load"
                   title={unavailable?.title ?? t("modules.loadError")}
                   description={
-                    unavailable?.dependency
-                      ? app("modules.dependency", { module: unavailable.dependency })
+                    dependency
+                      ? app("modules.dependency", {
+                          module:
+                            plugins?.modules.find((item) => item.id === dependency)?.title ??
+                            dependency,
+                        })
                       : app("modules.unavailable")
                   }
                   onRetry={reloadApplication}

@@ -1,4 +1,4 @@
-import type { FrontendModule, ModuleExtensions, PluginCatalog } from "@bod/core";
+import type { FrontendModule, MessageReference, ModuleExtensions, PluginCatalog } from "@bod/core";
 
 // kazdy jednohodnotovy vstup ma v aktualni distribuci jednoho poskytovatele
 const owners = {
@@ -92,11 +92,18 @@ export function collectModuleExtensions(
   extensions["access.role-contexts"] = catalog.modules.flatMap((item) =>
     Object.entries(item.role_contexts).map(([value, label]) => ({ value, label })),
   );
-  extensions["access.default-roles"] = catalog.modules.flatMap((item) => Object.keys(item.roles));
-  extensions["access.role-labels"] = Object.fromEntries(
-    catalog.modules.flatMap((item) =>
-      Object.entries(item.roles).map(([code, role]) => [code, role.title]),
-    ),
-  );
+  const roleKeys = new Map(modules.map((module) => [module.id, module.roleLabels]));
+  const labels = new Map<string, { title: string; translation?: MessageReference }>();
+  for (const item of catalog.modules) {
+    for (const [code, role] of Object.entries(item.roles)) {
+      const previous = labels.get(code);
+      const translation = roleKeys.get(item.id)?.[code];
+      // dalsi modul muze stejne roli jen doplnovat opravneni
+      if (previous?.translation && !translation) continue;
+      labels.set(code, { title: role.title, translation });
+    }
+  }
+  extensions["access.default-roles"] = [...labels.keys()];
+  extensions["access.role-labels"] = Object.fromEntries(labels);
   return extensions;
 }

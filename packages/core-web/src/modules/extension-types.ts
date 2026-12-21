@@ -11,7 +11,7 @@ import type {
 export interface HostExtensions {
   "access.role-contexts": { value: string; label: string }[];
   "access.default-roles": string[];
-  "access.role-labels": Record<string, string>;
+  "access.role-labels": Record<string, { title: string; translation?: MessageReference }>;
   "access.permission-groups": Record<string, string>;
   "notifications.presentation": NotificationPresentation;
 }

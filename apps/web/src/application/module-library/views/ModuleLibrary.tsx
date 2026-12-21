@@ -29,8 +29,10 @@ export default function ModuleLibrary() {
     search,
     visible,
     select,
+    inspectDependency,
     current,
   } = useModuleLibrary();
+  const dependency = current?.dependency;
   if (catalog.isPending) return <LoadingState />;
   if (catalog.isError)
     return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />;
@@ -86,6 +88,20 @@ export default function ModuleLibrary() {
                 </Badge>
               </div>
               <DetailList items={current.details} />
+              {dependency && (
+                <div>
+                  <Button variant="secondary" onClick={() => inspectDependency(dependency.id)}>
+                    {t("inspect", { module: dependency.label })}
+                  </Button>
+                </div>
+              )}
+              {current.status === "failed" && (
+                <div>
+                  <Button variant="secondary" onClick={() => window.location.reload()}>
+                    {t("reload")}
+                  </Button>
+                </div>
+              )}
               {current.href && (
                 <div>
                   <NavigationLink href={current.href}>{t("open")}</NavigationLink>

@@ -1,4 +1,5 @@
 import type { User } from "@core/auth/api";
+import type { HostExtensions } from "@core/modules/extension-types";
 import type { ReactNode } from "react";
 
 import { AccountsPanel } from "@core/access/components/AccountsPanel";
@@ -30,6 +31,8 @@ vi.mock("@core/hooks/useQueryValue", async () => {
   return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
 });
 
+const roleLabels = { teacher: { title: "Učitel" } } satisfies HostExtensions["access.role-labels"];
+
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider
@@ -40,7 +43,7 @@ function wrapper({ children }: { children: ReactNode }) {
       }
     >
       <RecordCatalogProvider catalog={{ resources, workflows }}>
-        <ExtensionProvider value={{ "access.role-labels": { teacher: "Učitel" } }}>
+        <ExtensionProvider value={{ "access.role-labels": roleLabels }}>
           <ConfirmProvider>{children}</ConfirmProvider>
         </ExtensionProvider>
       </RecordCatalogProvider>

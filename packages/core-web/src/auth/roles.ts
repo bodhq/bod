@@ -1,4 +1,4 @@
-import { i18n, useTranslation } from "../i18n/runtime";
+import { i18n, messageLabel, useTranslation } from "../i18n/runtime";
 import { useExtension } from "../modules/extensions";
 
 export function roleLabel(role?: string | null) {
@@ -8,5 +8,8 @@ export function roleLabel(role?: string | null) {
 export function useRoleLabel() {
   useTranslation();
   const names = useExtension("access.role-labels") ?? {};
-  return (role?: string | null) => (role ? (names[role] ?? roleLabel(role)) : roleLabel(role));
+  return (role?: string | null) => {
+    const label = role && Object.hasOwn(names, role) ? names[role] : undefined;
+    return label?.translation ? messageLabel(label.translation) : (label?.title ?? roleLabel(role));
+  };
 }
