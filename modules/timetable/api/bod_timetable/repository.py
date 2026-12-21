@@ -449,6 +449,27 @@ def referenced_rows(
     return {row["id"]: dict(row) for row in rows}
 
 
+def referenced_people(
+    repo: DomainRepository, identities: set[UUID]
+) -> dict[UUID, dict[str, Any]]:
+    people = referenced_rows(repo, "people", identities)
+    # historicke zaznamy mohou odkazovat na sloucene osoby mimo projekci people
+    missing = identities - people.keys()
+    if missing and not (isinstance(repo, PlanningSnapshot) and repo.frozen):
+        persons = repo.table("persons")
+        query = select(
+            persons.c.id,
+            persons.c.display_name,
+            persons.c.first_name,
+            persons.c.last_name,
+            persons.c.record_code.label("username"),
+        ).where(persons.c.id.in_(missing))
+        people.update(
+            {row["id"]: dict(row) for row in repo.db.execute(query).mappings()}
+        )
+    return people
+
+
 def effective_occurrence_entry(
     repo: DomainRepository, occurrence: dict[str, Any]
 ) -> dict[str, Any]:

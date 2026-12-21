@@ -6,6 +6,7 @@ from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.service import authorize, instant, overlaps, require
 from bod_core.operations.configuration import school_zone
 from bod_core.users.models import utcnow
+from bod_school.class_context import display_name
 from bod_school.parent_access import ParentAccessSnapshot
 from bod_school.repository import RosterSnapshot
 from fastapi import Query
@@ -22,7 +23,7 @@ from ..extra_lessons import (
 from ..lesson_classes import LessonClasses
 from ..models import ExtraLessonDecisions, ExtraLessonRequests
 from ..planning import command, fail, service
-from ..repository import PlanningSnapshot, referenced_rows
+from ..repository import PlanningSnapshot, referenced_people, referenced_rows
 from ._shared import planning_router
 
 router = planning_router("extra lessons")
@@ -377,11 +378,7 @@ def public_extra_lessons(
             current.repo, "subjects", {r["subject_id"] for r in visible}
         )
         teacher_ids = {r["teacher_id"] for r in visible}
-        teachers = referenced_rows(snapshot, "people", teacher_ids)
-        # sloucene osoby v projekci people chybi, hodina si ponechava puvodni osobu
-        teachers.update(
-            referenced_rows(current.repo, "persons", teacher_ids - teachers.keys())
-        )
+        teachers = referenced_people(snapshot, teacher_ids)
         rooms = referenced_rows(
             current.repo, "rooms", {r["room_id"] for r in visible if r["room_id"]}
         )
@@ -413,14 +410,7 @@ def public_extra_lessons(
                     | {
                         "group_name": roster.groups[row["group_id"]]["name"],
                         "subject_name": subjects[row["subject_id"]]["name"],
-                        "teacher_name": teacher["display_name"]
-                        or " ".join(
-                            p
-                            for p in (teacher["first_name"], teacher["last_name"])
-                            if p
-                        )
-                        or teacher.get("username")
-                        or teacher["record_code"],
+                        "teacher_name": display_name(teacher),
                         "room_name": rooms.get(row["room_id"], {}).get("name"),
                         "unresolved_reasons": unresolved,
                     }

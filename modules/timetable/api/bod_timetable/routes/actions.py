@@ -37,7 +37,7 @@ from ..actions import (
 from ..lesson_classes import LessonClasses
 from ..models import LessonChanges
 from ..publication import PublicationErrorResponse
-from ..repository import referenced_rows, resolved_lessons
+from ..repository import referenced_people, referenced_rows, resolved_lessons
 from ..schemas import (
     LessonChangesCreate,
     LessonChangesRead,
@@ -311,9 +311,8 @@ def published_templates(
             "subjects",
             {assignments[e["teaching_assignment_id"]]["subject_id"] for e in entries},
         )
-        teachers = referenced_rows(
+        teachers = referenced_people(
             current.repo,
-            "people",
             {assignments[e["teaching_assignment_id"]]["teacher_id"] for e in entries},
         )
         rooms = referenced_rows(
@@ -509,9 +508,7 @@ def retired_lessons(
         subjects = referenced_rows(
             current.repo, "subjects", {r["subject_id"] for r in visible}
         )
-        teachers = referenced_rows(
-            current.repo, "people", {r["teacher_id"] for r in visible}
-        )
+        teachers = referenced_people(current.repo, {r["teacher_id"] for r in visible})
         rooms = referenced_rows(
             current.repo, "rooms", {r["room_id"] for r in visible if r["room_id"]}
         )
@@ -614,9 +611,8 @@ def lunch_intervals(
         }
         groups = {g["id"]: g for g in snapshot.rows("teaching_groups")}
         classes = {c["id"]: c for c in snapshot.rows("classes")}
-        teachers = referenced_rows(
+        teachers = referenced_people(
             current.repo,
-            "people",
             {row["teacher_id"] for row in rows if row.get("teacher_id")},
         )
         parent = (
@@ -994,7 +990,7 @@ def schedule(
         room_ids.update(
             row["original_room_id"] for row in result if row["original_room_id"]
         )
-    teachers = referenced_rows(current.repo, "people", teacher_ids)
+    teachers = referenced_people(current.repo, teacher_ids)
     rooms = referenced_rows(current.repo, "rooms", room_ids)
     teacher_absences = current.repo.rows("teacher_unavailability")
     room_absences = current.repo.rows("room_unavailability")

@@ -4,11 +4,17 @@ from typing import Any
 from uuid import UUID
 
 from bod_core.domain.schemas import DomainRead
+from bod_school.class_context import display_name
 from pydantic import Field
 
 from .checks import TimetableIssue
 from .publication import PublicationIssue, publication_findings
-from .repository import PlanningSnapshot, assignment_workloads, referenced_rows
+from .repository import (
+    PlanningSnapshot,
+    assignment_workloads,
+    referenced_people,
+    referenced_rows,
+)
 from .resources import RESOURCES
 from .schemas import (
     TeachingCycleWeeksRead,
@@ -96,9 +102,7 @@ def build_overview(
         repo, "teaching_groups", {a["group_id"] for a in assignments}
     )
     subjects = referenced_rows(repo, "subjects", {a["subject_id"] for a in assignments})
-    teachers = referenced_rows(
-        current.repo, "users", {a["teacher_id"] for a in assignments}
-    )
+    teachers = referenced_people(repo, {a["teacher_id"] for a in assignments})
     entries = repo.rows("timetable_entries", timetable_version_id=version_id)
     rooms = referenced_rows(
         repo, "rooms", {e["room_id"] for e in entries if e["room_id"]}
@@ -110,13 +114,7 @@ def build_overview(
     workloads = []
     for assignment in assignments:
         teacher = teachers[assignment["teacher_id"]]
-        teacher_name = (
-            teacher["display_name"]
-            or " ".join(
-                part for part in (teacher["first_name"], teacher["last_name"]) if part
-            )
-            or teacher["username"]
-        )
+        teacher_name = display_name(teacher)
         subject = subjects[assignment["subject_id"]]
         labels.append(
             dict(
