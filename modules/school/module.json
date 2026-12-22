@@ -76,6 +76,11 @@
     "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
     "school.manage": "Spravovat evidenci školy, tříd a skupin",
     "registry.manage": "Spravovat matriční evidenci",
+    "registry.report.read": "Číst aktuální výkazové údaje matriky",
+    "registry.report.write": "Připravovat a opravovat výkazové údaje matriky",
+    "registry.report.approve": "Schvalovat rozsah výkazů školy a vytvářet snímky",
+    "registry.report.export": "Stahovat výkazy matriky",
+    "registry.report.history": "Kontrolovat historii výkazů matriky",
     "incidents.manage": "Spravovat omezenou evidenci úrazů",
     "registry.profile.approve": "Potvrzovat odborný rozsah matričního rozhraní"
   },

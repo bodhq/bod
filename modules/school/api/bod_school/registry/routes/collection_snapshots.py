@@ -24,6 +24,7 @@ from ..collection_snapshots import (
     snapshot_view,
 )
 from ..models import MinistryReceipt, RegistryCollectionSnapshot
+from ..report_access import ReportPermission
 from ..report_profile import (
     PROFILE_ID,
     encrypt,
@@ -35,15 +36,23 @@ from ..report_profile import (
 router = domain_router("/registry/collections", "immutable registry collections")
 
 
+def visible_snapshot(actor: AccessContext, result: dict[str, Any]) -> dict[str, Any]:
+    # i pri opakovani prikazu se nabidka stazeni ridi aktualnim pravem
+    if not ReportPermission.EXPORT.allowed(actor):
+        return result | {"export_available": False}
+    return result
+
+
 @router.post("/{collection_id}/snapshot-preview", response_model=SnapshotPreview)
 def preview_snapshot(
     collection_id: UUID, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    permission = ReportPermission.APPROVE.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> SnapshotPreview:
@@ -57,13 +66,14 @@ def preview_snapshot(
             profile_revision=profile_revision(),
             source_revision=plan["source_revision"],
             confirmation_available=True,
-            export_available=plan["export_available"],
+            export_available=plan["export_available"]
+            and ReportPermission.EXPORT.allowed(fresh),
             record_count=plan["record_count"],
             student_count=plan["student_count"],
             issues=plan["issues"],
         )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.post("/{collection_id}/snapshots", response_model=SnapshotRead, status_code=201)
@@ -73,11 +83,12 @@ def create_snapshot(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.APPROVE.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -159,7 +170,7 @@ def create_snapshot(
             )
             return result
 
-        return execute(
+        result = execute(
             current.repo,
             fresh,
             payload,
@@ -168,7 +179,9 @@ def create_snapshot(
             apply,
         )
 
-    return current.transaction(actor, "registry.manage", action)
+        return visible_snapshot(fresh, result)
+
+    return current.transaction(actor, permission, action)
 
 
 @router.get("/{collection_id}/snapshots", response_model=list[SnapshotRead])
@@ -179,11 +192,12 @@ def list_snapshots(
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
 ) -> object:
+    permission = ReportPermission.HISTORY.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> object:
@@ -196,10 +210,11 @@ def list_snapshots(
             reverse=True,
         )
         return [
-            snapshot_view(current.repo, row) for row in rows[offset : offset + limit]
+            visible_snapshot(fresh, snapshot_view(current.repo, row))
+            for row in rows[offset : offset + limit]
         ]
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.get("/{collection_id}/snapshots/{snapshot_id}", response_model=SnapshotRead)
@@ -210,11 +225,12 @@ def read_snapshot(
     session: SessionDep,
     include_evidence: bool = False,
 ) -> object:
+    permission = ReportPermission.HISTORY.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> object:
@@ -224,9 +240,13 @@ def read_snapshot(
             "Snímek patří jinému sběru.",
             reason="registry_snapshot_collection_mismatch",
         )
-        return snapshot_view(current.repo, row, include_evidence=include_evidence)
+        if include_evidence:
+            current.access.require(fresh, ReportPermission.READ.for_actor(fresh))
+        return visible_snapshot(
+            fresh, snapshot_view(current.repo, row, include_evidence=include_evidence)
+        )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.get(
@@ -246,11 +266,12 @@ def export_snapshot(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> Response:
+    permission = ReportPermission.EXPORT.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> Response:
@@ -290,7 +311,7 @@ def export_snapshot(
             },
         )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.post(
@@ -305,11 +326,12 @@ def record_receipt(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.APPROVE.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -370,7 +392,7 @@ def record_receipt(
             current.repo, fresh, payload, "registry.receipt", snapshot_id, apply
         )
 
-    return current.transaction(actor, "registry.manage", action)
+    return current.transaction(actor, permission, action)
 
 
 @router.get(
@@ -383,11 +405,12 @@ def list_receipts(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.HISTORY.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> object:
@@ -405,7 +428,7 @@ def list_receipts(
             reverse=True,
         )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.get("/support", response_model=CollectionSupport)
@@ -421,11 +444,12 @@ def support(
 ) -> object:
     from ..report_profile import REFERENCE_DATE
 
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_collection_snapshots",
         RegistryCollectionSnapshot,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> CollectionSupport:
@@ -452,4 +476,4 @@ def support(
             else "prepare",
         )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)

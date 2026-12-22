@@ -80,7 +80,12 @@ class CollectionValidation(DomainRead):
     issues: list[CollectionIssue]
 
 
-def view(row: dict[str, Any], repo: DomainRepository | None = None) -> dict[str, Any]:
+def view(
+    row: dict[str, Any],
+    repo: DomainRepository | None = None,
+    *,
+    can_export: bool = False,
+) -> dict[str, Any]:
     base = row | {"revision": record_revision(row)}
     if repo is not None:
         snapshots = repo.rows("registry_collection_snapshots", collection_id=row["id"])
@@ -93,6 +98,8 @@ def view(row: dict[str, Any], repo: DomainRepository | None = None) -> dict[str,
                 "snapshot_id": snapshot["id"],
                 "status": "validated" if valid else "invalid",
                 "local_validation_completed": True,
-                "export_available": valid and snapshot["encrypted_export"] is not None,
+                "export_available": can_export
+                and valid
+                and snapshot["encrypted_export"] is not None,
             }
     return base

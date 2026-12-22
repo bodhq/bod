@@ -45,14 +45,6 @@ def require_profile(identity: str) -> None:
     )
 
 
-def profile_permission(actor: AccessContext) -> str:
-    return (
-        "registry.manage"
-        if "registry.manage" in actor.permissions
-        else "registry.profile.approve"
-    )
-
-
 class ImportOfficialCodes(IdempotentCommand):
     expected_bundle_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 

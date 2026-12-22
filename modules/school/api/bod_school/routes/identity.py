@@ -34,6 +34,7 @@ from ..identity.records import view, write
 from ..identity.service import change, command, expired, purge_expired, submit, summary
 from ..models import IdentityAuthority, IdentityRequest
 from ..parent_access import school_today
+from ..registry.report_access import ReportPermission, check_record_history
 from ..registry.report_profile import decrypt
 from ..resources import RESOURCES
 from ..service import SchoolDomainService
@@ -354,6 +355,7 @@ def reveal(
             raise LoginUnavailableException() from error
         if payload.report_id:
             current.access.require(fresh, "registry.manage")
+            current.access.require(fresh, ReportPermission.READ.for_actor(fresh))
             row = current.repo.one("registry_reporting_records", id=payload.report_id)
             authorize(
                 field == "national_id"
@@ -361,6 +363,7 @@ def reveal(
                 and not payload.proposal_id,
                 "Výkazový údaj není dostupný.",
             )
+            check_record_history(current, fresh, row)
             value = decrypt(row["encrypted_attributes"]).get("RODC")
             result = {"kind": "report", "value": value}
         elif payload.proposal_id:

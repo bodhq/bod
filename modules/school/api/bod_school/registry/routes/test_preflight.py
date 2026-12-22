@@ -17,6 +17,7 @@ from fastapi import Query
 from sqlalchemy import select
 
 from ..models import RegistryCollectionPreparation, RegistryExternalTestResult
+from ..report_access import ReportPermission
 from ..report_profile import PROFILE_ID
 from ..test_preflight import (
     PreflightInput,
@@ -35,11 +36,12 @@ def preflight(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
     def read(_fresh: AccessContext) -> PreflightRead:
@@ -103,7 +105,7 @@ def preflight(
             issue=issue,
         )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.post(
@@ -117,11 +119,12 @@ def record_test_result(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.APPROVE.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -171,7 +174,7 @@ def record_test_result(
             apply,
         )
 
-    return current.transaction(actor, "registry.manage", action)
+    return current.transaction(actor, permission, action)
 
 
 @router.get(
@@ -184,11 +187,12 @@ def list_test_results(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
+    permission = ReportPermission.HISTORY.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
     def read(_fresh: AccessContext) -> list[TestResultRead]:
@@ -203,4 +207,4 @@ def list_test_results(
         ).mappings()
         return [TestResultRead.model_validate(dict(row)) for row in rows]
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
