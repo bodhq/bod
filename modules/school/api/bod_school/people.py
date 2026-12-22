@@ -204,11 +204,12 @@ def person_has_history(repo: DomainRepository, identity: UUID) -> bool:
 def reassign_account(
     current: DomainService, actor: AccessContext, account: User, target: UUID
 ) -> None:
-    from bod_core.modules import run_hooks
     from bod_core.people.accounts import require_new_activation
 
+    from .account_bindings import revoke_timetable_access
+
     if account.person_id != target:
-        run_hooks("school.account_reassigned", current, actor, account.id)
+        revoke_timetable_access(current, actor, account.id)
         account.person_id = target
     require_new_activation(current, account)
 

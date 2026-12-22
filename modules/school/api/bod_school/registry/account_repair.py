@@ -11,6 +11,7 @@ from bod_core.users.models import utcnow
 from pydantic import Field, StrictBool
 from sqlalchemy import Select, func, select, update
 
+from ..account_bindings import timetable_binding
 from ..people import identity_conflict, reassign_account
 from .models import RegistryStudent
 
@@ -69,8 +70,8 @@ def account_history(
     result.uploaded_files = repo.db.execute(
         select(func.count()).select_from(files).where(files.c.uploaded_by == uid)
     ).scalar_one()
-    if table_available("timetable_calendar_subscriptions"):
-        subscriptions = repo.table("timetable_calendar_subscriptions")
+    subscriptions = timetable_binding(repo, "timetable_calendar_subscriptions")
+    if subscriptions is not None:
         result.active_calendar_subscriptions = binding_count(
             select(
                 subscriptions.c.id,
@@ -80,8 +81,8 @@ def account_history(
                 subscriptions.c.owner_id == uid, subscriptions.c.revoked_at.is_(None)
             )
         )
-    if table_available("timetable_read_grants"):
-        grants = repo.table("timetable_read_grants")
+    grants = timetable_binding(repo, "timetable_read_grants")
+    if grants is not None:
         result.unexpired_timetable_grants = binding_count(
             select(
                 grants.c.id,

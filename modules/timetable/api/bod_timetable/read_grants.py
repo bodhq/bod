@@ -5,36 +5,9 @@ from uuid import UUID
 from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.schemas import DomainRead
-from bod_core.domain.service import DomainService
-from bod_core.domain.workflows import audit, record_revision
+from bod_core.domain.workflows import record_revision
 from bod_core.operations.schemas import IdempotentCommand
 from bod_core.users.models import utcnow
-from sqlalchemy import select
-
-from .models import TimetableReadGrant
-
-
-def revoke_reassigned(
-    current: DomainService, actor: AccessContext, user_id: UUID
-) -> None:
-    now = utcnow()
-    grants = current.repo.table("timetable_read_grants")
-    # zahrneme i budouci povereni, ktera by zacala platit po aktivaci
-    query = (
-        select(TimetableReadGrant)
-        .where(
-            grants.c.user_id == user_id,
-            grants.c.revoked_at.is_(None),
-            grants.c.ends_at > now,
-        )
-        .with_for_update()
-    )
-    for grant in current.repo.db.scalars(query):
-        before = grant.model_dump()
-        grant.revoked_at = now
-        grant.revoked_by = actor.user.id
-        audit(current, actor, "timetable.read_grant_revoked", grant, before)
-    current.repo.flush()
 
 
 def grant_view(row: dict[str, Any]) -> dict[str, Any]:
