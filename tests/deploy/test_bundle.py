@@ -47,7 +47,9 @@ class Bundle(unittest.TestCase):
             export.assert_called_once()
             self.assertFalse((target / "config.env").exists())
             images = json.loads((target / "images.json").read_text())
-            self.assertTrue(any("clamav/clamav-debian" in item["reference"] for item in images))
+            self.assertTrue(
+                any("clamav/clamav-debian" in item["reference"] for item in images)
+            )
             self.assertEqual(len(images), 5)
             self.assertEqual(
                 json.loads((target / "release.json").read_text())["modules"], {}
