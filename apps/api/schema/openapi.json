@@ -28022,7 +28022,6 @@
             "type": "string"
           },
           "origin": {
-            "const": "built_in",
             "default": "built_in",
             "title": "Origin",
             "type": "string"
@@ -28039,7 +28038,6 @@
             "type": "string"
           },
           "publisher": {
-            "const": "bodhq",
             "default": "bodhq",
             "title": "Publisher",
             "type": "string"
