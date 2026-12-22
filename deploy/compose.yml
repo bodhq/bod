@@ -103,6 +103,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Set ALLOWED_ORIGINS to the public HTTPS origin}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?Missing identity encryption key}
+      BOD_REGISTRY_REPORT_ACCESS: ${BOD_REGISTRY_REPORT_ACCESS:-legacy}
       REQUIRE_PRIVILEGED_MFA: ${REQUIRE_PRIVILEGED_MFA:-false}
 
       # skolni instalace muze bezet i bez odesilani upozorneni

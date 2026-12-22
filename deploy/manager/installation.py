@@ -127,6 +127,7 @@ class Installation:
     ) -> subprocess.CompletedProcess[Any]:
         # promenne vyvojoveho prostredi nesmeji prepsat konfiguraci skoly
         env = dict(os.environ)
+        env.pop("BOD_REGISTRY_REPORT_ACCESS", None)
         env.pop("COOKIE_SECURE", None)
         for path in (config or self.config, images or self.images):
             values = read_env(path)

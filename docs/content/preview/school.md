@@ -13,8 +13,8 @@ description: Import osob, matrika, třídy, kontakty a převod do nového školn
    K vytvoření role potřebujete `roles.manage`.
 2. Zadejte název **Matrikář** a volný kód, například `matrikar`. Ponechte
    **Provozní role**. Vyberte pouze **Spravovat matriční evidenci**
-   (`registry.manage`) a zvolte **Uložit roli**. Toto oprávnění zahrnuje
-   také úpravy a export. Pro člověka, který smí údaje jen číst, je příliš široké.
+   (`registry.manage`) a zvolte **Uložit roli**. Tím povolíte i úpravy
+   matriky. Pro pouhé čtení výkazů použijte samostatné oprávnění níže.
 3. V **Účtech** otevřete u konkrétního člověka **Přiřadit role**. Zachovejte
    jeho dosavadní role, přidejte novou a zvolte **Uložit role účtu**. Ke správě
    účtu potřebujete `users.manage` a pro přidělení role `roles.manage` nebo
@@ -29,10 +29,26 @@ oprávnění do společné role by ho získali všichni její držitelé.
 
 ### Co zkontrolovat při úpravě role
 
-Při výběru oprávnění se zobrazí dopad na práci v příslušné agendě.
-Oprávnění `registry.manage` zahrnuje také čtení výkazových údajů a stažení
-celého XML. Pokud má člověk pouze odborně posoudit rozsah výkazu, přidělte
-mu `registry.profile.approve` a pověřte ho pro konkrétní školu.
+Ve výchozím režimu `legacy` zahrnuje `registry.manage` všech pět práv
+k výkazům včetně stažení XML s rodnými čísly. V režimu `split` se práva
+k výkazům přidělují samostatně. V obou režimech můžete dát pracovníkovi
+přístup jen k výkazům bez správy celé matriky.
+
+| Činnost na webu | Potřebná oprávnění v odděleném režimu |
+| --- | --- |
+| Otevřít sběry, číselníky a aktuální údaje žáků ve výkazu | `registry.report.read` |
+| Připravit podklad nebo opravit záznam | Ke čtení přidat `registry.report.write` |
+| Zapsat stanovisko školy, zkontrolovat data nebo vytvořit snímek | Ke čtení přidat `registry.report.approve` |
+| Otevřít uložené verze a historii testů | Ke čtení přidat `registry.report.history` |
+| Stáhnout XML z uložené verze | Ke čtení a historii přidat `registry.report.export` |
+
+Výběr nového žáka z matriky a oprava průběhu studia vyžadují navíc
+`registry.manage`. Pro samotné odborné posouzení stačí
+`registry.profile.approve` a pověření pro konkrétní školu.
+
+Správce instalace může v `config.env` nastavit `BOD_REGISTRY_REPORT_ACCESS=split`.
+Nejdřív přiřaďte potřebná práva aktivním rolím. Změnu načte nově vytvořený
+kontejner API. Po změně režimu ověřte přístup pod jednotlivými rolemi.
 
 ## Jak dohledat změnu
 
@@ -54,17 +70,17 @@ Ve **Škole → Správa školy → Příprava výkazů** vyberte školu a otevř
 rozsahu** se pro každou stranu zobrazuje poslední potvrzení aktuální verze.
 Starší doklady najdete v **Dřívějších potvrzeních**.
 
-1. Pracovník s `registry.manage` zvolí **Zapsat stanovisko školy**. Uvede,
+1. Pracovník s právem schvalovat výkazy zvolí **Zapsat stanovisko školy**. Uvede,
    zda škole stačí základní soubor, a doplní odkaz nebo číslo dokladu.
    Pokud škola potřebuje doplňkové soubory, samotný základní soubor nestačí.
-2. Správce s `registry.manage` a `users.manage` rozbalí **Pověření odborníků**.
+2. Správce s přístupem k výkazům, `registry.manage` a `users.manage` rozbalí **Pověření odborníků**.
    Vyhledá aktivní účet, zkontroluje uživatelské jméno a IZO školy a zvolí
    **Pověřit odborníka**. Účet už musí mít roli s `registry.profile.approve`.
    Stejně lze pověření odvolat. Dřívější potvrzení zůstanou v evidenci.
-3. Odborník s tímto oprávněním bez správy matriky otevře **Škola → Odborné
+3. Odborník s tímto oprávněním bez čtení výkazů otevře **Škola → Odborné
    posouzení výkazu**. Pokud má přidělených více škol, jednu vybere.
    Zkontroluje název, IZO a verzi výkazu a zvolí **Zapsat posouzení**.
-   Při souběhu obou oprávnění najde tuto akci v **Přípravě výkazů**.
+   S právem číst výkazy najde tuto akci v **Přípravě výkazů**.
    Také v tomto případě potřebuje pověření pro danou školu.
 
 Obě potvrzení dokládají posouzení rozsahu. Přijetí výkazu ministerstvem
