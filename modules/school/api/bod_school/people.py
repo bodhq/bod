@@ -201,6 +201,19 @@ def person_has_history(repo: DomainRepository, identity: UUID) -> bool:
     return False
 
 
+def reassign_account(
+    current: DomainService, actor: AccessContext, account: User, target: UUID
+) -> None:
+    from bod_core.people.accounts import require_new_activation
+
+    from .account_bindings import revoke_timetable_access
+
+    if account.person_id != target:
+        revoke_timetable_access(current, actor, account.id)
+        account.person_id = target
+    require_new_activation(current, account)
+
+
 def reconcile_account_person(
     current: Any, actor: Any, registry: Any, account_id: UUID
 ) -> UUID:
@@ -249,10 +262,7 @@ def reconcile_account_person(
         "Účet patří jiné matriční identitě.",
         reason="registry_account_already_linked",
     )
-    from bod_core.people.accounts import require_new_activation
-
-    account.person_id = canonical
-    require_new_activation(current, account)
+    reassign_account(current, actor, account, canonical)
     registry.person_id = canonical
     for role in repo.rows("school_person_roles", person_id=retired):
         if not repo.rows("school_person_roles", person_id=canonical, role=role["role"]):

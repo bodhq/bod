@@ -37,7 +37,12 @@ from ..actions import (
 from ..lesson_classes import LessonClasses
 from ..models import LessonChanges
 from ..publication import PublicationErrorResponse
-from ..repository import referenced_people, referenced_rows, resolved_lessons
+from ..repository import (
+    referenced_people,
+    referenced_rows,
+    resolved_lessons,
+    room_label,
+)
 from ..schemas import (
     LessonChangesCreate,
     LessonChangesRead,
@@ -531,7 +536,7 @@ def retired_lessons(
                             if p
                         )
                         or teacher["username"],
-                        "room_name": rooms.get(row["room_id"], {}).get("name"),
+                        "room_name": room_label(rooms.get(row["room_id"])),
                     }
                 )
             )
@@ -1014,9 +1019,9 @@ def schedule(
             lesson["original_teacher_name"] = (
                 display_name(original) if original else None
             )
-            lesson["original_room_name"] = rooms.get(
-                lesson["original_room_id"], {}
-            ).get("name")
+            lesson["original_room_name"] = room_label(
+                rooms.get(lesson["original_room_id"])
+            )
         subject, teacher = (
             subjects[lesson["subject_id"]],
             teachers[lesson["teacher_id"]],
@@ -1161,7 +1166,7 @@ def substitution_work(
                             if p
                         )
                         or teacher["username"],
-                        "room_name": room.get("name") or room.get("code"),
+                        "room_name": room_label(room),
                         "unresolved_reasons": sorted(set(reasons)),
                         "allowed_actions": ["review"]
                         if "timetable.extra.review" in fresh.permissions

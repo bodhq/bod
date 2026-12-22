@@ -23,7 +23,12 @@ from ..extra_lessons import (
 from ..lesson_classes import LessonClasses
 from ..models import ExtraLessonDecisions, ExtraLessonRequests
 from ..planning import command, fail, service
-from ..repository import PlanningSnapshot, referenced_people, referenced_rows
+from ..repository import (
+    PlanningSnapshot,
+    referenced_people,
+    referenced_rows,
+    room_label,
+)
 from ._shared import planning_router
 
 router = planning_router("extra lessons")
@@ -411,7 +416,7 @@ def public_extra_lessons(
                         "group_name": roster.groups[row["group_id"]]["name"],
                         "subject_name": subjects[row["subject_id"]]["name"],
                         "teacher_name": display_name(teacher),
-                        "room_name": rooms.get(row["room_id"], {}).get("name"),
+                        "room_name": room_label(rooms.get(row["room_id"])),
                         "unresolved_reasons": unresolved,
                     }
                 )

@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 
 from .calendar_history import cancelled_terms, previous_teaching
 from .icalendar import CalendarEvent, render_calendar
-from .repository import resolved_lessons
+from .repository import resolved_lessons, room_label
 
 
 class SubscriptionCreate(DomainInput):
@@ -221,7 +221,7 @@ def calendar_content(
             + " - "
             + groups[row["group_id"]]["name"],
             location=(
-                rooms[row["room_id"]]["name"]
+                room_label(rooms[row["room_id"]])
                 if row["room_id"] and not personal_cancel
                 else None
             ),
@@ -302,7 +302,7 @@ def calendar_content(
             summary=subjects[extra["subject_id"]]["name"]
             + " - "
             + groups[extra["group_id"]]["name"],
-            location=rooms[extra["room_id"]]["name"] if extra["room_id"] else None,
+            location=room_label(rooms.get(extra["room_id"])),
             cancelled=extra["status"] == "cancelled",
         )
         events[(item.timetable_entry_id, item.scheduled_date)] = item

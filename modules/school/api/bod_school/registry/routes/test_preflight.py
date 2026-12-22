@@ -17,7 +17,8 @@ from fastapi import Query
 from sqlalchemy import select
 
 from ..models import RegistryCollectionPreparation, RegistryExternalTestResult
-from ..report_profile import PROFILE_ID
+from ..report_access import ReportPermission
+from ..report_profile import PROFILE_ID, REFERENCE_DATE, ReportIssue
 from ..test_preflight import (
     PreflightInput,
     PreflightRead,
@@ -35,11 +36,12 @@ def preflight(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
     def read(_fresh: AccessContext) -> PreflightRead:
@@ -68,7 +70,23 @@ def preflight(
         if collection.get("profile_id") == PROFILE_ID:
             from ..xml_validation import validate_xml
 
-            result = validate_xml(content)
+            institution = current.repo.one(
+                "registry_institutions", id=collection["institution_id"]
+            )
+            result = validate_xml(
+                content, expected_school=(institution["izo"], collection["school_part"])
+            )
+            if (
+                collection["reference_date"] != REFERENCE_DATE
+                or collection["collection_code"] != "M8"
+                or institution["kind"].casefold() not in {"ss", "secondary_school"}
+            ):
+                result["local_valid"] = False
+                result["issues"].append(
+                    ReportIssue(
+                        code="registry_profile_collection_unsupported"
+                    ).model_dump(mode="json")
+                )
             top_issue = next(
                 (
                     item["code"]
@@ -103,7 +121,7 @@ def preflight(
             issue=issue,
         )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.post(
@@ -117,11 +135,12 @@ def record_test_result(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.APPROVE.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -171,7 +190,7 @@ def record_test_result(
             apply,
         )
 
-    return current.transaction(actor, "registry.manage", action)
+    return current.transaction(actor, permission, action)
 
 
 @router.get(
@@ -184,11 +203,12 @@ def list_test_results(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
+    permission = ReportPermission.HISTORY.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
     def read(_fresh: AccessContext) -> list[TestResultRead]:
@@ -203,4 +223,4 @@ def list_test_results(
         ).mappings()
         return [TestResultRead.model_validate(dict(row)) for row in rows]
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)

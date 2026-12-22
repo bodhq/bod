@@ -9,11 +9,12 @@ from bod_core.operations.service import digest
 from pydantic import Field
 
 from .imports import CsvImportPreview
+from .profile_approvals import local_approvals
 
 
 class MigrationProfile(DomainRead):
-    publisher: Literal["bodhq"] = "bodhq"
-    origin: Literal["built_in"] = "built_in"
+    publisher: str = "bodhq"
+    origin: str = "built_in"
     purpose: Literal["person_records"] = "person_records"
     contract_version: Literal[1] = 1
     profile_id: str
@@ -51,24 +52,73 @@ def migration_profile() -> MigrationProfile:
     )
 
 
-def available_profile(actor: AccessContext) -> MigrationProfile:
-    profile = migration_profile()
+class ProfileDescription(DomainRead):
+    profile: MigrationProfile
+    approval_digest: str
+
+
+def profile_choices(actor: AccessContext) -> list[ProfileDescription]:
+    builtin = migration_profile()
     authorize(
-        set(profile.permissions) <= actor.permissions, "Chybí oprávnění k importu osob."
+        set(builtin.permissions) <= actor.permissions,
+        "Chybí oprávnění k importu osob.",
     )
-    require(
-        version("bod-core") == profile.core_version
-        and all(enabled(module) for module in profile.dependencies),
-        "Profil není kompatibilní s instalací.",
-        reason="import_profile_unsupported",
+    descriptions = [
+        ProfileDescription(
+            profile=builtin, approval_digest=digest(builtin.model_dump())
+        )
+    ]
+    for decision in local_approvals():
+        spec = decision.profile
+        if spec is None:
+            continue
+        # odlisny zdroj zabrani spojeni cizich externich klicu
+        profile = MigrationProfile(
+            **spec.model_dump(),
+            source=f"bod-profile:{spec.publisher}:{spec.profile_id}",
+        )
+        descriptions.append(
+            ProfileDescription(
+                profile=profile,
+                approval_digest=digest([decision.decision_id, profile.model_dump()]),
+            )
+        )
+    core = version("bod-core")
+    return [
+        choice
+        for choice in descriptions
+        if choice.profile.core_version == core
+        and set(choice.profile.permissions) <= actor.permissions
+        and all(enabled(module) for module in choice.profile.dependencies)
+    ]
+
+
+def current_approval(
+    actor: AccessContext, profile_id: str, approved_digest: str
+) -> bool:
+    return any(
+        item.profile.profile_id == profile_id
+        and item.approval_digest == approved_digest
+        for item in profile_choices(actor)
     )
-    return profile
 
 
 def checked_mapping(
     actor: AccessContext, selection: ProfileSelection
 ) -> CsvImportPreview:
-    profile = available_profile(actor)
+    choice = next(
+        (
+            item
+            for item in profile_choices(actor)
+            if item.profile.profile_id == selection.profile_id
+        ),
+        None,
+    )
+    require(
+        choice is not None, "Profil není dostupný.", reason="import_profile_unsupported"
+    )
+    assert choice is not None
+    profile = choice.profile
     require(
         selection.contract_version == profile.contract_version
         and selection.profile_id == profile.profile_id
@@ -77,7 +127,7 @@ def checked_mapping(
         reason="import_profile_unsupported",
     )
     require(
-        selection.approved_digest == digest(profile.model_dump()),
+        selection.approved_digest == choice.approval_digest,
         "Profil vyžaduje nové schválení.",
         reason="import_profile_approval_required",
     )
@@ -88,8 +138,3 @@ def checked_mapping(
         record_type="person",
         columns=profile.columns,
     )
-
-
-class ProfileDescription(DomainRead):
-    profile: MigrationProfile
-    approval_digest: str

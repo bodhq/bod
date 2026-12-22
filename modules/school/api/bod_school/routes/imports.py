@@ -17,8 +17,9 @@ from sqlalchemy import select
 from ..import_profiles import (
     ProfileDescription,
     ProfileSelection,
-    available_profile,
     checked_mapping,
+    current_approval,
+    profile_choices,
 )
 from ..imports import (
     CsvImportPreview,
@@ -69,6 +70,11 @@ def create_preview(
     )
 
     def action(fresh: AccessContext) -> ImportPreview:
+        require(
+            not payload.source.startswith("bod-profile:"),
+            "Pro tento zdroj použij schválený profil.",
+            reason="import_profile_required",
+        )
         if payload.mode == "records":
             return preview_records(
                 current, fresh, payload, ignored_source_columns=ignored_source_columns
@@ -171,19 +177,20 @@ def confirm(
         if plan.data["request"].get("mode") == "records":
             current.access.require(fresh, "people.manage")
 
+        profile = plan.data.get("profile")
+        if profile is not None and not current_approval(
+            fresh, profile["profile_id"], profile["approved_digest"]
+        ):
+            reject(
+                "import_profile_changed",
+                "Profil už není schválený. Vytvoř nový náhled.",
+            )
+
         def apply() -> dict[str, Any]:
             if plan.status == "revoked":
                 reject("import_preview_revoked", "Náhled importu byl odvolán.")
             require(plan.status == "preview", "Import byl již potvrzen.")
             request = ImportPreviewRequest.model_validate(plan.data["request"])
-            profile = plan.data.get("profile")
-            if profile is not None:
-                active = available_profile(fresh)
-                if profile["approved_digest"] != digest(active.model_dump()):
-                    reject(
-                        "import_profile_changed",
-                        "Profil se změnil. Potvrď aktuální verzi a vytvoř nový náhled.",
-                    )
             revision = import_revision(current, plan.data["request"], profile)
             if (
                 revision != plan.revision
@@ -299,12 +306,7 @@ def recent_imports(
 
 @router.get("/profiles", response_model=list[ProfileDescription])
 def migration_profiles(actor: CurrentContextDep) -> object:
-    profile = available_profile(actor)
-    return [
-        ProfileDescription(
-            profile=profile, approval_digest=digest(profile.model_dump())
-        )
-    ]
+    return profile_choices(actor)
 
 
 @router.post("/profile-previews", response_model=ImportPreview, status_code=201)
@@ -405,13 +407,9 @@ def status(plan_id: UUID, actor: CurrentContextDep, session: SessionDep) -> obje
         request = plan["data"]["request"]
         if can_confirm:
             if profile is not None:
-                try:
-                    active = available_profile(fresh)
-                    can_confirm = profile["approved_digest"] == digest(
-                        active.model_dump()
-                    )
-                except AccessError:
-                    can_confirm = False
+                can_confirm = current_approval(
+                    fresh, profile["profile_id"], profile["approved_digest"]
+                )
             can_confirm = can_confirm and plan["revision"] == import_revision(
                 current, request, profile
             )

@@ -1,6 +1,6 @@
 import argparse
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from bod_core.auth.history import HISTORY_DAYS
 from bod_core.auth.models import (
@@ -13,31 +13,46 @@ from bod_core.config import settings
 from bod_core.database import engine
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import instant
+from bod_core.domain.workflows import record_revision
 from bod_core.media.models import MediaFile
 from bod_core.media.storage import MediaStorage
-from bod_core.modules import run_hooks
+from bod_core.modules import hook_results, run_hooks
 from bod_core.notifications.models import NotificationEvent
 from bod_core.notifications.service import RETENTION_DAYS, recover
 from bod_core.users.models import utcnow
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlmodel import Session
 
+# historie tymu cte audit primo, u starych rozvrhu muze chybet cast prevodu
+PROTECTED_HISTORY = (
+    "communication_team_members",
+    "communication_channel_permissions",
+    "lesson_changes",
+    "timetable_versions",
+)
 
-def audit_retention_preview(session: Session) -> dict[str, object]:
+
+PROTECTED_EVENTS = ("registry.account_repaired", "registry.person_identity_linked")
+
+
+def audit_retention_preview(
+    session: Session, as_of: datetime | None = None
+) -> dict[str, object]:
     repo = DomainRepository(session)
     policies = repo.table("data_policies")
     events = repo.table("audit_events")
-    now = utcnow()
-    policy = session.execute(
-        select(policies.c.retention_days, policies.c.reviewed_at).where(
-            policies.c.dataset == "core.audit"
-        )
-    ).one_or_none()
-    days = policy.retention_days if policy else None
+    now = as_of or utcnow()
+    policy = (
+        session.execute(select(policies).where(policies.c.dataset == "core.audit"))
+        .mappings()
+        .one_or_none()
+    )
+    days = policy["retention_days"] if policy else None
     report: dict[str, object] = {
         "dataset": "core.audit",
         "as_of": now.isoformat(),
-        "policy_reviewed_at": instant(policy.reviewed_at).isoformat()
+        "policy_revision": record_revision(dict(policy)) if policy else None,
+        "policy_reviewed_at": instant(policy["reviewed_at"]).isoformat()
         if policy
         else None,
         "retention_days": days,
@@ -49,6 +64,9 @@ def audit_retention_preview(session: Session) -> dict[str, object]:
     }
     if days is None:
         return report
+    if not 1 <= days <= 36500:
+        report["status"] = "invalid_duration"
+        return report
 
     cutoff = now - timedelta(days=days)
     recovery_start = now - timedelta(days=RETENTION_DAYS)
@@ -56,6 +74,9 @@ def audit_retention_preview(session: Session) -> dict[str, object]:
         select(
             events.c.entity_type,
             func.count().label("total"),
+            func.count()
+            .filter(events.c.event_code.in_(PROTECTED_EVENTS))
+            .label("repairs"),
             func.count().filter(events.c.created_at >= recovery_start).label("recent"),
         )
         .where(events.c.created_at < cutoff)
@@ -68,6 +89,10 @@ def audit_retention_preview(session: Session) -> dict[str, object]:
         cutoff=cutoff.isoformat(),
         older_than_policy=sum(row.total for row in counts),
         within_notification_window=sum(row.recent for row in counts),
+        protected_history=sum(
+            (row.total if row.entity_type in PROTECTED_HISTORY else row.repairs)
+            for row in counts
+        ),
         notification_window_days=RETENTION_DAYS,
         by_entity_type={row.entity_type: row.total for row in counts},
     )
@@ -88,7 +113,24 @@ def main() -> None:
         action="store_true",
         help="Pouze spočítá auditní události starší než nastavená lhůta. Nic nemaže.",
     )
+    mode.add_argument(
+        "--account-access-preview",
+        action="store_true",
+        help="Spočítá neodvolané přístupy vydané před opravou účtu. Nic nemění.",
+    )
     options = parser.parse_args()
+    if options.account_access_preview:
+        with Session(engine) as session:
+            session.execute(
+                text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            )
+            reports = hook_results(
+                "maintenance.account_access", DomainRepository(session)
+            )
+            if not reports:
+                parser.error("Kontrola vyžaduje zapnutou školní agendu.")
+            print(json.dumps({"access_reviews": reports}, sort_keys=True))
+        return
     if options.audit_retention_preview:
         with Session(engine) as session:
             print(json.dumps(audit_retention_preview(session), ensure_ascii=False))

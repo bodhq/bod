@@ -7,12 +7,12 @@ from bod_core.domain.service import DomainService, require
 from bod_core.modules import table_available
 from bod_core.operations.schemas import RevisionCommand
 from bod_core.operations.service import digest, execute, reject
-from bod_core.people.accounts import require_new_activation
 from bod_core.users.models import utcnow
 from pydantic import Field, StrictBool
 from sqlalchemy import Select, func, select, update
 
-from ..people import identity_conflict
+from ..account_bindings import timetable_binding
+from ..people import identity_conflict, reassign_account
 from .models import RegistryStudent
 
 
@@ -21,7 +21,8 @@ class RepairRequest(DomainInput):
         default=False,
         description=(
             "Správce ověřil, že obě ID patří téže fyzické osobě. "
-            "Při změně přiřazení bude účet vyžadovat novou osobní aktivaci. "
+            "Při změně osoby se zruší odběry kalendáře a dosud nevypršelá "
+            "pověření k rozvrhu. Účet bude vyžadovat novou osobní aktivaci. "
             "Pro jinou osobu vydejte samostatný účet."
         ),
     )
@@ -69,8 +70,8 @@ def account_history(
     result.uploaded_files = repo.db.execute(
         select(func.count()).select_from(files).where(files.c.uploaded_by == uid)
     ).scalar_one()
-    if table_available("timetable_calendar_subscriptions"):
-        subscriptions = repo.table("timetable_calendar_subscriptions")
+    subscriptions = timetable_binding(repo, "timetable_calendar_subscriptions")
+    if subscriptions is not None:
         result.active_calendar_subscriptions = binding_count(
             select(
                 subscriptions.c.id,
@@ -80,8 +81,8 @@ def account_history(
                 subscriptions.c.owner_id == uid, subscriptions.c.revoked_at.is_(None)
             )
         )
-    if table_available("timetable_read_grants"):
-        grants = repo.table("timetable_read_grants")
+    grants = timetable_binding(repo, "timetable_read_grants")
+    if grants is not None:
         result.unexpired_timetable_grants = binding_count(
             select(
                 grants.c.id,
@@ -283,8 +284,7 @@ def repair(
                 user = current.access.repo.user(uid, lock=True)
                 if user.person_id != source:
                     reject("stale_revision", "Obnovte náhled opravy.")
-                user.person_id = target
-                require_new_activation(current, user)
+                reassign_account(current, fresh, user, target)
                 imports = repo.table("school_import_identities")
                 repo.db.execute(
                     update(imports).where(imports.c.user_id == uid).values(user_id=None)

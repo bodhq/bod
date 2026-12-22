@@ -21,6 +21,7 @@ from ..repository import (
     referenced_people,
     resolved_lessons,
     retired_occurrence_lessons,
+    room_label,
 )
 from ..schemas import LessonChangesCreate
 from ..substitution import (
@@ -105,10 +106,8 @@ def own_teaching_context(
                         else "replaced"
                     ),
                     "is_retired": retired,
-                    "room_name": room["name"] if room else None,
-                    "original_room_name": original_room["name"]
-                    if original_room
-                    else None,
+                    "room_name": room_label(room),
+                    "original_room_name": room_label(original_room),
                 }
             )
 
@@ -252,7 +251,7 @@ def proposal_context(
                 "teacher_id": teacher_id,
                 "teacher_name": display_name(users[teacher_id]),
                 "room_id": room_id,
-                "room_name": rooms[room_id]["name"] if room_id else None,
+                "room_name": room_label(rooms.get(room_id)),
                 "starts_at": original["starts_at"],
                 "ends_at": original["ends_at"],
                 "change_type": original["change_type"],
@@ -278,7 +277,7 @@ def proposal_context(
                 teacher_id=next_teacher,
                 teacher_name=display_name(users[next_teacher]),
                 room_id=next_room,
-                room_name=rooms[next_room]["name"] if next_room else None,
+                room_name=room_label(rooms.get(next_room)),
                 starts_at=datetime.combine(
                     day, slot["start_time"] if slot else base_start.time(), zone
                 ),

@@ -18,6 +18,7 @@ from ..collections import (
     view,
 )
 from ..models import RegistryCollectionPreparation
+from ..report_access import ReportPermission
 
 router = domain_router("/registry/collections", "registry collection preparation")
 
@@ -26,11 +27,12 @@ router = domain_router("/registry/collections", "registry collection preparation
 def create_collection(
     payload: CollectionCreate, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    permission = ReportPermission.WRITE.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -88,7 +90,7 @@ def create_collection(
             current.repo, fresh, payload, "registry.collection_prepare", None, apply
         )
 
-    return current.transaction(actor, "registry.manage", action)
+    return current.transaction(actor, permission, action)
 
 
 @router.get("", response_model=list[CollectionRead])
@@ -99,14 +101,15 @@ def list_collections(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
-    def read(_fresh: AccessContext) -> list[CollectionRead]:
+    def read(fresh: AccessContext) -> list[CollectionRead]:
         table = current.repo.table("registry_collection_preparations")
         rows = current.repo.db.execute(
             select(table)
@@ -116,24 +119,32 @@ def list_collections(
             .limit(limit)
         ).mappings()
         return [
-            CollectionRead.model_validate(view(dict(row), current.repo)) for row in rows
+            CollectionRead.model_validate(
+                view(
+                    dict(row),
+                    current.repo,
+                    can_export=ReportPermission.EXPORT.allowed(fresh),
+                )
+            )
+            for row in rows
         ]
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.get("/{collection_id}/validation", response_model=CollectionValidation)
 def validate_collection(
     collection_id: UUID, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_collection_preparations",
         RegistryCollectionPreparation,
-        "registry.manage",
+        permission,
     )
 
-    def read(_fresh: AccessContext) -> CollectionValidation:
+    def read(fresh: AccessContext) -> CollectionValidation:
         row = current.repo.one("registry_collection_preparations", id=collection_id)
         snapshots = current.repo.rows(
             "registry_collection_snapshots", collection_id=collection_id
@@ -145,7 +156,8 @@ def validate_collection(
                 revision=record_revision(snapshot),
                 snapshot_id=snapshot["id"],
                 local_validation_completed=True,
-                export_available=snapshot["encrypted_export"] is not None,
+                export_available=snapshot["encrypted_export"] is not None
+                and ReportPermission.EXPORT.allowed(fresh),
                 issues=[
                     CollectionIssue.model_validate(issue)
                     for issue in snapshot["issues"]
@@ -184,4 +196,4 @@ def validate_collection(
             collection_id=collection_id, revision=record_revision(row), issues=issues
         )
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
