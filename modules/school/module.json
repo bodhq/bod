@@ -117,6 +117,7 @@
       "communication.direct": "people.check_direct",
       "notification.types": "identity.service.notification_types",
       "notification.authorize": "identity.service.notification_authorize",
+      "maintenance.account_access": "account_bindings.review_timetable_access",
       "maintenance.cleanup": "identity.service.purge_expired",
       "people.changed": "people.person_changed"
     }

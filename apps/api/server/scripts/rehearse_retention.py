@@ -18,7 +18,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, create_engine
 
 from server.scripts.check_restore import snapshot
-from server.scripts.maintain_records import PROTECTED_HISTORY, audit_retention_preview
+from server.scripts.maintain_records import (
+    PROTECTED_EVENTS,
+    PROTECTED_HISTORY,
+    audit_retention_preview,
+)
 
 
 class Review(BaseModel):
@@ -29,6 +33,7 @@ class Review(BaseModel):
     entity_types: list[str] = Field(min_length=1, max_length=100)
     held_event_ids: list[UUID]
     batch_size: int = Field(ge=1, le=1000)
+    max_batches: int = Field(default=1, ge=1, le=50)
 
 
 def rehearse(
@@ -74,39 +79,49 @@ def rehearse(
         events.c.created_at < as_of - timedelta(days=max(days, RETENTION_DAYS)),
         events.c.entity_type.in_(review.entity_types),
         events.c.entity_type.not_in(PROTECTED_HISTORY),
+        events.c.event_code.not_in(PROTECTED_EVENTS),
         ~held,
     )
-    batch = list(
+    selected = list(
         db.scalars(
             select(events.c.id)
             .where(*eligible)
             .order_by(events.c.created_at, events.c.id)
-            .limit(review.batch_size)
+            .limit(review.batch_size * review.max_batches)
         )
     )
-    revision = digest([review.model_dump(), current["inventory"], batch])
+    batches = [
+        selected[i : i + review.batch_size]
+        for i in range(0, len(selected), review.batch_size)
+    ]
+    revision = digest([review.model_dump(), current["inventory"], selected])
     report.update(
         status="copy_preview",
         holds_checked=True,
         held_events=len(holds),
         restore_compared=True,
         eligible=db.scalar(select(func.count()).select_from(events).where(*eligible)),
-        batch_count=len(batch),
+        batch_count=len(selected),
+        planned_batches=len(batches),
         preview_revision=revision,
     )
     if confirm is not None:
         if confirm != revision:
             raise ValueError
-        removed = set(
-            db.scalars(
-                delete(events)
-                .where(*eligible, events.c.id.in_(batch))
-                .returning(events.c.id)
+        # pri jakekoliv odchylce se vrati vsechny davky v jedne transakci
+        deleted = 0
+        for batch in batches:
+            removed = set(
+                db.scalars(
+                    delete(events)
+                    .where(*eligible, events.c.id.in_(batch))
+                    .returning(events.c.id)
+                )
             )
-        )
-        if removed != set(batch):
-            raise ValueError
-        report.update(status="copy_rehearsed", deleted=len(removed))
+            if removed != set(batch):
+                raise ValueError
+            deleted += len(removed)
+        report.update(status="copy_rehearsed", deleted=deleted)
     return report
 
 
@@ -125,7 +140,7 @@ def main() -> None:
         type=Path,
         help="Výsledek check_restore --compare.",
     )
-    parser.add_argument("--confirm", help="Revize náhledu pro jednu dávku v kopii.")
+    parser.add_argument("--confirm", help="Revize náhledu pro vybrané dávky v kopii.")
     args = parser.parse_args()
     try:
         review = Review.model_validate_json(args.review.read_bytes())

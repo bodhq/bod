@@ -10,11 +10,11 @@ from bod_core.domain.service import instant
 from bod_core.domain.workflows import record_revision
 from bod_core.media.models import MediaFile
 from bod_core.media.storage import MediaStorage
-from bod_core.modules import run_hooks
+from bod_core.modules import hook_results, run_hooks
 from bod_core.notifications.models import NotificationEvent
 from bod_core.notifications.service import RETENTION_DAYS, recover
 from bod_core.users.models import utcnow
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlmodel import Session
 
 # historie tymu cte audit primo, u starych rozvrhu muze chybet cast prevodu
@@ -24,6 +24,9 @@ PROTECTED_HISTORY = (
     "lesson_changes",
     "timetable_versions",
 )
+
+
+PROTECTED_EVENTS = ("registry.account_repaired", "registry.person_identity_linked")
 
 
 def audit_retention_preview(
@@ -65,6 +68,9 @@ def audit_retention_preview(
         select(
             events.c.entity_type,
             func.count().label("total"),
+            func.count()
+            .filter(events.c.event_code.in_(PROTECTED_EVENTS))
+            .label("repairs"),
             func.count().filter(events.c.created_at >= recovery_start).label("recent"),
         )
         .where(events.c.created_at < cutoff)
@@ -78,7 +84,8 @@ def audit_retention_preview(
         older_than_policy=sum(row.total for row in counts),
         within_notification_window=sum(row.recent for row in counts),
         protected_history=sum(
-            row.total for row in counts if row.entity_type in PROTECTED_HISTORY
+            (row.total if row.entity_type in PROTECTED_HISTORY else row.repairs)
+            for row in counts
         ),
         notification_window_days=RETENTION_DAYS,
         by_entity_type={row.entity_type: row.total for row in counts},
@@ -100,7 +107,24 @@ def main() -> None:
         action="store_true",
         help="Pouze spočítá auditní události starší než nastavená lhůta. Nic nemaže.",
     )
+    mode.add_argument(
+        "--account-access-preview",
+        action="store_true",
+        help="Spočítá neodvolané přístupy vydané před opravou účtu. Nic nemění.",
+    )
     options = parser.parse_args()
+    if options.account_access_preview:
+        with Session(engine) as session:
+            session.execute(
+                text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            )
+            reports = hook_results(
+                "maintenance.account_access", DomainRepository(session)
+            )
+            if not reports:
+                parser.error("Kontrola vyžaduje zapnutou školní agendu.")
+            print(json.dumps({"access_reviews": reports}, sort_keys=True))
+        return
     if options.audit_retention_preview:
         with Session(engine) as session:
             print(json.dumps(audit_retention_preview(session), ensure_ascii=False))
