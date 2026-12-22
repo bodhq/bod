@@ -19,6 +19,14 @@ from sqlmodel import Session, SQLModel
 
 # ke kazde vazbe zahrneme i primarni klic, do vystupu jde jen souhrn za tabulku
 LINKS = {
+    "audit_events": (
+        "actor_user_id actor_role_code operation event_code entity_type "
+        "entity_id before_data after_data created_at"
+    ),
+    "data_policies": (
+        "purpose lawful_basis source recipients retention_days retention_rule "
+        "reviewed_by reviewed_at"
+    ),
     "persons": "redirected_to_id is_active",
     "users": (
         "person_id is_active activation_pending must_change_password "
@@ -45,6 +53,11 @@ LINKS = {
         "class_id delegate_id starts_at ends_at can_decide can_view_reason revoked_at"
     ),
     "timetable_calendar_subscriptions": "owner_id student_id role_code revoked_at",
+    "timetable_lesson_change_history": (
+        "lesson_occurrence_id changed_at previous_teacher_id next_teacher_id "
+        "previous_date previous_time_slot_id cancelled"
+    ),
+    "timetable_calendar_archives": "cutoff previous_end",
     "media_links": "file_id source_type source_id",
     "media_files": "uploaded_by size_bytes sha256",
 }
@@ -111,6 +124,10 @@ def media_status(db: Session) -> dict[str, Any]:
 
 def inventory(db: Session) -> dict[str, Any]:
     db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    return snapshot(db)
+
+
+def snapshot(db: Session) -> dict[str, Any]:
     db.execute(text("SET LOCAL TIME ZONE 'UTC'"))
     tables = SQLModel.metadata.tables
     missing = (set(tables) | {"bod_modules"}) - set(
@@ -140,7 +157,7 @@ def inventory(db: Session) -> dict[str, Any]:
             )
         ),
         "inventory": {
-            "format": 1,
+            "format": 2,
             "core_version": settings.version,
             "active_modules": sorted(installed),
             "revisions": revisions,
@@ -171,11 +188,14 @@ def main() -> None:
                 not isinstance(baseline, dict)
                 or baseline.get("ok") is not True
                 or not isinstance(baseline.get("inventory"), dict)
-                or baseline["inventory"].get("format") != 1
+                or baseline["inventory"].get("format") != 2
             ):
                 raise ValueError
         except (OSError, ValueError):
-            parser.error("Původní protokol není platný nebo kontrola neprošla.")
+            parser.error(
+                "Je potřeba úspěšný protokol ve formátu 2. "
+                "Zkontrolujte zdroj a kopii stejnou verzí nástroje."
+            )
         before = baseline["inventory"]
         current = report["inventory"]
         missing = object()
