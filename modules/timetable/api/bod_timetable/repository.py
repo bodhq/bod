@@ -18,6 +18,10 @@ from .calendar_history import PreviousTerm
 SCHOOL_ZONE = ZoneInfo("Europe/Prague")
 
 
+def room_label(room: dict[str, Any] | None) -> str | None:
+    return (room.get("name") or room.get("code")) if room else None
+
+
 def planning_teachers(repo: DomainRepository) -> list[dict[str, Any]]:
     users = repo.table("people")
     from bod_school.people import role_filter
