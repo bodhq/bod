@@ -3,6 +3,7 @@ import type { NotificationRead } from "@bod/api-client";
 import { useQuery } from "@tanstack/react-query";
 
 import { useDomainCommand } from "../../api/hooks/useDomainCommand";
+import { authPaths } from "../../auth/routes";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { notificationsApi } from "../api";
@@ -32,9 +33,12 @@ export function useInbox({ enabled, preview, unread = false, before }: InboxOpti
     if (!item.read_at) read.mutate({ path: `/api/v1/notifications/${item.id}/read`, body: {} });
   }
   function href(item: NotificationRead) {
+    if (item.source_type === "account_security") return authPaths.security;
     return presentation?.href(item.source_type, item.source_id, item.parameters, item.event_type);
   }
   function title(item: NotificationRead) {
+    if (item.event_type === "identity.new_browser") return t("methods.browserAlert");
+    if (item.event_type === "identity.recovered") return t("methods.recoveryAlert");
     return presentation?.title(item.event_type) ?? t("notifications.generic");
   }
   return { inbox, read, count, canMarkAll, markAll, markRead, href, title, presentation };

@@ -6,10 +6,14 @@ import { useSearchParams } from "../../routing";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { Input } from "../../ui/forms/Input";
 import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
+import { AlternativeLogin, PasskeyButton } from "../components/AlternativeLogin";
 import { AuthForm } from "../components/AuthForm";
 import { AuthContent } from "../components/AuthFrame";
 import { FactorInput } from "../components/CodeInput";
+import { useAlternativeLogin } from "../hooks/useAlternativeLogin";
 import { useLoginForm } from "../hooks/useLoginForm";
+import { useLoginMethods } from "../hooks/useLoginMethods";
+import { usePasskeyAutofill } from "../hooks/usePasskeyAutofill";
 import { useSessionCheck } from "../hooks/useSessionCheck";
 import { authPaths, loginDestination } from "../routes";
 
@@ -49,6 +53,8 @@ function LoginForm() {
   const expired = useSearchParams().get("error") === "unauthorized";
   const { state } = useLocation();
   const feedbackId = useId();
+  const methods = useLoginMethods();
+  const alternative = useAlternativeLogin();
   const {
     register,
     errors,
@@ -61,20 +67,51 @@ function LoginForm() {
     factorInvalid,
     error,
   } = useLoginForm();
+  usePasskeyAutofill(
+    methods.passkey &&
+      !showFactor &&
+      !pending &&
+      alternative.step === "password" &&
+      !alternative.action.isPending,
+    alternative.action.mutate,
+  );
 
+  if (alternative.step !== "password")
+    return <AlternativeLogin model={alternative} methods={methods} />;
   return (
     <AuthForm
-      onSubmit={submit}
+      afterSubmit={
+        !showFactor && methods.passkey ? (
+          <PasskeyButton model={alternative} disabled={pending} />
+        ) : null
+      }
+      onSubmit={alternative.action.isPending ? (event) => event.preventDefault() : submit}
       pending={pending}
-      clearError={clearError}
+      disabled={alternative.action.isPending}
+      clearError={() => {
+        clearError?.();
+        if (alternative.action.isError) alternative.action.reset();
+      }}
       feedback={{
         id: feedbackId,
         hint: t(showFactor ? "identity.factorHint" : expired ? "auth.expired" : "auth.description"),
-        error,
+        error: alternative.message ?? error,
       }}
       submitLabel={t(showFactor ? "identity.verifyLogin" : "auth.signIn")}
       alternatives={
         <>
+          {!showFactor && methods.available && (
+            <NavigationButton
+              size="default"
+              disabled={pending || alternative.action.isPending}
+              onClick={() => {
+                clearError?.();
+                alternative.show(methods.school || methods.email ? "choice" : "device");
+              }}
+            >
+              {t(methods.school || methods.email ? "methods.more" : "methods.device")}
+            </NavigationButton>
+          )}
           {showFactor && (
             <NavigationButton size="default" disabled={pending} onClick={switchAccount}>
               {t("identity.otherAccount")}
@@ -104,7 +141,7 @@ function LoginForm() {
           <Input
             label={t("auth.username")}
             error={!!errors.username}
-            autoComplete="username"
+            autoComplete={methods.passkey ? "username webauthn" : "username"}
             autoCapitalize="none"
             spellCheck={false}
             aria-describedby={feedbackId}

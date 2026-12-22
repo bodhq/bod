@@ -12,6 +12,8 @@ import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 import { NavigationLink } from "../../ui/navigation/NavigationButton";
+import { LinkedMethods } from "../components/LinkedMethods";
+import { LoginHistory } from "../components/LoginHistory";
 import { SessionRow } from "../components/SessionRow";
 import { useMfaStatus } from "../hooks/useMfaSettings";
 import { useSecuritySettings } from "../hooks/useSecuritySettings";
@@ -45,6 +47,7 @@ export default function SecurityView() {
   } = model;
   return (
     <>
+      {!firstPassword && canManage && status.data && <LinkedMethods mfa={status.data.enabled} />}
       {canRead && (
         <Section
           icon={<ShieldCheck aria-hidden="true" />}
@@ -206,6 +209,7 @@ export default function SecurityView() {
           </AsyncList>
         </Section>
       )}
+      {canRead && <LoginHistory deviceName={model.deviceName} />}
     </>
   );
 }

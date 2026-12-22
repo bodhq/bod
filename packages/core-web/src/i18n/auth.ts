@@ -1,6 +1,89 @@
 import type { MessageShape } from "./catalog";
 
 export const cs = {
+  "methods.key": "Přístupový klíč",
+  "methods.history": "Historie přihlášení",
+  "methods.historyHint":
+    "Posledních 50 úspěšných přihlášení za 90 dní. Pokud některé nepoznáváte, odhlaste ostatní zařízení a změňte heslo.",
+  "methods.noHistory": "Zatím tu nejsou žádná přihlášení.",
+  "methods.newBrowser": "Nový prohlížeč",
+  "methods.browserAlert": "Přihlášení z nového prohlížeče",
+  "methods.recoveryAlert": "Správce obnovil přístup k vašemu účtu",
+  "methods.skipCode": "Při přihlášení klíčem už kód nezadáváte.",
+  "methods.keepCode": "Škola vyžaduje kód i při přihlášení klíčem.",
+  "methods.restricted": "Škola pro tento účet nepovoluje přidání dalších způsobů přihlášení.",
+  "methods.policy": "Pravidla přihlášení",
+  "methods.policyTitle": "Přihlášení pro roli {{name}}",
+  "methods.policyHint":
+    "Heslo zůstává dostupné. U účtu s více rolemi musí způsob přihlášení povolit všechny role. Zakázáním metody můžete odhlásit i současné uživatele.",
+  "methods.alone": "Přihlášení klíčem bez dalšího kódu",
+  "methods.aloneHint":
+    "Uživatel se ověří přímo na zařízení. Povinné dvoufázové ověření správců má přednost.",
+  "methods.savePolicy": "Uložit pravidla",
+  "methods.noManage": "Pro potvrzení potřebujete oprávnění spravovat vlastní zabezpečení.",
+  "methods.recover": "Obnovit přístup",
+  "methods.recoverTitle": "Obnova přístupu pro {{username}}",
+  "methods.recoverHint":
+    "Nejdřív osobně ověřte totožnost uživatele. Obnova ho odhlásí ze všech zařízení, zruší klíče, školní propojení i dvoufázové ověření a vydá dočasné heslo.",
+  "methods.requireMfa": "Nejprve si zapněte dvoufázové ověření",
+  "methods.confirmUsername": "Pro potvrzení opište {{username}}",
+  "methods.recovered":
+    "Dočasné heslo předejte osobně. Po změně hesla musí uživatel znovu nastavit své způsoby ověření.",
+  "methods.keyInfo": "{{platforms}}. {{rule}}",
+  "methods.platforms": "Apple Hesla, Správce hesel Google, Windows Hello nebo bezpečnostní klíč",
+  "methods.passkey": "Přihlásit se přístupovým klíčem",
+  "methods.more": "Další možnosti přihlášení",
+  "methods.choose": "Vyberte způsob přihlášení.",
+  "methods.cancelled": "Ověření se nedokončilo. Zkuste to znovu nebo použijte heslo.",
+  "methods.school": "Školní účet",
+  "methods.email": "Odkaz e-mailem",
+  "methods.device": "Jiné přihlášené zařízení",
+  "methods.emailHint": "Zadejte e-mail, který máte v bodu ověřený.",
+  "methods.send": "Poslat přihlašovací odkaz",
+  "methods.sent":
+    "Pokud je e-mail ověřený u jednoho aktivního účtu, přijde vám odkaz. Otevřete ho ve stejném prohlížeči.",
+  "methods.schoolHint": "Dokončete přihlášení propojeným školním účtem.",
+  "methods.linkHint": "Potvrďte přihlášení jen v případě, že jste si odkaz vyžádali.",
+  "methods.deviceHint":
+    "Zadejte své uživatelské jméno. Přihlášení pak potvrdíte na zařízení, kde už máte bod otevřený.",
+  "methods.showCode": "Zobrazit kód",
+  "methods.codeHint":
+    "Na druhém zařízení otevřete Nastavení účtu, Zabezpečení a Potvrdit přihlášení. Opište tam tento kód a potvrďte ho. Kód nikomu neposílejte.",
+  "methods.done": "Přihlášení jsem potvrdil/a",
+  "methods.waiting": "Potvrzení zatím není k dispozici. Zkontrolujte kód na druhém zařízení.",
+  "methods.retry": "Přihlášení se nepodařilo dokončit. Začněte znovu.",
+  "methods.settings": "Další způsoby přihlášení",
+  "methods.keys": "Přístupové klíče",
+  "methods.keysMfaHint":
+    "Máte zapnuté dvoufázové ověření. Před uložením nového klíče ověřte své heslo a kód. Pak se otevře nabídka prohlížeče.",
+  "methods.keysHint":
+    "Nejdřív ověřte své heslo k bodu. Pak vás prohlížeč vyzve k uložení klíče. Na sdíleném počítači ho neukládejte.",
+  "methods.name": "Název klíče (nepovinné)",
+  "methods.defaultKey": "Přístupový klíč {{index}}",
+  "methods.continue": "Ověřit a pokračovat",
+  "methods.duplicate": "Tento klíč už máte přidaný. Vyberte jiný klíč nebo zařízení.",
+  "methods.add": "Přidat přístupový klíč",
+  "methods.removeNamed": "Odebrat přístupový klíč {{name}}",
+  "methods.remove": "Odebrat přístupový klíč",
+  "methods.removeHint":
+    "Klíčem „{{name}}“ už se k účtu nepřihlásíte. Ve správci hesel může zůstat uložený.",
+  "methods.used": "Poslední použití",
+  "methods.created": "Přidáno",
+  "methods.link": "Propojit školní účet",
+  "methods.unlink": "Odpojit školní účet",
+  "methods.linkHintSchool": "Po ověření vás přesměrujeme na přihlášení vaší školy.",
+  "methods.confirmLink": "Dokončit propojení",
+  "methods.confirmHint":
+    "Propojte pouze vlastní školní účet. Příště ho budete moci použít k přihlášení.",
+  "methods.unlinkHint": "Po odpojení použijte heslo nebo některý z přístupových klíčů.",
+  "methods.approve": "Potvrdit přihlášení",
+  "methods.approveHint":
+    "Zadejte jen kód, který právě vidíte na svém druhém zařízení. Nepotvrzujte kódy ze zpráv ani po telefonu.",
+  "methods.code": "Kód z druhého zařízení",
+  "methods.approved": "Přihlášení potvrzeno. Dokončete ho na druhém zařízení.",
+  "methods.saved": "Nastavení přihlášení je uložené.",
+  "methods.codeFailed":
+    "Zkontrolujte kód a přihlašovací údaje. Pokud platnost kódu vypršela, vyžádejte si nový.",
   "identity.factor": "Ověřovací nebo záložní kód",
   "identity.factorFailed":
     "Přihlášení se nepodařilo. Zkontrolujte kód, případně se vraťte k přihlašovacím údajům.",
@@ -90,6 +173,87 @@ export const cs = {
 } as const;
 
 export const en = {
+  "methods.key": "Passkey",
+  "methods.history": "Sign-in history",
+  "methods.historyHint":
+    "Up to 50 successful sign-ins from the last 90 days. If you see one you don’t recognize, sign out other devices and change your password.",
+  "methods.noHistory": "No sign-ins recorded yet.",
+  "methods.newBrowser": "New browser",
+  "methods.browserAlert": "Sign-in from a new browser",
+  "methods.recoveryAlert": "An administrator restored access to your account",
+  "methods.skipCode": "You won’t need a code when signing in with a passkey.",
+  "methods.keepCode": "Your school requires a code even when signing in with a passkey.",
+  "methods.restricted": "Your school does not allow additional sign-in methods for this account.",
+  "methods.policy": "Sign-in rules",
+  "methods.policyTitle": "Sign-in rules for {{name}}",
+  "methods.policyHint":
+    "Passwords remain available. All assigned roles must allow a method. Disabling a method can sign users out.",
+  "methods.alone": "Allow passkeys without an additional code",
+  "methods.aloneHint":
+    "The device verifies the user. Mandatory two-step verification for privileged roles takes precedence.",
+  "methods.savePolicy": "Save rules",
+  "methods.noManage": "You need permission to manage your own security settings.",
+  "methods.recover": "Restore access",
+  "methods.recoverTitle": "Restore access for {{username}}",
+  "methods.recoverHint":
+    "Verify the user’s identity in person first. This signs them out everywhere, removes passkeys, the school link and two-step verification, and issues a temporary password.",
+  "methods.requireMfa": "Enable two-step verification first",
+  "methods.confirmUsername": "Enter {{username}} to confirm",
+  "methods.recovered":
+    "Hand over the temporary password in person. After changing it, the user must set up their verification methods again.",
+  "methods.keyInfo": "{{platforms}}. {{rule}}",
+  "methods.platforms": "Apple Passwords, Google Password Manager, Windows Hello or a security key",
+  "methods.passkey": "Sign in with a passkey",
+  "methods.more": "More ways to sign in",
+  "methods.choose": "Choose how to sign in.",
+  "methods.cancelled": "Verification did not finish. Try again or use your password.",
+  "methods.school": "School account",
+  "methods.email": "Email link",
+  "methods.device": "Another signed-in device",
+  "methods.emailHint": "Enter your verified email address.",
+  "methods.send": "Send sign-in link",
+  "methods.sent":
+    "If the address is verified for one active account, a link will arrive. Open it in this browser.",
+  "methods.schoolHint": "Finish signing in with your linked school account.",
+  "methods.linkHint": "Continue only if you requested this link.",
+  "methods.deviceHint":
+    "Enter your username. Approve sign-in on a device where you are already signed in.",
+  "methods.showCode": "Show code",
+  "methods.codeHint":
+    "On your other device open Account settings, Security, then Approve sign-in. Enter and confirm this code there. Never share it.",
+  "methods.done": "I approved sign-in",
+  "methods.waiting": "No approval yet. Check the code on the other device.",
+  "methods.retry": "Sign-in could not be completed. Start again.",
+  "methods.settings": "Other ways to sign in",
+  "methods.keys": "Passkeys",
+  "methods.keysMfaHint":
+    "Two-factor authentication is on. Verify your password and code before adding a new passkey. Your browser will then ask you to save it.",
+  "methods.keysHint":
+    "Verify your bod password first. Your browser will then ask you to save a passkey. Do not save it on a shared computer.",
+  "methods.name": "Passkey name (optional)",
+  "methods.defaultKey": "Passkey {{index}}",
+  "methods.continue": "Verify and continue",
+  "methods.duplicate": "This passkey is already registered. Choose another passkey or device.",
+  "methods.add": "Add passkey",
+  "methods.removeNamed": "Remove passkey {{name}}",
+  "methods.remove": "Remove passkey",
+  "methods.removeHint":
+    "You will no longer be able to sign in with “{{name}}”. It may still be saved in your password manager.",
+  "methods.used": "Last used",
+  "methods.created": "Added",
+  "methods.link": "Link school account",
+  "methods.unlink": "Unlink school account",
+  "methods.linkHintSchool": "After verification you will be redirected to your school.",
+  "methods.confirmLink": "Finish linking",
+  "methods.confirmHint": "Only link your own school account. You can use it to sign in next time.",
+  "methods.unlinkHint": "After unlinking, use your password or a passkey to sign in.",
+  "methods.approve": "Approve sign-in",
+  "methods.approveHint":
+    "Only enter the code you see on your other device. Never approve a code sent in a message or read over the phone.",
+  "methods.code": "Code from the other device",
+  "methods.approved": "Approved. Finish signing in on your other device.",
+  "methods.saved": "Sign-in settings saved.",
+  "methods.codeFailed": "Check the code and your credentials. Request a new code if it expired.",
   "identity.factor": "Authenticator or recovery code",
   "identity.factorFailed": "Sign-in failed. Check the code or return to your sign-in details.",
   "identity.factorFor": "Complete sign-in for {{username}}.",

@@ -135,6 +135,7 @@ export function useSecuritySettings() {
         ? ["current"]
         : [];
   return {
+    deviceName,
     currentPassword,
     setCurrentPassword: (value: string) => updatePassword(setCurrentPassword, value),
     newPassword,
