@@ -24,7 +24,7 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { gradeCategory } from "../../classes/grade-category";
+import { gradeCategory } from "../grade-category";
 import { useFilteredGroup } from "../hooks/useFilteredGroup";
 
 export function FilteredGroupDialog({

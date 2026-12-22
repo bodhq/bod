@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { gradeCategory } from "../classes/grade-category";
+import { gradeCategory } from "../groups/grade-category";
 import { groupCategory } from "../groups/membership";
 import { registryResource } from "../registry/resource";
 

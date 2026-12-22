@@ -15,7 +15,7 @@ import {
 import { Download, Upload } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 
-import { gradeCategory } from "../../classes/grade-category";
+import { gradeCategory } from "../../groups/grade-category";
 import { genders } from "../class-names";
 import { importKinds, recordKinds, separators, templateFields } from "../model";
 

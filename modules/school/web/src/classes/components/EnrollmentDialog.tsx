@@ -22,7 +22,7 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { gradeCategory } from "../grade-category";
+import { gradeCategory } from "../../groups/grade-category";
 import { useBulkEnrollment } from "../hooks/useBulkEnrollment";
 import { EnrollmentReview } from "./EnrollmentReview";
 export function EnrollmentDialog({

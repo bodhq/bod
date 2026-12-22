@@ -21,7 +21,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
-import { gradeCategory } from "../../classes/grade-category";
+import { gradeCategory } from "../grade-category";
 import { useAutomaticGroupBuilder } from "../hooks/useAutomaticGroupBuilder";
 
 export function AutomaticGroupBuilder({

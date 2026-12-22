@@ -15,7 +15,7 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { gradeCategory } from "../../classes/grade-category";
+import { gradeCategory } from "../grade-category";
 import { type StudentSelectionOptions, useStudentSelection } from "../hooks/useStudentSelection";
 import { groupCategory } from "../membership";
 
