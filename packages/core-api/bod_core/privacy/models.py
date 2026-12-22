@@ -11,6 +11,9 @@ from bod_core.users.models import utcnow
 
 class DataPolicy(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "data_policies"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"dataset", "retention_days", "reviewed_at"}
+    )
     dataset: str = Field(primary_key=True, max_length=100)
     purpose: str
     lawful_basis: str
