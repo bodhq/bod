@@ -84,6 +84,8 @@ export const cs = {
   "report.scopeYes": "Škole stačí základní soubor",
   "report.scopeNo": "Jsou potřeba další soubory",
   "report.institution": "{{name}} (IZO {{izo}})",
+  "report.view": "Zobrazit výkazový záznam",
+  "report.readHint": "Otevřete poslední verzi záznamu. Údaje můžete pouze číst.",
   "report.recordsHint":
     "Vyberte žáka nebo otevřete poslední verzi záznamu. Oprava zachová původní verzi.",
   "report.add": "Přidat výkazový záznam",
@@ -350,6 +352,8 @@ export const en = {
   "report.scopeYes": "The primary file is sufficient",
   "report.scopeNo": "Additional files are required",
   "report.institution": "{{name}} (IZO {{izo}})",
+  "report.view": "View report record",
+  "report.readHint": "Open the latest version of a record. You have read-only access.",
   "report.recordsHint":
     "Choose a student or open the latest record. Corrections preserve the original version.",
   "report.add": "Add reporting record",

@@ -31,6 +31,7 @@ import {
   useSchoolAdministrationActions,
 } from "../../api";
 import { useCollectionReview } from "../hooks/useCollectionReview";
+import { useReportAccess } from "../hooks/useReportAccess";
 import { CollectionSnapshots } from "./CollectionSnapshots";
 import { ReportRepair } from "./ReportRepair";
 
@@ -60,16 +61,17 @@ export function CollectionDetail({
   onClose: () => void;
 }) {
   const { t } = useTranslation("school");
+  const access = useReportAccess();
   const review = useCollectionReview(collection.id);
   const validation = useQuery(administrationQueries.validation(collection.id));
   const tests = usePagedRows((offset) =>
-    administrationQueries.externalTests(collection.id, offset),
+    administrationQueries.externalTests(access?.history ? collection.id : "", offset),
   );
   const [recording, setRecording] = useState(false);
   const [preflight, setPreflight] = useState(false);
   if (review.repair)
     return <ReportRepair collection={collection} target={review.repair} review={review} />;
-  if (recording)
+  if (access?.approve && recording)
     return <ExternalTestForm collection={collection} onClose={() => setRecording(false)} />;
   if (preflight)
     return <PreflightForm collection={collection.id} onClose={() => setPreflight(false)} />;
@@ -115,34 +117,38 @@ export function CollectionDetail({
           </NavigationButton>
         </div>
       </Panel>
-      {collection.profile_id && (
+      {collection.profile_id && (access?.history || access?.approve) && (
         <CollectionSnapshots key={collection.id} id={collection.id} review={review} />
       )}
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={t("admin.externalTests")}
-          description={t("admin.externalTestHint")}
-          actions={
-            <NavigationButton size="default" onClick={() => setRecording(true)}>
-              {t("admin.recordTest")}
-            </NavigationButton>
-          }
-        />
-        {tests.isPending ? (
-          <LoadingState />
-        ) : tests.error ? (
-          <ErrorState error={tests.error} onRetry={() => tests.refetch()} />
-        ) : !rows.length ? (
-          <EmptyState title={t("admin.noTests")} />
-        ) : (
-          <ul className="ui-plain-list">
-            {rows.map((row) => (
-              <TestResult key={row.id} row={row} />
-            ))}
-          </ul>
-        )}
-        {tests.isSuccess && <LoadMore {...tests.continuation} />}
-      </Panel>
+      {(access?.history || access?.approve) && (
+        <Panel className="ui-stack">
+          <PanelHeader
+            title={t("admin.externalTests")}
+            description={t("admin.externalTestHint")}
+            actions={
+              access?.approve && (
+                <NavigationButton size="default" onClick={() => setRecording(true)}>
+                  {t("admin.recordTest")}
+                </NavigationButton>
+              )
+            }
+          />
+          {!access?.history ? null : tests.isPending ? (
+            <LoadingState />
+          ) : tests.error ? (
+            <ErrorState error={tests.error} onRetry={() => tests.refetch()} />
+          ) : !rows.length ? (
+            <EmptyState title={t("admin.noTests")} />
+          ) : (
+            <ul className="ui-plain-list">
+              {rows.map((row) => (
+                <TestResult key={row.id} row={row} />
+              ))}
+            </ul>
+          )}
+          {access?.history && tests.isSuccess && <LoadMore {...tests.continuation} />}
+        </Panel>
+      )}
     </div>
   );
 }

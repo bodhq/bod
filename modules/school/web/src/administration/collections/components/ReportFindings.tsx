@@ -12,12 +12,14 @@ import {
   MoreRows,
   NavigationButton,
   RecordRow,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { reportIssueKey } from "../../../i18n/report-issues";
 import { registryQueries } from "../../../registry/api";
+import { useReportAccess } from "../hooks/useReportAccess";
 import { studentName } from "./ReportingRecords";
 
 const pageSize = 20;
@@ -32,7 +34,9 @@ export function ReportFindings({
   busy: boolean;
 }) {
   const { t } = useTranslation("school");
-  const hasStudents = issues.some((issue) => !!issue.student_id);
+  const access = useReportAccess();
+  const can = usePermissions();
+  const hasStudents = can("registry.manage") && issues.some((issue) => !!issue.student_id);
   const students = useQuery({ ...registryQueries.students(true), enabled: hasStudents });
   if (!issues.length) return <p role="status">{t("review.clear")}</p>;
   const byId = new Map(students.isSuccess ? students.data.map((row) => [row.id, row]) : []);
@@ -41,7 +45,7 @@ export function ReportFindings({
   const matches = issues.flatMap((issue, index) => {
     const severity = issue.severity ?? "error";
     if (review.severity !== "all" && severity !== review.severity) return [];
-    const student = issue.student_id ? byId.get(issue.student_id) : undefined;
+    const student = hasStudents && issue.student_id ? byId.get(issue.student_id) : undefined;
     const identified =
       student && (!issue.person_id || issue.person_id === student.person_id) ? student : undefined;
     const name = identified ? studentName(identified) : "";
@@ -114,7 +118,7 @@ export function ReportFindings({
                   actions={
                     target && (
                       <>
-                        {(issue.record_id || canCreate) && (
+                        {access?.write && (issue.record_id || canCreate) && (
                           <NavigationButton
                             size="default"
                             disabled={busy}

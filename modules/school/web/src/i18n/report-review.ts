@@ -6,7 +6,7 @@ export const cs = {
     "XML obsahuje osobní údaje žáků včetně rodných čísel, pokud jsou vyplněná. Ověřte verzi výkazu a soubor uložte na místo přístupné jen oprávněným osobám.",
   "review.file": "Soubor",
   "review.manageAccess":
-    "Toto oprávnění umožňuje číst výkazové údaje žáků a stáhnout celý soubor XML včetně rodných čísel. Pro samotné odborné posouzení stačí právo posuzovat výkaz a pověření školy.",
+    "V původním režimu zahrnuje správa matriky i výkazy a stažení XML s rodnými čísly. V odděleném režimu správce přiděluje práva k výkazům zvlášť.",
   "review.expertAccess": "Odborník potřebuje také platné pověření pro konkrétní školu.",
   "review.studyChanged":
     "Událost se mezitím změnila. Vraťte se do průběhu studia a zkontrolujte aktuální záznam.",
@@ -42,7 +42,7 @@ export const en = {
     "The XML contains personal student data, including national IDs where provided. Check the version and store the file where only authorised people can access it.",
   "review.file": "File",
   "review.manageAccess":
-    "This permission allows reading student report data and downloading the full XML file including national IDs. Expert review alone requires review permission and a school assignment.",
+    "In legacy mode, registry management includes reports and XML downloads containing national IDs. In split mode, report permissions are granted separately.",
   "review.expertAccess": "The reviewer also needs a current assignment for the school.",
   "review.studyChanged":
     "The event has changed. Return to the study history and check the current record.",

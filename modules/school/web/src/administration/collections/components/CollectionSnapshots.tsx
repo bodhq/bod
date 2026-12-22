@@ -19,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { reportIssueKey } from "../../../i18n/report-issues";
 import { reporting, useReportingActions } from "../api";
+import { useReportAccess } from "../hooks/useReportAccess";
 import { ReportFindings } from "./ReportFindings";
 import { ReportReceipts } from "./ReportReceipts";
 
@@ -46,7 +47,8 @@ function SavedFindings({ issues }: { issues: ReportIssue[] }) {
 
 export function CollectionSnapshots({ id, review }: { id: string; review: CollectionReview }) {
   const { t } = useTranslation("school");
-  const list = useQuery(reporting.snapshots(id));
+  const access = useReportAccess();
+  const list = useQuery({ ...reporting.snapshots(id), enabled: !!access?.history });
   const { selected, select, preview } = review;
   const create = useReportingActions();
   const plan = preview.isSuccess && preview.data.collection_id === id ? preview.data : undefined;
@@ -61,17 +63,19 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
         }
         description={t("report.localOnly")}
         actions={
-          <Button
-            variant="secondary"
-            isLoading={preview.isPending}
-            disabled={create.isPending}
-            onClick={() => {
-              create.reset();
-              preview.mutate();
-            }}
-          >
-            {t("report.check")}
-          </Button>
+          access?.approve && (
+            <Button
+              variant="secondary"
+              isLoading={preview.isPending}
+              disabled={create.isPending}
+              onClick={() => {
+                create.reset();
+                preview.mutate();
+              }}
+            >
+              {t("report.check")}
+            </Button>
+          )
         }
       />
       {preview.isError && <ErrorState error={preview.error} />}
@@ -103,7 +107,7 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
           {create.isError && <ErrorState error={create.error} />}
         </div>
       )}
-      {list.isPending ? (
+      {!access?.history ? null : list.isPending ? (
         <LoadingState />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={list.refetch} />
@@ -127,6 +131,7 @@ export function CollectionSnapshots({ id, review }: { id: string; review: Collec
 
 function SnapshotDetail({ id, snapshot }: { id: string; snapshot: string }) {
   const { t } = useTranslation("school");
+  const access = useReportAccess();
   const detail = useQuery(reporting.snapshot(id, snapshot));
   const confirm = useConfirm();
   const checkSession = useCommandSession();
@@ -143,6 +148,7 @@ function SnapshotDetail({ id, snapshot }: { id: string; snapshot: string }) {
         }
         description={<DateText value={row.created_at} includeTime />}
         actions={
+          access?.export &&
           row.export_available && (
             <Button
               disabled={detail.isFetching}

@@ -25,6 +25,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { reporting, useReportingActions } from "../api";
+import { useReportAccess } from "../hooks/useReportAccess";
 
 export function ReportReceipts({
   snapshot,
@@ -36,9 +37,11 @@ export function ReportReceipts({
   reload: () => void;
 }) {
   const { t } = useTranslation("school");
+  const access = useReportAccess();
   const receipts = useQuery(reporting.receipts(snapshot.collection_id, snapshot.id));
   const [editing, edit] = useState<{ previous?: ReceiptRead; hash: string }>();
   const hash = snapshot.export_sha256;
+  const writable = access?.approve && access.export && snapshot.export_available;
   if (receipts.isPending) return <LoadingState />;
   if (receipts.isError) return <ErrorState error={receipts.error} onRetry={receipts.refetch} />;
   const [latest, ...history] = receipts.data;
@@ -56,7 +59,7 @@ export function ReportReceipts({
         }}
       />
     );
-  if (!latest && !snapshot.export_available && !editing) return null;
+  if (!latest && !writable && !editing) return null;
   const changed =
     mismatch ||
     !snapshot.export_available ||
@@ -69,7 +72,7 @@ export function ReportReceipts({
         description={t("report.receiptHint")}
         actions={
           hash &&
-          snapshot.export_available && (
+          writable && (
             <NavigationButton
               size="default"
               disabled={refreshing || receipts.isFetching}
@@ -97,7 +100,7 @@ export function ReportReceipts({
           </ul>
         </details>
       )}
-      {editing && (
+      {writable && editing && (
         <ReceiptForm
           snapshot={snapshot}
           changed={changed}

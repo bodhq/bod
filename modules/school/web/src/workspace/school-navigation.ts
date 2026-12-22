@@ -74,7 +74,7 @@ export const schoolAdministrationSections = [
     id: "collections",
     titleKey: "admin.collections",
     icon: FileCheck2,
-    permission: "registry.manage",
+    permission: "registry.report.read",
   },
   {
     id: "approvals",
@@ -82,7 +82,12 @@ export const schoolAdministrationSections = [
     icon: FileCheck2,
     permission: "registry.profile.approve",
   },
-  { id: "codeLists", titleKey: "admin.codeLists", icon: ListChecks, permission: "registry.manage" },
+  {
+    id: "codeLists",
+    titleKey: "admin.codeLists",
+    icon: ListChecks,
+    permission: "registry.report.read",
+  },
   {
     id: "incidents",
     titleKey: "admin.incidents",

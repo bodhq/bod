@@ -12,11 +12,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { reporting } from "../api";
+import { CollectionsView } from "./CollectionsView";
 import { ReportProfiles } from "./ReportProfiles";
 
-export function ExpertReview() {
+export function ReportInstitutions({ expert }: { expert: boolean }) {
   const { t } = useTranslation("school");
-  const schools = useQuery(reporting.schools());
+  const schools = useQuery(reporting.schools(expert));
   const [selected, select] = useState("");
   const school =
     schools.data?.find((row) => row.id === selected) ??
@@ -24,13 +25,16 @@ export function ExpertReview() {
   return (
     <div className="ui-stack">
       <Panel className="ui-stack">
-        <PanelHeader title={t("report.expertReview")} />
+        <PanelHeader title={t(expert ? "report.expertReview" : "admin.collections")} />
         {schools.isError ? (
           <ErrorState error={schools.error} onRetry={schools.refetch} />
         ) : schools.isPending ? (
           <LoadingState />
         ) : !schools.data.length ? (
-          <EmptyState title={t("report.noAssignment")} description={t("report.assignmentHint")} />
+          <EmptyState
+            title={t(expert ? "report.noAssignment" : "admin.noInstitutions")}
+            description={expert ? t("report.assignmentHint") : undefined}
+          />
         ) : schools.data.length === 1 && school ? (
           <TextContent>
             {t("report.institution", { name: school.name, izo: school.izo })}
@@ -51,7 +55,13 @@ export function ExpertReview() {
           </Select>
         )}
       </Panel>
-      {schools.isSuccess && school && <ReportProfiles key={school.id} institution={school} />}
+      {schools.isSuccess &&
+        school &&
+        (expert ? (
+          <ReportProfiles key={school.id} institution={school} />
+        ) : (
+          <CollectionsView key={school.id} institution={school} />
+        ))}
     </div>
   );
 }

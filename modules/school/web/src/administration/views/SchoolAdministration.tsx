@@ -6,6 +6,7 @@ import {
   Panel,
   PanelHeader,
   Select,
+  usePermissions,
   useQueryValue,
   useTranslation,
 } from "@bod/core";
@@ -22,7 +23,7 @@ import {
 import { administrationQueries } from "../api";
 import { CodeLists } from "../collections/components/CodeLists";
 import { CollectionsView } from "../collections/views/CollectionsView";
-import { ExpertReview } from "../collections/views/ExpertReview";
+import { ReportInstitutions } from "../collections/views/ReportInstitutions";
 import { DocumentsView } from "../documents/views/DocumentsView";
 import { StudyHistory } from "../history/views/StudyHistory";
 import { IncidentsView } from "../incidents/views/IncidentsView";
@@ -36,11 +37,14 @@ export function SchoolAdministration({
   section: SchoolAdministrationSection;
   onProfile: () => void;
 }) {
+  const can = usePermissions();
   if (section === "corrections") return <CorrectionQueue />;
   if (section === "incidents") return <IncidentsView />;
   if (section === "people") return <PeopleView />;
   if (section === "issuance") return <IssuedAccess />;
-  if (section === "approvals") return <ExpertReview />;
+  if (section === "approvals") return <ReportInstitutions expert />;
+  if (section === "collections" && !can("registry.manage"))
+    return <ReportInstitutions expert={false} />;
   if (section === "codeLists") return <CodeLists />;
   return <RegistryAdministration key={section} section={section} onProfile={onProfile} />;
 }
