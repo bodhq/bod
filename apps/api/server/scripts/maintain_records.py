@@ -2,7 +2,13 @@ import argparse
 import json
 from datetime import timedelta
 
-from bod_core.auth.models import IdentityDelivery, IdentityRateBucket, IdentityToken
+from bod_core.auth.history import HISTORY_DAYS
+from bod_core.auth.models import (
+    IdentityDelivery,
+    IdentityRateBucket,
+    IdentityToken,
+    LoginHistory,
+)
 from bod_core.config import settings
 from bod_core.database import engine
 from bod_core.domain.repository import DomainRepository
@@ -96,6 +102,14 @@ def main() -> None:
         if options.backfill_notifications:
             run_hooks("notification.backfill", repo)
         recover(repo)
+        from sqlalchemy import delete
+        from sqlmodel import col
+
+        session.execute(
+            delete(LoginHistory).where(
+                col(LoginHistory.created_at) <= utcnow() - timedelta(days=HISTORY_DAYS)
+            )
+        )
         run_hooks("maintenance.cleanup", session)
         for file in repo.rows("media_files"):
             if instant(file["expires_at"]) < utcnow() and not repo.rows(

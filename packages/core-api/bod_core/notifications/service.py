@@ -89,6 +89,11 @@ def deliver(repo: DomainRepository, event: dict[str, Any]) -> None:
 def allowed(
     repo: DomainRepository, actor: AccessContext, event: dict[str, Any]
 ) -> bool:
+    if event["source_type"] == "account_security":
+        return event["source_id"] == str(actor.user.id) and event["event_type"] in {
+            "identity.new_browser",
+            "identity.recovered",
+        }
     checks = hook_results("notification.authorize", repo, actor, event)
     return any(result is True for result in checks) and not any(
         result is False for result in checks

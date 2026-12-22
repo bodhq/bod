@@ -264,6 +264,23 @@ def notification_push_delivery(connection: Connection) -> None:
 
 from .people.migrations import person_identity  # noqa: E402
 
+
+def login_methods(connection: Connection) -> None:
+    for name in ("auth_passkeys", "auth_school_logins"):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+
+
+def login_security(connection: Connection) -> None:
+    connection.execute(
+        text(
+            "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS "
+            "login_method varchar(16) NOT NULL DEFAULT 'password'"
+        )
+    )
+    for name in ("auth_login_policies", "auth_login_history"):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+
+
 CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     add_user_locale,
     operational_contracts,
@@ -276,6 +293,8 @@ CORE_UPGRADES: tuple[Callable[[Connection], None], ...] = (
     notification_push_devices,
     person_identity,
     notification_push_delivery,
+    login_methods,
+    login_security,
 )
 
 

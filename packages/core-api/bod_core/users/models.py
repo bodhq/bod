@@ -160,6 +160,23 @@ def invalidate_changed_contact(mapper: Any, connection: Any, user: User) -> None
         sessions = SQLModel.metadata.tables.get("auth_sessions")
         if sessions is not None:
             connection.execute(delete(sessions).where(sessions.c.user_id == user.id))
+    if (
+        person_changed
+        or state.attrs.is_active.history.has_changes()
+        and not user.is_active
+        or (
+            state.attrs.must_change_password.history.has_changes()
+            and user.must_change_password
+        )
+    ):
+        from sqlalchemy import delete
+
+        for name in ("auth_passkeys", "auth_school_logins"):
+            credential = SQLModel.metadata.tables.get(name)
+            if credential is not None:
+                connection.execute(
+                    delete(credential).where(credential.c.user_id == user.id)
+                )
     email_changed = state.attrs.email.history.has_changes()
     if email_changed:
         user.email_verified_at = None

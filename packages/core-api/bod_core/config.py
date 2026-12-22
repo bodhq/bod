@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     )
     session_activity_interval_seconds: int = Field(default=300, gt=0)
 
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
     smtp_host: str | None = None
     smtp_port: int = Field(default=587, ge=1, le=65535)
     smtp_sender: str | None = None

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
+import bod_core.auth.methods as methods
 import bod_core.database as database
 import pytest
 import server.main as main
@@ -74,6 +75,7 @@ def db_engine(
             monkeypatch.setattr(settings, "cookie_secure", False)
             redis = cast(Redis, FakeRedis())
             monkeypatch.setattr(main, "get_redis_client", lambda: redis)
+            monkeypatch.setattr(methods, "get_redis_client", lambda: redis)
             limiter = LoginAttemptLimiter(redis)
             main.app.dependency_overrides[get_login_attempt_limiter] = lambda: limiter
             try:
