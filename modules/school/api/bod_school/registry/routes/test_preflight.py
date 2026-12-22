@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from ..models import RegistryCollectionPreparation, RegistryExternalTestResult
 from ..report_access import ReportPermission
-from ..report_profile import PROFILE_ID
+from ..report_profile import PROFILE_ID, REFERENCE_DATE, ReportIssue
 from ..test_preflight import (
     PreflightInput,
     PreflightRead,
@@ -70,7 +70,23 @@ def preflight(
         if collection.get("profile_id") == PROFILE_ID:
             from ..xml_validation import validate_xml
 
-            result = validate_xml(content)
+            institution = current.repo.one(
+                "registry_institutions", id=collection["institution_id"]
+            )
+            result = validate_xml(
+                content, expected_school=(institution["izo"], collection["school_part"])
+            )
+            if (
+                collection["reference_date"] != REFERENCE_DATE
+                or collection["collection_code"] != "M8"
+                or institution["kind"].casefold() not in {"ss", "secondary_school"}
+            ):
+                result["local_valid"] = False
+                result["issues"].append(
+                    ReportIssue(
+                        code="registry_profile_collection_unsupported"
+                    ).model_dump(mode="json")
+                )
             top_issue = next(
                 (
                     item["code"]

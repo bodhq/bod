@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any
 
+from bod_core.operations.service import digest
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
@@ -14,7 +15,9 @@ from .report_profile import (
 )
 
 
-def validate_xml(content: bytes) -> dict[str, Any]:
+def validate_xml(
+    content: bytes, *, expected_school: tuple[str, str | None] | None = None
+) -> dict[str, Any]:
     issues: list[ReportIssue] = []
     malformed = False
     try:
@@ -63,6 +66,7 @@ def validate_xml(content: bytes) -> dict[str, Any]:
         if not records:
             issues.append(ReportIssue(code="registry_collection_empty"))
         definitions = {field.name: field for field in FIELDS}
+        seen: set[str] = set()
         for index, record in enumerate(records):
             if record.attrib:
                 issues.append(ReportIssue(code="registry_xml_record_attributes"))
@@ -109,6 +113,26 @@ def validate_xml(content: bytes) -> dict[str, Any]:
                             path=["records", str(index), definition.name],
                         )
                     )
+            # shodna veta neni dalsi studium ani oprava puvodniho zaznamu
+            fingerprint = digest(attributes)
+            if fingerprint in seen:
+                issues.append(
+                    ReportIssue(
+                        code="registry_xml_record_duplicate",
+                        path=["records", str(index)],
+                    )
+                )
+            seen.add(fingerprint)
+            if expected_school is not None:
+                for key, expected in zip(("IZO", "CAST"), expected_school, strict=True):
+                    if expected is None or attributes.get(key) != expected:
+                        issues.append(
+                            ReportIssue(
+                                code="registry_xml_collection_mismatch",
+                                field=key,
+                                path=["records", str(index), key],
+                            )
+                        )
             if attributes.get("RDAT") != REFERENCE_DATE.isoformat():
                 issues.append(
                     ReportIssue(
