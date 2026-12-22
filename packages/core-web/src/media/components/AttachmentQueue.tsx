@@ -5,12 +5,15 @@ import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import {
   mediaAccept,
+  mediaExtensionCount,
   mediaFileKey,
-  mediaFormats,
   mediaSizeLimit,
+  mediaType,
   selectMediaFiles,
 } from "../upload";
 import { LocalAttachment } from "./AttachmentPreview";
+
+const limitMiB = mediaSizeLimit / 1024 ** 2;
 
 export function useMediaSelection() {
   const { t } = useTranslation();
@@ -18,12 +21,12 @@ export function useMediaSelection() {
     const selection = selectMediaFiles(multiple ? files : [], incoming, multiple ? limit : 1);
     const skipped = selection.rejected[0];
     if (!skipped) return { files: selection.files, error: "" };
-    if (!multiple) return { files, error: t("media.invalid") };
+    if (!multiple) return { files, error: t("media.invalid", { limitMiB }) };
     const reason = !skipped.size
       ? t("media.emptyFile")
       : skipped.size > mediaSizeLimit
-        ? t("media.tooLarge")
-        : !mediaFormats.has(skipped.type)
+        ? t("media.tooLarge", { limitMiB })
+        : !mediaType(skipped)
           ? t("media.unsupported")
           : t("media.tooMany");
     return {
@@ -118,7 +121,7 @@ export function AttachmentPicker({
         className="media-drop"
         aria-label={label}
         aria-describedby={id}
-        title={t("media.accepted")}
+        title={t("media.accepted", { formats: mediaExtensionCount, limitMiB })}
         onPaste={(event) => {
           if (!event.clipboardData.files.length) return;
           event.preventDefault();
@@ -151,9 +154,9 @@ export function AttachmentPicker({
         <span className="media-drop-hint">
           {t(multiple ? "media.dropFiles" : "media.dropFile")}
         </span>
-        <span className="media-meta">{t("media.maxSize")}</span>
+        <span className="media-meta">{t("media.maxSize", { limitMiB })}</span>
         <span id={id} className="sr-only">
-          {t("media.accepted")}
+          {t("media.accepted", { formats: mediaExtensionCount, limitMiB })}
         </span>
       </NavigationButton>
       {error && (

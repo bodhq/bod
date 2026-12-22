@@ -97,7 +97,11 @@ export function RoomTransferBoard({
           disabled={busy}
         >
           {setup.coverage.map(({ room, counts }) => (
-            <option key={room.id} value={room.id}>
+            <option
+              data-category={t(counts.missing ? "board.incompleteRoutes" : "board.completeRoutes")}
+              key={room.id}
+              value={room.id}
+            >
               {counts.missing
                 ? t("board.originOption", { name: roomOption(room), count: counts.missing })
                 : roomOption(room)}

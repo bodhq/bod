@@ -10,6 +10,7 @@ import { Dialog } from "./Dialog";
 interface Confirmation {
   title: string;
   description: string;
+  details?: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
   tone?: ButtonProps["tone"];
@@ -50,6 +51,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         busy={busy}
         size="compact"
       >
+        {request?.details}
         {error && <ErrorState className="mt-4" message={error} />}
         <FormActions
           onCancel={close}

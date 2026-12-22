@@ -6,6 +6,12 @@ import { GradingLoadingView } from "./workspace/views/GradingLoadingView";
 
 export const definition: ModuleDefinition = {
   id: "grading",
+  permissionNotes: {
+    "grading.manage": {
+      message: { namespace: "grading", key: "manageGradesOnly" },
+      unless: "grading.write",
+    },
+  },
   loading: GradingLoadingView,
   navigation: {
     get title() {

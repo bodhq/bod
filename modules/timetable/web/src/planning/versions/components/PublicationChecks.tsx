@@ -118,7 +118,10 @@ export function PublicationChecks({
     }
     const localEntry = model.entries.find((row) => context.entry_ids?.includes(String(row.id)));
     if (localEntry) {
-      onLocate(String(localEntry.id), context.cycle_week_id ?? "");
+      onLocate(
+        String(localEntry.id),
+        String(localEntry.cycle_week_id ?? context.cycle_week_id ?? ""),
+      );
       return;
     }
     const step =
@@ -143,6 +146,7 @@ export function PublicationChecks({
     group: model.group,
     name: model.name,
     entries: model.entries,
+    terms: { slots: model.slots, weeks: model.weeks },
   };
   const findings = historical ? [] : (publication?.issues ?? []);
   const entryIds = new Set(model.entries.map((row) => String(row.id)));
@@ -290,6 +294,7 @@ export function PublicationChecks({
       </>
     );
   };
+  const needsReview = !historical && complete && model.publicationReady && warnings.length > 0;
   const status = needsPeriod
     ? "publication.periodFirst"
     : published
@@ -302,9 +307,11 @@ export function PublicationChecks({
             ? "publication.checksIncomplete"
             : overlap
               ? "publication.chooseValidity"
-              : model.publicationReady
-                ? "review.ready"
-                : "review.notReady";
+              : needsReview
+                ? "review.assessBeforePublishing"
+                : model.publicationReady
+                  ? "review.ready"
+                  : "review.notReady";
   const StatusIcon =
     archived || needsPeriod
       ? CalendarRange
@@ -312,9 +319,10 @@ export function PublicationChecks({
         ? RefreshCw
         : complete && overlap
           ? CalendarRange
-          : published || (complete && model.publicationReady)
+          : published || (complete && model.publicationReady && !needsReview)
             ? CircleCheck
             : CircleAlert;
+  const counted = (label: string, count: number) => t("review.categoryCount", { label, count });
   const visibleGroups =
     currentView === "blockers"
       ? publicationGroups(blockingFindings, errors)
@@ -325,6 +333,7 @@ export function PublicationChecks({
   return (
     <Panel id="publication-checks" tabIndex={-1} className="ui-stack">
       <PanelHeader
+        actionLayout="inline"
         title={<span role="status">{t(status)}</span>}
         icon={<StatusIcon size={19} />}
         description={
@@ -359,7 +368,7 @@ export function PublicationChecks({
               <NavigationButton
                 title={t("studio.backToTimetable")}
                 aria-label={t("studio.backToTimetable")}
-                size="default"
+                size="icon"
                 onClick={onEdit}
               >
                 <ArrowLeft size={18} aria-hidden="true" />
@@ -391,7 +400,7 @@ export function PublicationChecks({
               complete &&
               overlap && <ReplacePublishedButton overview={model.data.overview} />}
             <NavigationButton
-              size="default"
+              size="icon"
               title={t("review.repeat")}
               aria-label={t("review.repeat")}
               disabled={!model.canDiagnose || diagnostics.isFetching}
@@ -403,7 +412,7 @@ export function PublicationChecks({
             </NavigationButton>
             {dismissible && (
               <NavigationButton
-                size="default"
+                size="icon"
                 title={t("review.close")}
                 aria-label={t("review.close")}
                 onClick={() => model.setShowChecks(false)}
@@ -455,12 +464,15 @@ export function PublicationChecks({
               {
                 id: "blockers",
                 icon: overlap ? CalendarRange : CircleAlert,
-                title: t(
-                  historical
-                    ? "review.errors"
-                    : overlap
-                      ? "publication.validityAndIssues"
-                      : "review.requiredFixes",
+                title: counted(
+                  t(
+                    historical
+                      ? "review.errors"
+                      : overlap
+                        ? "publication.validityAndIssues"
+                        : "review.requiredFixes",
+                  ),
+                  blockerCount - conflicts.length,
                 ),
               },
               ...(conflicts.length
@@ -468,12 +480,20 @@ export function PublicationChecks({
                     {
                       id: "conflicts",
                       icon: CircleAlert,
-                      title: t("publication.externalConflicts"),
+                      title: counted(t("publication.externalConflicts"), conflicts.length),
                     },
                   ]
                 : []),
-              { id: "warnings", icon: ClipboardCheck, title: t("review.needsReview") },
-              { id: "preferences", icon: SlidersHorizontal, title: t("priority.preferences") },
+              {
+                id: "warnings",
+                icon: ClipboardCheck,
+                title: counted(t("review.needsReview"), warnings.length),
+              },
+              {
+                id: "preferences",
+                icon: SlidersHorizontal,
+                title: counted(t("priority.preferences"), preferences.length),
+              },
             ]}
           />
           {overlap && currentView === "blockers" && (

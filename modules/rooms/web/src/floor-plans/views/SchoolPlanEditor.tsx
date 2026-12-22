@@ -191,7 +191,7 @@ export function SchoolPlanEditor({
                   <option value="">{t("plan.chooseFloor")}</option>
                   {plan.buildings.flatMap((building) =>
                     building.floors.map((floor) => (
-                      <option key={floor.id} value={floor.id}>
+                      <option data-category={building.name} key={floor.id} value={floor.id}>
                         {t("plan.floorLocation", { building: building.name, floor: floor.name })}
                       </option>
                     )),

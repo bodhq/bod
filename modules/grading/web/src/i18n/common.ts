@@ -1,6 +1,10 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  manageGradesOnly:
+    "Můžete spravovat společná zadání. Pro zápis, opravu, zveřejnění nebo stažení jednotlivé známky potřebujete oprávnění zapisovat hodnocení.",
+  gradeAuthorOnly:
+    "Tuto známku může změnit její autor nebo správce s oprávněním zapisovat hodnocení.",
   feedbackHint: "Přidat komentář",
   singleMark: "Známka",
   outsideAverage: "Mimo průměr",
@@ -97,6 +101,10 @@ export const cs = {
 } as const;
 
 export const en = {
+  manageGradesOnly:
+    "You can manage shared assessments. Adding, correcting, publishing or withdrawing an individual grade requires permission to enter grades.",
+  gradeAuthorOnly:
+    "Only the author or a grading manager with permission to enter grades can change this grade.",
   feedbackHint: "Add feedback",
   singleMark: "Single grade",
   outsideAverage: "Excluded from average",

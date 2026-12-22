@@ -45,6 +45,7 @@ export const cs = {
   "loads.title": "Úvazky výuky",
   "loads.description":
     "Přiřaďte skupině předmět a vyučujícího. Počty hodin nastavte zvlášť pro každý týden cyklu.",
+  "loads.unavailableGroup": "Vybraná skupina není v tomto školním roce dostupná",
   "loads.loading": "Načítám úvazky…",
   "loads.add": "Přidat úvazek",
   "loads.edit": "Upravit úvazek",
@@ -136,6 +137,7 @@ export const en = {
   "loads.title": "Teaching assignments",
   "loads.description":
     "Assign a subject and teacher to a group. Set the number of lessons separately for each cycle week.",
+  "loads.unavailableGroup": "The selected group is unavailable in this school year",
   "loads.loading": "Loading teaching assignments…",
   "loads.add": "Add teaching assignment",
   "loads.edit": "Edit teaching assignment",

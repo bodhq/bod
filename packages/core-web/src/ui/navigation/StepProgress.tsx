@@ -12,6 +12,7 @@ export function StepProgress({
   disabled = false,
   label,
   compactOnNarrow = false,
+  density = "default",
 }: {
   steps: readonly string[];
   current: number;
@@ -21,6 +22,7 @@ export function StepProgress({
   disabled?: boolean | ((index: number) => boolean);
   label?: string;
   compactOnNarrow?: boolean;
+  density?: "default" | "compact";
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -30,7 +32,11 @@ export function StepProgress({
     completed ? completed[index] === true : !onChange && index < current;
   return (
     <div className="step-progress-wrap">
-      <p className="step-progress-caption" aria-live="polite" aria-atomic="true">
+      <p
+        className={density === "compact" ? "sr-only" : "step-progress-caption"}
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {active
           ? t("steps.position", { current: current + 1, total: steps.length })
           : steps.every((_, index) => isComplete(index))
@@ -39,7 +45,8 @@ export function StepProgress({
       </p>
       <ol
         className="step-progress"
-        data-compact={compactOnNarrow || undefined}
+        data-compact={compactOnNarrow || density === "compact" || undefined}
+        data-density={density}
         data-interactive={!!onChange || undefined}
         style={{ "--step-count": steps.length } as CSSProperties}
         aria-label={label ?? t("steps.label")}

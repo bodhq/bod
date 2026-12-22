@@ -30,6 +30,8 @@ s aktuální volbou. Klávesou Escape ji zavřete a vrátíte se na tlačítko.
 
 U volně přístupných kroků předejte do `StepProgress` obsluhu `onChange`.
 Pole `completed` vyplňte jen tehdy, když lze dokončení každého kroku ověřit.
+Pro stálou navigaci nad pracovní plochou lze použít `density="compact"`.
+Pořadí kroků zůstane viditelné a slovní údaj o pozici dostupný čtečkám.
 
 ## Ovládání a zpětná vazba
 
@@ -43,6 +45,21 @@ Pole `completed` vyplňte jen tehdy, když lze dokončení každého kroku ově�
 - `AsyncContent` rozlišuje první načtení, obnovu a chybu. Při obnově ponechte dostupný obsah čitelný. Při výpadku nabídněte opakování.
 - Při výběru přílohy předejte `RecordSourceSelect` povolená ID, možnosti a případný dotaz přes `query`. Agenda zajišťuje oprávnění a sestaví popis.
 - Název ovladače odvozujte z viditelného textu. Další kontext připojte přes `aria-describedby` nebo `aria-description`. Samostatné ikoně dejte lokalizovaný název.
+- Pro bublinové nápovědy používejte `Tooltip`. Komponenty `Button`, `NavigationButton` a `Link` do něj předávají vlastnost `title` automaticky. Na HTML prvcích nativní `title` vynechte. U obrázků zachovejte alternativní text v `alt`.
+
+## Kategorie v nabídce
+
+V komponentě `Select` seskupte související položky pomocí `<optgroup label={categoryName}>`.
+Pokud už procházíte jeden seznam z API, stačí na `option` nastavit
+`data-category={categoryName}`. U opakovaně používaných záznamů určete kategorii
+v definici zdroje pomocí `getCategory`. Používejte názvy z dat nebo z lokalizace.
+
+Jakmile mají položky alespoň dvě různé pojmenované kategorie, nabídka zobrazí
+filtry a oddíly s počtem výsledků. Hledání zohledňuje název kategorie i položky
+a nerozlišuje diakritiku. Obecné volby bez kategorie se zobrazí na začátku
+přehledu „Vše“. Pokud se název kategorie opakuje v každé položce, předejte
+přes `data-short-label` kratší text pro řádek v oddílu. Po výběru zůstane
+v poli celý název. U časových řad zachovejte pořadí bez seskupení.
 
 ## Průběžné načítání seznamu
 

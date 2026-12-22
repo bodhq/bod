@@ -1,0 +1,138 @@
+@layer components {
+  .ui-viewer .dialog-header {
+    container: viewer-header / inline-size;
+    padding: var(--bod-space-2) var(--bod-space-3);
+    border: 0;
+  }
+  .ui-viewer .dialog-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: var(--bod-space-2);
+  }
+  .ui-viewer .dialog-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--bod-type-navigation);
+    font-weight: var(--bod-type-semibold);
+    letter-spacing: normal;
+    margin-inline-start: var(--bod-space-1);
+  }
+  .ui-viewer .ui-navigation-button {
+    border-radius: calc(var(--radius) * 2);
+  }
+  .ui-viewer .dialog-heading > .ui-navigation-button {
+    grid-column: -2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .ui-viewer .dialog-heading > .ui-navigation-button:not(:hover, :active) {
+    background-color: var(--theme-surface-200);
+  }
+  .ui-viewer-actions {
+    display: flex;
+    grid-column: -3;
+    justify-self: end;
+    gap: var(--bod-space-half);
+  }
+  .ui-viewer :is(.dialog-heading, .ui-viewer-controls) .ui-navigation-button svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    max-width: var(--bod-space-6);
+    max-height: var(--bod-space-6);
+  }
+  .ui-viewer :is(.dialog-heading, .ui-viewer-controls) .ui-navigation-button:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+  .ui-viewer-controls,
+  .ui-viewer-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-semibold);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .ui-viewer .dialog-heading > .ui-viewer-stepper {
+    background: var(--theme-surface-200);
+    border-radius: calc(var(--radius) * 2);
+    justify-self: start;
+  }
+  .ui-viewer-controls {
+    align-self: center;
+    max-inline-size: calc(100% - var(--bod-space-4));
+    flex-wrap: wrap;
+    background: var(--surface-floating);
+    border: 1px solid var(--theme-border-subtle);
+    border-radius: calc(var(--radius) * 2);
+    box-shadow: var(--shadow-panel);
+    padding: var(--bod-space-half);
+  }
+  .ui-viewer-stepper > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    line-height: var(--leading-control);
+  }
+  .ui-viewer-stepper > .ui-navigation-button[data-size="default"] {
+    padding: 0 var(--bod-space-1);
+    min-inline-size: max(4.5em, var(--bod-layout-touch));
+    font-size: inherit;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+  }
+  .ui-viewer-counter {
+    display: none;
+  }
+  @container viewer-header (width < 34rem) {
+    .ui-viewer .dialog-heading:has(.ui-viewer-stepper) {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: var(--bod-space-1);
+    }
+    .ui-viewer .dialog-heading:has(.ui-viewer-stepper) .dialog-title {
+      grid-column: 1 / -2;
+    }
+    .ui-viewer .dialog-heading:has(.ui-viewer-stepper) .ui-viewer-actions {
+      grid-column: 2 / -1;
+    }
+    .dialog-heading > .ui-viewer-stepper {
+      container: file-stepper / inline-size;
+      inline-size: min(11rem, 100%);
+    }
+  }
+  @container file-stepper (width < 10.75rem) {
+    .ui-viewer-counter {
+      display: inline;
+    }
+    .ui-viewer-position {
+      display: none;
+    }
+  }
+  @container viewer-body (width < 25rem) {
+    .ui-viewer-controls .ui-viewer-counter {
+      display: inline;
+    }
+    .ui-viewer-controls .ui-viewer-position {
+      display: none;
+    }
+    .ui-viewer-stepper > .ui-navigation-button[data-size="default"] {
+      min-inline-size: max(3.75em, var(--bod-layout-touch));
+    }
+  }
+  @container viewer-body (width >= 18rem) {
+    .ui-viewer-controls .ui-viewer-stepper + .ui-viewer-stepper {
+      position: relative;
+      margin-inline-start: var(--bod-space-3);
+    }
+    .ui-viewer-controls .ui-viewer-stepper + .ui-viewer-stepper::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: calc(var(--bod-space-3) / -2);
+      block-size: 1.25em;
+      border-inline-start: 1px solid var(--theme-border-subtle);
+    }
+  }
+}

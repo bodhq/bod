@@ -10,6 +10,12 @@ import { TimetableLoadingView } from "./workspace/views/TimetableLoadingView";
 
 export const definition: ModuleDefinition = {
   id: "timetable",
+  permissionNotes: {
+    "timetable.edit": {
+      message: { namespace: "timetable", key: "access.manageOnly" },
+      unless: "timetable.read",
+    },
+  },
   loading: TimetableLoadingView,
   navigation: {
     get title() {

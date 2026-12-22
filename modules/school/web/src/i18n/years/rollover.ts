@@ -78,6 +78,8 @@ export const cs = {
   "rollover.preferenceInvalid":
     "Vybraná varianta obsahuje pravidlo s neplatným nastavením. Opravte zdrojovou variantu, nebo vynechte její pravidla a obnovte náhled.",
   "rollover.workloadSelection": "Úvazky pro nový rok",
+  "rollover.openPlans": "Odemčené plány",
+  "rollover.lockedPlans": "Uzamčené plány",
   "rollover.sourcePlan": "Výchozí výukový plán",
   "rollover.allPlans": "Všechny plány",
   "rollover.unknownPlan": "Plán není dostupný",
@@ -286,6 +288,8 @@ export const en = {
   "rollover.preferenceInvalid":
     "The selected version contains a rule with invalid settings. Correct the source version or omit its rules, then refresh the preview.",
   "rollover.workloadSelection": "Teaching assignments for the new year",
+  "rollover.openPlans": "Unlocked plans",
+  "rollover.lockedPlans": "Locked plans",
   "rollover.sourcePlan": "Source teaching plan",
   "rollover.allPlans": "All plans",
   "rollover.unknownPlan": "Plan unavailable",

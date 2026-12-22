@@ -2,7 +2,7 @@ import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import { DateText, timeLabel, ValueGroup, ValueText } from "@bod/core";
 
-export function RequestLessonTime({
+export function LessonTime({
   lesson,
   showDate = false,
 }: {

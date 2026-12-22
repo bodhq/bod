@@ -14,12 +14,19 @@ import { recordQueries } from "../queries";
 import { useReferenceNames } from "./useReferenceNames";
 import { useWorkspaceRefresh } from "./useWorkspaceRefresh";
 
+export type DetailSelection = {
+  row: Row | null;
+  onChange: (row: Row | null) => void;
+};
+
 export function useResourceManager({
   resource,
   bound = {},
+  detailSelection,
 }: {
   resource: ResourceDefinition;
   bound?: Row;
+  detailSelection?: DetailSelection;
 }) {
   const { workflows } = useRecordCatalog();
   const can = usePermissions();
@@ -29,7 +36,9 @@ export function useResourceManager({
 
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState<{ row?: Row } | null>(null);
-  const [detail, setDetail] = useState<Row | null>(null);
+  const [localDetail, setLocalDetail] = useState<Row | null>(null);
+  const detail = detailSelection ? detailSelection.row : localDetail;
+  const setDetail = detailSelection?.onChange ?? setLocalDetail;
   const [action, setAction] = useState<{ workflow: WorkflowDefinition; row: Row } | null>(null);
   const selection = editor?.row ?? detail;
   const current = useQuery(

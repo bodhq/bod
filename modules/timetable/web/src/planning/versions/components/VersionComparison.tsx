@@ -22,6 +22,7 @@ import {
 import { weekdays } from "../../../grid/names";
 import { periodTime } from "../../../grid/periods";
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
+import { cs as versionsCs } from "../../../i18n/planning/versions";
 import { useRuleSummary } from "../../preferences/components/RuleSummary";
 import { preferenceCodes } from "../../preferences/options";
 import { useSnapshotComparison } from "../hooks/useSnapshotComparison";
@@ -115,7 +116,37 @@ export function VersionComparison({
   };
   const label = (entity: string, field: string) =>
     resource(entity)?.fields.find((f) => f.name === field)?.label ?? field;
+  const assignmentName = (id?: string) => {
+    const row =
+      id &&
+      (bLabels.assignments.find((row) => row.id === id) ??
+        aLabels.assignments.find((row) => row.id === id));
+    return row
+      ? [row.subject_name, row.group_name, row.teacher_name].filter(Boolean).join(", ")
+      : "";
+  };
+  const entryTime = (row: EntityDifference, side: "before" | "after") => {
+    if (row.entity_type !== "timetable_entries" || !row[side]) return "";
+    const overview = side === "before" ? aLabels : bLabels;
+    const entry = row[side];
+    const week = overview.weeks.find((week) => week.id === entry.cycle_week_id);
+    const day = weekdays()[Number(entry.day_of_week) - 1];
+    const slot = overview.slots.find((slot) => slot.id === entry.time_slot_id);
+    return [
+      week && t("loads.week", { code: week.code }),
+      day,
+      slot && t("daily.slotTime", periodTime(slot)),
+    ]
+      .filter(Boolean)
+      .join(", ");
+  };
   const result = m.comparison.data;
+  const reasons = (result?.comparability_reasons ?? []).map((reason) => {
+    const key = `snapshots.reason.${reason}`;
+    return Object.hasOwn(versionsCs, key)
+      ? t(key as Extract<keyof typeof versionsCs, `snapshots.reason.${string}`>)
+      : t("snapshots.limited");
+  });
   const content = (
     <div className="ui-stack">
       <SnapshotSelection model={m} versionId={versionId} />
@@ -130,10 +161,17 @@ export function VersionComparison({
           result && (
             <>
               {(!result.scoring_comparable || !result.lineage_complete) && (
-                <p>{t("snapshots.limited")}</p>
+                <div role="status">
+                  {reasons.length ? (
+                    [...new Set(reasons)].map((reason) => <p key={reason}>{reason}</p>)
+                  ) : (
+                    <p>{t("snapshots.limited")}</p>
+                  )}
+                </div>
               )}
               <PanelHeader
-                title={t("commands.people", {
+                title={t("snapshots.people")}
+                description={t("snapshots.peopleCount", {
                   teachers: result.affected_teacher_count,
                   students: result.affected_student_count,
                 })}
@@ -146,6 +184,9 @@ export function VersionComparison({
                         "bod-timetable-comparison.csv",
                         [
                           t("compare.record"),
+                          t("snapshots.assigned"),
+                          t("snapshots.beforeTime"),
+                          t("snapshots.afterTime"),
                           t("compare.type"),
                           t("snapshots.fields"),
                           t("compare.before"),
@@ -154,6 +195,15 @@ export function VersionComparison({
                         result.differences.flatMap((row) =>
                           fields(row).map((field) => [
                             title(row),
+                            assignmentName(
+                              String(
+                                row.after?.teaching_assignment_id ??
+                                  row.before?.teaching_assignment_id ??
+                                  "",
+                              ),
+                            ),
+                            entryTime(row, "before"),
+                            entryTime(row, "after"),
                             t(`compare.${row.kind}`),
                             label(row.entity_type, field),
                             value(row, field, "before"),
@@ -178,16 +228,14 @@ export function VersionComparison({
                       total: result.total,
                     })}
                   </p>
+                  {result.differences.some((row) => row.entity_type === "timetable_entries") && (
+                    <ValueText>{t("snapshots.reference")}</ValueText>
+                  )}
                   {m.groups.map(({ key, assignmentId, changes }) => {
-                    const assignment =
-                      assignmentId &&
-                      (bLabels.assignments.find((row) => row.id === assignmentId) ??
-                        aLabels.assignments.find((row) => row.id === assignmentId));
-                    const groupName = assignment
-                      ? [assignment.subject_name, assignment.group_name, assignment.teacher_name]
-                          .filter(Boolean)
-                          .join(", ")
-                      : (resource(changes[0]?.entity_type ?? "")?.title ?? t("compare.record"));
+                    const groupName =
+                      assignmentName(assignmentId) ||
+                      resource(changes[0]?.entity_type ?? "")?.title ||
+                      t("compare.record");
                     return (
                       <details key={key}>
                         <DisclosureSummary>
@@ -197,7 +245,7 @@ export function VersionComparison({
                           {changes.map((row, index) => (
                             <RecordRow
                               key={`${row.entity_type}:${row.root_id ?? row.before_id ?? row.after_id ?? index}:${JSON.stringify(row.fields)}`}
-                              title={title(row)}
+                              title={entryTime(row, row.before ? "before" : "after") || title(row)}
                               metadata={
                                 <Badge
                                   kind="status"

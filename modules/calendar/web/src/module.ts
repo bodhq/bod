@@ -6,6 +6,12 @@ import { CalendarLoadingView } from "./workspace/views/CalendarLoadingView";
 
 export const definition: ModuleDefinition = {
   id: "calendar",
+  permissionNotes: {
+    "calendar.manage": {
+      message: { namespace: "calendar", key: "events.manageOnly" },
+      unless: "calendar.write",
+    },
+  },
   loading: CalendarLoadingView,
   navigation: {
     get title() {

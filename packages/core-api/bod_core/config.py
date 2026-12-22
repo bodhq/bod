@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     cookie_samesite: str = "lax"
     allowed_origins: list[str] = ["http://localhost:3000"]
+    clamav_host: str | None = None
+    clamav_port: int = Field(default=3310, ge=1, le=65535)
     media_root: Path = PROJECT_ROOT / "var" / "media"
 
     project_name: str = "bod API"

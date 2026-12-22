@@ -12,6 +12,7 @@ export interface HostExtensions {
   "access.role-contexts": { value: string; label: string }[];
   "access.default-roles": string[];
   "access.role-labels": Record<string, { title: string; translation?: MessageReference }>;
+  "access.permission-notes": { code: string; unless?: string; message: MessageReference }[];
   "access.permission-groups": Record<string, string>;
   "notifications.presentation": NotificationPresentation;
 }

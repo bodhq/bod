@@ -14,6 +14,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { PlacementTerms } from "../../editor/components/PlacementTerms";
 import {
   combineStudentFindings,
   findingIdentity,
@@ -46,7 +47,11 @@ export function PlanningIssues({
   context?: Omit<
     Pick<ReturnType<typeof useTimetableStudio>, "assignments" | "subject" | "group" | "name">,
     "assignments"
-  > & { assignments: Row[]; entries?: Row[] };
+  > & {
+    assignments: Row[];
+    entries?: Row[];
+    terms?: Pick<ReturnType<typeof useTimetableStudio>, "slots" | "weeks">;
+  };
 }) {
   const { t, i18n } = useTranslation("timetable");
   issues = combineStudentFindings(issues);
@@ -282,6 +287,13 @@ export function PlanningIssues({
                   </li>
                 ))}
               </ul>
+            )}
+            {context?.terms && entries.length > 0 && (
+              <PlacementTerms
+                model={{ slots: context.terms.slots, name: context.name }}
+                weeks={context.terms.weeks}
+                rows={entries}
+              />
             )}
             {external && <p>{t("review.externalLesson")}</p>}
           </RecordRow>

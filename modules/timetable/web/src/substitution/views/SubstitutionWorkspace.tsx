@@ -25,6 +25,7 @@ import {
   dailySections,
   personalRequests,
 } from "../../workspace/navigation";
+import { useAbsenceNavigation } from "../absences/hooks/useAbsenceNavigation";
 import { TeacherAbsences } from "../absences/views/TeacherAbsences";
 import { CalendarImpacts } from "../calendar/views/CalendarImpacts";
 import { ExtraWorkspace } from "../extra/views/ExtraWorkspace";
@@ -48,6 +49,7 @@ export function SubstitutionWorkspace({
   const [request, setRequest] = useState<ChangeRequestRead | null>(null);
   const [impactDirty, setImpactDirty] = useState(false);
   const [search, setSearch] = useState("");
+  const { returnToAbsence } = useAbsenceNavigation();
   const personal = personalRequests(m.can, m.ownRequests);
   const dirty = !!m.editing || !!m.draft || !!m.selected.length || !!request || impactDirty;
   useUnsavedChanges(dirty);
@@ -87,6 +89,13 @@ export function SubstitutionWorkspace({
         ))}
       {m.section === "lessons" && m.can("timetable.substitute") && (
         <Panel className="ui-stack">
+          {returnToAbsence && m.can("timetable.read") && (
+            <div className="page-actions">
+              <NavigationButton size="default" onClick={returnToAbsence}>
+                {t("absence.back")}
+              </NavigationButton>
+            </div>
+          )}
           <div className="ui-form-grid" data-layout="filters">
             <DateRangePicker
               label={t("substitute.period")}

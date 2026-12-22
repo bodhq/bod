@@ -52,7 +52,12 @@ export function ExtraForm({ onClose }: { onClose: () => void }) {
           >
             <option value="">{t("extra.choose")}</option>
             {m.courses.map(([id, row]) => (
-              <option key={id} value={id}>
+              <option
+                data-short-label={row.group_name}
+                data-category={row.subject_name}
+                key={id}
+                value={id}
+              >
                 {row.subject_name}, {row.group_name}
               </option>
             ))}

@@ -87,6 +87,25 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     }
   }
   const selectedCount = scope === "all" ? model.data.assignments.length : expandedIds.size;
+  const directIds = new Set(selectedIds);
+  const linkedAssignments = model.assignments.filter(
+    (row) => expandedIds.has(String(row.id)) && !directIds.has(String(row.id)),
+  );
+  const workloads = model.data.workloads.filter(
+    (row) => scope === "all" || expandedIds.has(row.teaching_assignment_id),
+  );
+  const weekTotals = model.weeks.map((week) => {
+    const rows = workloads.filter((row) => row.cycle_week_id === week.id);
+    return {
+      id: String(week.id),
+      code: String(week.code),
+      placed: rows.reduce((total, row) => total + row.scheduled_periods, 0),
+      required:
+        rows.length === selectedCount && rows.every((row) => row.required_periods != null)
+          ? rows.reduce((total, row) => total + (row.required_periods ?? 0), 0)
+          : null,
+    };
+  });
   const readiness = useQuery({
     queryKey: [
       ...workspaceKey,
@@ -360,9 +379,10 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     readiness,
     shortages,
     selectedCount,
-    workloads: model.data.workloads.filter(
-      (row) => scope === "all" || expandedIds.has(row.teaching_assignment_id),
-    ),
+    workloads,
+    weekTotals,
+    linkedAssignments,
+    selectedAssignment: model.assignments.find((row) => row.id === inputs.assignment),
     valid,
     runs,
     latestRuns,

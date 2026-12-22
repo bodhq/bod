@@ -13,7 +13,7 @@ import {
   useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
-import { groupClassNames, groupScopeIds } from "@bod/school";
+import { groupCategory, groupClassNames, groupScopeIds } from "@bod/school";
 import { useState } from "react";
 
 import { useVersionOverview } from "../../../planning/versions/hooks/useVersionOverview";
@@ -33,7 +33,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
   const [focused, setFocused] = useQueryValue("loadAssignment");
   const [search, setSearch] = useState("");
   const [teacher, setTeacher] = useState("");
-  const [group, setGroup] = useState("");
+  const [requestedGroup, selectGroup] = useQueryValue("loadGroup");
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [editor, setEditor] = useState<{ row?: Row } | null>(null);
   const assignments = data.assignments.filter((row) => row.teaching_plan_id === planId);
@@ -84,13 +84,13 @@ export function useTeachingLoads({ planId }: { planId: string }) {
       ? t("loads.context", { name, classes, year })
       : t("loads.yearGroup", { name, year });
   }
+  const group =
+    !focused && groupContext.groups.some((row) => row.id === requestedGroup) ? requestedGroup : "";
+  const setGroup = (id: string) =>
+    selectGroup(id, { planningGroup: id, groupClass: "" }, { replace: true });
   const scopeGroups = groupScopeIds(group, groupContext);
-  const assignedGroupIds = new Set(assignments.map((row) => String(row.group_id)));
   const groupOptions = groupContext.groups
-    .filter((row) =>
-      [...groupScopeIds(String(row.id), groupContext)].some((id) => assignedGroupIds.has(id)),
-    )
-    .map((row) => ({ id: String(row.id), label: groupLabel(row) }))
+    .map((row) => ({ id: String(row.id), label: groupLabel(row), category: groupCategory(row) }))
     .sort((a, b) => compare(a.label, b.label));
   const rows = assignments
     .filter((row) => !focused || row.id === focused)
@@ -112,7 +112,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
         compare(teacherName(a.teacher_id), teacherName(b.teacher_id)),
     );
 
-  const missing = assignments.filter(incomplete).length;
+  const missing = rows.filter(incomplete).length;
   const resource = getResource("teaching_assignments");
   const teachers = planning
     .rows("users")
@@ -149,6 +149,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
           ...field,
           label: fieldLabels[name] ?? field.label,
           reference: undefined,
+          searchable: true,
           options: Object.keys(teacherOptions),
           optionLabels: teacherOptions,
         },
@@ -176,6 +177,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
           ...field,
           label: fieldLabels[name] ?? field.label,
           reference: undefined,
+          searchable: true,
           options: Object.keys(options),
           optionLabels: options,
         },
@@ -207,7 +209,14 @@ export function useTeachingLoads({ planId }: { planId: string }) {
       },
     },
     focused,
-    clearFocus: () => setFocused(""),
+    filtered: !!(teacher || group || search || incompleteOnly || focused),
+    clearFilters: () => {
+      setTeacher("");
+      setSearch("");
+      setIncompleteOnly(false);
+      setFocused("", { loadGroup: "" });
+    },
+    missingGroup: !!requestedGroup && !focused && !group,
     groupsAvailable,
     qualificationTeachers: planning
       .rows("users")

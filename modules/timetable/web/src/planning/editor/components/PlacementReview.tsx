@@ -89,7 +89,8 @@ export function PlacementReview({
       onSaved();
     },
   });
-  const busy = preview.isPending || apply.isPending;
+  const checking = preview.isPending || (preview.isIdle && draft === initial.replacements);
+  const busy = checking || apply.isPending;
   const [expiredId, setExpiredId] = useState<string>();
   const expired = !!preview.data && expiredId === preview.data.id;
   useEffect(() => {
@@ -159,7 +160,7 @@ export function PlacementReview({
       size="wide"
     >
       <div className="ui-stack">
-        {preview.isPending ? (
+        {checking ? (
           <LoadingState>{t("review.checking")}</LoadingState>
         ) : preview.isError ? (
           <ErrorState error={preview.error} />
@@ -440,6 +441,7 @@ export function PlacementReview({
         )}
         {apply.isError && <ErrorState error={apply.error} />}
         <FormActions
+          key={needsPreview ? "preview" : blocked ? "revise" : "apply"}
           onCancel={onClose}
           pending={apply.isPending}
           onBack={revise ? undefined : onBack}
@@ -453,13 +455,15 @@ export function PlacementReview({
             } else apply.mutate();
           }}
           submitLabel={t(
-            revise
-              ? backLabel
-              : needsPreview
-                ? "commands.preview"
-                : swapCount
-                  ? "swap.confirm"
-                  : "commands.apply",
+            checking
+              ? "review.checking"
+              : revise
+                ? backLabel
+                : needsPreview
+                  ? "commands.preview"
+                  : swapCount
+                    ? "swap.confirm"
+                    : "commands.apply",
           )}
         />
       </div>

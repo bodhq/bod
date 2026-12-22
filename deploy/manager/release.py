@@ -11,7 +11,7 @@ from bod_module_kit import select, validate
 
 from . import console
 from .artifacts import Artifacts, linux_platform
-from .images import SERVICE_IMAGES
+from .images import LEGACY_SERVICE_KEYS, SERVICE_IMAGES
 from .runtime import RuntimeBuilder
 
 
@@ -34,7 +34,7 @@ class Release:
             raise ValueError("Offline vydání patří jiné architektuře.")
         self.modules = self.data["modules"]
         self.service_images = dict(self.data.get("services", SERVICE_IMAGES))
-        if set(self.service_images) != set(SERVICE_IMAGES):
+        if set(self.service_images) not in (set(SERVICE_IMAGES), LEGACY_SERVICE_KEYS):
             raise ValueError("Vydání musí obsahovat všechny provozní obrazy.")
         for image in self.service_images.values():
             pinned(image)

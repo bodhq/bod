@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from datetime import timedelta
 from typing import Annotated, Any
@@ -6,6 +7,7 @@ from uuid import UUID
 
 from fastapi import Header, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from starlette.responses import FileResponse
 
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
@@ -17,6 +19,19 @@ from bod_core.operations.schemas import IdempotentCommand
 from bod_core.operations.service import execute
 from bod_core.users.models import utcnow
 
+from .archives import archive_preview
+from .formats import (
+    AUDIO_TYPES,
+    EXTENSIONS,
+    INLINE_TYPES,
+    MAX_FILE_BYTES,
+    SOURCE_TYPES,
+    SVG,
+    TEXT_TYPES,
+    VIDEO_TYPES,
+    preview_mode,
+    stored_type,
+)
 from .models import MediaFile, MediaLink
 from .schemas import (
     AttachFile,
@@ -34,15 +49,24 @@ from .service import (
     service,
     upload_permission,
 )
-from .storage import (
-    ALLOWED_TYPES,
-    MAX_FILE_BYTES,
-    OFFICE_TYPES,
-    MediaStorage,
-    validate_file,
-)
+from .storage import MediaStorage, validate_file, validate_size
 
 router = domain_router("/media", "media")
+# soubezne dekodovani velkych obrazku a archivu je narocne na pamet
+_validation_slots = asyncio.Semaphore(2)
+
+
+async def _validated_upload(request: Request, kind: str, filename: str) -> bytes:
+    data = bytearray()
+    async for chunk in request.stream():
+        if chunk:
+            validate_size(len(data) + len(chunk))
+            data.extend(chunk)
+    payload = bytes(data)
+    del data
+    async with _validation_slots:
+        await run_in_threadpool(validate_file, payload, kind, filename)
+    return payload
 
 
 @router.post(
@@ -58,9 +82,12 @@ router = domain_router("/media", "media")
                         "type": "string",
                         "format": "binary",
                         "x-maxSizeBytes": MAX_FILE_BYTES,
+                        "x-extensions": list(EXTENSIONS[kind]),
+                        "x-preview": preview_mode(kind),
+                        "x-source": kind in SOURCE_TYPES,
                     }
                 }
-                for kind in ALLOWED_TYPES
+                for kind in EXTENSIONS
             },
         }
     },
@@ -79,15 +106,13 @@ async def upload(
         ),
     ],
 ) -> object:
-    data = bytearray()
-    async for chunk in request.stream():
-        if len(data) + len(chunk) > MAX_FILE_BYTES:
-            validate_file(bytes(MAX_FILE_BYTES + 1), "invalid")
-        data.extend(chunk)
+    authorize(
+        upload_permission(actor) in actor.permissions,
+        "Chybí oprávnění k nahrávání příloh.",
+    )
     content_type = (
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
-    validate_file(bytes(data), content_type)
     try:
         decoded_filename = unquote(x_filename, encoding="utf-8", errors="strict")
     except UnicodeDecodeError as error:
@@ -101,6 +126,8 @@ async def upload(
         and all(ord(c) >= 32 and ord(c) != 127 for c in filename),
         "Neplatný název souboru.",
     )
+    payload = await _validated_upload(request, content_type, filename)
+    content_type = stored_type(payload, content_type)
     current = service(session)
 
     class UploadCommand(IdempotentCommand):
@@ -111,7 +138,7 @@ async def upload(
     command = UploadCommand(
         command_id=x_command_id,
         filename=filename,
-        sha256=hashlib.sha256(data).hexdigest(),
+        sha256=hashlib.sha256(payload).hexdigest(),
         content_type=content_type,
     )
 
@@ -119,13 +146,13 @@ async def upload(
         def action(fresh: AccessContext) -> dict[str, Any]:
             def apply() -> dict[str, Any]:
                 storage = MediaStorage(settings.media_root)
-                key = storage.write(bytes(data))
+                key = storage.write(payload)
                 entity = MediaFile(
                     uploaded_by=fresh.user.id,
                     storage_key=key,
                     filename=filename,
                     content_type=content_type,
-                    size_bytes=len(data),
+                    size_bytes=len(payload),
                     sha256=command.sha256,
                     expires_at=utcnow() + timedelta(days=1),
                 )
@@ -136,7 +163,7 @@ async def upload(
                     "media.uploaded",
                     "media_files",
                     str(entity.id),
-                    after={"size_bytes": len(data), "content_type": content_type},
+                    after={"size_bytes": len(payload), "content_type": content_type},
                     operation="created",
                 )
                 return {"id": str(entity.id)}
@@ -256,26 +283,35 @@ def preview_file(
     def read(fresh: AccessContext) -> MediaPreview:
         file = authorized_file(current, fresh, file_id)
         kind = file["content_type"]
-        if kind in {"application/pdf", "image/png", "image/jpeg"}:
+        mode = preview_mode(kind)
+        if mode == "archive":
+            entries, truncated = archive_preview(
+                MediaStorage(settings.media_root).read(file["storage_key"])
+            )
             return MediaPreview(
                 id=file_id,
                 filename=file["filename"],
                 content_type=kind,
-                kind="inline",
-                inline_url=f"/api/v1/media/files/{file_id}/inline",
+                kind=mode,
+                entries=entries,
+                truncated=truncated,
+            )
+        if mode != "text":
+            return MediaPreview(
+                id=file_id,
+                filename=file["filename"],
+                content_type=kind,
+                kind=mode,
+                inline_url=f"/api/v1/media/files/{file_id}/inline"
+                if mode == "inline"
+                else None,
             )
         data = MediaStorage(settings.media_root).read(file["storage_key"])
-        if kind in {"text/plain", "text/csv"}:
-            contents = data.decode("utf-8")
-        elif kind in OFFICE_TYPES:
-            contents = preview_office(data, kind)
-        else:
-            return MediaPreview(
-                id=file_id,
-                filename=file["filename"],
-                content_type=kind,
-                kind="download",
-            )
+        contents = (
+            data.decode("utf-8-sig")
+            if kind in TEXT_TYPES
+            else preview_office(data, kind)
+        )
         return MediaPreview(
             id=file_id,
             filename=file["filename"],
@@ -294,25 +330,46 @@ def preview_file(
 
 @router.get("/files/{file_id}/inline", response_class=Response)
 def inline_file(
-    file_id: UUID, actor: CurrentContextDep, session: SessionDep
+    file_id: UUID, request: Request, actor: CurrentContextDep, session: SessionDep
 ) -> Response:
     current = service(session)
 
     def read(fresh: AccessContext) -> Response:
         file = authorized_file(current, fresh, file_id)
         require(
-            file["content_type"] in {"application/pdf", "image/png", "image/jpeg"},
+            file["content_type"] in INLINE_TYPES,
             "Tento typ nelze zobrazit inline.",
         )
+        storage = MediaStorage(settings.media_root)
+        headers = {
+            "Content-Disposition": "inline",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+            "Cache-Control": "no-store",
+        }
+        kind = file["content_type"]
+        if kind == SVG:
+            # SVG povolime jen jako obrazek, ne jako samostatnou stranku
+            require(
+                request.headers.get("sec-fetch-dest") == "image",
+                "Náhled SVG je dostupný jen jako obrázek.",
+            )
+            headers["Content-Security-Policy"] = (
+                "sandbox; default-src 'none'; style-src 'unsafe-inline'; "
+                "base-uri 'none'; frame-ancestors 'none'"
+            )
+            headers["Cross-Origin-Resource-Policy"] = "same-origin"
+            headers["Vary"] = "Sec-Fetch-Dest"
+        if kind in AUDIO_TYPES or kind in VIDEO_TYPES:
+            # pri pretaceni overime opravneni i pro kazdy pozadavek s Range
+            path = storage.path(file["storage_key"])
+            if not path.is_file():
+                raise AppException(
+                    503, ErrorCode.MEDIA_UNAVAILABLE, "Soubor není dostupný v úložišti."
+                )
+            return FileResponse(path, media_type=kind, headers=headers)
         return Response(
-            content=MediaStorage(settings.media_root).read(file["storage_key"]),
-            media_type=file["content_type"],
-            headers={
-                "Content-Disposition": "inline",
-                "X-Content-Type-Options": "nosniff",
-                "Content-Security-Policy": "sandbox",
-                "Cache-Control": "no-store",
-            },
+            content=storage.read(file["storage_key"]), media_type=kind, headers=headers
         )
 
     return current.transaction(

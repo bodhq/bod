@@ -103,6 +103,7 @@ export function MessageTools({
         {canWrite && !message.deleted_at && <ReactionTools controls={reactions} />}
         <ActionDropdown
           contextual
+          triggerRef={reactions.menuTrigger}
           lazy
           align="end"
           label={t("messageActions")}
@@ -118,6 +119,11 @@ export function MessageTools({
         >
           {(close) => (
             <>
+              {canWrite && !message.deleted_at && (
+                <div className="communication-menu-reactions">
+                  <ReactionTools controls={reactions} onChoose={close} />
+                </div>
+              )}
               {canWrite && !message.deleted_at && onReply && (
                 <MenuAction
                   className="communication-touch-action"
@@ -130,13 +136,6 @@ export function MessageTools({
                   <Reply size={18} />
                   {replyLabel}
                 </MenuAction>
-              )}
-              {canWrite && !message.deleted_at && (
-                <div className="communication-menu-reactions">
-                  <ActionMenu orientation="horizontal" label={t("reactions")}>
-                    <ReactionTools controls={reactions} onChoose={close} />
-                  </ActionMenu>
-                </div>
               )}
               {message.body && !message.deleted_at && (
                 <CopyMenuAction label={t("copyMessage")} text={message.body} close={close} />

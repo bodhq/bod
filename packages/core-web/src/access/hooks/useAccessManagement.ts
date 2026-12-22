@@ -1,5 +1,4 @@
 import type {
-  AuditEventRead,
   IssuedAccount,
   RoleRead,
   UserCreate,
@@ -8,7 +7,6 @@ import type {
 } from "@bod/api-client/types.gen";
 
 import {
-  auditApiV1AdminAuditGet,
   createRoleApiV1AdminRolesPost,
   createUserApiV1AdminUsersPost,
   deleteRoleApiV1AdminRolesCodeDelete,
@@ -23,11 +21,11 @@ import {
   userDirectoryApiV1AdminUserDirectoryGet,
 } from "@bod/api-client/sdk.gen";
 import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { apiClient } from "../../api/client";
 import { usePagedRows, usePageSeries } from "../../api/hooks/usePageSeries";
-import { collectPages, PAGE_SIZE } from "../../api/pagination";
+import { PAGE_SIZE } from "../../api/pagination";
 import { apiData, apiVoid } from "../../api/result";
 import { refreshAuthUser } from "../../auth/session";
 import { useAuthStore, useAuthUser } from "../../auth/store";
@@ -38,7 +36,7 @@ import { recordQueries } from "../../records/queries";
 import { useSearchParams } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { parseAccountBatch } from "../account-batch";
-import { getAccount } from "../api";
+import { getAccount, getAuditPage } from "../api";
 import { accountIdentityQuery } from "./useAccountIdentity";
 
 const isCurrentSession = (version: number | undefined) =>
@@ -61,15 +59,6 @@ export function useAccessManagement() {
   const [section, setSection] = useQueryValue("section", "accounts");
   const [focusedAccount, setFocusedAccount] = useQueryValue("account");
 
-  const [auditOffset, setAuditOffset] = useState(0);
-  const auditScopeKey = JSON.stringify(auditScope);
-  const previousAuditScope = useRef(auditScopeKey);
-  useEffect(() => {
-    if (previousAuditScope.current !== auditScopeKey) {
-      previousAuditScope.current = auditScopeKey;
-      setAuditOffset(0);
-    }
-  }, [auditScopeKey]);
   const [accountsSearch, setAccountsSearch] = useState("");
   const [accountsFilter, setAccountsFilter] = useState({ status: "all", role: "" });
   const [username, setUsername] = useState("");
@@ -151,36 +140,26 @@ export function useAccessManagement() {
     queryKey: ["access", "permissions"],
     queryFn: async ({ signal }) =>
       apiData(await permissionsApiV1AdminPermissionsGet({ client: apiClient, signal })),
-    enabled: canManageRoles && ["roles", "audit"].includes(activeSection),
+    enabled: canManageRoles && activeSection === "roles",
   });
   const { entity, record } = auditScope;
-  const filtered = !!(entity || record);
-  const selectAuditRows = useCallback(
-    (rows: AuditEventRead[]) => {
-      if (!entity && !record) return rows;
-      return rows.filter(
-        (event) =>
-          (!entity || event.entity_type === entity) && (!record || event.entity_id === record),
-      );
-    },
-    [entity, record],
-  );
-  const auditQuery = usePagedRows(
-    (offset) => ({
-      queryKey: filtered ? ["access", "audit", "all"] : [...auditQueryScope, offset],
-      queryFn: ({ signal }) => {
-        const load = async (offset: number, limit: number) =>
-          apiData(
-            await auditApiV1AdminAuditGet({ client: apiClient, signal, query: { offset, limit } }),
-          );
-        // api podporuje jen strankovani, filtry proto sdileji jednu kopii protokolu
-        return filtered ? collectPages(load, signal) : load(offset, PAGE_SIZE);
-      },
-      select: selectAuditRows,
-      enabled: canReadAudit && activeSection === "audit",
-    }),
-    filtered ? Infinity : PAGE_SIZE,
-  );
+  // pokracovani urcuje pocet udalosti na serveru, az potom vybirame shody
+  const pages = usePagedRows((offset) => ({
+    queryKey: [...auditQueryScope, offset],
+    queryFn: ({ signal }) => getAuditPage(offset, signal),
+    gcTime: 0,
+    enabled: canReadAudit && activeSection === "audit",
+  }));
+  const auditQuery = {
+    ...pages,
+    data:
+      canReadAudit && activeSection === "audit" && !pages.isError
+        ? pages.data?.filter(
+            (event) =>
+              (!entity || event.entity_type === entity) && (!record || event.entity_id === record),
+          )
+        : undefined,
+  };
   const actorIds = [
     ...new Set(
       (auditQuery.data ?? []).flatMap((event) =>
@@ -420,9 +399,6 @@ export function useAccessManagement() {
       setAccountsSearch("");
     },
 
-    filtered,
-    auditOffset,
-    setAuditOffset,
     accountsFilter,
     setAccountsFilter: (value: { status: string; role: string }) => {
       setAccountsFilter(value);

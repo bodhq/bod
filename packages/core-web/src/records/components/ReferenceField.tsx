@@ -108,7 +108,7 @@ export function ReferenceField({
         {choices.map((row) => {
           const key = String(row.id ?? row.code ?? row.group_id);
           return (
-            <option key={key} value={key}>
+            <option data-category={source?.getCategory?.(row, labels)} key={key} value={key}>
               {source?.getLabel?.(row, labels) || rowLabel(row)}
             </option>
           );

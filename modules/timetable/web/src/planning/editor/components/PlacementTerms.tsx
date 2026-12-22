@@ -9,8 +9,10 @@ export function PlacementTerms({
   model,
   rows,
   includeRoom = true,
+  weeks,
 }: {
-  model: ReturnType<typeof useTimetableStudio>;
+  model: Pick<ReturnType<typeof useTimetableStudio>, "name" | "slots">;
+  weeks?: ReturnType<typeof useTimetableStudio>["weeks"];
   rows: Row[];
   includeRoom?: boolean;
 }) {
@@ -19,9 +21,13 @@ export function PlacementTerms({
   return (
     <span className="ui-stack">
       {rows.map((row) => {
+        const week = weeks?.find((item) => item.id === row.cycle_week_id);
         const slot = model.slots.find((item) => item.id === row.time_slot_id);
         return (
           <ValueGroup key={String(row.id ?? row.entry_id ?? JSON.stringify(row))}>
+            {week?.code != null && (
+              <ValueText>{t("loads.week", { code: String(week.code) })}</ValueText>
+            )}
             <ValueText>
               {t("studio.lessonTime", {
                 day: weekdays()[Number(row.day_of_week) - 1] ?? "?",

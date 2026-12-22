@@ -9,6 +9,7 @@ import {
   PanelHeader,
   PanelToolbar,
   Skeleton,
+  Tooltip,
   useTranslation,
 } from "@bod/core";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -214,20 +215,24 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                       {clock}
                     </th>
                     {periods.map((period, index) => (
-                      <th key={period.id} scope="col" title={gap(index)}>
-                        {(pending || period.position != null) && (
-                          <strong>{pending ? <Skeleton grouped /> : `${period.position}.`}</strong>
-                        )}
-                        <span>
-                          {pending ? (
-                            <Skeleton grouped />
-                          ) : (
-                            <>
-                              {period.start}–{period.end}
-                            </>
+                      <Tooltip key={period.id} label={gap(index)}>
+                        <th scope="col">
+                          {(pending || period.position != null) && (
+                            <strong>
+                              {pending ? <Skeleton grouped /> : `${period.position}.`}
+                            </strong>
                           )}
-                        </span>
-                      </th>
+                          <span>
+                            {pending ? (
+                              <Skeleton grouped />
+                            ) : (
+                              <>
+                                {period.start}–{period.end}
+                              </>
+                            )}
+                          </span>
+                        </th>
+                      </Tooltip>
                     ))}
                   </tr>
                 </thead>
@@ -236,10 +241,12 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                     const cells = periods.map((period) => renderCell(day, period));
                     const heading = (
                       <>
-                        <strong title={day.label}>
-                          <span>{day.shortLabel ?? day.label}</span>
-                          {dated && <span className="timetable-today">{t("copy.today")}</span>}
-                        </strong>
+                        <Tooltip label={day.label}>
+                          <strong>
+                            <span>{day.shortLabel ?? day.label}</span>
+                            {dated && <span className="timetable-today">{t("copy.today")}</span>}
+                          </strong>
+                        </Tooltip>
                         {day.detail && <span className="timetable-date">{day.detail}</span>}
                       </>
                     );
@@ -362,24 +369,23 @@ export function TimetableGrid<Period extends TimetablePeriod>({
                         data-period={period.id}
                         data-slot={`${active.id}:${period.id}`}
                       >
-                        <div
-                          className="timetable-agenda-time"
-                          title={pause ? undefined : gap(index)}
-                        >
-                          {pending ? (
-                            <strong>
-                              <Skeleton grouped />
-                            </strong>
-                          ) : !pause && period.position != null ? (
-                            <strong>{t("copy.period4", { value0: period.position })}</strong>
-                          ) : null}
-                          <span className="timetable-agenda-time-range">
-                            <time>{time.start}</time>
-                            <span aria-hidden="true">{"–"}</span>
-                            <time>{time.end}</time>
-                          </span>
-                          {dated && <span className="timetable-today">{t("copy.now")}</span>}
-                        </div>
+                        <Tooltip label={pause ? undefined : gap(index)}>
+                          <div className="timetable-agenda-time">
+                            {pending ? (
+                              <strong>
+                                <Skeleton grouped />
+                              </strong>
+                            ) : !pause && period.position != null ? (
+                              <strong>{t("copy.period4", { value0: period.position })}</strong>
+                            ) : null}
+                            <span className="timetable-agenda-time-range">
+                              <time>{time.start}</time>
+                              <span aria-hidden="true">{"–"}</span>
+                              <time>{time.end}</time>
+                            </span>
+                            {dated && <span className="timetable-today">{t("copy.now")}</span>}
+                          </div>
+                        </Tooltip>
                         <div className="timetable-agenda-cell">
                           {content ?? (
                             <span className="timetable-empty">

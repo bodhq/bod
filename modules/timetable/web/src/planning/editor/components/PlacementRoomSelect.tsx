@@ -44,7 +44,11 @@ export function PlacementRoomSelect({
       >
         <option value="">{t("studio.noRoom")}</option>
         {options.map((option) => (
-          <option key={option.id} value={option.id}>
+          <option
+            data-category={t(option.blocked ? "placement.roomIssues" : "placement.roomClear")}
+            key={option.id}
+            value={option.id}
+          >
             {option.label}
           </option>
         ))}

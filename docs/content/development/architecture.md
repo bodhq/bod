@@ -125,6 +125,13 @@ ponechá název z katalogu, případně kód, pokud účet zná jen ten.
 Skupiny oprávnění
 a zobrazení oznámení sestavuje při vykreslení podle dostupných agend.
 
+Pro vysvětlení dopadu oprávnění v editoru rolí použijte
+`ModuleDefinition.permissionNotes`. Klíč odpovídá kódu oprávnění z API,
+`message` odkazuje na překlad ve slovníku dané agendy. Volitelné `unless`
+skryje vysvětlení, pokud je v roli vybrané i druhé uvedené oprávnění.
+Hostitel zpřístupní poznámky přes `access.permission-notes`. Editor zachová
+ruční výběr správce. Přístup k jednotlivým operacím vždy vyhodnocuje server.
+
 Společný přehled načítá veřejná API potřebných agend přes asynchronní
 `loadRemote` a předá je vlastnímu typovanému provideru. Vykreslí se až po
 dokončení načítání; samotné stažení komponenty nezaručuje připravenost

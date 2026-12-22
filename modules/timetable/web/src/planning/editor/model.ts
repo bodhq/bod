@@ -36,9 +36,22 @@ export function assignmentProgress(
   const workload = workloads.find(
     (row) => row.teaching_assignment_id === assignmentId && row.cycle_week_id === weekId,
   );
+  return workloadProgress(workload);
+}
+
+function workloadProgress(workload?: WorkloadOverview) {
   return {
     placed: workload?.scheduled_periods ?? 0,
     required: workload?.required_periods ?? null,
     remaining: workload?.remaining_periods ?? null,
   };
+}
+
+export function weekProgress(weekId: unknown, workloads: WorkloadOverview[]) {
+  const index = new Map(
+    workloads
+      .filter((row) => row.cycle_week_id === weekId)
+      .map((row) => [row.teaching_assignment_id, row]),
+  );
+  return (id: unknown) => workloadProgress(index.get(String(id)));
 }

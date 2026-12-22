@@ -7,6 +7,7 @@ import {
   NavigationButton,
   Popover,
   SelectionButton,
+  textMatcher,
   useTranslation,
 } from "@bod/core";
 import {
@@ -19,8 +20,6 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useState } from "react";
-
-import { normalize } from "../entities";
 
 const entityIcons = { class: School, group: UsersRound, teacher: Presentation, room: DoorOpen };
 
@@ -65,20 +64,26 @@ export function SchedulePicker({
 function EntityList({ model, close }: { model: ScopeModel; close: () => void }) {
   const { t } = useTranslation("timetable");
   const [term, set] = useState("");
-  const [kind, setKind] = useState<EntityKind | "all">("all");
-  const match = normalize(term.trim());
+  const [category, setCategory] = useState<EntityKind | "all">("all");
+  const matches = textMatcher(term, "words");
   const { options, scope, saved, recent, toggle, choose } = model;
   const groups = ["saved", "recent", "class", "group", "teacher", "room"] as const;
   const kinds = [...new Set(options.map((item) => item.kind))];
+  const kind = category !== "all" && kinds.includes(category) ? category : "all";
   const visible = options.filter(
-    (item) => (kind === "all" || kind === item.kind) && normalize(item.label).includes(match),
+    (item) =>
+      (kind === "all" || kind === item.kind) && matches(t(`board.${item.kind}`), item.label),
   );
   return (
     <fieldset
       aria-label={t("board.scope")}
       className="ui-stack gap-2"
       onKeyDown={(event) => {
-        if (event.target instanceof HTMLInputElement && event.target.type === "radio") return;
+        if (
+          event.nativeEvent.isComposing ||
+          (event.target instanceof HTMLInputElement && event.target.type === "radio")
+        )
+          return;
         if (!["ArrowUp", "ArrowDown", "Enter"].includes(event.key)) return;
         const items = Array.from(
           event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-entity]"),
@@ -109,11 +114,10 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
         />
         {kinds.length > 1 && (
           <ChoiceGroup<EntityKind | "all">
-            variant="filter"
-            layout="wrap"
+            variant="categories"
             label={t("board.scope")}
             value={kind}
-            onChange={setKind}
+            onChange={setCategory}
             options={[
               { value: "all", label: t("board.allScopes") },
               ...kinds.map((value) => ({ value, label: t(`board.${value}`) })),
@@ -121,52 +125,59 @@ function EntityList({ model, close }: { model: ScopeModel; close: () => void }) 
           />
         )}
       </div>
-      {!visible.length && <p role="status">{t("board.missing")}</p>}
-      {groups.map((key) => {
-        const items = visible.filter(
-          (item) =>
-            (match || kind !== "all"
-              ? item.kind
-              : saved.includes(item.id)
-                ? "saved"
-                : recent.includes(item.id)
-                  ? "recent"
-                  : item.kind) === key,
-        );
-        if (!items.length) return null;
-        if (key === "recent") items.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));
-        return (
-          <section key={key} className="ui-stack gap-1">
-            {kind === "all" && <h3 className="text-sm font-semibold">{t(`board.${key}`)}</h3>}
-            {items.map((item) => {
-              const favorite = saved.includes(item.id);
-              return (
-                <div key={item.id} className="schedule-option">
-                  <SelectionButton
-                    data-entity={item.id}
-                    variant="row"
-                    selected={scope === item.id}
-                    aria-label={item.label}
-                    onClick={() => {
-                      choose(item);
-                      close();
-                    }}
-                  >
-                    {key === "recent" || key === "saved" ? item.label : item.name}
-                  </SelectionButton>
-                  <NavigationButton
-                    aria-label={t(favorite ? "board.unsave" : "board.save", { name: item.name })}
-                    aria-pressed={favorite}
-                    onClick={() => toggle(item.id)}
-                  >
-                    <Star size={16} fill={favorite ? "currentColor" : "none"} />
-                  </NavigationButton>
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
+      <div className="schedule-results ui-stack gap-1" key={kind}>
+        {!visible.length && <p role="status">{t("board.missing")}</p>}
+        {groups.map((key) => {
+          const items = visible.filter(
+            (item) =>
+              (term.trim() || kind !== "all"
+                ? item.kind
+                : saved.includes(item.id)
+                  ? "saved"
+                  : recent.includes(item.id)
+                    ? "recent"
+                    : item.kind) === key,
+          );
+          if (!items.length) return null;
+          if (key === "recent") items.sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id));
+          return (
+            <section key={key} className="ui-stack gap-1">
+              {kind === "all" && (
+                <h3 className="ui-option-heading">
+                  {t(`board.${key}`)}
+                  <span aria-hidden="true">{items.length}</span>
+                </h3>
+              )}
+              {items.map((item) => {
+                const favorite = saved.includes(item.id);
+                return (
+                  <div key={item.id} className="schedule-option">
+                    <SelectionButton
+                      data-entity={item.id}
+                      variant="row"
+                      selected={scope === item.id}
+                      aria-label={item.label}
+                      onClick={() => {
+                        choose(item);
+                        close();
+                      }}
+                    >
+                      {key === "recent" || key === "saved" ? item.label : item.name}
+                    </SelectionButton>
+                    <NavigationButton
+                      aria-label={t(favorite ? "board.unsave" : "board.save", { name: item.name })}
+                      aria-pressed={favorite}
+                      onClick={() => toggle(item.id)}
+                    >
+                      <Star size={16} fill={favorite ? "currentColor" : "none"} />
+                    </NavigationButton>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
     </fieldset>
   );
 }

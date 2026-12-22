@@ -144,7 +144,7 @@ const auditEvent = (id: string, topic = "Nové téma") => ({
   before_data: { topic: "Původní téma", password_hash: "hidden-before" },
   after_data: { topic, password_hash: "hidden-after" },
 });
-it("renders actual audit differences and appends history without account-directory permission", async () => {
+it("shows audit metadata and appends history without disclosing record contents or querying the directory", async () => {
   useAuthStore.setState({ user: { id: "viewer", permissions: ["audit.read"] } as User });
   const paths: string[] = [];
   vi.stubGlobal(
@@ -163,9 +163,9 @@ it("renders actual audit differences and appends history without account-directo
   render(<Audit />, { wrapper });
   await screen.findAllByText("Zápisy třídnice (Upraveno)");
   fireEvent.click(screen.getAllByText("Zobrazit změnu")[0]);
-  expect(screen.getAllByText("Původní téma")[0]).toBeVisible();
-  expect(screen.getAllByText("Nové téma")[0]).toBeVisible();
-  expect(screen.queryByText(/hidden-before|hidden-after/)).toBeNull();
+  expect(within(screen.getByRole("dialog")).getByText("classbook.updated")).toBeVisible();
+  expect(within(screen.getByRole("dialog")).getByText("lesson")).toBeVisible();
+  expect(screen.queryByText(/Původní téma|Nové téma|hidden-before|hidden-after/)).toBeNull();
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zavřít" }));
   fireEvent.click(screen.getByRole("button", { name: "Načíst další" }));
   await waitFor(() =>
@@ -173,9 +173,10 @@ it("renders actual audit differences and appends history without account-directo
   );
   expect(screen.queryByRole("button", { name: "Načíst další" })).toBeNull();
   fireEvent.click(screen.getAllByRole("button", { name: /^Zobrazit změnu/ })[50]);
-  expect(
-    within(screen.getByRole("table", { name: "Zobrazit změnu" })).getByText("Starší téma"),
-  ).toBeVisible();
+  const detail = within(screen.getByRole("dialog"));
+  fireEvent.click(detail.getByText("Technické údaje"));
+  expect(detail.getByText("old")).toBeVisible();
+  expect(detail.queryByText("Starší téma")).toBeNull();
   expect(paths.every((path) => path.endsWith("/audit"))).toBe(true);
 });
 

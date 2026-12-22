@@ -1,7 +1,7 @@
 import type {
   CollectionRead,
-  ConfirmProfile,
   ImportedCodeList,
+  InstitutionChoice,
   ReportProfileRead,
 } from "@bod/api-client";
 
@@ -18,7 +18,6 @@ import {
   Panel,
   PanelHeader,
   Select,
-  usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -26,11 +25,22 @@ import { useState } from "react";
 
 import { useSchoolAdministrationActions } from "../../api";
 import { reporting, useReportingActions } from "../api";
+import { ProfileApproval } from "../components/ProfileApproval";
 import { ReportingRecords } from "../components/ReportingRecords";
 
-type Props = { institution: string; open: (row: CollectionRead) => void; onClose: () => void };
+type Props = {
+  institution: InstitutionChoice;
+  open: (row: CollectionRead) => void;
+  onClose: () => void;
+};
 
-export function ReportProfiles(props: Props) {
+export function ReportProfiles({
+  institution,
+  management,
+}: {
+  institution: InstitutionChoice;
+  management?: Omit<Props, "institution">;
+}) {
   const { t } = useTranslation("school");
   const profiles = useQuery(reporting.profiles());
   const [id, choose] = useState("");
@@ -42,9 +52,11 @@ export function ReportProfiles(props: Props) {
           title={t("report.profiles")}
           description={t("report.scope")}
           actions={
-            <NavigationButton size="default" onClick={props.onClose}>
-              {t("admin.back")}
-            </NavigationButton>
+            management && (
+              <NavigationButton size="default" onClick={management.onClose}>
+                {t("admin.back")}
+              </NavigationButton>
+            )
           }
         />
         {profiles.isError ? (
@@ -82,7 +94,18 @@ export function ReportProfiles(props: Props) {
           </>
         )}
       </Panel>
-      {current && <Preparation key={current.id} {...props} profile={current} />}
+      {profiles.isSuccess &&
+        current &&
+        (management ? (
+          <Preparation
+            key={current.id}
+            institution={institution}
+            {...management}
+            profile={current}
+          />
+        ) : (
+          <ProfileApproval key={current.id} profile={current} institution={institution} />
+        ))}
     </div>
   );
 }
@@ -92,7 +115,7 @@ function Preparation({ institution, profile, open }: Props & { profile: ReportPr
   const [tab, setTab] = useState<"approval" | "records" | "export">("approval");
   const [bundle, store] = useState<{ revision: string; lists: ImportedCodeList[] }>();
   const actions = useReportingActions();
-  const versions = bundle?.revision === profile.code_bundle_revision ? bundle.lists : [];
+  const versions = bundle && bundle.revision === profile.code_bundle_revision ? bundle.lists : [];
   return (
     <>
       <ChoiceGroup
@@ -107,9 +130,9 @@ function Preparation({ institution, profile, open }: Props & { profile: ReportPr
         ]}
       />
       {tab === "records" ? (
-        <ReportingRecords profile={profile} institution={institution} />
+        <ReportingRecords profile={profile} institution={institution.id} />
       ) : tab === "approval" ? (
-        <Approval profile={profile} institution={institution} />
+        <ProfileApproval profile={profile} institution={institution} />
       ) : (
         <>
           <Panel className="ui-stack">
@@ -137,7 +160,7 @@ function Preparation({ institution, profile, open }: Props & { profile: ReportPr
               <p role="status">{t("report.loaded", { count: versions.length })}</p>
             )}
           </Panel>
-          {!!versions.length && profile.id === "cz_ss_026" && (
+          {!!versions.length && (
             <CollectionStart
               institution={institution}
               profile={profile}
@@ -158,13 +181,18 @@ function CollectionStart({
   ids,
   open,
   onClose,
-}: Props & { profile: ReportProfileRead; ids: string[] }) {
+}: Props & {
+  profile: ReportProfileRead;
+  ids: string[];
+}) {
   const { t } = useTranslation("school");
   const actions = useSchoolAdministrationActions();
   const [part, setPart] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const profileId = profile.id;
+  if (profileId !== "cz_ss_026") return <EmptyState title={t("report.noProfiles")} />;
   return (
     <CommandForm
       recoverable
@@ -174,9 +202,9 @@ function CollectionStart({
       disabled={!/^\d{2}$/.test(part) || !name.trim() || !email.trim() || !phone.trim()}
       onSubmit={() =>
         actions.createCollection({
-          institution_id: institution,
+          institution_id: institution.id,
           collection_code: "M8",
-          profile_id: "cz_ss_026",
+          profile_id: profileId,
           reference_date: profile.reference_date,
           school_part: part,
           contact_name: name.trim(),
@@ -218,104 +246,5 @@ function CollectionStart({
         onChange={(e) => setPhone(e.target.value)}
       />
     </CommandForm>
-  );
-}
-
-function Approval({ institution, profile }: { institution: string; profile: ReportProfileRead }) {
-  const { t } = useTranslation("school");
-  const can = usePermissions();
-  const actions = useReportingActions();
-  const list = useQuery(reporting.confirmations(profile.id, institution));
-  const [role, setRole] = useState<ConfirmProfile["role"]>("school");
-  const [scope, setScope] = useState("");
-  const [reference, setReference] = useState("");
-  return (
-    <Panel className="ui-stack">
-      <PanelHeader title={t("report.approval")} description={t("report.approvalHint")} />
-      {list.isPending ? (
-        <LoadingState />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={list.refetch} />
-      ) : (
-        list.data.map((row) => (
-          <div key={row.id}>
-            <strong>{t(row.role === "school" ? "report.school" : "report.expert")}</strong>{" "}
-            <DateText value={row.confirmed_at} includeTime />
-            <p>{row.evidence_reference}</p>
-            {row.profile_revision !== profile.revision && <small>{t("report.old")}</small>}
-            {row.role === "school" && (
-              <p>{t(row.primary_file_only_applicable ? "report.scopeYes" : "report.scopeNo")}</p>
-            )}
-          </div>
-        ))
-      )}
-      {can("registry.profile.approve") && (
-        <ChoiceGroup<ConfirmProfile["role"]>
-          label={t("report.approval")}
-          value={role}
-          onChange={(v) => {
-            setRole(v);
-            setScope("");
-            setReference("");
-            actions.reset();
-          }}
-          disabled={actions.isPending}
-          options={[
-            { value: "school", label: t("report.school") },
-            { value: "expert", label: t("report.expert") },
-          ]}
-        />
-      )}
-      {role === "school" && (
-        <ChoiceGroup
-          label={t("report.applicable")}
-          showLabel
-          layout="list"
-          disabled={actions.isPending}
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: "yes", label: t("report.scopeYes") },
-            { value: "no", label: t("report.scopeNo") },
-          ]}
-        />
-      )}
-      <Input
-        required
-        label={t("report.reference")}
-        disabled={actions.isPending}
-        value={reference}
-        maxLength={1000}
-        onChange={(e) => setReference(e.target.value)}
-      />
-      {actions.isError && <ErrorState error={actions.error} />}
-      <div className="page-actions">
-        <Button
-          isLoading={actions.isPending}
-          disabled={
-            !reference.trim() ||
-            (role === "school" && !scope) ||
-            !can(role === "school" ? "registry.manage" : "registry.profile.approve")
-          }
-          onClick={() =>
-            void actions
-              .confirm(profile.id, {
-                role,
-                institution_id: institution,
-                expected_profile_revision: profile.revision,
-                primary_file_only_applicable: role === "school" ? scope === "yes" : null,
-                evidence_reference: reference.trim(),
-              })
-              .then(() => {
-                setReference("");
-                setScope("");
-              })
-              .catch(() => {})
-          }
-        >
-          {t("report.confirm")}
-        </Button>
-      </div>
-    </Panel>
   );
 }

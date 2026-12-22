@@ -78,7 +78,7 @@ export function GradeDetail({
         onClose={() => setTools("")}
       />
     );
-  if (change)
+  if (change && editable && grade.status !== "withdrawn")
     return <GradeChangeForm grade={grade} mode={change} onClose={() => setChange(null)} />;
   return (
     <div className="ui-stack">
@@ -93,9 +93,9 @@ export function GradeDetail({
             .filter(Boolean)
             .join(", ")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {coreT("common.close")}
-            </Button>
+            </NavigationButton>
           }
         />
         <div className="grading-toolbar">
@@ -148,6 +148,13 @@ export function GradeDetail({
             )}
           </div>
         </div>
+        {!editable &&
+          grade.status !== "withdrawn" &&
+          (can("grading.manage") || can("grading.write")) && (
+            <p className="panel-description">
+              {t(can("grading.manage") ? "manageGradesOnly" : "gradeAuthorOnly")}
+            </p>
+          )}
         {actions.isError && <ErrorState error={actions.error} />}
         <PublishedGradeSource grade={grade} />
         {grade.comment && (

@@ -40,23 +40,22 @@ export function DirectChangeSummary({
         const lesson = lessons.find(
           (row) => row.lesson_occurrence_id === change.lesson_occurrence_id,
         );
+        const subject = String(
+          lesson?.subject_name ??
+            recordName("subjects", lesson?.subject_id) ??
+            t("substitute.lesson"),
+        );
+        const group = lesson?.group_name ?? recordName("teaching_groups", lesson?.group_id);
         return (
           <RecordRow
             key={change.lesson_occurrence_id}
-            title={String(
-              lesson?.subject_name ??
-                recordName("subjects", lesson?.subject_id) ??
-                t("substitute.lesson"),
-            )}
+            title={group ? t("analysis.source", { subject, group }) : subject}
             metadata={
               <Badge kind="status" tone={change.change_type === "cancelled" ? "warning" : "info"}>
                 {t(change.change_type === "cancelled" ? "detail.cancelled" : "detail.modified")}
               </Badge>
             }
           >
-            {(lesson?.group_name || recordName("teaching_groups", lesson?.group_id)) && (
-              <p>{String(lesson?.group_name ?? recordName("teaching_groups", lesson?.group_id))}</p>
-            )}
             {lesson && (
               <>
                 <p>

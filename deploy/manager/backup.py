@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .files import checksum, read_env, runtime_files, write_file
-from .images import SERVICE_IMAGES
+from .images import LEGACY_SERVICE_KEYS, SERVICE_IMAGES
 
 BACKUP = (
     "config.env",
@@ -75,7 +75,11 @@ class Backup:
             self._validate_archive(source / archive_name)
         images = read_env(source / "images.env")
         required = {"API_IMAGE", "BOD_RUNTIME"}
-        if set(images) not in (required, required | SERVICE_IMAGES.keys()):
+        if set(images) not in (
+            required,
+            required | LEGACY_SERVICE_KEYS,
+            required | SERVICE_IMAGES.keys(),
+        ):
             raise ValueError("Záloha obsahuje neplatné odkazy na obrazy.")
         return read_env(source / "config.env"), bool(marker)
 

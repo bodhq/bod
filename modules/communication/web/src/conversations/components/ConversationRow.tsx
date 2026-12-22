@@ -11,6 +11,7 @@ import {
   SelectionButton,
   Skeleton,
   schoolDay,
+  Tooltip,
   timeLabel,
   today,
   useAuthUser,
@@ -26,7 +27,13 @@ import {
 import { useOutbox } from "../../messages/components/Outbox";
 import { eventLabel } from "../../references/event-label";
 
-export function ConversationPreview({ conversation }: { conversation: ConversationView }) {
+export function ConversationPreview({
+  conversation,
+  channel = false,
+}: {
+  conversation: ConversationView;
+  channel?: boolean;
+}) {
   const { t } = useTranslation("communication");
   const user = useAuthUser();
   const { id, last_message: last } = conversation;
@@ -51,16 +58,18 @@ export function ConversationPreview({ conversation }: { conversation: Conversati
         ? t("chat.sentByYou", { body: preview })
         : conversation.kind === "group" && last?.sender_name && preview
           ? `${last.sender_name}: ${preview}`
-          : preview || t("startConversation");
-  return <small>{text}</small>;
+          : preview || (channel && !last ? "" : t("startConversation"));
+  return text ? <small>{text}</small> : null;
 }
 
 export function ConversationTime({ conversation }: { conversation: ConversationView }) {
   const activity = conversation.last_activity_at ?? conversation.last_message?.created_at;
   return activity ? (
-    <time dateTime={activity} title={dateLabel(activity, true)}>
-      {schoolDay(activity) === today() ? timeLabel(activity) : dateLabel(activity)}
-    </time>
+    <Tooltip label={dateLabel(activity, true)}>
+      <time dateTime={activity}>
+        {schoolDay(activity) === today() ? timeLabel(activity) : dateLabel(activity)}
+      </time>
+    </Tooltip>
   ) : null;
 }
 
@@ -117,10 +126,12 @@ export function ConversationRow({
           <span className="communication-conversation-heading">
             <strong>{pending && !title ? <Skeleton /> : name}</strong>
             {muted && <BellOff size={13} aria-label={t("chat.mutedChat")} />}
-            <ConversationTime conversation={conversation} />
+            {(!channel || conversation.last_message) && (
+              <ConversationTime conversation={conversation} />
+            )}
           </span>
           <span className="communication-last">
-            <ConversationPreview conversation={conversation} />
+            <ConversationPreview conversation={conversation} channel={channel} />
             {unread > 0 && (
               <span
                 className="communication-counter"

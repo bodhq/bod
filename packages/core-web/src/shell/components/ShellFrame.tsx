@@ -9,6 +9,7 @@ import { Skeleton } from "../../ui/feedback/Skeleton";
 import { WorkspaceLoading } from "../../ui/layout/WorkspaceLoading";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { contextFallback } from "../../ui/overlays/context-menu";
+import { Tooltip } from "../../ui/overlays/Tooltip";
 
 export function ShellFrame({
   sidebar,
@@ -77,9 +78,11 @@ export function MobileBar({
   return (
     <header className="mobile-shell-header">
       {menu}
-      <p className="mobile-shell-title" title={title}>
-        {pending ? <Skeleton variant="title" /> : (title ?? <Logo className="sidebar-mark" />)}
-      </p>
+      <Tooltip label={title}>
+        <p className="mobile-shell-title">
+          {pending ? <Skeleton variant="title" /> : (title ?? <Logo className="sidebar-mark" />)}
+        </p>
+      </Tooltip>
       {children}
     </header>
   );

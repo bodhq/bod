@@ -18,7 +18,7 @@ import { patchRow, request } from "../api";
 import { resourceColumns } from "../columns";
 import { recordLabel, valueLabels } from "../format";
 import { useRemoveRecord } from "../hooks/useRemoveRecord";
-import { useResourceManager } from "../hooks/useResourceManager";
+import { type DetailSelection, useResourceManager } from "../hooks/useResourceManager";
 import { RecordDialog } from "./RecordDialog";
 import { RecordSummary } from "./RecordSummary";
 import { ResourceCanvas } from "./ResourceCanvas";
@@ -31,6 +31,7 @@ export function ResourceManager({
   readOnly = false,
   onOpen,
   detailContent,
+  detailSelection,
   showDetailAfterSave = false,
   filters,
   createLabel = resource.createLabel ?? moduleI18n.t("core:copy.add"),
@@ -39,6 +40,7 @@ export function ResourceManager({
   bound?: Row;
   readOnly?: boolean;
   onOpen?: (row: Row) => void;
+  detailSelection?: DetailSelection;
   detailContent?: (row: Row) => ReactNode;
   showDetailAfterSave?: boolean;
   filters?: ReactNode;
@@ -65,7 +67,7 @@ export function ResourceManager({
     setAction,
     names,
     query,
-  } = useResourceManager({ resource, bound });
+  } = useResourceManager({ resource, bound, detailSelection });
   if (!can(resource.permission))
     return (
       <EmptyState title={moduleI18n.t("core:copy.youDoNotHavePermissionToAccess")}>

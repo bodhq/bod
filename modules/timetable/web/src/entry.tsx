@@ -19,6 +19,10 @@ export default {
   ...definition,
   extensionVersion: 1,
   extensions: {
+    "access.audit-titles": {
+      "timetable.read_grant_created": { namespace: "timetable", key: "access.createdEvent" },
+      "timetable.read_grant_revoked": { namespace: "timetable", key: "access.revokedEvent" },
+    },
     "records.lesson-choice": LessonChoice,
     "calendar.teaching-impact": EventTeachingImpact,
     "school.enrollment-impact.timetable": EnrollmentTeachingImpact,

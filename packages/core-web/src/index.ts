@@ -16,8 +16,9 @@ export type { BadgeKind } from "./ui/feedback/Badge";
 
 export { AppProviders } from "./AppProviders";
 export { createAccount } from "./access/api";
+export { type AccountChoice, ActiveAccountSearch } from "./access/components/ActiveAccountSearch";
 export { IssuedCredentials } from "./access/components/IssuedCredentials";
-export { useAccountIdentity } from "./access/hooks/useAccountIdentity";
+export { accountIdentityQuery, useAccountIdentity } from "./access/hooks/useAccountIdentity";
 export {
   AccountMessageAction,
   type AccountMessageProps,
@@ -212,6 +213,7 @@ export { i18n, registerTranslations, useTranslation } from "./i18n/runtime";
 export {
   appendMediaFiles,
   mediaAccept,
+  mediaImageAccept,
   uploadMediaFile,
   validMediaFile,
 } from "./media/upload";
@@ -231,6 +233,7 @@ export { DateTimePicker, TimePicker } from "./ui/forms/DateTimePicker";
 export { DateTimeRangePicker, TimeRangePicker } from "./ui/forms/DateTimeRangePicker";
 export { EmojiPicker } from "./ui/forms/EmojiPicker";
 export { ReactionButton } from "./ui/forms/ReactionButton";
+export { ReactionPicker } from "./ui/forms/ReactionPicker";
 export { SelectionPicker } from "./ui/forms/SelectionPicker";
 export { DataTable, type DataTableColumn } from "./ui/layout/DataTable";
 export { DetailHeader, DetailList, DetailSection } from "./ui/layout/Detail";

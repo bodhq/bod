@@ -22,6 +22,7 @@ import {
   ValueText,
 } from "@bod/core";
 
+import { gradeCategory } from "../grade-category";
 import { useBulkEnrollment } from "../hooks/useBulkEnrollment";
 import { EnrollmentReview } from "./EnrollmentReview";
 export function EnrollmentDialog({
@@ -99,7 +100,11 @@ export function EnrollmentDialog({
                 >
                   <option value="">{t("enrollment.choose")}</option>
                   {m.availableClasses.map((row) => (
-                    <option key={String(row.id)} value={String(row.id)}>
+                    <option
+                      data-category={gradeCategory(row)}
+                      key={String(row.id)}
+                      value={String(row.id)}
+                    >
                       {rowLabel(row)}
                     </option>
                   ))}

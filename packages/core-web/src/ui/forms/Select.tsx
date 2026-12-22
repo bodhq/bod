@@ -8,8 +8,15 @@ import { forwardRef, useCallback, useId, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { LoadMore, type LoadMoreProps } from "../navigation/LoadMore";
 import { PopupBounds } from "../overlays/PopupBounds";
+import { ChoiceGroup } from "./ChoiceGroup";
 import { Field, type FieldProps, fieldDescription } from "./Field";
-import { selectOptions } from "./select-options";
+import {
+  matchesOption,
+  type SelectCategory,
+  type SelectOption,
+  selectCategories,
+  selectOptions,
+} from "./select-options";
 
 export interface SelectProps
   extends Omit<
@@ -26,6 +33,44 @@ export interface SelectProps
   variant?: "field" | "navigation";
   icon?: LucideIcon;
   autoComplete?: string;
+}
+
+function optionRow(item: SelectOption, compact: boolean) {
+  return (
+    <Combobox.Item
+      key={item.value}
+      value={item}
+      disabled={item.disabled}
+      className="nav-link ui-select-option"
+    >
+      <span lang={item.lang}>{compact && item.shortLabel ? item.shortLabel : item.label}</span>
+      <Combobox.ItemIndicator className="ui-select-indicator">
+        <Check size={16} />
+      </Combobox.ItemIndicator>
+    </Combobox.Item>
+  );
+}
+
+function renderOption(item: SelectOption) {
+  return optionRow(item, false);
+}
+
+function renderGroupedOption(item: SelectOption) {
+  return optionRow(item, true);
+}
+
+function renderCategory(group: SelectCategory) {
+  return (
+    <Combobox.Group key={group.label} items={group.items} className="ui-selection-list">
+      {group.label && (
+        <Combobox.GroupLabel className="ui-option-heading">
+          {group.label}
+          <span aria-hidden="true">{group.items.length}</span>
+        </Combobox.GroupLabel>
+      )}
+      <Combobox.Collection>{renderGroupedOption}</Combobox.Collection>
+    </Combobox.Group>
+  );
 }
 
 export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
@@ -60,7 +105,12 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
   const options = selectOptions(children);
   const current = options.find((option) => option.value === String(value));
   const selected = required && value === "" ? null : (current ?? null);
-  const filterable = !!continuation || (searchable ?? options.length > 10);
+  const groups = selectCategories(options);
+  const categories = groups.filter((group) => group.label);
+  const grouped = categories.length > 1;
+  const [category, setCategory] = useState("");
+  const active = grouped && categories.find((group) => group.label === category);
+  const filterable = grouped || !!continuation || (searchable ?? options.length > 10);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const bindTrigger = useCallback(
     (element: HTMLButtonElement | null) => {
@@ -103,9 +153,13 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
       className={className}
     >
       {filterable ? (
-        <Combobox.Root
+        <Combobox.Root<SelectOption>
           {...root}
-          items={options}
+          items={active ? active.items : grouped ? groups : options}
+          filter={grouped ? matchesOption : undefined}
+          onOpenChangeComplete={(open) => {
+            if (!open) setCategory("");
+          }}
           value={selected}
           onValueChange={(item) => onValueChange(item?.value ?? "")}
           isItemEqualToValue={(a, b) => a.value === b.value}
@@ -121,7 +175,10 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                   collisionBoundary={[]}
                   align="start"
                 >
-                  <Combobox.Popup className="ui-panel ui-select-popup">
+                  <Combobox.Popup
+                    className="ui-panel ui-select-popup"
+                    data-categories={grouped || undefined}
+                  >
                     <div className="ui-select-search">
                       <Combobox.Input
                         className="ui-control"
@@ -130,6 +187,18 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                         autoComplete="off"
                       />
                     </div>
+                    {grouped && (
+                      <ChoiceGroup
+                        variant="categories"
+                        label={t("select.categories")}
+                        value={active ? active.label : ""}
+                        onChange={setCategory}
+                        options={[
+                          { value: "", label: t("select.all") },
+                          ...categories.map(({ label }) => ({ value: label, label })),
+                        ]}
+                      />
+                    )}
                     {!continuation?.hasMore && (
                       <Combobox.Empty className="ui-select-empty">
                         {t("select.empty")}
@@ -137,19 +206,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                     )}
                     <div className="ui-select-list">
                       <Combobox.List className="ui-selection-list">
-                        {(item: (typeof options)[number]) => (
-                          <Combobox.Item
-                            key={item.value}
-                            value={item}
-                            disabled={item.disabled}
-                            className="nav-link ui-select-option"
-                          >
-                            <span lang={item.lang}>{item.label}</span>
-                            <Combobox.ItemIndicator className="ui-select-indicator">
-                              <Check size={16} />
-                            </Combobox.ItemIndicator>
-                          </Combobox.Item>
-                        )}
+                        {!grouped ? renderOption : active ? renderGroupedOption : renderCategory}
                       </Combobox.List>
                       {continuation && <LoadMore {...continuation} />}
                     </div>

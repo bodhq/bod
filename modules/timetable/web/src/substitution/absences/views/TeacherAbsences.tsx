@@ -10,11 +10,13 @@ import {
 
 import { useTeachingResources } from "../../hooks/useTeachingResources";
 import { AffectedLessons } from "../components/AffectedLessons";
+import { useAbsenceNavigation } from "../hooks/useAbsenceNavigation";
 
 export function TeacherAbsences({ day, onOpenLesson }: { day: string; onOpenLesson: () => void }) {
   const { t } = useTranslation("timetable");
   const { getResource } = useRecordCatalog();
   const can = usePermissions();
+  const { selection, openLesson } = useAbsenceNavigation();
   const { years, resources } = useTeachingResources(day, { teachersOnly: true, refresh: true });
   const resource = getResource("teacher_unavailability");
   const showLessons = can("timetable.read") && can("timetable.substitute");
@@ -35,6 +37,7 @@ export function TeacherAbsences({ day, onOpenLesson }: { day: string; onOpenLess
       <ResourceManager
         resource={{
           ...resource,
+          description: showLessons ? t("absence.hint") : resource.description,
           permission: can("timetable.substitute") ? "timetable.substitute" : "timetable.edit",
           canCreate: active.length > 0 && !failed,
           fields: resource.fields.map((field) =>
@@ -49,11 +52,19 @@ export function TeacherAbsences({ day, onOpenLesson }: { day: string; onOpenLess
               ? { label: names.get(String(row.teacher_id)) ?? t("daily.unavailableName") }
               : undefined,
         }}
+        detailSelection={selection}
         showDetailAfterSave={showLessons}
         detailContent={
           showLessons
             ? (row) => (
-                <AffectedLessons key={String(row.id)} absence={row} onOpenLesson={onOpenLesson} />
+                <AffectedLessons
+                  key={String(row.id)}
+                  absence={row}
+                  onOpenLesson={(lesson) => {
+                    onOpenLesson();
+                    openLesson(lesson);
+                  }}
+                />
               )
             : undefined
         }

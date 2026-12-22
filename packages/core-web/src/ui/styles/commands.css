@@ -146,6 +146,16 @@
   .ui-tooltip-positioner {
     z-index: var(--layer-tooltip);
   }
+  .ui-tooltip-positioner[popover] {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .ui-tooltip-positioner[data-anchor-hidden] {
+    visibility: hidden;
+  }
   .ui-tooltip {
     max-width: min(22rem, var(--available-width));
     padding: var(--bod-space-2) var(--bod-space-3);

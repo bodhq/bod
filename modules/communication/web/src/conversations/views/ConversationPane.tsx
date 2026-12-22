@@ -16,6 +16,7 @@ import {
   Panel,
   queryContent,
   Skeleton,
+  Tooltip,
   useAuthUser,
   usePermissions,
   useRouter,
@@ -192,9 +193,9 @@ export function ConversationPane({
     <WorkspaceHeader
       title={
         profile ?? (
-          <span className="communication-thread-title" title={title}>
-            {title}
-          </span>
+          <Tooltip label={title}>
+            <span className="communication-thread-title">{title}</span>
+          </Tooltip>
         )
       }
       leading={
@@ -388,6 +389,7 @@ export function ConversationPane({
                       <MessageItem
                         message={message}
                         previous={items[position - 1]}
+                        next={items[position + 1]}
                         repliedTo={parent}
                         replyAuthor={people.get(parent?.sent_by ?? "")?.name}
                         threadRootId={relatedReplies ? "" : threadId}
@@ -409,7 +411,7 @@ export function ConversationPane({
                         onReply={rootsOnly ? undefined : onReply}
                         replyInChat={relatedReplies}
                         people={people}
-                        unread={message.id === timeline.boundary}
+                        unreadBoundary={timeline.boundary}
                         editLast={message.id === editable ? editLast : undefined}
                         composer={composer}
                         sent={message.id === lastOwn && !focusMessageId && !delivery}

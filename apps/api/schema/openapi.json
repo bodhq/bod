@@ -2731,6 +2731,24 @@
         "title": "ApprovedPolicyRead",
         "type": "object"
       },
+      "ArchiveEntry": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "size_bytes"
+        ],
+        "title": "ArchiveEntry",
+        "type": "object"
+      },
       "AssessmentCoverage": {
         "properties": {
           "absence_is_failure": {
@@ -17923,6 +17941,9 @@
           "DATABASE_UNAVAILABLE",
           "MEDIA_FILE_TOO_LARGE",
           "MEDIA_UNSUPPORTED_TYPE",
+          "MEDIA_UNSAFE_ARCHIVE",
+          "MEDIA_SCAN_REJECTED",
+          "MEDIA_SCAN_UNAVAILABLE",
           "MEDIA_UNAVAILABLE",
           "INTERNAL_SERVER_ERROR"
         ],
@@ -27280,6 +27301,20 @@
           "content_type": {
             "title": "Content Type",
             "type": "string"
+          },
+          "entries": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ArchiveEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entries"
           },
           "filename": {
             "title": "Filename",
@@ -116207,60 +116242,1162 @@
         ],
         "requestBody": {
           "content": {
+            "application/graphql": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "graphql",
+                  "gql"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/json": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "json"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
             "application/pdf": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "pdf"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "application/sql": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "sql"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/toml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "toml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/vnd.oasis.opendocument.presentation": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "odp"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "application/vnd.oasis.opendocument.spreadsheet": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ods"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "application/vnd.oasis.opendocument.text": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "odt"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "application/vnd.openxmlformats-officedocument.presentationml.presentation": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "pptx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "xlsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "docx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "application/x-ipynb+json": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ipynb"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/x-ndjson": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ndjson",
+                  "jsonl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/xhtml+xml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "xhtml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "xml",
+                  "xsd",
+                  "xsl",
+                  "xslt",
+                  "csproj",
+                  "fsproj",
+                  "props"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/yaml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "yaml",
+                  "yml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "zip"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "archive",
+                "x-source": false
+              }
+            },
+            "audio/aac": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "aac"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/flac": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "flac"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/mp4": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "m4a"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/mpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mp3"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ogg",
+                  "oga",
+                  "opus"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "wav",
+                  "wave"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/avif": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "avif"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/bmp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "bmp"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
               }
             },
             "image/jpeg": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "jpeg",
+                  "jpg",
+                  "jfif"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
               }
             },
             "image/png": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "png"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/svg+xml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "svg"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/tiff": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "tiff",
+                  "tif"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "download",
+                "x-source": false
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "webp"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "text/css": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "css"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
               }
             },
             "text/csv": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "csv"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "text/html": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "html",
+                  "htm"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/javascript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "js",
+                  "mjs",
+                  "cjs",
+                  "jsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/markdown": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "md",
+                  "markdown"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "text/plain": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "txt",
+                  "log"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "text/tab-separated-values": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "tsv"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "text/typescript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ts",
+                  "mts",
+                  "cts",
+                  "tsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-arduino": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ino",
+                  "pde"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-asm": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "asm",
+                  "s",
+                  "inc"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-astro": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "astro"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-c": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "c",
+                  "h"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-c++": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "cpp",
+                  "cc",
+                  "cxx",
+                  "hpp",
+                  "hh",
+                  "hxx",
+                  "ipp",
+                  "inl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-clojure": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "clj",
+                  "cljs",
+                  "cljc"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-cmake": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "cmake"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-csharp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "cs",
+                  "csx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-dart": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "dart"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-diff": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "patch",
+                  "diff"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-dockerfile": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "dockerfile"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-elixir": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ex",
+                  "exs"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-erlang": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "erl",
+                  "hrl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-fortran": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "f",
+                  "f90",
+                  "f95"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-fsharp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "fs",
+                  "fsi",
+                  "fsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-gdscript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "gd"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-go": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "go"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-groovy": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "groovy",
+                  "gradle"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-haskell": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "hs",
+                  "lhs"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-ini": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ini",
+                  "cfg",
+                  "conf",
+                  "properties"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-java-source": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "java"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-jsonc": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "jsonc",
+                  "json5"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-julia": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "jl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-kotlin": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "kt",
+                  "kts"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-lisp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "lisp",
+                  "lsp",
+                  "scm",
+                  "rkt"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-lua": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "lua",
+                  "luau"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-makefile": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mk",
+                  "makefile"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-matlab": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "m"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-mdx": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mdx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-pascal": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "pas",
+                  "pp",
+                  "dpr",
+                  "lpr"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-perl": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "pl",
+                  "pm"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-php": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "php",
+                  "phtml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-protobuf": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "proto"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-python": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "py",
+                  "pyi",
+                  "pyw",
+                  "pyx",
+                  "pxd"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-r": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "r",
+                  "rmd"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-ruby": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "rb",
+                  "erb",
+                  "rake"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-rust": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "rs"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-scala": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "scala",
+                  "sc"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-scss": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "scss",
+                  "sass",
+                  "less",
+                  "styl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-shader": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "glsl",
+                  "vert",
+                  "frag",
+                  "wgsl",
+                  "hlsl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-shellscript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "sh",
+                  "bash",
+                  "zsh",
+                  "fish"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-svelte": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "svelte"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-swift": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "swift"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-template": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ejs",
+                  "hbs",
+                  "twig",
+                  "pug",
+                  "jinja",
+                  "jinja2",
+                  "j2"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-tex": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "tex",
+                  "sty",
+                  "cls",
+                  "bib"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-vb": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "vb"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-vue": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "vue"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-zig": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "zig"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "video/mp4": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mp4",
+                  "m4v"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "video/quicktime": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mov"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "video/webm": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "webm"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
               }
             }
           },

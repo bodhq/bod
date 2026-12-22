@@ -235,7 +235,15 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
                         item.target_name.trim() && !m.graduatingIds.has(String(row.class_id)),
                     )
                     .map((item) => (
-                      <option key={item.key} value={`target:${item.key}`}>
+                      <option
+                        data-category={
+                          item.target_grade_level
+                            ? t("rollover.gradeValue", { grade: item.target_grade_level })
+                            : undefined
+                        }
+                        key={item.key}
+                        value={`target:${item.key}`}
+                      >
                         {item.target_name.trim()}
                       </option>
                     ))}

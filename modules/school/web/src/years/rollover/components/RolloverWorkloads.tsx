@@ -71,7 +71,11 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               >
                 <option value="">{t("rollover.allPlans")}</option>
                 {m.sourcePlans.map((row) => (
-                  <option key={String(row.id)} value={String(row.id)}>
+                  <option
+                    data-category={t(row.frozen_at ? "rollover.lockedPlans" : "rollover.openPlans")}
+                    key={String(row.id)}
+                    value={String(row.id)}
+                  >
                     {m.plansById.get(String(row.id))}
                   </option>
                 ))}

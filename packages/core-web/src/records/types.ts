@@ -26,6 +26,7 @@ export interface FieldDefinition {
   defaultValue?: string | number | boolean;
   options?: string[];
   optionLabels?: Record<string, string>;
+  searchable?: boolean;
   optionTones?: Partial<Record<string, ButtonProps["tone"]>>;
   reference?: string;
   referenceKey?: "person_id";
@@ -54,6 +55,7 @@ export interface ResourceDefinition {
   readFields: FieldDefinition[];
   listFields?: string[];
   labelReferences?: string[];
+  getCategory?: (row: Row, references: ReferenceLabels) => string | undefined;
   getLabel?: (row: Row, references?: ReferenceLabels) => string;
   getValue?: (field: FieldDefinition, row: Row) => RecordValue | undefined;
   patchFields: string[];

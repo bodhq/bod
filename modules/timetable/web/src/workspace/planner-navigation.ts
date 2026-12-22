@@ -21,7 +21,7 @@ export const phases = [
     },
     titleKey: "planner.phase.prepare",
     icon: ClipboardList,
-    ids: ["plans", "cycle", "groups", "teaching", "setup", "blocks", "calendar"],
+    ids: ["prepare", "plans", "cycle", "groups", "teaching", "setup", "blocks", "calendar"],
   },
   {
     id: "versions",
@@ -47,6 +47,15 @@ export function plannerPhase(step: string) {
 }
 
 export const steps = [
+  {
+    id: "prepare",
+    categoryKey: "planner.overview",
+    get title() {
+      return moduleI18n.t("timetable:planner.inputs");
+    },
+    titleKey: "planner.inputs",
+    icon: ClipboardList,
+  },
   {
     id: "plans",
     categoryKey: "planner.category.plans",
@@ -139,6 +148,7 @@ export const steps = [
   },
 ] as const;
 export const sections: Record<string, { ids: string[] }> = {
+  prepare: { ids: [] },
   blocks: { ids: [] },
   groups: { ids: [] },
   plans: { ids: ["teaching_plans"] },

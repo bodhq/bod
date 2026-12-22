@@ -152,6 +152,10 @@ export function TeamForm({
                       <option value="">{t("chooseCourse")}</option>
                       {choices.data?.map((row) => (
                         <option
+                          data-short-label={[row.group_name, row.school_year_name]
+                            .filter(Boolean)
+                            .join(", ")}
+                          data-category={row.subject_name}
                           key={`${row.group_id}:${row.subject_id}:${row.school_year_id}`}
                           value={`${row.group_id}:${row.subject_id}:${row.school_year_id}`}
                         >

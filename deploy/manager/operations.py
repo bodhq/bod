@@ -10,7 +10,7 @@ from .files import TEMPLATES, read_env
 from .installation import Installation
 from .release import Release
 
-SERVICES = ("api", "caddy", "db", "redis")
+SERVICES = ("api", "caddy", "db", "redis", "clamav")
 
 
 def verify_backup(school: Installation, source: Path) -> None:

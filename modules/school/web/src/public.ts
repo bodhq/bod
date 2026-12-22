@@ -25,7 +25,13 @@ export { ChildPicker } from "./families/components/ChildPicker";
 export { useChildren } from "./families/hooks/useChildren";
 export { schoolQueries } from "./families/queries";
 export { PlanningGroups } from "./groups/components/PlanningGroups";
-export { groupClassNames, groupMembers, groupScopeIds, sharedStudents } from "./groups/membership";
+export {
+  groupCategory,
+  groupClassNames,
+  groupMembers,
+  groupScopeIds,
+  sharedStudents,
+} from "./groups/membership";
 export { RecipientPicker } from "./people/components/RecipientPicker";
 export {
   TeachingContextForm,

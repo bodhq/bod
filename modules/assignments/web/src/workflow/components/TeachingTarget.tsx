@@ -93,7 +93,12 @@ export function TeachingTargetPicker({ target }: { target: ReturnType<typeof use
         {choices.data.map((row) => {
           const key = `${row.group_id}:${row.subject_id}`;
           return (
-            <option key={key} value={key}>
+            <option
+              data-short-label={row.group_name}
+              data-category={row.subject_name}
+              key={key}
+              value={key}
+            >
               {row.group_name}
               {", "}
               {row.subject_name}

@@ -4,10 +4,7 @@ import type { AnalysisPosition } from "../../analysis/hooks/useTimetableAnalysis
 
 import {
   ActionDropdown,
-  Badge,
-  BadgeGroup,
   Button,
-  Checkbox,
   ChoiceGroup,
   EmptyState,
   ErrorState,
@@ -18,7 +15,6 @@ import {
   Panel,
   request,
   resourcePath,
-  Select,
   useQueryValue,
   useTranslation,
   ValueText,
@@ -38,6 +34,8 @@ import { PublicationChecks } from "../../versions/components/PublicationChecks";
 import { PublishDialog } from "../../versions/components/PublishDialog";
 import { TimetableVersionDialog } from "../../versions/components/TimetableVersionDialog";
 import { VersionComparison } from "../../versions/components/VersionComparison";
+import { EditorProgress } from "../components/EditorProgress";
+import { EditorScope } from "../components/EditorScope";
 import { PlacementDialog } from "../components/PlacementDialog";
 import { PlacementInspector } from "../components/PlacementInspector";
 import { PlacementRecommendations } from "../components/PlacementRecommendations";
@@ -131,19 +129,11 @@ export function TimetableEditor({
     refresh,
     editingVersion,
     setEditingVersion,
-    weekend,
-    setWeekend,
-    setWeekId,
-    setInspectedId,
     groupId,
-    setGroupId,
     teacherId,
-    setTeacherId,
-    setAssignmentId,
     preferredTime,
     editor,
     setEditor,
-    setMoving,
     workflowId,
     setWorkflowId,
     showChecks,
@@ -153,14 +143,7 @@ export function TimetableEditor({
     assignments,
     slots,
     context,
-    name,
     label,
-    groups,
-    teachers,
-    conflicts,
-    remaining,
-    excess,
-    unset,
   } = studio;
   if (data.loading) return <LoadingState layout="canvas">{t("studio.loading")}</LoadingState>;
   if (data.error) return <ErrorState error={data.error} onRetry={data.retry} />;
@@ -214,125 +197,6 @@ export function TimetableEditor({
     });
     onEdit?.();
   };
-  const selectionFilters = (
-    <div className="ui-stack gap-3">
-      <Select
-        searchable
-        label={t("workspace.scope")}
-        value={groupId}
-        fieldWidth="standard"
-        onValueChange={(value) => {
-          setGroupId(value);
-          setTeacherId("");
-          setInspectedId("");
-          setAssignmentId("");
-          setMoving(null);
-        }}
-      >
-        <option value="">{t("workspace.allGroups")}</option>
-        {groups.map((id) => (
-          <option key={id} value={id}>
-            {name(id, "teaching_groups", t("studio.group"))}
-          </option>
-        ))}
-      </Select>
-    </div>
-  );
-  const viewFilters = (
-    <div className="flex flex-wrap items-end gap-3">
-      {weeks.length === 1 ? null : weeks.length <= 3 ? (
-        <ChoiceGroup
-          variant="filter"
-          label={t("studio.week")}
-          value={String(week?.id ?? "")}
-          options={weeks.map((row) => ({ value: String(row.id), label: String(row.code) }))}
-          onChange={(value) => {
-            setWeekId(value);
-            setMoving(null);
-            setInspectedId("");
-          }}
-        />
-      ) : (
-        <Select
-          label={t("studio.week")}
-          fieldWidth="short"
-          value={String(week?.id ?? "")}
-          onValueChange={(value) => {
-            setWeekId(value);
-            setMoving(null);
-          }}
-        >
-          {!weeks.length && (
-            <option value="">{moduleI18n.t("timetable:copy.setUpTheCycleFirst")}</option>
-          )}
-          {weeks.map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>
-              {String(row.code)}
-              {row.name ? `, ${row.name}` : ""}
-            </option>
-          ))}
-        </Select>
-      )}
-      {mode === "edit" && (
-        <>
-          <Select
-            searchable
-            label={t("studio.teacherFilter")}
-            fieldWidth="short"
-            value={teacherId}
-            onValueChange={(value) => {
-              setTeacherId(value);
-              setInspectedId("");
-              setAssignmentId("");
-              setMoving(null);
-            }}
-          >
-            <option value="">{moduleI18n.t("timetable:copy.allTeachers")}</option>
-            {teachers.map((id) => (
-              <option key={id} value={id}>
-                {name(id, "users", moduleI18n.t("timetable:copy.teacher2"))}
-              </option>
-            ))}
-          </Select>
-          <Checkbox
-            label={t("studio.weekend")}
-            checked={weekend}
-            onChange={(event) => setWeekend(event.target.checked)}
-          />
-
-          {(teacherId || groupId || weekend) && (
-            <NavigationButton
-              size="default"
-              aria-label={t("studio.resetFilters")}
-              onClick={() => {
-                setGroupId("");
-                setTeacherId("");
-                setWeekend(false);
-                setAssignmentId("");
-                setMoving(null);
-              }}
-            >
-              {t("studio.resetFilters")}
-            </NavigationButton>
-          )}
-        </>
-      )}
-    </div>
-  );
-  const progress = (
-    <BadgeGroup>
-      {!writable && <Badge>{t("studio.readOnly")}</Badge>}
-      {teacherId && <Badge kind="person">{name(teacherId, "users", t("studio.teacher"))}</Badge>}
-      {(remaining > 0 || (excess > 0 && !unset)) && (
-        <ValueText>{t("studio.remaining", { count: remaining })}</ValueText>
-      )}
-      {!!excess && <ValueText tone="warning">{t("studio.excess", { count: excess })}</ValueText>}
-      {!!unset && <ValueText tone="warning">{t("studio.unset", { count: unset })}</ValueText>}
-      {!!conflicts.length && (
-        <ValueText tone="warning">{t("studio.findings", { count: conflicts.length })}</ValueText>
-      )}
-    </BadgeGroup>
-  );
   return (
     <section className="planner-editor" data-workspace={mode === "edit" ? workspace : "review"}>
       {planning.errors.length > 0 && (
@@ -389,27 +253,45 @@ export function TimetableEditor({
           }
         />
       ) : (
-        <EditorWorkbench periodCount={slots.length} pane={pane}>
+        <EditorWorkbench
+          periodCount={slots.length}
+          pane={studio.visibleAssignments.length || swap.active ? pane : "calendar"}
+        >
           <Panel className="planner-side ui-stack gap-3" padded={false}>
-            {selectionFilters}
-            <div className="planner-pane-switch">
-              <ChoiceGroup
-                variant="filter"
-                label={t("studio.canvas")}
-                value={pane}
-                onChange={setPane}
-                options={[
-                  { value: "calendar", label: t("studio.calendarPane") },
-                  {
-                    value: "work",
-                    label: t(writable ? "studio.assignmentPane" : "studio.viewPane"),
-                  },
-                ]}
-              />
-            </div>
+            <EditorScope model={studio} />
+            {(studio.visibleAssignments.length > 0 || swap.active) && (
+              <div className="planner-pane-switch">
+                <ChoiceGroup
+                  variant="filter"
+                  label={t("studio.canvas")}
+                  value={pane}
+                  onChange={setPane}
+                  options={[
+                    { value: "calendar", label: t("studio.calendarPane") },
+                    {
+                      value: "work",
+                      label:
+                        writable && studio.remaining > 0
+                          ? t("studio.pendingPane", { count: studio.remaining })
+                          : t(writable ? "studio.assignmentPane" : "studio.viewPane"),
+                    },
+                  ]}
+                />
+              </div>
+            )}
             <div className="planner-side-content ui-stack gap-3">
-              {progress}
+              {!!studio.visibleAssignments.length && !studio.selected && !swap.active && (
+                <EditorProgress
+                  model={studio}
+                  onPrepare={onPrepare}
+                  onInspect={(id) => {
+                    setPane("calendar");
+                    studio.setInspectedId(id);
+                  }}
+                />
+              )}
               {writable &&
+                (!!studio.visibleAssignments.length || swap.active) &&
                 (swap.active ? (
                   <div className="ui-stack gap-2">
                     <strong>{t("commands.swap")}</strong>
@@ -429,148 +311,167 @@ export function TimetableEditor({
                 ) : (
                   <TeachingBacklog model={studio} onChoose={showCalendar} />
                 ))}
-              {viewFilters}
               <TimetableGuide />
             </div>
           </Panel>
           <div className="planner-canvas-pane" ref={calendar}>
-            <TimetableCanvas
-              editing={studio}
-              model={studio}
-              swap={swap}
-              actions={
-                swap.active ? (
-                  <div className="planner-selection" data-swap>
-                    <p role="status">
-                      {swapLabel && (
-                        <strong>
-                          {swapLabel}
-                          <ArrowLeftRight
-                            className="inline mx-2"
-                            size={16}
-                            aria-hidden="true"
-                          />{" "}
-                        </strong>
-                      )}
-                      {swap.error && <ValueText tone="warning">{swap.error} </ValueText>}
-                      {t(swap.source ? "swap.second" : "swap.first")}
-                    </p>
-                    <NavigationButton
-                      title={t("swap.cancel")}
-                      aria-label={t("swap.cancel")}
-                      onClick={swap.cancel}
-                    >
-                      <X size={18} />
+            {!studio.visibleAssignments.length && !swap.active ? (
+              <EmptyState
+                title={t("studio.noMatchingScope")}
+                action={
+                  <div className="page-actions">
+                    {onPrepare && !teacherId && groupId && (
+                      <NavigationButton size="default" onClick={() => onPrepare("teaching")}>
+                        {t("planner.step.teaching")}
+                      </NavigationButton>
+                    )}
+                    <NavigationButton size="default" onClick={studio.resetFilters}>
+                      {t("studio.resetFilters")}
                     </NavigationButton>
                   </div>
-                ) : (
-                  <>
-                    {studio.selected && writable && (
-                      <div className="planner-selection">
-                        <p role="status">
-                          {t(studio.moving ? "studio.moving" : "studio.placing", {
-                            subject: studio.label(studio.selected),
-                          })}
-                        </p>
-                        <NavigationButton
-                          title={t(studio.moving ? "studio.cancelMove" : "studio.clearSelection")}
-                          aria-label={t(
-                            studio.moving ? "studio.cancelMove" : "studio.clearSelection",
-                          )}
-                          onClick={studio.clearSelection}
-                        >
-                          <X size={18} />
-                        </NavigationButton>
-                      </div>
-                    )}
-                    <div className="planner-edit-actions">
-                      <PlanningLunch
-                        model={studio}
-                        onRules={onPrepare ? () => onPrepare("preferences") : undefined}
-                      />
-                      {writable && (
+                }
+              />
+            ) : (
+              <TimetableCanvas
+                editing={studio}
+                model={studio}
+                swap={swap}
+                actions={
+                  swap.active ? (
+                    <div className="planner-selection" data-swap>
+                      <p role="status">
+                        {swapLabel && (
+                          <strong>
+                            {swapLabel}
+                            <ArrowLeftRight
+                              className="inline mx-2"
+                              size={16}
+                              aria-hidden="true"
+                            />{" "}
+                          </strong>
+                        )}
+                        {swap.error && <ValueText tone="warning">{swap.error} </ValueText>}
+                        {t(swap.source ? "swap.second" : "swap.first")}
+                      </p>
+                      <NavigationButton
+                        title={t("swap.cancel")}
+                        aria-label={t("swap.cancel")}
+                        onClick={swap.cancel}
+                      >
+                        <X size={18} />
+                      </NavigationButton>
+                    </div>
+                  ) : (
+                    <>
+                      {studio.selected && writable && (
+                        <div className="planner-selection">
+                          <p role="status">
+                            {t(studio.moving ? "studio.moving" : "studio.placing", {
+                              subject: studio.label(studio.selected),
+                            })}
+                          </p>
+                          <NavigationButton
+                            title={t(studio.moving ? "studio.cancelMove" : "studio.clearSelection")}
+                            aria-label={t(
+                              studio.moving ? "studio.cancelMove" : "studio.clearSelection",
+                            )}
+                            onClick={studio.clearSelection}
+                          >
+                            <X size={18} />
+                          </NavigationButton>
+                        </div>
+                      )}
+                      <div className="planner-edit-actions">
+                        <PlanningLunch
+                          model={studio}
+                          onRules={onPrepare ? () => onPrepare("preferences") : undefined}
+                        />
+                        {writable && (
+                          <NavigationButton
+                            size="default"
+                            aria-label={t("commands.swap")}
+                            title={t("commands.swap")}
+                            onClick={() => {
+                              swap.start(studio.moving ?? undefined);
+                              requestAnimationFrame(() =>
+                                calendar.current
+                                  ?.querySelector<HTMLButtonElement>(".timetable-lesson-content")
+                                  ?.focus({ preventScroll: true }),
+                              );
+                            }}
+                            disabled={!studio.entries.some((entry) => !entry.is_locked)}
+                          >
+                            <ArrowLeftRight size={18} />
+                            <span className="planner-tool-label">{t("commands.swap")}</span>
+                          </NavigationButton>
+                        )}
                         <NavigationButton
                           size="default"
-                          aria-label={t("commands.swap")}
-                          title={t("commands.swap")}
-                          onClick={() => {
-                            swap.start(studio.moving ?? undefined);
-                            requestAnimationFrame(() =>
-                              calendar.current
-                                ?.querySelector<HTMLButtonElement>(".timetable-lesson-content")
-                                ?.focus({ preventScroll: true }),
-                            );
-                          }}
-                          disabled={!studio.entries.some((entry) => !entry.is_locked)}
+                          aria-label={focusLabel}
+                          title={focusLabel}
+                          aria-pressed={focused}
+                          onClick={() => setCanvasFocus(focused ? "" : "true")}
                         >
-                          <ArrowLeftRight size={18} />
-                          <span className="planner-tool-label">{t("commands.swap")}</span>
+                          {focused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                          <span className="planner-focus-label">{focusLabel}</span>
                         </NavigationButton>
-                      )}
-                      <NavigationButton
-                        size="default"
-                        aria-label={focusLabel}
-                        title={focusLabel}
-                        aria-pressed={focused}
-                        onClick={() => setCanvasFocus(focused ? "" : "true")}
-                      >
-                        {focused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-                        <span className="planner-focus-label">{focusLabel}</span>
-                      </NavigationButton>
-                      {!writable && canClone && cloneAction && (
-                        <Button onClick={() => setWorkflowId("clone")}>{cloneAction.title}</Button>
-                      )}
-                      {versionActions.length > 0 && (
-                        <ActionDropdown
-                          label={t("studio.versionActions")}
-                          align="end"
-                          trigger={(props) => (
-                            <NavigationButton
-                              {...props}
-                              aria-label={t("studio.versionActions")}
-                              title={t("studio.versionActions")}
-                            >
-                              <Ellipsis size={18} />
-                            </NavigationButton>
-                          )}
-                        >
-                          {(close) => (
-                            <>
-                              {versionActions.map((action) => (
-                                <MenuAction
-                                  key={action.label}
-                                  aria-label={action.label}
-                                  tone={action.tone}
-                                  onClick={() => {
-                                    close();
-                                    action.onClick();
-                                  }}
-                                >
-                                  {action.label}
-                                </MenuAction>
-                              ))}
-                            </>
-                          )}
-                        </ActionDropdown>
-                      )}
-                      {onReview && (
-                        <Button
-                          onClick={onReview}
-                          aria-label={t("studio.review")}
-                          title={t("studio.review")}
-                        >
-                          <span className="planner-tool-icon">
-                            <ClipboardCheck size={18} />
-                          </span>
-                          <span className="planner-tool-label">{t("studio.review")}</span>
-                          <span className="planner-tool-short">{t("studio.shortReview")}</span>
-                        </Button>
-                      )}
-                    </div>
-                  </>
-                )
-              }
-            />
+                        {!writable && canClone && cloneAction && (
+                          <Button onClick={() => setWorkflowId("clone")}>
+                            {cloneAction.title}
+                          </Button>
+                        )}
+                        {versionActions.length > 0 && (
+                          <ActionDropdown
+                            label={t("studio.versionActions")}
+                            align="end"
+                            trigger={(props) => (
+                              <NavigationButton
+                                {...props}
+                                aria-label={t("studio.versionActions")}
+                                title={t("studio.versionActions")}
+                              >
+                                <Ellipsis size={18} />
+                              </NavigationButton>
+                            )}
+                          >
+                            {(close) => (
+                              <>
+                                {versionActions.map((action) => (
+                                  <MenuAction
+                                    key={action.label}
+                                    aria-label={action.label}
+                                    tone={action.tone}
+                                    onClick={() => {
+                                      close();
+                                      action.onClick();
+                                    }}
+                                  >
+                                    {action.label}
+                                  </MenuAction>
+                                ))}
+                              </>
+                            )}
+                          </ActionDropdown>
+                        )}
+                        {onReview && (
+                          <Button
+                            onClick={onReview}
+                            aria-label={t("studio.review")}
+                            title={t("studio.review")}
+                          >
+                            <span className="planner-tool-icon">
+                              <ClipboardCheck size={18} />
+                            </span>
+                            <span className="planner-tool-label">{t("studio.review")}</span>
+                            <span className="planner-tool-short">{t("studio.shortReview")}</span>
+                          </Button>
+                        )}
+                      </div>
+                    </>
+                  )
+                }
+              />
+            )}
           </div>
         </EditorWorkbench>
       )}
@@ -588,15 +489,27 @@ export function TimetableEditor({
       />
       {editor && (
         <PlacementDialog
+          subject={studio.subject}
           key={`${editor.existing?.id}:${editor.initial.day_of_week}:${editor.initial.time_slot_id}`}
           initial={editor.initial}
           existing={editor.existing}
           assignments={assignments}
+          choices={studio.visibleAssignments}
+          progressFor={studio.progressFor}
+          weekLabel={String(
+            weeks.find((row) => row.id === editor.initial.cycle_week_id)?.code ?? "",
+          )}
           entries={editor.entries}
           blockMembers={planning.rows("teaching_block_members")}
           context={context}
           roomsAvailable={planning.available("rooms")}
-          label={label}
+          label={(row) =>
+            t("studio.assignmentLabel", {
+              subject: studio.subject(row),
+              group: studio.group(row),
+              teacher: studio.name(row.teacher_id, "users", t("studio.teacher")),
+            })
+          }
           preferredTime={preferredTime}
           onClose={() => setEditor(null)}
           onSave={async (values, rows) =>
@@ -617,7 +530,7 @@ export function TimetableEditor({
           onSaved={() => {
             swap.cancel();
             studio.setPlacementDraft(null);
-            if (studio.moving) studio.clearSelection();
+            studio.clearSelection();
           }}
         />
       )}
@@ -706,6 +619,7 @@ export function TimetableEditor({
             group: studio.group,
             name: studio.name,
             entries: studio.entries,
+            terms: { slots: studio.slots, weeks: studio.weeks },
           }}
           onClose={() => setWorkflowId("")}
           onReview={() => {

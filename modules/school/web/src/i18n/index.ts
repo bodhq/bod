@@ -16,6 +16,7 @@ import * as profiles from "./profiles";
 import * as qualifications from "./qualifications";
 import * as registry from "./registry";
 import * as reportIssues from "./report-issues";
+import * as reportReview from "./report-review";
 import * as studentImport from "./student-import";
 import * as students from "./students";
 import * as workspace from "./workspace";
@@ -38,6 +39,7 @@ const messagesCatalog = mergeMessages(
   profiles,
   registry,
   reportIssues,
+  reportReview,
   studentImport,
   students,
   workspace,

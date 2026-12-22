@@ -1,48 +1,46 @@
-import type { CollectionRead } from "@bod/api-client";
+import type { CodeListRead, CollectionRead, InstitutionChoice } from "@bod/api-client";
 
 import {
-  Button,
-  Checkbox,
+  Badge,
   CommandForm,
-  clampPageOffset,
   DatePicker,
   DateText,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
-  MoreRows,
+  LoadMore,
+  NavigationButton,
   Panel,
   PanelHeader,
+  RecordRow,
+  usePagedRows,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
+import { CodeListSearch, ValidityPeriod } from "../components/CodeListSearch";
 import { CollectionDetail, collectionStatusKey } from "../components/CollectionDetail";
 import { ReportProfiles } from "./ReportProfiles";
 
-export function CollectionsView({ institution }: { institution: string }) {
+export function CollectionsView({ institution }: { institution: InstitutionChoice }) {
   const { t } = useTranslation("school");
-  const query = useQuery(administrationQueries.collections(institution));
+  const query = usePagedRows((offset) => administrationQueries.collections(institution.id, offset));
   const [detail, setDetail] = useState<CollectionRead | null>(null);
   const [creating, setCreating] = useState(false);
   const [profiles, showProfiles] = useState(false);
-  const [offset, setOffset] = useState(0);
   if (creating)
-    return <CollectionForm institution={institution} onClose={() => setCreating(false)} />;
+    return <CollectionForm institution={institution.id} onClose={() => setCreating(false)} />;
   if (detail) return <CollectionDetail collection={detail} onClose={() => setDetail(null)} />;
   if (profiles)
     return (
       <ReportProfiles
         institution={institution}
-        onClose={() => showProfiles(false)}
-        open={setDetail}
+        management={{ onClose: () => showProfiles(false), open: setDetail }}
       />
     );
   const rows = query.data ?? [];
-  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel className="ui-stack">
       <PanelHeader
@@ -50,10 +48,12 @@ export function CollectionsView({ institution }: { institution: string }) {
         description={t("admin.collectionsHint")}
         actions={
           <>
-            <Button variant="secondary" onClick={() => setCreating(true)}>
+            <NavigationButton size="default" onClick={() => setCreating(true)}>
               {t("admin.addCollection")}
-            </Button>
-            <Button onClick={() => showProfiles(true)}>{t("report.profiles")}</Button>
+            </NavigationButton>
+            <NavigationButton size="default" onClick={() => showProfiles(true)}>
+              {t("report.profiles")}
+            </NavigationButton>
           </>
         }
       />
@@ -65,43 +65,57 @@ export function CollectionsView({ institution }: { institution: string }) {
         <EmptyState title={t("admin.noCollections")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(0, start + 30).map((row) => (
-            <li key={row.id} className="ui-stack">
-              <div className="page-actions">
-                <Button variant="secondary" onClick={() => setDetail(row)}>
-                  {row.collection_code}
-                </Button>
-                <DateText value={row.reference_date} />
-              </div>
-              <p>{t(collectionStatusKey(row))}</p>
-            </li>
+          {rows.map((row) => (
+            <RecordRow
+              key={row.id}
+              title={row.collection_code}
+              open={{ label: t("admin.openCollection"), onClick: () => setDetail(row) }}
+              metadata={
+                <Badge
+                  tone={
+                    row.status === "invalid"
+                      ? "warning"
+                      : row.status === "validated"
+                        ? "success"
+                        : "neutral"
+                  }
+                >
+                  {t(collectionStatusKey(row))}
+                </Badge>
+              }
+            >
+              <DateText value={row.reference_date} />
+            </RecordRow>
           ))}
         </ul>
       )}
-      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      {query.isSuccess && <LoadMore {...query.continuation} />}
     </Panel>
   );
+}
+
+type Version = Pick<CodeListRead, "id" | "code_list" | "version_label" | "valid_from" | "valid_to">;
+const versionLimit = 100;
+
+function validOn(version: Version, day: string) {
+  return version.valid_from <= day && day < version.valid_to;
 }
 
 function CollectionForm({ institution, onClose }: { institution: string; onClose: () => void }) {
   const { t } = useTranslation("school");
   const actions = useSchoolAdministrationActions();
   const { t: coreT } = useTranslation();
-  const [values, set] = useState({ code: "", day: "", versions: [] as string[] });
-  const [search, setSearch] = useState("");
-  const [code, setCode] = useState("");
-  const [chosen, setChosen] = useState<
-    Record<string, { code: string; label: string; from: string; to: string }>
-  >({});
-  const query = useQuery(administrationQueries.codeLists(code));
-  const invalidDate = values.versions.some(
-    (id) => !chosen[id] || chosen[id].from > values.day || chosen[id].to <= values.day,
-  );
+  const [values, set] = useState({ code: "", day: "" });
+  const [chosen, setChosen] = useState<Version[]>([]);
+  const invalidDate = chosen.some((row) => !validOn(row, values.day));
+  const versions = chosen.map((row) => row.id);
+  const caption = (row: Version) =>
+    t("admin.codeListCaption", { code: row.code_list, version: row.version_label });
   return (
     <CommandForm
       recoverable
       title={t("admin.addCollection")}
-      values={values}
+      values={{ ...values, versions }}
       onClose={onClose}
       disabled={!values.code.trim() || !values.day || invalidDate}
       onSubmit={() =>
@@ -109,103 +123,113 @@ function CollectionForm({ institution, onClose }: { institution: string; onClose
           institution_id: institution,
           collection_code: values.code.trim(),
           reference_date: values.day,
-          code_list_version_ids: values.versions,
+          code_list_version_ids: versions,
         })
       }
     >
-      <p>{t("admin.collectionsHint")}</p>
-      <Input
-        required
-        maxLength={100}
-        label={t("admin.collectionCode")}
-        value={values.code}
-        onChange={(event) => set({ ...values, code: event.target.value })}
-      />
-      <DatePicker
-        required
-        label={t("admin.referenceDate")}
-        value={values.day}
-        onChange={(day) => set({ ...values, day })}
-      />
-      <Input
-        maxLength={100}
-        label={t("admin.codeListCode")}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      <div className="page-actions">
-        <Button
-          variant="secondary"
-          disabled={!/^[a-zA-Z0-9_-]+$/.test(search.trim())}
-          onClick={() => setCode(search.trim())}
-        >
-          {t("admin.findVersions")}
-        </Button>
-      </div>
-      {query.isFetching && <LoadingState />}
-      {query.error && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
-      {code && !query.isPending && !query.error && !query.data?.length && (
-        <EmptyState title={t("admin.noCodeLists")} />
-      )}
-      {(query.data ?? []).map((row) => (
-        <Checkbox
-          key={row.id}
-          label={t("admin.codeListCaption", { code: row.code_list, version: row.version_label })}
-          checked={values.versions.includes(row.id)}
-          disabled={
-            !values.day ||
-            row.valid_from > values.day ||
-            row.valid_to <= values.day ||
-            (!values.versions.includes(row.id) && values.versions.length >= 100)
-          }
-          onChange={(event) => {
-            if (event.target.checked) {
-              setChosen({
-                ...chosen,
-                [row.id]: {
-                  code: row.code_list,
-                  label: row.version_label,
-                  from: row.valid_from,
-                  to: row.valid_to,
-                },
-              });
-              set({
-                ...values,
-                versions: [
-                  ...values.versions.filter((id) => chosen[id]?.code !== row.code_list),
-                  row.id,
-                ],
-              });
-            } else set({ ...values, versions: values.versions.filter((id) => id !== row.id) });
-          }}
+      <p className="panel-description">{t("admin.manualCollectionHint")}</p>
+      <div className="ui-form-grid" data-layout="filters">
+        <Input
+          required
+          maxLength={100}
+          label={t("admin.collectionCode")}
+          value={values.code}
+          onChange={(event) => set({ ...values, code: event.target.value })}
         />
-      ))}
-      {!!values.versions.length && (
+        <DatePicker
+          required
+          label={t("admin.referenceDate")}
+          value={values.day}
+          onChange={(day) => set({ ...values, day })}
+        />
+      </div>
+      {!!chosen.length && (
         <>
-          <p>{t("admin.selectedVersions")}</p>
+          <h3>{t("admin.selectedVersions", { count: chosen.length })}</h3>
           <ul className="ui-plain-list">
-            {values.versions.map((id) => (
-              <li key={id}>
-                <Checkbox
-                  label={
-                    chosen[id]
-                      ? t("admin.codeCaption", {
-                          code: chosen[id].code,
-                          label: chosen[id].label,
-                        })
-                      : coreT("common.notAvailable")
-                  }
-                  checked
-                  onChange={() =>
-                    set({ ...values, versions: values.versions.filter((value) => value !== id) })
-                  }
-                />
-              </li>
+            {chosen.map((row) => (
+              <RecordRow
+                key={row.id}
+                title={caption(row)}
+                metadata={
+                  values.day && !validOn(row, values.day) ? (
+                    <Badge tone="warning">{t("admin.outOfRange")}</Badge>
+                  ) : undefined
+                }
+                actions={
+                  <NavigationButton
+                    size="default"
+                    aria-label={coreT("copy.labelValue", {
+                      label: coreT("common.remove"),
+                      value: caption(row),
+                    })}
+                    onClick={() => setChosen(chosen.filter((item) => item.id !== row.id))}
+                  >
+                    {coreT("common.remove")}
+                  </NavigationButton>
+                }
+              >
+                <ValidityPeriod version={row} />
+              </RecordRow>
             ))}
           </ul>
         </>
       )}
-      {invalidDate && <p role="alert">{t("admin.versionDateInvalid")}</p>}
+      {!values.day ? (
+        <p className="panel-description">{t("admin.chooseDay")}</p>
+      ) : (
+        invalidDate && <p role="alert">{t("admin.versionDateInvalid")}</p>
+      )}
+      {chosen.length >= versionLimit && (
+        <p role="status">{t("admin.versionLimit", { count: versionLimit })}</p>
+      )}
+      <CodeListSearch>
+        {(row) => {
+          const current = chosen.find((item) => item.code_list === row.code_list);
+          const selected = current?.id === row.id;
+          const outside = !!values.day && !validOn(row, values.day);
+          const action = current
+            ? t("admin.replaceVersion", { version: current.version_label })
+            : t("admin.useVersion");
+          return (
+            <RecordRow
+              key={row.id}
+              title={caption(row)}
+              metadata={
+                outside ? (
+                  <Badge tone="warning">{t("admin.outOfRange")}</Badge>
+                ) : selected ? (
+                  <Badge tone="success">{t("admin.versionSelected")}</Badge>
+                ) : undefined
+              }
+              actions={
+                !selected &&
+                !outside &&
+                !!values.day &&
+                (current || chosen.length < versionLimit) && (
+                  <NavigationButton
+                    size="default"
+                    aria-label={coreT("copy.labelValue", { label: action, value: caption(row) })}
+                    onClick={() => {
+                      const { id, code_list, version_label, valid_from, valid_to } = row;
+                      const version = { id, code_list, version_label, valid_from, valid_to };
+                      setChosen(
+                        current
+                          ? chosen.map((item) => (item === current ? version : item))
+                          : [...chosen, version],
+                      );
+                    }}
+                  >
+                    {action}
+                  </NavigationButton>
+                )
+              }
+            >
+              <ValidityPeriod version={row} />
+            </RecordRow>
+          );
+        }}
+      </CodeListSearch>
     </CommandForm>
   );
 }

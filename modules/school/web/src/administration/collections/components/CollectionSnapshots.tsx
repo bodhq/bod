@@ -1,25 +1,28 @@
-import type { ReportIssue, ReportReceipt } from "@bod/api-client";
+import type { ReportIssue } from "@bod/api-client";
+import type { CollectionReview } from "../hooks/useCollectionReview";
 
 import {
   Button,
-  ChoiceGroup,
   DateText,
+  DetailList,
   EmptyState,
   ErrorState,
-  Input,
   LoadingState,
   Panel,
   PanelHeader,
   Select,
+  useCommandSession,
+  useConfirm,
   useTranslation,
 } from "@bod/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { reportIssueKey } from "../../../i18n/report-issues";
 import { reporting, useReportingActions } from "../api";
+import { ReportFindings } from "./ReportFindings";
+import { ReportReceipts } from "./ReportReceipts";
 
-function Findings({ issues }: { issues: ReportIssue[] }) {
+function SavedFindings({ issues }: { issues: ReportIssue[] }) {
   const { t } = useTranslation("school");
   const grouped = new Map<string, number>();
   for (const issue of issues) {
@@ -41,18 +44,21 @@ function Findings({ issues }: { issues: ReportIssue[] }) {
   ) : null;
 }
 
-export function CollectionSnapshots({ id }: { id: string }) {
+export function CollectionSnapshots({ id, review }: { id: string; review: CollectionReview }) {
   const { t } = useTranslation("school");
   const list = useQuery(reporting.snapshots(id));
-  const [selected, select] = useState("");
-  const preview = useMutation({ mutationFn: () => reporting.preview(id) });
+  const { selected, select, preview } = review;
   const create = useReportingActions();
-  const plan = preview.data;
+  const plan = preview.isSuccess && preview.data.collection_id === id ? preview.data : undefined;
   const current = selected || list.data?.[0]?.id;
   return (
     <Panel className="ui-stack">
       <PanelHeader
-        title={t("report.versions")}
+        title={
+          <span ref={review.heading} tabIndex={-1}>
+            {t("report.versions")}
+          </span>
+        }
         description={t("report.localOnly")}
         actions={
           <Button
@@ -69,12 +75,13 @@ export function CollectionSnapshots({ id }: { id: string }) {
         }
       />
       {preview.isError && <ErrorState error={preview.error} />}
+      {preview.isSuccess && !plan && <ErrorState message={t("review.changed")} />}
       {plan && (
         <div className="ui-stack">
           <strong>
             {t("report.counts", { students: plan.student_count, records: plan.record_count })}
           </strong>
-          <Findings issues={plan.issues} />
+          <ReportFindings issues={plan.issues} review={review} busy={create.isPending} />
           {plan.confirmation_available && (
             <div className="page-actions">
               <Button
@@ -121,15 +128,13 @@ export function CollectionSnapshots({ id }: { id: string }) {
 function SnapshotDetail({ id, snapshot }: { id: string; snapshot: string }) {
   const { t } = useTranslation("school");
   const detail = useQuery(reporting.snapshot(id, snapshot));
-  const receipts = useQuery(reporting.receipts(id, snapshot));
-  const download = useMutation({ mutationFn: reporting.download });
-  const record = useReportingActions();
-  const [outcome, setOutcome] = useState<ReportReceipt["reported_outcome"]>();
-  const [reference, setReference] = useState("");
+  const confirm = useConfirm();
+  const checkSession = useCommandSession();
   const row = detail.data;
   if (detail.isError) return <ErrorState error={detail.error} onRetry={detail.refetch} />;
   if (!row) return <LoadingState />;
-  const hash = row.export_sha256;
+  if (row.collection_id !== id || row.id !== snapshot)
+    return <ErrorState message={t("review.changed")} onRetry={detail.refetch} />;
   return (
     <div className="ui-stack">
       <PanelHeader
@@ -139,75 +144,65 @@ function SnapshotDetail({ id, snapshot }: { id: string; snapshot: string }) {
         description={<DateText value={row.created_at} includeTime />}
         actions={
           row.export_available && (
-            <Button isLoading={download.isPending} onClick={() => download.mutate(row)}>
+            <Button
+              disabled={detail.isFetching}
+              onClick={() =>
+                confirm({
+                  title: t("review.downloadTitle"),
+                  description: t("review.downloadHint"),
+                  confirmLabel: t("report.download"),
+                  details: (
+                    <DetailList
+                      items={[
+                        {
+                          key: "version",
+                          label: t("report.version"),
+                          value: t("report.versionLabel", {
+                            number: row.number,
+                            count: row.record_count,
+                          }),
+                        },
+                        ...(row.filename
+                          ? [
+                              {
+                                key: "file",
+                                label: t("review.file"),
+                                value: <span className="break-all">{row.filename}</span>,
+                              },
+                            ]
+                          : []),
+                        ...(row.export_sha256
+                          ? [
+                              {
+                                key: "hash",
+                                label: t("report.hash"),
+                                value: <code className="break-all">{row.export_sha256}</code>,
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  ),
+                  onConfirm: () => reporting.download(row, checkSession),
+                })
+              }
+            >
               {t("report.download")}
             </Button>
           )
         }
       />
-      <Findings issues={row.issues} />
-      {download.isError && <ErrorState error={download.error} />}
-      {receipts.isError ? (
-        <ErrorState error={receipts.error} onRetry={receipts.refetch} />
-      ) : (
-        receipts.data?.map((item) => (
-          <div key={item.id}>
-            <strong>
-              {t(item.reported_outcome === "accepted" ? "report.accept" : "report.reject")}
-            </strong>{" "}
-            <DateText value={item.recorded_at} includeTime />
-            <p>{item.evidence_reference}</p>
-          </div>
-        ))
-      )}
-      {hash && row.export_available && (
+      {!!row.issues.length && (
         <>
-          <PanelHeader title={t("report.receipt")} description={t("report.receiptHint")} />
-          <Input readOnly label={t("report.hash")} value={hash} />
-          <ChoiceGroup<ReportReceipt["reported_outcome"] | "">
-            label={t("report.receipt")}
-            disabled={record.isPending}
-            value={outcome ?? ""}
-            onChange={(v) => {
-              if (v) setOutcome(v);
-            }}
-            options={[
-              { value: "accepted", label: t("report.accept") },
-              { value: "rejected", label: t("report.reject") },
-            ]}
-          />
-          <Input
-            label={t("report.reference")}
-            disabled={record.isPending}
-            value={reference}
-            maxLength={1000}
-            onChange={(event) => setReference(event.target.value)}
-          />
-          {record.isError && <ErrorState error={record.error} />}
-          <div className="page-actions">
-            <Button
-              isLoading={record.isPending}
-              disabled={!outcome || !reference.trim()}
-              onClick={() => {
-                if (outcome)
-                  void record
-                    .receipt(id, snapshot, {
-                      file_sha256: hash,
-                      reported_outcome: outcome,
-                      evidence_reference: reference.trim(),
-                    })
-                    .then(() => {
-                      setOutcome(undefined);
-                      setReference("");
-                    })
-                    .catch(() => {});
-              }}
-            >
-              {t("report.recordReceipt")}
-            </Button>
-          </div>
+          <p className="panel-description">{t("review.frozen")}</p>
+          <SavedFindings issues={row.issues} />
         </>
       )}
+      <ReportReceipts
+        snapshot={row}
+        refreshing={detail.isFetching}
+        reload={() => void detail.refetch()}
+      />
     </div>
   );
 }

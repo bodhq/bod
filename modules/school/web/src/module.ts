@@ -10,6 +10,10 @@ import { SchoolLoadingView } from "./workspace/views/SchoolLoadingView";
 
 export const definition: ModuleDefinition = {
   id: "school",
+  permissionNotes: {
+    "registry.manage": { message: { namespace: "school", key: "review.manageAccess" } },
+    "registry.profile.approve": { message: { namespace: "school", key: "review.expertAccess" } },
+  },
   loading: SchoolLoadingView,
   audience: schoolRole,
   roleLabels: {
@@ -32,6 +36,7 @@ export const definition: ModuleDefinition = {
     can("school.identity.verify") ||
     can("school.manage") ||
     can("registry.manage") ||
+    can("registry.profile.approve") ||
     can("incidents.manage") ||
     can("people.manage") ||
     can("accounts.issue"),

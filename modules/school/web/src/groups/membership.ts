@@ -1,5 +1,13 @@
 import type { Row } from "@bod/core";
 
+import { i18n } from "@bod/core";
+
+export function groupCategory(group: Row) {
+  if (group.membership_mode === "class_enrollment") return i18n.t("school:groups.classGroup");
+  if (group.membership_mode === "explicit") return i18n.t("school:groups.customGroup");
+  return undefined;
+}
+
 export interface GroupContext {
   groups: Row[];
   memberships: Row[];

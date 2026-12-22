@@ -26,7 +26,7 @@
     "api:dev": "scripts/run uv run --locked --all-packages python -m uvicorn server.main:app --reload --host 0.0.0.0 --port 8000",
     "api:openapi": "scripts/run uv run --locked --all-packages python -m server.openapi apps/api/schema/openapi.json",
     "gen:api": "pnpm api:openapi && pnpm gen:client",
-    "gen:client": "openapi-ts --file packages/api-client/openapi-ts.config.ts",
+    "gen:client": "openapi-ts --file packages/api-client/openapi-ts.config.ts && node packages/api-client/media-formats.mjs",
     "web:dev": "scripts/run pnpm --filter @bod/web dev",
     "docs:dev": "scripts/run corepack pnpm --filter @bod/docs dev",
     "docs:build": "scripts/run corepack pnpm --filter @bod/docs build",

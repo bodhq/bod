@@ -1,9 +1,9 @@
 import type { StudyEventRead } from "@bod/api-client";
 
 import {
-  Button,
+  Badge,
+  Checkbox,
   CommandForm,
-  clampPageOffset,
   DatePicker,
   DateText,
   DetailList,
@@ -11,18 +11,18 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  MoreRows,
+  LoadMore,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordPicker,
   RecordRow,
   Select,
   Textarea,
-  TextContent,
+  usePagedRows,
   useSearchParams,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
@@ -36,15 +36,24 @@ const eventTypes = [
   "field_changed",
   "form_changed",
   "ended",
-] as const;
+] as const satisfies readonly StudyEventRead["event_type"][];
 
-export function StudyHistory({ institution }: { institution: string }) {
+export function StudyHistory({
+  institution,
+  review,
+}: {
+  institution: string;
+  review?: { student: string; onSaved: () => void; onClose: () => void };
+}) {
   const { t } = useTranslation("school");
   const params = useSearchParams();
-  const [student, setStudent] = useState(() => params.get("registryStudent") ?? "");
+  const [selected, setStudent] = useState(() => params.get("registryStudent") ?? "");
   const [form, setForm] = useState<StudyEventRead | "new" | null>(null);
-  const [offset, setOffset] = useState(0);
-  const query = useQuery(administrationQueries.studyEvents(student, institution));
+  const student = review?.student ?? selected;
+  const [includeSuperseded, setIncludeSuperseded] = useState(false);
+  const query = usePagedRows((offset) =>
+    administrationQueries.studyEvents(student, institution, includeSuperseded, offset),
+  );
   if (form && student)
     return (
       <StudyEventForm
@@ -52,28 +61,48 @@ export function StudyHistory({ institution }: { institution: string }) {
         institution={institution}
         previous={form === "new" ? undefined : form}
         onClose={() => setForm(null)}
+        onSaved={review?.onSaved}
       />
     );
   const rows = query.data ?? [];
-  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel className="ui-stack">
       <PanelHeader
         title={t("admin.studyHistory")}
         description={t("admin.studyHint")}
         actions={
-          student && <Button onClick={() => setForm("new")}>{t("admin.addStudyEvent")}</Button>
+          <>
+            {review && (
+              <NavigationButton size="default" onClick={review.onClose}>
+                {t("review.back")}
+              </NavigationButton>
+            )}
+            {student && query.isSuccess && (
+              <NavigationButton size="default" onClick={() => setForm("new")}>
+                {t("admin.addStudyEvent")}
+              </NavigationButton>
+            )}
+          </>
         }
       />
-      <RecordPicker
-        resource="registry_students"
-        label={t("admin.student")}
-        value={student ? [student] : []}
-        onChange={(ids) => {
-          setStudent(ids[0] ?? "");
-          setOffset(0);
-        }}
-      />
+      {!review && (
+        <RecordPicker
+          resource="registry_students"
+          label={t("admin.student")}
+          value={student ? [student] : []}
+          onChange={(ids) => {
+            setStudent(ids[0] ?? "");
+            setIncludeSuperseded(false);
+          }}
+        />
+      )}
+      {student && (
+        <Checkbox
+          label={t("review.includeSuperseded")}
+          checked={includeSuperseded}
+          onChange={(e) => setIncludeSuperseded(e.target.checked)}
+        />
+      )}
       {!student ? (
         <EmptyState title={t("admin.chooseStudent")} />
       ) : query.isPending ? (
@@ -84,15 +113,20 @@ export function StudyHistory({ institution }: { institution: string }) {
         <EmptyState title={t("admin.noStudyEvents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(0, start + 30).map((row) => (
+          {rows.map((row) => (
             <RecordRow
               key={row.id}
               title={t(`admin.study.${row.event_type}`)}
+              metadata={
+                <Badge tone={row.superseded ? "neutral" : "success"}>
+                  {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
+                </Badge>
+              }
               actions={
                 !row.superseded && (
-                  <Button variant="secondary" onClick={() => setForm(row)}>
+                  <NavigationButton size="default" onClick={() => setForm(row)}>
                     {t("admin.correctEvent")}
-                  </Button>
+                  </NavigationButton>
                 )
               }
             >
@@ -104,26 +138,34 @@ export function StudyHistory({ institution }: { institution: string }) {
                     label: t("admin.effectiveOn"),
                     value: <DateText value={row.effective_on} />,
                   },
-                  {
-                    key: "state",
-                    label: t("admin.status"),
-                    value: t(row.superseded ? "admin.superseded" : "admin.currentRecord"),
-                  },
+                  ...(row.reason_code
+                    ? [{ key: "reason", label: t("admin.reasonCode"), value: row.reason_code }]
+                    : []),
                   ...(row.field_code
                     ? [{ key: "field", label: t("admin.fieldCode"), value: row.field_code }]
                     : []),
                   ...(row.form_code
                     ? [{ key: "form", label: t("admin.formCode"), value: row.form_code }]
                     : []),
+                  ...(row.source_reference
+                    ? [{ key: "source", label: t("admin.source"), value: row.source_reference }]
+                    : []),
+                  ...(row.correction_reason
+                    ? [
+                        {
+                          key: "correction",
+                          label: t("admin.reason"),
+                          value: row.correction_reason,
+                        },
+                      ]
+                    : []),
                 ]}
               />
-              {row.source_reference && <TextContent>{row.source_reference}</TextContent>}
-              {row.correction_reason && <TextContent>{row.correction_reason}</TextContent>}
             </RecordRow>
           ))}
         </ul>
       )}
-      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+      {student && query.isSuccess && <LoadMore {...query.continuation} />}
     </Panel>
   );
 }
@@ -133,10 +175,12 @@ function StudyEventForm({
   institution,
   previous,
   onClose,
+  onSaved,
 }: {
   student: string;
   institution: string;
   previous?: StudyEventRead;
+  onSaved?: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation("school");
@@ -156,6 +200,7 @@ function StudyEventForm({
       title={t(previous ? "admin.correctEvent" : "admin.addStudyEvent")}
       values={values}
       onClose={onClose}
+      onSaved={onSaved}
       disabled={!values.date || (!!previous && !values.correction.trim())}
       onSubmit={() =>
         actions.createStudyEvent({
@@ -174,44 +219,48 @@ function StudyEventForm({
       }
     >
       <p>{t("admin.studyHint")}</p>
-      <Select
-        label={t("admin.eventType")}
-        value={values.type}
-        onValueChange={(type) => {
-          if (eventTypes.some((value) => value === type))
-            set({ ...values, type: type as typeof values.type });
-        }}
-      >
-        {eventTypes.map((type) => (
-          <option key={type} value={type}>
-            {t(`admin.study.${type}`)}
-          </option>
-        ))}
-      </Select>
-      <DatePicker
-        required
-        label={t("admin.effectiveOn")}
-        value={values.date}
-        onChange={(date) => set({ ...values, date })}
-      />
-      <Input
-        maxLength={100}
-        label={t("admin.reasonCode")}
-        value={values.reasonCode}
-        onChange={(e) => set({ ...values, reasonCode: e.target.value })}
-      />
-      <Input
-        maxLength={100}
-        label={t("admin.fieldCode")}
-        value={values.field}
-        onChange={(e) => set({ ...values, field: e.target.value })}
-      />
-      <Input
-        maxLength={100}
-        label={t("admin.formCode")}
-        value={values.form}
-        onChange={(e) => set({ ...values, form: e.target.value })}
-      />
+      <div className="ui-form-grid" data-layout="filters">
+        <Select
+          label={t("admin.eventType")}
+          value={values.type}
+          onValueChange={(type) => {
+            const selected = eventTypes.find((value) => value === type);
+            if (selected) set({ ...values, type: selected });
+          }}
+        >
+          {eventTypes.map((type) => (
+            <option key={type} value={type}>
+              {t(`admin.study.${type}`)}
+            </option>
+          ))}
+        </Select>
+        <DatePicker
+          required
+          label={t("admin.effectiveOn")}
+          value={values.date}
+          onChange={(date) => set({ ...values, date })}
+        />
+      </div>
+      <div className="ui-form-grid" data-layout="filters">
+        <Input
+          maxLength={100}
+          label={t("admin.reasonCode")}
+          value={values.reasonCode}
+          onChange={(e) => set({ ...values, reasonCode: e.target.value })}
+        />
+        <Input
+          maxLength={100}
+          label={t("admin.fieldCode")}
+          value={values.field}
+          onChange={(e) => set({ ...values, field: e.target.value })}
+        />
+        <Input
+          maxLength={100}
+          label={t("admin.formCode")}
+          value={values.form}
+          onChange={(e) => set({ ...values, form: e.target.value })}
+        />
+      </div>
       <Textarea
         maxLength={1000}
         label={t("admin.source")}

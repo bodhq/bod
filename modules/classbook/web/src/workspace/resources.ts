@@ -11,6 +11,7 @@ export const resources: ResourceDefinition[] = [
   defineResource({
     id: "classbook_entries",
     labelReferences: ["subjects", "teaching_groups"],
+    getCategory: (row, references) => references.subjects?.[String(row.subject_id)],
     getLabel: (row, references) =>
       [
         references?.subjects?.[String(row.subject_id)],

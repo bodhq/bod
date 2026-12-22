@@ -4,6 +4,7 @@ import { SelectionPicker } from "./SelectionPicker";
 
 export interface PickerChoice {
   value: string;
+  category?: string;
   label: string;
 }
 export function ChoicePicker({
@@ -42,7 +43,7 @@ export function ChoicePicker({
     >
       <option value="">{t("records.pickerChoose")}</option>
       {options.map((item) => (
-        <option key={item.value} value={item.value}>
+        <option data-category={item.category} key={item.value} value={item.value}>
           {item.label}
         </option>
       ))}

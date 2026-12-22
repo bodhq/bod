@@ -3,23 +3,26 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import { forwardRef, useId } from "react";
 
 import { cn } from "../../utils";
+import { Tooltip } from "../overlays/Tooltip";
 
 export const Checkbox = forwardRef<
   HTMLInputElement,
   Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label?: ReactNode }
->(function Checkbox({ id, label, className, tabIndex = 0, ...props }, ref) {
+>(function Checkbox({ title, id, label, className, tabIndex = 0, ...props }, ref) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const input = (
     <span className="ui-checkbox-control">
-      <input
-        {...props}
-        id={inputId}
-        ref={ref}
-        type="checkbox"
-        tabIndex={tabIndex}
-        className={cn("ui-checkbox", className)}
-      />
+      <Tooltip label={title}>
+        <input
+          {...props}
+          id={inputId}
+          ref={ref}
+          type="checkbox"
+          tabIndex={tabIndex}
+          className={cn("ui-checkbox", className)}
+        />
+      </Tooltip>
       <svg
         className="ui-checkbox-mark"
         viewBox="0 0 24 24"

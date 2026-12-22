@@ -3,14 +3,14 @@ import type { ContentState } from "../../ui/feedback/AsyncContent";
 
 import { useState } from "react";
 
-import { useTranslation } from "../../i18n/runtime";
+import { messageLabel, useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
 import { SwitchField } from "../../ui/forms/Switch";
-import { DetailSection } from "../../ui/layout/Detail";
+import { DetailList, DetailSection } from "../../ui/layout/Detail";
 import { SettingsList } from "../../ui/layout/Settings";
 import { searchText } from "../../ui/search";
 import { usePermissionLabel } from "../hooks/usePermissionLabel";
@@ -36,6 +36,13 @@ export function PermissionPicker({
   const [area, setArea] = useState("");
   const [onlySelected, setOnlySelected] = useState(false);
   const extensions = useExtension("access.permission-groups") ?? {};
+  const notes = useExtension("access.permission-notes") ?? [];
+  const relevant = notes.filter(
+    ({ code, unless }) =>
+      selected.includes(code) &&
+      (!unless || !selected.includes(unless)) &&
+      permissions.some((row) => row.code === code),
+  );
   const labels: Record<string, string> = {
     ...extensions,
     profile: t("access.areaProfile"),
@@ -89,6 +96,15 @@ export function PermissionPicker({
           onChange={setOnlySelected}
         />
       </SettingsList>
+      {relevant.length > 0 && (
+        <DetailList
+          items={relevant.map(({ code, message }) => ({
+            key: `${message.namespace}:${code}`,
+            label: label(code),
+            value: messageLabel(message),
+          }))}
+        />
+      )}
       <AsyncList
         state={state.status === "ready" ? { ...state, data: filtered } : state}
         onRetry={onRetry}

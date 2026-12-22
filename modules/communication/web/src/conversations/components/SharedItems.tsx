@@ -10,6 +10,7 @@ import {
   LoadingState,
   LoadMore,
   SelectionButton,
+  Tooltip,
   useAuthUser,
   useExtension,
   useTranslation,
@@ -83,7 +84,9 @@ export function SharedItems({
                   <Icon size={17} />
                   <span className="communication-conversation-copy">
                     <span className="communication-conversation-heading">
-                      <strong title={label}>{label}</strong>
+                      <Tooltip label={label}>
+                        <strong>{label}</strong>
+                      </Tooltip>
                     </span>
                     <DateText value={item.created_at} includeTime />
                   </span>

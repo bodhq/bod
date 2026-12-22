@@ -97,7 +97,13 @@ export function SchoolYearScope({
         value={String(year.id)}
         continuation={years.continuation.hasMore ? years.continuation : undefined}
         onValueChange={(value) => {
-          const action = () => setChosen(value, { groupClass: "" });
+          const action = () =>
+            setChosen(value, {
+              groupClass: "",
+              planningGroup: "",
+              loadGroup: "",
+              loadAssignment: "",
+            });
           if (beforeChange) beforeChange(action);
           else action();
         }}

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { useLessonSwap } from "../hooks/useLessonSwap";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-import { useTranslation } from "@bod/core";
+import { Tooltip, useTranslation } from "@bod/core";
 import { AlertTriangle, ArrowRight, Info, Plus } from "lucide-react";
 
 import { TimetableGrid } from "../../../grid/components/TimetableGrid";
@@ -83,6 +83,7 @@ export function TimetableCanvas({
   );
   const drag = useLessonDrag(editing);
   const swapping = swap?.active;
+  const canPlace = writable && (!editing || !!editing.visibleAssignments.length);
   const targetMode = !!(drag.entry || (selected && writable));
   const members = editing?.planning.rows("teaching_block_members") ?? [];
   const byId = new Map(assignments.map((item) => [item.id, item]));
@@ -265,77 +266,81 @@ export function TimetableCanvas({
             place(index + 1, slot.id);
           }
         };
-        if (!cell.length && !writable) return null;
+        if (!cell.length && !canPlace) return null;
         return (
-          <div
-            {...drag.target(preview, (id) => {
-              if (!drag.entry || !swap || !cell.length)
-                return { problem: issues[0], hint, onPlace };
-              const target = cell.length === 1 ? cell[0] : cell.find((entry) => entry.id === id);
-              return target ? swap.target(drag.entry, target) : { problem: t("swap.group") };
-            })}
-            title={destination ? hint : undefined}
-            data-vacant={!cell.length || undefined}
-            className={`planner-slot ${destination ? (issues.length ? "planner-slot-conflict" : caution ? "planner-slot-advice" : "planner-slot-clear") : ""}`}
-          >
-            {destination && (
-              <span className="planner-destination" title={hint}>
-                {issues.length ? (
-                  <AlertTriangle size={14} />
-                ) : caution ? (
-                  <Info size={14} />
-                ) : (
-                  <ArrowRight size={14} />
-                )}
-                <span className="sr-only">{hint}</span>
-              </span>
-            )}
-            <TimetableCell
-              lessons={cell
-                .sort((a, b) => {
-                  const first = byId.get(a.teaching_assignment_id);
-                  const second = byId.get(b.teaching_assignment_id);
-                  return (first ? group(first) : "").localeCompare(
-                    second ? group(second) : "",
-                    i18n.resolvedLanguage,
-                    { numeric: true },
-                  );
-                })
-                .map((entry) => lessonProps(entry, onPlace, destination ? hint : undefined))}
-            />
-            {writable && !swapping && !cell.length && (
-              <button
-                tabIndex={0}
-                type="button"
-                aria-label={t(moving ? "studio.moveAt" : "studio.placeAt", {
-                  day: day.label,
-                  position: slot.position,
-                })}
-                title={
-                  [
-                    ...issues,
-                    ...advice,
-                    ...(!context.membershipAvailable ? [t("placement.unverified")] : []),
-                  ].join(". ") || t("studio.openPlacement")
-                }
-                className="planner-place"
-                disabled={!assignments.length}
-                onClick={onPlace}
-              >
-                {selected ? (
-                  <span>
-                    {issues.length
-                      ? t("studio.inspectPlace")
-                      : moving
-                        ? t("studio.moveHere")
-                        : t("studio.placeHere")}
-                  </span>
-                ) : (
-                  <Plus size={18} aria-hidden="true" />
-                )}
-              </button>
-            )}
-          </div>
+          <Tooltip label={hint} disabled={!destination}>
+            <div
+              {...drag.target(preview, (id) => {
+                if (!drag.entry || !swap || !cell.length)
+                  return { problem: issues[0], hint, onPlace };
+                const target = cell.length === 1 ? cell[0] : cell.find((entry) => entry.id === id);
+                return target ? swap.target(drag.entry, target) : { problem: t("swap.group") };
+              })}
+              data-vacant={!cell.length || undefined}
+              className={`planner-slot ${destination ? (issues.length ? "planner-slot-conflict" : caution ? "planner-slot-advice" : "planner-slot-clear") : ""}`}
+            >
+              {destination && (
+                <span className="planner-destination">
+                  {issues.length ? (
+                    <AlertTriangle size={14} />
+                  ) : caution ? (
+                    <Info size={14} />
+                  ) : (
+                    <ArrowRight size={14} />
+                  )}
+                  <span className="sr-only">{hint}</span>
+                </span>
+              )}
+              <TimetableCell
+                lessons={cell
+                  .sort((a, b) => {
+                    const first = byId.get(a.teaching_assignment_id);
+                    const second = byId.get(b.teaching_assignment_id);
+                    return (first ? group(first) : "").localeCompare(
+                      second ? group(second) : "",
+                      i18n.resolvedLanguage,
+                      { numeric: true },
+                    );
+                  })
+                  .map((entry) => lessonProps(entry, onPlace, destination ? hint : undefined))}
+              />
+              {canPlace && !swapping && !cell.length && (
+                <Tooltip
+                  label={
+                    [
+                      ...issues,
+                      ...advice,
+                      ...(!context.membershipAvailable ? [t("placement.unverified")] : []),
+                    ].join(". ") || t("studio.openPlacement")
+                  }
+                >
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    aria-label={t(moving ? "studio.moveAt" : "studio.placeAt", {
+                      day: day.label,
+                      position: slot.position,
+                    })}
+                    className="planner-place"
+                    disabled={!assignments.length}
+                    onClick={onPlace}
+                  >
+                    {selected ? (
+                      <span>
+                        {issues.length
+                          ? t("studio.inspectPlace")
+                          : moving
+                            ? t("studio.moveHere")
+                            : t("studio.placeHere")}
+                      </span>
+                    ) : (
+                      <Plus size={18} aria-hidden="true" />
+                    )}
+                  </button>
+                </Tooltip>
+              )}
+            </div>
+          </Tooltip>
         );
       }}
     />

@@ -5,6 +5,7 @@
 @import "react-loading-skeleton/dist/skeleton.css" layer(components);
 @import "./ui/styles/primitives.css";
 @import "./ui/styles/tables.css";
+@import "./ui/styles/viewer.css";
 @import "./ui/styles/calendar.css";
 @import "./ui/styles/buttons.css";
 @import "./ui/styles/motion.css";

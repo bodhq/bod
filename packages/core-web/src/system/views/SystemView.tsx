@@ -15,11 +15,12 @@ export default function SystemView({ library }: { library?: ReactNode }) {
   const { t } = useTranslation();
   const can = usePermissions();
   const [requested, setSection] = useQueryValue("systemSection", "configuration");
+  const canManage = can("school.manage") || can("roles.manage");
   const items = [
-    ...(can("school.manage") || can("roles.manage")
+    ...(canManage
       ? [{ id: "configuration", title: t("system.configuration"), icon: Settings2 }]
       : []),
-    ...(can("audit.read") || can("school.manage")
+    ...(can("audit.read") || canManage
       ? [{ id: "policies", title: t("system.policies"), icon: ShieldCheck }]
       : []),
     ...(library && can("school.manage")
@@ -29,7 +30,7 @@ export default function SystemView({ library }: { library?: ReactNode }) {
   const section = items.find((item) => item.id === requested)?.id ?? items[0]?.id;
   return (
     <div className="ui-stack">
-      {!!items.length && (
+      {items.length > 1 && (
         <PanelToolbar compact>
           <ViewSwitcher
             label={t("system.title")}
@@ -42,7 +43,7 @@ export default function SystemView({ library }: { library?: ReactNode }) {
       {section === "configuration" ? (
         <ConfigurationPanel />
       ) : section === "policies" ? (
-        <DataPolicies />
+        <DataPolicies canManage={canManage} />
       ) : section === "modules" ? (
         library
       ) : (

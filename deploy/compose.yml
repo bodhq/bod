@@ -64,7 +64,20 @@ services:
     logging: *default-logging
     networks: [data]
 
-  # API propojuje site edge a data, sluzbam na siti data porty nevystavujeme
+  # pouze API komunikuje s clamd, oddelena sit umoznuje aktualizaci signatur
+  clamav:
+    image: ${CLAMAV_IMAGE:?Missing CLAMAV_IMAGE}
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+      FRESHCLAM_CONF_CompressLocalDatabase: "yes"
+    volumes:
+      - clamav-data:/var/lib/clamav
+    logging: *default-logging
+    networks: [scanner]
+
+  # API propojuje site aplikace, databaze a kontroly priloh
   api:
     image: ${API_IMAGE:?Missing API_IMAGE in images.env}
     restart: unless-stopped
@@ -109,6 +122,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEBUG: "false"
       MEDIA_ROOT: /var/lib/bod/media
+      CLAMAV_HOST: clamav
       BOD_MODULES_FILE: /extensions/modules.json
       PYTHONPATH: /extensions/python
     volumes:
@@ -131,15 +145,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      clamav:
+        condition: service_started
     logging: *default-logging
-    networks: [edge, data]
+    networks: [edge, data, scanner]
 
 networks:
+  scanner:
   edge:
   data:
     internal: true
 
 volumes:
+  clamav-data:
   school-media:
   postgres-data:
   caddy-data:

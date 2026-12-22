@@ -59,26 +59,33 @@
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   gap: var(--bod-space-3);
-  align-items: center;
+  align-items: end;
 }
 .planner-context-selectors {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto;
   align-items: end;
   gap: var(--bod-space-3);
 }
-@media (max-width: 40rem) {
+.planner-current-plan {
+  min-block-size: max(var(--bod-layout-touch), var(--control-height));
+  overflow-wrap: anywhere;
+}
+@container planning (width > 40rem) {
+  .planner-context-selectors:has(> :nth-child(4)) {
+    grid-template-columns: minmax(0, 9rem) repeat(2, minmax(0, 1fr)) auto;
+  }
+}
+@container planning (max-width: 40rem) {
   .planner-context-selectors {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .planner-context-selectors > :not(:first-child):not(:last-child) {
     grid-column: 1 / -1;
   }
-  .planner-context-selectors > :last-child:not(:first-child) {
+  .planner-plan-actions {
     grid-column: 2;
     grid-row: 1;
-    align-self: end;
   }
 }
 .planner-context-row > * {
@@ -113,7 +120,10 @@
 }
 @container planning (width > 60rem) {
   .planner-context-row {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .planner-context-row:has(.planner-context-selectors > :nth-child(4)) {
+    grid-template-columns: minmax(30rem, 1fr) minmax(0, 1fr);
   }
 }
 .planner-canvas-pane {
@@ -124,6 +134,20 @@
 .planner-side {
   padding: var(--bod-space-4);
   min-inline-size: 0;
+}
+.planner-scope {
+  min-inline-size: 0;
+}
+@container (17rem <= width < 33rem) {
+  .planner-workbench[data-pane] .planner-scope[data-paired="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 40%);
+    align-items: end;
+    gap: var(--bod-space-2);
+  }
+  .planner-scope > details {
+    grid-column: 1 / -1;
+  }
 }
 .planner-pane-switch {
   display: none;
@@ -162,14 +186,12 @@
 }
 @container planning (max-width: 60rem) {
   .planner-context-row {
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--bod-space-2);
   }
   .planner-header .planner-context-switch.ui-navigation-button {
     display: inline-flex;
-    grid-column: 2;
-    grid-row: 1;
-    align-self: end;
+    justify-self: start;
+    max-inline-size: 100%;
   }
   .planner-context-selectors {
     grid-column: 1 / -1;
@@ -177,19 +199,6 @@
   }
   .planner-context-switch[aria-expanded="false"] + .planner-context-selectors {
     display: none;
-  }
-}
-@container planning (width > 60rem) {
-  .planner-context-selectors {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .planner-context-selectors:has(> :nth-child(4)) {
-    grid-template-columns: auto repeat(2, minmax(0, 1fr)) auto;
-  }
-  .planner-context-selectors > * {
-    min-inline-size: 0;
-    max-inline-size: 100%;
   }
 }
 .planner-edit-actions {
@@ -280,7 +289,7 @@
   flex-direction: column;
   align-self: stretch;
 }
-@container (min-width: 21rem) {
+@container (min-width: 33rem) {
   .planner-workbench[data-pane] .planner-side {
     display: grid;
     align-items: end;

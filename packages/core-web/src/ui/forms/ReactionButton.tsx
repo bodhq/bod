@@ -3,13 +3,15 @@ import type { ButtonHTMLAttributes } from "react";
 import { useId, useLayoutEffect, useRef } from "react";
 
 import { cn } from "../../utils";
-import { playMotion } from "../motion";
+import { motionReduced, playMotion } from "../motion";
+import { Tooltip } from "../overlays/Tooltip";
 
 export function ReactionButton({
   emoji,
   count,
   label,
   active = false,
+  title,
   animateOnMount = false,
   className,
   ...props
@@ -24,42 +26,61 @@ export function ReactionButton({
   animateOnMount?: boolean;
 }) {
   const countId = useId();
-  const icon = useRef<HTMLSpanElement>(null);
+  const face = useRef<HTMLSpanElement>(null);
   const previous = useRef(animateOnMount ? false : active);
   const counted = count !== undefined;
   useLayoutEffect(() => {
-    if (previous.current === active || !icon.current || !counted) return;
+    if (previous.current === active || !face.current || !counted) return;
     previous.current = active;
+    const element = face.current;
+    const frame =
+      active &&
+      requestAnimationFrame(() => {
+        element.scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+          behavior: motionReduced(element.ownerDocument) ? "instant" : "smooth",
+        });
+      });
     const animation = playMotion(
-      icon.current,
+      element,
       active
-        ? [{ transform: "scale(1.16)", offset: 0.72 }]
-        : [{ transform: "scale(0.9)", offset: 0 }],
-      "control",
+        ? [
+            { transform: "translateY(0.22em) scale(0.86)", opacity: 0.6 },
+            { transform: "translateY(0) scale(1.04)", opacity: 1, offset: 0.82 },
+            { transform: "scale(1)" },
+          ]
+        : [{ transform: "scale(0.94)" }, { transform: "scale(1)" }],
+      active ? "spatial" : "control",
+      "enter",
     );
-    return () => animation?.cancel();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      animation?.cancel();
+    };
   }, [active, counted]);
   return (
-    <button
-      title={label}
-      {...props}
-      type="button"
-      className={cn("ui-reaction-button", className)}
-      aria-label={label}
-      aria-pressed={active}
-      aria-describedby={count === undefined ? undefined : countId}
-      data-counted={counted}
-    >
-      <span className="ui-reaction-face">
-        <span ref={icon} className="ui-reaction-emoji" aria-hidden="true">
-          {emoji}
-        </span>
-        {count !== undefined && (
-          <span id={countId} className="ui-reaction-count" aria-live="polite" aria-atomic="true">
-            {count}
+    <Tooltip label={title ?? label}>
+      <button
+        {...props}
+        type="button"
+        className={cn("ui-reaction-button", className)}
+        aria-label={label}
+        aria-pressed={active}
+        aria-describedby={count === undefined ? undefined : countId}
+        data-counted={counted}
+      >
+        <span ref={face} className="ui-reaction-face">
+          <span className="ui-reaction-emoji" aria-hidden="true">
+            {emoji}
           </span>
-        )}
-      </span>
-    </button>
+          {count !== undefined && (
+            <span id={countId} className="ui-reaction-count" aria-live="polite" aria-atomic="true">
+              {count}
+            </span>
+          )}
+        </span>
+      </button>
+    </Tooltip>
   );
 }

@@ -15,6 +15,7 @@ import {
   PanelHeader,
   personIdFor,
   SelectionButton,
+  Tooltip,
   useAuthUser,
   useQueryValue,
   useReferenceNames,
@@ -244,10 +245,12 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
               <strong>{row.name}</strong>
               <small>{row.period}</small>
             </span>
-            <strong title={t("lastGrade")}>
-              <span className="sr-only">{t("lastGrade")} </span>
-              {row.latest.value}
-            </strong>
+            <Tooltip label={t("lastGrade")}>
+              <strong>
+                <span className="sr-only">{t("lastGrade")} </span>
+                {row.latest.value}
+              </strong>
+            </Tooltip>
             <ChevronRight size={16} aria-hidden="true" />
           </SelectionButton>
         ))}

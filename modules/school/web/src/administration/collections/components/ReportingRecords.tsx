@@ -4,9 +4,9 @@ import type {
   ReportingRecordRead,
   ReportProfileRead,
 } from "@bod/api-client";
+import type { Repair } from "../hooks/useCollectionReview";
 
 import {
-  Button,
   CommandForm,
   ContentColumns,
   DatePicker,
@@ -17,6 +17,7 @@ import {
   Input,
   LoadingState,
   LoadMore,
+  NavigationButton,
   Panel,
   PanelHeader,
   Select,
@@ -35,8 +36,13 @@ import { reporting, useReportingActions } from "../api";
 import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 
 type Props = { profile: ReportProfileRead; institution: string };
-type EditorProps = Props & { students: RegistryStudentRead[]; student: string; close: () => void };
-function studentName(row: RegistryStudentRead) {
+type EditorProps = Props & {
+  students: RegistryStudentRead[];
+  student: string;
+  close: () => void;
+  repair?: { part: string; target: Repair; onSaved: () => void };
+};
+export function studentName(row: RegistryStudentRead) {
   return [row.first_name, row.last_name, row.record_code].filter(Boolean).join(" ");
 }
 
@@ -45,7 +51,7 @@ export function ReportingRecords({ profile, institution }: Props) {
 
   const [student, choose] = useState("");
   const [editing, edit] = useState("");
-  const students = useQuery(registryQueries.students());
+  const students = useQuery(registryQueries.students(true));
   const list = usePagedRows(
     (offset) => reporting.records(profile.id, institution, offset, student),
     50,
@@ -60,7 +66,11 @@ export function ReportingRecords({ profile, institution }: Props) {
       <PanelHeader
         title={t("report.records")}
         description={t("report.recordsHint")}
-        actions={<Button onClick={() => edit("new")}>{t("report.add")}</Button>}
+        actions={
+          <NavigationButton size="default" onClick={() => edit("new")}>
+            {t("report.add")}
+          </NavigationButton>
+        }
       />
       <Select
         searchable
@@ -105,20 +115,73 @@ export function ReportingRecords({ profile, institution }: Props) {
   );
 }
 
+export function ReportRecordRepair({
+  profile,
+  institution,
+  part,
+  target,
+  close,
+  onSaved,
+}: Props & {
+  part: string;
+  target: Repair;
+  close: () => void;
+  onSaved: () => void;
+}) {
+  const props: EditorProps = {
+    profile,
+    institution,
+    student: target.student,
+    students: [],
+    close,
+    repair: { part, target, onSaved },
+  };
+  return target.issue.record_id ? (
+    <Correction {...props} id={target.issue.record_id} />
+  ) : (
+    <RecordEditor {...props} />
+  );
+}
+
 function Correction({ id, ...props }: EditorProps & { id: string }) {
+  const { t } = useTranslation("school");
+  const back = (
+    <NavigationButton size="default" onClick={props.close}>
+      {t(props.repair ? "review.back" : "admin.back")}
+    </NavigationButton>
+  );
   const detail = useQuery(reporting.record(props.profile.id, id));
   const guidance = useQuery(reporting.guidance(props.profile.id, id));
   if (detail.isError || guidance.isError)
     return (
-      <ErrorState
-        error={detail.error ?? guidance.error}
-        onRetry={() => {
-          void detail.refetch();
-          void guidance.refetch();
-        }}
-      />
+      <Panel>
+        <ErrorState
+          error={detail.error ?? guidance.error}
+          onRetry={() => {
+            void detail.refetch();
+            void guidance.refetch();
+          }}
+        />
+        {back}
+      </Panel>
     );
   if (detail.isPending || guidance.isPending) return <LoadingState />;
+  const record = detail.data;
+  const person = props.repair?.target.issue.person_id;
+  if (
+    record.id !== id ||
+    record.profile_id !== props.profile.id ||
+    record.institution_id !== props.institution ||
+    (props.student && record.student_id !== props.student) ||
+    (person && record.person_id !== person) ||
+    (props.repair?.part && props.repair.part !== record.school_part) ||
+    !record.attributes
+  )
+    return (
+      <Panel>
+        <EmptyState title={t("review.changed")} action={back} />
+      </Panel>
+    );
   return <RecordEditor {...props} previous={detail.data} guidance={guidance.data} />;
 }
 
@@ -129,21 +192,25 @@ function RecordEditor({
   student,
   close,
   previous,
+  repair,
   guidance = [],
 }: EditorProps & { previous?: ReportingRecordRead; guidance?: FieldGuidance[] }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
   const [id, choose] = useState(previous?.student_id ?? student);
-  const [part, setPart] = useState(previous?.school_part ?? "");
+  const [part, setPart] = useState(previous?.school_part ?? repair?.part ?? "");
   const [from, setFrom] = useState(previous?.effective_from ?? profile.window_start);
   const [to, setTo] = useState(previous?.effective_to ?? "");
   const [reference, setReference] = useState(previous?.source_reference ?? "");
   const [reason, setReason] = useState("");
   const [values, set] = useState(previous?.attributes ?? {});
-  const [query, search] = useState("");
   const actions = useReportingActions();
   const fields = profile.fields.filter(
     (field) => field.generated === false && typeof field.name === "string",
+  );
+  const targetField = repair?.target.issue.field;
+  const [query, search] = useState(() =>
+    fields.some((field) => field.name === targetField) ? (targetField ?? "") : "",
   );
   const labels = new Map(
     Object.entries({
@@ -158,6 +225,12 @@ function RecordEditor({
       ZAHDAT: t("identity.from"),
       UKONDAT: t("identity.until"),
     }),
+  );
+  const visibleFields = fields.filter((field) =>
+    [labels.get(String(field.name)), field.name, field.code_list]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
   const hints = new Map(guidance.map((item) => [item.name, item]));
   const identity =
@@ -188,6 +261,7 @@ function RecordEditor({
       title={previous ? previous.student_name : t("report.add")}
       values={{ scope, reason }}
       onClose={close}
+      onSaved={repair?.onSaved}
       disabled={
         !identity ||
         !fields.length ||
@@ -212,7 +286,7 @@ function RecordEditor({
           complete: identity,
           content: (
             <>
-              {!previous && (
+              {!previous && !repair && (
                 <Select searchable label={t("report.student")} value={id} onValueChange={choose}>
                   <option value="">{t("report.choose")}</option>
                   {students.map((row) => (
@@ -225,6 +299,7 @@ function RecordEditor({
               <Input
                 required
                 label={t("report.part")}
+                readOnly={!!repair?.part}
                 value={part}
                 inputMode="numeric"
                 maxLength={2}
@@ -271,99 +346,91 @@ function RecordEditor({
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
+              {query && (
+                <NavigationButton size="default" onClick={() => search("")}>
+                  {t("review.showFields")}
+                </NavigationButton>
+              )}
+              {!visibleFields.length && <EmptyState title={t("review.noFields")} />}
               <ContentColumns>
-                {fields
-                  .filter((field) =>
-                    [labels.get(String(field.name)), field.name, field.code_list]
-                      .join(" ")
-                      .toLowerCase()
-                      .includes(query.trim().toLowerCase()),
-                  )
-                  .map((field) => {
-                    const key = String(field.name);
-                    const hint = hints.get(key);
-                    const warnings =
-                      hint && "study_warnings" in hint && Array.isArray(hint.study_warnings)
-                        ? [
-                            ...new Set(
-                              hint.study_warnings.filter(
-                                (code): code is string => typeof code === "string",
-                              ),
+                {visibleFields.map((field) => {
+                  const key = String(field.name);
+                  const hint = hints.get(key);
+                  const warnings =
+                    hint && "study_warnings" in hint && Array.isArray(hint.study_warnings)
+                      ? [
+                          ...new Set(
+                            hint.study_warnings.filter(
+                              (code): code is string => typeof code === "string",
                             ),
-                          ]
-                        : [];
-                    const label = [
-                      labels.get(key) ?? key,
-                      (hint?.required ?? (field.required && !field.allow_blank))
-                        ? t("report.required")
-                        : null,
-                      field.code_list,
-                    ]
-                      .filter(Boolean)
-                      .join(" / ");
-                    const change = (value: string) => set({ ...values, [key]: value || null });
-                    return (
-                      <div key={key} className="ui-stack">
-                        {key === "RODC" ? (
-                          <>
-                            {previous && <p>{t("correction.keepReport")}</p>}
-                            {previous &&
-                              can("school.identity.verify") &&
-                              can("school.identity.reveal") && (
-                                <RevealValue
-                                  field="national_id"
-                                  student={id}
-                                  report={previous.id}
-                                />
-                              )}
-                            <PersonalIdField
-                              required={!previous}
-                              value={values[key] ?? ""}
-                              onChange={change}
-                            />
-                          </>
-                        ) : field.type === "date" ? (
-                          <DatePicker label={label} value={values[key] ?? ""} onChange={change} />
-                        ) : (
-                          <Input
-                            label={label}
+                          ),
+                        ]
+                      : [];
+                  const label = [
+                    labels.get(key) ?? key,
+                    (hint?.required ?? (field.required && !field.allow_blank))
+                      ? t("report.required")
+                      : null,
+                    field.code_list,
+                  ]
+                    .filter(Boolean)
+                    .join(" / ");
+                  const change = (value: string) => set({ ...values, [key]: value || null });
+                  return (
+                    <div key={key} className="ui-stack">
+                      {key === "RODC" ? (
+                        <>
+                          {previous && <p>{t("correction.keepReport")}</p>}
+                          {previous &&
+                            can("school.identity.verify") &&
+                            can("school.identity.reveal") && (
+                              <RevealValue field="national_id" student={id} report={previous.id} />
+                            )}
+                          <PersonalIdField
+                            required={!previous}
                             value={values[key] ?? ""}
-                            maxLength={
-                              typeof field.max_length === "number" ? field.max_length : 1000
-                            }
-                            onChange={(e) => change(e.target.value)}
+                            onChange={change}
                           />
-                        )}
-                        {hint?.condition && <small>{hint.condition}</small>}
-                        {!!hint?.issues.length && (
-                          <small>
-                            {t("report.reviewField", {
-                              issues: hint.issues.map((code) => t(reportIssueKey(code))).join(", "),
-                            })}
-                          </small>
-                        )}
-                        {warnings.length > 0 && (
-                          <div>
-                            <small>{t("report.studyCheck")}</small>
-                            <ul>
-                              {warnings.map((code) => (
-                                <li key={code}>{t(reportIssueKey(code))}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                        {hint?.suggested_value && values[key] !== hint.suggested_value && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => change(hint.suggested_value ?? "")}
-                          >
-                            {t("report.suggested", { value: hint.suggested_value })}
-                          </Button>
-                        )}
-                      </div>
-                    );
-                  })}
+                        </>
+                      ) : field.type === "date" ? (
+                        <DatePicker label={label} value={values[key] ?? ""} onChange={change} />
+                      ) : (
+                        <Input
+                          label={label}
+                          value={values[key] ?? ""}
+                          maxLength={typeof field.max_length === "number" ? field.max_length : 1000}
+                          onChange={(e) => change(e.target.value)}
+                        />
+                      )}
+                      {hint?.condition && <small>{hint.condition}</small>}
+                      {!!hint?.issues.length && (
+                        <small>
+                          {t("report.reviewField", {
+                            issues: hint.issues.map((code) => t(reportIssueKey(code))).join(", "),
+                          })}
+                        </small>
+                      )}
+                      {warnings.length > 0 && (
+                        <div>
+                          <small>{t("report.studyCheck")}</small>
+                          <ul>
+                            {warnings.map((code) => (
+                              <li key={code}>{t(reportIssueKey(code))}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {hint?.suggested_value && values[key] !== hint.suggested_value && (
+                        <NavigationButton
+                          size="inline"
+                          onClick={() => change(hint.suggested_value ?? "")}
+                        >
+                          {t("report.suggested", { value: hint.suggested_value })}
+                        </NavigationButton>
+                      )}
+                    </div>
+                  );
+                })}
               </ContentColumns>
             </>
           ),

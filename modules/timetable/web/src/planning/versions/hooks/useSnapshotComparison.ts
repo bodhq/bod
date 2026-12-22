@@ -51,9 +51,13 @@ export function useSnapshotComparison(versionId: string) {
       }),
   });
   const a = usePagedRows((start) => page(versionId, start), pageSize);
-  const b = usePagedRows((start) => page(selected, start), pageSize);
+  const alternative = usePagedRows(
+    (start) => ({ ...page(selected, start), enabled: selected !== versionId }),
+    pageSize,
+  );
   // v jedne variante porovname posledni dva snimky, u ruznych vzdy nejnovejsi
   const samePage = selected === versionId;
+  const b = samePage ? a : alternative;
   const base = a.data?.find((row) => row.id === beforeId);
   const next = b.data?.find((row) => row.id === afterId);
   const before =
@@ -64,6 +68,12 @@ export function useSnapshotComparison(versionId: string) {
   const after = next?.id ?? b.data?.find((row) => row.id !== before)?.id ?? "";
   const aOverview = useQuery(versionQueries.overview(versionId)),
     bOverview = useQuery(versionQueries.overview(selected));
+  const currentBefore = a.data?.some((row) => row.revision === aOverview.data?.revision);
+  const currentAfter = b.data?.some((row) => row.revision === bOverview.data?.revision);
+  const first = a.data?.find((row) => row.id === before);
+  const second = b.data?.find((row) => row.id === after);
+  const reversed =
+    !!first && !!second && Date.parse(first.created_at) > Date.parse(second.created_at);
   const capture = useMutation({
     mutationFn: ({ id, revision }: { id: string; revision: string; side: "before" | "after" }) =>
       command(`snapshot:${id}`, revision, {}, (body) =>
@@ -111,6 +121,9 @@ export function useSnapshotComparison(versionId: string) {
 
   return {
     versions,
+    currentBefore,
+    currentAfter,
+    reversed,
     groups: groupDifferences(comparison.data?.differences ?? []),
     pageSize,
     selected,

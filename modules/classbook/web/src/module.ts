@@ -10,6 +10,12 @@ import { ClassbookLoadingView } from "./workspace/views/ClassbookLoadingView";
 
 export const definition: ModuleDefinition = {
   id: "classbook",
+  permissionNotes: {
+    "classbook.manage": {
+      message: { namespace: "classbook", key: "journal.roleDraft" },
+      unless: "classbook.write",
+    },
+  },
   loading: ClassbookLoadingView,
   navigation: {
     get title() {

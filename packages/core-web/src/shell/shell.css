@@ -387,9 +387,6 @@
     background-color: var(--theme-surface-0);
     transition: background-color var(--bod-motion-surface) ease;
   }
-  .app-main:has(.module-layout[data-layout="workspace"]) {
-    background-color: var(--theme-surface-100);
-  }
   .module-topbar,
   .ui-safe-inline {
     margin-inline: calc(-1 * var(--main-safe-start, 0px)) calc(-1 * var(--main-safe-end, 0px));

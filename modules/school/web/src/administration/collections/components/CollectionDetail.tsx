@@ -1,10 +1,8 @@
 import type { CollectionRead, PreflightRead, TestResultRead } from "@bod/api-client";
 
 import {
-  Button,
   ChoiceGroup,
   CommandForm,
-  clampPageOffset,
   DateText,
   DateTimePicker,
   DetailList,
@@ -12,7 +10,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  MoreRows,
+  LoadMore,
   NavigationButton,
   Panel,
   PanelHeader,
@@ -21,6 +19,7 @@ import {
   Textarea,
   TextContent,
   useAuthStore,
+  usePagedRows,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -31,7 +30,9 @@ import {
   preflightCollection,
   useSchoolAdministrationActions,
 } from "../../api";
+import { useCollectionReview } from "../hooks/useCollectionReview";
 import { CollectionSnapshots } from "./CollectionSnapshots";
+import { ReportRepair } from "./ReportRepair";
 
 export function collectionStatusKey({ status }: CollectionRead) {
   if (status === "invalid") return "admin.collectionInvalid";
@@ -59,17 +60,20 @@ export function CollectionDetail({
   onClose: () => void;
 }) {
   const { t } = useTranslation("school");
+  const review = useCollectionReview(collection.id);
   const validation = useQuery(administrationQueries.validation(collection.id));
-  const tests = useQuery(administrationQueries.externalTests(collection.id));
+  const tests = usePagedRows((offset) =>
+    administrationQueries.externalTests(collection.id, offset),
+  );
   const [recording, setRecording] = useState(false);
   const [preflight, setPreflight] = useState(false);
-  const [offset, setOffset] = useState(0);
+  if (review.repair)
+    return <ReportRepair collection={collection} target={review.repair} review={review} />;
   if (recording)
     return <ExternalTestForm collection={collection} onClose={() => setRecording(false)} />;
   if (preflight)
     return <PreflightForm collection={collection.id} onClose={() => setPreflight(false)} />;
   const rows = tests.data ?? [];
-  const start = clampPageOffset(offset, rows.length, 30);
   return (
     <div className="ui-stack">
       <Panel className="ui-stack">
@@ -96,7 +100,7 @@ export function CollectionDetail({
           <LoadingState />
         ) : validation.error ? (
           <ErrorState error={validation.error} onRetry={() => validation.refetch()} />
-        ) : (
+        ) : validation.data.issues.length ? (
           <ul>
             {[...new Map(validation.data.issues.map((issue) => [issue.code, issue])).values()].map(
               (issue) => (
@@ -104,19 +108,25 @@ export function CollectionDetail({
               ),
             )}
           </ul>
-        )}
+        ) : null}
         <div className="page-actions">
-          <Button variant="secondary" onClick={() => setPreflight(true)}>
+          <NavigationButton size="default" onClick={() => setPreflight(true)}>
             {t("admin.checkXml")}
-          </Button>
+          </NavigationButton>
         </div>
       </Panel>
-      {collection.profile_id && <CollectionSnapshots key={collection.id} id={collection.id} />}
+      {collection.profile_id && (
+        <CollectionSnapshots key={collection.id} id={collection.id} review={review} />
+      )}
       <Panel className="ui-stack">
         <PanelHeader
           title={t("admin.externalTests")}
           description={t("admin.externalTestHint")}
-          actions={<Button onClick={() => setRecording(true)}>{t("admin.recordTest")}</Button>}
+          actions={
+            <NavigationButton size="default" onClick={() => setRecording(true)}>
+              {t("admin.recordTest")}
+            </NavigationButton>
+          }
         />
         {tests.isPending ? (
           <LoadingState />
@@ -126,12 +136,12 @@ export function CollectionDetail({
           <EmptyState title={t("admin.noTests")} />
         ) : (
           <ul className="ui-plain-list">
-            {rows.slice(0, start + 30).map((row) => (
+            {rows.map((row) => (
               <TestResult key={row.id} row={row} />
             ))}
           </ul>
         )}
-        <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
+        {tests.isSuccess && <LoadMore {...tests.continuation} />}
       </Panel>
     </div>
   );

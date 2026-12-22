@@ -24,6 +24,7 @@ import {
   ValueText,
 } from "@bod/core";
 
+import { gradeCategory } from "../../classes/grade-category";
 import { useFilteredGroup } from "../hooks/useFilteredGroup";
 
 export function FilteredGroupDialog({
@@ -50,9 +51,9 @@ export function FilteredGroupDialog({
     m.reset();
     onClose();
   });
-  const options = (rows: Row[]) =>
+  const options = (rows: Row[], category?: (row: Row) => string | undefined) =>
     rows.map((row) => (
-      <option key={String(row.id)} value={String(row.id)}>
+      <option data-category={category?.(row)} key={String(row.id)} value={String(row.id)}>
         {rowLabel(row)}
       </option>
     ));
@@ -104,7 +105,10 @@ export function FilteredGroupDialog({
                 }}
               >
                 <option value="">{t("filtered.chooseClass")}</option>
-                {options(classes.filter((row) => !values.classIds.includes(String(row.id))))}
+                {options(
+                  classes.filter((row) => !values.classIds.includes(String(row.id))),
+                  gradeCategory,
+                )}
               </Select>
               {values.classIds.length ? (
                 <div className="flex flex-wrap gap-3">

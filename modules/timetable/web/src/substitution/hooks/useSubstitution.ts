@@ -71,7 +71,7 @@ export function useSubstitution() {
   );
   const [draft, setDraft] = useState<SubstitutionDraft | null>(null);
   const [editing, setEditing] = useState<LessonSelection | null>(null);
-  const reviseDraft = async () => {
+  const reviseDraft = async (additional: ScheduleLesson[] = []) => {
     if (!draft) return;
     const { data } = await schedule.refetch({ throwOnError: true });
     const current = new Map(data?.map((row) => [row.lesson_occurrence_id, row]));
@@ -80,11 +80,28 @@ export function useSubstitution() {
       if (!lesson || lesson.change_type === "cancelled") throw new Error(t("substitute.missing"));
       return lesson;
     });
+    const available = new Map(data?.map((row) => [substitutionLessonKey(row), row]));
+    const added = additional.map((before) => {
+      const lesson = available.get(substitutionLessonKey(before));
+      if (
+        !lesson ||
+        lesson.change_type ||
+        lesson.timetable_version_id !== before.timetable_version_id ||
+        lesson.starts_at !== before.starts_at ||
+        lesson.ends_at !== before.ends_at ||
+        lesson.teacher_id !== before.teacher_id ||
+        lesson.room_id !== before.room_id ||
+        lesson.group_id !== before.group_id ||
+        lesson.subject_id !== before.subject_id
+      )
+        throw new Error(t("commands.changed"));
+      return lesson;
+    });
     // znovu pouzijeme jen rucni volby, predchozi suplovani nacteme z aktualnich dat
     setEditing({
-      lessons,
+      lessons: [...lessons, ...added],
       initial: draft.values,
-      original: draft.original,
+      original: [...draft.original, ...additional],
       originalNotes: draft.originalNotes,
     });
     setDraft(null);
@@ -161,7 +178,7 @@ export function useSubstitution() {
     section,
     validPeriod,
     setPeriod: (value: { from: string; to: string }) => {
-      setFrom(value.from, { changesTo: value.to, focusLesson: "" });
+      setFrom(value.from, { changesTo: value.to, focusLesson: "", teacherAbsence: "" });
       setSelection({ scope: `${value.from}:${value.to}`, ids: [] });
       recommendations.reset();
     },

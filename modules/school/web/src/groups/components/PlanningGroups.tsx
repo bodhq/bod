@@ -8,26 +8,35 @@ import {
   ErrorState,
   field,
   LoadingState,
+  MasterDetail,
   i18n as moduleI18n,
+  NavigationButton,
   NavigationLink,
   Panel,
   PanelHeader,
   PanelToolbar,
   RecordDialog,
   rowLabel,
-  Select,
   useTranslation,
 } from "@bod/core";
+import { ArrowLeft } from "lucide-react";
 
-import "../groups.css";
 import { usePlanningGroups } from "../hooks/usePlanningGroups";
-import { groupClassNames, groupMembers } from "../membership";
 import { AutomaticGroupBuilder } from "./AutomaticGroupBuilder";
 import { FilteredGroupDialog } from "./FilteredGroupDialog";
+import { GroupDirectory } from "./GroupDirectory";
 import { GroupRelations } from "./GroupRelations";
 import { ManualGroupDialog } from "./ManualGroupDialog";
 
-export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planId?: string }) {
+export function PlanningGroups({
+  filters,
+  planId,
+  onOpenLoads,
+}: {
+  filters?: ReactNode;
+  planId?: string;
+  onOpenLoads?: (id: string) => void;
+}) {
   const studio = usePlanningGroups();
   const { t } = useTranslation("school");
   const classOptions = Object.fromEntries(
@@ -95,92 +104,106 @@ export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planI
     evidence: "classes",
     schoolYear: String(scope.defaults.school_year_id),
   });
-  const classesFor = groupClassNames({ ...context, groups }, classes);
   if (planId) query.set("fromPlan", planId);
+  const openClasses = (
+    <NavigationLink href={`/app/school?${query}`}>{t("groups.openClasses")}</NavigationLink>
+  );
+  const empty = studio.missingGroup ? (
+    <EmptyState
+      title={t("groups.unavailableGroup")}
+      action={
+        !groups.length && <Button onClick={() => setSelectedId("")}>{t("groups.all")}</Button>
+      }
+    />
+  ) : studio.missingClass ? (
+    <EmptyState title={t("groups.unavailableClass")} action={openClasses} />
+  ) : studio.sourceClass ? (
+    <EmptyState
+      title={t("groups.missingWhole", { name: rowLabel(studio.sourceClass) })}
+      action={
+        <Button
+          onClick={() => {
+            open();
+            setCreationMethod("class");
+          }}
+        >
+          {t("groups.createClassGroup")}
+        </Button>
+      }
+    >
+      {t("groups.emptyDescription")}
+    </EmptyState>
+  ) : classes.length ? (
+    <EmptyState title={t("copy.startByCreatingTheFirstGroup")}>
+      {t("groups.emptyDescription")}
+    </EmptyState>
+  ) : null;
+  const header = (
+    <PanelHeader
+      title={t("copy.teachingGroups")}
+      description={!groups.length ? t("groups.description") : undefined}
+      actions={<Button onClick={open}>{t("manual.create")}</Button>}
+    />
+  );
   return (
-    <section className="ui-stack">
+    <section className="ui-stack" data-compact="true">
+      {filters && <PanelToolbar compact>{filters}</PanelToolbar>}
       {!classes.length && (
         <EmptyState
           title={t("groups.needClass", { year: scope.interval.label })}
           description={t("groups.classHint")}
-          action={
-            <NavigationLink href={`/app/school?${query}`}>{t("groups.openClasses")}</NavigationLink>
-          }
+          action={openClasses}
         />
       )}
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={moduleI18n.t("school:copy.teachingGroups")}
-          description={t("groups.description")}
-          actions={
-            <Button disabled={!scope} onClick={open}>
-              {t("manual.create")}
-            </Button>
-          }
-        />
-        {(filters || groups.length > 0) && (
-          <PanelToolbar compact>
-            {filters}
-            {groups.length > 0 && (
-              <Select
-                searchable
-                label={moduleI18n.t("school:copy.groupToCheck")}
-                fieldWidth="standard"
-                value={String(selected?.id ?? "")}
-                onValueChange={(value) => setSelectedId(value)}
-              >
-                {groups.map((row) => (
-                  <option key={String(row.id)} value={String(row.id)}>
-                    {classesFor(row.id) && classesFor(row.id) !== rowLabel(row)
-                      ? t("groups.composition", {
-                          name: rowLabel(row),
-                          classes: classesFor(row.id),
-                        })
-                      : rowLabel(row)}
-                    {","}{" "}
-                    {new Set(groupMembers(row.id, context).map((item) => item.student_id)).size}{" "}
-                    {moduleI18n.t("school:copy.students2")}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </PanelToolbar>
-        )}
-        {!students.allowed && (
-          <p className="text-sm text-(--color-muted-foreground)">{t("filtered.manualAccess")}</p>
-        )}
-      </Panel>
+      {!students.allowed && <p>{t("filtered.manualAccess")}</p>}
       {students.error && (
         <ErrorState
-          title={moduleI18n.t("school:copy.couldNotLoadStudentNames")}
+          title={t("copy.couldNotLoadStudentNames")}
           error={students.error}
           onRetry={students.retry}
         />
       )}
-      {selected ? (
-        <GroupRelations model={studio} />
-      ) : studio.missingClass ? (
-        <EmptyState
-          title={t("groups.unavailableClass")}
-          action={
-            <NavigationLink href={`/app/school?${query}`}>{t("groups.openClasses")}</NavigationLink>
+      {groups.length > 0 ? (
+        <MasterDetail
+          active={studio.detailOpen}
+          detailKey={String(selected?.id ?? "")}
+          navigation={
+            <Panel className="ui-stack" data-compact="true">
+              {header}
+              <GroupDirectory
+                key={String(scope.defaults.school_year_id)}
+                entries={studio.directory}
+                selected={String(selected?.id ?? "")}
+                onSelect={setSelectedId}
+              />
+            </Panel>
           }
-        />
-      ) : studio.sourceClass ? (
-        <EmptyState title={t("groups.missingWhole", { name: rowLabel(studio.sourceClass) })}>
-          {t("groups.emptyDescription")}
-        </EmptyState>
-      ) : classes.length ? (
-        <EmptyState title={moduleI18n.t("school:copy.startByCreatingTheFirstGroup")}>
-          {t("groups.emptyDescription")}
-        </EmptyState>
-      ) : null}
+        >
+          <div className="ui-stack" data-compact="true">
+            <div className="ui-master-detail-compact">
+              <NavigationButton data-pane-focus size="default" onClick={() => setSelectedId("")}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {t("groups.all")}
+              </NavigationButton>
+            </div>
+            {selected ? (
+              <GroupRelations key={String(selected.id)} model={studio} onOpenLoads={onOpenLoads} />
+            ) : (
+              empty
+            )}
+          </div>
+        </MasterDetail>
+      ) : (
+        <Panel className="ui-stack">
+          {header}
+          {empty}
+        </Panel>
+      )}
       <Dialog
         open={adding && creationMethod === "choose"}
         onClose={() => setAdding(false)}
         title={moduleI18n.t("school:copy.howWouldYouLikeToCreateGroups")}
         showCancel
-        description={t("groups.creationDescription")}
         size="wide"
       >
         <ContentColumns>
@@ -188,7 +211,11 @@ export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planI
             {
               value: "class" as const,
               label: t("groups.wholeClass"),
-              description: t("groups.wholeClassDescription"),
+              description: !classes.length
+                ? t("groups.classHint")
+                : Object.keys(classOptions).length
+                  ? t("groups.classHintShort")
+                  : t("groups.wholeCovered"),
               disabled: !Object.keys(classOptions).length,
             },
             {
@@ -200,12 +227,12 @@ export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planI
               value: "automatic" as const,
               disabled: !classes.length,
               label: moduleI18n.t("school:copy.splitAutomatically"),
-              description: moduleI18n.t("school:copy.splitAlphabeticallyIntoSimilarSizedGroupsOr"),
+              description: t("groups.splitHint"),
             },
             {
               value: "manual" as const,
               label: moduleI18n.t("school:copy.selectStudentsManually"),
-              description: moduleI18n.t("school:copy.filterStudentsAcrossTheSchoolAndCombine"),
+              description: t("groups.manualHint"),
               disabled: !students.ready,
             },
           ].map((option) => (
@@ -233,6 +260,7 @@ export function PlanningGroups({ filters, planId }: { filters?: ReactNode; planI
           fields={[
             field("source_class_id", t("groups.class"), "uuid", {
               required: true,
+              searchable: true,
               options: Object.keys(classOptions),
               optionLabels: classOptions,
             }),

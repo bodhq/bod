@@ -12,7 +12,7 @@ import {
   PanelHeader,
   RecordDialog,
   RecordRow,
-  StepProgress,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
 
@@ -26,6 +26,8 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
   const { t } = useTranslation("timetable");
   const studio = useCycleSequence(props);
   const weeks = studio.weeks;
+  const can = usePermissions();
+  const groups = can(studio.getResource("teaching_groups").permission);
   const {
     getResource,
     draft,
@@ -51,7 +53,6 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
     return (
       <Panel className="ui-stack">
         <PanelHeader title={t("cycle.startTitle")} description={t("cycle.startHint")} />
-        <StepProgress steps={[t("cycle.step.pattern"), t("cycle.step.repeat")]} current={0} />
         <ChoiceGroup
           label={t("cycle.startTitle")}
           value={studio.pattern}
@@ -89,9 +90,6 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
             )
           }
         />
-        {!steps.length && !locked && (
-          <StepProgress steps={[t("cycle.step.pattern"), t("cycle.step.repeat")]} current={1} />
-        )}
         <ul className="ui-plain-list">
           {weeks.map((week) => (
             <RecordRow
@@ -227,7 +225,9 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
                   onClick={() => (!dirty && onSaved ? onSaved() : save.mutate())}
                 >
                   {onSaved
-                    ? t(dirty ? "cycle.saveAndContinue" : "cycle.continueGroups")
+                    ? groups
+                      ? t(dirty ? "cycle.saveAndContinue" : "cycle.continueGroups")
+                      : t(dirty ? "cycle.saveToLoads" : "cycle.continueLoads")
                     : t("cycle.save")}
                 </Button>
                 {dirty && (

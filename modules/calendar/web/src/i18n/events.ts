@@ -1,6 +1,8 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "events.manageOnly":
+    "Můžete spravovat termíny a přihlašování. Pro vytvoření, úpravu nebo zveřejnění hlavní události potřebujete oprávnění pořádat školní události.",
   "events.conflict": "Událost nebo příjemci se změnili. Porovnejte údaje a obnovte náhled.",
   "events.local": "Můj návrh",
   "events.current": "Aktuální údaj",
@@ -68,6 +70,8 @@ export const cs = {
 } as const;
 
 export const en = {
+  "events.manageOnly":
+    "You can manage dates and registration. Creating, editing or publishing the main event requires permission to organise school events.",
   "events.conflict":
     "The event or recipients changed. Compare the details and refresh the preview.",
   "events.local": "My draft",

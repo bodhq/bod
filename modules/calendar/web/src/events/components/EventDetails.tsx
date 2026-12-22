@@ -2,7 +2,6 @@ import type { EventRead, OccurrenceRead } from "@bod/api-client";
 
 import {
   AsyncList,
-  Button,
   ChoiceGroup,
   CommandForm,
   DateText,
@@ -58,16 +57,23 @@ function EventWorkspace({
   const user = useAuthUser();
   const editable =
     can("calendar.manage") || (can("calendar.write") && event.organizer_id === user?.id);
+  const canWrite = editable && can("calendar.write");
   const occurrences = useEventOccurrences(event.id);
   const [publish, setPublish] = useState(false);
   const [editing, setEditing] = useState<OccurrenceRead | "new" | null>(null);
   const [impactDirty, setImpactDirty] = useState(false);
   const TeachingImpact = useExtension("calendar.teaching-impact");
   const canCheckTeaching = editable && (can("timetable.edit") || can("timetable.substitute"));
-  const [section, change] = useState("event");
+  const [requested, change] = useState("event");
+  const section =
+    (requested === "registration" && !editable) ||
+    (requested === "teaching" && (!canCheckTeaching || !TeachingImpact))
+      ? "event"
+      : requested;
   const navigate = useFormNavigation(impactDirty);
-  if (publish) return <EventPublish event={event} onClose={onClose} />;
-  if (editing)
+  if (publish && canWrite && event.status === "draft")
+    return <EventPublish event={event} onClose={onClose} />;
+  if (editing && editable)
     return (
       <OccurrenceForm
         event={event}
@@ -86,19 +92,20 @@ function EventWorkspace({
               <NavigationButton size="default" onClick={() => navigate(onClose)}>
                 {t("events.back")}
               </NavigationButton>
-              {editable && can("calendar.write") && !event.occurrence_id && (
-                <Button variant="secondary" onClick={() => navigate(onEdit)}>
+              {canWrite && !event.occurrence_id && (
+                <NavigationButton size="default" onClick={() => navigate(onEdit)}>
                   {t("edit")}
-                </Button>
+                </NavigationButton>
               )}
-              {editable && can("calendar.write") && event.status === "draft" && (
-                <Button onClick={() => navigate(() => setPublish(true))}>
+              {canWrite && event.status === "draft" && (
+                <NavigationButton size="default" onClick={() => navigate(() => setPublish(true))}>
                   {t("events.publish")}
-                </Button>
+                </NavigationButton>
               )}
             </>
           }
         />
+        {editable && !canWrite && <p className="panel-description">{t("events.manageOnly")}</p>}
         <ViewSwitcher
           label={event.title}
           items={[
@@ -151,7 +158,7 @@ function EventWorkspace({
               sourceType="school_events"
               sourceId={event.id}
               sourceLabel={event.title}
-              editable={editable && can("calendar.write")}
+              editable={canWrite}
             />
           </>
         )}
@@ -168,9 +175,12 @@ function EventWorkspace({
               actions={
                 editable &&
                 event.status !== "cancelled" && (
-                  <Button onClick={() => navigate(() => setEditing("new"))}>
+                  <NavigationButton
+                    size="default"
+                    onClick={() => navigate(() => setEditing("new"))}
+                  >
                     {t("events.addOccurrence")}
-                  </Button>
+                  </NavigationButton>
                 )
               }
             />
@@ -191,12 +201,12 @@ function EventWorkspace({
                     actions={
                       editable &&
                       Date.parse(item.data.starts_at) > Date.now() && (
-                        <Button
-                          variant="secondary"
+                        <NavigationButton
+                          size="default"
                           onClick={() => navigate(() => setEditing(item.data))}
                         >
                           {t("events.editOccurrence")}
-                        </Button>
+                        </NavigationButton>
                       )
                     }
                   >

@@ -9,6 +9,7 @@ import {
   LoadMore,
   ProfilePreview,
   SelectionButton,
+  Tooltip,
   textMatcher,
   useAuthUser,
   useTranslation,
@@ -137,11 +138,13 @@ export function PeopleDirectory({
                   onClick={() => open(person)}
                 >
                   <Avatar name={person.name} src={person.avatarUrl} />
-                  <strong title={person.name}>{person.name}</strong>
+                  <Tooltip label={person.name}>
+                    <strong>{person.name}</strong>
+                  </Tooltip>
                   {person.detail && (
-                    <small className="communication-note" title={person.detail}>
-                      {person.detail}
-                    </small>
+                    <Tooltip label={person.detail}>
+                      <small className="communication-note">{person.detail}</small>
+                    </Tooltip>
                   )}
                 </SelectionButton>
               </li>

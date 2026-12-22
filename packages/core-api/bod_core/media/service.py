@@ -15,6 +15,7 @@ from bod_core.exceptions import AppException, ErrorCode
 from bod_core.modules import hook_results
 from bod_core.users.models import utcnow
 
+from .formats import OPEN_DOCUMENT
 from .models import MediaFile
 from .schemas import MediaFileRead
 
@@ -96,7 +97,9 @@ def authorize_attachment(
 def preview_office(data: bytes, content_type: str) -> str:
     try:
         with ZipFile(BytesIO(data)) as archive:
-            if content_type.endswith("wordprocessingml.document"):
+            if content_type in OPEN_DOCUMENT:
+                names = ["content.xml"]
+            elif content_type.endswith("wordprocessingml.document"):
                 names = ["word/document.xml"]
             elif content_type.endswith("spreadsheetml.sheet"):
                 strings: list[str] = []

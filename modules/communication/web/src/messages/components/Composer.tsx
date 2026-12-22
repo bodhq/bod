@@ -7,6 +7,7 @@ import {
   ErrorState,
   LoadingState,
   mediaAccept,
+  mediaImageAccept,
   NavigationButton,
   Popover,
   ProfilePreview,
@@ -417,7 +418,7 @@ export function Composer({
             disabled={!enabled}
             onFiles={() => browse()}
             onMention={people.size ? startMention : undefined}
-            onPhotos={() => browse("image/png,image/jpeg")}
+            onPhotos={() => browse(mediaImageAccept)}
           />
         )}
         <form

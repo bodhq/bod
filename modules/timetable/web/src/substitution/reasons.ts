@@ -35,27 +35,44 @@ export function rejectionTitle(code: string) {
 }
 
 export function blockingReasons(preview: SubstitutionPreview) {
-  return preview.blocking_reasons ?? [];
-}
-
-export function additionalBlockers(preview: SubstitutionPreview) {
-  // podrobnosti o kolizich a dopadech uz ukazuje nahled u prislusne hodiny
-  const shown = new Set<string>(
-    preview.issues.filter((item) => item.severity === "error").map((item) => item.code),
-  );
+  const codes = new Set(preview.blocking_reasons ?? []);
   for (const impact of preview.agenda_impacts ?? []) {
     if (impact.blocking)
-      shown.add(
+      codes.add(
         impact.disposition === "restricted"
           ? "restricted_dependency"
           : `agenda_${impact.disposition}`,
       );
   }
-  return [
-    ...new Set(
-      blockingReasons(preview)
-        .filter((code) => !shown.has(code))
-        .map(rejectionTitle),
-    ),
-  ];
+  if (!preview.can_apply) {
+    for (const issue of preview.issues) if (issue.severity === "error") codes.add(issue.code);
+  }
+  return [...codes];
+}
+
+export function blockerDetails(
+  preview: SubstitutionPreview,
+  names: Record<string, Record<string, string>>,
+) {
+  const details = new Map<string, Set<string>>();
+  for (const code of blockingReasons(preview)) details.set(code, new Set());
+  for (const issue of preview.issues) {
+    if (issue.severity !== "error") continue;
+    const context = details.get(issue.code);
+    if (!context) continue;
+    const teacher = issue.teacher_id && names.users?.[issue.teacher_id];
+    const room = issue.room_id && names.rooms?.[issue.room_id];
+    if (teacher && (issue.code === "teacher_collision" || issue.code === "teacher_unavailable"))
+      context.add(teacher);
+    if (room && (issue.code === "room_collision" || issue.code === "room_unavailable"))
+      context.add(room);
+  }
+  return [...details].map(
+    ([code, labels]) =>
+      ({
+        code,
+        title: rejectionTitle(code),
+        labels: [...labels],
+      }) as const,
+  );
 }

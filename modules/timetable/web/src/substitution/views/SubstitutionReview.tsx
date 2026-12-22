@@ -28,9 +28,12 @@ import {
 } from "../../workspace/components/PlanningAccessDenied";
 import { usePlanningCommand } from "../../workspace/hooks/usePlanningCommand";
 import { substitutionApi } from "../api";
+import { BlockCorrection } from "../lessons/components/BlockCorrection";
 import { DirectChangeSummary } from "../lessons/components/DirectChangeSummary";
+import { SubstitutionBlockers } from "../lessons/components/SubstitutionBlockers";
 import { SubstitutionFindings } from "../lessons/components/SubstitutionFindings";
-import { additionalBlockers, blockingReasons } from "../reasons";
+import { incompleteBlocks } from "../lessons/model";
+import { blockingReasons } from "../reasons";
 import { requestLimits } from "../requests/api";
 import { requestPreviewChanges, requestPreviewMatches } from "../requests/comparison";
 import { RequestComparison } from "../requests/components/RequestChangeSummary";
@@ -50,7 +53,7 @@ export function SubstitutionReview({
   lessons: ScheduleLesson[];
   onClose: () => void;
   onSaved: () => void;
-  onEdit?: () => Promise<void>;
+  onEdit?: (additional?: ScheduleLesson[]) => Promise<void>;
   request?: ChangeRequestRead;
   onDecision?: (decision: "apply" | "reject", note: string, revision: string) => Promise<unknown>;
   names?: Record<string, Record<string, string>>;
@@ -89,11 +92,16 @@ export function SubstitutionReview({
     );
     return () => window.clearTimeout(timer);
   }, [expiresAt]);
-  const edit = useMutation({ mutationFn: async () => onEdit?.() });
+  const edit = useMutation({
+    mutationFn: async (additional: ScheduleLesson[]) => onEdit?.(additional),
+  });
+  const missing =
+    !request && onEdit && preview.isSuccess && !preview.data.can_apply
+      ? incompleteBlocks(preview.data, lessons, changes)
+      : null;
   const impacts = preview.data?.agenda_impacts ?? [];
   const blocked =
-    impacts.some((item) => item.blocking) ||
-    (!!preview.data && blockingReasons(preview.data).length > 0);
+    preview.isSuccess && (!preview.data.can_apply || blockingReasons(preview.data).length > 0);
   const mismatch =
     !!request &&
     actionable &&
@@ -163,11 +171,27 @@ export function SubstitutionReview({
       onClose={close}
       busy={busy}
       size="wide"
+      initialFocus="title"
+      contentKey={stale || staleRequest ? "stale" : expired ? "expired" : preview.status}
     >
       <div className="ui-stack">
         {stale && !request && <p role="alert">{t("substitute.stale")}</p>}
         {expired && !stale && <p role="alert">{t("commands.expired")}</p>}
-        {blocked && <p role="alert">{t("substitute.blocked")}</p>}
+        {blocked && (
+          <SubstitutionBlockers
+            preview={preview.data}
+            names={names}
+            hasBlockCorrection={!!missing}
+          />
+        )}
+        {missing && (
+          <BlockCorrection
+            missing={missing}
+            selectedCount={changes.length}
+            disabled={busy || expired || stale || preview.fetchStatus !== "idle"}
+            onAdd={() => edit.mutate(missing)}
+          />
+        )}
         {request && (
           <div className="ui-stack">
             <div className="page-actions">
@@ -216,11 +240,6 @@ export function SubstitutionReview({
                 students: preview.data.affected_student_ids.length,
               })}
             </p>
-            {additionalBlockers(preview.data).map((label) => (
-              <p key={label}>
-                <strong>{t(label)}</strong>
-              </p>
-            ))}
             <SubstitutionFindings preview={preview.data} />
             {!!preview.data.unsupported_rules?.length && <p>{t("substitute.unverified")}</p>}
           </>
@@ -243,7 +262,7 @@ export function SubstitutionReview({
             onCancel={close}
             dirty={!!note.trim() || !!onEdit}
             pending={busy}
-            onBack={onEdit && !revise ? () => edit.mutate() : undefined}
+            onBack={onEdit && !revise ? () => edit.mutate([]) : undefined}
             backLabel={t("substitute.edit")}
             disabled={
               !revise &&
@@ -282,7 +301,7 @@ export function SubstitutionReview({
                   ? "substitute.apply"
                   : "commands.apply",
             )}
-            onSubmit={() => (revise ? edit.mutate() : save.mutate("apply"))}
+            onSubmit={() => (revise ? edit.mutate([]) : save.mutate("apply"))}
           />
         ) : (
           <div className="page-actions">

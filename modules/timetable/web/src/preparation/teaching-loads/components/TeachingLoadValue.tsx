@@ -1,7 +1,7 @@
 import type { Row } from "@bod/core";
 import type { useTeachingLoadDrafts } from "../hooks/useTeachingLoadDrafts";
 
-import { Button, Input, Quantity, SaveStatus, useTranslation, ValueText } from "@bod/core";
+import { Button, Input, Quantity, useTranslation, ValueText } from "@bod/core";
 import { Save, Undo2 } from "lucide-react";
 import { useId } from "react";
 
@@ -44,7 +44,7 @@ export function TeachingLoadValue({
     >
       {showWeek && <ValueText>{t("loads.week", { code: String(week.code) })}</ValueText>}
       {!dirty && !current && <ValueText tone="warning">{t("loads.missing")}</ValueText>}
-      {!dirty && current && Number(current.periods) === 0 && (
+      {readOnly && current && Number(current.periods) === 0 && (
         <ValueText>{t("commands.noTeaching")}</ValueText>
       )}
       {readOnly ? (
@@ -52,52 +52,49 @@ export function TeachingLoadValue({
           <Quantity value={Number(current.periods)} label={t("loads.hours")} />
         ) : null
       ) : (
-        <div className="flex items-center gap-2">
+        <div className="page-actions">
           <Input
             type="number"
             min={0}
             step={1}
             fieldWidth="short"
             aria-label={t("loads.hoursLabel", { assignment: label, week: String(week.code) })}
-            aria-describedby={feedbackId}
+            aria-describedby={dirty && original !== stored ? feedbackId : undefined}
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
-          <Button
-            type="submit"
-            variant="secondary"
-            size="icon"
-            aria-label={t("workload.preview")}
-            title={t("workload.preview")}
-            disabled={!dirty}
-            className={dirty ? undefined : "invisible"}
-          >
-            <Save aria-hidden="true" />
-          </Button>
           {dirty && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon"
-              aria-label={t("loads.revert")}
-              title={t("loads.revert")}
-              onClick={() => setValue(stored)}
-            >
-              <Undo2 aria-hidden="true" />
-            </Button>
+            <>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="icon"
+                aria-label={t("workload.preview")}
+                title={t("workload.preview")}
+              >
+                <Save aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                aria-label={t("loads.revert")}
+                title={t("loads.revert")}
+                onClick={() => setValue(stored)}
+              >
+                <Undo2 aria-hidden="true" />
+              </Button>
+            </>
           )}
         </div>
       )}
       {dirty && original !== stored && (
-        <p role="status">
+        <p id={feedbackId} role="status">
           {t("loads.changed", {
             before: original || t("workload.empty"),
             current: stored || t("workload.empty"),
           })}
         </p>
-      )}
-      {!readOnly && (
-        <SaveStatus id={feedbackId} pending={false} dirty={dirty} saved={false} error={null} />
       )}
     </form>
   );

@@ -7,6 +7,7 @@ import {
   ErrorState,
   LoadingState,
   LoadMore,
+  NavigationButton,
   PanelHeader,
   Select,
   schoolTimeZone,
@@ -30,27 +31,30 @@ export function SnapshotSelection({
     timeZone: schoolTimeZone(),
   });
   const versions = [
-    { value: versionId, label: t("snapshots.same") },
+    { value: versionId, label: t("snapshots.same"), category: undefined },
     ...(m.versions.data ?? [])
       .filter((row) => row.id !== versionId)
-      .map((row) => ({
-        value: String(row.id),
-        label: t("planner.namedState", {
-          name: String(row.name),
-          state: t(
-            row.status === "draft"
-              ? "planner.draftStatus"
-              : row.status === "published"
-                ? "planner.publishedStatus"
-                : "planner.closedStatus",
-          ),
-        }),
-      })),
+      .map((row) => {
+        const state = t(
+          row.status === "draft"
+            ? "planner.draftStatus"
+            : row.status === "published"
+              ? "planner.publishedStatus"
+              : "planner.closedStatus",
+        );
+        return {
+          value: String(row.id),
+          category: state,
+          label: t("planner.namedState", { name: String(row.name), state }),
+        };
+      }),
   ];
   const same = versionId === m.selected;
   const single = same && (m.a.data?.length ?? 0) < 2;
   const capture = (side: "before" | "after") => {
     const overview = side === "before" ? m.aOverview : m.bOverview;
+    if (side === "before" ? m.currentBefore : m.currentAfter)
+      return <ValueText>{t("snapshots.sameRevision")}</ValueText>;
     return (
       can("timetable.edit") && (
         <Button
@@ -85,7 +89,7 @@ export function SnapshotSelection({
           disabled={m.capture.isPending}
         >
           {versions.map((row) => (
-            <option key={row.value} value={row.value}>
+            <option data-category={row.category} key={row.value} value={row.value}>
               {row.label}
             </option>
           ))}
@@ -117,7 +121,15 @@ export function SnapshotSelection({
         ) : m.a.isError ? (
           <ErrorState error={m.a.error} onRetry={m.a.refetch} />
         ) : (
-          <p role="status">{t(m.a.data.length ? "snapshots.needSecond" : "snapshots.empty")}</p>
+          <p role="status">
+            {t(
+              m.currentBefore
+                ? "snapshots.nextEdit"
+                : m.a.data.length
+                  ? "snapshots.needSecond"
+                  : "snapshots.empty",
+            )}
+          </p>
         )
       ) : (
         <ContentColumns layout="paired">
@@ -129,7 +141,6 @@ export function SnapshotSelection({
                 overview: m.aOverview,
                 selected: m.before,
                 set: m.setBefore,
-
                 label: t(same ? "snapshots.before" : "compare.before"),
               },
               {
@@ -138,16 +149,17 @@ export function SnapshotSelection({
                 overview: m.bOverview,
                 selected: m.after,
                 set: m.setAfter,
-
                 label: t(same ? "snapshots.after" : "compare.after"),
               },
             ] as const
           ).map((side) => (
             <section key={side.side} className="ui-stack gap-3">
-              <PanelHeader
-                title={side.label}
-                description={same ? undefined : side.overview.data?.version.name}
-              />
+              {(!same || !side.query.data || side.query.data.length < 2) && (
+                <PanelHeader
+                  title={!same && side.overview.data ? side.overview.data.version.name : side.label}
+                  description={!same && side.query.data?.length === 1 ? side.label : undefined}
+                />
+              )}
               {side.query.isPending ? (
                 <LoadingState>{t("compare.loading")}</LoadingState>
               ) : side.query.isError ? (
@@ -161,25 +173,31 @@ export function SnapshotSelection({
                       })}
                     </ValueText>
                   ) : side.query.data.length ? (
-                    <ChoiceGroup
-                      layout="list"
-                      label={side.label}
+                    <Select
+                      label={
+                        side.overview.data &&
+                        side.query.data.some(
+                          (row) =>
+                            row.id === side.selected &&
+                            row.revision === side.overview.data?.revision,
+                        )
+                          ? t("snapshots.current", { label: side.label })
+                          : side.label
+                      }
                       value={side.selected}
-                      onChange={side.set}
+                      onValueChange={side.set}
                       disabled={m.capture.isPending}
-                      options={side.query.data.map((row) => {
-                        const date = timestamp.format(new Date(row.created_at));
-                        const current = side.overview.data?.revision === row.revision;
-                        return {
-                          value: row.id,
-                          label: current ? t("snapshots.current", { date }) : date,
-                        };
-                      })}
-                    />
+                    >
+                      {side.query.data.map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {timestamp.format(new Date(row.created_at))}
+                        </option>
+                      ))}
+                    </Select>
                   ) : (
                     <p>{t("snapshots.empty")}</p>
                   )}
-                  <LoadMore {...side.query.continuation} />
+                  {(!same || side.side === "before") && <LoadMore {...side.query.continuation} />}
                 </>
               )}
               {!same && <div className="page-actions">{capture(side.side)}</div>}
@@ -189,6 +207,18 @@ export function SnapshotSelection({
             </section>
           ))}
         </ContentColumns>
+      )}
+      {same && m.before && m.after && (
+        <div className="page-actions">
+          <NavigationButton
+            size="default"
+            disabled={m.capture.isPending}
+            onClick={() => m.setBefore(m.after)}
+          >
+            {t("snapshots.reverse")}
+          </NavigationButton>
+          {m.reversed && <ValueText tone="warning">{t("snapshots.earlier")}</ValueText>}
+        </div>
       )}
       {single && m.aOverview.isError && (
         <ErrorState error={m.aOverview.error} onRetry={m.aOverview.refetch} />

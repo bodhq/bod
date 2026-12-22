@@ -9,6 +9,7 @@ import {
   ErrorState,
   Link,
   LoadingState,
+  NavigationButton,
   Panel,
   PanelHeader,
   RecordAttachments,
@@ -288,15 +289,29 @@ export function LessonPage({
               {current.note}
             </p>
           )}
+          {current &&
+            !writable &&
+            can("classbook.manage") &&
+            (!signed || !can("classbook.correct")) && (
+              <p className="panel-description">
+                {t(
+                  signed
+                    ? "journal.signedCorrection"
+                    : own
+                      ? "journal.managerDraft"
+                      : "journal.otherTeacherDraft",
+                )}
+              </p>
+            )}
           {(writable || canCorrectAsManager) && (
             <div>
-              <Button
-                variant="secondary"
+              <NavigationButton
+                size="default"
                 disabled={busy || dirty}
                 onClick={() => (writable ? setOpen(true) : setAdminEditor(true))}
               >
                 {t(signed ? "copy.correctLessonRecord" : "copy.editRecord")}
-              </Button>
+              </NavigationButton>
             </div>
           )}
           {attendanceWritable && !writable ? (

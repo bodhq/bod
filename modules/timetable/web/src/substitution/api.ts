@@ -3,7 +3,17 @@ import {
   previewApiV1TimetableLessonChangesPreviewPost,
   recommendationsApiV1TimetableSubstitutionRecommendationsPost,
 } from "@bod/api-client/sdk.gen";
+import {
+  zBatchApiV1TimetableLessonChangesBatchCommandPostBody,
+  zSubstitutionPreviewRequest,
+} from "@bod/api-client/zod.gen";
 import { apiClient, apiData } from "@bod/core";
+
+export const lessonChangeLimit = Math.min(
+  zSubstitutionPreviewRequest.shape.changes.toJSONSchema().maxItems ?? Infinity,
+  zBatchApiV1TimetableLessonChangesBatchCommandPostBody.shape.changes.toJSONSchema().maxItems ??
+    Infinity,
+);
 
 export const substitutionApi = {
   previewSubstitution: async (

@@ -18,9 +18,9 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 
 import { PeriodPicker } from "../../../grid/components/PeriodPicker";
+import { LessonTime } from "../../lessons/components/LessonTime";
 import { requestLimits } from "../api";
 import { useTeacherRequestForm } from "../hooks/useTeacherRequestForm";
-import { RequestLessonTime } from "./RequestLessonTime";
 
 export function TeacherRequestForm({
   lesson,
@@ -56,7 +56,7 @@ export function TeacherRequestForm({
         </NavigationButton>
       </div>
       <PanelHeader title={lesson.subject_name} />
-      <RequestLessonTime lesson={lesson} showDate />
+      <LessonTime lesson={lesson} showDate />
       <ChoiceGroup
         label={t("requests.kind")}
         value={m.kind}

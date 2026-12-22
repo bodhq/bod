@@ -250,7 +250,11 @@ function DelegationForm({ existing, onClose }: { existing?: DelegationRead; onCl
           >
             <option value="">{t("delegations.chooseClass")}</option>
             {choices.data.classes.map((row) => (
-              <option key={row.id} value={row.id}>
+              <option
+                data-category={years.get(row.school_year_id ?? "")}
+                key={row.id}
+                value={row.id}
+              >
                 {[row.name, years.get(row.school_year_id ?? "")].filter(Boolean).join(", ")}
               </option>
             ))}

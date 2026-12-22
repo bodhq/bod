@@ -3,57 +3,111 @@ import type { PolicyRead } from "@bod/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useTranslation } from "../../i18n/runtime";
 import { datasetMessageKey } from "../../i18n/system";
 import { CommandForm } from "../../records/components/CommandForm";
 import { DateText } from "../../time/components/DateText";
-import { Button } from "../../ui/actions/Button";
+import { Badge } from "../../ui/feedback/Badge";
+import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { Textarea } from "../../ui/forms/Textarea";
+import { DetailList } from "../../ui/layout/Detail";
+import { DisclosureSummary } from "../../ui/layout/DisclosureSummary";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { systemQueries, useSystemActions } from "../api";
 
-export function DataPolicies() {
+export function DataPolicies({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation();
-  const can = usePermissions();
   const query = useQuery(systemQueries.policies());
   const [selected, select] = useState<PolicyRead | null>(null);
-  if (selected)
+  if (selected && canManage && query.isSuccess)
     return <PolicyForm key={selected.dataset} policy={selected} onClose={() => select(null)} />;
   return (
     <Panel className="ui-stack">
       <PanelHeader title={t("system.policies")} description={t("system.policiesHint")} />
+      {!canManage && <p className="panel-description">{t("system.readOnly")}</p>}
       {query.isPending ? (
         <LoadingState />
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : !query.data.length ? (
+        <EmptyState title={t("system.noPolicies")} />
       ) : (
         <ul className="ui-plain-list">
           {query.data.map((row) => (
             <RecordRow
               key={row.dataset}
               title={<DatasetName value={row.dataset} />}
+              metadata={
+                <Badge tone={row.configured ? "success" : "neutral"}>
+                  {t(row.configured ? "system.configured" : "system.unconfigured")}
+                </Badge>
+              }
               actions={
-                (can("school.manage") || can("roles.manage")) && (
-                  <Button variant="secondary" onClick={() => select(row)}>
-                    {t("system.editPolicy")}
-                  </Button>
+                canManage && (
+                  <NavigationButton size="default" onClick={() => select(row)}>
+                    {t("system.editPolicy")}{" "}
+                    <span className="sr-only">
+                      <DatasetName value={row.dataset} />
+                    </span>
+                  </NavigationButton>
                 )
               }
             >
-              <p>{t(row.configured ? "system.configured" : "system.unconfigured")}</p>
-              {row.purpose && <p>{row.purpose}</p>}
-              {row.retention_rule && <p>{row.retention_rule}</p>}
-              {row.reviewed_at && <DateText value={row.reviewed_at} includeTime />}
+              {row.configured && <PolicyDetails policy={row} />}
             </RecordRow>
           ))}
         </ul>
       )}
     </Panel>
+  );
+}
+
+function PolicyDetails({ policy }: { policy: PolicyRead }) {
+  const { t } = useTranslation();
+  const fallback = t("common.notAvailable");
+  return (
+    <details>
+      <DisclosureSummary>
+        {t("system.policyDetails")}{" "}
+        <span className="sr-only">
+          <DatasetName value={policy.dataset} />
+        </span>
+      </DisclosureSummary>
+      <DetailList
+        items={[
+          { key: "purpose", label: t("system.purpose"), value: policy.purpose || fallback },
+          { key: "basis", label: t("system.lawfulBasis"), value: policy.lawful_basis || fallback },
+          { key: "source", label: t("system.source"), value: policy.source || fallback },
+          {
+            key: "recipients",
+            label: t("system.recipients"),
+            value: policy.recipients?.join(", ") || fallback,
+          },
+          {
+            key: "rule",
+            label: t("system.retentionRule"),
+            value: policy.retention_rule || fallback,
+          },
+          ...(policy.retention_days == null
+            ? []
+            : [{ key: "days", label: t("system.fixedDays"), value: policy.retention_days }]),
+          {
+            key: "review",
+            label: t("system.reviewed"),
+            value: policy.reviewed_at ? (
+              <DateText value={policy.reviewed_at} includeTime />
+            ) : (
+              fallback
+            ),
+          },
+        ]}
+      />
+    </details>
   );
 }
 
@@ -73,21 +127,20 @@ function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => vo
     .map((value) => value.trim())
     .filter(Boolean);
   const days = values.days ? Number(values.days) : null;
+  const invalidDays = days !== null && (!Number.isInteger(days) || days < 1 || days > 36500);
+  const invalidRecipients = !recipients.length || recipients.length > 100;
+  const missing =
+    !values.purpose.trim() ||
+    !values.lawful_basis.trim() ||
+    !values.source.trim() ||
+    !values.retention_rule.trim();
   return (
     <CommandForm
       recoverable
       title={t("system.editPolicy")}
       values={values}
       onClose={onClose}
-      disabled={
-        !values.purpose.trim() ||
-        !values.lawful_basis.trim() ||
-        !values.source.trim() ||
-        !values.retention_rule.trim() ||
-        !recipients.length ||
-        recipients.length > 100 ||
-        (days !== null && (!Number.isInteger(days) || days < 1 || days > 36500))
-      }
+      disabled={missing || invalidRecipients || invalidDays}
       onSubmit={() =>
         actions.policy(policy.dataset, {
           purpose: values.purpose.trim(),
@@ -103,7 +156,7 @@ function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => vo
       <p>
         <DatasetName value={policy.dataset} />
       </p>
-      <p className="panel-description">{t("system.policiesHint")}</p>
+      <p className="panel-description">{t("system.policyRequired")}</p>
       <div className="ui-form-grid" data-layout="filters">
         <Textarea
           required
@@ -132,6 +185,7 @@ function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => vo
           required
           label={t("system.recipients")}
           description={t("system.recipientsHint")}
+          error={!!values.recipients && invalidRecipients && t("system.recipientLimit")}
           value={values.recipients}
           onChange={(event) => set({ ...values, recipients: event.target.value })}
         />
@@ -143,6 +197,7 @@ function PolicyForm({ policy, onClose }: { policy: PolicyRead; onClose: () => vo
           max={36500}
           step={1}
           label={t("system.retentionDays")}
+          error={invalidDays && t("system.invalidDays")}
           value={values.days}
           onChange={(event) => set({ ...values, days: event.target.value })}
         />

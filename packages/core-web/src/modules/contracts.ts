@@ -6,6 +6,10 @@ export interface ModuleDefinition {
   id: string;
   loading: import("react").ComponentType;
   audience?: (user: import("../auth/api").User | null) => string | null | undefined;
+  permissionNotes?: Record<
+    string,
+    { unless?: string; message: import("../i18n/runtime").MessageReference }
+  >;
   roleLabels?: Record<string, import("../i18n/runtime").MessageReference>;
   navigation: NavigationItem;
   resources: ResourceDefinition[];

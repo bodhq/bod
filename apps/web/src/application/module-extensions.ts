@@ -96,6 +96,15 @@ export function collectModuleExtensions(
   extensions["access.role-contexts"] = catalog.modules.flatMap((item) =>
     Object.entries(item.role_contexts).map(([value, label]) => ({ value, label })),
   );
+  extensions["access.permission-notes"] = modules.flatMap(({ id, permissionNotes }) =>
+    Object.entries(permissionNotes ?? {}).flatMap(([code, note]) =>
+      note?.message?.namespace === id &&
+      typeof note.message.key === "string" &&
+      (note.unless === undefined || typeof note.unless === "string")
+        ? [{ code, message: note.message, unless: note.unless }]
+        : [],
+    ),
+  );
   const roleKeys = new Map(modules.map((module) => [module.id, module.roleLabels]));
   const labels = new Map<string, { title: string; translation?: MessageReference }>();
   for (const item of catalog.modules) {

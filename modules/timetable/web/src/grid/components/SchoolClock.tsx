@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type { TimetablePeriod } from "./TimetableGrid";
 
-import { useSchoolClock, useTranslation } from "@bod/core";
+import { Tooltip, useSchoolClock, useTranslation } from "@bod/core";
 import { useLayoutEffect } from "react";
 
 import { clockMinutes } from "../bell-schedule";
@@ -56,9 +56,11 @@ export function SchoolClock({
   }, [root, active, day, time]);
   if (!range.split(",").includes(day) || (!active.length && !between)) return null;
   return (
-    <time dateTime={`${day}T${time}`} title={t("copy.currentSchoolTimeEuropePrague")}>
-      {time}
-      {!active.length && ` ${t("copy.break2")}`}
-    </time>
+    <Tooltip label={t("copy.currentSchoolTimeEuropePrague")}>
+      <time dateTime={`${day}T${time}`}>
+        {time}
+        {!active.length && ` ${t("copy.break2")}`}
+      </time>
+    </Tooltip>
   );
 }

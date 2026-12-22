@@ -32,6 +32,37 @@ pnpm gen:client
 V aplikaci používejte společný klient a adaptéry vlastníka agendy. Odpovědi API
 nepatří do sdílených vizuálních primitiv.
 
+## Přílohy
+
+Požadavek `POST /api/v1/media/uploads` posílá přímo bajty souboru.
+Zadejte typ obsahu v `Content-Type`, identifikátor operace v `X-Command-Id`
+a název souboru v `X-Filename` zakódovaný pomocí `encodeURIComponent`.
+API kontroluje soulad přípony, typu a obsahu před uložením.
+
+Zdroj podporovaných typů je v [definici formátů](../../../packages/core-api/bod_core/media/formats.py).
+Schéma těla požadavku pro každý typ uvádí přípony v `x-extensions`, limit
+v `x-maxSizeBytes`, způsob náhledu v `x-preview` a příznak zdrojového souboru
+v `x-source`. Příkaz `pnpm gen:api` obnoví i seznam pro výběr souborů ve webu.
+Příponu porovnávejte bez ohledu na velikost písmen. Typ pro nahrání vyberte
+ze schématu podle přípony. Pro přehrávání použijte typ vrácený API.
+Například video s příponou `.MP4` může obsahovat kontejner QuickTime.
+API kontroluje strukturu a stopy, vrátí `video/quicktime` a zachová původní název.
+
+Zdrojové soubory včetně Pythonu, HTML, JavaScriptu a SQL přijímáme v UTF-8.
+Náhled zobrazí nejvýše 8 000 znaků jako prostý text. Kód nikdy nevkládejte
+do DOM jako HTML ani ho nespouštějte. Kontrola formátu neověřuje syntaxi
+jednotlivých jazyků. Originál lze stáhnout jako přílohu.
+
+Statické SVG musí mít kořen `svg` ve jmenném prostoru SVG. API odmítne
+mimo jiné DTD, skripty, obsluhy událostí, `foreignObject` a odkazy `href`
+mimo dokument. Náhled po nahrání načtěte přes `<img>` z `inline_url`.
+API vyžaduje `Sec-Fetch-Dest: image` a omezí načítání zdrojů pomocí CSP.
+Při nedostupném náhledu zůstává samostatná možnost stažení.
+
+Náhled ZIPu vrací v `entries` názvy a velikosti prvních 100 souborů.
+Příznak `truncated` oznamuje delší seznam. Přehrávač zvuku a videa
+používá autorizovanou adresu `inline_url`, která podporuje požadavky `Range`.
+
 ## Přístupy a chyby
 
 Přihlášení nestačí k povolení libovolné operace. API ověřuje roli, oprávnění

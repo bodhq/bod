@@ -8,6 +8,7 @@ import {
   Panel,
   PanelHeader,
   rowLabel,
+  Tooltip,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -120,10 +121,12 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                     <span>{name}</span>
                     {inactive && <span className="room-inactive">{t("directory.inactive")}</span>}
                   </span>
-                  <span className="room-seats" title={seats}>
-                    <Users size={16} aria-hidden="true" />
-                    {String(room.capacity)}
-                  </span>
+                  <Tooltip label={seats}>
+                    <span className="room-seats">
+                      <Users size={16} aria-hidden="true" />
+                      {String(room.capacity)}
+                    </span>
+                  </Tooltip>
                   <ChevronRight size={16} aria-hidden="true" />
                 </NavigationButton>
                 {result && (

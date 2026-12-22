@@ -83,7 +83,11 @@ function ConfigurationForm({
             onValueChange={(timezone) => set({ ...values, timezone })}
           >
             {zones.map((zone) => (
-              <option key={zone} value={zone}>
+              <option
+                data-category={zone.includes("/") ? zone.split("/")[0] : undefined}
+                key={zone}
+                value={zone}
+              >
                 {zone}
               </option>
             ))}

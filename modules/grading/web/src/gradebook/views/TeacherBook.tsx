@@ -1,7 +1,6 @@
 import type { GradeRead } from "@bod/api-client";
 
 import {
-  Button,
   ChoiceGroup,
   DataTable,
   DatePicker,
@@ -68,8 +67,9 @@ export function TeacherBook({
   const book = useRef<HTMLElement>(null);
   const [, setArea] = useQueryValue("area");
   const [, select] = useQueryValue("grade");
-  const enabled = can("grading.write") && model.ready;
-  const busy = !!entry;
+  const canWrite = can("grading.write");
+  const enabled = canWrite && model.ready;
+  const busy = canWrite && !!entry;
   const dates = model.dates;
   const graded = new Set(
     model.courseGrades
@@ -110,7 +110,7 @@ export function TeacherBook({
         }
       />
     );
-  if (create === "single")
+  if (create === "single" && canWrite)
     return (
       <GradeForm
         initialGroup={group}
@@ -125,28 +125,28 @@ export function TeacherBook({
     <Panel className="grading-teacher">
       <PanelHeader
         title={t("gradebook")}
+        description={!canWrite && can("grading.manage") ? t("manageGradesOnly") : undefined}
         actionLayout="inline"
         actions={
           <>
-            {can("grading.write") && (
-              <Button
-                variant="secondary"
-                size="sm"
+            {canWrite && (
+              <NavigationButton
+                size="default"
                 disabled={busy || !enabled}
                 title={t("detailedEntry")}
                 onClick={() => setCreate("single")}
               >
                 {t("singleMark")}
-              </Button>
+              </NavigationButton>
             )}
-            <Button
-              size="sm"
+            <NavigationButton
+              size="default"
               disabled={busy || (teacher && !choice)}
               onClick={() => setCreate("shared")}
             >
               <Plus aria-hidden="true" />
               {t("newAssessment")}
-            </Button>
+            </NavigationButton>
           </>
         }
       />
@@ -188,9 +188,9 @@ export function TeacherBook({
           ]}
         />
         {model.student ? (
-          <Button size="sm" disabled={busy} variant="secondary" onClick={model.clearStudent}>
+          <NavigationButton size="default" disabled={busy} onClick={model.clearStudent}>
             {t("resetStudents")}
-          </Button>
+          </NavigationButton>
         ) : (
           enabled && <span className="grading-caption">{t("quickKeys")}</span>
         )}
@@ -207,9 +207,9 @@ export function TeacherBook({
           }
           action={
             model.search ? (
-              <Button variant="secondary" onClick={() => model.setSearch("")}>
+              <NavigationButton size="default" onClick={() => model.setSearch("")}>
                 {t("resetStudents")}
-              </Button>
+              </NavigationButton>
             ) : undefined
           }
         />
@@ -230,7 +230,7 @@ export function TeacherBook({
               rows={rows.map((id) => ({ id }))}
               getKey={(row) => row.id}
               rowDetail={(row) =>
-                entry?.student === row.id ? (
+                canWrite && entry?.student === row.id ? (
                   <div className="grading-row-entry">
                     {savedFor && <p role="status">{t("savedFor", { name: savedFor })}</p>}
                     <GradeEntry

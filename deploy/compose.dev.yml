@@ -1,5 +1,16 @@
 # lokalne bezi web a API na hostiteli, porty datovych sluzeb patri jen na loopback
 services:
+  clamav:
+    image: clamav/clamav-debian:1.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
+    ports:
+      - "127.0.0.1:${CLAMAV_PORT:-3310}:3310"
+    volumes:
+      - clamav-dev-data:/var/lib/clamav
+    environment:
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+      FRESHCLAM_CONF_CompressLocalDatabase: "yes"
+
   db:
     image: postgres:16-alpine
     environment:
@@ -28,3 +39,4 @@ services:
 
 volumes:
   postgres-dev-data:
+  clamav-dev-data:

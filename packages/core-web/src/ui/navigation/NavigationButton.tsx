@@ -1,6 +1,7 @@
 import type { ComponentPropsWithRef } from "react";
 
 import { cn } from "../../utils";
+import { Tooltip } from "../overlays/Tooltip";
 import { Link } from "./Link";
 
 type NavigationProps = Omit<ComponentPropsWithRef<"button">, "type"> & {
@@ -23,18 +24,21 @@ export function NavigationLink({ className, ...props }: ComponentPropsWithRef<ty
 
 export function NavigationButton({
   className,
+  title,
   size = "icon",
   disclosure,
   tabIndex = 0,
   ...props
 }: NavigationProps) {
   return (
-    <button
-      {...props}
-      type="button"
-      tabIndex={tabIndex}
-      {...navigationAppearance(size, className)}
-      data-disclosure={disclosure || undefined}
-    />
+    <Tooltip label={title}>
+      <button
+        {...props}
+        type="button"
+        tabIndex={tabIndex}
+        {...navigationAppearance(size, className)}
+        data-disclosure={disclosure || undefined}
+      />
+    </Tooltip>
   );
 }

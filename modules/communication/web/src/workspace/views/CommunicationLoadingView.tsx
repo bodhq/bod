@@ -64,7 +64,6 @@ export function ConversationPlaceholders() {
 }
 
 export function CommunicationPlaceholder() {
-  const { t } = useTranslation("communication");
   const [pane] = useQueryValue("pane");
   const [selected] = useQueryValue("conversation");
   return (
@@ -74,10 +73,9 @@ export function CommunicationPlaceholder() {
       active={!!selected}
       navigation={
         <Panel surface="plain" padded={false} aria-busy="true" className="communication-directory">
-          {pane === "teams" && <WorkspaceHeader title={t("teams")} />}
           <div className="communication-directory-body">
             <Skeleton variant="control" />
-            <Skeleton variant="control" />
+            {pane !== "teams" && <Skeleton variant="control" />}
             <ConversationPlaceholders />
           </div>
         </Panel>

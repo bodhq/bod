@@ -136,7 +136,7 @@ export function QuestionConditions({
               >
                 {!source && <option value="">{t("value")}</option>}
                 {sources.map((item) => (
-                  <option key={item.id} value={item.id}>
+                  <option data-category={t(item.type)} key={item.id} value={item.id}>
                     {item.label || t("library.blank")}
                   </option>
                 ))}

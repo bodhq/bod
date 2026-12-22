@@ -1,6 +1,14 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "journal.roleDraft":
+    "Správce může upravit koncept. K podpisu vlastní hodiny v deníku potřebuje také oprávnění zapisovat výuku.",
+  "journal.managerDraft":
+    "Koncept můžete upravit. K podpisu vlastní hodiny potřebujete také oprávnění zapisovat výuku.",
+  "journal.otherTeacherDraft":
+    "Koncept můžete upravit. V tomto přehledu hodinu podepisuje její vyučující.",
+  "journal.signedCorrection":
+    "K opravě podepsané hodiny potřebujete oprávnění opravovat podepsané zápisy.",
   "journal.context": "Den a hodina",
   "journal.save": "Uložit",
   "journal.sign": "Podepsat",
@@ -37,6 +45,14 @@ export const cs = {
 } as const;
 
 export const en = {
+  "journal.roleDraft":
+    "Managers can edit drafts. Signing their own lesson in the journal also requires lesson entry permission.",
+  "journal.managerDraft":
+    "You can edit the draft. Signing your own lesson also requires permission to record lessons.",
+  "journal.otherTeacherDraft":
+    "You can edit the draft. In this view the teacher who taught the lesson signs it.",
+  "journal.signedCorrection":
+    "Correcting a signed lesson requires permission to amend signed entries.",
   "journal.context": "Day and lesson",
   "journal.save": "Save",
   "journal.sign": "Sign",

@@ -15,6 +15,7 @@ import {
 import { Download, Upload } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 
+import { gradeCategory } from "../../classes/grade-category";
 import { genders } from "../class-names";
 import { importKinds, recordKinds, separators, templateFields } from "../model";
 
@@ -84,7 +85,11 @@ export function ImportData({
                   )}
                   <option value="">{t("import.noClass")}</option>
                   {m.availableClasses.map((row) => (
-                    <option key={String(row.id)} value={String(row.id)}>
+                    <option
+                      data-category={gradeCategory(row)}
+                      key={String(row.id)}
+                      value={String(row.id)}
+                    >
                       {String(row.name)}
                     </option>
                   ))}

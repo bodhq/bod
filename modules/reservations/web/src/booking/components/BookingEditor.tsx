@@ -328,7 +328,7 @@ export function BookingEditor({
                 {options.map((row) => {
                   const result = supply.get(row.id);
                   return (
-                    <option key={row.id} value={row.id}>
+                    <option data-category={t(row.kind)} key={row.id} value={row.id}>
                       {result
                         ? t(result.verified ? "whenFree" : "noVerified", {
                             name: row.name,

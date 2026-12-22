@@ -21,7 +21,7 @@ import {
   ValueText,
 } from "@bod/core";
 
-import { groupMembers } from "../membership";
+import { groupCategory, groupMembers } from "../membership";
 import { StudentSelectionTable } from "./StudentSelectionTable";
 
 type Model = Pick<
@@ -156,7 +156,11 @@ export function ManualGroupDialog({ model }: { model: Model }) {
                 >
                   <option value="">{t("manual.chooseSource")}</option>
                   {groups.map((row) => (
-                    <option key={String(row.id)} value={String(row.id)}>
+                    <option
+                      data-category={groupCategory(row)}
+                      key={String(row.id)}
+                      value={String(row.id)}
+                    >
                       {rowLabel(row)}
                     </option>
                   ))}

@@ -18,7 +18,7 @@ interface SelectionProps {
   selectedLabels?: Record<string, string>;
   limit?: number;
   bulk?: boolean;
-  groups?: { id: string; label: string; members: ReadonlySet<string> }[];
+  groups?: { id: string; label: string; category?: string; members: ReadonlySet<string> }[];
 }
 
 const size = 12;
@@ -107,7 +107,7 @@ export function SelectionPicker({
             >
               <option value="">{t("records.allOptions")}</option>
               {groups?.map((row) => (
-                <option key={row.id} value={row.id}>
+                <option data-category={row.category} key={row.id} value={row.id}>
                   {row.label}
                 </option>
               ))}

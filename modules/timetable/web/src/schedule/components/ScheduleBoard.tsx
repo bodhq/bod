@@ -40,7 +40,7 @@ import {
   commonClassLabel,
   indexSchedule,
   lessonChanges,
-  matchingLesson,
+  lessonMatcher,
   normalize,
   useScheduleEntities,
 } from "../entities";
@@ -196,7 +196,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const changes = useMemo(
     () =>
       visible
-        .filter((lesson) => matchingLesson(lesson, "", true))
+        .filter(lessonMatcher("", true))
         .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)),
     [visible],
   );
@@ -214,7 +214,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
   }, [day, model.view, target]);
   const search = normalize(filter.term);
   const matches = useMemo(
-    () => new Set(displayed.filter((item) => matchingLesson(item, search, filter.changes))),
+    () => new Set(displayed.filter(lessonMatcher(search, filter.changes))),
     [displayed, search, filter.changes],
   );
   const lastMatch = useRef<{ filter: typeof filter; id: string } | null>(null);
