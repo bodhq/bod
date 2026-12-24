@@ -7,6 +7,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { Tooltip } from "../overlays/Tooltip";
 import { resolveEmojiData } from "./emoji-data";
 
+// pro vnitrni obsah otevrene nabidky, na strance pouzij EmojiPicker se spoustecem.
 export default function EmojiPickerContent({
   onSelect,
   disabled = false,

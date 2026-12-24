@@ -4,9 +4,9 @@ import { revealItem } from "../navigation/reveal";
 export function observeOverlayContent(content: HTMLElement | null) {
   const panel = content?.parentElement;
   const header = content?.previousElementSibling;
-  const footer = content?.nextElementSibling;
-  if (!content || !panel || !(header instanceof HTMLElement) || !(footer instanceof HTMLElement))
-    return;
+  const sibling = content?.nextElementSibling;
+  const footer = sibling instanceof HTMLElement ? sibling : undefined;
+  if (!content || !panel || !(header instanceof HTMLElement)) return;
 
   const revealFocus = () => {
     const active = panel.ownerDocument.activeElement;
@@ -19,7 +19,7 @@ export function observeOverlayContent(content: HTMLElement | null) {
   const layout = () => {
     if (!panel.clientHeight || getComputedStyle(header).position === "absolute") return;
     // pri nedostatku mista na pole s popiskem posouvame vsechny tri casti spolecne
-    const available = panel.clientHeight - header.offsetHeight - footer.offsetHeight;
+    const available = panel.clientHeight - header.offsetHeight - (footer?.offsetHeight ?? 0);
     const minimum = 8 * Number.parseFloat(getComputedStyle(panel).fontSize);
     const together = available < Math.min(content.scrollHeight, minimum);
     panel.toggleAttribute("data-scroll-all", together);
@@ -27,7 +27,7 @@ export function observeOverlayContent(content: HTMLElement | null) {
   };
   const observer = new ResizeObserver(layout);
   for (const element of [panel, header, footer, content]) {
-    observer.observe(element, { box: "border-box" });
+    if (element) observer.observe(element, { box: "border-box" });
   }
   panel.addEventListener("focusin", revealFocus);
   return () => {

@@ -5,6 +5,7 @@ import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 
 const ActiveForms = createContext<Map<string, "dirty" | "pending"> | null>(null);
 
+// pro presun mezi castmi formulare, pro odchod pouzij hlidanou navigaci.
 export function FormNavigation({ children }: { children: ReactNode }) {
   const [forms] = useState(() => new Map<string, "dirty" | "pending">());
   return <ActiveForms.Provider value={forms}>{children}</ActiveForms.Provider>;

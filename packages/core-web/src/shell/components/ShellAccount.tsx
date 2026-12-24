@@ -30,6 +30,7 @@ function useAccount() {
   };
 }
 
+// pro oznameni aplikace, pro vysledek ulozeni pouzij SaveStatus.
 export function ShellNotifications() {
   const user = useAuthUser();
   if (!user) return <SidebarNotificationPlaceholder />;

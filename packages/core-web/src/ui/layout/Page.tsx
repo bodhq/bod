@@ -28,6 +28,7 @@ export function useModuleNavigation() {
   return useContext(ModuleNavigationContext);
 }
 
+// pro samostatnou stranku, pro koren agendy pouzij ModuleLayout.
 export function Page({ children, className, ...props }: ComponentPropsWithRef<"div">) {
   return (
     <div {...props} className={cn("app-page", className)}>
@@ -42,6 +43,8 @@ export function useDocumentTitle(title: string) {
   }, [title]);
 }
 
+// pro koren agendy s navigaci, variantu workspace pouzij pro souvisly editor. do oddilu patri
+// Panel.
 export function ModuleLayout({
   title,
   actions,
@@ -155,6 +158,7 @@ export function ModuleLayout({
   );
 }
 
+// pro hlavni nazev stranky, podrazene nadpisy patri do PanelHeader.
 export function PageHeader({
   title,
   description,
@@ -172,6 +176,7 @@ export function PageHeader({
 }) {
   return (
     <PanelHeader
+      variant="page"
       title={title}
       description={description}
       level={level}
@@ -181,6 +186,7 @@ export function PageHeader({
   );
 }
 
+// pro tematicky celek stranky, pro samotne odsazeni nevytvarej novou sekci.
 export function Section({
   title,
   description,

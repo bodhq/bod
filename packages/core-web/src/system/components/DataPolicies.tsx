@@ -7,7 +7,6 @@ import { useTranslation } from "../../i18n/runtime";
 import { datasetMessageKey } from "../../i18n/system";
 import { CommandForm } from "../../records/components/CommandForm";
 import { DateText } from "../../time/components/DateText";
-import { Badge } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
@@ -17,6 +16,7 @@ import { DetailList } from "../../ui/layout/Detail";
 import { DisclosureSummary } from "../../ui/layout/DisclosureSummary";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
+import { ValueText } from "../../ui/layout/ValueText";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { systemQueries, useSystemActions } from "../api";
 
@@ -43,9 +43,9 @@ export function DataPolicies({ canManage }: { canManage: boolean }) {
               key={row.dataset}
               title={<DatasetName value={row.dataset} />}
               metadata={
-                <Badge tone={row.configured ? "success" : "neutral"}>
+                <ValueText emphasis tone={row.configured ? "success" : "neutral"}>
                   {t(row.configured ? "system.configured" : "system.unconfigured")}
-                </Badge>
+                </ValueText>
               }
               actions={
                 canManage && (

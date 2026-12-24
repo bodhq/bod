@@ -7,6 +7,8 @@ import { Page } from "./Page";
 import { PanelContent, PanelHeader } from "./Panel";
 import { observeViewport } from "./viewport";
 
+// pro seznam s detailem, na mobilu zachovej navrat k vyberu. pro nezavisle oddily pouzij
+// Section.
 export function MasterDetail({
   navigation,
   children,
@@ -23,11 +25,12 @@ export function MasterDetail({
   variant?: "default" | "workspace";
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const previous = useRef(active);
+  const previous = useRef({ active, detailKey });
   const trigger = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    const changed = previous.current !== active;
-    previous.current = active;
+    const changed = previous.current.active !== active;
+    const newDetail = changed || previous.current.detailKey !== detailKey;
+    previous.current = { active, detailKey };
     const panes = ref.current?.children;
     const next = panes?.[active ? 1 : 0];
     const other = panes?.[active ? 0 : 1];
@@ -39,7 +42,16 @@ export function MasterDetail({
         if (next.getBoundingClientRect().top < (header?.getBoundingClientRect().bottom ?? 0))
           next.scrollIntoView({ block: "start", behavior: "instant" });
       }
-      return;
+      if (!active || !newDetail) return;
+      const motion = playMotion(
+        next,
+        [
+          { translate: "0.75rem 0", opacity: 0.75 },
+          { translate: "none", opacity: 1 },
+        ],
+        "surface",
+      );
+      return () => motion?.cancel();
     }
     if (!changed) return;
     const fallback = next.querySelector<HTMLElement>("[data-pane-focus]");
@@ -95,7 +107,9 @@ export function MasterDetail({
   const workspace = (
     <div ref={ref} className="ui-master-detail" data-active={active} data-fill={fill}>
       <div
-        className="ui-master-detail-navigation"
+        className="ui-master-detail-navigation ui-context-pane"
+        data-docked={variant === "workspace" ? "start" : undefined}
+        data-sticky={!fill || undefined}
         onClickCapture={(event) => {
           if (event.target instanceof Element)
             trigger.current = event.target.closest<HTMLElement>("[data-pane-trigger]");
@@ -113,6 +127,7 @@ export function MasterDetail({
   );
 }
 
+// pro hlavicku souvisle pracovni plochy, v panelu pouzij PanelHeader.
 export function WorkspaceHeader({
   title,
   actions,
@@ -136,6 +151,7 @@ export function WorkspaceHeader({
   );
 }
 
+// pro obsah pracovni plochy s vlastnim posunem, nevkladej do nej dalsi stranku.
 export function WorkspaceDocument({ children }: { children: ReactNode }) {
   return (
     <div className="ui-workspace-document">

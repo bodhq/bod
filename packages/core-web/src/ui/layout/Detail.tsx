@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
-import { BadgeGroup } from "../feedback/Badge";
+import { ValueGroup } from "./ValueText";
 
+// pro identitu otevreneho zaznamu, pro nazev cele stranky pouzij PageHeader.
 export function DetailHeader({
   title,
   status,
@@ -17,11 +18,12 @@ export function DetailHeader({
         <h3>{title}</h3>
         {status}
       </div>
-      {metadata && <BadgeGroup>{metadata}</BadgeGroup>}
+      {metadata && <ValueGroup>{metadata}</ValueGroup>}
     </header>
   );
 }
 
+// pro tematickou cast detailu, pro jednotlive hodnoty pouzij DetailList.
 export function DetailSection({
   title,
   children,
@@ -40,6 +42,7 @@ export function DetailSection({
   );
 }
 
+// pro dvojice popisku a hodnot, pro vice zaznamu pouzij DataTable.
 export function DetailList({
   items,
   layout = "rows",

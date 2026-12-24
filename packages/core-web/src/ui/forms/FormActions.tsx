@@ -14,6 +14,7 @@ function measureActions(bar: HTMLDivElement | null) {
   if (bar?.parentElement) return observeBarHeight(bar.parentElement, bar, "--save-bar-height");
 }
 
+// pro trvale dostupne ulozeni rozpracovanych zmen, v dialogu pouzij FormActions.
 export function SaveBar({
   children,
   className = "",
@@ -35,6 +36,8 @@ export function SaveBar({
 }
 
 // spolecne akce formulare; validace a navigace zustavaji volajicimu
+// pro odeslani a zruseni formulare, stav ukladani predej pres status. na uzke plose nech akce
+// zalomit.
 export function FormActions({
   submitLabel,
   submitTone,

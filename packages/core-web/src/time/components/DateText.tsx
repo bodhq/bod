@@ -3,6 +3,7 @@ import { useSchoolConfiguration } from "../../system/runtime";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 import { dateLabel } from "../school";
 
+// pro lokalizovane datum v textu, pro zadavani pouzij DatePicker.
 export function DateText({
   value,
   label,
@@ -21,7 +22,9 @@ export function DateText({
         value: dateLabel(value, value.length !== 10),
       })}
     >
-      <time dateTime={value}>{dateLabel(value, includeTime)}</time>
+      <time dateTime={value}>
+        {includeTime ? dateLabel(value, true) : dateLabel(value).replaceAll(" ", "\u00a0")}
+      </time>
     </Tooltip>
   );
 }

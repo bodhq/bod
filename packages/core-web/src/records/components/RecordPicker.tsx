@@ -9,6 +9,7 @@ import { rowLabel } from "../format";
 import { useRecordOptions } from "../hooks/useRecordOptions";
 import { useReferenceNames } from "../hooks/useReferenceNames";
 
+// pro vyber zaznamu, pro prime zobrazeni pouzij RecordSummary.
 export function RecordPicker({
   resource,
   referenceKey,

@@ -9,6 +9,7 @@ export interface RecordScope {
   referenceFilters?: Record<string, Row>;
 }
 const ScopeContext = createContext<RecordScope | null>(null);
+// pro sdileni rozsahu zaznamu cele vetve, nevytvarej zvlast pro kazdy radek.
 export function RecordScopeProvider({
   value,
   children,
@@ -23,6 +24,7 @@ export function useRecordScope() {
 }
 
 const ReferenceScopeContext = createContext<Record<string, Row>>({});
+// pro spolecny kontext odkazu na zaznamy, rozsah drz u nadrazeneho obsahu.
 export const ReferenceScopeProvider = ReferenceScopeContext.Provider;
 export function useReferenceScope() {
   return useContext(ReferenceScopeContext);

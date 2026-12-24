@@ -2,10 +2,17 @@
   /* presouva se pouze podklad vyberu, text i fokus zustavaji na miste */
   @keyframes bod-selection {
     from {
-      transform: var(--selection-from);
+      left: var(--selection-left);
+      right: var(--selection-right);
     }
     to {
-      transform: none;
+      left: 0;
+      right: 0;
+    }
+  }
+  @keyframes bod-selection-fade {
+    from {
+      opacity: 0;
     }
   }
   @keyframes bod-placeholder {
@@ -31,13 +38,19 @@
   }
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     :root:not([data-reduce-motion="true"]) {
-      .nav-list,
-      .ui-choice-group[data-variant="filter"],
-      .ui-setting-row .ui-choice-group[data-layout="wrap"] {
+      .nav-list[data-orientation="horizontal"],
+      .ui-choice-group:is([data-layout="scroll"], [data-layout="wrap"]) {
         isolation: isolate;
       }
-      .nav-list .nav-link:is([aria-current="page"], [aria-pressed="true"]),
-      .ui-choice-group[data-variant="filter"] > .ui-choice > input:checked + span,
+      /* po dojezdu prevezme vyber podklad i obrys bez dalsiho prolinani */
+      .nav-list[data-orientation="horizontal"] .nav-link:is(
+          [aria-current="page"],
+          [aria-pressed="true"]
+        ),
+      .ui-choice-group:is([data-layout="scroll"], [data-layout="wrap"])
+        > .ui-choice
+        > input:checked
+        + span,
       .nav-list:has([data-moving-selection]) .nav-link,
       .ui-choice-group:has([data-moving-selection]) > .ui-choice > span {
         transition-property: color;
@@ -56,10 +69,15 @@
           border-radius: inherit;
           background: var(--choice-background, var(--selection-background));
           box-shadow: inset 0 0 0 1px var(--choice-border, var(--selection-border));
-          transform-origin: left center;
-          animation: bod-selection var(--bod-motion-control) var(--bod-easing-glide) both;
+        }
+        &[data-moving-selection="slide"]::before {
+          animation: bod-selection var(--bod-motion-surface) var(--bod-easing-glide) both;
+        }
+        &[data-moving-selection="fade"]::before {
+          animation: bod-selection-fade var(--bod-motion-control) var(--bod-easing-enter) both;
         }
       }
+      .ui-loading-status,
       .ui-skeleton,
       [data-skeleton-group] {
         animation: bod-placeholder var(--bod-motion-control) ease-in;
@@ -103,7 +121,9 @@
       box-shadow var(--bod-motion-fast);
   }
   :is(.ui-select-option, .ui-command-item) {
-    transition: color var(--bod-motion-instant);
+    transition:
+      color var(--bod-motion-instant),
+      background-color var(--bod-motion-instant);
   }
   .ui-menu-action:enabled:active {
     background-color: var(--theme-surface-hover);
@@ -111,27 +131,28 @@
   .app-dialog,
   .ui-select-popup,
   .ui-popover {
-    --overlay-offset: translateY(var(--bod-space-1));
+    --overlay-offset: translateY(var(--bod-space-4)) scale(0.96);
     --overlay-duration: var(--bod-motion-surface);
     --overlay-easing: var(--bod-easing-enter);
     opacity: 1;
     transform: none;
-    transition:
-      opacity var(--bod-motion-fast),
-      transform var(--overlay-duration) var(--overlay-easing),
-      display var(--overlay-duration) allow-discrete,
-      overlay var(--overlay-duration) allow-discrete;
+    transition-property: opacity, transform, overlay;
+    transition-duration: var(--bod-motion-fast), var(--overlay-duration), var(--overlay-duration);
+    transition-timing-function: ease, var(--overlay-easing);
+    transition-behavior: allow-discrete;
   }
   .ui-popover,
   .ui-select-popup {
-    --overlay-duration: var(--bod-motion-fast);
-    --overlay-offset: translateY(calc(var(--bod-space-1) / -2));
+    --overlay-duration: var(--bod-motion-surface);
+    --overlay-offset: translateY(calc(-1 * var(--bod-space-2))) scale(0.97);
+    transform-origin: var(--transform-origin, center top);
   }
   :is(.ui-popover, .ui-select-popup)[data-side="top"] {
-    --overlay-offset: translateY(calc(var(--bod-space-1) / 2));
+    --overlay-offset: translateY(var(--bod-space-2)) scale(0.97);
+    transform-origin: var(--transform-origin, center bottom);
   }
   .ui-popover.ui-reaction-popover {
-    transition-property: opacity, transform, display, overlay, border-radius;
+    transition-property: opacity, transform, overlay, border-radius;
     --overlay-duration: var(--bod-motion-surface);
     --overlay-offset: translateY(calc(-1 * var(--bod-space-1))) scale(0.94);
     transform-origin: center top;
@@ -160,6 +181,15 @@
     pointer-events: none;
     opacity: 0;
     transform: var(--overlay-offset);
+  }
+  .app-dialog[data-placement="end"] {
+    --overlay-offset: translateX(100%);
+    --overlay-duration: var(--bod-motion-sidebar);
+    --overlay-easing: var(--bod-easing-sidebar);
+  }
+  .app-dialog[data-placement="end"][data-exiting] {
+    --overlay-duration: var(--bod-motion-surface);
+    --overlay-easing: var(--bod-easing-glide);
   }
   /* pri vysouvani zustava plocha souvisla, stmiva se jen pozadi */
   .app-dialog[data-presentation="drawer"] {

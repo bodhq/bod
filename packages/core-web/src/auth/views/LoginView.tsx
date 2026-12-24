@@ -78,6 +78,11 @@ function LoginForm() {
 
   if (alternative.step !== "password")
     return <AlternativeLogin model={alternative} methods={methods} />;
+  const reset = (
+    <NavigationLink href={authPaths.reset} state={state}>
+      {t("identity.forgot")}
+    </NavigationLink>
+  );
   return (
     <AuthForm
       afterSubmit={
@@ -120,9 +125,7 @@ function LoginForm() {
           <NavigationLink href={authPaths.activate} state={state}>
             {t("identity.activate")}
           </NavigationLink>
-          <NavigationLink href={authPaths.reset} state={state}>
-            {t("identity.forgot")}
-          </NavigationLink>
+          {showFactor && reset}
         </>
       }
     >
@@ -149,6 +152,7 @@ function LoginForm() {
           />
           <Input
             label={t("auth.password")}
+            labelAction={reset}
             type="password"
             error={!!errors.password}
             autoComplete="current-password"

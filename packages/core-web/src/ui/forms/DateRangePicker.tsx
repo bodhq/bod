@@ -8,7 +8,7 @@ import { addDays, dateLabel, monday, today } from "../../time/school";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
 import { DatePickerField } from "./DatePickerField";
-import { calendarDate, calendarRangeLabel, calendarValue } from "./date-values";
+import { calendarDate, calendarRangeLabel, calendarValue, compactRangeLabel } from "./date-values";
 import { SelectionButton } from "./SelectionButton";
 
 export interface DateRangeValue {
@@ -16,10 +16,12 @@ export interface DateRangeValue {
   to: string;
 }
 
+// pro zacatek a konec ve dnech, pro presne okamziky pouzij DateTimeRangePicker.
 export function DateRangePicker({
   value,
   onChange,
   label,
+  "aria-label": ariaLabel,
   min,
   max,
   presets = false,
@@ -40,6 +42,7 @@ export function DateRangePicker({
   fixedStart?: boolean;
   required?: boolean;
   className?: string;
+  "aria-label"?: string;
 }) {
   const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState<DateRange | undefined>();
@@ -61,7 +64,7 @@ export function DateRangePicker({
     { label: t("date.thisWeek"), from: monday(current), to: addDays(monday(current), 6) },
     { label: t("date.thisMonth"), from: monthStart, to: addDays(calendarValue(nextMonth), -1) },
   ];
-  const title = label ?? t("date.range");
+  const title = label ?? ariaLabel ?? t("date.range");
   const formatRange = (from?: Date, to?: Date) =>
     from && to
       ? calendarRangeLabel(from, to, formatLocale(i18n.language))
@@ -86,10 +89,11 @@ export function DateRangePicker({
   return (
     <DatePickerField
       {...field}
-      label={title}
+      label={ariaLabel ? label : title}
       title={title}
       applyLabel={t("date.applyRange")}
       summary={summary}
+      compactSummary={value.from && value.to ? compactRangeLabel(summary) : undefined}
       requiredValue={required ? (complete ? value.from || value.to : "") : undefined}
       onClear={
         required === false && !fixedStart && (value.from || value.to)

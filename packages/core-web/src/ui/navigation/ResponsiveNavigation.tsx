@@ -7,6 +7,7 @@ import { NavigationButton } from "./NavigationButton";
 
 export const NavigationIconsOnly = createContext(false);
 
+// pro navigaci reagujici na dostupnou sirku, pri skryti textu zachovej pristupne nazvy.
 export function ResponsiveNavigation({
   children,
   label,

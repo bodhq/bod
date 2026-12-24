@@ -6,6 +6,7 @@ import { Link as RouterLink } from "react-router";
 import { Tooltip } from "../overlays/Tooltip";
 import { useTouchIntent } from "./useLinkIntent";
 
+// pro odkaz s vlastnim obsahem, pro standardni navigacni akci pouzij NavigationLink.
 export function Link({
   title,
   href,
@@ -19,6 +20,7 @@ export function Link({
   );
 }
 
+// pro vstup do souvisejiciho oddilu, pro zmenu hodnoty pouzij ChoiceGroup.
 export function SectionLink({
   href,
   children,

@@ -18,10 +18,15 @@ function navigationAppearance(size: NavigationProps["size"], className?: string)
   };
 }
 
+// pro prechod na detail nebo zpet, pro mistni akci pouzij NavigationButton. sirku nech podle
+// textu, cely radek pouzij jen v seznamu cilu. zachovej href a fokus i pri zalomeni.
 export function NavigationLink({ className, ...props }: ComponentPropsWithRef<typeof Link>) {
   return <Link {...props} {...navigationAppearance("default", className)} />;
 }
 
+// pro mistni akci jako otevreni nabidky, pro ulozeni pouzij Button. size="icon" vyzaduje aria-
+// label, textovou variantu nech podle obsahu. cely radek vyhrad polozce seznamu, zachovej
+// ovladani klavesami Enter a mezernik.
 export function NavigationButton({
   className,
   title,

@@ -1,6 +1,7 @@
 import { useTranslation } from "../../i18n/runtime";
 import "./quantity.css";
 
+// pro znazorneni mnozstvi, pro pomer vice skupin pouzij Distribution.
 export function Quantity({
   value,
   label,
@@ -34,6 +35,7 @@ export function Quantity({
     </div>
   );
 }
+// pro rozlozeni hodnot mezi skupiny, pro jedinou miru pouzij Quantity.
 export function Distribution({
   items,
   label,

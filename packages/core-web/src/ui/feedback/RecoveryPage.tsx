@@ -29,6 +29,7 @@ function RecoveryMark({ kind }: Pick<RecoveryPageProps, "kind">) {
   return <Icon className="ui-recovery-icon" aria-hidden="true" />;
 }
 
+// pro obsah obnovy ve stavajici plose, pro celou stranku pouzij RecoveryPage.
 export function RecoveryContent({
   kind,
   title,
@@ -57,6 +58,7 @@ export function RecoveryContent({
   );
 }
 
+// pro samostatnou obrazovku obnovy, uvnitr existujiciho rozlozeni pouzij RecoveryContent.
 export function RecoveryPage({ kind, title, description, homeHref, onRetry }: RecoveryPageProps) {
   const { t } = useTranslation();
   const openCommands = useContext(OpenCommands);

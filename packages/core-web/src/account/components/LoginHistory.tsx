@@ -5,11 +5,11 @@ import { useState } from "react";
 import { methodsApi } from "../../auth/methods-api";
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
-import { Badge } from "../../ui/feedback/Badge";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Section } from "../../ui/layout/Page";
 import { SettingRow, SettingsList } from "../../ui/layout/Settings";
+import { ValueText } from "../../ui/layout/ValueText";
 import { MoreRows } from "../../ui/navigation/LoadMore";
 
 const pageSize = 5;
@@ -50,9 +50,9 @@ export function LoginHistory({ deviceName }: { deviceName: (agent: string | null
               >
                 <span>{names[entry.method] ?? t("auth.title")}</span>
                 {entry.new_device && (
-                  <Badge kind="status" tone="neutral">
+                  <ValueText emphasis tone="neutral">
                     {t("methods.newBrowser")}
-                  </Badge>
+                  </ValueText>
                 )}
               </SettingRow>
             ))}

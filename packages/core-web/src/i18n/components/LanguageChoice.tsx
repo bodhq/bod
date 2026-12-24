@@ -5,6 +5,7 @@ import { Select } from "../../ui/forms/Select";
 import { isLocale, type Locale, languages, locales, resolveLocale } from "../languages";
 import { setGuestLocale } from "../preferences";
 
+// pro zmenu jazyka rozhrani, jazyk skolnich dat res v agende.
 export function LanguageChoice({
   value,
   label,

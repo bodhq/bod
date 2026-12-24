@@ -5,6 +5,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { AttachmentPreview } from "./AttachmentPreview";
 
+// pro jiz ulozene soubory, cekajici zobraz v AttachmentQueue.
 export function StoredAttachments({
   ids,
   label,

@@ -6,6 +6,7 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { toast } from "../../ui/feedback/toast";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 
+// pro predani prave vydanych udaju, nevkladej do trvaleho prehledu.
 export function IssuedCredentials({
   accounts,
   onDismiss,

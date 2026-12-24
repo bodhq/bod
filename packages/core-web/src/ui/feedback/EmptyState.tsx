@@ -9,6 +9,7 @@ export interface EmptyStateProps extends Omit<React.HTMLAttributes<HTMLDivElemen
   action?: React.ReactNode;
 }
 
+// pro uspesne nactenou prazdnou oblast s dalsim krokem, pri selhani pouzij ErrorState.
 export function EmptyState({
   icon,
   title,

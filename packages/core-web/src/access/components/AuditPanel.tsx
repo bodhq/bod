@@ -47,6 +47,7 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
   return (
     <Panel className="ui-stack gap-3">
       <PanelHeader
+        variant="page"
         title={t(auditScope.entity || auditScope.record ? "access.auditScope" : "access.audit")}
         description={t("access.auditDescription")}
         actions={

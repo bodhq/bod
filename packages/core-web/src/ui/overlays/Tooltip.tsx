@@ -13,6 +13,7 @@ type HintContent = {
 const TooltipHandle = createContext<Hint.Handle<HintContent> | null>(null);
 
 // vsechny popisky v aplikaci sdileji jednu plochu, vcetne bunek tabulek a rozvrhu
+// pro spolecnou obsluhu napoved v koreni aplikace, neopakuj u kazde ikony.
 export function TooltipProvider({ children }: { children: ReactNode }) {
   const [handle] = useState(() => Hint.createHandle<HintContent>());
   return (
@@ -75,6 +76,7 @@ type TooltipProps = {
   side?: HintContent["side"];
 };
 
+// pro doplnujici napovedu pri fokusu a najeti, povinny popisek nech viditelny.
 export function Tooltip({ label, children, ...options }: TooltipProps) {
   if (!label) return children;
   return (

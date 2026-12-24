@@ -11,29 +11,35 @@ export function usePanelContext() {
   return useContext(PanelContext);
 }
 
+// pro obsah panelu pod zahlavim, pro akce pouzij PanelToolbar.
 export function PanelContent({ children }: { children: ReactNode }) {
   return <PanelContext.Provider value={true}>{children}</PanelContext.Provider>;
 }
 
+// pro oddeleni kontextu panelu, viditelnou plochu vytvari Panel.
 export function PanelBoundary({ children }: { children: ReactNode }) {
   const insidePanel = usePanelContext();
   return insidePanel ? children : <Panel as="div">{children}</Panel>;
 }
 
+// pro ovladace obsahu panelu, navigaci mezi strankami vloz do SubNavigation.
 export function PanelToolbar({
   children,
   compact = false,
+  align = "center",
 }: {
   children: ReactNode;
   compact?: boolean;
+  align?: "center" | "end";
 }) {
   return (
-    <div className="ui-panel-toolbar" data-compact={compact || undefined}>
+    <div className="ui-panel-toolbar" data-align={align} data-compact={compact || undefined}>
       {children}
     </div>
   );
 }
 
+// pro oddil bez ramu, surface="card" jen pro samostatny objekt. karty nevnoruj.
 export function Panel({
   as: Element = "section",
   surface = "default",
@@ -60,12 +66,14 @@ export function Panel({
   );
 }
 
+// pro nazev a akce jednoho oddilu, hlavni titulek patri do PageHeader.
 export function PanelHeader({
   title,
   description,
   eyebrow,
   actions,
   level: Heading = "h2",
+  variant = "section",
   icon,
   context,
   actionLayout = "wrap",
@@ -75,6 +83,7 @@ export function PanelHeader({
   eyebrow?: ReactNode;
   actions?: ReactNode;
   level?: "h1" | "h2" | "h3";
+  variant?: "page" | "section";
   icon?: ReactNode;
   context?: ReactNode;
   actionLayout?: "wrap" | "inline" | "fixed";
@@ -83,6 +92,7 @@ export function PanelHeader({
     <header
       {...(actions ? contextSurface : {})}
       className="panel-header"
+      data-variant={variant}
       data-action-layout={actionLayout}
     >
       <div className="panel-header-copy">

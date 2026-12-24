@@ -12,6 +12,7 @@ export function clampPageOffset(offset: number, total: number, pageSize: number)
   return Math.max(0, Math.min(offset, last));
 }
 
+// pro prechod na konkretni stranku vysledku, pro pripojeni dalsi davky pouzij LoadMore.
 export function Pagination({
   offset,
   count,

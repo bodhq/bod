@@ -2,6 +2,7 @@ import { Children, type ComponentPropsWithoutRef } from "react";
 
 import { cn } from "../../utils";
 
+// pro souvisejici obsah vedle sebe, pro vyber s detailem pouzij MasterDetail.
 export function ContentColumns({
   as: Element = "div",
   className,

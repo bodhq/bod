@@ -6,6 +6,7 @@ import { cn } from "../../utils";
 import { motionReduced, playMotion } from "../motion";
 import { Tooltip } from "../overlays/Tooltip";
 
+// pro prepnuti konkretni reakce, pro novou volbu pouzij ReactionPicker.
 export function ReactionButton({
   emoji,
   count,

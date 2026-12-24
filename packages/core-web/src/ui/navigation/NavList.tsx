@@ -82,6 +82,7 @@ type NavListProps = {
   orientation?: "vertical" | "horizontal";
 };
 
+// pro odkazy se spolecnym nazvem a jedinym aktivnim cilem, pro filtry pouzij ChoiceGroup.
 export function NavList(props: NavListProps) {
   const { pathname } = useLocation();
   return <NavItems {...props} pathname={pathname} />;

@@ -1,10 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
-import { BadgeGroup } from "../feedback/Badge";
 import { Skeleton } from "../feedback/Skeleton";
 import { Link } from "../navigation/Link";
 import { contextSurface } from "../overlays/context-menu";
+import { ValueGroup } from "./ValueText";
 
 type Destination = { label: string } & ({ href: string } | { onClick: () => void });
 
@@ -26,6 +26,7 @@ function RecordTarget({ title, open }: { title: ReactNode; open: Destination }) 
   );
 }
 
+// pro polozku seznamu zaznamu, pro srovnani sloupcu pouzij DataTable.
 export function RecordRow({
   title,
   metadata,
@@ -59,15 +60,15 @@ export function RecordRow({
           </h3>
         )}
         {(metadata != null || pending) && (
-          <BadgeGroup>
+          <ValueGroup>
             {metadata ??
               (pending ? (
                 <>
-                  <Skeleton variant="badge" />
-                  <Skeleton variant="badge" />
+                  <Skeleton variant="value" />
+                  <Skeleton variant="value" />
                 </>
               ) : null)}
-          </BadgeGroup>
+          </ValueGroup>
         )}
         {children}
       </div>
@@ -77,6 +78,7 @@ export function RecordRow({
   );
 }
 
+// pro souvisejici udaje na jednom radku, pro vice sloupcu se zahlavim pouzij DataTable.
 export function DataRow<T>({
   value,
   title,
@@ -98,7 +100,7 @@ export function DataRow<T>({
           {value.status === "ready" ? (
             field.render(value.data)
           ) : field.skeleton === false ? null : (
-            <Skeleton variant="badge" />
+            <Skeleton variant="value" />
           )}
         </Fragment>
       ))}

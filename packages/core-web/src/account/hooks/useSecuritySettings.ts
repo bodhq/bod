@@ -17,7 +17,7 @@ import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 
-export function useSecuritySettings() {
+export function useSecuritySettings(showDevices: boolean) {
   const { t } = useTranslation();
   const router = useRouter();
   function deviceName(agent: string | null) {
@@ -84,7 +84,7 @@ export function useSecuritySettings() {
       if (version === useAuthStore.getState().sessionVersion) setPasswordError(error);
     },
   });
-  const sessionQuery = useSessions();
+  const sessionQuery = useSessions(showDevices);
   const { data: sessions, isLoading, isError, error, refetch: refetchSessions } = sessionQuery;
   const revokeMutation = useRevokeSession();
   const revokeMultipleMutation = useRevokeMultipleSessions();

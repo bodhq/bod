@@ -11,6 +11,7 @@ export interface EmojiPickerProps {
   selected?: string[];
 }
 
+// pro vlozeni znaku do rozepsaneho textu, pro reakci pouzij ReactionPicker.
 export function EmojiPicker(props: EmojiPickerProps) {
   return (
     <Suspense fallback={<LoadingState layout="inline" />}>

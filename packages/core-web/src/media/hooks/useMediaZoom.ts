@@ -100,9 +100,23 @@ export function useMediaZoom(ready: boolean) {
       }
     };
 
+    const resetGesture = () => {
+      for (const id of pointers.keys()) {
+        if (area.hasPointerCapture(id)) area.releasePointerCapture(id);
+      }
+      pointers.clear();
+      tap = lastTap = undefined;
+      gestureScale = 0;
+      area.removeAttribute("data-panning");
+    };
+
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || pointers.size >= 2) return;
-      area.setPointerCapture(event.pointerId);
+      // lupa na zakladnim meritku nepotrebuje drzet mys mimo nahled
+      if (scale > 1 || event.pointerType !== "mouse") {
+        area.setPointerCapture(event.pointerId);
+        if (scale > 1) area.setAttribute("data-panning", "");
+      }
       const position = point(event);
       pointers.set(event.pointerId, position);
       tap = pointers.size === 1 ? position : undefined;
@@ -127,7 +141,14 @@ export function useMediaZoom(ready: boolean) {
 
     const up = (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId)) return;
-      if (tap && event.type === "pointerup") {
+      if (!pointers.size) area.removeAttribute("data-panning");
+      if (tap && event.type === "pointerup" && distance(tap, point(event)) <= 5) {
+        if (event.pointerType === "mouse" && scale === 1) {
+          apply(2, tap, tap, true);
+          lastTap = undefined;
+          tap = undefined;
+          return;
+        }
         if (lastTap && event.timeStamp - lastTap.at < 350 && distance(lastTap.point, tap) < 24) {
           apply(scale > 1 ? 1 : 2, tap, tap, true);
           lastTap = undefined;
@@ -171,12 +192,22 @@ export function useMediaZoom(ready: boolean) {
     }
     area.addEventListener("pointerdown", down, { signal });
     area.addEventListener("pointermove", move, { signal });
+    area.addEventListener(
+      "pointerleave",
+      (event) => {
+        if (!area.hasPointerCapture(event.pointerId)) up(event);
+      },
+      { signal },
+    );
+    window.addEventListener("blur", resetGesture, { signal });
+    dialog.addEventListener("close", resetGesture, { signal });
     area.addEventListener("pointerup", up, { signal });
     area.addEventListener("pointercancel", up, { signal });
     area.addEventListener("lostpointercapture", up, { signal });
     dialog.addEventListener("keydown", key, { signal });
     return () => {
       controller.abort();
+      resetGesture();
       resize.disconnect();
       motion?.cancel();
       media.style.transform = "";

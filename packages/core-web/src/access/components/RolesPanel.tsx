@@ -76,6 +76,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
   return (
     <Panel className="ui-stack gap-3">
       <PanelHeader
+        variant="page"
         title={t("access.roles")}
         description={t("access.rolesDescription")}
         actions={

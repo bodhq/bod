@@ -38,6 +38,7 @@ function ToastList() {
   });
 }
 
+// pro kratka oznameni v koreni aplikace, trvale chyby ponech u obsahu.
 export function Toaster() {
   const container = useOverlayContainer();
   const { t } = useTranslation();

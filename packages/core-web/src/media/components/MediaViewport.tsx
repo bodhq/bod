@@ -8,6 +8,7 @@ import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 import { useMediaZoom } from "../hooks/useMediaZoom";
 
+// pro vice souboru v prohlizeci, pro jedinou prilohu staci MediaViewport.
 export function MediaPager({
   kind,
   current,
@@ -58,6 +59,7 @@ export function MediaPager({
   );
 }
 
+// pro zobrazeni vybraneho media, prepinani souboru ponech MediaPager.
 export function MediaViewport({
   ready,
   onZoomSettled,

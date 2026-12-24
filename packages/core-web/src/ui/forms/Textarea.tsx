@@ -8,6 +8,7 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
   autoGrow?: boolean;
 }
 
+// pro vice radku volneho textu, pro kratky nazev pouzij Input.
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
   {
     id,

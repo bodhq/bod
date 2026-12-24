@@ -2,13 +2,15 @@ import type { ReactNode } from "react";
 import type { ResourceDefinition } from "../types";
 
 import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../../i18n/runtime";
-import { Button } from "../../ui/actions/Button";
+import { CreateButton } from "../../ui/actions/CreateButton";
 import { Input } from "../../ui/forms/Input";
 import { PanelHeader, PanelToolbar } from "../../ui/layout/Panel";
 import { usePageCommands } from "../../ui/navigation/commands";
 
+// pro nazev a akce zdroje, akce radku ponech u zaznamu.
 export function ResourceHeader({
   resource,
+  headerVariant = "page",
   createLabel = resource.createLabel ?? moduleI18n.t("core:copy.add"),
   description = resource.description,
   canCreate = true,
@@ -18,6 +20,7 @@ export function ResourceHeader({
   filters,
 }: {
   resource: ResourceDefinition;
+  headerVariant?: "page" | "section";
   createLabel?: string;
   description?: string;
   canCreate?: boolean;
@@ -44,6 +47,7 @@ export function ResourceHeader({
   );
   const searchField = (
     <Input
+      type="search"
       fieldWidth="standard"
       label={
         filters ? moduleI18n.t("core:copy.searchResource", { title: resource.title }) : undefined
@@ -58,13 +62,14 @@ export function ResourceHeader({
   return (
     <div className="record-header ui-stack">
       <PanelHeader
+        variant={headerVariant}
         title={resource.title}
         description={description}
         actions={
           showCreate ? (
-            <Button disabled={!onCreate} onClick={onCreate}>
+            <CreateButton disabled={!onCreate} onClick={onCreate}>
               {createLabel}
-            </Button>
+            </CreateButton>
           ) : undefined
         }
       />

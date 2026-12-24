@@ -10,6 +10,7 @@ import { PageHeader, useDocumentTitle } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
 import { useAuthLayout } from "../hooks/useAuthLayout";
 
+// pro cele vstupni prostredi, uvnitr neopakuj pozadi.
 export function AuthScene({ wide, children }: { wide?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
   const { viewport, main } = useAuthLayout();
@@ -36,6 +37,7 @@ export function AuthScene({ wide, children }: { wide?: boolean; children: ReactN
 
 type AuthContentProps = { title: string; description?: string; children: ReactNode };
 
+// pro obsah jednoho kroku uvnitr AuthScene, pro vstupy pouzij AuthForm.
 export function AuthContent({ title, description, children }: AuthContentProps) {
   useDocumentTitle(title);
   return (

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+// pro telo jedne zpravy v konverzaci, pro systemovou chybu pouzij ErrorState.
 export function MessageBubble({
   children,
   actions,

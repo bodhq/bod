@@ -16,6 +16,7 @@ import { FactorInput } from "./CodeInput";
 type Model = ReturnType<typeof useAlternativeLogin>;
 type Methods = ReturnType<typeof useLoginMethods>;
 
+// pro prihlaseni pristupovym klicem, ponech dostupnou i nahradni metodu.
 export function PasskeyButton({ model, disabled }: { model: Model; disabled?: boolean }) {
   const { t } = useTranslation();
   return (

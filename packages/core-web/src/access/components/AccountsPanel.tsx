@@ -47,6 +47,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
       />
       <Panel as="div" className="ui-stack gap-3">
         <PanelHeader
+          variant="page"
           title={t("access.searchTitle")}
           description={
             accountsQuery.isSuccess ? (

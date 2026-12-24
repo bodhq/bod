@@ -7,6 +7,8 @@ export interface PickerChoice {
   category?: string;
   label: string;
 }
+// pro vyber ze seznamu s prepinatelnym poctem voleb, pro par viditelnych moznosti pouzij
+// ChoiceGroup.
 export function ChoicePicker({
   label,
   options,

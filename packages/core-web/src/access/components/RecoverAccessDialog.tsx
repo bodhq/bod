@@ -28,6 +28,7 @@ export function RecoverAccessDialog({
   const { status } = verification;
   return (
     <Dialog
+      dismissOnBackdrop={false}
       open
       title={t("methods.recoverTitle", { username: account.username })}
       description={t(recover.isSuccess ? "methods.recovered" : "methods.recoverHint")}

@@ -2,8 +2,10 @@
 
 @import "tailwindcss" source(none);
 @import "./ui/styles/tokens.css";
+@import "./ui/styles/cursors.css";
 @import "react-loading-skeleton/dist/skeleton.css" layer(components);
 @import "./ui/styles/primitives.css";
+@import "./ui/styles/glass-clock.css";
 @import "./ui/styles/tables.css";
 @import "./ui/styles/viewer.css";
 @import "./ui/styles/calendar.css";
@@ -36,7 +38,7 @@
     align-content: center;
   }
   @media (forced-colors: none) and (prefers-contrast: no-preference) {
-    :root[data-touch-focus]:not([data-high-contrast="true"]) {
+    :root[data-pointer-focus]:not([data-high-contrast="true"]) {
       :where(
           button,
           a[href],
@@ -46,6 +48,7 @@
           .ui-switch,
           .dialog-content
         ):focus-visible:not([aria-invalid="true"], .skip-link),
+      .ui-switch:focus-visible::before,
       :is(.ui-button, .ui-record-target):focus-visible::after,
       :where(.ui-selection:focus-visible > span, .ui-choice > input:focus-visible + span) {
         outline-style: none;
@@ -57,7 +60,15 @@
       .ui-control:focus-visible {
         outline-color: transparent;
       }
-      .ui-control:focus-visible:not([aria-invalid="true"], :user-invalid, .ui-composer-field *) {
+      .ui-command-search .ui-control:focus-visible {
+        background: transparent;
+      }
+      .ui-control:focus-visible:not(
+          [aria-invalid="true"],
+          :user-invalid,
+          .ui-composer-field *,
+          .ui-command-search *
+        ) {
         border-color: var(--color-text-secondary);
       }
     }

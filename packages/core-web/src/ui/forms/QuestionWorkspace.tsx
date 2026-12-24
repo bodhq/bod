@@ -20,6 +20,7 @@ import { NavigationButton } from "../navigation/NavigationButton";
 import { Input } from "./Input";
 import { SelectionButton } from "./SelectionButton";
 
+// pro volby jedne otazky, pro filtr seznamu pouzij ChoiceGroup.
 export function AnswerOptions({
   values,
   onChange,
@@ -149,6 +150,7 @@ export function AnswerOptions({
   );
 }
 
+// pro obsah a ovladani otazky, pro samotne moznosti pouzij AnswerOptions.
 export function QuestionWorkspace<T extends { id: string }>({
   fields,
   maximum,

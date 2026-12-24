@@ -34,6 +34,9 @@ function buttonAppearance(
   };
 }
 
+// pro zmenu dat jako ulozeni, pro prechod pouzij NavigationLink. primarni akci ponech jednu,
+// ostatni sekundarni. sirku urcuje obsah, cely radek vyhrad samostatne akci na uzke plose.
+// zachovej fokus a pri odesilani nastav isLoading.
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
     title,
@@ -86,6 +89,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 });
 
 // navigace a akce sdileji vzhled pri zachovani semantiky odkazu
+// pro odkaz spoustejici ulohu jako zalozeni zaznamu. pro bezny detail pouzij NavigationLink.
+// sirku nech podle textu, na mobilu dovol zalomeni a zachovej otevreni odkazu klavesnici.
 export function ButtonLink({
   variant = "secondary",
   tone,

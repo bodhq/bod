@@ -1,9 +1,13 @@
+import type { PointerEvent, Ref } from "react";
+
+import { Check } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 import { cn } from "../../utils";
 import { useActiveNavigation } from "../navigation/useActiveNavigation";
 import { Tooltip } from "../overlays/Tooltip";
 import { ControlCopy } from "./ControlCopy";
+import { MethodContent } from "./MethodContent";
 
 export interface Choice<T extends string> {
   value: T;
@@ -15,30 +19,36 @@ export interface Choice<T extends string> {
   tone?: "danger" | "warning" | "info" | "success";
 }
 
-// jedna volba s nativnim ovladanim radii a celou klikaci plochou
+// pro jednu hodnotu pouzij radia ovladana sipkami, pro zmenu stranky SubNavigation.
+// filtr ma sirku obsahu, stretch zapni jen pro stejne dulezite volby ve vyhrazenem radku.
+// pro dlouhe popisky pouzij wrap. bezne filtry se na telefonu zalomi i pri scroll.
 export function ChoiceGroup<T extends string>({
   label,
   showLabel = false,
   options,
+  onDragPointerDown,
   value,
   onChange,
   disabled = false,
   optionContext,
+  selectedRef,
   required = false,
   variant = "default",
   layout = variant === "default" ? "wrap" : "scroll",
-  stretch = true,
+  stretch = variant === "default",
   className,
 }: {
   label: string;
   showLabel?: boolean;
+  onDragPointerDown?: (event: PointerEvent<HTMLElement>, value: T) => void;
   options: readonly Choice<T>[];
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
   optionContext?: string;
+  selectedRef?: Ref<HTMLInputElement>;
   required?: boolean;
-  layout?: "wrap" | "scroll" | "list" | "grid" | "cards" | "swatches";
+  layout?: "wrap" | "scroll" | "list" | "methods" | "grid" | "cards" | "swatches";
   variant?: "default" | "filter" | "categories";
   stretch?: boolean;
   className?: string;
@@ -53,7 +63,7 @@ export function ChoiceGroup<T extends string>({
       ? categories
         ? "tabs"
         : "nearest"
-      : variant === "filter" || layout === "wrap"
+      : layout === "wrap"
         ? "selection"
         : "none",
   );
@@ -69,8 +79,15 @@ export function ChoiceGroup<T extends string>({
     >
       {options.map((option) => (
         <Tooltip key={option.value} label={categories || option.content ? option.label : undefined}>
-          <label className="ui-choice" data-tone={option.tone} lang={option.lang}>
+          <label
+            data-drag-source={!!onDragPointerDown || undefined}
+            onPointerDown={disabled ? undefined : (e) => onDragPointerDown?.(e, option.value)}
+            className="ui-choice"
+            data-tone={option.tone}
+            lang={option.lang}
+          >
             <input
+              ref={option.value === value ? selectedRef : undefined}
               type="radio"
               tabIndex={option.value === tabValue ? 0 : -1}
               name={name}
@@ -87,19 +104,31 @@ export function ChoiceGroup<T extends string>({
               onChange={() => onChange(option.value)}
             />
             <span>
-              {option.icon}
-              <span className={option.content != null ? "ui-choice-content" : undefined}>
-                {option.content ??
-                  (option.description != null ? (
-                    <ControlCopy
-                      label={option.label}
-                      description={option.description}
-                      descriptionId={`${name}-${option.value}-description`}
-                    />
-                  ) : (
-                    option.label
-                  ))}
-              </span>
+              {layout === "methods" && option.content == null ? (
+                <MethodContent
+                  icon={option.icon}
+                  label={option.label}
+                  description={option.description}
+                  descriptionId={`${name}-${option.value}-description`}
+                  indicator={<Check size={16} aria-hidden="true" className="ui-method-check" />}
+                />
+              ) : (
+                <>
+                  {option.icon}
+                  <span className={option.content != null ? "ui-choice-content" : undefined}>
+                    {option.content ??
+                      (option.description != null ? (
+                        <ControlCopy
+                          label={option.label}
+                          description={option.description}
+                          descriptionId={`${name}-${option.value}-description`}
+                        />
+                      ) : (
+                        option.label
+                      ))}
+                  </span>
+                </>
+              )}
             </span>
           </label>
         </Tooltip>

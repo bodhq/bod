@@ -3,51 +3,57 @@ import { useLayoutEffect, useRef } from "react";
 import { motionReduced } from "../motion";
 import { revealItem } from "./reveal";
 
+type SelectionOffset = { left: number; right: number };
+
 function moveSelection(
   container: HTMLElement,
   from: HTMLElement | null,
   to: HTMLElement | null,
-  offset?: DOMMatrixReadOnly,
+  offset?: SelectionOffset,
 ) {
   if (!from || !to || from === to || !container.contains(from)) return;
   if (
     !container.matches(
-      '.nav-list, .ui-choice-group[data-variant="filter"], .ui-setting-row .ui-choice-group[data-layout="wrap"]',
+      '.nav-list[data-orientation="horizontal"], .ui-choice-group:is([data-layout="scroll"], [data-layout="wrap"])',
     ) ||
-    motionReduced()
+    motionReduced() ||
+    window.matchMedia("(forced-colors: active)").matches
   )
     return;
-  // pres vzdalenou volbu ani pres dalsi radek neprejizdime
-  if (from.nextElementSibling !== to && to.nextElementSibling !== from) return;
+  // mezi radky pouze prolneme barvy, aby podklad neprejel pres jine ovladace
   const start = from.getBoundingClientRect();
   const end = to.getBoundingClientRect();
-  if (!end.width || !start.width || Math.abs(start.height - end.height) > 1) return;
-  const dx = start.left - end.left;
-  const dy = start.top - end.top;
-  if (Math.abs(dx) > 1 && Math.abs(dy) > 1) return;
-  // pri rychlem prepnuti pokracuj z aktualni polohy podkladu
-  const x = dx + (offset?.e ?? 0);
-  const y = dy + (offset?.f ?? 0);
-  const scale = (start.width * (offset?.a ?? 1)) / end.width;
+  if (!start.width || !end.width) return;
+  const sameRow = Math.abs(start.top - end.top) <= 1 && Math.abs(start.bottom - end.bottom) <= 1;
   const surface = to.querySelector<HTMLElement>(":scope > input + span") ?? to;
-  surface.style.setProperty("--selection-from", `translate(${x}px,${y}px) scaleX(${scale})`);
-  surface.setAttribute("data-moving-selection", "");
+  // oba okraje se pohybuji samostatne, polomer rohu a obrys se nenatahuji
+  const left = start.left - end.left + (offset?.left ?? 0);
+  const right = end.right - start.right + (offset?.right ?? 0);
+  if (sameRow) {
+    surface.style.setProperty("--selection-left", `${left}px`);
+    surface.style.setProperty("--selection-right", `${right}px`);
+  }
+  const animation = sameRow ? "bod-selection" : "bod-selection-fade";
+  surface.setAttribute("data-moving-selection", sameRow ? "slide" : "fade");
   const reset = () => {
     surface.removeEventListener("animationend", finish);
     surface.removeEventListener("animationcancel", finish);
     surface.removeAttribute("data-moving-selection");
-    surface.style.removeProperty("--selection-from");
+    surface.style.removeProperty("--selection-left");
+    surface.style.removeProperty("--selection-right");
   };
   const finish = (event: AnimationEvent) => {
-    if (event.target === surface && event.animationName === "bod-selection") reset();
+    if (event.target === surface && event.animationName === animation) reset();
   };
   surface.addEventListener("animationend", finish);
   surface.addEventListener("animationcancel", finish);
   return () => {
     if (!surface.hasAttribute("data-moving-selection")) return;
-    const current = getComputedStyle(surface, "::before").transform;
+    const current = getComputedStyle(surface, "::before");
+    const left = Number.parseFloat(current.left);
+    const right = Number.parseFloat(current.right);
     reset();
-    return current && current !== "none" ? new DOMMatrixReadOnly(current) : undefined;
+    return Number.isFinite(left) && Number.isFinite(right) ? { left, right } : undefined;
   };
 }
 
@@ -58,7 +64,7 @@ export function useActiveNavigation<T extends HTMLElement = HTMLElement>(
 ) {
   const ref = useRef<T>(null);
   const previous = useRef<HTMLElement | null>(null);
-  const offset = useRef<DOMMatrixReadOnly | undefined>(undefined);
+  const offset = useRef<SelectionOffset | undefined>(undefined);
   useLayoutEffect(() => {
     const container = ref.current;
     if (!container || reveal === "none") return;

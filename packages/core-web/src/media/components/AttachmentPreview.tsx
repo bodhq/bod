@@ -38,6 +38,7 @@ type PreviewProps = {
   gallery?: { index: number; count: number; select: (index: number) => void };
 };
 
+// pro stazeni ulozene prilohy, pro prohlizeni pouzij AttachmentPreview.
 export function AttachmentDownload({ id, name }: { id: string; name: string }) {
   const { t } = useTranslation();
   return (
@@ -55,6 +56,7 @@ export function AttachmentDownload({ id, name }: { id: string; name: string }) {
   );
 }
 
+// pro nahled jednoho souboru, nevkladej dalsi dialog do kazdeho nahledu.
 export function AttachmentPreview({
   id,
   name,

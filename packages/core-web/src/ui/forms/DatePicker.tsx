@@ -3,12 +3,19 @@ import type { FieldProps } from "./Field";
 import { useState } from "react";
 
 import { formatLocale, useTranslation } from "../../i18n/runtime";
-import { addDays, dateLabel, monday, today } from "../../time/school";
+import { addDays, monday, today } from "../../time/school";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
 import { DatePickerField } from "./DatePickerField";
-import { calendarDate, calendarRangeLabel, calendarValue } from "./date-values";
+import {
+  type CalendarSelection,
+  calendarDate,
+  calendarValue,
+  dateSelectionLabel,
+  selectionValue,
+} from "./date-values";
 
+// pro jediny den bez casu, pro obdobi pouzij DateRangePicker.
 export function DatePicker({
   value,
   onChange,
@@ -17,6 +24,8 @@ export function DatePicker({
   required,
   label,
   selection = "day",
+  showWeekday = false,
+  navigation = false,
   emptyMonth,
   "aria-label": ariaLabel,
   ...field
@@ -28,7 +37,11 @@ export function DatePicker({
   disabled?: boolean;
   required?: boolean;
   emptyMonth?: string;
-  selection?: "day" | "week" | "month";
+  selection?: CalendarSelection;
+  // v navigaci zvoleny den nebo tyden ihned otevre pohled, ve formulari vyzaduje potvrzeni
+  navigation?: boolean;
+  // pro denni navigaci, kde chybi samostatny popisek dne
+  showWeekday?: boolean;
   className?: string;
   "aria-label"?: string;
 }) {
@@ -50,25 +63,21 @@ export function DatePicker({
     ? calendarDate(addDays(monday(calendarValue(draft)), 6))
     : undefined;
   const fallback = emptyMonth ? calendarDate(emptyMonth) : undefined;
-  const summary = !value
-    ? (fallback?.toLocaleDateString(locale, { month: "long", year: "numeric" }) ??
-      t("date.chooseDay"))
-    : selection === "week"
-      ? calendarRangeLabel(
-          calendarDate(monday(value)),
-          calendarDate(addDays(monday(value), 6)),
-          locale,
-        )
-      : selection === "month"
-        ? (calendarDate(value)?.toLocaleDateString(locale, { month: "long", year: "numeric" }) ??
-          "")
-        : dateLabel(value);
+  const instant = navigation && selection !== "month";
+  const labelProps = value
+    ? dateSelectionLabel(value, selection, locale, showWeekday)
+    : {
+        summary:
+          fallback?.toLocaleDateString(locale, { month: "long", year: "numeric" }) ??
+          t("date.chooseDay"),
+      };
   return (
     <DatePickerField
       {...field}
       label={label}
       title={title}
-      summary={summary}
+      {...labelProps}
+      hideFooter={instant}
       onOpen={() => {
         const initial = calendarDate(value);
         setDraft(initial);
@@ -77,73 +86,74 @@ export function DatePicker({
         setMonth(new Date(visible.getFullYear(), visible.getMonth(), 1));
       }}
       onApply={
-        draft || cleared
-          ? () =>
-              onChange(
-                draft
-                  ? selection === "week"
-                    ? monday(calendarValue(draft))
-                    : selection === "month"
-                      ? `${calendarValue(draft).slice(0, 7)}-01`
-                      : calendarValue(draft)
-                  : "",
-              )
-          : undefined
+        draft || cleared ? () => onChange(draft ? selectionValue(draft, selection) : "") : undefined
       }
     >
-      <Calendar
-        mode="single"
-        selected={draft}
-        onSelect={(next: Date | undefined) => {
-          setDraft(next);
-          setCleared(!next);
-        }}
-        month={month}
-        onMonthChange={(next) => {
-          setMonth(next);
-          if (selection === "month") setDraft(next);
-        }}
-        minDate={minDate}
-        maxDate={maxDate}
-        disabled={[
-          ...(minDate ? [{ before: minDate }] : []),
-          ...(maxDate ? [{ after: maxDate }] : []),
-        ]}
-        required={required}
-        hideDays={selection === "month"}
-        modifiers={
-          selection === "week" && selectedWeekStart && selectedWeekEnd
-            ? { week: { from: selectedWeekStart, to: selectedWeekEnd } }
-            : undefined
-        }
-        modifiersClassNames={{ week: "ui-calendar-range-middle" }}
-      />
-      <div className="ui-date-range-presets">
-        <NavigationButton
-          size="default"
-          aria-label={t("time.today")}
-          disabled={(!!min && today() < min) || (!!max && today() > max)}
-          onClick={() => {
-            const current = calendarDate(today());
-            setDraft(current);
-            if (current) setMonth(new Date(current.getFullYear(), current.getMonth(), 1));
-          }}
-        >
-          {t("time.today")}
-        </NavigationButton>
-        {!required && (
-          <NavigationButton
-            size="default"
-            aria-label={t("date.clear")}
-            onClick={() => {
-              setDraft(undefined);
-              setCleared(true);
+      {(close) => (
+        <>
+          <Calendar
+            mode="single"
+            selected={draft}
+            onSelect={(next: Date | undefined) => {
+              if (instant && next) {
+                onChange(selectionValue(next, selection));
+                close();
+                return;
+              }
+              setDraft(next);
+              setCleared(!next);
             }}
-          >
-            {t("date.clear")}
-          </NavigationButton>
-        )}
-      </div>
+            month={month}
+            onMonthChange={(next) => {
+              setMonth(next);
+              if (selection === "month") setDraft(next);
+            }}
+            minDate={minDate}
+            maxDate={maxDate}
+            disabled={[
+              ...(minDate ? [{ before: minDate }] : []),
+              ...(maxDate ? [{ after: maxDate }] : []),
+            ]}
+            required={instant || required}
+            selectWeek={selection === "week"}
+            hideDays={selection === "month"}
+            modifiers={
+              selection === "week" && selectedWeekStart && selectedWeekEnd
+                ? { week: { from: selectedWeekStart, to: selectedWeekEnd } }
+                : undefined
+            }
+            modifiersClassNames={{ week: "ui-calendar-range-middle" }}
+          />
+          {!instant && (
+            <div className="ui-date-range-presets">
+              <NavigationButton
+                size="default"
+                aria-label={t("time.today")}
+                disabled={(!!min && today() < min) || (!!max && today() > max)}
+                onClick={() => {
+                  const current = calendarDate(today());
+                  setDraft(current);
+                  if (current) setMonth(new Date(current.getFullYear(), current.getMonth(), 1));
+                }}
+              >
+                {t("time.today")}
+              </NavigationButton>
+              {!required && (
+                <NavigationButton
+                  size="default"
+                  aria-label={t("date.clear")}
+                  onClick={() => {
+                    setDraft(undefined);
+                    setCleared(true);
+                  }}
+                >
+                  {t("date.clear")}
+                </NavigationButton>
+              )}
+            </div>
+          )}
+        </>
+      )}
     </DatePickerField>
   );
 }

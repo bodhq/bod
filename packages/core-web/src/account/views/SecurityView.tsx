@@ -1,4 +1,4 @@
-import { KeyRound, Laptop, ShieldCheck } from "lucide-react";
+import { History, KeyRound, Laptop, ShieldCheck } from "lucide-react";
 import { useId } from "react";
 
 import { useAuthUser } from "../../auth/store";
@@ -12,18 +12,30 @@ import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 import { NavigationLink } from "../../ui/navigation/NavigationButton";
+import { SubNavigation } from "../../ui/navigation/SubNavigation";
 import { LinkedMethods } from "../components/LinkedMethods";
 import { LoginHistory } from "../components/LoginHistory";
 import { SessionRow } from "../components/SessionRow";
 import { useMfaStatus } from "../hooks/useMfaSettings";
 import { useSecuritySettings } from "../hooks/useSecuritySettings";
+import { useSettingsNavigation } from "../hooks/useSettingsNavigation";
 
 export default function SecurityView() {
   const { t } = useTranslation();
   const firstPassword = !!useAuthUser()?.must_change_password;
-  const { status, canRead, canManage } = useMfaStatus();
+  const { status, canRead, canManage } = useMfaStatus(firstPassword);
+  const { active, items } = useSettingsNavigation([
+    ...(!firstPassword && canRead
+      ? [{ id: "methods", title: t("security.signIn"), icon: ShieldCheck }]
+      : []),
+    { id: "password", title: t("auth.password"), icon: KeyRound },
+    ...(!firstPassword ? [{ id: "devices", title: t("security.devices"), icon: Laptop }] : []),
+    ...(!firstPassword && canRead
+      ? [{ id: "history", title: t("methods.history"), icon: History }]
+      : []),
+  ]);
   const errorId = useId();
-  const model = useSecuritySettings();
+  const model = useSecuritySettings(active === "devices");
   const {
     currentPassword,
     setCurrentPassword,
@@ -47,8 +59,8 @@ export default function SecurityView() {
   } = model;
   return (
     <>
-      {!firstPassword && canManage && status.data && <LinkedMethods mfa={status.data.enabled} />}
-      {canRead && (
+      <SubNavigation label={t("security.title")} items={items} />
+      {active === "methods" && (
         <Section
           icon={<ShieldCheck aria-hidden="true" />}
           title={t("identity.mfa")}
@@ -70,81 +82,86 @@ export default function SecurityView() {
           )}
         </Section>
       )}
-      <Section
-        icon={<KeyRound aria-hidden="true" />}
-        title={t(firstPassword ? "security.firstPasswordTitle" : "security.changePassword")}
-        description={t(
-          firstPassword ? "security.firstPasswordDescription" : "security.passwordDescription",
-        )}
-      >
-        <form
-          className="ui-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setPasswordError(null);
-            changePassword.mutate();
-          }}
+      {active === "methods" && canManage && status.data && (
+        <LinkedMethods mfa={status.data.enabled} />
+      )}
+      {active === "password" && (
+        <Section
+          icon={<KeyRound aria-hidden="true" />}
+          title={t(firstPassword ? "security.firstPasswordTitle" : "security.changePassword")}
+          description={t(
+            firstPassword ? "security.firstPasswordDescription" : "security.passwordDescription",
+          )}
         >
-          <div className="ui-form-grid">
-            <Input
-              label={t("security.currentPassword")}
-              className="ui-field-wide"
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
-              aria-describedby={passwordError ? errorId : undefined}
-              error={passwordErrorFields.includes("current")}
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              required
-              disabled={changePassword.isPending}
-            />
-            <Input
-              label={t("security.newPassword")}
-              type="password"
-              autoComplete="new-password"
-              aria-describedby={passwordError ? errorId : undefined}
-              error={passwordErrorFields.includes("new")}
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              minLength={12}
-              maxLength={128}
-              required
-              disabled={changePassword.isPending}
-            />
-            <Input
-              label={t("security.confirmPassword")}
-              type="password"
-              autoComplete="new-password"
-              aria-describedby={passwordError ? errorId : undefined}
-              error={passwordErrorFields.includes("confirmation")}
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              minLength={12}
-              maxLength={128}
-              required
-              disabled={changePassword.isPending}
-            />
-          </div>
-          <FormActions
-            dirty={!!(currentPassword || newPassword || confirmPassword)}
-            pending={changePassword.isPending}
-            submitLabel={t("security.changePassword")}
-            status={
-              <SaveStatus
-                id={errorId}
-                dirty={!!(currentPassword || newPassword || confirmPassword)}
-                pending={changePassword.isPending}
-                saved={changePassword.isSuccess}
-                error={passwordError}
-                idle={t("security.passwordIdle")}
+          <form
+            className="ui-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPasswordError(null);
+              changePassword.mutate();
+            }}
+          >
+            <div className="ui-form-grid">
+              <Input
+                label={t("security.currentPassword")}
+                className="ui-field-wide"
+                type="password"
+                autoComplete="current-password"
+                maxLength={128}
+                aria-describedby={passwordError ? errorId : undefined}
+                error={passwordErrorFields.includes("current")}
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                required
+                disabled={changePassword.isPending}
               />
-            }
-          />
-        </form>
-      </Section>
+              <Input
+                label={t("security.newPassword")}
+                type="password"
+                autoComplete="new-password"
+                aria-describedby={passwordError ? errorId : undefined}
+                error={passwordErrorFields.includes("new")}
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                minLength={12}
+                maxLength={128}
+                required
+                disabled={changePassword.isPending}
+              />
+              <Input
+                label={t("security.confirmPassword")}
+                type="password"
+                autoComplete="new-password"
+                aria-describedby={passwordError ? errorId : undefined}
+                error={passwordErrorFields.includes("confirmation")}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                minLength={12}
+                maxLength={128}
+                required
+                disabled={changePassword.isPending}
+              />
+            </div>
+            <FormActions
+              dirty={!!(currentPassword || newPassword || confirmPassword)}
+              pending={changePassword.isPending}
+              submitLabel={t("security.changePassword")}
+              status={
+                <SaveStatus
+                  id={errorId}
+                  dirty={!!(currentPassword || newPassword || confirmPassword)}
+                  pending={changePassword.isPending}
+                  saved={changePassword.isSuccess}
+                  error={passwordError}
+                  idle={t("security.passwordIdle")}
+                />
+              }
+            />
+          </form>
+        </Section>
+      )}
 
-      {!firstPassword && (
+      {active === "devices" && (
         <Section
           title={t("security.devices")}
           description={t("security.devicesDescription")}
@@ -209,7 +226,7 @@ export default function SecurityView() {
           </AsyncList>
         </Section>
       )}
-      {canRead && <LoginHistory deviceName={model.deviceName} />}
+      {active === "history" && <LoginHistory deviceName={model.deviceName} />}
     </>
   );
 }

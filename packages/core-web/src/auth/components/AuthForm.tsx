@@ -15,6 +15,7 @@ type AuthFormProps = {
   alternatives: ReactNode;
 };
 
+// pro odeslani jednoho kroku prihlaseni, formulare nevnoruj.
 export function AuthForm({
   onSubmit,
   clearError,

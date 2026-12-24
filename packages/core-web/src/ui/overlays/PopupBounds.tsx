@@ -5,6 +5,7 @@ import { observeViewport, viewportInsets } from "../layout/viewport";
 type Insets = ReturnType<typeof viewportInsets>;
 
 // uvnitr portalu se okraje sleduji jen po dobu otevreni nabidky
+// pro omezeni prekryvu na dostupnou plochu, bezny obsah ponech v toku stranky.
 export function PopupBounds({
   gap,
   children,

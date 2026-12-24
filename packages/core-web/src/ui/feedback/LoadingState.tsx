@@ -4,16 +4,24 @@ import { useTranslation } from "../../i18n/runtime";
 import { RecordRow } from "../layout/RecordRow";
 import { Skeleton } from "./Skeleton";
 
+// pro cekani bez znameho rozlozeni, pro znamy tvar pouzij Skeleton.
 export function LoadingState({
   children,
-  layout = "list",
+  layout = "pending",
   placeholder,
 }: {
   children?: string;
-  layout?: "list" | "detail" | "canvas" | "inline";
+  layout?: "pending" | "list" | "detail" | "canvas" | "inline";
   placeholder?: ReactNode;
 }) {
   const { t } = useTranslation();
+  // bez zname struktury nezobrazuj fiktivni radky ani ovladace.
+  if (layout === "pending" && !placeholder)
+    return (
+      <div className="ui-loading-status" role="status">
+        {children ?? t("common.loading")}
+      </div>
+    );
   const Element = layout === "inline" && !placeholder ? "span" : "div";
   return (
     <>

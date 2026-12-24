@@ -25,8 +25,10 @@ import { ResourceCanvas } from "./ResourceCanvas";
 import { ResourceHeader } from "./ResourceHeader";
 import { WorkflowDialog } from "./WorkflowDialog";
 
+// pro spravu jednoho typu zaznamu, pro samotny vyber pouzij RecordPicker.
 export function ResourceManager({
   resource,
+  headerVariant = "page",
   bound = {},
   readOnly = false,
   onOpen,
@@ -37,6 +39,7 @@ export function ResourceManager({
   createLabel = resource.createLabel ?? moduleI18n.t("core:copy.add"),
 }: {
   resource: ResourceDefinition;
+  headerVariant?: "page" | "section";
   bound?: Row;
   readOnly?: boolean;
   onOpen?: (row: Row) => void;
@@ -185,6 +188,7 @@ export function ResourceManager({
     <section className="ui-stack min-w-0">
       <Panel padded={false} className="record-workspace">
         <ResourceHeader
+          headerVariant={headerVariant}
           resource={resource}
           createLabel={createLabel}
           description={

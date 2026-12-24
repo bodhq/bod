@@ -123,7 +123,7 @@
   .media-tile.ui-navigation-button[data-size="default"]:has(> img) {
     border-radius: var(--radius-track);
     padding: 0;
-    cursor: zoom-in;
+    cursor: var(--cursor-zoom, zoom-in);
   }
   .media-excerpt {
     display: -webkit-box;
@@ -346,14 +346,14 @@
   .media-stage > canvas[aria-hidden="true"] {
     visibility: hidden;
   }
-  .media-stage[data-ready] {
-    cursor: zoom-in;
+  dialog[open] .media-stage[data-ready]:not(.media-zoomed) {
+    cursor: var(--cursor-zoom, zoom-in);
   }
   .media-stage.media-zoomed {
-    cursor: grab;
+    cursor: var(--cursor-grab, grab);
   }
-  .media-stage.media-zoomed:active {
-    cursor: grabbing;
+  .media-stage.media-zoomed[data-panning] {
+    cursor: var(--cursor-grabbing, grabbing);
   }
   .media-stage > :is(img, canvas) {
     position: absolute;

@@ -20,6 +20,7 @@ type SourceOptions<T extends RecordSourceOption> = RecordSourceChoiceProps & {
   renderOption?: (option: T) => ReactNode;
 };
 
+// pro volbu zdroje zaznamu, pro jednotlivou polozku pouzij RecordPicker.
 export function RecordSourceSelect<T extends RecordSourceOption>({
   query,
   ...props

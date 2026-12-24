@@ -10,8 +10,10 @@ export const appearanceDefaults = {
   reduceMotion: false,
   highContrast: false,
   contentWidth: "wide",
+  overviewClock: "analog",
   fontFamily: "brand",
   corners: "soft",
+  cursor: "system",
   sidebarCollapsed: false,
   tabsIconsOnly: false,
   stripedRows: false,
@@ -22,8 +24,10 @@ const choices: Partial<Record<keyof AppearancePreferences, readonly string[]>> =
   textSize: ["sm", "md", "lg"],
   density: ["compact", "standard", "relaxed"],
   contentWidth: ["focused", "wide"],
+  overviewClock: ["digital", "analog", "hidden"],
   fontFamily: ["brand", "system"],
   corners: ["subtle", "soft", "round"],
+  cursor: ["system", "bod"],
 };
 export function normalizeAppearance(value: unknown): AppearancePreferences {
   const result = { ...appearanceDefaults };
@@ -45,7 +49,9 @@ interface AppearanceState extends AppearancePreferences {
   setReduceMotion: (value: boolean) => void;
   setHighContrast: (value: boolean) => void;
   setContentWidth: (value: string) => void;
+  setOverviewClock: (value: string) => void;
   setFontFamily: (value: string) => void;
+  setCursor: (value: string) => void;
   setCorners: (value: string) => void;
   setSidebarCollapsed: (value: boolean) => void;
   setTabsIconsOnly: (value: boolean) => void;
@@ -65,7 +71,9 @@ export const useAppearanceStore = create<AppearanceState>()(
         setReduceMotion: (value) => update("reduceMotion", value),
         setHighContrast: (value) => update("highContrast", value),
         setContentWidth: (value) => update("contentWidth", value),
+        setOverviewClock: (value) => update("overviewClock", value),
         setFontFamily: (value) => update("fontFamily", value),
+        setCursor: (value) => update("cursor", value),
         setCorners: (value) => update("corners", value),
         setSidebarCollapsed: (value) => update("sidebarCollapsed", value),
         setTabsIconsOnly: (value) => update("tabsIconsOnly", value),
@@ -81,3 +89,11 @@ export const useAppearanceStore = create<AppearanceState>()(
     },
   ),
 );
+
+export function useOverviewClockMode() {
+  return useAppearanceStore((state) => state.overviewClock);
+}
+
+export function useSetOverviewClockMode() {
+  return useAppearanceStore((state) => state.setOverviewClock);
+}

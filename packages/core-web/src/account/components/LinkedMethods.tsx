@@ -105,6 +105,7 @@ export function LinkedMethods({ mfa }: { mfa: boolean }) {
       )}
       {action && (
         <Dialog
+          dismissOnBackdrop={false}
           open
           title={title}
           description={description}

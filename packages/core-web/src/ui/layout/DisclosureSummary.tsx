@@ -2,6 +2,7 @@ import type { ComponentPropsWithRef } from "react";
 
 import { cn } from "../../utils";
 
+// pro popisek rozbalitelneho oddilu, pro odkaz na stranku pouzij NavigationLink.
 export function DisclosureSummary({
   children,
   className,

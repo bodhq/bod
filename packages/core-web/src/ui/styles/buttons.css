@@ -31,7 +31,7 @@
     min-height: max(44px, var(--control-height), 2.75em);
     max-width: 100%;
     margin-bottom: var(--button-depth);
-    padding: var(--control-padding-y) 1em;
+    padding: var(--control-padding-y) max(1em, var(--control-inset-min));
     border: 0;
     border-radius: var(--radius-control);
     background: transparent;
@@ -42,7 +42,7 @@
     text-decoration: none;
     white-space: normal;
     overflow-wrap: anywhere;
-    cursor: pointer;
+    cursor: var(--cursor-link, pointer);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     outline: none;
@@ -182,10 +182,10 @@
     --button-edge: color-mix(in oklch, var(--button-rest-face) var(--button-edge-mix), black);
     --button-ink: var(--color-text-secondary);
     --button-travel: calc(var(--button-depth) / 2);
-    cursor: not-allowed;
+    cursor: var(--cursor-blocked, not-allowed);
   }
   .ui-button[aria-busy="true"] {
-    cursor: progress;
+    cursor: var(--cursor-progress, progress);
   }
   .ui-button:has(> .ui-button-pending) > .button-content {
     opacity: 0;
@@ -217,11 +217,11 @@
     transition: none;
   }
   .ui-button[data-size="sm"] {
-    padding: 0.286em 0.857em;
+    padding: 0.286em max(0.857em, var(--control-inset-min));
   }
   .ui-button[data-size="lg"] {
     min-height: max(44px, calc(var(--control-height) + 0.5em), 3em);
-    padding-inline: 1.333em;
+    padding-inline: max(1.333em, var(--control-inset-min));
   }
   .ui-button[data-size="icon"] {
     width: max(44px, var(--control-height), 2.75em);

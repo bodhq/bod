@@ -8,6 +8,7 @@ import { Field, type FieldProps, fieldDescription } from "./Field";
 type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "min" | "max"> &
   FieldProps & { value: number; min: number; max: number; coarseStep?: number };
 
+// pro hodnotu na omezene stupnici, pro presne zadani nabidni i Input.
 export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
   {
     id,

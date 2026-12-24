@@ -73,6 +73,7 @@ function renderCategory(group: SelectCategory) {
   );
 }
 
+// pro dlouhy seznam s hledanim, kratkou sadu zobraz primo pres ChoiceGroup.
 export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
   {
     id,
@@ -179,14 +180,12 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                     className="ui-panel ui-select-popup"
                     data-categories={grouped || undefined}
                   >
-                    <div className="ui-select-search">
-                      <Combobox.Input
-                        className="ui-control"
-                        aria-label={t("select.search")}
-                        placeholder={t("select.search")}
-                        autoComplete="off"
-                      />
-                    </div>
+                    <Combobox.Input
+                      className="ui-control ui-select-search"
+                      aria-label={t("select.search")}
+                      placeholder={t("select.search")}
+                      autoComplete="off"
+                    />
                     {grouped && (
                       <ChoiceGroup
                         variant="categories"

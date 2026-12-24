@@ -11,10 +11,12 @@ import { observeOverlayContent } from "../overlays/overlay-layout";
 import { PopupBounds } from "../overlays/PopupBounds";
 import { Field, type FieldProps, fieldDescription } from "./Field";
 
+// pro datum s popiskem pole, uvnitr hotoveho Field pouzij DatePicker.
 export function DatePickerField({
   label,
   title,
   summary,
+  compactSummary,
   description,
   error: fieldError,
   disabled,
@@ -28,10 +30,12 @@ export function DatePickerField({
   timeOnly,
   requiredValue,
   actions,
+  hideFooter = false,
   children,
 }: FieldProps & {
   title: string;
   summary: string;
+  compactSummary?: string;
   disabled?: boolean;
   className?: string;
   onOpen: () => void;
@@ -42,7 +46,8 @@ export function DatePickerField({
   timeOnly?: boolean;
   requiredValue?: string;
   actions?: ReactNode;
-  children: ReactNode;
+  hideFooter?: boolean;
+  children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -113,13 +118,23 @@ export function DatePickerField({
           type="button"
           tabIndex={0}
           className="ui-control ui-select-control ui-date-range-control"
+          data-range={compactSummary ? true : undefined}
           disabled={disabled}
           aria-label={t("copy.labelValue", { label: title, value: summary })}
           aria-invalid={Boolean(error)}
           aria-describedby={fieldDescription(id, description, error)}
         >
           <Icon size={18} aria-hidden="true" />
-          <span className="ui-select-value">{summary}</span>
+          <span className="ui-select-value">
+            {compactSummary ? (
+              <>
+                <span>{summary}</span>
+                <span>{compactSummary}</span>
+              </>
+            ) : (
+              summary
+            )}
+          </span>
           <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
         </Popover.Trigger>
         <Popover.Portal container={container ?? undefined}>
@@ -136,6 +151,7 @@ export function DatePickerField({
                   ref={popup}
                   className="ui-panel ui-select-popup ui-date-range-popup"
                   aria-label={title}
+                  data-immediate={hideFooter || undefined}
                   initialFocus={() => focusTarget() ?? true}
                   onKeyDown={(event) => {
                     if (
@@ -160,36 +176,38 @@ export function DatePickerField({
                     </NavigationButton>
                   </div>
                   <div ref={observeOverlayContent} className="ui-date-range-content">
-                    {children}
+                    {typeof children === "function" ? children(() => setOpen(false)) : children}
                   </div>
-                  <div className="ui-date-range-footer">
-                    {onClear && (
-                      <NavigationButton
-                        size="default"
-                        aria-label={t("date.clearValue")}
-                        onClick={() => {
-                          onClear();
-                          setOpen(false);
-                        }}
-                      >
-                        {t("date.clearValue")}
-                      </NavigationButton>
-                    )}
-                    {actions ?? (
-                      <Button
-                        ref={applyButton}
-                        disabled={!onApply}
-                        onClick={() => {
-                          if (!onApply) return;
-                          setMissing(false);
-                          onApply();
-                          setOpen(false);
-                        }}
-                      >
-                        {applyLabel ?? t("date.apply")}
-                      </Button>
-                    )}
-                  </div>
+                  {!hideFooter && (
+                    <div className="ui-date-range-footer">
+                      {onClear && (
+                        <NavigationButton
+                          size="default"
+                          aria-label={t("date.clearValue")}
+                          onClick={() => {
+                            onClear();
+                            setOpen(false);
+                          }}
+                        >
+                          {t("date.clearValue")}
+                        </NavigationButton>
+                      )}
+                      {actions ?? (
+                        <Button
+                          ref={applyButton}
+                          disabled={!onApply}
+                          onClick={() => {
+                            if (!onApply) return;
+                            setMissing(false);
+                            onApply();
+                            setOpen(false);
+                          }}
+                        >
+                          {applyLabel ?? t("date.apply")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </Popover.Popup>
               </Popover.Positioner>
             )}
