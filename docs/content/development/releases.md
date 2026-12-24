@@ -316,6 +316,27 @@ obrazy načte z jeho archivu. Na runneru ale mohou zůstat obrazy z exportu.
 Úspěšný výsledek proto sám o sobě nedokládá načtení všech obrazů na prázdném
 serveru, instalaci přes `install.sh` ani výměnu správce.
 
+## Zkouška aktualizace na Linuxu
+
+Workflow `Deployment rehearsal` se spouští ručně nebo při změně jeho definice
+či souboru `tests/deploy/rehearse.sh` v pull requestu. Používá stejné čtyři
+varianty správce jako vydání. Každá má vlastní dočasný registr přístupný
+jen na místním rozhraní runneru. Úloha nemá oprávnění zapisovat do GHCR
+ani vytvářet vydání.
+
+Výchozí sestava používá obrazy a balíčky jádra a Školy 0.2.1 připnuté
+na konkrétní otisky. Oba zkušební katalogy používají současné provozní
+služby včetně ClamAV. Cílová sestava vzniká ze zdrojů kontrolované revize.
+Po opakovaném přenosu musí zůstat stejné otisky i metadata.
+
+Po exportu obou sestav se registr zastaví. Zabalený správce bez sítě
+nainstaluje jádro, přidá Školu, pořídí zálohu a provede aktualizaci.
+Opakovaná aktualizace musí ohlásit `changed=false`. Po odstranění zkušební
+instalace včetně svazků správce obnoví starší verzi do prázdného adresáře.
+Kontroluje se katalog, verze agendy, dostupnost API a webového manifestu.
+Docker hostitele má během zkoušky přístup k síti. Zkouška nepokrývá
+výměnu samotné binárky ani ověření původu nového vydání.
+
 ## Lokálně
 
 ```sh

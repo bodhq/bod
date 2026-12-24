@@ -1,0 +1,62 @@
+name: Deployment rehearsal
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/deployment-rehearsal.yml
+      - tests/deploy/rehearse.sh
+permissions:
+  contents: read
+concurrency:
+  group: rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  platforms:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.targets.outputs.installers }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: targets
+        run: python3 -m scripts.ci scope
+  rehearsal:
+    needs: platforms
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.platforms.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: 19c7fa29d1ba96cd94f8feadcd9eeb2c17d46178
+          path: dist/previous
+          sparse-checkout: modules/school
+          persist-credentials: false
+      - uses: ./.github/actions/setup-env
+        with:
+          python: tools
+      - uses: docker/setup-buildx-action@v3
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.4.0
+      - run: corepack pnpm gen:client
+      - name: Build and transfer to the runner registry
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: bash tests/deploy/rehearse.sh stage
+      - name: Package the manager
+        env:
+          ARCH: ${{ matrix.arch }}
+          LIBC: ${{ matrix.libc }}
+        run: scripts/run python3 -m scripts.packages installer --arch "$ARCH" --libc "$LIBC"
+      - name: Upgrade and restore the previous school
+        env:
+          BASE: ${{ matrix.base }}
+          BINARY: ${{ matrix.binary }}
+        run: bash tests/deploy/rehearse.sh activate
