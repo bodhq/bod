@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/deployment-rehearsal.yml
       - tests/deploy/rehearse.sh
+      - tests/deploy/release_gate.py
 permissions:
   contents: read
 concurrency:

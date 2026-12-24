@@ -326,16 +326,28 @@ ani vytvářet vydání.
 
 Výchozí sestava používá obrazy a balíčky jádra a Školy 0.2.1 připnuté
 na konkrétní otisky. Oba zkušební katalogy používají současné provozní
-služby včetně ClamAV. Cílová sestava vzniká ze zdrojů kontrolované revize.
-Po opakovaném přenosu musí zůstat stejné otisky i metadata.
+služby včetně ClamAV. Cílová sestava obsahuje Školu a Učebny ze zdrojů
+kontrolované revize.
+
+Před prvním zápisem dostane stejná kontrola jako při vydání postupně
+simulované výsledky selhání, zrušení a přeskočení testů API. Registr musí
+zůstat prázdný. Po úspěšné kontrole a přenosu obrazu API se registr zastaví.
+Přenos webu musí selhat bez potvrzení. Po opětovném spuštění se porovnají
+otisky, metadata, zdrojová revize balíčků a vazba záznamu BuildKit na obraz
+dané architektury. Tato kontrola nenahrazuje ověření podpisu vydání.
 
 Po exportu obou sestav se registr zastaví. Zabalený správce bez sítě
-nainstaluje jádro, přidá Školu, pořídí zálohu a provede aktualizaci.
-Opakovaná aktualizace musí ohlásit `changed=false`. Po odstranění zkušební
-instalace včetně svazků správce obnoví starší verzi do prázdného adresáře.
-Kontroluje se katalog, verze agendy, dostupnost API a webového manifestu.
-Docker hostitele má během zkoušky přístup k síti. Zkouška nepokrývá
-výměnu samotné binárky ani ověření původu nového vydání.
+nainstaluje jádro, přidá Školu a pořídí zálohu. Zkouška přeruší kontejner
+správce po uložení automatické zálohy před spuštěním nové sestavy.
+Další aktualizace musí skončit pokynem k obnově. Po obnově se kontroluje
+původní verze agendy, fiktivní objekt v PostgreSQL a soubor médií.
+
+Po úspěšné aktualizaci musí její opakování ohlásit `changed=false`.
+Zkouška přidá Učebny, ověří odmítnutí odebrání povinné Školy a odebere
+pouze Učebny. Po změně dat a odstranění zkušební instalace včetně svazků
+správce obnoví starší verzi do prázdného adresáře. Kontroluje se katalog,
+obsah zálohy, dostupnost API a verze webových manifestů. Docker hostitele
+má během zkoušky přístup k síti. Zkouška nepokrývá výměnu samotné binárky.
 
 ## Lokálně
 
