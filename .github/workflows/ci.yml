@@ -78,7 +78,11 @@ jobs:
           REQUIREMENTS_FILE: ${{ runner.temp }}/bod-runtime-requirements.txt
     env:
       BOD_WEB: "false"
-  api-tests:
+  api-part:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [even, odd]
     needs: changes
     if: needs.changes.outputs.api_tests == 'true'
     runs-on: ubuntu-24.04
@@ -93,9 +97,33 @@ jobs:
       - name: Test API
         run: scripts/run python3 scripts/checks.py unit --suite api
         env:
+          COVERAGE_FILE: ${{ runner.temp }}/coverage.${{ matrix.part }}
           PYTEST_ADDOPTS: >-
             -n 4 --dist=load --maxschedchunk=2
+            -p tests.api.support.partition --api-part=${{ matrix.part }}
             -p tests.api.support.timings --durations=10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage-${{ matrix.part }}
+          path: ${{ runner.temp }}/coverage.${{ matrix.part }}
+          if-no-files-found: error
+          retention-days: 1
+  api-tests:
+    needs: api-part
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-env
+        with:
+          node: "false"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: api-coverage-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/parts
+      - name: Combine API coverage
+        run: scripts/run uv run --locked --all-packages python -m tests.api.support.coverage_report "$RUNNER_TEMP/parts"
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -559,7 +587,7 @@ jobs:
             docker image rm --no-prune "$api"
           fi
           if docker image inspect "$identity" >/dev/null 2>&1; then
-            echo "API image is still cached" >&2
+            echo "Kontrola offline instalace  Selhalo  Obraz API je stále v místní cache." >&2
             exit 1
           fi
 

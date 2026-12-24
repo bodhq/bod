@@ -98,7 +98,7 @@ vynechaných nebo nerozpoznaných hlášení uvede zvlášť. Pro zobrazení
 podrobností použijte v kořeni repozitáře příkaz uvedený pod výpisem.
 Původní výstup kontrol před sdílením zkontrolujte.
 
-Testy API mají vlastní úlohu `api-tests`. Testy nasazení a vývojových nástrojů
+Testy API mají dvě části `api-part` a společné vyhodnocení `api-tests`. Testy nasazení a vývojových nástrojů
 zůstávají v samostatných krocích úlohy `api`.
 Při změně pouze v `tests/tooling/` se z těchto tří sad vyberou nástroje,
 při změně pouze v `tests/deploy/` nasazení. Při změnách v obou adresářích
@@ -109,19 +109,25 @@ vyberou všechny tři sady i integraci. Stejný rozsah platí pro vydání
 a nedostupný základ porovnání.
 
 Testy API běží souběžně s kontrolou schématu, lintem a kontrolou typů.
-Pytest-xdist rozděluje případy mezi čtyři procesy s oddělenými
-databázemi a dočasnými adresáři. Pytest-cov vyhodnotí společné pokrytí.
+Po výběru značek seřadí pytest úplné identifikátory případů včetně parametrů.
+Sudé a liché pozice zpracují dvě úlohy. Každá používá čtyři procesy
+s oddělenými databázemi a dočasnými adresáři a vynucuje práh pokrytí.
+Úloha `api-tests` vyžaduje obě měření a spojí zasažené řádky zdrojů.
+Při selhání některé části se kontrola vyžadující `api-tests` neuzavře úspěšně.
 Integrační úloha vybírá scénáře označené `postgres` nebo `redis`. Nahrazení
 zveřejněného rozvrhu běží v rychlé sadě na SQLite a v integrační úloze
 dvakrát na PostgreSQL. První varianta vytváří aktuální schéma od začátku,
 druhá převádí historické schéma přes stejné migrace jako při startu aplikace.
-Místní `pnpm test` spouští testy API sériově. Stejný paralelní režim jako v CI
+Místní `pnpm test` spouští testy API sériově. Paralelní režim pro všechny případy
 včetně měření lze spustit samostatně z kořene repozitáře.
 
 ```sh
 PYTEST_ADDOPTS="-n 4 --dist=load --maxschedchunk=2 -p tests.api.support.timings --durations=10" \
   scripts/run python3 scripts/checks.py unit --suite api
 ```
+
+Pro opakování jedné části přidejte do `PYTEST_ADDOPTS` volby
+`-p tests.api.support.partition --api-part=even` nebo použijte `odd`.
 
 Souhrn sčítá dobu přípravy, provedení a úklidu napříč procesy. Části testů
 běží souběžně, takže součet může přesáhnout délku kroku v CI. Řádek Procesy uvádí počet
