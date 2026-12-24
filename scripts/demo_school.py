@@ -15,6 +15,14 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 
+class DemoError(Exception):
+    """zprava bez hodnot z odpovedi serveru nebo souboru s ucty"""
+
+
+def progress(label, detail):
+    print(f"{label}  Hotovo  {detail}", flush=True)
+
+
 class Api:
     def __init__(self, base):
         self.base = base.rstrip("/")
@@ -34,13 +42,9 @@ class Api:
                 content = response.read()
                 return json.loads(content) if content else None
         except urllib.error.HTTPError as error:
-            payload = json.loads(error.read())
-            detail = payload.get(
-                "detail", payload.get("error", {}).get("message", "Request failed")
-            )
-            if isinstance(detail, list):
-                detail = [item.get("msg", "Invalid input") for item in detail]
-            raise RuntimeError(f"{method} {path}: {error.code}, {detail}") from None
+            # odpoved muze obsahovat osobni udaje i puvodni vstup
+            error.close()
+            raise DemoError(f"Požadavek {method} selhal (HTTP {error.code}).") from None
 
     def login(self, username, password):
         self.call("POST", "auth/login", {"username": username, "password": password})
@@ -62,9 +66,7 @@ class DemoSchool:
             self.state["base"] != args.url
             or self.state["date"] != args.date.isoformat()
         ):
-            raise ValueError(
-                "The state file belongs to a different server or demo date."
-            )
+            raise DemoError("Soubor stavu patří jinému serveru nebo datu ukázky.")
         self.state.setdefault("base", args.url)
         self.state.setdefault("date", args.date.isoformat())
         self.objects = self.state.setdefault("objects", {})
@@ -72,8 +74,8 @@ class DemoSchool:
         self.clients = {}
         self.password = os.environ.get("BOD_DEMO_PASSWORD", "")
         if not 12 <= len(self.password) <= 128:
-            raise ValueError(
-                "Set BOD_DEMO_PASSWORD to a password of 12–128 characters."
+            raise DemoError(
+                "Nastav BOD_DEMO_PASSWORD na heslo o délce 12 až 128 znaků."
             )
         self.admin = Api(args.url)
         credentials = json.loads(args.credentials.read_text())
@@ -88,7 +90,7 @@ class DemoSchool:
         }
         missing = required.difference(self.admin.call("GET", "auth/me")["permissions"])
         if missing:
-            raise ValueError(
+            raise DemoError(
                 "Pro přípravu ukázkové školy chybí oprávnění správce: "
                 + ", ".join(sorted(missing))
             )
@@ -112,8 +114,8 @@ class DemoSchool:
     def account(self, username, first, last, role):
         if username not in self.accounts:
             if username in self.existing_users:
-                raise ValueError(
-                    f"Account {username} already exists outside this demo state."
+                raise DemoError(
+                    "Účet už existuje mimo tuto ukázku. Zkontroluj soubor stavu."
                 )
             issued = self.admin.call(
                 "POST",
@@ -172,7 +174,7 @@ class DemoSchool:
                 and grant["can_request_excuse"]
                 for grant in grants
             ):
-                raise ValueError(
+                raise DemoError(
                     "Zkontrolujte dřívější oprávnění ukázkového rodiče. "
                     "Skript je neobnovuje ani nerozšiřuje."
                 )
@@ -281,9 +283,9 @@ class DemoSchool:
                 ]
             )
         ]
-        print(
-            "Accounts ready: 36 students, 6 teachers, 6 parents, 1 administrator.",
-            flush=True,
+        progress(
+            "Účty",
+            f"Žáci {len(students)}, učitelé {len(teachers)}, rodiče {len(parents)}",
         )
         classes, groups = [], []
         for index, name in enumerate(["1.A", "1.B", "2.A"]):
@@ -505,9 +507,9 @@ class DemoSchool:
         self.ensure(
             "published", f"timetable/timetable-versions/{version['id']}/publish"
         )
-        print(
-            "Published timetable ready: 3 classes, 90 weekly lessons, 6 rooms.",
-            flush=True,
+        progress(
+            "Rozvrh",
+            f"Třídy {len(classes)}, hodin týdně {len(entries)}, učebny {len(rooms)}",
         )
         absences = defaultdict(list)
         for week_index in [-2, -1]:
@@ -608,10 +610,8 @@ class DemoSchool:
                         absences[record["student_id"]].append(
                             {"record": record, "date": str(lesson_date)}
                         )
-            print(
-                f"Signed classbook week {anchor + timedelta(weeks=week_index)} ready.",
-                flush=True,
-            )
+            week = anchor + timedelta(weeks=week_index)
+            progress("Třídnice", f"Podepsaný týden od {week}")
         self.prepare_requests(students, parents, teachers, absences, anchor)
         self.prepare_current_week(
             anchor, entries, groups, teachers, subjects, rooms, times
@@ -634,16 +634,16 @@ class DemoSchool:
             },
         )
         self.state["counts"] = {
-            "students": 36,
-            "teachers": 6,
-            "parents": 6,
-            "classes": 3,
-            "weekly_lessons": 90,
+            "students": len(students),
+            "teachers": len(teachers),
+            "parents": len(parents),
+            "classes": len(classes),
+            "weekly_lessons": len(entries),
             "signed_lessons": 180,
             "attendance_records": 2160,
         }
         self.save()
-        print(f"Demo ready. State: {self.args.state}", flush=True)
+        progress("Ukázková škola", "Stav byl uložen.")
 
     def prepare_current_week(
         self, anchor, entries, groups, teachers, subjects, rooms, times
@@ -770,7 +770,7 @@ class DemoSchool:
                 r["record"]["id"] for r in absences[student["id"]] if r["date"] == day
             ]
             if not records:
-                raise ValueError(f"Missing scenario attendance for {day}")
+                raise DemoError(f"Chybí docházka ukázkové školy pro {day}.")
             author = parents[0] if index in [0, 12] else student
             client = self.clients[author["username"]]
             key = f"request:{index}:{offset}"
@@ -837,8 +837,14 @@ def main():
         parser.error("Ukázková data lze nahrát pouze na místní server.")
     try:
         DemoSchool(args).run()
-    except (RuntimeError, ValueError, OSError) as error:
-        print(str(error), file=sys.stderr)
+    except DemoError as error:
+        print(f"Ukázková škola  Selhalo  {error}", file=sys.stderr)
+        raise SystemExit(1) from None
+    except (KeyError, TypeError, RuntimeError, ValueError, OSError):
+        print(
+            "Ukázková škola  Selhalo  Zkontroluj připojení, údaje účtu a soubor stavu.",
+            file=sys.stderr,
+        )
         raise SystemExit(1) from None
 
 
