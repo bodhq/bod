@@ -145,6 +145,8 @@ Testy API běží souběžně s kontrolou schématu, lintem a kontrolou typů.
 Po výběru značek seřadí pytest úplné identifikátory případů včetně parametrů.
 Sudé a liché pozice zpracují dvě úlohy. Každá používá čtyři procesy
 s oddělenými databázemi a dočasnými adresáři a vynucuje práh pokrytí.
+Pro měření řádků v obou částech používá CI na Pythonu 3.12
+`COVERAGE_CORE=sysmon`. Místní výchozí režim zůstává beze změny.
 Každá část předá vedle pokrytí i otisk původního výběru a otisky případů,
 u nichž pytest zaznamenal přípravu. Započítá se i případ přeskočený během
 přípravy. Názvy případů ani hodnoty parametrů se do tohoto seznamu neukládají.
@@ -159,7 +161,7 @@ Místní `pnpm test` spouští testy API sériově. Paralelní režim pro všech
 včetně měření lze spustit samostatně z kořene repozitáře.
 
 ```sh
-PYTEST_ADDOPTS="-n 4 --dist=load --maxschedchunk=2 -p tests.api.support.timings --durations=10" \
+COVERAGE_CORE=sysmon PYTEST_ADDOPTS="-n 4 --dist=load --maxschedchunk=2 -p tests.api.support.timings --durations=10" \
   scripts/run python3 scripts/checks.py unit --suite api
 ```
 

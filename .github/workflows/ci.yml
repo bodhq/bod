@@ -97,6 +97,7 @@ jobs:
       - name: Test API
         run: scripts/run python3 scripts/checks.py unit --suite api
         env:
+          COVERAGE_CORE: sysmon
           COVERAGE_FILE: ${{ runner.temp }}/coverage.${{ matrix.part }}
           PYTEST_ADDOPTS: >-
             -n 4 --dist=load --maxschedchunk=2
