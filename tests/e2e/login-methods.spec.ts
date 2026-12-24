@@ -59,7 +59,11 @@ for (const mfa of [true, false]) {
     );
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto(security);
+    await page.getByRole("button", { name: /Zabezpečení a relace Přihlašování/ }).click();
+    await page.getByText("Historie přihlášení", { exact: true }).click();
     await expect(page.getByText("Nový prohlížeč")).toBeVisible();
+    await page.getByRole("button", { name: /Zabezpečení a relace Historie přihlášení/ }).click();
+    await page.getByText("Přihlašování", { exact: true }).click();
     await page.getByRole("button", { name: "Přidat přístupový klíč" }).click();
     const dialog = page.getByRole("dialog");
     const factor = dialog.getByLabel("Ověřovací nebo záložní kód");

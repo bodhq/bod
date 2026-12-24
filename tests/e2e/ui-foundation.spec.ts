@@ -3,6 +3,10 @@ import { expect, test } from "@playwright/test";
 test.use({ colorScheme: "light" });
 
 test("account forms keep one raised submit and flat alternative routes", async ({ page }) => {
+  // Secondary school address offers device login without an origin-bound passkey.
+  await page.route("**/api/v1/auth/methods", (route) =>
+    route.fulfill({ json: { origin: "https://school.invalid", school: false, email: false } }),
+  );
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/login");
   for (const [path, count] of [
@@ -14,13 +18,19 @@ test("account forms keep one raised submit and flat alternative routes", async (
     const panel = page.locator(".login-panel");
     await expect(panel.locator(".ui-button")).toHaveCount(1);
     await expect(panel.locator('button[type="submit"]')).toHaveAttribute("data-variant", "primary");
+    if (path === "/login") {
+      await expect(panel.getByRole("link", { name: "Zapomenuté heslo" })).toHaveAttribute(
+        "href",
+        "/password-reset",
+      );
+    }
     const alternatives = panel.locator(".login-recovery");
     await expect(alternatives.locator(".ui-navigation-button")).toHaveCount(count);
     await expect(alternatives).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: width === 320 ? 568 : 800 });
-      const stacked = width === 320 && path === "/login";
+      const stacked = width <= 390 && path === "/login";
       await expect
         .poll(
           () =>
@@ -85,6 +95,10 @@ test("keyboard focus preserves the rounded action face, edge and footprint", asy
   expect(parseFloat(before.radius)).toBeGreaterThanOrEqual(22);
   expect(before.depth).toBeGreaterThan(0);
   await page.locator("input[autocomplete=current-password]").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Zobrazit heslo" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Zapomenuté heslo" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();
   const ring = await button.evaluate((el) => {

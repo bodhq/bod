@@ -59,9 +59,6 @@
   .login-form {
     gap: var(--bod-space-2);
   }
-  .login-form > .ui-form-feedback {
-    min-block-size: 1lh;
-  }
   .login-fields {
     gap: var(--bod-space-4);
   }
