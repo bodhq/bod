@@ -18,7 +18,7 @@ from typing import Any
 
 from . import DEPLOY_ROOT, console
 from .backup import BACKUP, Backup
-from .compose import ComposeProject
+from .compose import ComposeProject, validate_limits
 from .files import (
     TEMPLATES,
     checksum,
@@ -350,13 +350,23 @@ class Installation:
             raise ValueError(
                 "Runtime není kompletně připravený. Instalace se nezměnila."
             )
+        validate_limits(read_env(self.config))
+        templates = runtime_files(DEPLOY_ROOT)
+        # starsi balicek vyzaduje odpovidajici sablonu
+        if "CLAMAV_IMAGE" not in release.service_images and any(
+            path.name == "compose.yml" and "${CLAMAV_IMAGE:" in path.read_text()
+            for path in templates
+        ):
+            raise ValueError(
+                "Balíček neobsahuje obraz ClamAV vyžadovaný touto verzí správce. "
+                "Použij správce odpovídajícího vydání. Instalace se nezměnila."
+            )
         self.ensure_identity_key()
         refs = {
             "API_IMAGE": release.api_image,
             "BOD_RUNTIME": str(runtime),
             **release.service_images,
         }
-        templates = runtime_files(DEPLOY_ROOT)
         same_templates = all(
             (self.root / path.name).is_file()
             and (self.root / path.name).read_bytes() == path.read_bytes()

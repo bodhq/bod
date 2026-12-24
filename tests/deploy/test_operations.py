@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 from deploy.manager import installation as bod
 from deploy.manager.images import SERVICE_IMAGES
+from deploy.manager.operations import lifecycle
 
 
 class Operations(unittest.TestCase):
@@ -92,6 +93,8 @@ class Operations(unittest.TestCase):
                     "POSTGRES_PASSWORD": "other",
                     "COMPOSE_PROJECT_NAME": "unrelated-school",
                     "COOKIE_SECURE": "false",
+                    "SESSION_IDLE_DAYS": "888",
+                    "LOGIN_MAX_FAILURES": "999",
                     "SMTP_HOST": "other.invalid",
                     "OIDC_ISSUER": "other.invalid",
                     "PUSH_ENABLED": "true",
@@ -106,6 +109,8 @@ class Operations(unittest.TestCase):
         env = run.call_args.kwargs["env"]
         for key in (
             "COOKIE_SECURE",
+            "SESSION_IDLE_DAYS",
+            "LOGIN_MAX_FAILURES",
             "SMTP_HOST",
             "OIDC_ISSUER",
             "PUSH_ENABLED",
@@ -115,6 +120,37 @@ class Operations(unittest.TestCase):
         self.assertEqual(env["DOCKER_CONTEXT"], "school")
         command = run.call_args.args[0]
         self.assertEqual(command[command.index("-p") + 1], "bod-original")
+
+    def test_invalid_login_limit_does_not_stop_existing_school(self):
+        for value in ("", "00", "-1", "invalid"):
+            with self.subTest(value=value):
+                bod.write_env(self.school.config, {"LOGIN_MAX_FAILURES": value})
+                with (
+                    patch.object(self.school, "compose") as compose,
+                    self.assertRaisesRegex(ValueError, "LOGIN_MAX_FAILURES"),
+                ):
+                    self.school.activate(self.release, self.runtime, updating=True)
+                compose.assert_not_called()
+
+    def test_restart_checks_limits_before_stopping(self):
+        bod.write_env(self.school.config, {"SESSION_IDLE_DAYS": "invalid"})
+        with (
+            patch.object(self.school, "compose") as compose,
+            self.assertRaisesRegex(ValueError, "SESSION_IDLE_DAYS"),
+        ):
+            lifecycle(self.school, "restart", [])
+        compose.assert_not_called()
+
+    def test_missing_scanner_fails_before_changing_school(self):
+        self.release.service_images.pop("CLAMAV_IMAGE")
+        with (
+            patch.object(self.school, "ensure_identity_key") as key,
+            patch.object(self.school, "compose") as compose,
+            self.assertRaisesRegex(ValueError, "ClamAV"),
+        ):
+            self.school.activate(self.release, self.runtime, updating=True)
+        key.assert_not_called()
+        compose.assert_not_called()
 
     def test_concurrent_maintenance_is_rejected(self):
         with self.school.lock(), self.assertRaises(ValueError), self.school.lock():

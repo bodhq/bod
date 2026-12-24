@@ -192,6 +192,11 @@ spustí. Restart databáze nebo Redis za běhu API může krátce přerušit po�
 Stop zachovává kontejnery i data. Prohlížení stavu a průběžných logů neblokuje
 údržbu instalace. Sledování logů ukončí Ctrl+C.
 
+Příkaz `bod logs` uvádí službu, závažnost a zprávu. Ze strukturovaných
+záznamů vybírá zprávu a úroveň. Omezuje délku řádku, skrývá parametry
+adres a vybrané citlivé údaje. Filtr nemění původní záznamy Dockeru.
+Před sdílením výstup ručně zkontrolujte, zejména volný text chyb.
+
 ### Nedostupná agenda
 
 1. Otevřete přímý odkaz na agendu. Pokud stránka uvádí chybějící závislost,
@@ -493,6 +498,25 @@ Po změně spusťte `bod restart`. Server používá SMTP se STARTTLS. Bez nasta
 odesílatele a serveru tyto operace vracejí chybu nedostupné služby; samotné zapnutí
 ověřovací aplikace SMTP nepotřebuje. `REQUIRE_PRIVILEGED_MFA=true` zapínejte až po
 nastavení druhého faktoru u správců a ověření obnovy přístupu.
+
+### Délka relace a limity přihlášení
+
+Bez vlastního nastavení platí výchozí hodnoty serveru. Volitelné položky
+v `config.env` zadejte jako kladná celá čísla a použijte `bod restart`.
+Při aktualizaci zkontrolujte i dříve nevyužité položky s těmito názvy.
+
+| Položka | Výchozí hodnota | Význam |
+| --- | ---: | --- |
+| `SESSION_IDLE_DAYS` | 7 | Platnost od vydání nebo obnovení relace ve dnech |
+| `SESSION_REFRESH_THRESHOLD_DAYS` | 2 | Zbývající dny, kdy může požadavek obnovit relaci |
+| `SESSION_ACTIVITY_INTERVAL_SECONDS` | 300 | Interval zápisu aktivity v sekundách |
+| `LOGIN_MAX_FAILURES` | 5 | Neúspěšné pokusy pro jedno jméno a adresu IP |
+| `LOGIN_IP_MAX_FAILURES` | 100 | Neúspěšné pokusy napříč účty na jedné adrese IP |
+| `LOGIN_LOCK_MINUTES` | 15 | Doba blokace v minutách |
+
+Při návratu k výchozím hodnotám příslušné řádky odstraňte. Nenechávejte
+prázdné hodnoty. U školy se společnou adresou IP počítejte se souběhem
+přihlášení celé třídy.
 
 ### Přístupové klíče a další přihlášení
 

@@ -6,11 +6,13 @@ from argparse import Namespace
 from pathlib import Path
 
 from . import console
+from .compose import validate_limits
 from .files import TEMPLATES, read_env
 from .installation import Installation
 from .release import Release
+from .service_logs import SERVICES as SERVICE_NAMES
 
-SERVICES = ("api", "caddy", "db", "redis", "clamav")
+SERVICES = tuple(SERVICE_NAMES)
 
 
 def verify_backup(school: Installation, source: Path) -> None:
@@ -31,6 +33,8 @@ def logs(school: Installation, args: Namespace) -> None:
         raise ValueError("Příkaz logs vrací proud logů. Použij ho bez --json.")
     school.compose(
         "logs",
+        "--no-color",
+        "--no-log-prefix",
         "--tail",
         str(args.tail),
         *(["--follow"] if args.follow else []),
@@ -102,6 +106,7 @@ def lifecycle(installation: Installation, command: str, services: list[str]) -> 
     with console.step(command, titles[command]):
         if command != "stop":
             require_recovered(installation)
+            validate_limits(read_env(installation.config))
         if command in {"stop", "restart"}:
             installation.compose("stop", *services)
         if command != "stop":

@@ -115,6 +115,9 @@ def main(bundle=None, modules="all"):
                 text=True,
             ).stdout.strip()
 
+        services = ["caddy", "api", "db", "redis"]
+        if "CLAMAV_IMAGE" in release.service_images:
+            services.append("clamav")
         passed = False
         try:
             with contextlib.redirect_stdout(io.StringIO()) as output:
@@ -123,7 +126,7 @@ def main(bundle=None, modules="all"):
                 )
             installation_output = output.getvalue()
             networks = {}
-            for service in ("caddy", "api", "db", "redis"):
+            for service in services:
                 identifier = school.compose(
                     "ps", "-q", service, capture_output=True, text=True
                 ).stdout.strip()
@@ -139,7 +142,12 @@ def main(bundle=None, modules="all"):
                     options = container["HostConfig"]["SecurityOpt"]
                     assert "no-new-privileges:true" in options
             assert networks["caddy"].isdisjoint(networks["db"] | networks["redis"])
-            assert networks["api"] == networks["caddy"] | networks["db"]
+            scanner = networks.get("clamav", set())
+            if "clamav" in networks:
+                assert scanner and scanner.isdisjoint(
+                    networks["caddy"] | networks["db"] | networks["redis"]
+                )
+            assert networks["api"] == networks["caddy"] | networks["db"] | scanner
             for network in networks["db"] | networks["redis"]:
                 definition = json.loads(
                     subprocess.check_output(
@@ -231,13 +239,22 @@ def main(bundle=None, modules="all"):
                     prefix + "-r-"
                 ):
                     if not passed:
-                        school.compose(
-                            "logs",
-                            "--no-color",
-                            "--tail",
-                            "80",
-                            project=project["Name"],
-                        )
+                        # chyba diagnostiky nesmi zabranit uklidu projektu
+                        for service in services:
+                            with contextlib.suppress(
+                                subprocess.SubprocessError, OSError
+                            ):
+                                school.compose(
+                                    "logs",
+                                    "--no-color",
+                                    "--no-log-prefix",
+                                    "--tail",
+                                    "80",
+                                    service,
+                                    project=project["Name"],
+                                    display=True,
+                                    timeout=10,
+                                )
                     school.compose(
                         "down", "--volumes", "--remove-orphans", project=project["Name"]
                     )
