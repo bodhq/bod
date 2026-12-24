@@ -23,6 +23,17 @@ class ConsoleTests(unittest.TestCase):
         self.enterContext(redirect_stdout(self.stdout))
         self.enterContext(redirect_stderr(self.stderr))
 
+    def test_header_values_are_hidden_without_a_known_secret(self):
+        for header in (
+            "Authorization: Bearer private",
+            "authorization=Basic private",
+            "Cookie: session=private; other=private",
+            "Set-Cookie: id=private; Secure",
+        ):
+            safe = console.clean(header + "\nnext")
+            self.assertNotIn("private", safe)
+            self.assertTrue(safe.endswith("[redacted]\nnext"))
+
     def assert_private(self):
         self.assertNotIn("private-input", self.stdout.getvalue())
         self.assertNotIn("private-input", self.stderr.getvalue())

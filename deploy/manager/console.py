@@ -38,6 +38,12 @@ def clean(value: object, secrets: Iterable[str] = ()) -> str:
         if secret:
             text = text.replace(secret, "[redacted]")
     text = re.sub(r"(://[^\s:/]+:)[^\s@]+@", r"\1[redacted]@", text)
+    # hodnoty hlavicek mohou obsahovat mezery i vice cookies
+    text = re.sub(
+        r"(?im)(\b(?:authorization|cookie|set-cookie)[ \t]*[:=])[^\r\n]*",
+        r"\1 [redacted]",
+        text,
+    )
     return re.sub(
         r"(?i)((?:password|token|secret|authorization)\s*[:=]\s*)[^\s,;]+",
         r"\1[redacted]",
