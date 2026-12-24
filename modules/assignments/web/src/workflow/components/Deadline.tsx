@@ -1,4 +1,5 @@
 import { addDays, dateLabel, localInstant, today, useTranslation } from "@bod/core";
+// pro termin ukolu, upravu data proved samostatnym polem.
 export function Deadline({ due, overdue = false }: { due: string; overdue?: boolean }) {
   const { t } = useTranslation("assignments");
   const [day, time] = localInstant(due).split("T");

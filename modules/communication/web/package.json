@@ -21,6 +21,6 @@
     "@types/react-dom": "^19"
   },
   "scripts": {
-    "build": "BOD_MODULE=communication pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=communication corepack pnpm --filter @bod/web build"
   }
 }

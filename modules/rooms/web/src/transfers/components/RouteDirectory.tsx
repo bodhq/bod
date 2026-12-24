@@ -14,6 +14,7 @@ type Stop = {
   note?: string;
 };
 
+// pro prehled tras, naklady presunu uprav pres TransferCostField.
 export function RouteDirectory({
   rooms,
   origin,

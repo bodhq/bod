@@ -2,6 +2,7 @@ import { Slider, useTranslation } from "@bod/core";
 
 import { displayCost, relativeCost } from "../connections";
 
+// pro zadani narocnosti presunu, nezamenuj nezadanou hodnotu s nulou.
 export function TransferCostField({
   label,
   description = "",

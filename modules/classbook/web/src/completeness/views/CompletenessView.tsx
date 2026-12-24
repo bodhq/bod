@@ -138,6 +138,7 @@ export function CompletenessView() {
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={t("completeness.title")}
         description={selected ? undefined : t("completeness.description")}
         actions={<DeadlinePoliciesButton />}

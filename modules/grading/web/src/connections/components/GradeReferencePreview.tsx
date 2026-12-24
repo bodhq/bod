@@ -25,6 +25,7 @@ export function gradeSummary(row: GradeRead) {
   };
 }
 
+// pro souhrn hodnoceni, pro jednotlive znamky pouzij GradeDetail.
 export function GradeSummary({
   grade,
   context,

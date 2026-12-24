@@ -5,6 +5,7 @@ import { GlassStack } from "./GlassStack";
 
 type Mood = "ready" | "locked" | "thinking" | "hit" | "miss" | "completed";
 
+// pro vizual pripojeni k aktivite, pokyny zachovej i v textu.
 export function JoinVisual() {
   return (
     <div className="live-join-visual">
@@ -14,6 +15,7 @@ export function JoinVisual() {
   );
 }
 
+// pro doprovodny stav aktivity, vysledek vyjadri i textove.
 export function Orbit({ mood, number }: { mood: Mood; number?: number }) {
   const Icon = mood === "thinking" ? Clock3 : mood === "miss" ? X : Check;
   return (

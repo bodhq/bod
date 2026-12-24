@@ -25,6 +25,7 @@ import { useState } from "react";
 
 import { useCreateDeadlinePolicy, useDeadlinePolicies } from "../api";
 
+// pro otevreni pravidel terminu, konkretni termin ukaz u zaznamu.
 export function DeadlinePoliciesButton() {
   const { t } = useTranslation("classbook");
   const can = usePermissions();

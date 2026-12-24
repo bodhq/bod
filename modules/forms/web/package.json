@@ -20,6 +20,6 @@
     "@types/react-dom": "^19"
   },
   "scripts": {
-    "build": "BOD_MODULE=forms pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=forms corepack pnpm --filter @bod/web build"
   }
 }

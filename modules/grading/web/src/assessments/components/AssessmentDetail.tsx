@@ -76,6 +76,7 @@ export function AssessmentDetail({
     <>
       <Panel>
         <PanelHeader
+          variant="page"
           title={assessment.title}
           description={[names.groups[assessment.group_id], names.subjects[assessment.subject_id]]
             .filter(Boolean)
@@ -112,7 +113,7 @@ export function AssessmentDetail({
           <ValueText>{kind(assessment.kind)}</ValueText>
           <DateText value={assessment.graded_on} />
           <GradeWeightValue weight={assessment.weight} unmapped={!hasMappings} />
-          <ValueText>{t(assessment.status)}</ValueText>
+          <ValueText emphasis>{t(assessment.status)}</ValueText>
         </ValueGroup>
         <p>
           <strong>{t("sharedScale")}</strong>{" "}

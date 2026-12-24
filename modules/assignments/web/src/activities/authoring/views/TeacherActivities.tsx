@@ -71,6 +71,7 @@ export function TeacherActivities({ onLive }: { onLive: (id: string) => void }) 
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={t("author.title")}
         actions={<Button onClick={() => select("new")}>{t("author.create")}</Button>}
       />

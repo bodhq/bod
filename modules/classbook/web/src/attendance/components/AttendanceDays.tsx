@@ -4,6 +4,7 @@ import { DayPages, dateLabel, NavigationButton, useTranslation } from "@bod/core
 
 import { lessonLimit } from "../lesson-selection";
 
+// pro vyber hodin v tridnici, zachovej vazbu na skutecny vyskyt.
 export function LessonSelection({
   ids,
   selected,

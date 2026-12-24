@@ -109,14 +109,14 @@
   }
   .live-stage[data-scene="question"] .live-stack {
     --spread: 3;
-    --zoom: 2.15;
+    --zoom: 1.24;
     --pan: 68deg;
-    opacity: 0.13;
+    opacity: 0.08;
   }
   .live-stage[data-scene="podium"] .live-stack {
-    --zoom: 1.8;
+    --zoom: 1.35;
     --pan: 14deg;
-    opacity: 0.26;
+    opacity: 0.14;
   }
   @container (max-width: 39rem) {
     .live-stage[data-scene="invite"] .live-glass {
@@ -139,19 +139,33 @@
       transform: perspective(240cqi) rotateZ(336deg) rotateY(26deg) rotateZ(-336deg);
     }
   }
+  /* v projekci sloz prstence do jedne ploche dekorace bez rotace ve 3d */
+  .live-stage:fullscreen .live-camera {
+    transform-style: flat;
+    transform: rotate(-15deg) scaleX(0.94);
+  }
+  .live-stage:fullscreen .live-plane {
+    transform: translateX(calc(var(--depth) * 2%)) rotate(calc(var(--depth) * 14deg));
+  }
+  .live-stage:fullscreen:is([data-scene="question"], [data-scene="podium"]) .live-stack {
+    display: none;
+  }
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     :root:not([data-reduce-motion="true"]) {
-      .live-stack[data-ready] {
+      .live-stage:not(:fullscreen) .live-stack[data-ready] {
         transition:
-          translate 0.88s var(--live-ease),
-          transform 0.95s var(--live-ease),
+          translate 0.5s var(--live-ease),
+          transform 0.55s var(--live-ease),
           opacity 0.62s ease;
       }
-      .live-camera {
-        animation: live-orient 10s linear infinite;
+      :is(.live-join-visual, .live-stage:not(:fullscreen)) .live-camera {
+        animation: live-orient 16s linear infinite;
       }
-      .live-plane {
-        transition: transform 0.92s var(--live-ease);
+      .live-stage:is([data-scene="question"], [data-scene="podium"]) .live-camera {
+        animation-play-state: paused;
+      }
+      .live-stage:not(:fullscreen) .live-plane {
+        transition: transform 0.5s var(--live-ease);
       }
     }
   }

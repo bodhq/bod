@@ -46,6 +46,7 @@ export function ClassbookView() {
 
   return (
     <ModuleLayout
+      contentKey={current}
       title={
         personal
           ? moduleI18n.t("classbook:copy.attendanceAndExcuses2")

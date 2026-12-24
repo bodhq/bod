@@ -20,6 +20,6 @@
     "@types/react-dom": "^19"
   },
   "scripts": {
-    "build": "BOD_MODULE=reservations pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=reservations corepack pnpm --filter @bod/web build"
   }
 }

@@ -1,4 +1,11 @@
-import { EmptyState, SelectionButton, searchText, useQueryValue, useTranslation } from "@bod/core";
+import {
+  ClearFiltersButton,
+  EmptyState,
+  SelectionButton,
+  searchText,
+  useQueryValue,
+  useTranslation,
+} from "@bod/core";
 import { MessageSquareText, PencilLine } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
@@ -12,10 +19,12 @@ export function DraftList({
   search,
   selected,
   onResume,
+  onClear,
 }: {
   search: string;
   selected: string;
   onResume: Resume;
+  onClear: () => void;
 }) {
   const { t } = useTranslation("communication");
   const session = useChatSession();
@@ -66,7 +75,14 @@ export function DraftList({
   return rows.length ? (
     <ul className="ui-plain-list ui-selection-list">{rows}</ul>
   ) : (
-    <EmptyState title={t("noMatches")} />
+    <EmptyState
+      title={t("noMatches")}
+      action={
+        search.trim() && (
+          <ClearFiltersButton onClick={onClear}>{t("clearSearch")}</ClearFiltersButton>
+        )
+      }
+    />
   );
 }
 

@@ -1,6 +1,13 @@
 import type { useRoomStudio } from "../hooks/useRoomStudio";
 
-import { Badge, RecordRow, RowActions, rowLabel, useRemoveRecord, useTranslation } from "@bod/core";
+import {
+  RecordRow,
+  RowActions,
+  rowLabel,
+  useRemoveRecord,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
 
 type Model = Pick<
   ReturnType<typeof useRoomStudio>,
@@ -18,12 +25,12 @@ export function RoomTypes({ model }: { model: Model }) {
           title={rowLabel(type)}
           metadata={
             <>
-              <Badge kind="room">{String(type.code)}</Badge>
-              <Badge kind="room">
+              <ValueText kind="room">{String(type.code)}</ValueText>
+              <ValueText>
                 {t("types.count", {
                   count: rooms.filter((row) => row.room_type_code === type.code).length,
                 })}
-              </Badge>
+              </ValueText>
             </>
           }
           actions={

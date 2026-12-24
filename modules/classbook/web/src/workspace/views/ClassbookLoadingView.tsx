@@ -43,7 +43,7 @@ export function ClassbookLoadingView() {
         navigation={navigation}
       >
         <Panel className="ui-stack">
-          <PanelHeader title={current?.title} />
+          <PanelHeader variant="page" title={current?.title} />
           <AsyncList
             state={{ status: "loading" }}
             onRetry={() => {}}
@@ -59,8 +59,8 @@ export function ClassbookLoadingView() {
   return (
     <ModuleLayout title={t("navigation.title")} navigation={navigation}>
       <Panel className="ui-stack">
-        <PanelHeader title={t("journal.context")} />
-        <DayNavigator value={day} onChange={() => {}} week />
+        <PanelHeader variant="page" title={t("journal.context")} />
+        <DayNavigator value={day} onChange={() => {}} />
         <AsyncList
           state={{ status: "loading" }}
           onRetry={() => {}}

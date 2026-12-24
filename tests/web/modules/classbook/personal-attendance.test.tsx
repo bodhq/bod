@@ -6,11 +6,6 @@ import { apiClient } from "@core/api/client";
 import { useAuthStore } from "@core/auth/store";
 import { RecordCatalogProvider } from "@core/records/catalog";
 import { ConfirmProvider } from "@core/ui/overlays/ConfirmProvider";
-import {
-  attendancePeriodError,
-  attendanceSummary,
-  initialAttendancePeriod,
-} from "@modules/classbook/attendance/attendance";
 import { getAttendanceView } from "@modules/classbook/attendance/attendance-api";
 import { OwnAttendance } from "@modules/classbook/attendance/components/OwnAttendance";
 import { OwnAttendanceOverview } from "@modules/classbook/attendance/components/OwnAttendanceOverview";
@@ -21,6 +16,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getMyAttendance } from "../../../../modules/classbook/web/src/attendance/api";
 import { resources, workflows } from "../../fixtures/catalog";
 import { chooseOption, chooseRange, render } from "../../render";
+import { record } from "./attendance-fixture";
 
 vi.mock("@core/routing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@core/routing")>()),
@@ -49,32 +45,6 @@ function wrapper({ children }: { children: ReactNode }) {
       </RecordCatalogProvider>
     </QueryClientProvider>
   );
-}
-function record(id: string, fields: Partial<AttendanceView> = {}): AttendanceView {
-  return {
-    id,
-    student_id: "anna",
-    classbook_entry_id: `internal-${id}`,
-    status: "absent",
-    subject_name: "Matematika",
-    group_name: "1.A",
-    starts_at: "2026-11-17T07:00:00Z",
-    ends_at: "2026-11-17T07:45:00Z",
-    absence_minutes: 45,
-    excuse_state: "unresolved",
-    can_request_excuse: true,
-    is_excused: false,
-    late_minutes: null,
-    missed_minutes: 45,
-    excuse_reason: null,
-    note: "Interní poznámka učitele",
-    recorded_by: "teacher",
-    excused_by: null,
-    excused_at: null,
-    recorded_at: "2026-11-17T08:00:00Z",
-    updated_at: "2026-11-17T08:00:00Z",
-    ...fields,
-  };
 }
 let rows: AttendanceView[];
 let posts: unknown[];
@@ -408,20 +378,6 @@ it("shows a read-only guardian the context without offering submission", async (
   expect(await screen.findByText("Matematika")).toBeVisible();
   expect(screen.queryByRole("checkbox", { name: /^Vybrat/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /Omluvit|Vybrat vše/ })).toBeNull();
-});
-
-it("counts actual minutes and rejects malformed periods", () => {
-  expect(
-    attendanceSummary([
-      record("late", { absence_minutes: 7 }),
-      record("early", { absence_minutes: 12 }),
-      record("unknown", { absence_minutes: null }),
-    ]),
-  ).toEqual({ records: 3, minutes: 19, unknownMinutes: 1, pending: 0 });
-  expect(attendancePeriodError("2026-02-30", "2026-03-01")).toBeTruthy();
-  expect(attendancePeriodError("", "2026-03-01")).toBeTruthy();
-  expect(attendancePeriodError("2026-03-01", "2026-03-01")).toBeNull();
-  expect(initialAttendancePeriod().from).toMatch(/^\d{4}-\d{2}-01$/);
 });
 
 it("does not offer an already submitted absence in a new excuse draft", async () => {

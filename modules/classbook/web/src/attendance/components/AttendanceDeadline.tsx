@@ -14,6 +14,7 @@ type DeadlineRecord = Pick<
     Pick<AttendanceReviewRead, "reminder_at" | "reminder_due" | "escalation_at" | "escalation_due">
   >;
 
+// pro termin souvisejici s dochazkou, pravidla zobraz samostatne.
 export function AttendanceDeadline({
   record,
   showSignals = true,
@@ -55,6 +56,7 @@ export function AttendanceDeadline({
     </div>
   );
 }
+// pro upozorneni k terminum, zachovej textovy vyznam vedle barvy.
 export function DeadlineSignals({ record }: { record: DeadlineRecord }) {
   const { t } = useTranslation("classbook");
   return (

@@ -4,6 +4,7 @@ import type { useChannelDirectory } from "../api";
 import {
   Avatar,
   Button,
+  CreateButton,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -128,7 +129,11 @@ export function TeamWorkspace({
               onDone={() => navigate(teamId, "", "settings")}
             />
           ) : editChannel && channel?.archived_at ? (
-            <PanelHeader title={channel.name} description={t("archivedChannelHint")} />
+            <PanelHeader
+              variant="page"
+              title={channel.name}
+              description={t("archivedChannelHint")}
+            />
           ) : channel?.can_manage && team?.can_manage && !team.archived_at ? (
             <ChannelPermissions key={channel.id} channel={channel} teamName={team.name} />
           ) : directory.pending ? (
@@ -163,11 +168,11 @@ export function TeamWorkspace({
             title={t(teams.length ? "noChannels" : "noTeams")}
             action={
               !teams.length ? (
-                <Button onClick={() => navigate("new")}>{t("newTeam")}</Button>
+                <CreateButton onClick={() => navigate("new")}>{t("newTeam")}</CreateButton>
               ) : destination?.can_manage && !destination.archived_at ? (
-                <Button onClick={() => navigate(destination.id, "new-channel")}>
+                <CreateButton onClick={() => navigate(destination.id, "new-channel")}>
                   {t("createChannel")}
-                </Button>
+                </CreateButton>
               ) : undefined
             }
           />
@@ -213,6 +218,7 @@ function TeamSettings({
   return (
     <div className="ui-stack">
       <PanelHeader
+        variant="page"
         title={team.name}
         icon={<Avatar name={team.name} src={team.avatar_url} />}
         description={team.description}

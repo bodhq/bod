@@ -2,8 +2,6 @@ import type { RoomsRead } from "@bod/api-client/types.gen";
 import type { useTransferSetup } from "../hooks/useTransferSetup";
 
 import {
-  Badge,
-  BadgeGroup,
   Button,
   Checkbox,
   ChoiceGroup,
@@ -15,6 +13,7 @@ import {
   SelectionButton,
   searchText,
   useTranslation,
+  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
@@ -178,7 +177,7 @@ export function RoomTransferBoard({
                 >
                   <span className="ui-stack items-start text-left" data-compact="true">
                     <strong>{roomOption(room)}</strong>
-                    <BadgeGroup>
+                    <ValueGroup>
                       <ValueText tone={cost === undefined ? "warning" : "neutral"}>
                         {cost === undefined
                           ? t("transfers.unset")
@@ -194,12 +193,12 @@ export function RoomTransferBoard({
                       )}
                       {(changed.has(`${origin.id}/${room.id}`) ||
                         changed.has(`${room.id}/${origin.id}`)) && (
-                        <Badge kind="status" tone="info">
+                        <ValueText emphasis tone="info">
                           {t("board.changed")}
-                        </Badge>
+                        </ValueText>
                       )}
-                      {!room.is_active && <Badge kind="status">{t("room.inactive")}</Badge>}
-                    </BadgeGroup>
+                      {!room.is_active && <ValueText emphasis>{t("room.inactive")}</ValueText>}
+                    </ValueGroup>
                   </span>
                 </SelectionButton>
               );
@@ -229,7 +228,7 @@ export function RoomTransferBoard({
           )}
         </div>
         <section
-          className="ui-stack route-exception-editor"
+          className="ui-stack ui-context-pane"
           data-compact="true"
           aria-label={t("board.selection")}
         >

@@ -2,6 +2,7 @@ import type { SourceContext } from "@bod/api-client";
 
 import { dateLabel, useTranslation } from "@bod/core";
 
+// pro podrobnosti zdroje zpravy, nezobrazuj skryta pole.
 export function SourceDetails({
   title,
   context,

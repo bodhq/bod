@@ -1,15 +1,19 @@
 import {
+  CreateButton,
   LoadingState,
   ModuleLayout,
   Panel,
   PanelHeader,
   Skeleton,
+  usePermissions,
   useQueryValue,
   useTranslation,
 } from "@bod/core";
 
+import { FormLibraryFilters } from "../../library/components/FormLibraryFilters";
 import "../../styles.css";
 
+// pri prvnim nacteni knihovny, pri obnove zachovej polozky.
 export function FormLibraryPlaceholder() {
   return (
     <ul className="form-library">
@@ -26,12 +30,17 @@ export function FormLibraryPlaceholder() {
 
 export function FormsLoadingView() {
   const { t } = useTranslation("forms");
+  const canWrite = usePermissions()("forms.write");
   const [selected] = useQueryValue("form");
   return (
     <ModuleLayout title={t("pageTitle")}>
       <Panel>
-        <PanelHeader title={t("pageTitle")} />
-        {selected ? <LoadingState layout="detail" /> : <Skeleton variant="control" />}
+        <PanelHeader
+          variant="page"
+          title={selected === "new" ? t("newForm") : t("pageTitle")}
+          actions={!selected && canWrite && <CreateButton disabled>{t("newForm")}</CreateButton>}
+        />
+        {selected ? <LoadingState layout="detail" /> : <FormLibraryFilters />}
       </Panel>
       {!selected && <FormLibraryPlaceholder />}
     </ModuleLayout>

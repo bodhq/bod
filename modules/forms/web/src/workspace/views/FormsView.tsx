@@ -40,6 +40,7 @@ export function FormsView() {
         ) : (
           <Panel>
             <PanelHeader
+              variant="page"
               title={t("pageTitle")}
               actions={
                 <NavigationButton size="default" onClick={close}>

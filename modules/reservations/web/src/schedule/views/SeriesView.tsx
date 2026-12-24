@@ -40,6 +40,7 @@ export function SeriesView({ book, roomIds }: { book: () => void; roomIds: Set<s
     return (
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={t("booking.series")}
           actions={canBook && <Button onClick={book}>{t("booking.createSeries")}</Button>}
         />

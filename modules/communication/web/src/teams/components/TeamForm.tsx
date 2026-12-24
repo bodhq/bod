@@ -17,6 +17,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { schoolRole, useTeachingChoices } from "@bod/school";
+import { LockKeyhole, Megaphone, MessagesSquare } from "lucide-react";
 import { useState } from "react";
 
 import { InvitePicker, PeoplePicker } from "../../people/components/PeoplePicker";
@@ -316,21 +317,28 @@ export function ChannelForm({
       <ChoiceGroup<NonNullable<ChannelCreate["mode"]>>
         label={t("channelMode")}
         showLabel
-        layout="list"
+        layout="methods"
         value={mode}
         onChange={setMode}
         options={[
           {
             value: "discussion",
+            icon: <MessagesSquare size={20} aria-hidden="true" />,
             label: t("channelDiscussion"),
             description: t("teamChannelDefault"),
           },
           {
             value: "announcement",
+            icon: <Megaphone size={20} aria-hidden="true" />,
             label: t("channelAnnouncement"),
             description: t("channelAnnouncementHint"),
           },
-          { value: "private", label: t("channelPrivate"), description: t("channelPrivateHint") },
+          {
+            value: "private",
+            icon: <LockKeyhole size={20} aria-hidden="true" />,
+            label: t("channelPrivate"),
+            description: t("channelPrivateHint"),
+          },
         ]}
       />
       {isPrivate &&

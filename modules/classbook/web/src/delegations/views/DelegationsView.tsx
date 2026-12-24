@@ -53,6 +53,7 @@ export function MyDelegationsButton() {
   );
 }
 
+// pro povereni v tridnici, nezamenuj s obecnou spravou roli.
 export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
@@ -145,6 +146,7 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
   ) : (
     <Panel>
       <PanelHeader
+        variant="page"
         title={t("delegations.title")}
         actions={
           manage ? (

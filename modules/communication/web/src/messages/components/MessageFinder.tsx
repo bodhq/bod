@@ -1,5 +1,6 @@
 import {
   ChoiceGroup,
+  ClearFiltersButton,
   DateRangePicker,
   EmptyState,
   ErrorState,
@@ -14,7 +15,7 @@ import {
   useTranslation,
   WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeft, FilterX, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useConversationTitles } from "../../conversations/api";
@@ -23,6 +24,7 @@ import { messageApi } from "../api";
 import { type SearchResultOrigin, useChatSession } from "./ChatSession";
 import { MessageResult } from "./MessageResult";
 
+// pro hledani ve zpravach, jednotlive nalezy zobraz pres MessageResult.
 export function MessageFinder({
   filesOnly = false,
   onOpen,
@@ -217,17 +219,15 @@ export function MessageFinder({
           </div>
         )}
         {filtered && (
-          <NavigationButton
-            size="default"
-            aria-label={t("chat.clearFilters")}
+          <ClearFiltersButton
             onClick={() => {
               setDates({ from: "", to: "" });
               setAttachments("all");
               runSearch();
             }}
           >
-            <FilterX size={16} /> {t("chat.clearFilters")}
-          </NavigationButton>
+            {t("chat.clearFilters")}
+          </ClearFiltersButton>
         )}
         <ReferenceCardsError source={references} />
         {!ready ? (

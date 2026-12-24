@@ -1,5 +1,6 @@
 import { ErrorState, NavigationButton, Panel, useTranslation } from "@bod/core";
 
+// pri selhani zive aktivity, pri cekani ponech prubezny stav.
 export function LiveFailure({
   error,
   onRetry,

@@ -1,5 +1,6 @@
 import {
   Avatar,
+  ClearFiltersButton,
   EmptyState,
   ErrorState,
   Input,
@@ -106,9 +107,9 @@ export function SavedMessages({
             description={term ? undefined : t("chat.savedHint")}
             action={
               term ? (
-                <NavigationButton size="default" onClick={() => setQuery("")}>
+                <ClearFiltersButton onClick={() => setQuery("")}>
                   {t("clearSearch")}
-                </NavigationButton>
+                </ClearFiltersButton>
               ) : undefined
             }
           />

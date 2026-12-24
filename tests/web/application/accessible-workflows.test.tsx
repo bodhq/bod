@@ -221,7 +221,7 @@ it("finds a resource record on a later API page instead of searching only the cu
   );
   render(<ResourceManager resource={getResource("subjects")} />, { wrapper });
   await screen.findByRole("heading", { name: "Předmět 0" });
-  fireEvent.change(screen.getByRole("textbox", { name: "Hledat: Předměty" }), {
+  fireEvent.change(screen.getByRole("searchbox", { name: "Hledat: Předměty" }), {
     target: { value: "Algebra" },
   });
   expect(await screen.findByRole("heading", { name: "Algebra pro pokročilé" })).toBeVisible();
@@ -271,7 +271,7 @@ it("shows the student's name and individual approved and rejected decisions from
     }),
   );
   render(<OwnExcuses />, { wrapper });
-  expect(await screen.findByText("Anna Nováková", { selector: ".ui-badge-label" })).toBeVisible();
+  expect(await screen.findByText("Anna Nováková")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Detail žádosti" }));
   const dialog = screen.getByRole("dialog", { name: "Omluvenka a rozhodnutí" });
   expect(await within(dialog).findByText("Matematika")).toBeVisible();

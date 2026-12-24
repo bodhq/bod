@@ -167,7 +167,6 @@
 .grading-entry-context > :last-child {
   flex-grow: 2;
 }
-.grading-subjects,
 .grading-results,
 .grading-copy,
 .grading-summary {
@@ -175,7 +174,6 @@
   min-inline-size: 0;
   gap: var(--bod-space-1);
 }
-.grading-subject,
 .grading-result {
   display: grid;
   width: 100%;
@@ -201,8 +199,7 @@
   grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto auto;
   padding-block: var(--bod-space-1);
 }
-.grading-result-value,
-.grading-subject > strong {
+.grading-result-value {
   font-weight: var(--bod-type-bold);
   font-size: var(--bod-type-section);
   font-variant-numeric: tabular-nums;
@@ -211,8 +208,7 @@
   white-space: normal;
   text-align: center;
 }
-.grading-result > svg,
-.grading-subject > svg {
+.grading-result > svg {
   color: var(--color-text-secondary);
 }
 .grading-overview {
@@ -274,11 +270,6 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-}
-@container (width > 56rem) {
-  .grading-return {
-    display: none;
-  }
 }
 @container results (width < 27rem) {
   .grading-result {

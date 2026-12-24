@@ -14,6 +14,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { useState } from "react";
+// pro upravu pravidel hodnoceni, pro jejich kontrolu pouzij PolicyReview.
 export function PolicyForm({
   previous,
   initialYear,

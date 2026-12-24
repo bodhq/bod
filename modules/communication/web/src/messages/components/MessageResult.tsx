@@ -28,6 +28,7 @@ function excerpt(body: string, term: string) {
   );
 }
 
+// pro nalezenou zpravu s cestou do vlakna, pro hledani pouzij MessageFinder.
 export function MessageResult({
   term = "",
   message,

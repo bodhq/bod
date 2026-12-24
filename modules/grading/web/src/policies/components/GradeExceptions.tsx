@@ -111,6 +111,7 @@ function ExceptionDetail({ id, onRevoked }: { id: string; onRevoked?: () => void
   );
 }
 
+// pro nedostupne hodnoceni s duvodem, nezobrazuj je jako nulovou znamku.
 export function BlockedGrade({
   grade,
   error,

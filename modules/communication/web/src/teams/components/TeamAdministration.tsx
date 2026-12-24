@@ -74,7 +74,7 @@ function Owners({ team, members, onDone }: TeamContext & { onDone: () => void })
   const action = t(transfer ? "transferTeam" : "addOwner");
   return (
     <div className="ui-stack">
-      <PanelHeader title={team.name} description={t("ownerAccess")} />
+      <PanelHeader variant="page" title={team.name} description={t("ownerAccess")} />
       <SettingsList>
         <SettingRow title={t("ownersTab")}>
           <ChoiceGroup<OwnershipChange["operation"]>
@@ -174,7 +174,7 @@ function AccessHistory({ team, members, channels }: TeamContext & { channels: Ch
   const events = history.data ?? [];
   return (
     <div className="ui-stack">
-      <PanelHeader title={team.name} />
+      <PanelHeader variant="page" title={team.name} />
       {history.isError ? (
         <ErrorState error={history.error} onRetry={history.refetch} />
       ) : history.isPending ? (

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { roomOption } from "../connections";
 import { transferLevels } from "../transfer-draft";
 
+// pro vysvetleni znacek presunu, dostupnost vyjadri i textem.
 export function TransferLegend() {
   const { t } = useTranslation("rooms");
   return (
@@ -28,6 +29,7 @@ export function TransferLegend() {
   );
 }
 
+// pro prehled pokryti presunu, nezname hodnoty nevykladej jako nulove.
 export function TransferCoverage({
   coverage,
   onSelect,

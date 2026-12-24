@@ -21,6 +21,6 @@
     "@bod/assignments": "workspace:*"
   },
   "scripts": {
-    "build": "BOD_MODULE=grading pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=grading corepack pnpm --filter @bod/web build"
   }
 }

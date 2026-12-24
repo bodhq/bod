@@ -85,6 +85,7 @@ export function ReferenceCards({
   return <Cards.Provider value={state}>{children}</Cards.Provider>;
 }
 
+// pri selhani odkazu ve zprave, samotnou zpravu ponech citelnou.
 export function ReferenceCardsError({ source }: { source?: ReturnType<typeof useReferenceCards> }) {
   const context = useContext(Cards);
   const state = source ?? context;
@@ -121,6 +122,7 @@ export function useReferenceTarget(card?: ReferenceCard) {
   return href?.startsWith("/app/") ? href : undefined;
 }
 
+// pro nahled odkazovaneho zaznamu, respektuj dostupnost zdroje.
 export function RecordPreview({ card, children }: { card: ReferenceCard; children: ReactNode }) {
   const Preview = useExtension(`records.preview.${card.source_type ?? ""}`);
   return Preview &&

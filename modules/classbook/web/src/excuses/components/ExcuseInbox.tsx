@@ -1,12 +1,12 @@
 import {
   Button,
+  ClearFiltersButton,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
   MoreRows,
   i18n as moduleI18n,
-  NavigationButton,
   Panel,
   PanelHeader,
   useTranslation,
@@ -38,6 +38,7 @@ export function ExcuseInbox() {
     <section className="ui-stack" aria-label={moduleI18n.t("classbook:copy.requestsToProcess")}>
       <Panel as="div" className="ui-stack">
         <PanelHeader
+          variant="page"
           title={moduleI18n.t("classbook:copy.excuseRequestsToProcess")}
           description={t("excuses.inboxDescription")}
           actions={
@@ -82,9 +83,9 @@ export function ExcuseInbox() {
           <EmptyState
             title={moduleI18n.t("classbook:copy.noExcuseRequestsMatchTheSearch")}
             action={
-              <NavigationButton size="default" onClick={() => setSearch("")}>
+              <ClearFiltersButton onClick={() => setSearch("")}>
                 {moduleI18n.t("classbook:copy.clearSearch")}
-              </NavigationButton>
+              </ClearFiltersButton>
             }
           />
         ) : (

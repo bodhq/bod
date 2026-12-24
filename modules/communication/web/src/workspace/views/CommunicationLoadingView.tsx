@@ -12,6 +12,7 @@ import {
 } from "@bod/core";
 import { MessagesSquare, Users } from "lucide-react";
 
+// pro spolecnou plochu konverzaci, zachovej navrat ze zpravy.
 export function CommunicationLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation("communication");
   const [paneValue, setPane] = useQueryValue("pane", "chats");
@@ -19,6 +20,7 @@ export function CommunicationLayout({ children }: { children: ReactNode }) {
   return (
     <ModuleLayout
       variant="workspace"
+      contentKey={pane}
       title={t("pageTitle")}
       navigation={
         <ViewSwitcher
@@ -47,6 +49,7 @@ export function CommunicationLayout({ children }: { children: ReactNode }) {
   );
 }
 
+// pri nacitani seznamu konverzaci, prazdny stav zobraz samostatne.
 export function ConversationPlaceholders() {
   return (
     <ul className="communication-chat-group" aria-hidden="true" inert>
@@ -86,6 +89,7 @@ export function CommunicationPlaceholder() {
   );
 }
 
+// pri nacitani vlakna, po selhani zobraz moznost opakovani.
 export function ConversationSkeleton() {
   const { t } = useTranslation("communication");
   return (

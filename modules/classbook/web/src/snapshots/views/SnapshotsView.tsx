@@ -52,6 +52,7 @@ function SnapshotList() {
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={t("snapshots.title")}
         description={t("snapshots.hint")}
         actions={

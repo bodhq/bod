@@ -22,6 +22,7 @@ const icons: Record<string, LucideIcon> = {
   check: ClipboardList,
 };
 
+// pro prechod mezi castmi tridnice, filtry ponech u dat.
 export function ClassbookNavigation({
   views,
   active,
@@ -48,6 +49,7 @@ export function ClassbookNavigation({
         query.delete("request");
         query.delete("absenceDay");
         return {
+          id: view.id,
           title: view.id === "students" ? t("review.title") : view.title,
           href: `${pathname}?${query}`,
           icon: icons[view.id] ?? BookOpen,

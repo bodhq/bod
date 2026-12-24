@@ -65,14 +65,14 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
     ready &&
     chosen &&
     (can("classbook.write") ||
-      next ||
       (!showFilters && (hasGroupFilter || hasStatusFilter || can("classbook.manage"))));
   return (
     <section className="lesson-journal" aria-label={t("copy.dayAndLesson")}>
       <div className="ui-split journal-workbench">
-        <Panel as="div" className="journal-context ui-context-pane">
+        <Panel as="div" className="journal-context ui-context-pane" data-sticky>
           <div className="journal-desktop">
             <PanelHeader
+              variant="page"
               title={t("journal.lessons")}
               description={
                 ready && pages.length
@@ -81,18 +81,11 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
               }
             />
           </div>
-          <div className="journal-day">
-            <DayNavigator
-              compact
-              week
-              value={day}
-              onChange={(value) => navigate(() => setDay(value))}
-            />
-          </div>
-          <div className="journal-mobile journal-quick-select">
-            <DayNavigator compact value={day} onChange={(value) => navigate(() => setDay(value))} />
+          <div className="journal-quick-select">
+            <DayNavigator value={day} onChange={(value) => navigate(() => setDay(value))} />
             {hasTools && (
               <NavigationButton
+                className="journal-mobile"
                 aria-label={t("journal.tools")}
                 title={t("journal.tools")}
                 aria-expanded={toolsOpen}
@@ -153,33 +146,42 @@ export function LessonJournal({ onDirtyChange }: { onDirtyChange: (dirty: boolea
             )}
           </div>
           {ready && chosen && <JournalLessons model={model} />}
+          {ready && (next || pages.length > 0) && (
+            <div className={next ? "page-actions" : "journal-mobile"}>
+              {pages.length > 0 && (
+                <span className="journal-mobile">
+                  {t("journal.progress", { completed, total: pages.length })}
+                </span>
+              )}
+              {next && (
+                <NavigationButton
+                  size="default"
+                  title={t("journal.nextTitle", {
+                    date: dateLabel(next.starts, true),
+                    subject: [
+                      names.subjects?.[next.entry?.subject_id ?? next.lesson?.subject_id ?? ""] ??
+                        t("copy.scheduledTeaching"),
+                      names.teaching_groups?.[next.entry?.group_id ?? next.lesson?.group_id ?? ""],
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
+                  })}
+                  onClick={() =>
+                    navigate(() =>
+                      setSelected(journalIdentity(next), {
+                        den: schoolDay(next.starts),
+                        journalGroup: group,
+                      }),
+                    )
+                  }
+                >
+                  <ArrowRight size={17} aria-hidden="true" />
+                  {t(schoolScope ? "journal.reviewNext" : "journal.next")}
+                </NavigationButton>
+              )}
+            </div>
+          )}
           <div className="journal-tools" data-open={toolsOpen || !chosen}>
-            {ready && next && (
-              <Button
-                variant="secondary"
-                title={t("journal.nextTitle", {
-                  date: dateLabel(next.starts, true),
-                  subject: [
-                    names.subjects?.[next.entry?.subject_id ?? next.lesson?.subject_id ?? ""] ??
-                      t("copy.scheduledTeaching"),
-                    names.teaching_groups?.[next.entry?.group_id ?? next.lesson?.group_id ?? ""],
-                  ]
-                    .filter(Boolean)
-                    .join(", "),
-                })}
-                onClick={() =>
-                  navigate(() =>
-                    setSelected(journalIdentity(next), {
-                      den: schoolDay(next.starts),
-                      journalGroup: group,
-                    }),
-                  )
-                }
-              >
-                <ArrowRight size={17} aria-hidden="true" />
-                {t(schoolScope ? "journal.reviewNext" : "journal.next")}
-              </Button>
-            )}
             {can("classbook.write") && (
               <Button variant="secondary" onClick={() => navigate(() => setExtra(true))}>
                 <Plus size={17} aria-hidden="true" />

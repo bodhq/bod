@@ -50,7 +50,11 @@ export function StudentActivities() {
 
   return (
     <Panel className="ui-stack">
-      <PanelHeader title={t("activity.quizzes")} description={t("activity.listHint")} />
+      <PanelHeader
+        variant="page"
+        title={t("activity.quizzes")}
+        description={t("activity.listHint")}
+      />
       {!rows.length ? (
         <EmptyState title={t("activity.empty")} />
       ) : (

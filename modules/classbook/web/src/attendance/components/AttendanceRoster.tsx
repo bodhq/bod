@@ -1,24 +1,25 @@
 import type { LessonStudent, MarkAttendance } from "@bod/api-client/types.gen";
 
 import {
+  ActionDropdown,
   Checkbox,
-  ChoiceGroup,
   ContentColumns,
   Input,
+  MenuAction,
   NavigationButton,
   searchText,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { Check, Clock3, LogOut, NotebookPen, X } from "lucide-react";
-import { useState } from "react";
+import { Clock3, LogOut, NotebookPen, Undo2 } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 const statuses = [
-  { id: "present", labelKey: "copy.present", icon: Check, tone: undefined },
-  { id: "absent", labelKey: "copy.missing", icon: X, tone: "danger" },
-  { id: "late", labelKey: "copy.late", icon: Clock3, tone: "warning" },
-  { id: "released_early", labelKey: "copy.earlyDeparture", icon: LogOut, tone: "info" },
+  { id: "present", labelKey: "copy.present", tone: undefined },
+  { id: "absent", labelKey: "copy.missing", tone: "danger" },
+  { id: "late", labelKey: "copy.late", tone: "warning" },
+  { id: "released_early", labelKey: "copy.earlyDeparture", tone: "info" },
 ] as const;
 
 type RosterProps = {
@@ -40,9 +41,7 @@ function StudentAttendance({
   person,
   position,
   value,
-  expanded,
-  onExpand,
-  direct,
+  invalid,
   onChange,
   readOnly,
   disabled,
@@ -51,9 +50,7 @@ function StudentAttendance({
   person: LessonStudent;
   position: number;
   value: MarkAttendance;
-  expanded: boolean;
-  onExpand: () => void;
-  direct: boolean;
+  invalid: boolean;
 }) {
   const { t } = useTranslation("classbook");
   const { name, student_id: id, attendance } = person;
@@ -61,16 +58,26 @@ function StudentAttendance({
   const minutes = minuteField(value.status);
   const absent = value.status === "absent";
   const missing = readOnly && !attendance;
-  const showChoices = !readOnly && !decided && (direct || expanded);
+  const editable = !readOnly && !decided;
+  const [editor, setEditor] = useState<"minutes" | "note" | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const showMinutes = editable && minutes && (editor === "minutes" || invalid);
+  const showNote = editor === "note";
+  useLayoutEffect(() => {
+    if (editor === "note" || (editor === "minutes" && minutes)) input.current?.select();
+  }, [editor, minutes]);
   const hasDetails = !!(value.note || attendance?.excuse_reason);
   const selection = statuses.find((item) => item.id === value.status);
-  const changeStatus = (status: MarkAttendance["status"]) =>
+  const changeStatus = (status: MarkAttendance["status"]) => {
+    if (status === value.status) return;
     onChange(id, {
       status,
       late_minutes: status === "late" ? Math.min(value.late_minutes ?? 5, maxMinutes) : null,
       missed_minutes:
         status === "released_early" ? Math.min(value.missed_minutes ?? 5, maxMinutes) : null,
     });
+  };
   return (
     <li className="attendance-person" value={position}>
       <div className="attendance-person-line">
@@ -78,26 +85,27 @@ function StudentAttendance({
           {position}
         </span>
         <div className="attendance-identity">
-          {readOnly || decided || direct || minutes ? (
+          {!editable ? (
             <span className="attendance-name">{name}</span>
           ) : (
             <Checkbox
+              variant="exclude"
               label={name}
               aria-label={t("copy.absent2", { value0: name })}
               checked={absent}
               disabled={disabled}
-              onChange={(event) => changeStatus(event.target.checked ? "absent" : "present")}
+              onChange={(event) => {
+                if (editor === "minutes") setEditor(null);
+                changeStatus(event.target.checked ? "absent" : "present");
+              }}
             />
           )}
-          {(readOnly || decided || (!showChoices && (absent || minutes))) && (
+          {(readOnly || decided || absent || minutes) && (
             <ValueGroup>
               {(!absent || !decided) && (
                 <ValueText tone={missing ? "neutral" : selection?.tone}>
                   {t(missing || !selection ? "copy.notRecorded2" : selection.labelKey)}
-                  {minutes &&
-                    (readOnly || decided || !expanded) &&
-                    value[minutes] != null &&
-                    ` ${value[minutes]} ${t("copy.min")}`}
+                  {minutes && value[minutes] != null && ` ${value[minutes]} ${t("copy.min")}`}
                 </ValueText>
               )}
               {decided && (
@@ -108,44 +116,99 @@ function StudentAttendance({
             </ValueGroup>
           )}
         </div>
-        {(!readOnly || hasDetails) && (
-          <NavigationButton
-            aria-label={t("copy.details2", { value0: name })}
-            title={
-              readOnly || direct || decided ? t("copy.attendanceNote") : t("journal.editAttendance")
-            }
-            aria-expanded={expanded}
-            onClick={onExpand}
-          >
-            {direct || readOnly || decided || hasDetails ? (
-              <NotebookPen size={17} aria-hidden="true" />
-            ) : (
-              <Clock3 size={17} aria-hidden="true" />
+        {editable ? (
+          <ActionDropdown
+            lazy
+            align="end"
+            triggerRef={trigger}
+            label={t("copy.attendance2", { value0: name })}
+            trigger={(props) => (
+              <NavigationButton
+                {...props}
+                aria-label={t("copy.details2", { value0: name })}
+                title={t("journal.editAttendance")}
+                disabled={disabled}
+              >
+                {hasDetails ? (
+                  <NotebookPen size={17} aria-hidden="true" />
+                ) : (
+                  <Clock3 size={17} aria-hidden="true" />
+                )}
+              </NavigationButton>
             )}
-          </NavigationButton>
+          >
+            {(close) => (
+              <>
+                <MenuAction
+                  size="default"
+                  onClick={() => {
+                    close();
+                    changeStatus("late");
+                    setEditor("minutes");
+                  }}
+                >
+                  <Clock3 size={17} aria-hidden="true" />
+                  {t("journal.lateArrival")}
+                </MenuAction>
+                <MenuAction
+                  size="default"
+                  onClick={() => {
+                    close();
+                    changeStatus("released_early");
+                    setEditor("minutes");
+                  }}
+                >
+                  <LogOut size={17} aria-hidden="true" />
+                  {t("attendance.early")}
+                </MenuAction>
+                <MenuAction
+                  size="default"
+                  disabled={invalid}
+                  onClick={() => {
+                    close();
+                    setEditor("note");
+                  }}
+                >
+                  <NotebookPen size={17} aria-hidden="true" />
+                  {t("copy.note")}
+                </MenuAction>
+                {minutes && (
+                  <MenuAction
+                    size="default"
+                    onClick={() => {
+                      close();
+                      changeStatus("present");
+                      setEditor(null);
+                    }}
+                  >
+                    <Undo2 size={17} aria-hidden="true" />
+                    {t("journal.fullLesson")}
+                  </MenuAction>
+                )}
+              </>
+            )}
+          </ActionDropdown>
+        ) : (
+          (!readOnly || hasDetails) && (
+            <NavigationButton
+              ref={trigger}
+              aria-label={t("copy.details2", { value0: name })}
+              title={t("copy.attendanceNote")}
+              aria-expanded={showNote}
+              onClick={() => setEditor(showNote ? null : "note")}
+            >
+              <NotebookPen size={17} aria-hidden="true" />
+            </NavigationButton>
+          )
         )}
       </div>
-      {(expanded || showChoices) && (
+      {(showMinutes || showNote) && (
         <div className="attendance-details">
-          {showChoices && (
-            <ChoiceGroup
-              layout="grid"
-              className="attendance-statuses"
-              label={t("copy.attendance2", { value0: name })}
-              optionContext={name}
-              value={value.status}
-              disabled={disabled}
-              options={statuses.map((status) => ({
-                value: status.id,
-                label: t(status.labelKey),
-                icon: <status.icon size={16} aria-hidden="true" />,
-                tone: status.tone,
-              }))}
-              onChange={changeStatus}
-            />
-          )}
-          {showChoices && minutes && (
+          {showMinutes && minutes && (
             <Input
+              ref={input}
+              fieldWidth="short"
+              onFocus={() => setEditor("minutes")}
               type="number"
               label={value.status === "late" ? t("copy.lateMinutes") : t("copy.missedMinutes")}
               aria-label={t("copy.label3", {
@@ -164,9 +227,10 @@ function StudentAttendance({
               }
             />
           )}
-          {expanded &&
+          {showNote &&
             (!readOnly ? (
               <Input
+                ref={input}
                 label={t("copy.internalNote", { value0: name })}
                 value={value.note ?? ""}
                 maxLength={10000}
@@ -176,12 +240,22 @@ function StudentAttendance({
             ) : (
               value.note && <p>{value.note}</p>
             ))}
-          {expanded && attendance?.excuse_reason && (
+          {showNote && attendance?.excuse_reason && (
             <p>
               {t("copy.reasonForExcuse")}
               {attendance.excuse_reason}
             </p>
           )}
+          <NavigationButton
+            size="default"
+            disabled={invalid}
+            onClick={() => {
+              setEditor(null);
+              trigger.current?.focus();
+            }}
+          >
+            {t("journal.closeDetails")}
+          </NavigationButton>
         </div>
       )}
     </li>
@@ -191,10 +265,9 @@ function StudentAttendance({
 export function AttendanceRoster({ participants, records, ...props }: RosterProps) {
   const { t } = useTranslation("classbook");
   const [query, setQuery] = useState("");
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const byId = new Map(records.map((record) => [record.student_id, record]));
   const count = { present: 0, absent: 0, late: 0, released_early: 0, unrecorded: 0 };
-  const direct = participants.length <= 4;
+  const singleColumn = participants.length <= 4;
   const filter = searchText(query);
   const rows = participants
     .map((person, index) => {
@@ -218,16 +291,7 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
           person={person}
           value={value}
           position={index + 1}
-          direct={direct}
-          expanded={invalid || expanded.has(id)}
-          onExpand={() =>
-            setExpanded((previous) => {
-              const next = new Set(previous);
-              if (!invalid && next.has(id)) next.delete(id);
-              else next.add(id);
-              return next;
-            })
-          }
+          invalid={invalid}
           {...props}
         />
       );
@@ -269,10 +333,10 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
           />
         )}
       </div>
-      {!props.readOnly && !direct && <p className="attendance-hint">{t("journal.markHint")}</p>}
+      {!props.readOnly && <p className="attendance-hint">{t("journal.markHint")}</p>}
       {!rows.length ? (
         <p role="status">{t("journal.noMatch")}</p>
-      ) : direct || rows.length === 1 ? (
+      ) : singleColumn || rows.length === 1 ? (
         <ol>{rows}</ol>
       ) : (
         <ContentColumns layout="paired" className="attendance-lists">

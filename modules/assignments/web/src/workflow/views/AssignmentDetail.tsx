@@ -23,6 +23,7 @@ import {
   useQueryValue,
   useReferenceNames,
   useTranslation,
+  ValueText,
   ViewSwitcher,
 } from "@bod/core";
 import { ClipboardCheck, FileText, History, Users } from "lucide-react";
@@ -138,6 +139,7 @@ export function AssignmentDetail({
         <div className="ui-stack">
           <Panel className="ui-stack">
             <PanelHeader
+              variant="page"
               title={assignment.title}
               description={[subject, group, !editable && assignment.author_name]
                 .filter(Boolean)
@@ -165,9 +167,11 @@ export function AssignmentDetail({
                     {t("due")} <DateText value={assignment.due_at} includeTime />
                   </strong>
                   {student && assignment.own_workflow_state ? (
-                    <span>{t(`board.state.${assignment.own_workflow_state}`)}</span>
+                    <ValueText emphasis>
+                      {t(`board.state.${assignment.own_workflow_state}`)}
+                    </ValueText>
                   ) : (
-                    <span>{t(assignment.status)}</span>
+                    <ValueText emphasis>{t(assignment.status)}</ValueText>
                   )}
                 </div>
                 <TextContent>{assignment.instructions}</TextContent>
