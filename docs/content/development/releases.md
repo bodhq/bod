@@ -148,7 +148,8 @@ s oddělenými databázemi a dočasnými adresáři a vynucuje práh pokrytí.
 Pro měření řádků v obou částech používá CI na Pythonu 3.12
 `COVERAGE_CORE=sysmon`. Místní výchozí režim zůstává beze změny.
 Každá část předá vedle pokrytí i otisk původního výběru a otisky případů,
-u nichž pytest zaznamenal přípravu. Započítá se i případ přeskočený během
+u nichž pytest zaznamenal přípravu i úklid. Chybějící potvrzení od libovolného
+procesu nebo chybějící úklid způsobí chybu. Započítá se i případ přeskočený během
 přípravy. Názvy případů ani hodnoty parametrů se do tohoto seznamu neukládají.
 Úloha `api-tests` ověří shodu původního výběru, úplnost obou částí dohromady
 a absenci duplicit. Teprve poté spojí zasažené řádky zdrojů.
@@ -189,9 +190,12 @@ Pokud se přeskočí všechny integrační scénáře, kontrola selže. V CI se 
 u integrací měří doba přípravy, provedení a úklidu. Dva procesy používají
 samostatné databáze ve stejné dočasné službě PostgreSQL. Každý scénář má
 vlastní schéma. Tím se procesy při migraci vzájemně neblokují na stejném
-databázovém zámku. Místní běh je standardně sériový. Pro souběh vytvořte
+databázovém zámku. V CI předává pytest integrační případy procesům v opačném
+pořadí než při běžném místním sběru. Dokončení souběžných případů může mít jiné
+pořadí. Po doběhnutí nesmí v žádné z obou databází zůstat schéma s předponou
+`bod_test_`. Místní běh je standardně sériový. Pro souběh vytvořte
 dvě prázdné testovací databáze na určeném serveru. Jejich názvy předejte
-v `BOD_TEST_DATABASES` oddělené čárkou a nastavte `PYTEST_ADDOPTS="-n 2 --maxschedchunk=2"`.
+v `BOD_TEST_DATABASES` oddělené čárkou a nastavte `PYTEST_ADDOPTS="-n 2 --maxschedchunk=2 -p tests.api.support.reverse"`.
 Testy databáze samy nevytvářejí ani neodstraňují.
 
 ```sh

@@ -21,23 +21,31 @@ class Selection:
         self.path = path
         self.part = part
         self.expected: set[str] = set()
+        self.missing_worker = False
         self.started: list[str] = []
+        self.finished: list[str] = []
 
     @pytest.hookimpl(optionalhook=True)
     def pytest_testnodedown(self, node: Any) -> None:
         # xdist sbira testy v jednotlivych procesech, ne v ridicim procesu
         if data := getattr(node, "workeroutput", {}).get("api_selection"):
             self.expected.add(data)
+        else:
+            self.missing_worker = True
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         if report.when == "setup":
             self.started.append(fingerprint(report.nodeid))
+        elif report.when == "teardown":
+            self.finished.append(fingerprint(report.nodeid))
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         if exitstatus or session.config.option.collectonly:
             return
-        if len(self.expected) != 1:
+        if self.missing_worker or len(self.expected) != 1:
             raise pytest.UsageError("Procesy API nepotvrdily shodný výběr testů.")
+        if sorted(self.started) != sorted(self.finished):
+            raise pytest.UsageError("Některé případy API nemají potvrzený úklid.")
         self.path.write_text(
             json.dumps(
                 {

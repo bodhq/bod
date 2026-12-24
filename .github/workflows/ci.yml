@@ -181,7 +181,20 @@ jobs:
           TEST_POSTGRES_URL: postgresql+psycopg://bod:bod@localhost:5432/bod
           TEST_REDIS_URL: redis://localhost:6379/0
           BOD_TEST_DATABASES: bod,bod_second
-          PYTEST_ADDOPTS: -n 2 --maxschedchunk=2 -p tests.api.support.timings --durations=10
+          PYTEST_ADDOPTS: >-
+            -n 2 --maxschedchunk=2 -p tests.api.support.reverse
+            -p tests.api.support.timings --durations=10
+      - name: Require clean databases after integration tests
+        if: always() && !cancelled()
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for database in bod bod_second; do
+            remaining=$(docker exec "$POSTGRES_CONTAINER" psql -U bod -d "$database" -XAt -v ON_ERROR_STOP=1 \
+              -c "SELECT count(*) FROM pg_namespace WHERE starts_with(nspname, 'bod_test_')")
+            echo "$database  $remaining"
+            test "$remaining" = 0
+          done
   browser:
     needs: changes
     if: needs.changes.outputs.web == 'true'

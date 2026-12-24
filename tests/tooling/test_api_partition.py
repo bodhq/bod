@@ -10,10 +10,12 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
 from coverage import CoverageData
 
 from tests.api.support.coverage_report import combined_percent, selection_count
 from tests.api.support.partition import (
+    Selection,
     fingerprint,
     pytest_collection_modifyitems,
     selection_id,
@@ -77,6 +79,33 @@ class ApiPartition(unittest.TestCase):
             write("even", [names[0]])
             with self.assertRaisesRegex(ValueError, "původnímu"):
                 selection_count(folder)
+
+    def test_rejects_missing_worker_proof_and_missing_teardown(self):
+        session = SimpleNamespace(
+            config=SimpleNamespace(option=SimpleNamespace(collectonly=False))
+        )
+        with TemporaryDirectory() as work:
+            target = Path(work) / "selection.json"
+            proof = selection_id([fingerprint("case")])
+            for missing in ("worker", "teardown"):
+                with self.subTest(missing=missing):
+                    selection = Selection(target, "even")
+                    selection.pytest_testnodedown(
+                        SimpleNamespace(workeroutput={"api_selection": proof})
+                    )
+                    selection.pytest_runtest_logreport(
+                        SimpleNamespace(when="setup", nodeid="case")
+                    )
+                    if missing == "worker":
+                        selection.pytest_testnodedown(SimpleNamespace(workeroutput={}))
+                        selection.pytest_runtest_logreport(
+                            SimpleNamespace(when="teardown", nodeid="case")
+                        )
+                    with self.assertRaisesRegex(
+                        pytest.UsageError, "Procesy" if missing == "worker" else "úklid"
+                    ):
+                        selection.pytest_sessionfinish(session, 0)
+                    self.assertFalse(target.exists())
 
     def test_worker_reports_include_parametrized_and_skipped_cases(self):
         with TemporaryDirectory() as work:
