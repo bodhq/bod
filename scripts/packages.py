@@ -12,8 +12,8 @@ import tarfile
 import tomllib
 from pathlib import Path
 
-from deploy.manager.artifacts import linux_platform
 from deploy.manager.images import INSTALLER_IMAGES, SERVICE_IMAGES
+from deploy.manager.platforms import host_architecture
 from scripts.wheels import bundle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -314,7 +314,7 @@ def main():
     builder.add_argument(
         "--arch",
         choices=("amd64", "arm64", "any"),
-        default=linux_platform().split("/")[1],
+        default=host_architecture(),
     )
     publisher = commands.add_parser("publish")
     publisher.add_argument("name", choices=names)
@@ -322,7 +322,7 @@ def main():
     publisher.add_argument(
         "--arch",
         choices=("amd64", "arm64", "any"),
-        default=linux_platform().split("/")[1],
+        default=host_architecture(),
     )
     index = commands.add_parser("catalog")
     index.add_argument("--api", required=True)

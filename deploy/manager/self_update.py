@@ -1,7 +1,6 @@
 """predani online aktualizace novejsimu spravci."""
 
 import os
-import platform
 import re
 import shutil
 import subprocess
@@ -13,6 +12,7 @@ from pathlib import Path
 
 from . import console
 from .files import checksum
+from .platforms import host_architecture, installer_name
 
 RELEASES = "https://github.com/bodhq/bod/releases"
 
@@ -24,13 +24,10 @@ def version_number(tag: str) -> tuple[int, ...]:
 
 
 def manager_name() -> str:
-    architecture = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(
-        platform.machine()
-    )
-    if architecture is None or sys.platform != "linux":
+    if sys.platform != "linux":
         raise ValueError("Automatická aktualizace podporuje Linux amd64 a arm64.")
-    suffix = "-musl" if any(Path("/lib").glob("ld-musl-*.so.1")) else ""
-    return f"bod-linux-{architecture}{suffix}"
+    musl = any(loader.is_file() for loader in Path("/lib").glob("ld-musl-*.so.1"))
+    return installer_name(host_architecture(), "musl" if musl else "gnu")
 
 
 @dataclass(frozen=True)

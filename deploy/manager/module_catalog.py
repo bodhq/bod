@@ -13,18 +13,20 @@ def show_modules(deployment: Deployment, name: str | None = None) -> None:
             "version": module["version"],
             "requires": module["requires"],
             "installed": key in installed,
+            "web_enabled": deployment.release.web_enabled(key),
         }
         for key, module in deployment.release.modules.items()
     }
     if name is None:
         console.result(list(records.values()))
         console.table(
-            ["Agenda", "Identifikátor", "Verze", "Stav"],
+            ["Agenda", "Identifikátor", "Verze", "Web v balíčku", "Stav"],
             [
                 [
                     item["title"],
                     item["id"],
                     item["version"],
+                    "ano" if item["web_enabled"] else "ne",
                     "nainstalováno" if item["installed"] else "k dispozici",
                 ]
                 for item in records.values()
@@ -45,6 +47,7 @@ def show_modules(deployment: Deployment, name: str | None = None) -> None:
     console.field("title", record["title"], "Agenda")
     console.field("version", record["version"], "Verze")
     console.field("installed", record["installed"])
+    console.notice("Web v balíčku: " + ("ano" if record["web_enabled"] else "ne"))
     state = "Nainstalováno" if record["installed"] else "K dispozici"
     console.notice(f"Stav: {state}")
     console.field("requires", record["requires"], "Vyžaduje")

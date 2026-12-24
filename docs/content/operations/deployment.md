@@ -99,7 +99,7 @@ Teprve po kontrole náhledu potvrďte zápis. Import uloží osoby a role,
 Od `v0.1.5` používají instalační a aktualizační kroky společný stručný výstup.
 Příprava obrazů, balíčků, ověření aplikace, záloha a start služeb mají vlastní
 pojmenované stavy. Běžně se nevypisují úspěšné výstupy Dockeru, ORAS a pipu.
-Pro podrobný výpis přidejte `--verbose` před příkaz nebo za něj.
+Pro přehled jednotlivých volání nástrojů přidejte `--verbose` před příkaz nebo za něj.
 
 ```sh
 bod install --verbose
@@ -109,7 +109,7 @@ bod update --json
 ```
 
 Kroky a diagnostika jdou na stderr, výsledek na stdout. Přesměrovaný výstup
-neobsahuje ANSI barvy; `NO_COLOR=1` je vypne také v terminálu. Režim `--json`
+neobsahuje ANSI barvy. V CI a při nastavení `NO_COLOR` jsou barvy vypnuté i v terminálu. Režim `--json`
 neklade interaktivní otázky. Nová instalace proto potřebuje úplný výběr:
 
 ```sh
@@ -127,10 +127,19 @@ Dotazové příkazy `modules list`, `modules info` a `status` vracejí přímo s
 `logs` je proud výstupu služby a `--json` nepodporuje. Nápověda, verze a chyby
 syntaxe argumentů zůstávají standardním výstupem parseru.
 
-Lidský výstup používá běžné nadpisy a stavové popisky `[OK]`, `[CHYBA]`
-a `[...]`. `status` zobrazuje službu, její stav a dostupný výsledek kontroly;
-běžící služba bez healthchecku se neoznačuje automaticky za zdravou.
-Seznam agend obsahuje název, identifikátor, verzi a stav. Pokud se tabulka
+V terminálu uvidíte název kroku a stav „Probíhá“, „Hotovo“, „Selhalo“
+nebo „Přerušeno“. Po dokončení kroku následuje doba v milisekundách.
+Jednotkou v poli `seconds` v JSON zůstává sekunda.
+
+Příkaz `status` zobrazuje službu, její stav a dostupný výsledek kontroly.
+Běžící služba bez healthchecku se neoznačuje automaticky za zdravou.
+Sloupec **Web v balíčku** v seznamu agend a stejnojmenný údaj v detailu
+říkají, zda vydání obsahuje webové rozhraní agendy. Ve výstupu JSON
+tomu odpovídá `web_enabled`. Pole `installed` nezávisle uvádí, zda je agenda
+ve škole nainstalovaná. Ani jedna hodnota nezaručuje přístup konkrétnímu
+účtu. Při výběru během instalace správce označí agendy bez webu.
+
+Pokud se tabulka
 nevejde do terminálu, zobrazí se jako svislý seznam bez zkracování hodnot.
 `modules info` ukazuje také nainstalované agendy, které na modulu závisejí.
 
@@ -144,8 +153,12 @@ Výsledný souhrn úspěšných změnových příkazů je v poli `message`.
 
 V `logs/operation-*.json` uvnitř instalace se uchovává nejvýše 20 diagnostik
 soukromých pro správce. Obsahují naše kroky a výsledky, nikoli syrové výstupy
-podprocesů nebo úvodní heslo. `--verbose` vypisuje podrobnosti nástrojů na stderr;
-známá tajemství z konfigurace se maskují. Diagnostické soubory mají práva `0600`
+podprocesů nebo úvodní heslo. Režim `--verbose` uvádí u volání Dockeru,
+Docker Compose a ORAS název nástroje, výsledek a dobu běhu. Při chybě
+správce uvádí dostupný návratový kód, signál nebo časový limit. Původní
+text podprocesu se do souhrnu nekopíruje. U běžných diagnostických proudů
+správce hlásí počet rozpoznaných značek `WARN` a `WARNING`.
+Diagnostické soubory mají práva `0600`
 a jejich adresář `0700`. Nejde o aplikační logy zobrazované přes `bod logs`.
 
 První přihlašovací údaje se ukládají do soukromého `.first-admin.txt` v adresáři
@@ -189,7 +202,9 @@ Stop zachovává kontejnery i data. Prohlížení stavu a průběžných logů n
 3. V síťovém panelu zkontrolujte odpověď na adresu `entry` z katalogu
    a následné požadavky na soubory agendy. V konzoli vyhledejte
    `module_load_failed`. Záznam obsahuje identifikátor agendy a název
-   vstupu. Samotné upozornění `module_preload_failed` ještě neznamená,
+   vstupu. Hodnota `timeout: true` znamená, že vypršel čas pro načtení.
+   Podrobnosti o požadavku hledejte v síťovém panelu. Samotné upozornění
+   `module_preload_failed` ještě neznamená,
    že se agenda nespustila.
 4. Po nápravě použijte „Zkusit znovu“. Ověřte otevření původní stránky
    a načtení dat. Pokud chybí celý katalog, zkontrolujte stav API a jeho
@@ -283,7 +298,14 @@ se už nepřijímají další zápisy před přepnutím. Samostatný `bod backup
 pouze služby, které před zálohou běžely. Dokončení zálohy se zaznamená až po
 zápisu souborů na disk. Cíl zálohy nesmí být uvnitř aktivního runtime.
 
-Přerušená aktualizace uchová cestu k záloze v `.pending-update`. `bod status`
+Při aktualizaci zapíše správce cestu k dokončené záloze do `.pending-update`.
+Pokud vytvoření zálohy nebo zápis cesty selže ještě před přepnutím sestavy,
+správce se pokusí znovu spustit jen původně běžící služby.
+Po zahájení přepnutí už správce při chybě nevrací staré obrazy automaticky,
+protože databáze může mít nové schéma. Při přerušení přes Ctrl+C vrátí
+kód 130 a v režimu `--json` uvede další krok v `error.recovery_command`.
+
+Pokud existuje záznam o nedokončené aktualizaci, `bod status`
 vypíše příkaz obnovy a další aktivace se odmítne, dokud úspěšně neproběhne
 `bod restore`. Stejná verze se nepovažuje za zdravou jen podle konfiguračního
 souboru: opakované `bod update` také ověří běh a healthchecky služeb.
@@ -454,6 +476,11 @@ release běhu v GitHub Actions; lokální sestavení je nevytváří.
 
 
 ## Ověření identity a doručování e-mailů
+
+Při použití správce `bod` nastavte poštu, OIDC, webová oznámení a požadavek
+na vícefaktorové ověření v `config.env`. Správce tyto volby nepřebírá
+z prostředí terminálu ani v případě, že v konfiguraci školy chybějí.
+Při ručním spuštění `docker compose` se tento filtr nepoužije.
 
 Instalátor jednou vytvoří `CREDENTIAL_ENCRYPTION_KEY` v `config.env`. Při aktualizaci
 ho zachovává a doplní ho i starší instalaci. Klíč chrání nastavení ověřovacích aplikací

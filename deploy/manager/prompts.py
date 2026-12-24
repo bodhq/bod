@@ -10,7 +10,10 @@ def choose_modules(release: Release) -> str:
     identifiers = release.selection("all")
     console.notice("Dostupné agendy:")
     for number, name in enumerate(identifiers, start=1):
-        console.notice(f"  {number}. {catalog[name]['title']}")
+        title = catalog[name]["title"]
+        if not release.web_enabled(name):
+            title += " (bez webového rozhraní)"
+        console.notice(f"  {number}. {title}")
     answer = input("Vyber čísla oddělená čárkou (0 = jádro, Enter = vše): ").strip()
     if not answer:
         return "all"
