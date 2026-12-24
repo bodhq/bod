@@ -216,7 +216,20 @@ def main(bundle=None, modules="all"):
             # stejny zdroj obrazu musi vydrzet az do obnovy medii
             backup = school.backup(root / "backup", offline=bool(bundle))
             media(b"after-backup")
-            school.restore(backup, bundle=bundle)
+            if bundle:
+                # Pri offline obnove nesmi byt potreba puvodni instalace ani svazky.
+                copy = shutil.copytree(backup, root / "independent")
+                bod.Backup(copy).validate(max_age_hours=1)
+                if bod.read_env(school.config)["BOD_PROJECT"] != prefix:
+                    raise RuntimeError("Neočekávaný název testovacího projektu.")
+                school.compose("down", "--volumes", "--remove-orphans")
+                recipient = root / "clean-target"
+                recipient.mkdir()
+                restored = bod.Installation(recipient)
+                restored.restore(copy, bundle=bundle)
+                school = restored
+            else:
+                school.restore(backup)
             login(current_password)
             request("/app")
             assert media() == hashlib.sha256(original_media).hexdigest()

@@ -167,6 +167,23 @@ class Operations(unittest.TestCase):
         self.assertEqual(call.call_args.args, ("start", "api"))
         self.assertFalse((self.root / "backup/.complete").exists())
 
+    def test_age_check_uses_snapshot_time_and_preserves_legacy_restore(self):
+        folder = self.backup()
+        backup = bod.Backup(folder)
+        self.assertTrue(backup.validate()[1])
+        with self.assertRaisesRegex(ValueError, "čas pořízení"):
+            backup.validate(max_age_hours=1)
+        backup.seal(10000)
+        with patch("deploy.manager.backup.time.time", return_value=13600):
+            self.assertTrue(backup.validate(max_age_hours=1)[1])
+        for now in (9999, 13601):
+            with (
+                self.subTest(now=now),
+                patch("deploy.manager.backup.time.time", return_value=now),
+                self.assertRaises(ValueError),
+            ):
+                backup.validate(max_age_hours=1)
+
     def test_incomplete_backup_never_touches_docker(self):
         folder = self.backup()
         (folder / ".complete").unlink()

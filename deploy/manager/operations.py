@@ -6,6 +6,7 @@ from argparse import Namespace
 from pathlib import Path
 
 from . import console
+from .backup import Backup
 from .compose import validate_limits
 from .files import TEMPLATES, read_env
 from .installation import Installation
@@ -15,8 +16,10 @@ from .service_logs import SERVICES as SERVICE_NAMES
 SERVICES = tuple(SERVICE_NAMES)
 
 
-def verify_backup(school: Installation, source: Path) -> None:
-    _, verified = school.validate_backup(source)
+def verify_backup(source: Path, max_age_hours: int | None = None) -> None:
+    if max_age_hours is not None and max_age_hours < 1:
+        raise ValueError("Stáří zálohy zadej v celých kladných hodinách.")
+    _, verified = Backup(source).validate(max_age_hours=max_age_hours)
     console.field("backup", str(source), "Záloha")
     console.field("checksums_verified", verified)
     console.outcome(

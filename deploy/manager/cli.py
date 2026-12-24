@@ -135,7 +135,7 @@ def run_command(args: Namespace, school: Installation) -> None:
             with console.step("environment", "Ověření prostředí"):
                 doctor(school.root)
         case "verify":
-            operations.verify_backup(school, args.source)
+            operations.verify_backup(args.source, args.max_age_hours)
         case "export":
             deployment = Deployment.open(school, catalog=args.release)
             deployment.export(args.destination, args.modules)

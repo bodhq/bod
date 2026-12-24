@@ -289,6 +289,14 @@ bod verify /bezpecna/cesta/zaloha
 bod restore /bezpecna/cesta/zaloha
 ```
 
+Pro nezávislý dohled nad plánovačem spouštějte nad poslední uloženou kopií
+`bod verify /bezpecna/cesta/zaloha --max-age-hours 24`. Limit je příklad.
+Zvolte ho podle přijatelné ztráty dat školy. Dohled musí při nenulovém
+návratovém kódu nebo výpadku kontroly upozornit správce. Příkaz nic neplánuje.
+Čas se počítá od začátku pořizování snímku. Překročení limitu, budoucí čas
+i starší formát bez času kontrolu zastaví. Bez volby zůstává původní kontrola
+i obnova dostupná. Ověření souborů nenahrazuje zkoušku obnovy.
+
 Záloha zahrnuje databázi, média, konfiguraci a přesný runtime včetně agend.
 Obsahuje citlivá školní data, proto ji ukládej s odpovídajícím přístupem mimo
 server. Obnova používá nový databázový projekt; původní volumes zachovává.

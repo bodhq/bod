@@ -91,6 +91,9 @@ def maintenance_commands(commands: CommandGroup) -> None:
     backup.add_argument("destination", type=Path)
     verify = commands.add("verify", "Ověřit zálohu")
     verify.add_argument("source", type=Path)
+    verify.add_argument(
+        "--max-age-hours", type=int, help="Nejvyšší přípustné stáří zálohy v hodinách"
+    )
 
     restore = commands.add("restore", "Obnovit data a sestavu ze zálohy")
     restore.add_argument("source", type=Path)

@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tarfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -56,6 +57,7 @@ class Backup:
         return runtime
 
     def capture(self, school: "Installation", runtime: Path, *, offline: bool) -> None:
+        started = int(time.time())
         destination = self.folder
         for name in ("config.env", "images.env", "release.json"):
             shutil.copyfile(school.root / name, destination / name)
@@ -91,9 +93,9 @@ class Backup:
             )
         with tarfile.open(destination / "runtime.tar.gz", "w:gz") as archive:
             archive.add(runtime, arcname=".")
-        self.seal()
+        self.seal(started)
 
-    def seal(self) -> None:
+    def seal(self, started: int) -> None:
         # znacka dokoncene zalohy smi vzniknout az po zapisu vsech souboru na disk
         digests = {}
         for name in self._names():
@@ -104,10 +106,12 @@ class Backup:
             with path.open("rb") as source:
                 os.fsync(source.fileno())
             digests[name] = checksum(path)
-        manifest = {"format": 1, "sha256": digests}
+        manifest = {"format": 1, "sha256": digests, "started_at": started}
         write_file(self.folder / ".complete", json.dumps(manifest).encode())
 
-    def validate(self) -> tuple[dict[str, str], bool]:
+    def validate(
+        self, *, max_age_hours: int | None = None
+    ) -> tuple[dict[str, str], bool]:
         source = self.folder
         if (source / ".complete").is_symlink() or not (source / ".complete").is_file():
             raise ValueError("Záloha není dokončená.")
@@ -139,6 +143,18 @@ class Backup:
                 raise ValueError(
                     "Kontrolní součty zálohy nesouhlasí. Použij nepoškozenou zálohu."
                 )
+        if max_age_hours is not None:
+            # cas kopirovani souboru neni cas porizeni snimku
+            started = manifest.get("started_at") if marker else None
+            if type(started) is not int or started <= 0:
+                raise ValueError("Záloha nemá platný čas pořízení.")
+            age = int(time.time()) - started
+            if age < 0:
+                raise ValueError(
+                    "Čas zálohy je v budoucnosti. Zkontroluj hodiny serveru."
+                )
+            if max_age_hours <= 0 or age > max_age_hours * 3600:
+                raise ValueError("Záloha překročila povolené stáří.")
         for archive_name in ("media.tar.gz", "runtime.tar.gz"):
             self._validate_archive(source / archive_name)
         images = read_env(source / "images.env")
