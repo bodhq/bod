@@ -21,8 +21,11 @@ verify_origin() {
     select(.annotations["vnd.docker.reference.digest"] == $subject) | .digest' dist/index.json)
   layer=$(oras manifest fetch "$api@$proof" | jq -er '.layers[] |
     select(.annotations["in-toto.io/predicate-type"] | startswith("https://slsa.dev/provenance/")) | .digest')
-  oras blob fetch --output - "$api@$layer" | jq -e --arg digest "${subject#sha256:}" \
-    'any(.subject[]; .digest.sha256 == $digest)'
+  oras blob fetch --output dist/provenance.json "$api@$layer"
+  jq -e --arg digest "${subject#sha256:}" '
+    if any(.subject[]; .digest.sha256 == $digest) then true
+    else error("Očekávaný otisk obrazu " + $digest + ", doložené otisky " +
+      ([.subject[].digest.sha256] | tostring)) end' dist/provenance.json
   for record in dist/metadata/*.json; do
     oras manifest fetch "$(jq -er .artifact "$record")" |
       jq -e --arg revision "$GITHUB_SHA" '.annotations["org.opencontainers.image.revision"] == $revision'
@@ -32,7 +35,8 @@ verify_origin() {
 stage() {
   docker run -d --name bod-registry -p 127.0.0.1:5000:5000 registry:2
   curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5000/v2/
-  docker buildx build --provenance=mode=min --platform "linux/$ARCH" -f apps/api/Dockerfile \
+  # pojmenovany vystup umozni BuildKit zapsat predmet dokladu o puvodu
+  docker buildx build --tag "$registry/api:$(cat deploy/VERSION)-$ARCH" --provenance=mode=min --platform "linux/$ARCH" -f apps/api/Dockerfile \
     --output type=oci,dest=dist/api.tar --metadata-file dist/image.json .
   jq -er '."containerimage.digest"' dist/image.json > dist/api.digest
   oras manifest fetch --oci-layout "dist/api.tar@$(cat dist/api.digest)" >/dev/null
