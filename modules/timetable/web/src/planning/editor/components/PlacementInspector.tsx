@@ -9,7 +9,6 @@ import {
   Dialog,
   DialogActions,
   ErrorState,
-  NavigationButton,
   patchRow,
   RowActions,
   useTranslation,
@@ -207,13 +206,14 @@ export function PlacementTools({ model }: { model: Model }) {
         onChange={model.setRoomId}
       />
       <ChoiceGroup
-        layout="list"
+        variant="filter"
+        layout="wrap"
         label={t("studio.timeGuide")}
         value={model.preferredTime}
         onChange={model.setPreferredTime}
         disabled={!selected}
         options={[
-          { value: "", label: t("studio.noGuide") },
+          { value: "", label: t("studio.noGuide"), content: t("studio.anyTime") },
           { value: "morning", label: t("studio.morning"), content: t("assembly.morning") },
           { value: "afternoon", label: t("studio.afternoon"), content: t("assembly.afternoon") },
         ]}
@@ -225,14 +225,6 @@ export function PlacementTools({ model }: { model: Model }) {
       >
         {t("commands.recommend")}
       </Button>
-      <NavigationButton
-        size="default"
-        aria-label={t(moving ? "studio.cancelMove" : "studio.clearSelection")}
-        disabled={!selected}
-        onClick={model.clearSelection}
-      >
-        {t(moving ? "studio.cancelMove" : "studio.clearSelection")}
-      </NavigationButton>
     </fieldset>
   );
 }

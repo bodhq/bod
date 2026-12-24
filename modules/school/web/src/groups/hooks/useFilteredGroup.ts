@@ -18,7 +18,7 @@ import { useRef, useState } from "react";
 
 import { GROUP_PREVIEW_PAGE_SIZE, groupApi } from "../api";
 
-export function useFilteredGroup(onCreated: (id: string) => void) {
+export function useFilteredGroup(onCreated: (id: string) => void, initialClassId?: string) {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
   const refresh = useWorkspaceRefresh();
@@ -27,7 +27,7 @@ export function useFilteredGroup(onCreated: (id: string) => void) {
     name: "",
     from: scope?.interval.start ?? "",
     to: scope?.interval.end ?? "",
-    classIds: [] as string[],
+    classIds: initialClassId ? [initialClassId] : [],
     gender: "" as NonNullable<GroupCandidateFilters["gender"]> | "",
     studyField: "",
     specialization: "",

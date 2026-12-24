@@ -10,6 +10,7 @@ import { UsersRound } from "lucide-react";
 import { resolveChild } from "../child-selection";
 import { childOptions, type useChildren } from "../hooks/useChildren";
 
+// pro volbu ditete v rodicovskem pohledu, omez na dostupne vazby.
 export function ChildPicker({
   value,
   onChange,

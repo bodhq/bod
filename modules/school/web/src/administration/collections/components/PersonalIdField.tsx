@@ -5,6 +5,7 @@ export function validPersonalId(value: string) {
   return /^\d{6}(?:\d{3,4}|[XY]\d{3})$/.test(value);
 }
 
+// pro osobni identifikator v opravnenem formulari, nezobrazuj v beznem seznamu.
 export function PersonalIdField({
   value,
   onChange,

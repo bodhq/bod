@@ -8,7 +8,6 @@ import {
   DateText,
   DetailList,
   DetailSection,
-  Dialog,
   dateLabel,
   ErrorState,
   FormActions,
@@ -16,6 +15,7 @@ import {
   LoadMore,
   NavigationLink,
   StepProgress,
+  TaskPage,
   Textarea,
   usePermissions,
   useRecordScope,
@@ -32,6 +32,7 @@ import { RecentImports } from "../components/RecentImports";
 import { useStudentImport } from "../hooks/useStudentImport";
 import { isImportField } from "../model";
 
+// pro import zaku do vybraneho roku, pred zapisem ukaz dopady.
 export function StudentImport({ registry = false }: { registry?: boolean }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
@@ -52,17 +53,18 @@ export function StudentImport({ registry = false }: { registry?: boolean }) {
         (registry ? (
           <SchoolYearScope compact inline>
             {(selector) => (
-              <StudentImportDialog registry selector={selector} onClose={() => setOpen(false)} />
+              <StudentImportPage registry selector={selector} onClose={() => setOpen(false)} />
             )}
           </SchoolYearScope>
         ) : (
-          <StudentImportDialog registry={false} onClose={() => setOpen(false)} />
+          <StudentImportPage registry={false} onClose={() => setOpen(false)} />
         ))}
     </>
   );
 }
 
-export function StudentImportDialog({
+// pro otevreni importu z aktualniho kontextu, zachovej rozsah roku.
+export function StudentImportPage({
   onClose,
   registry,
   selector,
@@ -86,12 +88,11 @@ export function StudentImportDialog({
     !!m.state.error ||
     m.state.isFetching;
   return (
-    <Dialog
+    <TaskPage
       open
       title={m.completed ? t("import.doneTitle") : m.plan ? t("import.reviewTitle") : title}
       onClose={m.close}
       busy={m.pending}
-      size="wide"
       contentKey={m.completed ? "result" : (m.plan?.id ?? "data")}
     >
       <div className="ui-stack">
@@ -348,6 +349,6 @@ export function StudentImportDialog({
           />
         )}
       </div>
-    </Dialog>
+    </TaskPage>
   );
 }

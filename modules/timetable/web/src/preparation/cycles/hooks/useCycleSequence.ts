@@ -62,6 +62,33 @@ export function useCycleSequence({
     steps = baseline?.steps ?? providedSteps;
   const phases = draft ?? cyclePhases(steps),
     locked = !!plan.frozen_at;
+  const [custom, setCustom] = useState(false);
+  const [customDraft, setCustomDraft] = useState<CyclePhase[] | null>(null);
+  const preset =
+    !custom &&
+    phases.length > 0 &&
+    phases.length <= 2 &&
+    phases.every((phase, index) => phase.duration === 1 && phase.weekId === weeks[index]?.id)
+      ? phases.length === 1
+        ? "weekly"
+        : "alternating"
+      : "custom";
+  const choosePreset = (value: string) => {
+    setCustom(value === "custom");
+    if (value === "custom") {
+      if (customDraft) setDraft(customDraft);
+      return;
+    }
+    if (preset === "custom") setCustomDraft(phases);
+    setDraft(
+      weeks.slice(0, value === "weekly" ? 1 : 2).map((week) => ({
+        key: crypto.randomUUID(),
+        weekId: String(week.id),
+        duration: 1,
+      })),
+    );
+    setSaved(false);
+  };
   const positionsValid = [...steps]
     .sort((a, b) => Number(a.position) - Number(b.position))
     .every((row, index) => Number(row.position) === index + 1);
@@ -98,6 +125,7 @@ export function useCycleSequence({
       { cycle_anchor_monday: anchor, weeks: weekDefinitions, steps: stepDefinitions },
       (body) => cycleApi.replaceCycle({ path: { plan_id: String(plan.id) }, body }),
     );
+    setCustomDraft(null);
     setBaseline(result);
     setAnchor(result.cycle_anchor_monday);
     setDraft(null);
@@ -170,6 +198,8 @@ export function useCycleSequence({
         const result = await query.refetch();
         if (result.error) throw result.error;
         if (result.data) {
+          setCustomDraft(null);
+          setCustom(false);
           setBaseline(result.data);
           setAnchor(result.data.cycle_anchor_monday);
           setDraft(null);
@@ -181,6 +211,14 @@ export function useCycleSequence({
     getResource,
     quickStart,
     pattern,
+    preset,
+    choosePreset,
+    resetSequence: () => {
+      setDraft(null);
+      setCustom(false);
+      setCustomDraft(null);
+      setAnchor(String(baseline?.cycle_anchor_monday ?? plan.cycle_anchor_monday ?? ""));
+    },
     setPattern,
     prepare,
     weeks,
@@ -189,7 +227,6 @@ export function useCycleSequence({
     reload,
     refresh,
     draft,
-    setDraft,
     anchor,
     setAnchor,
     editor,

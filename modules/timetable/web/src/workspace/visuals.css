@@ -162,11 +162,23 @@
       display: block;
     }
   }
+  .visual-calendar-month {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    max-inline-size: 100%;
+    gap: var(--bod-space-1);
+  }
   .visual-cycle-preview {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   }
   .visual-cycle-preview .visual-phase {
-    min-height: 70px;
-    padding: var(--bod-space-3);
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bod-space-1);
+    min-height: var(--bod-layout-touch);
+    padding: var(--bod-space-2);
+    overflow-wrap: anywhere;
   }
 }

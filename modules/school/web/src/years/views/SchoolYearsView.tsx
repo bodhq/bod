@@ -51,6 +51,7 @@ export function SchoolYearsView() {
           </>
         ))}
       <ResourceManager
+        headerVariant={years.data?.length ? "section" : "page"}
         resource={{
           ...resource,
           fields: resource.fields.map((field) => ({

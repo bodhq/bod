@@ -1,4 +1,4 @@
-import type { CollectionRead } from "@bod/api-client";
+import type { CollectionRead, ReportIssue } from "@bod/api-client";
 import type { CollectionReview, Repair } from "../hooks/useCollectionReview";
 
 import {
@@ -18,6 +18,23 @@ import { StudyHistory } from "../../history/views/StudyHistory";
 import { reporting } from "../api";
 import { ReportRecordRepair } from "./ReportingRecords";
 
+function studyContext(issue: ReportIssue) {
+  const { event_id, event_ids, full_months, touched_months } = issue.context ?? {};
+  const ids = [event_id, ...(Array.isArray(event_ids) ? event_ids : [])];
+  const events = new Set(ids.filter((id): id is string => typeof id === "string" && !!id));
+  const months =
+    issue.code === "registry_study_interruption_months_review" &&
+    typeof full_months === "number" &&
+    Number.isSafeInteger(full_months) &&
+    full_months >= 0 &&
+    typeof touched_months === "number" &&
+    Number.isSafeInteger(touched_months) &&
+    touched_months >= full_months
+      ? { full: full_months, touched: touched_months }
+      : null;
+  return { events, months };
+}
+
 export function ReportRepair({
   collection,
   review,
@@ -29,6 +46,7 @@ export function ReportRepair({
 }) {
   const { t } = useTranslation("school");
   const { issue, student, name } = target;
+  const { events, months } = studyContext(issue);
   const profiles = useQuery({ ...reporting.profiles(), enabled: target.source === "record" });
   const plan = review.preview.data;
   const profile = profiles.data?.find(
@@ -55,11 +73,12 @@ export function ReportRepair({
           <DateText value={collection.reference_date} />
           {issue.field && <strong>{issue.field}</strong>}
         </div>
+        {months && <p>{t("review.interruptionMonths", months)}</p>}
       </Panel>
       {target.source === "study" ? (
         <StudyHistory
           institution={collection.institution_id}
-          review={{ student, onClose: review.close, onSaved: review.saved }}
+          review={{ student, events, onClose: review.close, onSaved: review.saved }}
         />
       ) : profiles.isError ? (
         <Panel>

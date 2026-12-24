@@ -20,7 +20,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
-import { EnrollmentDialog } from "../../../classes/components/EnrollmentDialog";
+import { EnrollmentPage } from "../../../classes/components/EnrollmentPage";
 import { StudentDetailsButton } from "../../../students/components/StudentDetails";
 import { familyHref } from "../../../workspace/school-navigation";
 import { SchoolYearScope } from "../../../years/components/SchoolYearScope";
@@ -145,7 +145,7 @@ function EnrollmentAction({
         {t("registry.enroll")}
       </Button>
       {open && (
-        <EnrollmentDialog
+        <EnrollmentPage
           key={String(scope.defaults.school_year_id)}
           student={{ id: person, name, enrollments }}
           date={

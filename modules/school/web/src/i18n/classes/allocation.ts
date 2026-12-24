@@ -3,10 +3,9 @@ import type { MessageShape } from "@bod/core";
 export const cs = {
   "allocation.choose": "Kam chcete žáky zařadit?",
   "allocation.existing": "Do existující třídy",
-  "allocation.existingHint": "Vyberte jednu již vytvořenou třídu a zařaďte do ní žáky bez třídy.",
+  "allocation.existingHint": "Zařaďte žáky bez třídy do jedné z připravených tříd.",
   "allocation.new": "Rozdělit do nových tříd",
-  "allocation.newHint":
-    "Připravte nové třídy, jejich kapacity a pravidla. Server navrhne rozdělení žáků před společným uložením.",
+  "allocation.newHint": "Nastavte kapacity a pravidla. Před uložením zkontrolujte návrh rozdělení.",
   "allocation.title": "Nové třídy a rozdělení žáků",
   "allocation.classesStep": "Nové třídy",
   "allocation.studentsStep": "Výběr žáků",
@@ -85,8 +84,7 @@ export const en = {
   "allocation.existing": "An existing class",
   "allocation.existingHint": "Choose an existing class and enroll students who do not have one.",
   "allocation.new": "Distribute into new classes",
-  "allocation.newHint":
-    "Prepare new classes, capacities and rules. Review the server's allocation before saving everything together.",
+  "allocation.newHint": "Set capacities and rules. Review the proposed allocation before saving.",
   "allocation.title": "New classes and student allocation",
   "allocation.classesStep": "New classes",
   "allocation.studentsStep": "Select students",

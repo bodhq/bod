@@ -36,6 +36,7 @@ import {
   schoolYearResources,
 } from "../school-navigation";
 
+// pro hlavni obsah skoly, jednotlive ulohy ponech v prislusne oblasti.
 export function SchoolWorkspace({
   renderResource,
   renderAdministration,
@@ -150,6 +151,13 @@ export function SchoolWorkspace({
       : [];
   });
 
+  const subNavigation = currentGroup && currentGroup.items.length > 1 && (
+    <SubNavigation
+      label={currentGroup.title}
+      items={currentGroup.items}
+      showTitle={resource?.id !== "teaching_groups" && resource?.id !== "group_divisions"}
+    />
+  );
   const wantsReports =
     area === "administration" &&
     (requested === "collections" || requested === "codeLists" || requested === "approvals");
@@ -157,6 +165,7 @@ export function SchoolWorkspace({
   const waitingForReports = wantsReports || (!hasEvidence && !people.length && !resource);
   return (
     <ModuleLayout
+      contentKey={currentGroup?.id}
       title={t("navigation.title")}
       navigation={
         navigation.length > 1 ? (
@@ -165,7 +174,7 @@ export function SchoolWorkspace({
       }
     >
       <div className="ui-stack min-w-0">
-        {currentGroup && <SubNavigation label={currentGroup.title} items={currentGroup.items} />}
+        {subNavigation}
         {reports.isError && <ErrorState error={reports.error} onRetry={reports.refetch} />}
         {waitingForReports && reports.isLoading ? (
           <LoadingState />

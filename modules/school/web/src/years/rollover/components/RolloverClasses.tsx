@@ -76,6 +76,7 @@ export function RolloverClasses({ model: m }: { model: YearRolloverModel }) {
       </ValueGroup>
       {(view === "classes" ? m.drafts.length : m.students.length) > m.pageSize && (
         <Input
+          type="search"
           label={t("rollover.search")}
           value={search}
           onChange={(e) => {

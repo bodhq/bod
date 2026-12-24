@@ -49,8 +49,7 @@ describe("workspace navigation", () => {
   it("starts with preparation and keeps review distinct from editing", () => {
     expect(trail("/app/timetable", "view=manage").map((item) => item.title)).toEqual([
       "Tvorba rozvrhu",
-      "Podklady",
-      "Týdny výuky",
+      "Podklady pro rozvrh",
     ]);
     expect(trail("/app/timetable", "view=manage&step=review").at(-1)?.title).toBe(
       "Kontrola a zveřejnění",

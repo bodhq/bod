@@ -72,3 +72,62 @@ export function incompleteBlocks(
   }
   return [...missing.values()];
 }
+
+// po zruseni vraci kontrola jen zbyvajici hodiny. delsi radu nelze
+// jednoznacne rozdelit na bloky, proto ji nenabizime celou ke zruseni.
+export function remainingBlock(
+  preview: SubstitutionPreview,
+  lessons: ScheduleLesson[],
+  changes: LessonChangesCreate[],
+) {
+  const change = changes[0];
+  if (changes.length !== 1 || change?.change_type !== "cancelled") return null;
+  const errors = preview.issue_changes?.introduced.filter((issue) => issue.severity === "error");
+  const issue = errors?.[0];
+  if (errors?.length !== 1 || issue?.code !== "consecutive_substitution") return null;
+  const {
+    first_date: day,
+    entry_ids: ids,
+    required_consecutive_periods: required,
+    actual_consecutive_periods: actual,
+  } = issue;
+  if (
+    !day ||
+    !required ||
+    !actual ||
+    actual + 1 !== required ||
+    !ids ||
+    ids.length !== actual ||
+    new Set(ids).size !== actual ||
+    (issue.occurrences ?? 1) !== 1
+  )
+    return null;
+  const selected = lessons.find(
+    (lesson) => lesson.lesson_occurrence_id === change.lesson_occurrence_id,
+  );
+  if (
+    !selected ||
+    selected.change_type ||
+    selected.scheduled_date !== day ||
+    ids.includes(selected.timetable_entry_id)
+  )
+    return null;
+  const remaining = lessons.filter(
+    (lesson) => lesson.scheduled_date === day && ids.includes(lesson.timetable_entry_id),
+  );
+  if (
+    remaining.length !== actual ||
+    new Set(remaining.map((row) => row.timetable_entry_id)).size !== actual ||
+    remaining.some(
+      (row) =>
+        row.change_type ||
+        row.timetable_version_id !== selected.timetable_version_id ||
+        row.teacher_id !== selected.teacher_id ||
+        row.room_id !== selected.room_id ||
+        row.group_id !== selected.group_id ||
+        row.subject_id !== selected.subject_id,
+    )
+  )
+    return null;
+  return remaining;
+}

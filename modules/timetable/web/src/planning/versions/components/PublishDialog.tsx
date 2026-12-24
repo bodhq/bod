@@ -21,6 +21,7 @@ import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand"
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { getVersionOverview, versionApi } from "../api";
 
+// pro potvrzeni zverejneni zkontrolovane verze, neobchazej kontrolu revize.
 export function PublishDialog({
   overview,
   from,

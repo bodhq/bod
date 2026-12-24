@@ -1,6 +1,14 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "review.relatedEvent": "Souvisí s nálezem",
+  "review.moreEvents": "Další související události hledejte níže. Zbývá dohledat {{count}}.",
+  "review.interruptionMonths":
+    "Přerušení studia pokrývá {{full}} celých měsíců. Při započtení i částí měsíců vychází {{touched}}. Údaj ve výkazu ověřte podle metodiky sběru.",
+  "review.checkField":
+    "Při změně oboru zkontrolujte kód nového oboru. Samotný kód formy studia nestačí.",
+  "review.checkForm":
+    "Při změně formy studia zkontrolujte kód nové formy. Samotný kód oboru nestačí.",
   "review.downloadTitle": "Stáhnout výkaz do zařízení?",
   "review.downloadHint":
     "XML obsahuje osobní údaje žáků včetně rodných čísel, pokud jsou vyplněná. Ověřte verzi výkazu a soubor uložte na místo přístupné jen oprávněným osobám.",
@@ -37,6 +45,15 @@ export const cs = {
 } as const;
 
 export const en = {
+  "review.relatedEvent": "Related to this finding",
+  "review.moreEvents":
+    "Look further down the history for related events. Still to locate {{count}}.",
+  "review.interruptionMonths":
+    "The interruption covers {{full}} full months or {{touched}} months including partial months. Check the reported value against the collection guidelines.",
+  "review.checkField":
+    "Check the new field of study code. The study mode code alone does not identify a change of field.",
+  "review.checkForm":
+    "Check the new study mode code. The field of study code alone does not identify a change of mode.",
   "review.downloadTitle": "Download the report to this device?",
   "review.downloadHint":
     "The XML contains personal student data, including national IDs where provided. Check the version and store the file where only authorised people can access it.",

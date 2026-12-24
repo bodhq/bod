@@ -5,7 +5,6 @@ import type {
 } from "@bod/api-client";
 
 import {
-  Badge,
   ChoiceGroup,
   CommandForm,
   DateText,
@@ -20,6 +19,7 @@ import {
   Textarea,
   TextContent,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -118,9 +118,9 @@ function Receipt({ row }: { row: ReceiptRead }) {
     <RecordRow
       title={<DateText value={row.recorded_at} includeTime />}
       metadata={
-        <Badge tone={row.reported_outcome === "accepted" ? "success" : "warning"}>
+        <ValueText emphasis tone={row.reported_outcome === "accepted" ? "success" : "warning"}>
           {t(row.reported_outcome === "accepted" ? "report.accept" : "report.reject")}
-        </Badge>
+        </ValueText>
       }
     >
       <TextContent>{row.evidence_reference}</TextContent>

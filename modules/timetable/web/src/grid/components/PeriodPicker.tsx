@@ -4,6 +4,7 @@ import { ChoiceGroup, useTranslation } from "@bod/core";
 
 import { periodTime } from "../periods";
 
+// pro vyber vyucovaci hodiny podle zvoneni, pro konkretni datum pouzij DatePicker.
 export function PeriodPicker({
   slots,
   value,

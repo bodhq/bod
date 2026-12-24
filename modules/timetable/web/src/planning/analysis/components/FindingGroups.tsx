@@ -12,6 +12,7 @@ type FindingGroup<T> = {
 };
 const pageSize = 10;
 
+// pro seskupene nalezy kontroly, zachovej cestu k dotcenym hodinam.
 export function FindingGroups<T>({
   groups,
   renderPage,

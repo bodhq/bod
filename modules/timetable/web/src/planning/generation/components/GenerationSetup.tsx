@@ -2,7 +2,6 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 import type { useGeneration } from "../hooks/useGeneration";
 
 import {
-  Badge,
   Button,
   ChoiceGroup,
   ContentColumns,
@@ -17,6 +16,7 @@ import {
   PanelHeader,
   RecordRow,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { CalendarPlus, CalendarSync, SlidersHorizontal, WandSparkles } from "lucide-react";
 
@@ -122,7 +122,7 @@ export function GenerationSetup({
             </RecordRow>
           )}
           <ChoiceGroup
-            layout="list"
+            layout="methods"
             label={t("generator.mode")}
             value={m.mode}
             onChange={(value) => m.setMode(value as typeof m.mode)}
@@ -132,11 +132,11 @@ export function GenerationSetup({
                 value,
                 icon:
                   value === "fill" ? (
-                    <CalendarPlus size={19} />
+                    <CalendarPlus size={20} aria-hidden="true" />
                   ) : value === "improve" ? (
-                    <SlidersHorizontal size={19} />
+                    <SlidersHorizontal size={20} aria-hidden="true" />
                   ) : (
-                    <CalendarSync size={19} />
+                    <CalendarSync size={20} aria-hidden="true" />
                   ),
                 label: t(`generator.${value}`),
                 description:
@@ -262,14 +262,14 @@ export function GenerationSetup({
                     metadata={
                       <>
                         {problem.assignmentId && (
-                          <Badge kind="status" tone="warning">
+                          <ValueText emphasis tone="warning">
                             {t(`generator.input.${problem.kind}`)}
-                          </Badge>
+                          </ValueText>
                         )}
                         {problem.weekIds?.map((id) => (
-                          <Badge key={id} kind="week">
+                          <ValueText key={id} kind="week">
                             {model.weeks.find((row) => row.id === id)?.code}
-                          </Badge>
+                          </ValueText>
                         ))}
                       </>
                     }

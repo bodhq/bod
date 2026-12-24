@@ -1,12 +1,14 @@
 import {
   Button,
   Checkbox,
+  ChoiceGroup,
   Dialog,
   EmptyState,
   ErrorState,
   FormActions,
   Input,
   LoadingState,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -17,7 +19,6 @@ import {
   useTranslation,
   useUnsavedChanges,
 } from "@bod/core";
-import { useState } from "react";
 
 import { useTeachingBlocks } from "../hooks/useTeachingBlocks";
 
@@ -33,7 +34,6 @@ export function CommonTeachingBlocks({
   const { t } = useTranslation("timetable");
   const confirm = useConfirm();
   const m = useTeachingBlocks(planId);
-  const [search, setSearch] = useState("");
   const close = useDiscardChanges(m.dirty, m.save.isPending, () => m.setEditor(null));
   useUnsavedChanges(m.dirty);
   if (m.loading) return <LoadingState>{t("planner.loading")}</LoadingState>;
@@ -53,14 +53,14 @@ export function CommonTeachingBlocks({
     <>
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={t("planner.step.blocks")}
-          description={t("blocks.hint")}
+          description={t("blocks.optional")}
           actions={
             !readOnly && (
               <Button
                 isLoading={m.open.isPending}
                 onClick={() => {
-                  setSearch("");
                   m.open.mutate(undefined);
                 }}
               >
@@ -69,24 +69,39 @@ export function CommonTeachingBlocks({
             )
           }
         />
-        {m.weeks.length > 1 && (
-          <Select
-            label={t("planner.blocksWeek")}
-            value={String(m.week.id)}
-            fieldWidth="standard"
-            onValueChange={m.setWeekId}
-          >
-            {m.weeks.map((week) => (
-              <option key={String(week.id)} value={String(week.id)}>
-                {String(week.code)}
-              </option>
-            ))}
-          </Select>
-        )}
+        {m.weeks.length > 1 &&
+          (m.weeks.length <= 4 ? (
+            <ChoiceGroup
+              label={t("planner.blocksWeek")}
+              variant="filter"
+              layout="wrap"
+              value={String(m.week.id)}
+              onChange={m.setWeekId}
+              disabled={m.open.isPending}
+              options={m.weeks.map((week) => ({
+                value: String(week.id),
+                label: t("loads.week", { code: String(week.code) }),
+              }))}
+            />
+          ) : (
+            <Select
+              disabled={m.open.isPending}
+              label={t("planner.blocksWeek")}
+              value={String(m.week.id)}
+              fieldWidth="standard"
+              onValueChange={m.setWeekId}
+            >
+              {m.weeks.map((week) => (
+                <option key={String(week.id)} value={String(week.id)}>
+                  {String(week.code)}
+                </option>
+              ))}
+            </Select>
+          ))}
         {m.open.isError && <ErrorState error={m.open.error} />}
         {m.remove.isError && <ErrorState error={m.remove.error} />}
         {!m.blocks.length ? (
-          <EmptyState title={t("blocks.empty")} description={t("blocks.optional")} />
+          <EmptyState title={t("blocks.empty")} description={t("blocks.example")} />
         ) : (
           <ul className="ui-plain-list">
             {m.blocks.map((block) => (
@@ -101,7 +116,6 @@ export function CommonTeachingBlocks({
                         label: t("blocks.edit"),
                         disabled: m.open.isPending || m.remove.isPending,
                         onClick: () => {
-                          setSearch("");
                           m.open.mutate(block);
                         },
                       }}
@@ -146,8 +160,8 @@ export function CommonTeachingBlocks({
       {m.editor && (
         <Dialog
           open
-          title={t("blocks.edit")}
-          description={t("blocks.hint")}
+          title={t(m.open.variables ? "blocks.edit" : "planner.newBlock")}
+          description={t("blocks.hint", { code: String(m.week.code) })}
           size="wide"
           onClose={close}
           busy={m.save.isPending}
@@ -164,47 +178,56 @@ export function CommonTeachingBlocks({
             />
             <Input
               label={t("studio.search")}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              type="search"
+              value={m.search}
+              onChange={(event) => m.filterSearch(event.target.value)}
             />
-            <p>{t("blocks.selected", { count: m.editor.members.length })}</p>
+            <ChoiceGroup
+              variant="filter"
+              layout="wrap"
+              label={t("blocks.assignments")}
+              value={m.selectedOnly ? "selected" : "all"}
+              onChange={(value) => m.filterSelection(value === "selected")}
+              options={[
+                { value: "all", label: t("blocks.assignments") },
+                {
+                  value: "selected",
+                  label: t("blocks.selected", { count: m.editor.members.length }),
+                },
+              ]}
+            />
             <div className="ui-stack gap-2">
-              {m.plan.assignments
-                .filter((assignment) =>
-                  m
-                    .assignmentLabel(assignment)
-                    .toLocaleLowerCase()
-                    .includes(search.toLocaleLowerCase()),
-                )
-                .map((assignment) => (
-                  <Checkbox
-                    key={String(assignment.id)}
-                    label={
-                      <span>
-                        {m.assignmentLabel(assignment)}
-                        {m.occupied.has(String(assignment.id)) && (
-                          <span className="block text-sm text-(--color-muted-foreground)">
-                            {t("blocks.occupied")}
-                          </span>
-                        )}
-                      </span>
-                    }
-                    checked={m.editor?.members.includes(String(assignment.id)) ?? false}
-                    disabled={m.save.isPending || m.occupied.has(String(assignment.id))}
-                    onChange={(event) =>
-                      m.setEditor(
-                        (draft) =>
-                          draft && {
-                            ...draft,
-                            members: event.target.checked
-                              ? [...draft.members, String(assignment.id)]
-                              : draft.members.filter((id) => id !== assignment.id),
-                          },
-                      )
-                    }
-                  />
-                ))}
+              {!m.visibleAssignments.length && <EmptyState title={t("loads.noMatches")} />}
+              {m.visibleAssignments.map((assignment) => (
+                <Checkbox
+                  key={String(assignment.id)}
+                  label={
+                    <span>
+                      {m.assignmentLabel(assignment)}
+                      {m.occupied.has(String(assignment.id)) && (
+                        <span className="block text-sm text-(--color-muted-foreground)">
+                          {t("blocks.occupied")}
+                        </span>
+                      )}
+                    </span>
+                  }
+                  checked={m.editor?.members.includes(String(assignment.id)) ?? false}
+                  disabled={m.save.isPending || m.occupied.has(String(assignment.id))}
+                  onChange={(event) =>
+                    m.setEditor(
+                      (draft) =>
+                        draft && {
+                          ...draft,
+                          members: event.target.checked
+                            ? [...draft.members, String(assignment.id)]
+                            : draft.members.filter((id) => id !== assignment.id),
+                        },
+                    )
+                  }
+                />
+              ))}
             </div>
+            {m.continuation.total > m.continuation.pageSize && <MoreRows {...m.continuation} />}
             {m.save.isError && <ErrorState error={m.save.error} />}
             <FormActions
               onCancel={close}

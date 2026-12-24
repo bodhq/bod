@@ -6,7 +6,6 @@ import type {
 } from "@bod/api-client";
 
 import {
-  Badge,
   ChoiceGroup,
   CommandForm,
   DateText,
@@ -21,6 +20,7 @@ import {
   TextContent,
   usePermissions,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -115,9 +115,9 @@ function ApprovalOverview({
               title={title(role)}
               metadata={
                 rows && (
-                  <Badge tone={row ? "success" : "warning"}>
+                  <ValueText emphasis tone={row ? "success" : "warning"}>
                     {t(row ? "report.recorded" : "report.missing")}
-                  </Badge>
+                  </ValueText>
                 )
               }
               actions={
@@ -148,11 +148,11 @@ function ApprovalOverview({
                 key={row.id}
                 title={title(row.role)}
                 metadata={
-                  <Badge>
+                  <ValueText>
                     {t(
                       row.profile_revision === profile.revision ? "report.replaced" : "report.old",
                     )}
-                  </Badge>
+                  </ValueText>
                 }
               >
                 <ConfirmationDetails row={row} />

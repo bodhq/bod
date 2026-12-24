@@ -232,7 +232,10 @@ function QualificationDialog({
                       </>
                     }
                   >
-                    <ValueText tone={row.status === "not_qualified" ? "warning" : undefined}>
+                    <ValueText
+                      emphasis
+                      tone={row.status === "not_qualified" ? "warning" : undefined}
+                    >
                       {t(
                         row.status === "qualified"
                           ? "qualifications.qualified"

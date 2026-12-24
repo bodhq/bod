@@ -84,6 +84,7 @@ export function usePlanningGroups() {
     return {
       id: String(group.id),
       category: groupCategory(group),
+      wholeClass: group.membership_mode === "class_enrollment",
       name,
       source:
         group.membership_mode === "class_enrollment"

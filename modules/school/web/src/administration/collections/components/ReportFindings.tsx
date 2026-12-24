@@ -2,7 +2,6 @@ import type { ReportIssue } from "@bod/api-client";
 import type { CollectionReview } from "../hooks/useCollectionReview";
 
 import {
-  Badge,
   ChoiceGroup,
   clampPageOffset,
   EmptyState,
@@ -14,6 +13,7 @@ import {
   RecordRow,
   usePermissions,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
@@ -109,10 +109,10 @@ export function ReportFindings({
                   }
                   metadata={
                     <>
-                      <Badge tone={severity === "warning" ? "warning" : "danger"}>
+                      <ValueText emphasis tone={severity === "warning" ? "warning" : "danger"}>
                         {t(severity === "warning" ? "report.warning" : "report.issue")}
-                      </Badge>
-                      {issue.field && <Badge kind="code">{issue.field}</Badge>}
+                      </ValueText>
+                      {issue.field && <ValueText kind="code">{issue.field}</ValueText>}
                     </>
                   }
                   actions={

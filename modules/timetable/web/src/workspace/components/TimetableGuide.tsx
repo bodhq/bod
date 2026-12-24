@@ -1,6 +1,7 @@
 import { DetailSection, Dialog, NavigationButton, useTranslation } from "@bod/core";
 import { useState } from "react";
 
+// pro dalsi krok podle stavu rozvrhu, nenahrazuj jim navigaci.
 export function TimetableGuide() {
   const { t } = useTranslation("timetable");
   const [open, setOpen] = useState(false);

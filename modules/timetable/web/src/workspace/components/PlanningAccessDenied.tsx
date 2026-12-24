@@ -17,6 +17,7 @@ export function isPlanningAccessDenied(error: unknown) {
   );
 }
 
+// pri chybejicim opravneni k planovani, chybu site zobraz oddelene.
 export function PlanningAccessDenied({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("timetable");
   const client = useQueryClient();

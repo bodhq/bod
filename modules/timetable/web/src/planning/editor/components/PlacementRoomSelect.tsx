@@ -5,6 +5,7 @@ import { ErrorState, Input, Select, useTranslation } from "@bod/core";
 
 import { usePlacementRooms } from "../hooks/usePlacementRooms";
 
+// pro ucebnu konkretniho terminu, zachovej moznost bez mistnosti.
 export function PlacementRoomSelect({
   entry,
   entries,
@@ -27,17 +28,21 @@ export function PlacementRoomSelect({
   const { t } = useTranslation("timetable");
   const { options, query, requested } = usePlacementRooms(entry, entries, assignments, context);
   return available || context.versionId ? (
-    <div className="ui-stack">
+    <div className="ui-stack" data-compact="true">
       <Select
         searchable
         label={label ?? t("studio.room")}
-        description={t(
-          requested
-            ? query.isPending
-              ? "placement.loadingSuitableRooms"
-              : "placement.serverRoomHint"
-            : "placement.roomOrderHint",
-        )}
+        description={
+          requested && (query.isError || (query.isSuccess && !query.data.length))
+            ? undefined
+            : t(
+                requested
+                  ? query.isPending
+                    ? "placement.loadingSuitableRooms"
+                    : "placement.serverRoomHint"
+                  : "placement.roomOrderHint",
+              )
+        }
         value={String(entry.room_id ?? "")}
         disabled={disabled || (requested && (query.isPending || query.isError))}
         onValueChange={onChange}

@@ -5,6 +5,7 @@ import { useTranslation, ValueGroup, ValueText } from "@bod/core";
 
 import { weekdays } from "../../../grid/names";
 
+// pro mozne terminy hodiny, konflikty uved pres PlacementIssues.
 export function PlacementTerms({
   model,
   rows,

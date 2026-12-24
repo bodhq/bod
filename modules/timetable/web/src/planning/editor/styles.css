@@ -21,7 +21,7 @@
   gap: var(--bod-space-1);
   flex: 1;
   min-block-size: var(--bod-layout-touch);
-  cursor: pointer;
+  cursor: var(--cursor-link, pointer);
   border: 0;
   background: transparent;
   width: 100%;
@@ -31,12 +31,8 @@
   color: var(--color-muted-foreground);
 }
 .planner-place:disabled {
-  cursor: default;
+  cursor: var(--cursor-arrow, default);
   opacity: 0.5;
-}
-.planner-place:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-ring);
-  outline-offset: -3px;
 }
 .planner-place:hover:enabled {
   background: var(--color-surface-hover);
@@ -132,27 +128,25 @@
   flex-direction: column;
 }
 .planner-side {
-  padding: var(--bod-space-4);
+  container: editor-side / inline-size;
+  --pane-top: var(--planner-top);
   min-inline-size: 0;
 }
 .planner-scope {
   min-inline-size: 0;
 }
-@container (17rem <= width < 33rem) {
-  .planner-workbench[data-pane] .planner-scope[data-paired="true"] {
+@container editor-side (width >= 14rem) {
+  .planner-scope[data-paired="true"] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 40%);
     align-items: end;
     gap: var(--bod-space-2);
   }
-  .planner-scope > details {
+  .planner-scope[data-paired="true"] > details {
     grid-column: 1 / -1;
   }
 }
 .planner-pane-switch {
-  display: none;
-}
-.planner-side-content > .ui-badge-group:empty {
   display: none;
 }
 .planner-context-switch.ui-navigation-button,
@@ -161,6 +155,8 @@
   display: none;
 }
 .planner-canvas-actions {
+  flex: 1 1 min(100%, 28rem);
+  min-width: 0;
   position: relative;
   container: editor-tools / inline-size;
 }
@@ -236,6 +232,7 @@
   overflow-wrap: anywhere;
 }
 .planner-selection[data-swap],
+.planner-editor[data-canvas-only] .planner-selection,
 .planner-workbench[data-pane] .planner-selection {
   display: flex;
   align-items: center;
@@ -264,7 +261,6 @@
 .planner-workbench .timetable-board {
   overflow: clip;
 }
-.planner-workbench .timetable-grid thead th,
 .planner-workbench .timetable-day-picker {
   position: sticky;
   top: calc(var(--module-topbar-height, 0px) + var(--placement-bar, 0px));
@@ -275,18 +271,11 @@
   --control-scroll-start: calc(var(--placement-bar, 0px) + 4.5rem);
 }
 .planner-workbench:not([data-pane]) {
-  grid-template-columns: 17rem minmax(0, 1fr);
+  --planner-side-width: var(--context-pane-width);
+  grid-template-columns: var(--planner-side-width) minmax(0, 1fr);
   min-height: 100%;
 }
-.planner-workbench:not([data-pane]) .planner-side {
-  position: sticky;
-  top: var(--planner-top);
-  max-block-size: calc(100dvh - var(--planner-top) - var(--bod-space-3));
-  overflow: auto;
-}
 .planner-canvas-pane {
-  display: flex;
-  flex-direction: column;
   align-self: stretch;
 }
 @container (min-width: 33rem) {
@@ -300,6 +289,7 @@
   grid-column: 1 / -1;
 }
 .planner-workbench[data-pane] .planner-pane-switch {
+  scroll-margin-block-start: var(--planner-top);
   display: grid;
   gap: var(--bod-space-2);
 }
@@ -308,7 +298,9 @@
   display: none;
 }
 .planner-workbench[data-pane] .planner-side {
-  padding: var(--bod-space-3);
+  position: static;
+  max-block-size: none;
+  overflow: visible;
 }
 @container editor-tools (max-width: 39rem) {
   .planner-edit-actions {
@@ -338,6 +330,12 @@
   gap: var(--bod-space-3);
 }
 .planner-slot-clear {
+  background: color-mix(in srgb, var(--selection-background) 50%, transparent);
+}
+.planner-slot-clear .planner-place {
+  color: var(--selection-text);
+}
+.planner-slot-clear .planner-place:is(:hover, :focus-visible):enabled {
   background: var(--selection-background);
 }
 .planner-slot[data-drop],
@@ -348,6 +346,7 @@
 .planner-slot .timetable-lesson[data-drop="blocked"] > .timetable-lesson-content {
   box-shadow: inset 0 0 0 2px var(--color-destructive);
 }
+.planner-slot[data-drop="warning"],
 .planner-slot .timetable-lesson[data-drop="warning"] > .timetable-lesson-content {
   box-shadow: inset 0 0 0 2px var(--status-warning);
 }
@@ -388,4 +387,65 @@
   align-items: center;
   font-size: var(--bod-type-small);
   overflow: auto;
+}
+
+.planner-workspace:has([data-fullscreen-workspace]) > .ui-panel {
+  display: none;
+}
+.planner-editor[data-fullscreen-workspace] > .ui-workspace-header {
+  position: sticky;
+  top: var(--bod-safe-top);
+  z-index: var(--layer-sticky);
+  background: var(--theme-surface-0);
+}
+.planner-editor[data-fullscreen-workspace] .planner-assembly {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.planner-editor[data-fullscreen-workspace] .planner-workbench {
+  --module-topbar-height: calc(var(--canvas-header-height, 0px) + var(--bod-safe-top));
+  min-block-size: 100%;
+}
+.planner-screen-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* obsah panelu pri zasouvani nemeni sirku ani zalomeni */
+.planner-editor[data-fullscreen-workspace] .planner-workbench:not([data-pane]) {
+  transition:
+    grid-template-columns var(--bod-motion-sidebar) var(--bod-easing-sidebar),
+    column-gap var(--bod-motion-sidebar) var(--bod-easing-sidebar);
+}
+.planner-editor[data-fullscreen-workspace] .planner-workbench:not([data-pane]) .planner-side {
+  inline-size: var(--planner-side-width);
+  transition:
+    transform var(--bod-motion-sidebar) var(--bod-easing-sidebar),
+    visibility 0s;
+}
+.planner-editor[data-canvas-only] .planner-workbench:not([data-pane]) {
+  grid-template-columns: 0rem minmax(0, 1fr);
+  column-gap: 0;
+}
+.planner-editor[data-canvas-only] .planner-workbench:not([data-pane]) .planner-side {
+  transform: translateX(calc(-100% - var(--page-padding)));
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s, var(--bod-motion-sidebar);
+}
+/* na uzkem platne se strida cela plocha, bez soubehu dvou radku mrizky */
+.planner-workbench[data-pane] :is(.planner-side-content, .planner-canvas-pane) {
+  transition:
+    opacity var(--bod-motion-control),
+    translate var(--bod-motion-surface) var(--bod-easing-enter);
+}
+@starting-style {
+  .planner-workbench[data-pane] :is(.planner-side-content, .planner-canvas-pane) {
+    opacity: 0;
+    translate: 0 var(--bod-space-2);
+  }
+}
+.planner-editor[data-canvas-only] .planner-workbench[data-pane] .planner-side {
+  display: none;
 }

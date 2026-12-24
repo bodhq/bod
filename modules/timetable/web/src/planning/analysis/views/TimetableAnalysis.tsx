@@ -3,7 +3,6 @@ import type { AnalysisEntity, AnalysisPosition } from "../hooks/useTimetableAnal
 
 import {
   addDays,
-  Badge,
   Button,
   ChoiceGroup,
   DataTable,
@@ -336,8 +335,8 @@ export function TimetableAnalysis({
                         title={title(finding.code, "analysis.otherFinding")}
                         metadata={
                           <>
-                            <Badge
-                              kind="status"
+                            <ValueText
+                              emphasis
                               tone={
                                 finding.status === "proven_shortage"
                                   ? "danger"
@@ -351,22 +350,22 @@ export function TimetableAnalysis({
                                   ? "analysis.incompleteMetric"
                                   : `analysis.${finding.status}`,
                               )}
-                            </Badge>
+                            </ValueText>
                             {finding.resource_type === "teacher" && finding.resource_id && (
-                              <Badge kind="person">
+                              <ValueText kind="person">
                                 {m.names.users?.[finding.resource_id] ?? t("analysis.teacher")}
-                              </Badge>
+                              </ValueText>
                             )}
                             {finding.room_type_code && (
-                              <Badge kind="room">{finding.room_type_code}</Badge>
+                              <ValueText kind="room">{finding.room_type_code}</ValueText>
                             )}
                             {finding.cycle_week_id && (
-                              <Badge kind="week">
+                              <ValueText kind="week">
                                 {
                                   m.overview.weeks.find((row) => row.id === finding.cycle_week_id)
                                     ?.code
                                 }
-                              </Badge>
+                              </ValueText>
                             )}
                           </>
                         }
@@ -636,17 +635,19 @@ function MetricSources({
                   })}
                   metadata={
                     <>
-                      <Badge kind="time">
+                      <ValueText kind="time">
                         {weekdays()[Number(entry.day_of_week) - 1]}{" "}
                         {String(slot?.start_time ?? "").slice(0, 5)}
-                      </Badge>
+                      </ValueText>
                       {assignment?.teacher_id && (
-                        <Badge kind="person">{model.names.users?.[assignment.teacher_id]}</Badge>
+                        <ValueText kind="person">
+                          {model.names.users?.[assignment.teacher_id]}
+                        </ValueText>
                       )}
                       {entry.room_id && (
-                        <Badge kind="room">
+                        <ValueText kind="room">
                           {model.names.rooms?.[String(entry.room_id)] ?? t("analysis.room")}
-                        </Badge>
+                        </ValueText>
                       )}
                     </>
                   }

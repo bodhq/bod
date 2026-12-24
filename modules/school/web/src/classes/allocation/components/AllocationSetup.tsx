@@ -190,6 +190,7 @@ export function AllocationStudents({ m }: { m: AllocationModel }) {
     <div className="ui-stack">
       <p>{m.t("allocation.studentHint")}</p>
       <Input
+        type="search"
         label={m.t("allocation.search")}
         value={m.search}
         onChange={(event) => {

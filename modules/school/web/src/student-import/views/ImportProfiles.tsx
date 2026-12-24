@@ -17,7 +17,7 @@ import { useState } from "react";
 
 import { studentImportApi } from "../api";
 import { profileIssue } from "../profile";
-import { StudentImportDialog } from "./StudentImport";
+import { StudentImportPage } from "./StudentImport";
 
 export default function ImportProfiles({
   coreVersion,
@@ -107,11 +107,7 @@ export default function ImportProfiles({
         );
       })}
       {selected && (
-        <StudentImportDialog
-          registry={false}
-          profile={selected}
-          onClose={() => choose(undefined)}
-        />
+        <StudentImportPage registry={false} profile={selected} onClose={() => choose(undefined)} />
       )}
     </>
   );

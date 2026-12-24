@@ -71,7 +71,11 @@ export function TeacherRequests({
               {t("requests.sent")}
             </NavigationButton>
           </div>
-          <PanelHeader title={t("requests.new")} description={t("requests.approvalHint")} />
+          <PanelHeader
+            variant="page"
+            title={t("requests.new")}
+            description={t("requests.approvalHint")}
+          />
           <DateRangePicker
             label={t("substitute.period")}
             value={period}

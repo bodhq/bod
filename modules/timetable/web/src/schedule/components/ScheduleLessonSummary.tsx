@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 import type { LessonDetailProps } from "./LessonDetailContext";
 
 import {
-  Badge,
-  BadgeGroup,
   DateText,
   DetailList,
   NavigationButton,
@@ -12,8 +10,9 @@ import {
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { ArrowUpRight, CalendarDays, Clock } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
+// pro kratky vypis hodiny, podrobnosti otevri v ScheduleLessonDetail.
 export function ScheduleLessonSummary({
   lesson,
   recordedRoom,
@@ -52,33 +51,28 @@ export function ScheduleLessonSummary({
   }
   return (
     <div className="ui-stack">
-      <ValueGroup>
-        <ValueGroup className="panel-description">
-          <span className="sr-only">{t("detail.when")}</span>
-          <ValueText icon={<CalendarDays />}>
-            <DateText value={lesson.starts_at} />
+      <ValueGroup className="panel-description">
+        <span className="sr-only">{t("detail.when")}</span>
+        <ValueText kind="date">
+          <DateText value={lesson.starts_at} />
+        </ValueText>
+        <ValueText kind="time">
+          {timeLabel(lesson.starts_at)}
+          {"–"}
+          {timeLabel(lesson.ends_at)}
+        </ValueText>
+
+        {lesson.change_type === "cancelled" && (
+          <ValueText emphasis tone="warning">
+            {t("detail.cancelled")}
           </ValueText>
-          <ValueText icon={<Clock />}>
-            {timeLabel(lesson.starts_at)}
-            {"–"}
-            {timeLabel(lesson.ends_at)}
-          </ValueText>
-        </ValueGroup>
-        {(status || lesson.change_type) && (
-          <BadgeGroup>
-            {lesson.change_type === "cancelled" && (
-              <Badge kind="status" tone="warning">
-                {t("detail.cancelled")}
-              </Badge>
-            )}
-            {lesson.change_type === "modified" && (
-              <Badge kind="status" tone="info">
-                {t("detail.modified")}
-              </Badge>
-            )}
-            {status}
-          </BadgeGroup>
         )}
+        {lesson.change_type === "modified" && (
+          <ValueText emphasis tone="info">
+            {t("detail.modified")}
+          </ValueText>
+        )}
+        {status}
       </ValueGroup>
       <DetailList
         layout="pairs"

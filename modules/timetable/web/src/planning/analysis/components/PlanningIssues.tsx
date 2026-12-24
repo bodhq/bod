@@ -3,15 +3,15 @@ import type { Ref } from "react";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
-  Badge,
-  BadgeGroup,
-  DateBadge,
+  DateText,
   DetailList,
   dateLabel,
   NavigationButton,
   RecordRow,
   type Row,
   useTranslation,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
 
 import { PlacementTerms } from "../../editor/components/PlacementTerms";
@@ -23,6 +23,7 @@ import {
 } from "../findings";
 import { FindingGroups } from "./FindingGroups";
 
+// pro nalezy v planu, pro samotna pravidla pouzij PlanningRules.
 export function PlanningIssues({
   issues,
   onLocate,
@@ -63,8 +64,8 @@ export function PlanningIssues({
       timeZone: zone ?? "UTC",
     }).format(new Date(value));
   const status = (issue: TimetableIssue) => (
-    <Badge
-      kind="status"
+    <ValueText
+      emphasis
       tone={
         resolved
           ? "success"
@@ -84,7 +85,7 @@ export function PlanningIssues({
               ? "analysis.preferenceFinding"
               : "review.warning",
       )}
-    </Badge>
+    </ValueText>
   );
   const title = (issue: TimetableIssue) => t(findingTitleKey(issue));
   const groups = new Map<string, TimetableIssue[]>();
@@ -177,15 +178,25 @@ export function PlanningIssues({
             metadata={
               <>
                 {!inGroup && status(issue)}
-                {!headingDate && issue.first_date && <DateBadge value={issue.first_date} />}
+                {!headingDate && issue.first_date && <DateText value={issue.first_date} />}
                 {(issue.occurrences ?? 0) > 1 && (
-                  <Badge kind="count">
+                  <ValueText kind="count">
                     {t("suggestions.occurrences", { count: issue.occurrences ?? 1 })}
-                  </Badge>
+                  </ValueText>
                 )}
               </>
             }
           >
+            {issue.code === "consecutive_substitution" &&
+              issue.required_consecutive_periods != null &&
+              issue.actual_consecutive_periods != null && (
+                <p>
+                  {t("analysis.consecutiveLength", {
+                    required: issue.required_consecutive_periods,
+                    actual: issue.actual_consecutive_periods,
+                  })}
+                </p>
+              )}
             {explain && index === 0 && isPreferenceFinding(issue) && (
               <p>{t("analysis.preferenceHint")}</p>
             )}
@@ -254,13 +265,43 @@ export function PlanningIssues({
                 })),
               ]}
             />
+            {issue.code === "consecutive_substitution" &&
+              issue.required_consecutive_periods != null &&
+              issue.actual_consecutive_periods != null && (
+                <p>
+                  {t("analysis.consecutiveLength", {
+                    required: issue.required_consecutive_periods,
+                    actual: issue.actual_consecutive_periods,
+                  })}
+                </p>
+              )}
             {explain && index === 0 && (issue.gap_intervals?.length || issue.actual_end) ? (
               <p>{t("analysis.firstOccurrenceTimes")}</p>
             ) : null}
             {issue.gap_intervals?.some((gap) => gap.overlaps_lunch_window) && issue.teacher_id && (
               <p>{t("analysis.possibleTeacherLunch")}</p>
             )}
+            {issue.code === "consecutive_substitution" &&
+              issue.required_consecutive_periods != null &&
+              issue.actual_consecutive_periods != null && (
+                <p>
+                  {t("analysis.consecutiveLength", {
+                    required: issue.required_consecutive_periods,
+                    actual: issue.actual_consecutive_periods,
+                  })}
+                </p>
+              )}
             {explain && index === 0 && issue.code === "gaps" && <p>{t("analysis.gapAdvice")}</p>}
+            {issue.code === "consecutive_substitution" &&
+              issue.required_consecutive_periods != null &&
+              issue.actual_consecutive_periods != null && (
+                <p>
+                  {t("analysis.consecutiveLength", {
+                    required: issue.required_consecutive_periods,
+                    actual: issue.actual_consecutive_periods,
+                  })}
+                </p>
+              )}
             {explain && index === 0 && issue.code === "late_end" && (
               <p>{t("analysis.lateEndAdvice")}</p>
             )}
@@ -276,14 +317,14 @@ export function PlanningIssues({
                 {assignments.map((row) => (
                   <li key={String(row.id)} className="flex flex-wrap items-center gap-2">
                     <span>{context.subject(row)}</span>
-                    <BadgeGroup>
-                      <Badge kind="group">{context.group(row)}</Badge>
+                    <ValueGroup>
+                      <ValueText kind="group">{context.group(row)}</ValueText>
                       {row.teacher_id !== issue.teacher_id && (
-                        <Badge kind="person">
+                        <ValueText kind="person">
                           {context.name(row.teacher_id, "users", t("studio.teacher"))}
-                        </Badge>
+                        </ValueText>
                       )}
-                    </BadgeGroup>
+                    </ValueGroup>
                   </li>
                 ))}
               </ul>

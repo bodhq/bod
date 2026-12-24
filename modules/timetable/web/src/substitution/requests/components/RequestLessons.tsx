@@ -1,7 +1,6 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
-import { DateText, DayPages, EmptyState, Input, SelectionButton, useTranslation } from "@bod/core";
-import { ChevronRight } from "lucide-react";
+import { DateText, DayPages, EmptyState, Input, PaneItem, useTranslation } from "@bod/core";
 import { useMemo, useState } from "react";
 
 import { lessonMatcher } from "../../../schedule/entities";
@@ -46,21 +45,15 @@ export function RequestLessons({
             </h3>
             <ul className="ui-plain-list ui-selection-list">
               {items.map((lesson) => (
-                <li key={substitutionLessonKey(lesson)}>
-                  <SelectionButton
-                    variant="list"
-                    data-pane-trigger
-                    disabled={disabled}
-                    selected={active === substitutionLessonKey(lesson)}
-                    onClick={() => onSelect(lesson)}
-                  >
-                    <span className="ui-stack flex-1 text-left">
-                      <strong>{lesson.subject_name}</strong>
-                      <LessonTime lesson={lesson} />
-                    </span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </SelectionButton>
-                </li>
+                <PaneItem
+                  key={substitutionLessonKey(lesson)}
+                  title={lesson.subject_name}
+                  disabled={disabled}
+                  selected={active === substitutionLessonKey(lesson)}
+                  onSelect={() => onSelect(lesson)}
+                >
+                  <LessonTime lesson={lesson} />
+                </PaneItem>
               ))}
             </ul>
           </section>

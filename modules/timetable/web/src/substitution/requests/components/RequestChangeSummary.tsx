@@ -25,6 +25,7 @@ function RequestSlot({ label, lesson }: { label: string; lesson: RequestLessonVi
   );
 }
 
+// pro porovnani puvodniho a navrzeneho stavu, zachovej oba terminy.
 export function RequestComparison({
   rows,
   impacts = [],
@@ -60,6 +61,7 @@ export function RequestComparison({
   );
 }
 
+// pro shrnuti pozadovane zmeny, pro uplne srovnani pouzij RequestComparison.
 export function RequestChangeSummary({ request }: { request: ChangeRequestRead }) {
   const { context, anchor } = useRequestSummary(request);
   if (context.isPending)

@@ -1,7 +1,6 @@
 import type { CodeListRead, CollectionRead, InstitutionChoice } from "@bod/api-client";
 
 import {
-  Badge,
   CommandForm,
   DatePicker,
   DateText,
@@ -16,6 +15,7 @@ import {
   RecordRow,
   usePagedRows,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -25,6 +25,7 @@ import { CollectionDetail, collectionStatusKey } from "../components/CollectionD
 import { useReportAccess } from "../hooks/useReportAccess";
 import { ReportProfiles } from "./ReportProfiles";
 
+// pro vyber sberu, pred zmenou zachovej rozsah skoly.
 export function CollectionsView({ institution }: { institution: InstitutionChoice }) {
   const { t } = useTranslation("school");
   const access = useReportAccess();
@@ -75,7 +76,8 @@ export function CollectionsView({ institution }: { institution: InstitutionChoic
               title={row.collection_code}
               open={{ label: t("admin.openCollection"), onClick: () => setDetail(row) }}
               metadata={
-                <Badge
+                <ValueText
+                  emphasis
                   tone={
                     row.status === "invalid"
                       ? "warning"
@@ -85,7 +87,7 @@ export function CollectionsView({ institution }: { institution: InstitutionChoic
                   }
                 >
                   {t(collectionStatusKey(row))}
-                </Badge>
+                </ValueText>
               }
             >
               <DateText value={row.reference_date} />
@@ -157,7 +159,9 @@ function CollectionForm({ institution, onClose }: { institution: string; onClose
                 title={caption(row)}
                 metadata={
                   values.day && !validOn(row, values.day) ? (
-                    <Badge tone="warning">{t("admin.outOfRange")}</Badge>
+                    <ValueText emphasis tone="warning">
+                      {t("admin.outOfRange")}
+                    </ValueText>
                   ) : undefined
                 }
                 actions={
@@ -201,9 +205,13 @@ function CollectionForm({ institution, onClose }: { institution: string; onClose
               title={caption(row)}
               metadata={
                 outside ? (
-                  <Badge tone="warning">{t("admin.outOfRange")}</Badge>
+                  <ValueText emphasis tone="warning">
+                    {t("admin.outOfRange")}
+                  </ValueText>
                 ) : selected ? (
-                  <Badge tone="success">{t("admin.versionSelected")}</Badge>
+                  <ValueText emphasis tone="success">
+                    {t("admin.versionSelected")}
+                  </ValueText>
                 ) : undefined
               }
               actions={

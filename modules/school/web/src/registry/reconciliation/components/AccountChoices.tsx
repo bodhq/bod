@@ -14,6 +14,7 @@ import {
 } from "@bod/core";
 
 import { useRegistryAccounts } from "../hooks/useRegistryAccounts";
+// pro volbu postupu s uctem, odlis existujici ucet od noveho.
 export function AccountChoices({
   selected,
   onSelect,
@@ -32,6 +33,7 @@ export function AccountChoices({
   return (
     <div className="ui-stack">
       <Input
+        type="search"
         label={t("registry.accountSearch")}
         maxLength={100}
         value={m.search}

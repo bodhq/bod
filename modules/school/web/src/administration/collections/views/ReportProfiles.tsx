@@ -36,6 +36,7 @@ type Props = {
   onClose: () => void;
 };
 
+// pro profily vykazu, pred upravou zohledni prava zapisu.
 export function ReportProfiles({
   institution,
   management,

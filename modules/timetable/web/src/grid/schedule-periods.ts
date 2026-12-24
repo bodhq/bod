@@ -11,7 +11,7 @@ export const loadingPeriods = Array.from({ length: 8 }, (_, index) => ({
   position: index + 1,
 }));
 
-export function scheduleDays(start: string, locale: string, weekend: boolean, regular: boolean) {
+export function scheduleDays(start: string, locale: string, regular: boolean) {
   const full = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
   const short = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   const detail = new Intl.DateTimeFormat(locale, {
@@ -20,7 +20,8 @@ export function scheduleDays(start: string, locale: string, weekend: boolean, re
     timeZone: "UTC",
   });
   const current = today();
-  return Array.from({ length: weekend ? 7 : 5 }, (_, i) => {
+  // vyber data zahrnuje i vikend, zkraceni patri pouze tydenni mrizce
+  return Array.from({ length: 7 }, (_, i) => {
     const id = addDays(start, i);
     const date = new Date(`${id}T12:00:00Z`);
     return {

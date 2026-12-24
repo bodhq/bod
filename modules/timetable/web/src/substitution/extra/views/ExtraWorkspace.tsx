@@ -14,6 +14,7 @@ import {
   usePermissions,
   useReferenceNames,
   useTranslation,
+  ValueText,
   workspaceKey,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
@@ -43,6 +44,7 @@ export function ExtraWorkspace() {
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={t("extra.title")}
         description={t("extra.approvalHint")}
         actions={
@@ -82,7 +84,7 @@ export function ExtraWorkspace() {
                   {" – "}
                   <DateText value={row.ends_at} includeTime />
                 </p>
-                <p>{t(`extra.status.${row.status}`)}</p>
+                <ValueText emphasis>{t(`extra.status.${row.status}`)}</ValueText>
                 {row.note && <p>{row.note}</p>}
               </RecordRow>
             ))}

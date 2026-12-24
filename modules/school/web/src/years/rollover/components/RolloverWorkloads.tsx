@@ -81,6 +81,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
                 ))}
               </Select>
               <Input
+                type="search"
                 label={t("rollover.findWorkload")}
                 value={search}
                 onChange={(event) => {

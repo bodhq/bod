@@ -71,6 +71,7 @@ export function FamilyAccessView({
     <PanelBoundary>
       <div className="ui-stack">
         <PanelHeader
+          variant="page"
           title={rowLabel(student)}
           description={t("familyAccess.hint")}
           actions={

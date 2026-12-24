@@ -20,6 +20,7 @@ const impactAreas = [
   },
 ] as const;
 
+// pro dopad preferenci na sestaveni, odlis tvrde podminky.
 export function GenerationPreferenceImpact({
   preview,
   issues,

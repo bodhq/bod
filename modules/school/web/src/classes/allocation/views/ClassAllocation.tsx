@@ -1,12 +1,11 @@
 import {
   Button,
-  Dialog,
-  DialogActions,
   ErrorState,
   FormActions,
   NavigationLink,
   RecordRow,
   StepProgress,
+  TaskPage,
   useDiscardChanges,
   useSearchParams,
   useUnsavedChanges,
@@ -38,9 +37,8 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
     m.setOffset(0);
   };
   return (
-    <Dialog
+    <TaskPage
       open
-      size="wide"
       title={m.t("allocation.title")}
       onClose={close}
       busy={m.pending}
@@ -74,9 +72,9 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
                 );
               })}
             </ul>
-            <DialogActions>
+            <div className="form-actions">
               <Button onClick={onClose}>{m.t("allocation.close")}</Button>
-            </DialogActions>
+            </div>
           </>
         ) : (
           <>
@@ -133,6 +131,6 @@ export function ClassAllocation({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
-    </Dialog>
+    </TaskPage>
   );
 }

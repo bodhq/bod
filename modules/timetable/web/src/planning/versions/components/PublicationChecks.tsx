@@ -3,10 +3,7 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
   addDays,
-  Badge,
-  BadgeGroup,
   Button,
-  DateBadge,
   DateText,
   DisclosureSummary,
   ErrorState,
@@ -18,6 +15,8 @@ import {
   RecordRow,
   useQueryValue,
   useTranslation,
+  ValueGroup,
+  ValueText,
   ViewSwitcher,
 } from "@bod/core";
 import {
@@ -206,19 +205,19 @@ export function PublicationChecks({
           <>
             {assignment && (
               <>
-                <Badge kind="group">{model.group(assignment)}</Badge>
-                <Badge kind="person">
+                <ValueText kind="group">{model.group(assignment)}</ValueText>
+                <ValueText kind="person">
                   {model.name(assignment.teacher_id, "users", t("studio.teacher"))}
-                </Badge>
+                </ValueText>
               </>
             )}
-            {issue.context.first_date && <DateBadge value={issue.context.first_date} />}
+            {issue.context.first_date && <DateText value={issue.context.first_date} />}
             {issue.context.room_id && (
-              <Badge kind="room">
+              <ValueText kind="room">
                 {model.name(issue.context.room_id, "rooms", t("copy.room"))}
-              </Badge>
+              </ValueText>
             )}
-            {cycleWeek && <Badge kind="week">{cycleWeek.code}</Badge>}
+            {cycleWeek && <ValueText kind="week">{cycleWeek.code}</ValueText>}
           </>
         }
         actions={
@@ -258,12 +257,12 @@ export function PublicationChecks({
             {related.map((row) => (
               <li key={String(row.id)}>
                 <p>{t("publication.relatedTeaching", { subject: model.subject(row) })}</p>
-                <BadgeGroup>
-                  <Badge kind="group">{model.group(row)}</Badge>
-                  <Badge kind="person">
+                <ValueGroup>
+                  <ValueText kind="group">{model.group(row)}</ValueText>
+                  <ValueText kind="person">
                     {model.name(row.teacher_id, "users", t("studio.teacher"))}
-                  </Badge>
-                </BadgeGroup>
+                  </ValueText>
+                </ValueGroup>
               </li>
             ))}
           </ul>

@@ -101,6 +101,7 @@ export function OrganizationProfile({
   );
 }
 
+// pro udaje organizace, pro instituci pouzij InstitutionForm.
 export function OrganizationForm({
   organization,
   onClose,
@@ -179,6 +180,7 @@ export function OrganizationForm({
   );
 }
 
+// pro udaje instituce, pro organizaci pouzij OrganizationForm.
 export function InstitutionForm({
   organization,
   institution,

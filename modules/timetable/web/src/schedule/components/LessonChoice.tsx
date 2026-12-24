@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 
 import { scheduleQueries } from "../queries";
 
+// pro volbu hodiny ve vybranem dni, vyluc zrusene hodiny a zachovej omezeni skupiny.
 export function LessonChoice({ groupIds, subjectId, value, onChange }: LessonChoiceProps) {
   const { t } = useTranslation("timetable");
   const can = usePermissions();

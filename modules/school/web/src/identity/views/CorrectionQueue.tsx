@@ -31,6 +31,7 @@ const statuses = [
   "withdrawn",
   "expired",
 ] as const;
+// pro pozadavky na opravu, jednotlive udaje over v detailu.
 export function CorrectionQueue({ student }: { student?: string }) {
   const { t } = useTranslation("school");
   const can = usePermissions();

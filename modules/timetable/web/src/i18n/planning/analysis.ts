@@ -87,6 +87,8 @@ export const cs = {
   "analysis.block_terms": "Hodiny bloku nejsou umístěné společně",
   "analysis.block_substitution": "Změna nerespektuje společný blok",
   "analysis.consecutive_periods": "Nevhodný počet navazujících hodin",
+  "analysis.consecutiveLength":
+    "Počet hodin v povinném bloku: {{required}}. Počet navazujících hodin: {{actual}}.",
   "analysis.consecutive_substitution": "Změna rozděluje navazující výuku",
   "analysis.preferred_start": "Nesplněný preferovaný začátek výuky",
   "analysis.calendar_no_teaching_dates": "Pro výuku nejsou platné termíny v kalendáři",
@@ -329,6 +331,8 @@ export const en = {
   "analysis.block_terms": "Block lessons are not placed together",
   "analysis.block_substitution": "The change does not preserve the block",
   "analysis.consecutive_periods": "An unsuitable number of consecutive periods",
+  "analysis.consecutiveLength":
+    "Required block length: {{required}} lessons. Consecutive lessons: {{actual}}.",
   "analysis.consecutive_substitution": "The change splits consecutive teaching",
   "analysis.preferred_start": "The preferred teaching start is not met",
   "analysis.calendar_no_teaching_dates": "The calendar has no valid teaching dates",

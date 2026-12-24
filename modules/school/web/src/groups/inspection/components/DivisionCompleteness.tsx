@@ -19,7 +19,14 @@ import { useState } from "react";
 
 import { groupInspectionQueries } from "../api";
 
-export function DivisionCompleteness({ division }: { division: string }) {
+// pro kontrolu rozdeleni skupin, samotny pocet skupin nestaci.
+export function DivisionCompleteness({
+  division,
+  summary = false,
+}: {
+  division: string;
+  summary?: boolean;
+}) {
   const { t } = useTranslation("school");
   const query = useQuery(groupInspectionQueries.completeness(division));
   const [offset, setOffset] = useState(0);
@@ -46,53 +53,51 @@ export function DivisionCompleteness({ division }: { division: string }) {
       )}
     </ValueGroup>
   );
+  if (query.isPending) return <LoadingState />;
+  if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  const status = (
+    <ValueText tone={query.data.complete ? "success" : "danger"}>
+      {t(query.data.complete ? "inspection.complete" : "inspection.incomplete")}
+    </ValueText>
+  );
+  if (summary) return status;
   return (
     <DetailSection title={t("inspection.completeness")}>
+      {status}
       <p>{t("inspection.hint")}</p>
-      {query.isPending ? (
-        <LoadingState />
-      ) : query.error ? (
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : (
+      {!query.data.complete && (
         <>
-          <ValueText tone={query.data.complete ? "success" : "danger"}>
-            {t(query.data.complete ? "inspection.complete" : "inspection.incomplete")}
-          </ValueText>
-          {!query.data.complete && (
-            <>
-              {fields.some((field) => count(field.key) > 0) && (
-                <DetailList
-                  layout="columns"
-                  items={fields.map((field) => ({
-                    key: field.key,
-                    label: field.label,
-                    value: String(count(field.key)),
-                  }))}
-                />
-              )}
-              <ul className="ui-plain-list">
-                {issues.slice(0, offset + 10).map((issue: DivisionInterval) => (
-                  <RecordRow
-                    key={`${issue.valid_from}:${issue.valid_to}`}
-                    title={t("inspection.interval", {
-                      from: dateLabel(issue.valid_from),
-                      to: dateLabel(addDays(issue.valid_to, -1)),
-                    })}
-                  >
-                    {issue.group_count < 2 && <p>{t("inspection.groupsMissing")}</p>}
-                    {fields
-                      .filter((field) => issue[field.key].length)
-                      .map((field) => (
-                        <DetailSection key={field.key} title={field.label}>
-                          {students(issue[field.key])}
-                        </DetailSection>
-                      ))}
-                  </RecordRow>
-                ))}
-              </ul>
-              <MoreRows offset={offset} pageSize={10} total={issues.length} onChange={setOffset} />
-            </>
+          {fields.some((field) => count(field.key) > 0) && (
+            <DetailList
+              layout="columns"
+              items={fields.map((field) => ({
+                key: field.key,
+                label: field.label,
+                value: String(count(field.key)),
+              }))}
+            />
           )}
+          <ul className="ui-plain-list">
+            {issues.slice(0, offset + 10).map((issue: DivisionInterval) => (
+              <RecordRow
+                key={`${issue.valid_from}:${issue.valid_to}`}
+                title={t("inspection.interval", {
+                  from: dateLabel(issue.valid_from),
+                  to: dateLabel(addDays(issue.valid_to, -1)),
+                })}
+              >
+                {issue.group_count < 2 && <p>{t("inspection.groupsMissing")}</p>}
+                {fields
+                  .filter((field) => issue[field.key].length)
+                  .map((field) => (
+                    <DetailSection key={field.key} title={field.label}>
+                      {students(issue[field.key])}
+                    </DetailSection>
+                  ))}
+              </RecordRow>
+            ))}
+          </ul>
+          <MoreRows offset={offset} pageSize={10} total={issues.length} onChange={setOffset} />
         </>
       )}
     </DetailSection>

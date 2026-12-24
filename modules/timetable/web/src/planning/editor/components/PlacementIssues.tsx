@@ -1,9 +1,10 @@
 import type { PlacementIssue } from "../validation";
 
-import { Badge, RecordRow } from "@bod/core";
+import { RecordRow, ValueText } from "@bod/core";
 
 import { usePlacementMessages } from "../hooks/usePlacementMessages";
 
+// pro problemy konkretniho umisteni, celkovou analyzu nech v kontrole.
 export function PlacementIssues({ issues }: { issues: PlacementIssue[] }) {
   const { issueSummary, issueDetails } = usePlacementMessages();
   if (!issues.length) return null;
@@ -18,9 +19,9 @@ export function PlacementIssues({ issues }: { issues: PlacementIssue[] }) {
             metadata={
               details && (
                 <>
-                  <Badge kind="group">{details.group}</Badge>
-                  <Badge kind="person">{details.teacher}</Badge>
-                  <Badge kind="time">{details.time}</Badge>
+                  <ValueText kind="group">{details.group}</ValueText>
+                  <ValueText kind="person">{details.teacher}</ValueText>
+                  <ValueText kind="time">{details.time}</ValueText>
                 </>
               )
             }

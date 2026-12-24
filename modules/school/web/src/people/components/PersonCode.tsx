@@ -1,5 +1,6 @@
 import { useTranslation, ValueText } from "@bod/core";
 
+// pro kod osoby, nezamenuj s nazvem uctu.
 export function PersonCode({ code }: { code: string }) {
   const { t } = useTranslation("school");
   return (

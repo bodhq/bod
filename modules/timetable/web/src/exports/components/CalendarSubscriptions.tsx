@@ -1,12 +1,14 @@
 import {
   Button,
-  DateText,
+  dateLabel,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
   RecordRow,
+  useAuthUser,
   useConfirm,
+  usePermissions,
   useTranslation,
   workspaceKey,
 } from "@bod/core";
@@ -19,9 +21,13 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
   const { t } = useTranslation("timetable");
   const confirm = useConfirm();
   const client = useQueryClient();
-  const key = [...workspaceKey, "calendar-subscriptions"];
+  const user = useAuthUser();
+  const can = usePermissions();
+  const manage = can("profile.self.read");
+  const key = [...workspaceKey, "calendar-subscriptions", user?.id];
   const list = useQuery({
     queryKey: key,
+    enabled: manage,
     queryFn: ({ signal }) => exportApi.subscriptions(signal),
   });
   const [copied, setCopied] = useState(false);
@@ -36,20 +42,28 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
   const revoke = useMutation({
     mutationFn: exportApi.revoke,
     retry: false,
-    onSuccess: () => {
-      create.reset();
-      setCopied(false);
+    onSuccess: (_, id) => {
+      if (create.data?.id === id) {
+        create.reset();
+        setCopied(false);
+        setCopyError(null);
+      }
       void client.invalidateQueries({ queryKey: key });
     },
   });
   const visible =
     list.data?.filter(
-      (item) => !item.revoked_at && (!studentId || item.student_id === studentId),
+      (item) =>
+        !item.revoked_at &&
+        item.role_code === user?.active_role &&
+        (!studentId || item.student_id === studentId),
     ) ?? [];
   return (
     <div className="ui-stack">
       <p>{t("export.subscriptionHint")}</p>
-      {list.isPending ? (
+      {!manage ? (
+        <p>{t("export.subscriptionAccess")}</p>
+      ) : list.isPending ? (
         <LoadingState />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={list.refetch} />
@@ -60,7 +74,7 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
           {visible.map((item) => (
             <RecordRow
               key={item.id}
-              title={t("export.subscription")}
+              title={t("export.createdAt", { date: dateLabel(item.created_at, true) })}
               actions={
                 <Button
                   variant="secondary"
@@ -69,7 +83,9 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
                   onClick={() =>
                     confirm({
                       title: t("export.revoke"),
-                      description: t("export.revokeHint"),
+                      description: t("export.revokeHint", {
+                        date: dateLabel(item.created_at, true),
+                      }),
                       confirmLabel: t("export.revoke"),
                       destructive: true,
                       onConfirm: () => revoke.mutateAsync(item.id),
@@ -79,9 +95,7 @@ export function CalendarSubscriptions({ studentId }: { studentId: string }) {
                   {t("export.revoke")}
                 </Button>
               }
-            >
-              <DateText value={item.created_at} includeTime />
-            </RecordRow>
+            />
           ))}
         </ul>
       )}

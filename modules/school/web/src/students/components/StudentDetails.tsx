@@ -31,6 +31,7 @@ import { type ReactNode, useState } from "react";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import { studentQueries } from "../api";
 
+// pro otevreni detailu zaka, zachovej navrat na puvodni radek.
 export function StudentDetailsButton({
   student,
   accountId,
@@ -60,33 +61,30 @@ export function StudentDetailsButton({
       >
         {t("student.open")}
       </Button>
-      {open && (
-        <Dialog
-          open
-          title={<ProfilePreview name={name} username={username} avatarUrl={avatarUrl} />}
-          onClose={() => setOpen(false)}
-          showCancel
-        >
-          {scope ? (
-            <StudentDetails student={student} onDate={onDate} />
-          ) : (
-            <SchoolYearScope>
-              {(selector) => (
-                <StudentDetails student={student} onDate={onDate} filters={selector} />
-              )}
-            </SchoolYearScope>
-          )}
-          {active !== false && accountId && (
-            <DialogActions>
-              <AccountMessageAction
-                userId={accountId}
-                name={name}
-                onNavigate={() => setOpen(false)}
-              />
-            </DialogActions>
-          )}
-        </Dialog>
-      )}
+      <Dialog
+        placement="end"
+        open={open}
+        title={<ProfilePreview name={name} username={username} avatarUrl={avatarUrl} />}
+        onClose={() => setOpen(false)}
+        showCancel
+      >
+        {scope ? (
+          <StudentDetails student={student} onDate={onDate} />
+        ) : (
+          <SchoolYearScope>
+            {(selector) => <StudentDetails student={student} onDate={onDate} filters={selector} />}
+          </SchoolYearScope>
+        )}
+        {active !== false && accountId && (
+          <DialogActions>
+            <AccountMessageAction
+              userId={accountId}
+              name={name}
+              onNavigate={() => setOpen(false)}
+            />
+          </DialogActions>
+        )}
+      </Dialog>
     </>
   );
 }

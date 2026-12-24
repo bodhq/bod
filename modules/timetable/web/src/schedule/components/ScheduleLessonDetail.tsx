@@ -27,6 +27,7 @@ export function LessonPreview({
   );
 }
 
+// pro podrobnosti hodiny, v seznamu pouzij ScheduleLessonSummary.
 export function ScheduleLessonDetail(props: LessonDetailProps) {
   const Detail = useClassbookLessonDetail();
   if (Detail) return <Detail {...props} />;
@@ -46,6 +47,7 @@ function LessonSummaryWithChanges({ lesson, schedule, targets }: LessonDetailPro
   );
 }
 
+// pro zmeny konkretni hodiny, puvodni termin ponech citelny.
 export function ScheduleLessonChanges({
   lesson,
   schedule,

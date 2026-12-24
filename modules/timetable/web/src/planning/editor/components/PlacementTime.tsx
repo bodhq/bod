@@ -5,6 +5,7 @@ import { ChoiceGroup, useTranslation } from "@bod/core";
 import { PeriodPicker } from "../../../grid/components/PeriodPicker";
 import { weekdays } from "../../../grid/names";
 
+// pro termin umisteni hodiny, pro ucebnu pouzij PlacementRoomSelect.
 export function PlacementTime({
   day,
   slotId,

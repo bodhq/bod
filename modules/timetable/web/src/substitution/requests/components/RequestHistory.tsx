@@ -1,9 +1,8 @@
 import type { useTeacherRequests } from "../hooks/useTeacherRequests";
 
 import {
-  Badge,
   Button,
-  DateBadge,
+  DateText,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -14,6 +13,7 @@ import {
   RecordRow,
   useConfirm,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { ArrowLeft } from "lucide-react";
 
@@ -51,9 +51,9 @@ export function RequestHistory({
                 title={request.reason}
                 metadata={
                   <>
-                    <DateBadge value={request.created_at} />
-                    <Badge
-                      kind="status"
+                    <DateText value={request.created_at} />
+                    <ValueText
+                      emphasis
                       tone={
                         request.status === "proposed"
                           ? "warning"
@@ -63,7 +63,7 @@ export function RequestHistory({
                       }
                     >
                       {t(`substitute.${request.status}`)}
-                    </Badge>
+                    </ValueText>
                   </>
                 }
                 actions={

@@ -5,12 +5,16 @@ export const cs = {
   "permanent.student": "Žák",
   "permanent.variant": "Platný rozvrh",
   "export.subscription": "Odběr osobního rozvrhu",
+  "export.subscriptionAccess":
+    "Pro zobrazení a zrušení odběrů potřebujete přístup k vlastnímu profilu.",
   "export.subscriptionHint":
     "Kalendářová aplikace si změny vašeho osobního rozvrhu načítá průběžně. Odběr nezávisí na filtrech tohoto přehledu.",
   "export.noSubscriptions": "Zatím nemáte aktivní odběr.",
   "export.createSubscription": "Vytvořit odběr",
+  "export.createdAt": "Vytvořeno {{date}}",
   "export.revoke": "Zrušit odběr",
-  "export.revokeHint": "Kalendářové aplikace s touto adresou už nezískají další aktualizace.",
+  "export.revokeHint":
+    "Odběr vytvořený {{date}} se přestane aktualizovat ve všech kalendářích s touto adresou.",
   "export.secretHint":
     "Adresu uvidíte pouze nyní. Uložte ji do své kalendářové aplikace a nesdílejte ji s ostatními.",
   "export.subscriptionUrl": "Soukromá adresa kalendáře",
@@ -36,7 +40,10 @@ export const cs = {
   "permanent.validTo": "Platí do {{to}}",
   "permanent.validityUnset": "Platnost verze není nastavena",
   "export.open": "Kalendář a CSV",
-  "export.title": "Export konkrétního týdne",
+  "export.title": "Kalendář a CSV",
+  "export.empty": "Ve výběru nejsou žádné hodiny. Osobní kalendář zahrnuje i zrušené hodiny.",
+  "export.incomplete":
+    "Výběr není úplný. Osobní kalendář můžete stáhnout nezávisle na tomto přehledu.",
   "export.hint":
     "Export zahrnuje konkrétní hodiny načteného týdne včetně změn výuky. Kalendář je jednorázový soubor, ne automatický odběr.",
   "export.print": "Tisknout / PDF",
@@ -64,12 +71,15 @@ export const en = {
   "permanent.student": "Student",
   "permanent.variant": "Published timetable",
   "export.subscription": "Personal timetable subscription",
+  "export.subscriptionAccess": "You need access to your profile to view or revoke subscriptions.",
   "export.subscriptionHint":
     "Your calendar app fetches updates to your personal timetable. This subscription is independent of the current view filters.",
   "export.noSubscriptions": "No active subscriptions yet.",
   "export.createSubscription": "Create subscription",
+  "export.createdAt": "Created {{date}}",
   "export.revoke": "Revoke subscription",
-  "export.revokeHint": "Calendar apps using this address will no longer receive updates.",
+  "export.revokeHint":
+    "The subscription created on {{date}} will stop updating in all calendars using this address.",
   "export.secretHint":
     "This address is shown only once. Save it in your calendar app and keep it private.",
   "export.subscriptionUrl": "Private calendar address",
@@ -95,7 +105,11 @@ export const en = {
   "permanent.validTo": "Valid until {{to}}",
   "permanent.validityUnset": "Version validity is not set",
   "export.open": "Calendar and CSV",
-  "export.title": "Export a specific week",
+  "export.title": "Calendar and CSV",
+  "export.empty":
+    "No lessons in this selection. The personal calendar also includes cancelled lessons.",
+  "export.incomplete":
+    "This selection is incomplete. You can still download your personal calendar.",
   "export.hint":
     "Exports include dated lessons in the loaded week, including teaching changes. The calendar is a one-time file, not a subscription.",
   "export.print": "Print / PDF",

@@ -2,16 +2,16 @@ import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 import type { PlacementDraft } from "./PlacementReview";
 
 import {
-  Badge,
-  BadgeGroup,
   Button,
-  DateBadge,
+  DateText,
   Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
   RecordRow,
   useTranslation,
+  ValueGroup,
+  ValueText,
 } from "@bod/core";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
@@ -85,13 +85,20 @@ export function PlacementRecommendations({
           <ErrorState error={query.error} onRetry={() => query.mutate()} />
         ) : query.data ? (
           <>
-            <BadgeGroup>
-              <DateBadge value={query.data.scope.date_from} />
-              <DateBadge value={query.data.scope.date_to} />
-              <Badge kind="count">
+            <ValueGroup>
+              <ValueText kind="date">
+                <DateText value={query.data.scope.date_from} />
+                {query.data.scope.date_to !== query.data.scope.date_from && (
+                  <>
+                    {"–"}
+                    <DateText value={query.data.scope.date_to} />
+                  </>
+                )}
+              </ValueText>
+              <ValueText kind="count">
                 {t("commands.checked", { count: query.data.evaluated_candidates })}
-              </Badge>
-            </BadgeGroup>
+              </ValueText>
+            </ValueGroup>
             {!query.data.search_complete && <p>{t("commands.searchLimit")}</p>}
             {!!query.data.scope.unsupported_rules.length && <p>{t("commands.limits")}</p>}
             {!query.data.candidates.length ? (
@@ -130,9 +137,9 @@ export function PlacementRecommendations({
                             ) ?? {},
                           )}
                           metadata={
-                            <Badge kind="week">
+                            <ValueText kind="week">
                               {model.weeks.find((row) => row.id === scope.cycle_week_id)?.code}
-                            </Badge>
+                            </ValueText>
                           }
                         >
                           <PlacementTerms model={model} rows={scope.terms} />

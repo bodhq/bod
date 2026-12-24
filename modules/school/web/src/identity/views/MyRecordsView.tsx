@@ -38,7 +38,11 @@ export function MyRecordsView() {
     <ModuleLayout title={t("correction.mine")}>
       <div className="ui-stack">
         <Panel className="ui-stack">
-          <PanelHeader title={t("correction.mine")} description={t("correction.intro")} />
+          <PanelHeader
+            variant="page"
+            title={t("correction.mine")}
+            description={t("correction.intro")}
+          />
           {mine.isPending ? (
             <LoadingState />
           ) : mine.isError ? (

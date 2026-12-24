@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
 import {
-  Badge,
   Button,
+  ClearFiltersButton,
+  CreateButton,
   EmptyState,
   ErrorState,
   Input,
@@ -19,6 +20,7 @@ import {
   usePermissions,
   useQueryValue,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 
 import { StudentImport } from "../../student-import/views/StudentImport";
@@ -38,28 +40,18 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
   const pending =
     model.classes.isPending || model.enrollments.isPending || model.students?.isPending;
   const failed = model.classes.isError || model.enrollments.isError;
+  const backToPlan = fromPlan && model.yearId && (
+    <NavigationLink href={`/app/timetable?view=manage&step=groups&${groupQuery}`}>
+      {t("groups.backToPlan")}
+    </NavigationLink>
+  );
   return (
     <div className="ui-stack">
-      {!!model.yearId &&
-        !pending &&
-        !failed &&
-        model.classes.data?.some((row) => row.school_year_id === model.yearId) && (
-          <div className="page-actions">
-            <NavigationLink
-              href={
-                fromPlan
-                  ? `/app/timetable?view=manage&step=groups&${groupQuery}`
-                  : `/app/school?evidence=teaching_groups&${groupQuery}`
-              }
-            >
-              {t(fromPlan ? "groups.backToPlan" : "groups.openGroups")}
-            </NavigationLink>
-          </div>
-        )}
       {model.selected ? (
         <>
           <Panel className="ui-stack">
             <PanelHeader
+              variant="page"
               title={rowLabel(model.selected)}
               description={
                 model.selected.class_teacher_id
@@ -79,6 +71,13 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
                   >
                     {t("classes.back")}
                   </NavigationButton>
+                  {fromPlan ? (
+                    backToPlan
+                  ) : (
+                    <NavigationLink href={`/app/school?evidence=teaching_groups&${groupQuery}`}>
+                      {t("groups.openGroups")}
+                    </NavigationLink>
+                  )}
                   <RowActions
                     label={rowLabel(model.selected)}
                     primary={{
@@ -104,14 +103,18 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
       ) : (
         <Panel className="ui-stack">
           <PanelHeader
+            variant="page"
             title={t("classes.title")}
             description={t("classes.description")}
             actions={
               !!model.yearId && (
                 <>
+                  {backToPlan}
                   <StudentImport />
                   <BulkEnrollment />
-                  <Button onClick={() => model.setEditor({})}>{t("classes.create")}</Button>
+                  <CreateButton onClick={() => model.setEditor({})}>
+                    {t("classes.create")}
+                  </CreateButton>
                 </>
               )
             }
@@ -127,6 +130,7 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
               <PanelToolbar compact>
                 {filters}
                 <Input
+                  type="search"
                   label={t(model.canFindStudent ? "classes.searchStudents" : "classes.search")}
                   value={model.search}
                   onChange={(event) => model.setSearch(event.target.value)}
@@ -154,23 +158,22 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
                           title={rowLabel(row)}
                           metadata={
                             <>
-                              <Badge kind="group" variant="plain">
+                              <ValueText kind="group">
                                 {t("classes.students", { count: model.studentCount(row.id) })}
-                              </Badge>
-                              <Badge
+                              </ValueText>
+                              <ValueText
                                 kind="person"
-                                variant="plain"
                                 tone={row.class_teacher_id ? "neutral" : "warning"}
                               >
                                 {row.class_teacher_id
                                   ? (model.teacherOptions[String(row.class_teacher_id)] ??
                                     t("classes.teacherUnavailable"))
                                   : t("classes.noTeacher")}
-                              </Badge>
+                              </ValueText>
                               {row.grade_level != null && (
-                                <Badge>
+                                <ValueText>
                                   {t("classes.grade", { grade: String(row.grade_level) })}
-                                </Badge>
+                                </ValueText>
                               )}
                             </>
                           }
@@ -191,7 +194,16 @@ export function SchoolClassesView({ filters }: { filters?: ReactNode }) {
                 </ul>
               )}
               {!pending && !failed && !model.filtered.length && (
-                <EmptyState title={model.search ? t("classes.noMatch") : t("classes.empty")}>
+                <EmptyState
+                  title={model.search ? t("classes.noMatch") : t("classes.empty")}
+                  action={
+                    model.search ? (
+                      <ClearFiltersButton onClick={() => model.setSearch("")}>
+                        {t("classes.clearSearch")}
+                      </ClearFiltersButton>
+                    ) : undefined
+                  }
+                >
                   {!model.search && t("classes.emptyHint")}
                 </EmptyState>
               )}

@@ -7,6 +7,7 @@ import { SubstitutionWorkspace } from "../../substitution/views/SubstitutionWork
 import { workspaceApi } from "../api";
 import { useTimetableNavigation } from "../hooks/useTimetableNavigation";
 import "../visuals.css";
+import { PlannerLoadingView } from "./PlannerLoadingView";
 import { PlannerWorkspace } from "./PlannerWorkspace";
 
 export function TimetableView() {
@@ -41,6 +42,7 @@ export function TimetableView() {
         <SchoolYearScope
           compact
           inline
+          fallback={<PlannerLoadingView />}
           beforeChange={navigate}
           source={{ key: "timetable-planning", load: workspaceApi.schoolYears }}
         >

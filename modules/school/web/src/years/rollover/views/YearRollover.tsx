@@ -3,7 +3,6 @@ import {
   Checkbox,
   DetailList,
   DetailSection,
-  Dialog,
   EmptyState,
   ErrorState,
   FormActions,
@@ -14,6 +13,7 @@ import {
   rowLabel,
   Select,
   StepProgress,
+  TaskPage,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -33,6 +33,7 @@ export function YearRollover({ ready }: { ready: boolean }) {
     <>
       <Panel>
         <PanelHeader
+          variant="page"
           title={t("rollover.title")}
           description={t(ready ? "rollover.intro" : "rollover.needNext")}
           actions={
@@ -40,25 +41,24 @@ export function YearRollover({ ready }: { ready: boolean }) {
           }
         />
       </Panel>
-      {open && <RolloverDialog onClose={() => setOpen(false)} />}
+      {open && <RolloverPage onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function RolloverDialog({ onClose }: { onClose: () => void }) {
+function RolloverPage({ onClose }: { onClose: () => void }) {
   const m = useYearRollover(onClose),
     { t } = m;
   const can = usePermissions();
   const completed = !!m.result;
   const ready = !!m.source && !!m.target && m.sourceClasses.length > 0;
   return (
-    <Dialog
+    <TaskPage
       open
       title={t("rollover.title")}
       description={m.step === 0 && !m.result && !m.showRecovery ? t("rollover.hint") : undefined}
       onClose={m.close}
       busy={m.pending}
-      size="wide"
       contentKey={completed ? "completed" : m.showRecovery ? "recovery" : String(m.step)}
     >
       <section
@@ -255,6 +255,6 @@ function RolloverDialog({ onClose }: { onClose: () => void }) {
           </>
         )}
       </section>
-    </Dialog>
+    </TaskPage>
   );
 }

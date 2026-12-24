@@ -100,8 +100,12 @@ nahraďte nebo odeberte.
    část školy, období a zdroj. Uveďte důvod opravy. Ve druhém kroku se
    předvybere dotčená položka, pokud ji lze upravit. Další pole otevřete
    volbou **Zobrazit všechny položky**.
-3. Pokud nesouhlasí podklad o studiu, otevřete **Průběh studia**. Podle
-   data účinnosti a zdroje vyberte správnou událost. Původní záznam po
+3. Pokud nesouhlasí podklad o studiu, otevřete **Průběh studia**.
+   Pokud kontrola určila konkrétní události, poznáte je podle štítku
+   **Souvisí s nálezem**. Před opravou ověřte datum účinnosti a zdroj.
+   U přerušení porovnejte počet celých měsíců s počtem měsíců včetně
+   neúplných, pokud je kontrola uvádí. Rozhoduje metodika sběru.
+   Původní záznam po
    opravě dohledáte volbou **Zobrazit i záznamy nahrazené opravou**.
 4. Po uložení se spustí nová kontrola. Hledání i výběr závažnosti zůstanou
    zachované. Před uložením nové verze projděte také ostatní nálezy.

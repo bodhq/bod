@@ -56,6 +56,12 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
       )
       .map((item) => String(item.student_id)),
   );
+  const labelFor = (id: string) => {
+    const row = students.roster.get(id);
+    return row
+      ? [row.name, row.identifier].filter(Boolean).join(" / ")
+      : t("selection.unavailable");
+  };
   const options = Array.from(students.roster.values())
     .filter((row) =>
       operation === "remove"
@@ -66,7 +72,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
     )
     .map((row) => ({
       value: row.id,
-      label: [row.name, row.identifier].filter(Boolean).join(" / "),
+      label: labelFor(row.id),
     }));
   const selection: MembershipSelection = {
     student_ids: ids,
@@ -91,8 +97,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
   });
   const submit = useMembershipChange();
   const plan = valid ? query.data : undefined;
-  const names = (entries: string[]) =>
-    entries.map((id) => students.roster.get(id)?.name ?? t("selection.unavailable")).join(", ");
+  const names = (entries: string[]) => entries.map(labelFor).join(", ");
   return (
     <CommandForm
       title={name}
@@ -158,7 +163,7 @@ function Editor({ group, name, context, students, close }: Props & { close: () =
         value={ids}
         onChange={select}
       />
-      {query.isFetching ? (
+      {query.isLoading ? (
         <LoadingState layout="inline" />
       ) : query.error ? (
         <ErrorState error={query.error} onRetry={query.refetch} />

@@ -2,6 +2,7 @@ import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import { DateText, timeLabel, ValueGroup, ValueText } from "@bod/core";
 
+// pro cas konkretni hodiny, u presunu odlis puvodni a novy termin.
 export function LessonTime({
   lesson,
   showDate = false,

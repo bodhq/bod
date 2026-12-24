@@ -1,7 +1,6 @@
 import type { StudyEventRead } from "@bod/api-client";
 
 import {
-  Badge,
   Checkbox,
   CommandForm,
   DatePicker,
@@ -22,6 +21,7 @@ import {
   usePagedRows,
   useSearchParams,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
@@ -38,12 +38,18 @@ const eventTypes = [
   "ended",
 ] as const satisfies readonly StudyEventRead["event_type"][];
 
+// pro historii studia vybraneho zaka, odlis platnost od data zapisu.
 export function StudyHistory({
   institution,
   review,
 }: {
   institution: string;
-  review?: { student: string; onSaved: () => void; onClose: () => void };
+  review?: {
+    student: string;
+    events: ReadonlySet<string>;
+    onSaved: () => void;
+    onClose: () => void;
+  };
 }) {
   const { t } = useTranslation("school");
   const params = useSearchParams();
@@ -65,6 +71,8 @@ export function StudyHistory({
       />
     );
   const rows = query.data ?? [];
+  const related = rows.filter((row) => review?.events.has(row.id) && !row.superseded);
+  const missing = (review?.events.size ?? 0) - related.length;
   return (
     <Panel className="ui-stack">
       <PanelHeader
@@ -103,6 +111,13 @@ export function StudyHistory({
           onChange={(e) => setIncludeSuperseded(e.target.checked)}
         />
       )}
+      {query.isSuccess && missing > 0 && (
+        <p role="status">
+          {query.continuation.hasMore
+            ? t("review.moreEvents", { count: missing })
+            : t("review.studyChanged")}
+        </p>
+      )}
       {!student ? (
         <EmptyState title={t("admin.chooseStudent")} />
       ) : query.isPending ? (
@@ -118,9 +133,16 @@ export function StudyHistory({
               key={row.id}
               title={t(`admin.study.${row.event_type}`)}
               metadata={
-                <Badge tone={row.superseded ? "neutral" : "success"}>
-                  {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
-                </Badge>
+                <>
+                  {review?.events.has(row.id) && (
+                    <ValueText emphasis tone="info">
+                      {t("review.relatedEvent")}
+                    </ValueText>
+                  )}
+                  <ValueText emphasis tone={row.superseded ? "neutral" : "success"}>
+                    {t(row.superseded ? "admin.superseded" : "admin.currentRecord")}
+                  </ValueText>
+                </>
               }
               actions={
                 !row.superseded && (
@@ -261,6 +283,12 @@ function StudyEventForm({
           onChange={(e) => set({ ...values, form: e.target.value })}
         />
       </div>
+      {values.type === "field_changed" && !values.field.trim() && (
+        <p role="status">{t("review.checkField")}</p>
+      )}
+      {values.type === "form_changed" && !values.form.trim() && (
+        <p role="status">{t("review.checkForm")}</p>
+      )}
       <Textarea
         maxLength={1000}
         label={t("admin.source")}

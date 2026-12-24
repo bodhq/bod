@@ -129,6 +129,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     !childProblem &&
     (!authorized ||
       query.isLoading ||
+      (showExtras && extras.isPending && !displayed.length && !query.isError) ||
       (regular ? published.query.isPending : bellSchedule.isPending));
   const error = query.error ?? (regular ? published.query.error : bellSchedule.error);
   const failed =
@@ -163,7 +164,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     : [addDays(start, 5), addDays(start, 6)].some((date) => dates.has(date));
   const days = useMemo(
     () =>
-      scheduleDays(start, locale, !regular || weekend, regular).map((date) => {
+      scheduleDays(start, locale, regular).map((date) => {
         if (regular || pending || failed || !authorized || entities.unavailable || !lunch.data)
           return date;
         const intervals = scheduleLunchIntervals(lunch.data, date.id, lessonScope);
@@ -178,7 +179,6 @@ export function ScheduleBoard({ model }: { model: Model }) {
     [
       start,
       locale,
-      weekend,
       regular,
       pending,
       failed,
@@ -306,7 +306,9 @@ export function ScheduleBoard({ model }: { model: Model }) {
   ) : pending ? null : showExtras && extras.isError ? (
     <ErrorState title={t("board.extraError")} error={extras.error} onRetry={extras.refetch} />
   ) : showExtras && extras.isPending ? (
-    <p role="status">{t("copy.loadingTimetable")}</p>
+    <p role="status" className="sr-only">
+      {t("copy.loadingTimetable")}
+    </p>
   ) : entities.unavailable ? (
     <EmptyState title={t("board.missing")} />
   ) : regular ? (
@@ -337,7 +339,6 @@ export function ScheduleBoard({ model }: { model: Model }) {
         feedback={info}
         dayOffAction={nextDay}
         selectedDay={day}
-        onDayChange={setDay}
         onOpenDay={(date) => setDay(date, { scheduleView: "day" })}
         view={model.view}
         onViewChange={model.setView}
@@ -363,31 +364,24 @@ export function ScheduleBoard({ model }: { model: Model }) {
               onMatch={showMatch}
               total={displayed.length}
               changes={
-                !regular &&
-                !pending &&
-                !error &&
-                !childProblem && (
-                  <WeekChanges
-                    lessons={changes}
-                    onChoose={(lesson) => {
-                      setTarget(lesson);
-                      setFilter({ term: "", changes: false });
-                      setDay(schoolDay(lesson.starts_at), { scheduleView: "day" });
-                    }}
-                  />
-                )
+                <WeekChanges
+                  lessons={regular || pending || error || childProblem ? undefined : changes}
+                  onChoose={(lesson) => {
+                    setTarget(lesson);
+                    setFilter({ term: "", changes: false });
+                    setDay(schoolDay(lesson.starts_at), { scheduleView: "day" });
+                  }}
+                />
               }
               printAction={
-                (pending || canExport) && (
-                  <ReadPermanentExport
-                    {...selection}
-                    disabled={!canExport}
-                    name={selected?.name ?? personalName}
-                    className={className}
-                    initialVersion={regular ? template?.version.id : undefined}
-                    initialWeek={regular ? published.week : undefined}
-                  />
-                )
+                <ReadPermanentExport
+                  {...selection}
+                  disabled={!canExport}
+                  name={selected?.name ?? personalName}
+                  className={className}
+                  initialVersion={regular ? template?.version.id : undefined}
+                  initialWeek={regular ? published.week : undefined}
+                />
               }
               actions={
                 <>
@@ -402,7 +396,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
                       from={start}
                       studentId={student}
                       lessons={displayed}
-                      pending={pending || !extras.isSuccess}
+                      incomplete={incomplete || !showExtras}
                       title={title}
                     />
                   )}
@@ -447,6 +441,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
               ];
             return cell?.length ? (
               <TimetableCell
+                fold={model.view === "week"}
                 lessons={cell.map((item) => ({
                   id: item.id,
                   subjectId: item.subjectId,
@@ -467,7 +462,9 @@ export function ScheduleBoard({ model }: { model: Model }) {
             ) : null;
           }
           const cell = rows.get(`${row.id}:${slot.id}`);
-          return cell?.length ? <TimetableCell lessons={cell.map(lessonProps)} /> : null;
+          return cell?.length ? (
+            <TimetableCell fold={model.view === "week"} lessons={cell.map(lessonProps)} />
+          ) : null;
         }}
       />
       {showExtras && (

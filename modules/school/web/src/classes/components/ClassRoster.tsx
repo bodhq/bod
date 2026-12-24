@@ -2,7 +2,6 @@ import type { Row } from "@bod/core";
 
 import {
   addDays,
-  Badge,
   Button,
   Checkbox,
   DatePicker,
@@ -28,6 +27,7 @@ import {
   resourcePath,
   rowLabel,
   Select,
+  TaskPage,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -38,7 +38,7 @@ import { PersonCode } from "../../people/components/PersonCode";
 import { StudentDetailsButton } from "../../students/components/StudentDetails";
 import { registryHref } from "../../workspace/school-navigation";
 import { useClassRoster } from "../hooks/useClassRoster";
-import { EnrollmentDialog } from "./EnrollmentDialog";
+import { EnrollmentPage } from "./EnrollmentPage";
 
 export function ClassRoster({
   classroom,
@@ -236,7 +236,7 @@ export function ClassRoster({
                   />
                 }
                 metadata={
-                  <Badge kind="date">
+                  <ValueText kind="date">
                     {row.valid_from !== yearStart || row.valid_to !== yearEnd
                       ? row.valid_to
                         ? t("student.range", {
@@ -245,7 +245,7 @@ export function ClassRoster({
                           })
                         : t("student.from", { date: dateLabel(row.valid_from) })
                       : t("roster.wholeYear")}
-                  </Badge>
+                  </ValueText>
                 }
                 actions={
                   <>
@@ -300,29 +300,27 @@ export function ClassRoster({
       )}
       <MoreRows offset={offset} pageSize={pageSize} total={matched} onChange={setOffset} />
       {enrolling && (
-        <EnrollmentDialog
+        <EnrollmentPage
           target={String(classroom.id)}
           date={yearStart}
           onClose={() => setEnrolling(false)}
         />
       )}
       {transferStudent && (
-        <EnrollmentDialog
+        <EnrollmentPage
           student={transferStudent}
           date={day}
           onClose={() => setTransferStudent(null)}
         />
       )}
       {familyStudent && (
-        <Dialog
+        <TaskPage
           open
           title={t("roster.familyTitle", { name: rowLabel(classroom) })}
           onClose={() => setFamilyStudent(null)}
-          size="wide"
-          showCancel
         >
           <StudentFamilies key={familyStudent} studentId={familyStudent} />
-        </Dialog>
+        </TaskPage>
       )}
       {editingRange && (
         <RecordScopeProvider value={null}>
@@ -374,6 +372,7 @@ export function ClassRoster({
       >
         <div className="ui-stack">
           <Input
+            type="search"
             label={t("selection.search")}
             placeholder={t("selection.searchPlaceholder")}
             value={search}

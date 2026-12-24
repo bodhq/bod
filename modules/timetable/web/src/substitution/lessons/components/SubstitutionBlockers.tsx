@@ -27,6 +27,7 @@ export function SubstitutionBlockers({
               {labels.length
                 ? t("substitute.blockingResource", { reason: t(title), names: labels.join(", ") })
                 : t(title)}
+              {code === "consecutive_substitution" && <p>{t("substitute.consecutiveHint")}</p>}
             </li>
           ))}
         </ul>

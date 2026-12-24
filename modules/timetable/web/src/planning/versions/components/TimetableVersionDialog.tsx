@@ -2,6 +2,7 @@ import type { Row } from "@bod/core";
 
 import { RecordDialog, useRecordCatalog, useTranslation } from "@bod/core";
 
+// pro praci s verzi rozvrhu, zverejneni potvrd pres PublishDialog.
 export function TimetableVersionDialog({
   version,
   requirePeriod = false,

@@ -43,7 +43,7 @@ export function TeachingLoadValue({
       }}
     >
       {showWeek && <ValueText>{t("loads.week", { code: String(week.code) })}</ValueText>}
-      {!dirty && !current && <ValueText tone="warning">{t("loads.missing")}</ValueText>}
+      {readOnly && !current && <ValueText tone="warning">{t("loads.missing")}</ValueText>}
       {readOnly && current && Number(current.periods) === 0 && (
         <ValueText>{t("commands.noTeaching")}</ValueText>
       )}
@@ -55,6 +55,8 @@ export function TeachingLoadValue({
         <div className="page-actions">
           <Input
             type="number"
+            placeholder={t("loads.missing")}
+            aria-description={t("commands.loadHint")}
             min={0}
             step={1}
             fieldWidth="short"

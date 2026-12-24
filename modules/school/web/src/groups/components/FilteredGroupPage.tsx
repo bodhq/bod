@@ -7,7 +7,6 @@ import {
   DataTable,
   DateRangePicker,
   DetailSection,
-  Dialog,
   DisclosureSummary,
   dateLabel,
   ErrorState,
@@ -17,9 +16,10 @@ import {
   LoadMore,
   rowLabel,
   Select,
-  StepProgress,
+  TaskPage,
   useDiscardChanges,
   useTranslation,
+  useUnsavedChanges,
   ValueGroup,
   ValueText,
 } from "@bod/core";
@@ -27,8 +27,9 @@ import {
 import { gradeCategory } from "../grade-category";
 import { useFilteredGroup } from "../hooks/useFilteredGroup";
 
-export function FilteredGroupDialog({
+export function FilteredGroupPage({
   open,
+  initialClassId,
   classes,
   studyFields,
   specializations,
@@ -37,6 +38,7 @@ export function FilteredGroupDialog({
   onCreated,
 }: {
   open: boolean;
+  initialClassId?: string;
   classes: Row[];
   studyFields: Row[];
   specializations: Row[];
@@ -45,8 +47,12 @@ export function FilteredGroupDialog({
   onCreated: (id: string) => void;
 }) {
   const { t } = useTranslation("school");
-  const m = useFilteredGroup(onCreated);
+  const m = useFilteredGroup(onCreated, initialClassId);
   const { values, setValues } = m;
+  const extraCount = [values.studyField, values.specialization, values.search.trim()].filter(
+    Boolean,
+  ).length;
+  useUnsavedChanges(open && ((m.dirty && !m.uncertain) || m.pending));
   const close = useDiscardChanges(m.dirty && !m.uncertain, m.pending, () => {
     m.reset();
     onClose();
@@ -58,19 +64,14 @@ export function FilteredGroupDialog({
       </option>
     ));
   return (
-    <Dialog
+    <TaskPage
+      busy={m.pending}
+      contentKey={m.preview ? "review" : "edit"}
       open={open}
       onClose={close}
       title={t(m.preview ? "filtered.reviewTitle" : "filtered.title")}
-      description={t("filtered.description")}
-      size="wide"
     >
-      <div className="ui-stack">
-        <StepProgress
-          steps={[t("filtered.criteria"), t("filtered.review")]}
-          current={m.preview ? 1 : 0}
-          compactOnNarrow
-        />
+      <div className="ui-stack" data-compact="true">
         {!m.preview ? (
           <>
             <div className="ui-form-grid">
@@ -94,9 +95,10 @@ export function FilteredGroupDialog({
                 }
               />
             </div>
-            <DetailSection title={t("filtered.classes")}>
+            <div className="ui-stack" data-compact="true">
               <Select
-                label={t("filtered.addClass")}
+                searchable
+                label={t(values.classIds.length ? "filtered.addClass" : "filtered.classes")}
                 value=""
                 disabled={m.pending || values.classIds.length >= 100}
                 onValueChange={(id) => {
@@ -128,11 +130,14 @@ export function FilteredGroupDialog({
                   ))}
                 </div>
               ) : (
-                <p>{t("filtered.allClasses")}</p>
+                <ValueText>{t("filtered.allClasses")}</ValueText>
               )}
-            </DetailSection>
-            <DetailSection title={t("filtered.gender")}>
+            </div>
+            <div className="ui-stack" data-compact="true">
               <ChoiceGroup
+                showLabel
+                variant="filter"
+                layout="wrap"
                 label={t("filtered.gender")}
                 value={values.gender}
                 disabled={m.pending}
@@ -145,9 +150,12 @@ export function FilteredGroupDialog({
                 ]}
               />
               {!!values.gender && <p>{t("filtered.genderHint")}</p>}
-            </DetailSection>
+            </div>
             <details>
-              <DisclosureSummary>{t("filtered.more")}</DisclosureSummary>
+              <DisclosureSummary>
+                {t("filtered.more")}
+                {extraCount > 0 && ` (${extraCount})`}
+              </DisclosureSummary>
               <div className="ui-form-grid" data-layout="filters">
                 <Select
                   label={t("navigation.studyFields")}
@@ -168,6 +176,7 @@ export function FilteredGroupDialog({
                   {options(specializations)}
                 </Select>
                 <Input
+                  type="search"
                   label={t("selection.search")}
                   value={values.search}
                   maxLength={100}
@@ -244,6 +253,6 @@ export function FilteredGroupDialog({
           )}
         />
       </div>
-    </Dialog>
+    </TaskPage>
   );
 }

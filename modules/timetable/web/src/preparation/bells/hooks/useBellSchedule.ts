@@ -8,6 +8,7 @@ import {
   useDiscardChanges,
   useTranslation as useModuleTranslation,
   useRecordCatalog,
+  useUnsavedChanges,
   useWorkspaceRefresh,
 } from "@bod/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -85,6 +86,7 @@ export function useBellSchedule({ grid, readOnly = false }: { grid: Row; readOnl
       pause !== bellDayDefaults.pause ||
       longPause !== bellDayDefaults.longPause ||
       longAfter !== bellDayDefaults.longAfter);
+  useUnsavedChanges(building && (dirty || create.isPending));
   const closeBuild = useDiscardChanges(dirty, create.isPending, () => {
     if (!started) {
       setStart(bellDayDefaults.start);

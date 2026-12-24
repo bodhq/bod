@@ -24,6 +24,7 @@ import {
   workspaceKey,
 } from "@bod/core";
 
+// pro vyber roku nad celou ulohou, pri zmene osetri neulozene upravy.
 export function SchoolYearScope({
   children,
   fallback,

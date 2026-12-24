@@ -13,7 +13,7 @@ export function lessonKey(lesson: BoardLesson) {
 }
 
 export function lessonRoom(lesson: BoardLesson) {
-  return ("room_code" in lesson ? lesson.room_code : null) ?? lesson.room_name;
+  return ("room_code" in lesson && lesson.room_code?.trim()) || lesson.room_name?.trim() || null;
 }
 
 export function isCancelled(lesson: BoardLesson) {

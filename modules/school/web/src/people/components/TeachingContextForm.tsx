@@ -13,6 +13,7 @@ export function useTeachingContextChoices() {
   return { LessonChoice, ChannelChoice, available: !!(LessonChoice || ChannelChoice) };
 }
 
+// pro nastaveni kontextu vyuky, zachovej vybrany skolni rok.
 export function TeachingContextForm({
   title,
   lessonLabel,

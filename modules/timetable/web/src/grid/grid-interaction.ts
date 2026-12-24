@@ -3,7 +3,8 @@ import type { KeyboardEvent, RefObject } from "react";
 import { playMotion } from "@bod/core";
 import { useLayoutEffect, useRef } from "react";
 
-const focusable = "button.timetable-lesson-content,button.planner-place:not(:disabled)";
+const focusable =
+  "button.timetable-lesson-content,button.timetable-more,button.planner-place:not(:disabled)";
 export function moveGridFocus(event: KeyboardEvent<HTMLElement>) {
   const target = event.target;
   if (

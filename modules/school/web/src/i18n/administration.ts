@@ -245,7 +245,7 @@ export const cs = {
   "admin.approvalNote": "Podklad pro schválení",
   "admin.studyHistory": "Průběh studia",
   "admin.studyHint":
-    "Záznam historie a jejích oprav. Nemění zařazení do tříd, skupin ani stav účtu. Shodu kódů s oficiálními číselníky systém neověřuje.",
+    "Záznam historie a jejích oprav. Nemění zařazení do tříd, skupin ani stav účtu. Uložení nepotvrzuje platnost kódů. Před podáním spusťte kontrolu výkazu.",
   "admin.addStudyEvent": "Přidat událost studia",
   "admin.student": "Žák v evidenci",
   "admin.chooseStudent": "Vyberte žáka z evidence",
@@ -516,7 +516,7 @@ export const en = {
   "admin.approvalNote": "Approval basis",
   "admin.studyHistory": "Study history",
   "admin.studyHint":
-    "History records and corrections. These do not change class or group enrollment or account status. Codes are not verified against official lists.",
+    "History records and corrections. These do not change class or group enrollment or account status. Saving does not confirm code validity. Run the report checks before submission.",
   "admin.addStudyEvent": "Add study event",
   "admin.student": "Registered student",
   "admin.chooseStudent": "Select a registered student",

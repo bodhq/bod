@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 
 import { type Field, records } from "../api";
 
+// pro opravnene odkryti chranene hodnoty, ve vychozim stavu ji skryj.
 export function RevealValue({
   student,
   field,

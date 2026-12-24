@@ -1,12 +1,12 @@
-import type { DragEvent, ReactNode, Ref } from "react";
+import type { PointerEvent, ReactNode, Ref } from "react";
 
 import {
   ActionDropdown,
-  Badge,
-  BadgeGroup,
   contextSurface,
   DetailList,
+  DragHandle,
   i18n as moduleI18n,
+  NavigationButton,
   type RowAction,
   RowActionItems,
   Skeleton,
@@ -15,7 +15,8 @@ import {
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { LockKeyhole } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { useState } from "react";
 
 import { teacherSurname } from "../names";
 import { LessonPopover } from "./LessonPopover";
@@ -41,28 +42,36 @@ type LessonProps = {
   description?: string;
   dimmed?: boolean;
   status?: string;
-  drag?: (event: DragEvent<HTMLButtonElement>) => void;
+  drag?: (event: PointerEvent<HTMLButtonElement>) => void;
   dragging?: boolean;
   detail?: ReactNode;
 };
 
 export type CellLesson = LessonProps & { id: string; subjectId?: string };
 
-export function TimetableCell({ lessons }: { lessons: CellLesson[] }) {
+// ve ctecim tydnu lze sbalit bezne soubehy. den a editor potrebuji vsechny cile.
+export function TimetableCell({
+  lessons,
+  fold = false,
+}: {
+  lessons: CellLesson[];
+  fold?: boolean;
+}) {
+  const { t } = useTranslation("timetable");
+  const [expanded, setExpanded] = useState(false);
   const first = lessons[0];
   if (!first) return null;
   const split = lessons.length > 1;
+  const hasNotice = lessons.some(
+    (lesson) => lesson.cancelled || lesson.warning || lesson.status || lesson.locked,
+  );
+  const collapsible =
+    fold && lessons.length > 2 && !hasNotice && !lessons.some((lesson) => lesson.dimmed);
   const shared =
     split &&
+    !hasNotice &&
     first.subjectId &&
-    lessons.every(
-      (lesson) =>
-        lesson.subjectId === first.subjectId &&
-        !lesson.status &&
-        !lesson.cancelled &&
-        !lesson.warning &&
-        !lesson.locked,
-    );
+    lessons.every((lesson) => lesson.subjectId === first.subjectId);
   return (
     <div
       className="timetable-cell-stack"
@@ -75,15 +84,30 @@ export function TimetableCell({ lessons }: { lessons: CellLesson[] }) {
           <span>{first.title}</span>
         </strong>
       )}
-      <div className="timetable-cell-lessons" data-pair={lessons.length === 2 || undefined}>
-        {lessons.map((lesson) => (
-          <TimetableLesson key={lesson.id} {...lesson} />
-        ))}
+      <div className="timetable-cell-lessons">
+        {collapsible && !expanded && <TimetableLesson {...first} />}
+        {collapsible && (
+          <NavigationButton
+            size="default"
+            className="timetable-more"
+            aria-expanded={expanded}
+            aria-label={t(expanded ? "board.collapseLessons" : "board.expandLessons", {
+              count: lessons.length - 1,
+            })}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            {expanded ? t("board.less") : t("board.more", { count: lessons.length - 1 })}
+          </NavigationButton>
+        )}
+        {(!collapsible || expanded) &&
+          lessons.map((lesson) => <TimetableLesson key={lesson.id} {...lesson} />)}
       </div>
     </div>
   );
 }
 
+// pro hodinu v mrizce, doplnujici detail otevri pres LessonPopover.
 export function TimetableLesson({
   title,
   pending = false,
@@ -119,8 +143,8 @@ export function TimetableLesson({
         <Skeleton grouped />
       </span>
       <span className="timetable-lesson-context">
-        <Skeleton grouped variant="badge" />
-        <Skeleton grouped variant="badge" />
+        <Skeleton grouped variant="value" />
+        <Skeleton grouped variant="value" />
       </span>
     </>
   ) : (
@@ -187,7 +211,7 @@ export function TimetableLesson({
           </ValueText>
         )}
         {locked && (
-          <ValueText className="timetable-lesson-status" icon={<LockKeyhole />}>
+          <ValueText className="timetable-lesson-status" kind="locked">
             {moduleI18n.t("timetable:copy.locked")}
           </ValueText>
         )}
@@ -208,10 +232,11 @@ export function TimetableLesson({
             .join(", ") || undefined
         }
         aria-pressed={selected}
-        draggable={!!drag}
-        onDragStart={drag}
+        data-drag-source={!!drag || undefined}
+        onPointerDown={drag}
         onClick={onSelect}
       >
+        {drag && <DragHandle touchOnly />}
         {content}
       </button>
     </Tooltip>
@@ -227,6 +252,7 @@ export function TimetableLesson({
       data-dragging={dragging || undefined}
       data-selected={selected || undefined}
       data-warning={!!warning || undefined}
+      data-status={!!status || undefined}
       data-cancelled={cancelled || undefined}
     >
       {pending ? (
@@ -250,7 +276,10 @@ export function TimetableLesson({
         <LessonPopover
           title={title}
           trigger={(props) => (
-            <Tooltip label={[title, group, teacher, room, description].filter(Boolean).join(", ")}>
+            <Tooltip
+              side="bottom"
+              label={warning ?? [title, !hideTeacher && teacher].filter(Boolean).join(", ")}
+            >
               <button
                 {...props}
                 type="button"
@@ -268,18 +297,18 @@ export function TimetableLesson({
           {detail ?? (
             <>
               {(cancelled || warning) && (
-                <BadgeGroup>
+                <ValueGroup>
                   {cancelled && (
-                    <Badge kind="status" tone="warning">
+                    <ValueText emphasis tone="warning">
                       {t("detail.cancelled")}
-                    </Badge>
+                    </ValueText>
                   )}
                   {warning && (
-                    <Badge kind="status" tone="warning">
+                    <ValueText emphasis tone="warning">
                       {warning}
-                    </Badge>
+                    </ValueText>
                   )}
-                </BadgeGroup>
+                </ValueGroup>
               )}
               <DetailList
                 layout="pairs"

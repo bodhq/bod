@@ -15,6 +15,7 @@ import { groupCategory } from "@bod/school";
 
 import { useGrantForm } from "../hooks/useGrantForm";
 
+// pro upravu povereni, zachovej vybrany rozsah i dobu platnosti.
 export function GrantForm({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("timetable");
   const form = useGrantForm();

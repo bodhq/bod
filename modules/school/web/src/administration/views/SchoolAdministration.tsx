@@ -85,7 +85,7 @@ function RegistryAdministration({
   if (!organization)
     return (
       <Panel>
-        <PanelHeader title={title} />
+        <PanelHeader variant="page" title={title} />
         <EmptyState
           title={t("admin.noOrganizations")}
           action={<Button onClick={() => setCreating(true)}>{t("admin.addOrganization")}</Button>}
@@ -141,7 +141,7 @@ function RegistryAdministration({
         />
       ) : !institution ? (
         <Panel>
-          <PanelHeader title={title} />
+          <PanelHeader variant="page" title={title} />
           <EmptyState
             title={t("admin.noInstitutions")}
             action={<Button onClick={onProfile}>{t("admin.openProfile")}</Button>}

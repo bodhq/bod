@@ -65,6 +65,7 @@ export function StudentIdentityView({ student, close }: Props) {
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={name}
         description={t("identity.number")}
         actions={
@@ -198,6 +199,7 @@ function StudentRecords({ change, ...props }: Scope & { change?: () => void }) {
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={t("identity.chooseRecord")}
         description={school.name}
         actions={

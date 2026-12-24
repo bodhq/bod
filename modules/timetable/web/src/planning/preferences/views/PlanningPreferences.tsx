@@ -51,6 +51,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
     <div className="ui-stack">
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={t("priority.title")}
           description={t(
             category === "overview"
