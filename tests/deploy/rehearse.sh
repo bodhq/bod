@@ -112,6 +112,7 @@ PY
 
 manager() {
   docker run --rm --pull never --network "$network" "${manager_options[@]}" \
+    -e LOGIN_MAX_FAILURES=999 -e SESSION_IDLE_DAYS=999 -e COOKIE_SECURE=false \
     --user "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker.sock)" \
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v "$PWD/dist/$BINARY:/usr/local/bin/bod:ro" \
@@ -135,6 +136,10 @@ school_exec() {
   [[ $project == bod-* ]]
   docker compose -p "$project" --env-file "$school/config.env" --env-file "$school/images.env" \
     -f "$school/compose.yml" exec -T "$@"
+}
+
+check_settings() {
+  school_exec api python - "$1" < tests/deploy/check_settings.py
 }
 
 check_schema() {
@@ -192,6 +197,7 @@ SH
   test ! -e "$school/.pending-update"
   cmp "$snapshot/release.json" "$school/release.json"
   check_school "$data/old"
+  check_settings custom
   check_schema school > "$data/recovered.json"
   cmp "$data/original.json" "$data/recovered.json"
   check_data
@@ -205,12 +211,14 @@ check_dependencies() {
     'length == 2 and all(.[]; .installed) and any(.[]; .id == "rooms" and .version == $v and .requires == ["school"])'
   curl -fsS "http://127.0.0.1:8080/modules/rooms/$version/mf-manifest.json" |
     jq -e --arg v "$version" '.metaData.buildInfo.buildVersion == $v'
+  check_settings custom
   check_schema school rooms | tee "$data/expanded.json"
   if manager modules remove school --yes --bundle "$data/new" --json > "$data/refused.json"; then return 1; fi
   jq -e '.error.code == "invalid_request" and (.error.message | contains("rooms"))' "$data/refused.json"
   manager modules remove rooms --yes --bundle "$data/new"
   manager modules list --json | jq -e 'any(.[]; .id == "rooms" and .installed == false)'
   check_school "$data/new"
+  check_settings custom
   check_schema school > "$data/reduced.json"
   cmp "$data/expanded.json" "$data/reduced.json"
   check_data
@@ -228,8 +236,20 @@ activate() {
   docker stop bod-registry
   network=none
   manager install --bundle "$data/old" --modules none --domain localhost --proxy --yes
+  check_settings default
+  # pridani agendy znovu vytvori API s vlastnimi volbami skoly
+  cat >> "$school/config.env" <<'ENV'
+LOGIN_MAX_FAILURES=4
+LOGIN_IP_MAX_FAILURES=80
+LOGIN_LOCK_MINUTES=10
+SESSION_IDLE_DAYS=5
+SESSION_REFRESH_THRESHOLD_DAYS=1
+SESSION_ACTIVITY_INTERVAL_SECONDS=160
+REQUIRE_PRIVILEGED_MFA=true
+ENV
   manager modules add --bundle "$data/old" school
   check_school "$data/old"
+  check_settings custom
   check_schema school | tee "$data/original.json"
   object_id=$(school_exec db psql -U bod -d bod -Atc "SELECT lo_from_bytea(0, convert_to('before', 'UTF8'))")
   [[ $object_id =~ ^[0-9]+$ ]]
@@ -240,6 +260,7 @@ activate() {
   interrupt_update
   manager update --bundle "$data/new"
   check_school "$data/new"
+  check_settings custom
   manager update --bundle "$data/new" --json | jq -e '.changed == false'
   check_schema school
   check_dependencies
@@ -250,6 +271,7 @@ activate() {
   manager restore "$data/snapshot" --bundle "$data/old" --yes
   cmp "$data/snapshot/release.json" "$school/release.json"
   check_school "$data/old"
+  check_settings custom
   check_schema school > "$data/recovered.json"
   cmp "$data/original.json" "$data/recovered.json"
   check_data

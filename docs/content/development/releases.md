@@ -341,7 +341,13 @@ otisky, metadata, zdrojová revize balíčků a vazba záznamu BuildKit na obraz
 dané architektury. Tato kontrola nenahrazuje ověření podpisu vydání.
 
 Po exportu obou sestav se registr zastaví. Zabalený správce bez sítě
-nainstaluje jádro, přidá Školu a pořídí zálohu. Zkouška přeruší kontejner
+nainstaluje jádro. Zkouška v kontejneru API ověří výchozí hodnoty i při
+odlišných proměnných prostředí správce. Potom v konfiguraci školy změní
+šest limitů přihlášení a relací, zapne povinné MFA pro privilegované role
+a přidá Školu. Tyto volby, bezpečné nastavení cookie a vypnuté ladění
+se kontrolují po změnách agend, aktualizaci a obou obnovách.
+
+Po vytvoření zálohy zkouška přeruší kontejner
 správce po uložení automatické zálohy před spuštěním nové sestavy.
 Další aktualizace musí skončit pokynem k obnově. Po obnově se kontroluje
 původní verze agendy, fiktivní objekt v PostgreSQL a soubor médií.
