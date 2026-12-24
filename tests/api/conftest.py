@@ -19,6 +19,7 @@ from bod_core.access.services import AccessService
 from bod_core.auth.dependencies import get_login_attempt_limiter
 from bod_core.auth.models import AuthSession
 from bod_core.config import settings
+from bod_core.migrations import migrate as migrate_current
 from bod_core.security import (
     DUMMY_PASSWORD_HASH,
     get_password_hash,
@@ -27,7 +28,8 @@ from bod_core.security import (
 from bod_core.users.models import User
 from fastapi.testclient import TestClient
 from server import main
-from server.compat.migrations import migrate
+from server.compat.migrations import migrate as migrate_legacy
+from server.database import convert_legacy
 from sqlalchemy import event
 from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import Session, SQLModel, create_engine
@@ -73,7 +75,10 @@ class ValidationLimiter:
 
 @pytest.fixture
 def engine(tmp_path, monkeypatch, request, isolated_limiter):
-    postgres_url = os.environ.get("TEST_POSTGRES_URL")
+    schema_mode = getattr(request, "param", "legacy")
+    postgres_url = (
+        None if schema_mode == "sqlite" else os.environ.get("TEST_POSTGRES_URL")
+    )
     if request.node.get_closest_marker("postgres") and not postgres_url:
         pytest.skip("Set TEST_POSTGRES_URL to an isolated PostgreSQL test server.")
     schema = "bod_api_test_" + uuid4().hex
@@ -99,7 +104,11 @@ def engine(tmp_path, monkeypatch, request, isolated_limiter):
 
         # uklid registrujeme pred migraci i pro pripad jejiho selhani
         request.addfinalizer(cleanup_database)
-        migrate(current)
+        # historicke scenare konci pred prevodem na modulove migrace
+        if schema_mode in ("legacy", "upgrade"):
+            migrate_legacy(current)
+        if schema_mode in ("fresh", "upgrade"):
+            migrate_current(current, legacy_upgrade=convert_legacy)
     else:
         current = create_engine(
             f"sqlite:///{tmp_path / 'api.sqlite3'}",
