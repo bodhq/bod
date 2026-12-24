@@ -5,7 +5,7 @@ set -eu
 releases=https://github.com/bodhq/bod/releases
 
 fail() {
-  printf '%s\n' "$1" >&2
+  printf 'Instalace správce  Selhalo  %s\n' "$1" >&2
   exit "${2:-1}"
 }
 
@@ -38,9 +38,9 @@ manager_name() {
 
 fetch() {
   if command -v curl >/dev/null 2>&1; then
-    curl -fsL "$1"
+    curl -fsL "$1" 2>/dev/null
   else
-    wget -qO- "$1"
+    wget -qO- "$1" 2>/dev/null
   fi
 }
 
@@ -67,7 +67,7 @@ download_manager() {
   [ "$actual" = "$expected" ] || fail 'Kontrolní součet správce nesouhlasí.'
 
   chmod 755 "$temporary/$name"
-  installed_version=$("$temporary/$name" --version) || fail 'Staženého správce nelze spustit.' "$?"
+  installed_version=$("$temporary/$name" --version 2>/dev/null) || fail 'Staženého správce nelze spustit.' "$?"
   [ "$installed_version" = "bod $version" ] || fail 'Verze staženého správce neodpovídá vybranému vydání.'
 }
 
@@ -84,10 +84,10 @@ install_manager() {
   trap 'rm -rf "$temporary"' EXIT
   trap 'exit 1' HUP INT TERM
 
-  printf 'Stažení a ověření správce  %s  %s\n' "$version" "$name" >&2
+  printf 'Instalace správce  Ověřování  %s  %s\n' "$version" "$name" >&2
   download_manager
   mv "$temporary/$name" "$binary_dir/bod"
-  printf '%s\n\nPřipraveno. Spusť:\n  %s install\n' "$installed_version" "$binary_dir"
+  printf 'Instalace správce  Hotovo  %s\nDalší krok  %s install\n' "$installed_version" "$binary_dir"
 }
 
 install_manager

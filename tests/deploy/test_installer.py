@@ -78,6 +78,7 @@ class InstallerTests(unittest.TestCase):
                     result = self.install()
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn(name, result.stderr)
+                    self.assertIn("Instalace správce  Hotovo", result.stdout)
                     self.assertEqual(self.target.read_bytes(), binary.read_bytes())
                     binary.unlink()
 
@@ -86,6 +87,7 @@ class InstallerTests(unittest.TestCase):
         self.artifact(name).write_text("truncated")
         result = self.install()
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Instalace správce  Selhalo", result.stderr)
         self.assertIn("Kontrolní součet", result.stderr)
         self.assertEqual(self.target.read_text(), "original")
 
