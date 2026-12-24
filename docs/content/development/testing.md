@@ -21,6 +21,40 @@ nebo explicitní `TEST_*` adresy.
 | `pnpm test:e2e` | Prohlížečové scénáře |
 | `pnpm test:load` | Souběžné čtení v dočasné škole se všemi agendami |
 
+## Výběr jedné sady
+
+Po úvodním nastavení projektu můžete spustit stejnou sadu jako konkrétní krok CI.
+Například pro ověření instalátoru použijte
+`scripts/run python3 scripts/checks.py unit --suite deploy`.
+
+| Hodnota `--suite` | Co ověří | Co potřebuje |
+| --- | --- | --- |
+| `api` | Rychlé scénáře bez značek `postgres` a `redis` | uv a balíčky Pythonu |
+| `integration` | Scénáře s alespoň jednou z těchto značek | uv a obě testovací služby |
+| `deploy` | Instalátor a správa nasazení | uv a balíčky Pythonu |
+| `tooling` | Vývojové nástroje včetně pravidel CI | uv a balíčky Pythonu |
+| `metadata` | Pravidla commitů a výběr úloh pro PR | Pouze Python, bez instalace projektu |
+| `web` | Webové testy ve Vitestu | Corepack, závislosti pnpm a aktuální klient z `pnpm gen:client` |
+
+Bez `--suite` se postupně spustí `api`, `deploy`, `tooling` a `web`.
+Pro běžnou práci použijte `pnpm test`, který nejdřív vygeneruje klienta.
+Rychlá sada API nepřebírá adresy integračních služeb ani z prostředí terminálu.
+Přímé volání pytest tento výběr obchází.
+
+Proměnná `BOD_API=false` vypíná pythonové kontroly, `BOD_WEB=false` webové.
+Výchozí hodnota obou je `true`. Překlep v hodnotě, vypnutí obou částí nebo
+výslovný výběr zakázané sady ukončí spouštěč s kódem 2.
+
+### Výkazy matriky
+
+Celou skupinu scénářů pro výkazy vyberete v shellu pomocí
+`tests/api/modules/school/test_registry_reporting*.py`. Výchozí soubor
+obsahuje průchody od přípravy po export a opravu. Soubory s příponami
+`_format`, `_permissions`, `_history` a `_receipts` ověřují jednotlivá
+pravidla a postupy. Soubor `_postgres` pokrývá databázové migrace
+a souběžné zápisy. Při přesunu scénáře zachovejte název funkce, parametry
+a značky, aby zůstal dohledatelný ve výsledcích starších běhů.
+
 ## Uspořádání scénářů
 
 | Složka | Odpovědnost |
@@ -55,7 +89,10 @@ okrajových případů stačí pokrýt v nejnižší vrstvě, kde se rozhoduje.
 
 V Pythonu používejte `test_<oblast>.py`, na webu `<oblast>.test.ts(x)`
 a v Playwrightu `<průchod>.spec.ts`. Vstupy musí být smyšlené.
-Testy nástrojů spustíte přes `python3 -m unittest discover -s tests/tooling`.
+Pravidla commitů a výběr úloh CI ověříte bez instalace závislostí aplikace
+příkazem `python3 scripts/checks.py unit --suite metadata`. Celou sadu nástrojů
+spustíte přes `scripts/run python3 scripts/checks.py unit --suite tooling`.
+Část kontrol používá skutečné nástroje z prostředí uv.
 
 ## API
 
@@ -73,12 +110,13 @@ Scénáře označené `postgres` nebo `redis` používají skutečné služby. N
 `TEST_POSTGRES_URL` a `TEST_REDIS_URL` na testovací prostředí a spusť:
 
 ```sh
-scripts/run uv run --all-packages pytest -m 'postgres or redis' --no-cov
+scripts/run python3 scripts/checks.py unit --suite integration
 ```
 
 PostgreSQL testy vytvářejí schémata s náhodným názvem a po testu je odstraní;
 role potřebuje právo vytvořit schéma. Redis testy používají vlastní náhodné
-klíče. Bez odpovídajících proměnných se integrace přeskočí. CI používá
+klíče. Spouštěč předem ověří, že mají obě proměnné neprázdnou hodnotu.
+Při přímém volání pytest se mohou scénáře bez odpovídající adresy přeskočit. CI používá
 PostgreSQL 16 a Redis 7.
 
 SQLite pokrývá běžné doménové chování; PostgreSQL ověřuje také zámky,
@@ -112,6 +150,12 @@ pnpm test:e2e
 Playwright spustí vývojový web na `http://localhost:3000`. Scénáře pokrývají
 přihlášení, síťové chyby, formuláře, veřejné soubory, omezení pohybu,
 automatickou kontrolu přístupnosti a zvětšení textu. Používají jeden worker.
+
+Konzole a souhrn GitHub Actions počítají každý scénář jednou. Úspěch po
+opakování je uveden zvlášť. Podrobnosti jsou v místním HTML reportu
+v adresáři `playwright/report` pod [kořenem cache](setup.md#cache-a-generované-soubory).
+Report může obsahovat záznamy průchodu a údaje ze stránky. Před sdílením
+zkontrolujte jeho obsah. Příkaz `pnpm test:e2e --list` pouze vypíše scénáře.
 
 Existující testovací server lze předat přes `PLAYWRIGHT_BASE_URL`
 a `PLAYWRIGHT_SKIP_WEBSERVER=1`. `PLAYWRIGHT_IGNORE_HTTPS_ERRORS=1` umožňuje

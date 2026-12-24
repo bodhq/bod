@@ -6,31 +6,53 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
 import tomllib
 from pathlib import Path
+from typing import Any
 
+from deploy.manager.artifacts import DIGEST
+from deploy.manager.files import checksum
 from deploy.manager.images import INSTALLER_IMAGES, SERVICE_IMAGES
-from deploy.manager.platforms import host_architecture
+from deploy.manager.platforms import ARCHITECTURES, host_architecture, installer_name
+from scripts import build as builder
+from scripts.checks import MESSAGES, OperationError, operation
 from scripts.wheels import bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def has_frontend(name):
+def has_frontend(name: str) -> bool:
     if name == "core-web":
         return True
     manifest = json.loads((ROOT / "modules" / name / "module.json").read_text())
-    return manifest.get("web", {}).get("enabled", True)
+    enabled = manifest.get("web", {}).get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise OperationError(MESSAGES["invalid_result"])
+    return enabled
 
 
-def run(*args, **kwargs):
-    return subprocess.run(args, check=True, **kwargs)
+def checked_digest(value: object) -> str:
+    if not isinstance(value, str) or not DIGEST.fullmatch(value):
+        raise OperationError(MESSAGES["no_digest"])
+    return value
 
 
-def metadata(name):
+def resolve(reference: str) -> str:
+    return checked_digest(builder.capture("oras", "resolve", reference).strip())
+
+
+def version(data: dict[str, Any]) -> str:
+    value = data["project"]["version"]
+    if not isinstance(value, str) or not value:
+        raise OperationError(MESSAGES["invalid_result"])
+    return value
+
+
+def metadata(name: str) -> str:
     if name == "core-web":
         data = tomllib.loads((ROOT / "packages/core-api/pyproject.toml").read_text())
         core_web = json.loads((ROOT / "packages/core-web/package.json").read_text())
@@ -41,25 +63,35 @@ def metadata(name):
             or host["version"] != core_web["version"]
             or api["project"]["version"] != core_web["version"]
         ):
-            raise ValueError("API a frontend jádra mají různé verze.")
-        return data["project"]["version"]
+            raise OperationError(MESSAGES["core_version"])
+        return version(data)
     data = tomllib.loads((ROOT / "modules" / name / "api/pyproject.toml").read_text())
     if not has_frontend(name):
-        return data["project"]["version"]
+        return version(data)
     web = json.loads((ROOT / "modules" / name / "web/package.json").read_text())
     if web["version"] != data["project"]["version"]:
-        raise ValueError(f"API a frontend modulu {name} mají různé verze.")
-    return web["version"]
+        raise OperationError(MESSAGES["module_version"].format(name=name))
+    return version(data)
 
 
-def normalize_archive(member):
+def preview() -> None:
+    """Vstup pro kontrolu poznamek k vydani bez pristupu k registru."""
+    metadata("core-web")
+    modules = {}
+    for path in sorted((ROOT / "modules").glob("*/module.json")):
+        name = path.parent.name
+        modules[name] = {**json.loads(path.read_text()), "version": metadata(name)}
+    print(json.dumps({"format": 1, "modules": modules}))
+
+
+def normalize_archive(member: tarfile.TarInfo) -> tarfile.TarInfo:
     member.uid = member.gid = member.mtime = 0
     member.uname = member.gname = ""
     member.mode = 0o755 if member.isdir() else 0o644
     return member
 
 
-def build(name, architecture):
+def build(name: str, architecture: str) -> None:
     metadata(name)
     target = ROOT / "dist/packages" / name / architecture
     if target.exists():
@@ -68,7 +100,7 @@ def build(name, architecture):
     env = dict(os.environ, SOURCE_DATE_EPOCH="0", BOD_SBOM="1")
     if name != "core-web":
         env["BOD_MODULE"] = name
-        run(
+        builder.command(
             "uv",
             "build",
             "--package",
@@ -89,7 +121,7 @@ def build(name, architecture):
         shutil.rmtree(inventory)
     inventory.mkdir(parents=True, exist_ok=True)
     if name != "core-web":
-        run(
+        builder.command(
             "uv",
             "pip",
             "install",
@@ -106,7 +138,7 @@ def build(name, architecture):
     if not has_frontend(name):
         print(target)
         return
-    run("corepack", "pnpm", "--filter", "@bod/web", "build", env=env)
+    builder.web(env)
     source = ROOT / (
         "apps/web/dist" if name == "core-web" else f"modules/{name}/web/dist"
     )
@@ -122,19 +154,31 @@ def build(name, architecture):
     print(target)
 
 
-def publish(name, registry, architecture):
+def fetch_manifest(reference: str) -> dict[str, Any] | None:
+    result = subprocess.run(
+        ["oras", "manifest", "fetch", reference], capture_output=True, text=True
+    )
+    if result.returncode:
+        # chyba spojeni ani prihlaseni neni souhlas s prepsanim existujici verze
+        if result.returncode == 1 and re.search(
+            r"manifest unknown|\b404 not found\b|: not found\s*$", result.stderr, re.I
+        ):
+            return None
+        result.check_returncode()
+    manifest = json.loads(result.stdout)
+    if not isinstance(manifest, dict):
+        raise OperationError(MESSAGES["invalid_result"])
+    return manifest
+
+
+def publish(name: str, registry: str, architecture: str) -> None:
     target = ROOT / "dist/packages" / name / architecture
     reference = f"{registry}/web:{name}-{metadata(name)}" + (
         f"-{architecture}" if name != "core-web" else ""
     )
-    revision = run(
-        "git", "rev-parse", "HEAD", capture_output=True, text=True
-    ).stdout.strip()
-    existing = subprocess.run(
-        ["oras", "manifest", "fetch", reference], capture_output=True, text=True
-    )
-    if existing.returncode == 0:
-        manifest = json.loads(existing.stdout)
+    revision = builder.capture("git", "rev-parse", "HEAD").strip()
+    manifest = fetch_manifest(reference)
+    if manifest is not None:
         expected = {}
         for path in sorted(target.iterdir()):
             with path.open("rb") as source:
@@ -148,16 +192,9 @@ def publish(name, registry, architecture):
             for layer in manifest.get("layers", [])
         }
         if published != expected:
-            raise ValueError(f"Balíček {name} se změnil; před vydáním zvyš jeho verzi.")
-        digest = run(
-            "oras", "resolve", reference, capture_output=True, text=True
-        ).stdout.strip()
+            raise OperationError(MESSAGES["changed_package"].format(name=name))
+        digest = resolve(reference)
     else:
-        if not any(
-            message in existing.stderr.lower()
-            for message in ("not found", "manifest unknown", "404")
-        ):
-            raise ValueError("Nelze ověřit existující verzi balíčku v registry.")
         digest = push(name, target, reference, revision, architecture)
     output = ROOT / "dist/metadata"
     output.mkdir(parents=True, exist_ok=True)
@@ -175,11 +212,13 @@ def publish(name, registry, architecture):
     )
 
 
-def push(name, target, reference, revision, architecture):
+def push(
+    name: str, target: Path, reference: str, revision: str, architecture: str
+) -> str:
     files = [
         f"{path.name}:application/octet-stream" for path in sorted(target.iterdir())
     ]
-    result = run(
+    result = builder.capture(
         "oras",
         "push",
         reference,
@@ -202,43 +241,33 @@ def push(name, target, reference, revision, architecture):
         f"org.opencontainers.image.version={metadata(name)}",
         *files,
         cwd=target,
-        capture_output=True,
-        text=True,
     )
-    descriptor = json.loads(result.stdout)
-    digest = descriptor.get("digest") or descriptor.get("descriptor", {}).get("digest")
-    if not digest:
-        raise ValueError("ORAS nevrátil digest publikovaného balíčku.")
-    return digest
+    descriptor = json.loads(result)
+    if not isinstance(descriptor, dict):
+        raise OperationError(MESSAGES["invalid_result"])
+    if "digest" not in descriptor and isinstance(descriptor.get("descriptor"), dict):
+        descriptor = descriptor["descriptor"]
+    return checked_digest(descriptor.get("digest"))
 
 
-def combine(name, registry):
+def combine(name: str, registry: str) -> dict[str, str]:
     """Publish the standard OCI index after both native wheelhouses are ready."""
     folder = ROOT / "dist/metadata"
     variants = [
         json.loads((folder / f"{name}-{arch}.json").read_text())
-        for arch in ("amd64", "arm64")
+        for arch in ARCHITECTURES
     ]
     if any(item["version"] != metadata(name) for item in variants):
-        raise ValueError(f"Varianty modulu {name} mají různé verze.")
+        raise OperationError(MESSAGES["module_version"].format(name=name))
     reference = f"{registry}/web:{name}-{metadata(name)}"
-    digests = {item["artifact"].rpartition("@")[2] for item in variants}
-    existing = subprocess.run(
-        ["oras", "manifest", "fetch", reference], capture_output=True, text=True
-    )
-    if existing.returncode == 0:
-        actual = {
-            item["digest"] for item in json.loads(existing.stdout).get("manifests", [])
-        }
+    digests = {checked_digest(item["artifact"].rpartition("@")[2]) for item in variants}
+    manifest = fetch_manifest(reference)
+    if manifest is not None:
+        actual = {item["digest"] for item in manifest.get("manifests", [])}
         if actual != digests:
-            raise ValueError(f"Index {name} se změnil; zvyš verzi modulu.")
+            raise OperationError(MESSAGES["changed_package"].format(name=name))
     else:
-        if not any(
-            value in existing.stderr.lower()
-            for value in ("not found", "manifest unknown", "404")
-        ):
-            raise ValueError("Nelze ověřit existující index modulu.")
-        run(
+        builder.capture(
             "oras",
             "manifest",
             "index",
@@ -248,16 +277,14 @@ def combine(name, registry):
             "--artifact-type",
             "application/vnd.bod.module.v1",
         )
-    digest = run(
-        "oras", "resolve", reference, capture_output=True, text=True
-    ).stdout.strip()
+    digest = resolve(reference)
     return {
         "artifact": reference.rsplit(":", 1)[0] + "@" + digest,
         "version": metadata(name),
     }
 
 
-def catalog(api, registry):
+def catalog(api: str, registry: str) -> None:
     from bod_module_kit import discover
 
     from_path = ROOT / "dist/metadata"
@@ -277,10 +304,10 @@ def catalog(api, registry):
     print(output)
 
 
-def installer(architecture, libc):
+def installer(architecture: str, libc: str) -> None:
     """Produce a standalone Linux manager with the bundled release catalog."""
     version = (ROOT / "deploy/VERSION").read_text().strip()
-    run(
+    builder.command(
         "docker",
         "build",
         "--platform",
@@ -301,7 +328,43 @@ def installer(architecture, libc):
     )
 
 
-def main():
+def assemble(version: str) -> None:
+    """overi celou sadu pred pripravenim souboru pro navrh vydani."""
+    source = ROOT / "dist/installers"
+    output = ROOT / "dist/verified-installers"
+    script = ROOT / "deploy/install.sh"
+    expected_version = (version + "\n").encode()
+    if (ROOT / "deploy/VERSION").read_text().strip() != version:
+        raise OperationError(MESSAGES["installer_version"])
+
+    binaries: list[Path] = []
+    for arch in ARCHITECTURES:
+        for libc in INSTALLER_IMAGES:
+            folder = source / f"installer-{arch}-{libc}"
+            name = installer_name(arch, libc)
+            binary = folder / name
+            digest = folder / f"{name}.sha256"
+            files = (binary, digest, folder / "install.sh", folder / "version.txt")
+            if (
+                any(path.is_symlink() or not path.is_file() for path in files)
+                or (folder / "install.sh").read_bytes() != script.read_bytes()
+                or (folder / "version.txt").read_bytes() != expected_version
+                or digest.read_bytes() != f"{checksum(binary)}  {name}\n".encode()
+            ):
+                raise OperationError(MESSAGES["installer_invalid"].format(name=name))
+            binaries.extend((binary, digest))
+
+    # samostatny adresar zabrani pribaleni zbytku starsiho sestaveni
+    if output.exists():
+        raise OperationError(MESSAGES["installer_exists"])
+    output.mkdir()
+    for path in [script, *binaries]:
+        shutil.copy(path, output)
+    (output / "version.txt").write_bytes(expected_version)
+    print(output)
+
+
+def main() -> None:
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -309,27 +372,21 @@ def main():
         "core-web",
         *sorted(path.parent.name for path in (ROOT / "modules").glob("*/module.json")),
     ]
-    builder = commands.add_parser("build")
-    builder.add_argument("name", choices=names)
-    builder.add_argument(
-        "--arch",
-        choices=("amd64", "arm64", "any"),
-        default=host_architecture(),
-    )
+    commands.add_parser("preview")
+    build_parser = commands.add_parser("build")
     publisher = commands.add_parser("publish")
-    publisher.add_argument("name", choices=names)
+    for package in (build_parser, publisher):
+        package.add_argument("name", choices=names)
+        package.add_argument("--arch", choices=(*ARCHITECTURES, "any"))
     publisher.add_argument("--registry", default="ghcr.io/bodhq/bod")
-    publisher.add_argument(
-        "--arch",
-        choices=("amd64", "arm64", "any"),
-        default=host_architecture(),
-    )
     index = commands.add_parser("catalog")
     index.add_argument("--api", required=True)
     index.add_argument("--registry", default="ghcr.io/bodhq/bod")
     binary = commands.add_parser("installer")
-    binary.add_argument("--arch", choices=("amd64", "arm64"), required=True)
-    binary.add_argument("--libc", choices=("gnu", "musl"), default="gnu")
+    binary.add_argument("--arch", choices=ARCHITECTURES, required=True)
+    binary.add_argument("--libc", choices=tuple(INSTALLER_IMAGES), default="gnu")
+    assets = commands.add_parser("assemble")
+    assets.add_argument("--version", required=True)
     args = parser.parse_args()
     if (
         args.action in {"build", "publish"}
@@ -337,14 +394,26 @@ def main():
         and args.arch == "any"
     ):
         parser.error("Agendy vyžadují --arch amd64 nebo arm64.")
-    if args.action == "build":
-        build(args.name, "any" if args.name == "core-web" else args.arch)
-    elif args.action == "publish":
-        publish(
-            args.name, args.registry, "any" if args.name == "core-web" else args.arch
-        )
+    with operation(f"package.{args.action}"):
+        try:
+            execute(args)
+        except (json.JSONDecodeError, tomllib.TOMLDecodeError, KeyError) as error:
+            raise OperationError(MESSAGES["invalid_result"]) from error
+
+
+def execute(args: argparse.Namespace) -> None:
+    if args.action in {"build", "publish"}:
+        arch = "any" if args.name == "core-web" else args.arch or host_architecture()
+        if args.action == "build":
+            build(args.name, arch)
+        else:
+            publish(args.name, args.registry, arch)
+    elif args.action == "preview":
+        preview()
     elif args.action == "catalog":
         catalog(args.api, args.registry)
+    elif args.action == "assemble":
+        assemble(args.version)
     else:
         installer(args.arch, args.libc)
 

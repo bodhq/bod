@@ -16,17 +16,131 @@ Formát nových commitů kontroluje `scripts/commit_conventions.py`, společný 
 hooky a krátký PR job. Pravidla a zapnutí hooků popisuje
 kořenový `CONTRIBUTING.md`.
 
+Hook `commit-msg` předá soubor zprávy příkazu `message`. Hook `pre-push`
+předává jméno vzdáleného repozitáře a seznam aktualizovaných referencí
+příkazu `pre-push`. Na GitHubu kontroluje příkaz `range` nové commity
+mezi základní a koncovou revizí. Větev a titulek kontroluje
+`python3 -m scripts.ci metadata` s proměnnými `BOD_BRANCH`, `BOD_TITLE` a `BOD_BODY`.
+
+### Místní kontrola před vydáním
+
+Pro výběr úloh podle commitů spusťte z kořene repozitáře
+`BOD_BASE=origin/develop python3 -m scripts.ci scope`. Git porovnává
+zadanou revizi s HEAD. Nezahrne necommitované změny. Bez dostupné
+základní revize se vybere plná sada. Pro místní kontrolu matice vydání
+použijte následující příkazy v Bashi s Pythonem 3.11 nebo novějším a jq.
+
+```bash
+set -eo pipefail
+BOD_RELEASE=true BOD_VERSION="$(cat deploy/VERSION)" python3 -m scripts.ci scope
+python3 -m scripts.packages preview | jq -er -f scripts/release-modules.jq
+```
+
+První příkaz ověří verzi instalátoru a vypíše plán sestavení. Druhý
+ověří shodu verzí jádra a agend a z manifestů v pracovním stromu vykreslí
+tabulku pro poznámky k vydání. Oba fungují bez přístupu do registru.
+Výsledný katalog s otisky vzniká až po publikaci balíčků.
+
+### Kontrola instalátoru před sestavením
+
+Z kořene repozitáře spusťte `python3 scripts/checks.py infra`. Potřebujete
+shell sh, Docker s Compose a Buildx. Spouštěč postupně ověří syntaxi
+`deploy/install.sh`, strukturu `deploy/compose.yml` a cílovou fázi
+`artifact` v Dockerfile správce. Při chybě se zastaví a vrátí neúspěšný stav.
+
+Compose při této kontrole nedoplňuje proměnné a nečte konfiguraci školy.
+Buildx může stáhnout metadata základních obrazů. Kontrola nespouští
+kontejnery a neověřuje skutečnou instalaci. Dockerfile API můžete zkontrolovat
+samostatně přes `docker buildx build --check -f apps/api/Dockerfile .`.
+
+### Výběr a výsledky kontrol
+
 Pull request spouští jen části ovlivněné změnou. Python a web se kontrolují
 paralelně, každý pouze se svými nástroji. Změna `pnpm-lock.yaml` nespouští
 testy API. Změna testu nebo zdrojového kódu agendy nesestavuje obraz jádra. Dokumentace
 a školní PDF nástroje nesestavují aplikaci. Úprava názvu PR spustí jen krátký
 workflow `pull-request.yml`, nerestartuje rozběhnuté kontroly kódu.
+Tento postup ověří pravidla commitů a výběr úloh bez instalace závislostí API.
+Celá sada nástrojů má vlastní krok v úloze `api`. Samotná změna katalogu hlášení
+`scripts/checks.json` vyvolá kontroly API a webu bez sestavení obrazů a balíčků.
+Úprava manifestu agendy ověří sestavení všech balíčků kvůli sdílení modulů.
 
-Jednotkové testy API běží přes pytest-xdist ve dvou procesech s oddělenými
+Spouštěč `scripts/checks.py` hlásí začátek a výsledek kontroly na standardní
+chybový výstup. Čas uvádí v milisekundách. Pro anglická hlášení spouštěče
+nastavte `BOD_LANG=en`. V GitHub Actions se do souhrnu kroku zapisuje výsledek
+bez argumentů příkazu a bez výpisu nástroje. U testů souhrn přidá počty
+případů, dostupné součty časů jednotlivých fází a naměřené pokrytí pytest.
+Názvy pomalých a neúspěšných scénářů zůstávají v logu kroku.
+Při neúspěchu se další kontroly v příkazu nespustí. Spouštěč vrací kód nástroje,
+při ukončení signálem 128 plus číslo signálu. Pokud příkaz nenajde, vrátí 127,
+při jiném selhání spuštění 126.
+
+Generování klienta, přehled formátů příloh, sestavení webu a agend mají
+samostatné výsledky. Pro běh bez hlaviček správce balíčků použijte
+`corepack pnpm --silent build`. Při chybě sestavení webu spouštěč nabídne
+příkaz pro podrobný místní výpis. Při jeho sdílení zkontrolujte citlivá data.
+Příkazy `scripts.packages` posílají stav na standardní chybový výstup.
+Cesta k sestavenému balíčku nebo katalogu zůstává na standardním výstupu.
+Publikace ukládá odkaz s otiskem do metadat v `dist/metadata`.
+
+U kontrol `ruff check`, Banditu, `mypy`, Biome a TypeScriptu spouštěč vypisuje dostupné
+údaje o místě chyby, závažnost, kód pravidla a zprávu nástroje. Čísla řádků
+a sloupců začínají jedničkou. Kontrola `ruff format --check` uvádí soubory,
+které vyžadují úpravu. Bandit předává nálezy dočasným souborem JSON.
+Spouštěč vypíše závažnost a míru jistoty bez ukázky zdrojového kódu.
+Výjimky `nosec` bez odpovídajícího nálezu zobrazí jako varování.
+Přeskočený soubor v seznamu chyb Banditu znamená neúplnou kontrolu a neúspěch.
+Jazyk samotné zprávy určuje nástroj. Spouštěč zobrazí nejvýše 100 hlášení,
+text delší než 500 znaků zkrátí a při čtení po řádcích přeskočí záznamy
+nad 64 KiB. Počet
+vynechaných nebo nerozpoznaných hlášení uvede zvlášť. Pro zobrazení
+podrobností použijte v kořeni repozitáře příkaz uvedený pod výpisem.
+Původní výstup kontrol před sdílením zkontrolujte.
+
+V úloze `api` mají testy API, nasazení a vývojových nástrojů samostatné kroky.
+Při změně pouze v `tests/tooling/` se z těchto tří sad vyberou nástroje,
+při změně pouze v `tests/deploy/` nasazení. Při změnách v obou adresářích
+se výběry spojí. Lint a kontrola typů zůstávají společné. Samotná úprava
+instalátoru nevyžaduje kontrolu schématu ani integrační úlohu s PostgreSQL
+a Redisem. Změny API, společného spouštěče kontrol nebo závislostí Pythonu
+vyberou všechny tři sady i integraci. Stejný rozsah platí pro vydání
+a nedostupný základ porovnání.
+
+Testy API běží přes pytest-xdist ve dvou procesech s oddělenými
 databázemi a dočasnými adresáři. Pytest-cov vyhodnotí společné pokrytí.
-Scénáře pro PostgreSQL a Redis běží pouze v samostatné integrační úloze.
+Integrační úloha vybírá scénáře označené `postgres` nebo `redis`. Nahrazení
+zveřejněného rozvrhu běží v rychlé sadě na SQLite a v integrační úloze
+dvakrát na PostgreSQL. První varianta vytváří aktuální schéma od začátku,
+druhá převádí historické schéma přes stejné migrace jako při startu aplikace.
 Místní `pnpm test` spouští testy API sériově. Stejný paralelní režim jako v CI
-lze zvolit pomocí `PYTEST_ADDOPTS="-n 2 -m 'not postgres and not redis'"`.
+včetně měření lze spustit samostatně z kořene repozitáře.
+
+```sh
+PYTEST_ADDOPTS="-n 2 -p tests.api.support.timings --durations=10" \
+  scripts/run python3 scripts/checks.py unit --suite api
+```
+
+Souhrn sčítá dobu přípravy, provedení a úklidu napříč procesy. Části testů
+běží souběžně, takže součet může přesáhnout délku kroku v CI. Výpis uvádí
+také deset nejpomalejších fází. Pro samostatné spuštění dalších sad použijte
+`--suite deploy`, `--suite tooling` nebo `--suite web` bez nastavení `PYTEST_ADDOPTS`.
+
+V souhrnu testů jsou počty všech, neúspěšných a přeskočených případů.
+U selhání spouštěč vypíše název případu a příkaz pro místní diagnostiku.
+Pytest a Vitest ukládají dočasný report JUnit. Spouštěč ho po zpracování
+odstraní. U sady unittest čte závěrečný výpis. Pokud testy nevrátí platný
+výsledek nebo se žádný případ nespustí ani nepřeskočí, krok neprojde.
+Selhání nástroje, včetně nedosažení požadovaného pokrytí, má přednost
+před počtem úspěšných testů.
+
+Pro samostatnou integrační sadu nastavte `TEST_POSTGRES_URL` a `TEST_REDIS_URL`
+na izolované testovací služby. Spouštěč vyžaduje obě adresy místně i v CI.
+Pokud se přeskočí všechny integrační scénáře, kontrola selže. V CI se také
+u integrací měří doba přípravy, provedení a úklidu.
+
+```sh
+scripts/run python3 scripts/checks.py unit --suite integration
+```
 
 Pro pilotní řadu 0.2.x sleduje pytest-cov host API, jádro a agendy Škola,
 Učebny, Rozvrh a Třídnice. Testy ostatních agend se spouštějí také, ale do
@@ -50,7 +164,10 @@ registru mají pouze úlohy vydání při pushi verzovaného tagu.
 
 Při vydání se balíčky sestavují paralelně pro amd64 a arm64 bez instalace
 vývojových závislostí API. Web jádra vzniká jednou, obraz API jednou pro
-každou architekturu. Úloha `check` shrnuje výsledky všech příslušných kontrol.
+každou architekturu. Změna metadat Pythonu v `apps/api/pyproject.toml` nebo
+`packages/core-api/pyproject.toml` vyvolá sestavení webu jádra i balíčků agend.
+Kontroluje se shoda verzí jádra a při výběru závislostí agend se zohledňují
+knihovny obsažené v API.
 
 ## Revize zdrojových souborů
 
@@ -67,10 +184,15 @@ vedou do větve `main`. Místní změny uvidíte na GitHubu až po odeslání co
    SDK může změnit sestavený web agendy a vyžadovat novou verzi. Publikování
    odmítne přepsat existující verzi odlišným obsahem.
 2. Po kontrole změn vytvoř tag odpovídající `deploy/VERSION`.
-3. CI sestaví jádro na nativních amd64/arm64 runnerech a publikuje multiarch
-   obraz `ghcr.io/bodhq/bod/api`.
-4. Nezávisle sestaví wheels a frontendové balíčky. ORAS je publikuje jako OCI
-   artefakty pod tagy v existujícím veřejném repozitáři `ghcr.io/bodhq/bod/web`.
+3. Úlohy `build-packages` a `build-api-image` sestaví balíčky a obrazy OCI
+   bez práva zápisu do registru. Výstupy včetně soupisu závislostí uloží na
+   sedm dní mezi artefakty běhu. Na tagu vyžaduje `check` úspěch obou matic,
+   kontrol API, webu, dokumentace, integrace a prohlížeče. Vynechání povinné
+   úlohy vydání zastaví. U pull requestu se dál připouští vynechání podle rozsahu.
+4. Po úspěchu `check` úlohy `packages` a `api-image` převezmou hotové výstupy.
+   První před publikací ověří kontrolní součty souborů a soupisů závislostí.
+   Druhá přenese obraz z archivu přes ORAS a porovná digest v registru s výsledkem
+   sestavení. Obě úlohy vytvoří doklady původu.
 5. OCI index spojí varianty agendy. Katalog `release.json` připne všechny artefakty na digest. Instalační
    binární soubory obsahují tento katalog, ORAS, licence a Compose šablony.
 6. Úloha `deployment` nasadí sestavu přímo z registru pro každou architekturu.
@@ -79,6 +201,17 @@ vedou do větve `main`. Místní změny uvidíte na GitHubu až po odeslání co
 7. CI připraví draft GitHub release s instalátory pro amd64/arm64 a glibc/musl,
    bootstrap skriptem, katalogem a kontrolními součty. Zveřejnění draftu je
    poslední krok po ověření dostupnosti artefaktů.
+
+### Když se vydání zastaví
+
+Při selhání publikace, sestavení katalogu nebo instalace mohou v registru
+zůstat dílčí artefakty. Zaznamenejte tag, revizi, číslo běhu a zveřejněné
+digesty. Ověřte, které verze už používají existující katalogy. Zachovejte je.
+Pro přechodnou chybu zopakujte neúspěšné úlohy stejného běhu, dokud jsou
+dostupné původní artefakty. U již nahraného balíčku se musí shodovat vrstvy.
+Pokud se obsah změnil, zvyšte verzi dotčeného balíčku a připravte nové vydání.
+Při chybějících artefaktech nebo nejasném původu nepokračujte ručním sestavením
+katalogu. Spusťte znovu celý postup pro nové vydání.
 
 Školní instalace nepoužívá zdrojový checkout ani sestavování. Offline vydání
 připraví `bod export` ze stejných publikovaných artefaktů pro zvolenou
@@ -91,11 +224,21 @@ Po stažení se kontroluje součet SHA-256 a doklad původu pro daný tag a work
 Správce běží ve stejném základním obrazu jako při sestavení. Příkaz
 `bod export` přečte vestavěný katalog a připraví všechny agendy pro danou
 architekturu. Export vyžaduje připojení k registru a přístup k Dockeru
-jednorázového runneru. Balíček zůstává na tomto runneru. Samostatný krok
-`docker image load` načte `images.tar` i v případě, že všechny provozní obrazy
-už jsou místně dostupné a správce by načtení přeskočil.
+jednorázového runneru. Balíček zůstává na tomto runneru.
 
-V obou případech provede `tests.deploy.smoke` aktivaci jádra, přidání agend,
+Před instalací CI odstraní z Dockeru na runneru exportovaný obraz API
+a ověří, že není dostupný podle ID. Správce tak musí načíst archiv
+`images.tar`. Kontejner správce běží s `--network none` a export má
+připojený jen pro čtení. Přes místní socket ovládá Docker hostitele.
+Toto omezení sítě se nevztahuje na démona Dockeru ani na služby školy.
+
+Příkaz `bod install` připraví samotné jádro v dočasném adresáři.
+Pak `bod modules add` přidá agendy z exportu a `bod update` znovu
+použije stejné vydání. CI porovná stav instalace, identifikátory,
+verze a dostupnost webu z `bod modules list --json` s původním katalogem.
+Po úspěšném porovnání odstraní pouze tuto dočasnou instalaci.
+
+Nezávisle na tom provede `tests.deploy.smoke` aktivaci jádra, přidání agend,
 aktualizaci, zálohu a obnovu. Při použití `--bundle` získá balíčky z exportu.
 Aktivaci provádí přímo přes Python. Při záloze v tomto režimu správce
 vyžaduje místní obraz API. Při obnově použije stejný export a chybějící
@@ -125,18 +268,36 @@ Instalátory sestavuje `scripts/run python3 -m scripts.packages installer --arch
 Úloha `deployment` volá přímo správce instalace v Pythonu. Na amd64 i arm64
 ověřuje instalaci jádra, přidání agend, přihlášení přes HTTPS, aktualizaci,
 zálohu a obnovu. Do registru se nepřihlašuje, takže potřebuje veřejně dostupné
-balíčky. Tento průchod nezahrnuje spuštění `install.sh` ani instalaci školy
-přes zabalený příkaz `bod install`.
+balíčky. Tento průchod doplňuje kontrolu binárky popsanou výše.
+Spuštění `install.sh` na novém serveru se ověřuje samostatně.
 
 Úloha `installer` sestaví každou kombinaci architektury a knihovny libc.
-V čistém obrazu bez sítě porovná údaj `bod --version` se souborem `version.txt`
+V čistém obrazu bez sítě ověří kontrolní součet, porovná údaj `bod --version` se souborem `version.txt`
 a načte vestavěný katalog přes `bod modules list`. Ověří původ binárky,
 kontrolního součtu, instalačního skriptu a verze.
 
 Před vytvořením návrhu vydání úloha `release` zpracuje čtyři výstupy odděleně.
 Pro každý porovná skript se zdrojovým `deploy/install.sh`, verzi s tagem
 a soubor `.sha256` s nově vypočteným součtem a názvem binárky.
-Chybějící nebo rozdílný soubor vydání zastaví. Při ručním převzetí ještě
+Chybějící nebo rozdílný soubor vydání zastaví. Názvy pro sestavení,
+CI a automatickou aktualizaci určuje `deploy/manager/platforms.py`.
+Samostatný `deploy/install.sh` vybírá stejnou variantu bez Pythonu.
+
+Pro místní přípravu stáhněte artefakty daného tagu do samostatných složek
+`dist/installers/installer-<arch>-<libc>`. V odpovídajícím checkoutu spusťte
+
+```sh
+scripts/run python3 -m scripts.packages assemble --version "$(cat deploy/VERSION)"
+```
+
+Příkaz připraví novou složku `dist/verified-installers` až po kontrole všech
+čtyř variant. Existující složku nepřepíše. Tento krok nic nepublikuje.
+Ověření původu přes GitHub se provádí samostatně.
+
+Do poznámek návrhu přidá CI tabulku agend z přiloženého katalogu.
+Stejnou tabulku zobrazíte z kořene repozitáře příkazem
+`jq -er -f scripts/release-modules.jq dist/release.json`.
+Při ručním převzetí ještě
 ověřte stažení pro konkrétní server, instalaci z binárky a
 [obnovu v odděleném prostředí](../operations/deployment.md#zkouška-obnovy).
 

@@ -95,7 +95,7 @@ Kontrolu lze spustit přímo:
 
 ```sh
 python3 scripts/commit_conventions.py range origin/develop HEAD
-python3 -m unittest discover -s tests/tooling -v
+python3 scripts/checks.py unit --suite metadata
 ```
 
 Automatická kontrola ověřuje formát, délku, běžné nesprávné tvary sloves,

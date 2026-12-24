@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       api: ${{ steps.scope.outputs.api }}
+      api_tests: ${{ steps.scope.outputs.api_tests }}
+      deploy_tests: ${{ steps.scope.outputs.deploy_tests }}
+      tooling_tests: ${{ steps.scope.outputs.tooling_tests }}
       docs: ${{ steps.scope.outputs.docs }}
       api_image: ${{ steps.scope.outputs.api_image }}
       web: ${{ steps.scope.outputs.web }}
@@ -34,6 +37,14 @@ jobs:
           BOD_BASE: ${{ github.event.pull_request.base.sha }}
           BOD_RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
           BOD_VERSION: ${{ github.ref_name }}
+      - name: Check installer inputs before building the release
+        if: steps.scope.outputs.installer_check == 'true'
+        run: python3 scripts/checks.py infra
+      - name: Render the release inventory from module manifests
+        if: steps.scope.outputs.release_notes == 'true'
+        shell: bash
+        run: |
+          python3 -m scripts.packages preview | jq -er -f scripts/release-modules.jq > /dev/null
   api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
@@ -44,10 +55,24 @@ jobs:
       - uses: ./.github/actions/setup-env
         with:
           node: "false"
-      - run: scripts/run uv run --locked --all-packages python -m server.openapi --check
+      - name: Check the API schema
+        if: needs.changes.outputs.api_tests == 'true'
+        run: scripts/run uv run --locked --all-packages python -m server.openapi --check
       - run: scripts/run python3 scripts/checks.py lint
       - run: scripts/run python3 scripts/checks.py typecheck
-      - run: scripts/run python3 scripts/checks.py unit
+      - name: Test API
+        if: needs.changes.outputs.api_tests == 'true'
+        run: scripts/run python3 scripts/checks.py unit --suite api
+        env:
+          PYTEST_ADDOPTS: >-
+            -n 2
+            -p tests.api.support.timings --durations=10
+      - name: Test deployment
+        if: needs.changes.outputs.deploy_tests == 'true'
+        run: scripts/run python3 scripts/checks.py unit --suite deploy
+      - name: Test development tools
+        if: needs.changes.outputs.tooling_tests == 'true'
+        run: scripts/run python3 scripts/checks.py unit --suite tooling
       - if: needs.changes.outputs.release == 'true'
         name: Audit Python runtime dependencies
         run: |
@@ -60,7 +85,6 @@ jobs:
           REQUIREMENTS_FILE: ${{ runner.temp }}/bod-runtime-requirements.txt
     env:
       BOD_WEB: "false"
-      PYTEST_ADDOPTS: "-n 2 -m 'not postgres and not redis'"
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -82,7 +106,7 @@ jobs:
         run: corepack pnpm audit --audit-level high
   integration:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: needs.changes.outputs.api_tests == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -103,12 +127,13 @@ jobs:
       - uses: ./.github/actions/setup-env
         with:
           node: "false"
-      - run: scripts/run uv run --locked --all-packages pytest -m 'postgres or redis' --no-cov
+      - run: scripts/run python3 scripts/checks.py unit --suite integration
         env:
           DATABASE_URL: sqlite://
           DEBUG: "false"
           TEST_POSTGRES_URL: postgresql+psycopg://bod:bod@localhost:5432/bod
           TEST_REDIS_URL: redis://localhost:6379/0
+          PYTEST_ADDOPTS: -p tests.api.support.timings --durations=10
   browser:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -171,16 +196,11 @@ jobs:
           platforms: linux/amd64
           cache-from: type=gha,scope=core-api-amd64,timeout=2m
           cache-to: type=gha,mode=max,scope=core-api-amd64,timeout=2m,ignore-error=true
-  packages:
+  build-packages:
     needs: changes
     if: needs.changes.outputs.release == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.packages) }}
@@ -202,6 +222,109 @@ jobs:
           output-file: dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/api.spdx.json
           upload-artifact: false
           upload-release-assets: false
+      - name: Record package and inventory checksums
+        working-directory: dist
+        env:
+          PACKAGE: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+        run: sha256sum "packages/$PACKAGE/$ARCH/"* "sbom/$PACKAGE/$ARCH/"*.json > staged.sha256
+      - name: Stage package and software inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: staged-package-${{ matrix.name }}-${{ matrix.arch }}
+          path: |
+            dist/staged.sha256
+            dist/packages/${{ matrix.name }}/${{ matrix.arch }}/
+            dist/sbom/${{ matrix.name }}/${{ matrix.arch }}/*.json
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  build-api-image:
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        id: image
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          outputs: type=oci,dest=${{ runner.temp }}/api.tar
+          platforms: linux/${{ matrix.arch }}
+          tags: ghcr.io/bodhq/bod/api:${{ github.ref_name }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=core-api-${{ matrix.arch }},timeout=2m
+          cache-to: type=gha,mode=max,scope=core-api-${{ matrix.arch }},timeout=2m,ignore-error=true
+          provenance: mode=max
+          sbom: true
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.4.0
+      - name: Verify the staged API image manifest
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          oras manifest fetch --oci-layout "$RUNNER_TEMP/api.tar@$DIGEST" > /dev/null
+          echo "$DIGEST" | grep -Ex 'sha256:[0-9a-f]{64}' > "$RUNNER_TEMP/api.digest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staged-api-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/api.tar
+            ${{ runner.temp }}/api.digest
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  check:
+    needs: [changes, api, web, docs, integration, browser, validate-packages, validate-image, build-packages, build-api-image]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all checks and staged builds for a release
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RELEASE: ${{ needs.changes.outputs.release }}
+          READY: >-
+            ${{ needs.changes.outputs.api_tests == 'true' &&
+                needs.changes.outputs.deploy_tests == 'true' &&
+                needs.changes.outputs.tooling_tests == 'true' &&
+                needs.api.result == 'success' && needs.web.result == 'success' &&
+                needs.docs.result == 'success' && needs.integration.result == 'success' &&
+                needs.browser.result == 'success' && needs.build-packages.result == 'success' &&
+                needs.build-api-image.result == 'success' }}
+        run: |
+          test "$FAILED" = false
+          if [ "$RELEASE" = true ]; then
+            test "$READY" = true
+          fi
+  packages:
+    needs: [changes, check]
+    if: needs.changes.outputs.release == 'true' && needs.check.result == 'success'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: staged-package-${{ matrix.name }}-${{ matrix.arch }}
+          path: dist
+      - name: Verify package and inventory checksums
+        working-directory: dist
+        run: sha256sum --check --strict staged.sha256
       - uses: oras-project/setup-oras@v2
         with:
           version: 1.4.0
@@ -252,8 +375,8 @@ jobs:
           path: dist/metadata/
           retention-days: 7
   api-image:
-    needs: changes
-    if: needs.changes.outputs.release == 'true'
+    needs: [changes, check]
+    if: needs.changes.outputs.release == 'true' && needs.check.result == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
@@ -265,40 +388,33 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/download-artifact@v4
+        with:
+          name: staged-api-${{ matrix.arch }}
+          path: dist
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.4.0
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - name: Publish the staged API image
         id: image
-        with:
-          context: .
-          file: apps/api/Dockerfile
-          push: true
-          platforms: linux/${{ matrix.arch }}
-          tags: ghcr.io/bodhq/bod/api:${{ github.ref_name }}-${{ matrix.arch }}
-          cache-from: type=gha,scope=core-api-${{ matrix.arch }},timeout=2m
-          cache-to: type=gha,mode=max,scope=core-api-${{ matrix.arch }},timeout=2m,ignore-error=true
-          provenance: mode=max
-          sbom: true
+        env:
+          IMAGE: ghcr.io/bodhq/bod/api:${{ github.ref_name }}-${{ matrix.arch }}
+        run: |
+          digest=$(cat dist/api.digest)
+          oras cp --from-oci-layout "dist/api.tar@$digest" "$IMAGE"
+          test "$(oras resolve "$IMAGE")" = "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-name: ghcr.io/bodhq/bod/api
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
-  check:
-    needs: [changes, api, web, docs, integration, browser, validate-packages, validate-image, packages, api-image]
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - run: test "$FAILED" = false
-        env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
   catalog:
     needs: [changes, check, integration, browser, packages, api-image]
     if: needs.changes.outputs.release == 'true'
@@ -346,7 +462,7 @@ jobs:
     name: Deploy ${{ matrix.binary || format('from registry on {0}', matrix.arch) }}
     needs: [changes, catalog, installer]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
       attestations: read
@@ -401,10 +517,51 @@ jobs:
             --volume "$PWD/dist/installer/$BINARY:/usr/local/bin/bod:ro" \
             --volume "$RUNNER_TEMP/bundle:/bundle" \
             bod-export --root /tmp/bod export /bundle --modules all
-      # po exportu jsou obrazy v Dockeru, takze spravce by archiv pri instalaci preskocil
-      - name: Check that Docker can read the exported images
+      - name: Activate the offline bundle with the packaged manager
         if: matrix.binary
-        run: docker image load --input "$RUNNER_TEMP/bundle/images.tar"
+        shell: bash
+        env:
+          BINARY: ${{ matrix.binary }}
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/bundle"
+          school=$(mktemp -d "$RUNNER_TEMP/school-XXXXXXXX")
+
+          # jen na jednorazovem runneru odstranime obraz API z exportu,
+          # jinak by spravce pri instalaci preskocil nacteni images.tar
+          api=$(jq -er '.core.api' "$bundle/release.json")
+          tag=$(jq -er --arg api "$api" '.[] | select(.reference == $api) | .tag' "$bundle/images.json")
+          identity=$(docker image inspect --format '{{.Id}}' "$tag")
+          docker image rm --no-prune "$tag"
+          if docker image inspect "$api" >/dev/null 2>&1; then
+            docker image rm --no-prune "$api"
+          fi
+          if docker image inspect "$identity" >/dev/null 2>&1; then
+            echo "API image is still cached" >&2
+            exit 1
+          fi
+
+          # bind mounty pro Compose musi mit stejnou cestu na hostiteli i ve spravci
+          packaged_manager() {
+            docker run --rm --network none --pull never \
+              --user "$(id -u):$(id -g)" \
+              --group-add "$(stat -c %g /var/run/docker.sock)" \
+              --volume /var/run/docker.sock:/var/run/docker.sock \
+              --volume "$PWD/dist/installer/$BINARY:/usr/local/bin/bod:ro" \
+              --volume "$bundle:/bundle:ro" --volume "$school:$school" \
+              bod-export --root "$school" "$@"
+          }
+          packaged_manager install --bundle /bundle --modules none --domain localhost --proxy --yes
+          modules=$(jq -er '.modules | keys[]' "$bundle/release.json")
+          mapfile -t names <<< "$modules"
+          packaged_manager modules add --bundle /bundle "${names[@]}"
+          packaged_manager update --bundle /bundle
+          packaged_manager modules list --json > "$RUNNER_TEMP/installed.json"
+          jq -e --slurpfile inventory "$RUNNER_TEMP/installed.json" '
+            [.modules[] | {id, version, installed: true, web_enabled: (.web.enabled != false)}]
+            | sort_by(.id) == ($inventory[0] | sort_by(.id) | map({id, version, installed, web_enabled}))
+          ' dist/release.json
+          packaged_manager uninstall --purge --yes
       - name: Check activation, login, update and recovery
         shell: bash
         env:
@@ -447,20 +604,24 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
-            dist/bod-linux-*
+            dist/${{ matrix.binary }}
+            dist/${{ matrix.binary }}.sha256
             dist/install.sh
             dist/version.txt
       - run: |
-          for artifact in dist/bod-linux-* dist/install.sh dist/version.txt; do
+          for artifact in "dist/$BINARY" "dist/$BINARY.sha256" dist/install.sh dist/version.txt; do
             gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml" --source-ref "$GITHUB_REF"
           done
         env:
           GH_TOKEN: ${{ github.token }}
+          BINARY: ${{ matrix.binary }}
       - uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
           name: installer-${{ matrix.arch }}-${{ matrix.libc }}
           path: |
-            dist/bod-linux-*
+            dist/${{ matrix.binary }}
+            dist/${{ matrix.binary }}.sha256
             dist/install.sh
             dist/version.txt
   release:
@@ -474,24 +635,6 @@ jobs:
         with:
           pattern: installer-*
           path: dist/installers
-      - name: Verify and assemble installer assets
-        shell: bash
-        env:
-          VERSION: ${{ github.ref_name }}
-          INSTALLERS: ${{ needs.changes.outputs.installers }}
-        run: |
-          set -euo pipefail
-          cd dist
-          printf '%s\n' "$VERSION" > version.txt
-          cp ../deploy/install.sh install.sh
-          jq -er '.include[] | [.arch, .libc, .binary] | @tsv' <<< "$INSTALLERS" |
-          while read -r arch libc name; do
-            folder="installers/installer-$arch-$libc"
-            cmp install.sh "$folder/install.sh"
-            cmp version.txt "$folder/version.txt"
-            (cd "$folder" && sha256sum "$name" | cmp - "$name.sha256")
-            cp "$folder/$name" "$folder/$name.sha256" .
-          done
       - uses: actions/download-artifact@v4
         with:
           name: release-catalog
@@ -501,7 +644,16 @@ jobs:
           pattern: sbom-*
           path: dist/sbom
       - run: tar -czf dist/sbom.tar.gz -C dist/sbom .
-      - run: gh release create "$VERSION" dist/bod-linux-* dist/install.sh dist/version.txt dist/release.json dist/sbom.tar.gz --draft --verify-tag --generate-notes
+      - name: Verify and assemble installer assets
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: scripts/run python3 -m scripts.packages assemble --version "$VERSION"
+      - name: Create the draft with the catalog inventory
+        run: |
+          jq -er -f scripts/release-modules.jq dist/release.json > dist/modules.md
+          gh release create "$VERSION" dist/verified-installers/* \
+            dist/release.json dist/sbom.tar.gz --draft --verify-tag --generate-notes \
+            --notes "$(cat dist/modules.md)"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.ref_name }}

@@ -15,18 +15,21 @@ export default defineConfig({
     process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
     "playwright/results",
   ),
-  reporter: [
-    [
-      "html",
-      {
-        outputFolder: path.join(
-          process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
-          "playwright/report",
-        ),
-        open: "never",
-      },
-    ],
-  ],
+  reporter: process.argv.includes("--list")
+    ? "list"
+    : [
+        ["./check-reporter.ts"],
+        [
+          "html",
+          {
+            outputFolder: path.join(
+              process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
+              "playwright/report",
+            ),
+            open: "never",
+          },
+        ],
+      ],
   use: {
     baseURL,
     ignoreHTTPSErrors: process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === "1",
