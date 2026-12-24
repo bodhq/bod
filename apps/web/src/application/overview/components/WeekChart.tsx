@@ -2,6 +2,7 @@ import type { OverviewWeek } from "../hooks/useWeek";
 
 import { ChoiceGroup, dateLabel, formatLocale, Skeleton, useTranslation } from "@bod/core";
 
+// pri prvnim nacitani tydne, tyden bez vyuky je samostatny stav.
 export function WeekPlaceholder() {
   return (
     <div className="overview-week-loading" aria-hidden="true">
@@ -12,6 +13,7 @@ export function WeekPlaceholder() {
   );
 }
 
+// pro tydenni souhrn, hodiny vybraneho dne zobraz v DaySchedule.
 export function WeekChart({ week }: { week: OverviewWeek }) {
   const { t, i18n } = useTranslation("overview");
   const weekday = new Intl.DateTimeFormat(formatLocale(i18n.language), {
@@ -22,13 +24,13 @@ export function WeekChart({ week }: { week: OverviewWeek }) {
     day: "numeric",
     timeZone: "UTC",
   });
-  const peak = Math.max(1, ...week.counts);
   return (
     <ChoiceGroup
       className="overview-week"
       variant="filter"
       layout="scroll"
       label={t("week.label")}
+      selectedRef={week.selectedRef}
       value={week.selected}
       onChange={week.select}
       options={week.dates.map((date, index) => {
@@ -42,9 +44,6 @@ export function WeekChart({ week }: { week: OverviewWeek }) {
             <span className="overview-bar" aria-hidden="true">
               <span>{day}</span>
               <strong>{dateNumber.format(value)}</strong>
-              <span className="overview-bar-track">
-                <span style={{ width: `${(count / peak) * 100}%` }} />
-              </span>
               <span className="overview-bar-count">
                 <span>{t("week.count", { count })}</span>
                 <span>{t("week.compact", { count })}</span>

@@ -2,10 +2,12 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { RecordRow, Skeleton } from "@bod/core";
 
+// pro skupinu radku prehledu, samostatny odkaz vloz pres OverviewLink.
 export function OverviewList(props: Omit<ComponentPropsWithoutRef<"ul">, "className">) {
-  return <ul {...props} className="ui-group-list" />;
+  return <ul {...props} className="ui-flat-list" />;
 }
 
+// pro prechod z prehledu, pro mistni zmenu pouzij NavigationButton.
 export function OverviewLink({
   href,
   label,
@@ -24,6 +26,7 @@ export function OverviewLink({
   );
 }
 
+// pro jednu nactenou polozku, pri cekani pouzij PendingOverviewRow.
 export function OverviewRow({
   title,
   detail,
@@ -52,6 +55,7 @@ export function OverviewRow({
   );
 }
 
+// pri nacitani polozky, pro chybu pouzij ErrorState.
 export function PendingOverviewRow({ timed = false }: { timed?: boolean }) {
   return <OverviewRow leading={timed && <Skeleton />} title={<Skeleton />} detail={<Skeleton />} />;
 }

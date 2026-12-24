@@ -167,7 +167,7 @@ it("names today's subjects and groups for a teacher without school or account ma
   );
   render(
     <OverviewApiProvider value={{ school, timetable, classbook }}>
-      <TeacherDay />
+      <TeacherDay display={{ day: true, records: true }} />
     </OverviewApiProvider>,
     { wrapper },
   );

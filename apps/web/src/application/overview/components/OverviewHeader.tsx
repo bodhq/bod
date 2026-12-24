@@ -1,0 +1,63 @@
+import {
+  formatLocale,
+  GlassClock,
+  localInstant,
+  Panel,
+  PanelHeader,
+  useOverviewClockMode,
+  useSchoolClock,
+  useTranslation,
+} from "@bod/core";
+import { memo, type ReactNode } from "react";
+
+// spolecne zahlavi vsech roli vcetne nacitani, vybrany den rozvrhu ho nemeni.
+export function OverviewHeader({
+  compact,
+  glass,
+  children,
+}: {
+  compact: boolean;
+  glass: boolean;
+  children: ReactNode;
+}) {
+  const mode = useOverviewClockMode();
+  const clock = useSchoolClock(mode === "hidden" ? 15000 : 1000);
+  const initial = clock ? "" : localInstant(new Date().toISOString());
+  const time = clock?.time ?? initial.slice(11, 16);
+  return (
+    <Panel className="overview-welcome" data-compact={compact}>
+      {glass && <div className="ui-glass-band overview-glass" aria-hidden="true" />}
+      <div className="overview-intro">
+        <Greeting hour={Number(time.slice(0, 2))} day={clock?.day ?? initial.slice(0, 10)} />
+        {children}
+      </div>
+      {(mode === "analog" || mode === "digital") && (
+        <GlassClock
+          mode={mode}
+          time={time}
+          second={Math.floor((clock?.now ?? Date.now()) / 1000) % 60}
+        />
+      )}
+    </Panel>
+  );
+}
+
+// zmena polohy rucicky nevyzaduje novou sazbu data a pozdravu.
+const Greeting = memo(function Greeting({ hour, day }: { hour: number; day: string }) {
+  const { t, i18n } = useTranslation("overview");
+  const greeting =
+    hour < 5 || hour >= 18
+      ? t("welcome.evening")
+      : hour < 10
+        ? t("welcome.morning")
+        : hour < 12
+          ? t("welcome.day")
+          : t("welcome.afternoon");
+  const date = new Intl.DateTimeFormat(formatLocale(i18n.language), {
+    dateStyle: "full",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T12:00:00Z`));
+  return (
+    <PanelHeader variant="page" description={<time dateTime={day}>{date}</time>} title={greeting} />
+  );
+});

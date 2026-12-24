@@ -11,6 +11,7 @@ import {
   pluginCatalogQuery,
   RecordCatalogProvider,
   RecoveryPage,
+  SchoolConfigurationProvider,
   useAuthUser,
   usePathname,
   usePermissions,
@@ -73,10 +74,16 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     [installed, can, role],
   );
   const LoadingView =
-    (pathname === authPaths.home && definitions.length === plugins?.modules.length
+    pathname === authPaths.home && definitions.length === plugins?.modules.length
       ? OverviewLoading
       : accessible.find((module) => matchesNavigationPath(pathname, module.navigation.href))
-          ?.loading) ?? WorkspaceLoading;
+          ?.loading;
+  // pri cekani na konfiguraci i modul zachovej stejny pohled cilove stranky
+  const loading = LoadingView ? (
+    <LoadingState placeholder={<LoadingView />} />
+  ) : (
+    <WorkspaceLoading />
+  );
   const navigation = useMemo(
     () => [
       ...HOME_NAVIGATION,
@@ -132,7 +139,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
               </AppShell>
             )}
             onRetry={failed ? reloadApplication : undefined}
-            fallback={<LoadingState placeholder={<WorkspaceLoading />} />}
+            fallback={<WorkspaceLoading />}
           >
             <PageBoundary route={pathname}>
               {failed ? (
@@ -160,10 +167,14 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
                   onRetry={reloadApplication}
                   homeHref={emptyOverview ? undefined : authPaths.home}
                 />
-              ) : !apis ? (
-                <LoadingState placeholder={<LoadingView />} />
               ) : (
-                <OverviewApiProvider value={apis}>{content}</OverviewApiProvider>
+                <SchoolConfigurationProvider fallback={loading}>
+                  {apis ? (
+                    <OverviewApiProvider value={apis}>{content}</OverviewApiProvider>
+                  ) : (
+                    loading
+                  )}
+                </SchoolConfigurationProvider>
               )}
             </PageBoundary>
           </AuthProvider>

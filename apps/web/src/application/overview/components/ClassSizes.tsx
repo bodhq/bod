@@ -15,7 +15,7 @@ export function ClassSizes({ model }: { model: ReturnType<typeof useSchoolSetup>
         actionLayout="inline"
         actions={<SectionLink href={href}>{t("school.open")}</SectionLink>}
       />
-      <ul className="ui-group-list overview-sizes">
+      <ul className="ui-flat-list overview-sizes">
         {sizes.slice(0, 5).map(({ id, name, size }) => (
           <li key={id}>
             <Link

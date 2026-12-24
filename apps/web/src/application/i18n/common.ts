@@ -1,6 +1,14 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "diagnostics.module_load_failed": "Vstup agendy se nepodařilo načíst.",
+  "diagnostics.module_timeout": "Vypršel čas pro načtení vstupu agendy.",
+  "diagnostics.module_preload_failed":
+    "Přednačtení agend selhalo. Agendy se mohou načíst při otevření.",
+  "diagnostics.unsupported_extension_version":
+    "Verze rozšíření není podporovaná. Rozšíření agendy se nepoužijí.",
+  "diagnostics.invalid_module_extension": "Rozšíření neodpovídá smlouvě agendy a bylo vynecháno.",
+  "diagnostics.duplicate_module_extension": "Rozšíření poskytuje více agend. Nebylo použito.",
   "notification.absenceReminder": "Připomenutí neomluvené absence",
   "notification.announcement": "Oznámení v kanálu",
   "notification.directMessage": "Nová soukromá zpráva",
@@ -117,6 +125,15 @@ export const cs = {
 } as const;
 
 export const en = {
+  "diagnostics.module_load_failed": "The module entry could not be loaded.",
+  "diagnostics.module_timeout": "The module entry timed out while loading.",
+  "diagnostics.module_preload_failed": "Module preload failed. Modules may still load when opened.",
+  "diagnostics.unsupported_extension_version":
+    "Unsupported extension version. The module's extensions were skipped.",
+  "diagnostics.invalid_module_extension":
+    "The extension did not match the module contract and was skipped.",
+  "diagnostics.duplicate_module_extension":
+    "Multiple modules provide this extension. It was skipped.",
   "notification.absenceReminder": "Absence reminder",
   "notification.announcement": "Channel announcement",
   "notification.directMessage": "New direct message",

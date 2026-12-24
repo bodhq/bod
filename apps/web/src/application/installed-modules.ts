@@ -13,6 +13,7 @@ import {
 
 import { version } from "../../package.json";
 import { validDefinition, validPlugin } from "./module-contract";
+import { warnModule } from "./module-diagnostics";
 import { collectModuleExtensions } from "./module-extensions";
 
 // jazyk uctu muze dorazit az po chybe katalogu, proto prekladame az pri vykresleni
@@ -39,6 +40,7 @@ export interface ModuleFailure {
 
 // runtime muze pri nedostupnem manifestu ponechat pozadavek bez vysledku
 const entryTimeout = 8_000;
+const timeout = Symbol("module_timeout");
 
 async function loadEntry<T>(id: string, entry: "public" | "definition" | "plugin") {
   let timer: number | undefined;
@@ -46,11 +48,11 @@ async function loadEntry<T>(id: string, entry: "public" | "definition" | "plugin
     return await Promise.race([
       loadRemote<T>(`${id}/${entry}`),
       new Promise<never>((_, reject) => {
-        timer = window.setTimeout(() => reject(new Error("module_timeout")), entryTimeout);
+        timer = window.setTimeout(() => reject(timeout), entryTimeout);
       }),
     ]);
   } catch (error) {
-    console.warn("module_load_failed", { id, entry, error });
+    warnModule({ code: "module_load_failed", id, entry, timeout: error === timeout });
     return null;
   } finally {
     window.clearTimeout(timer);
@@ -76,7 +78,7 @@ function prepareRemotes(catalog: PluginCatalog) {
       exposes: ["definition", "plugin", "public"],
       resourceCategory: "sync",
     })),
-  ).catch((error) => console.warn("module_preload_failed", error));
+  ).catch(() => warnModule({ code: "module_preload_failed" }));
 }
 
 export async function loadModules(

@@ -12,7 +12,6 @@ import {
   PasswordResetView,
   ProfileView,
   RecoveryPage,
-  SchoolConfigurationProvider,
   SecurityView,
   SystemView,
   useAuthUser,
@@ -36,9 +35,7 @@ function Protected() {
   if (codes) return <MfaRecoveryView codes={codes} />;
   return (
     <ModuleProvider>
-      <SchoolConfigurationProvider>
-        <AgendaRoutes onEnrollment={setCodes} />
-      </SchoolConfigurationProvider>
+      <AgendaRoutes onEnrollment={setCodes} />
     </ModuleProvider>
   );
 }

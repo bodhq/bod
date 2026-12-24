@@ -1,3 +1,5 @@
+import type { OverviewModel } from "../hooks/useOverview";
+
 import {
   addDays,
   personIdFor,
@@ -16,6 +18,7 @@ import { useWeek } from "./useWeek";
 
 export function usePersonalDay(
   selection: ReturnType<typeof import("@bod/school").useChildren> | null,
+  display: Pick<OverviewModel, "day" | "attendance">,
 ) {
   const { school, classbook, timetable } = useOverviewApis();
   const user = useAuthUser();
@@ -28,8 +31,8 @@ export function usePersonalDay(
     : (personIdFor(user) ?? "");
   const { day, now } = useSchoolDay();
   const from = `${day.slice(0, 7)}-01`;
-  const scheduleEnabled = !!student && !!timetable && can("timetable.read");
-  const attendanceEnabled = !!student && !!classbook && can("classbook.read");
+  const scheduleEnabled = display.day && !!student && !!timetable && can("timetable.read");
+  const attendanceEnabled = display.attendance && !!student && !!classbook && can("classbook.read");
   const requestEnabled = attendanceEnabled && can("attendance.request");
   const { planned, extras, sources } = useDaySchedule(day, scheduleEnabled, { student });
   const attendance = useQuery({

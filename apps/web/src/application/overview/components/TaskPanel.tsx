@@ -5,6 +5,7 @@ import { AsyncList, Panel, PanelHeader, SectionLink } from "@bod/core";
 
 import { PendingOverviewRow } from "./OverviewList";
 
+// pro prehled ukolu, upravy ponech v agende ukolu.
 export function TaskPanel<T>({
   title,
   description,
@@ -38,18 +39,18 @@ export function TaskPanel<T>({
         actionLayout="inline"
         actions={<SectionLink href={href}>{linkLabel}</SectionLink>}
       />
-      {summary}
       <AsyncList
         state={state}
         onRetry={retry}
         limit={limit}
         getKey={getKey}
         label={title}
-        className="ui-group-list"
+        className="ui-flat-list"
         empty={<p className="overview-note">{empty}</p>}
       >
         {(item) => (item.status === "loading" ? <PendingOverviewRow /> : children(item.data))}
       </AsyncList>
+      {summary}
     </Panel>
   );
 }
