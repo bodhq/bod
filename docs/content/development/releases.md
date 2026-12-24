@@ -348,7 +348,11 @@ původní verze agendy, fiktivní objekt v PostgreSQL a soubor médií.
 
 Po úspěšné aktualizaci musí její opakování ohlásit `changed=false`.
 Zkouška přidá Učebny, ověří odmítnutí odebrání povinné Školy a odebere
-pouze Učebny. Po změně dat a odstranění zkušební instalace včetně svazků
+pouze Učebny. Aktivní agendy musí odpovídat výběru a jejich databázové revize
+migracím v balíčku. Po odebrání Učeben musí zůstat jejich revize a tabulky.
+Obě obnovy porovnávají revize s původním stavem školy.
+
+Po změně dat a odstranění zkušební instalace včetně svazků
 správce obnoví starší verzi do prázdného adresáře. Kontroluje se katalog,
 obsah zálohy, dostupnost API a verze webových manifestů. Docker hostitele
 má během zkoušky přístup k síti. Zkouška nepokrývá výměnu samotné binárky.

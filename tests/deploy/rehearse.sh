@@ -137,6 +137,11 @@ school_exec() {
     -f "$school/compose.yml" exec -T "$@"
 }
 
+check_schema() {
+  # cteme revize z balicku bez spusteni migraci
+  school_exec api python - "$@" < tests/deploy/check_schema.py
+}
+
 check_data() {
   test "$(school_exec db psql -U bod -d bod -Atc "SELECT convert_from(lo_get($object_id), 'UTF8')")" = before
   test "$(school_exec api cat /var/lib/bod/media/rehearsal.txt)" = before
@@ -187,6 +192,8 @@ SH
   test ! -e "$school/.pending-update"
   cmp "$snapshot/release.json" "$school/release.json"
   check_school "$data/old"
+  check_schema school > "$data/recovered.json"
+  cmp "$data/original.json" "$data/recovered.json"
   check_data
 }
 
@@ -198,11 +205,14 @@ check_dependencies() {
     'length == 2 and all(.[]; .installed) and any(.[]; .id == "rooms" and .version == $v and .requires == ["school"])'
   curl -fsS "http://127.0.0.1:8080/modules/rooms/$version/mf-manifest.json" |
     jq -e --arg v "$version" '.metaData.buildInfo.buildVersion == $v'
+  check_schema school rooms | tee "$data/expanded.json"
   if manager modules remove school --yes --bundle "$data/new" --json > "$data/refused.json"; then return 1; fi
   jq -e '.error.code == "invalid_request" and (.error.message | contains("rooms"))' "$data/refused.json"
   manager modules remove rooms --yes --bundle "$data/new"
   manager modules list --json | jq -e 'any(.[]; .id == "rooms" and .installed == false)'
   check_school "$data/new"
+  check_schema school > "$data/reduced.json"
+  cmp "$data/expanded.json" "$data/reduced.json"
   check_data
 }
 
@@ -220,6 +230,7 @@ activate() {
   manager install --bundle "$data/old" --modules none --domain localhost --proxy --yes
   manager modules add --bundle "$data/old" school
   check_school "$data/old"
+  check_schema school | tee "$data/original.json"
   object_id=$(school_exec db psql -U bod -d bod -Atc "SELECT lo_from_bytea(0, convert_to('before', 'UTF8'))")
   [[ $object_id =~ ^[0-9]+$ ]]
   school_exec api sh -c 'printf before > /var/lib/bod/media/rehearsal.txt'
@@ -230,6 +241,7 @@ activate() {
   manager update --bundle "$data/new"
   check_school "$data/new"
   manager update --bundle "$data/new" --json | jq -e '.changed == false'
+  check_schema school
   check_dependencies
   school_exec db psql -U bod -d bod -Atc "SELECT lo_unlink($object_id)" | grep -x 1
   school_exec api sh -c 'printf after > /var/lib/bod/media/rehearsal.txt'
@@ -238,6 +250,8 @@ activate() {
   manager restore "$data/snapshot" --bundle "$data/old" --yes
   cmp "$data/snapshot/release.json" "$school/release.json"
   check_school "$data/old"
+  check_schema school > "$data/recovered.json"
+  cmp "$data/original.json" "$data/recovered.json"
   check_data
   manager modules list --json | jq -e 'length == 1 and .[0].id == "school"'
   manager uninstall --purge --yes
