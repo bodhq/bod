@@ -162,12 +162,14 @@ class ReportTests(unittest.TestCase):
         report.failure("private-case")
         report.metrics_from(
             io.BytesIO(
+                "Workers 4 2.01 3.00\nWorkers 4 private 3.00\n"
                 "Příprava 3.14 s\nProvedení 0.12 s\nÚklid 0.01 s\n"
                 "0.12s call     private-test-name\nTOTAL  24  0  100%\n".encode()
             )
         )
         summary = list(report.summary())
-        self.assertEqual(len(summary), 5)
+        self.assertEqual(len(summary), 6)
+        self.assertIn("Procesy  4 (2.01–3.00 s)", summary)
         self.assertIn("Příprava  3.14 s", summary)
         self.assertIn("Pokrytí  100%", summary)
         self.assertNotIn("private", str(summary))

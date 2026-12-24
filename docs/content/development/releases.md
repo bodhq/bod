@@ -98,7 +98,8 @@ vynechaných nebo nerozpoznaných hlášení uvede zvlášť. Pro zobrazení
 podrobností použijte v kořeni repozitáře příkaz uvedený pod výpisem.
 Původní výstup kontrol před sdílením zkontrolujte.
 
-V úloze `api` mají testy API, nasazení a vývojových nástrojů samostatné kroky.
+Testy API mají vlastní úlohu `api-tests`. Testy nasazení a vývojových nástrojů
+zůstávají v samostatných krocích úlohy `api`.
 Při změně pouze v `tests/tooling/` se z těchto tří sad vyberou nástroje,
 při změně pouze v `tests/deploy/` nasazení. Při změnách v obou adresářích
 se výběry spojí. Lint a kontrola typů zůstávají společné. Samotná úprava
@@ -107,7 +108,8 @@ a Redisem. Změny API, společného spouštěče kontrol nebo závislostí Pytho
 vyberou všechny tři sady i integraci. Stejný rozsah platí pro vydání
 a nedostupný základ porovnání.
 
-Testy API běží přes pytest-xdist ve dvou procesech s oddělenými
+Testy API běží souběžně s kontrolou schématu, lintem a kontrolou typů.
+Pytest-xdist rozděluje případy mezi čtyři procesy s oddělenými
 databázemi a dočasnými adresáři. Pytest-cov vyhodnotí společné pokrytí.
 Integrační úloha vybírá scénáře označené `postgres` nebo `redis`. Nahrazení
 zveřejněného rozvrhu běží v rychlé sadě na SQLite a v integrační úloze
@@ -117,13 +119,15 @@ Místní `pnpm test` spouští testy API sériově. Stejný paralelní režim ja
 včetně měření lze spustit samostatně z kořene repozitáře.
 
 ```sh
-PYTEST_ADDOPTS="-n 2 -p tests.api.support.timings --durations=10" \
+PYTEST_ADDOPTS="-n 4 --dist=load --maxschedchunk=2 -p tests.api.support.timings --durations=10" \
   scripts/run python3 scripts/checks.py unit --suite api
 ```
 
 Souhrn sčítá dobu přípravy, provedení a úklidu napříč procesy. Části testů
-běží souběžně, takže součet může přesáhnout délku kroku v CI. Výpis uvádí
-také deset nejpomalejších fází. Pro samostatné spuštění dalších sad použijte
+běží souběžně, takže součet může přesáhnout délku kroku v CI. Řádek Procesy uvádí počet
+aktivních procesů a nejmenší a největší součet dob testů na jednom procesu.
+Nezahrnuje start procesu ani čekání na práci. Výpis uvádí také deset
+nejpomalejších fází. Pro samostatné spuštění dalších sad použijte
 `--suite deploy`, `--suite tooling` nebo `--suite web` bez nastavení `PYTEST_ADDOPTS`.
 
 V souhrnu testů jsou počty všech, neúspěšných a přeskočených případů.

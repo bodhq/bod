@@ -79,6 +79,7 @@
     "lines": "Řádky",
     "setup": "Příprava",
     "call": "Provedení",
+    "workers": "Procesy",
     "teardown": "Úklid",
     "coverage_failed": "Pokrytí {actual} % nedosáhlo požadovaných {required} %."
   },
@@ -161,6 +162,7 @@
     "lines": "Lines",
     "setup": "Setup",
     "call": "Call",
+    "workers": "Workers",
     "teardown": "Teardown",
     "coverage_failed": "Coverage of {actual}% is below the required {required}%."
   }

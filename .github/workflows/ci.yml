@@ -60,13 +60,6 @@ jobs:
         run: scripts/run uv run --locked --all-packages python -m server.openapi --check
       - run: scripts/run python3 scripts/checks.py lint
       - run: scripts/run python3 scripts/checks.py typecheck
-      - name: Test API
-        if: needs.changes.outputs.api_tests == 'true'
-        run: scripts/run python3 scripts/checks.py unit --suite api
-        env:
-          PYTEST_ADDOPTS: >-
-            -n 2
-            -p tests.api.support.timings --durations=10
       - name: Test deployment
         if: needs.changes.outputs.deploy_tests == 'true'
         run: scripts/run python3 scripts/checks.py unit --suite deploy
@@ -85,6 +78,24 @@ jobs:
           REQUIREMENTS_FILE: ${{ runner.temp }}/bod-runtime-requirements.txt
     env:
       BOD_WEB: "false"
+  api-tests:
+    needs: changes
+    if: needs.changes.outputs.api_tests == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BOD_WEB: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-env
+        with:
+          node: "false"
+      - name: Test API
+        run: scripts/run python3 scripts/checks.py unit --suite api
+        env:
+          PYTEST_ADDOPTS: >-
+            -n 4 --dist=load --maxschedchunk=2
+            -p tests.api.support.timings --durations=10
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -281,7 +292,7 @@ jobs:
           retention-days: 7
           compression-level: 0
   check:
-    needs: [changes, api, web, docs, integration, browser, validate-packages, validate-image, build-packages, build-api-image]
+    needs: [changes, api, api-tests, web, docs, integration, browser, validate-packages, validate-image, build-packages, build-api-image]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -289,17 +300,23 @@ jobs:
       - name: Require all checks and staged builds for a release
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          EXPECT_API_TESTS: ${{ needs.changes.outputs.api_tests }}
+          API_TESTS: ${{ needs.api-tests.result }}
           RELEASE: ${{ needs.changes.outputs.release }}
           READY: >-
             ${{ needs.changes.outputs.api_tests == 'true' &&
                 needs.changes.outputs.deploy_tests == 'true' &&
                 needs.changes.outputs.tooling_tests == 'true' &&
-                needs.api.result == 'success' && needs.web.result == 'success' &&
+                needs.api.result == 'success' && needs.api-tests.result == 'success' &&
+                needs.web.result == 'success' &&
                 needs.docs.result == 'success' && needs.integration.result == 'success' &&
                 needs.browser.result == 'success' && needs.build-packages.result == 'success' &&
                 needs.build-api-image.result == 'success' }}
         run: |
           test "$FAILED" = false
+          if [ "$EXPECT_API_TESTS" = true ]; then
+            test "$API_TESTS" = success
+          fi
           if [ "$RELEASE" = true ]; then
             test "$READY" = true
           fi

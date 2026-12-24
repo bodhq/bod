@@ -206,6 +206,12 @@ class TestReport:
                 r"(Statements|Branches|Functions|Lines)\s*:\s*([\d.]+%)", line
             ):
                 self.metrics.append(f"{self.messages[match[1].lower()]}  {match[2]}")
+            elif match := re.fullmatch(
+                r"Workers ([1-9]\d*) (\d+\.\d{2}) (\d+\.\d{2})", line
+            ):
+                value = f"{match[1]} ({match[2]}–{match[3]} s)"
+                self.totals["workers"] = value
+                self.metrics.append(f"{self.messages['workers']}  {value}")
             elif match := re.fullmatch(r"(Příprava|Provedení|Úklid) ([\d.]+) s", line):
                 key = {"Příprava": "setup", "Provedení": "call", "Úklid": "teardown"}[
                     match[1]
