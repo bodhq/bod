@@ -1,4 +1,4 @@
-import type { appearanceDefaults } from "./preferences";
+import type { appearanceDefaults } from "./schema";
 
 // stejne atributy pred spustenim aplikace i po zmene nastaveni v uctu
 export function applyAppearance(appearance: Partial<typeof appearanceDefaults>) {

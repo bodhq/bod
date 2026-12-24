@@ -280,3 +280,53 @@ test("login keeps the form stable as the glass background moves and honors reduc
   await expect(glass).toHaveCSS("left", "0px");
   await expect(canvas).toHaveCount(0);
 });
+
+test("appearance is normalized before the app loads and after migration", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("theme", "dark");
+    localStorage.setItem(
+      "bod-appearance-storage",
+      JSON.stringify({
+        version: 0,
+        state: {
+          density: "obsolete",
+          accentColor: "purple",
+          textSize: 0,
+          corners: null,
+          highContrast: "false",
+          reduceMotion: true,
+          stripedRows: false,
+        },
+      }),
+    );
+  });
+  // bez externich skriptu pracuje jen uvodni skript z hlavicky dokumentu
+  await page.route("**/*", (route) =>
+    route.request().resourceType() === "script" ? route.abort() : route.continue(),
+  );
+  await page.goto("/login");
+  await expect(page.locator(".login-panel")).toHaveCount(0);
+  const checkAppearance = async () => {
+    const root = page.locator("html");
+    await expect(root).toHaveClass(/\bdark\b/);
+    await expect(root).toHaveAttribute("data-density", "standard");
+    await expect(root).toHaveAttribute("data-accent", "purple");
+    await expect(root).toHaveAttribute("data-text-size", "md");
+    await expect(root).toHaveAttribute("data-corners", "soft");
+    await expect(root).toHaveAttribute("data-high-contrast", "false");
+    await expect(root).toHaveAttribute("data-reduce-motion", "true");
+    await expect(root).toHaveAttribute("data-row-guides", "plain");
+  };
+  await checkAppearance();
+  await page.unroute("**/*");
+  await page.reload();
+  await expect(page.locator(".login-panel h1")).toBeVisible();
+  await checkAppearance();
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("bod-appearance-storage") ?? "null"),
+  );
+  expect(saved).toMatchObject({
+    version: 1,
+    state: { density: "standard", accentColor: "purple", reduceMotion: true, stripedRows: false },
+  });
+});

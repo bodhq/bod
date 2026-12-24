@@ -1,46 +1,19 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { accentOptions } from "../ui/styles/accents";
+import {
+  type AppearancePreferences,
+  appearanceDefaults,
+  appearanceRules,
+  parseAppearance,
+} from "./schema";
 
-export const appearanceDefaults = {
-  accentColor: "lime",
-  textSize: "md",
-  density: "standard",
-  reduceMotion: false,
-  highContrast: false,
-  contentWidth: "wide",
-  overviewClock: "analog",
-  fontFamily: "brand",
-  corners: "soft",
-  cursor: "system",
-  sidebarCollapsed: false,
-  tabsIconsOnly: false,
-  stripedRows: false,
-};
-type AppearancePreferences = typeof appearanceDefaults;
-const choices: Partial<Record<keyof AppearancePreferences, readonly string[]>> = {
-  accentColor: accentOptions,
-  textSize: ["sm", "md", "lg"],
-  density: ["compact", "standard", "relaxed"],
-  contentWidth: ["focused", "wide"],
-  overviewClock: ["digital", "analog", "hidden"],
-  fontFamily: ["brand", "system"],
-  corners: ["subtle", "soft", "round"],
-  cursor: ["system", "bod"],
-};
+export { appearanceDefaults };
+
 export function normalizeAppearance(value: unknown): AppearancePreferences {
-  const result = { ...appearanceDefaults };
-  if (!value || typeof value !== "object") return result;
-  for (const key of Object.keys(appearanceDefaults) as (keyof AppearancePreferences)[]) {
-    const item = (value as Record<string, unknown>)[key];
-    const options = choices[key];
-    if (options && typeof item === "string" && options.includes(item))
-      Object.assign(result, { [key]: item });
-    else if (!options && typeof item === "boolean") Object.assign(result, { [key]: item });
-  }
-  return result;
+  return parseAppearance(value, appearanceRules);
 }
+
 interface AppearanceState extends AppearancePreferences {
   reset: () => void;
   setAccentColor: (value: string) => void;
