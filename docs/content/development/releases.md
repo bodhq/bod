@@ -22,6 +22,13 @@ příkazu `pre-push`. Na GitHubu kontroluje příkaz `range` nové commity
 mezi základní a koncovou revizí. Větev a titulek kontroluje
 `python3 -m scripts.ci metadata` s proměnnými `BOD_BRANCH`, `BOD_TITLE` a `BOD_BODY`.
 
+Příkaz `python3 scripts/checks.py unit --suite metadata` zopakuje rychlé
+kontroly pull requestu bez instalace závislostí aplikace. Na dočasném
+repozitáři porovná chování obou hooků a kontroly rozsahu commitů.
+Ověří také výběr úloh a úplnost [přehledu příkazů](setup.md#přehled-příkazů-z-kořene).
+Běží i u změn dokumentace bez testů API. Návratový kód odlišný od nuly
+znamená neúspěch kontroly.
+
 ### Místní kontrola před vydáním
 
 Pro výběr úloh podle commitů spusťte z kořene repozitáře
@@ -40,6 +47,32 @@ První příkaz ověří verzi instalátoru a vypíše plán sestavení. Druhý
 ověří shodu verzí jádra a agend a z manifestů v pracovním stromu vykreslí
 tabulku pro poznámky k vydání. Oba fungují bez přístupu do registru.
 Výsledný katalog s otisky vzniká až po publikaci balíčků.
+
+### Ověření přenosu balíčku
+
+Po vygenerování klienta a instalaci závislostí webu můžete místně zopakovat
+přípravu balíčku hostitele. Sestavení přepíše jeho předchozí výstupy.
+Příkazy nevyžadují přihlášení do registru.
+
+```bash
+set -e
+scripts/run python3 -m scripts.packages build core-web --arch any
+scripts/run python3 -m scripts.packages checksums core-web --arch any
+scripts/run python3 -m scripts.packages checksums core-web --arch any --check
+```
+
+První kontrola uloží do `dist/staged.sha256` seznam souborů jednoho balíčku
+a soupisů závislostí s otisky SHA-256. Pro každou architekturu používá CI
+samostatný pracovní adresář. Po přenosu spusťte pouze variantu `--check`,
+která původní seznam nepřepisuje. Při chybějícím, přidaném nebo změněném
+souboru vrátí chybu. U agendy použijte její název a `amd64` nebo `arm64`.
+Před vytvořením seznamu musí být připraven také soupis `api.spdx.json`
+z kroku Syft v úloze `build-packages`. Agendy bez webu nevyžadují webový archiv
+ani webový soupis.
+
+Příkaz `scripts/run python3 scripts/checks.py unit --suite tooling` prověří
+opakované zabalení stejných vstupů a chování při chybě přenosu na fiktivních
+datech. Komunikaci s registrem v těchto testech nahrazují místní odpovědi.
 
 ### Kontrola instalátoru před sestavením
 
@@ -112,7 +145,11 @@ Testy API běží souběžně s kontrolou schématu, lintem a kontrolou typů.
 Po výběru značek seřadí pytest úplné identifikátory případů včetně parametrů.
 Sudé a liché pozice zpracují dvě úlohy. Každá používá čtyři procesy
 s oddělenými databázemi a dočasnými adresáři a vynucuje práh pokrytí.
-Úloha `api-tests` vyžaduje obě měření a spojí zasažené řádky zdrojů.
+Každá část předá vedle pokrytí i otisk původního výběru a otisky případů,
+u nichž pytest zaznamenal přípravu. Započítá se i případ přeskočený během
+přípravy. Názvy případů ani hodnoty parametrů se do tohoto seznamu neukládají.
+Úloha `api-tests` ověří shodu původního výběru, úplnost obou částí dohromady
+a absenci duplicit. Teprve poté spojí zasažené řádky zdrojů.
 Při selhání některé části se kontrola vyžadující `api-tests` neuzavře úspěšně.
 Integrační úloha vybírá scénáře označené `postgres` nebo `redis`. Nahrazení
 zveřejněného rozvrhu běží v rychlé sadě na SQLite a v integrační úloze
@@ -204,13 +241,19 @@ vedou do větve `main`. Místní změny uvidíte na GitHubu až po odeslání co
 3. Úlohy `build-packages` a `build-api-image` sestaví balíčky a obrazy OCI
    bez práva zápisu do registru. Výstupy včetně soupisu závislostí uloží na
    sedm dní mezi artefakty běhu. Na tagu vyžaduje `check` úspěch obou matic,
-   kontrol API, webu, dokumentace, integrace a prohlížeče. Vynechání povinné
-   úlohy vydání zastaví. U pull requestu se dál připouští vynechání podle rozsahu.
+   obou částí testů API, jejich společného vyhodnocení, kontrol API, webu,
+   dokumentace, integrace a prohlížeče. U pull requestu určí povinné úlohy
+   rozsah změn. Pokud některá povinná úloha chybí, selže, je zrušena nebo
+   přeskočena, kontrola `check` neprojde.
 4. Po úspěchu `check` úlohy `packages` a `api-image` převezmou hotové výstupy.
-   První před publikací ověří kontrolní součty souborů a soupisů závislostí.
-   Druhá přenese obraz z archivu přes ORAS a porovná digest v registru s výsledkem
-   sestavení. Obě úlohy vytvoří doklady původu.
-5. OCI index spojí varianty agendy. Katalog `release.json` připne všechny artefakty na digest. Instalační
+   První před publikací porovná seznam souborů balíčku a soupisů závislostí
+   včetně jejich kontrolních součtů. Druhá přenese obraz z archivu přes ORAS,
+   jen pokud značka pro danou architekturu ještě neexistuje. V obou případech
+   musí digest obrazu v registru odpovídat sestavení. Obě úlohy vytvoří doklady původu.
+5. Pro sestavení indexu API se použijí ověřené digesty obou architektur.
+   U nového i existujícího indexu se porovnají digesty všech položek včetně
+   dokladů původu a soupisů závislostí. Vlastní index spojí také varianty každé agendy.
+   Katalog `release.json` připne všechny artefakty na digest. Instalační
    binární soubory obsahují tento katalog, ORAS, licence a Compose šablony.
 6. Úloha `deployment` nasadí sestavu přímo z registru pro každou architekturu.
    Pro každou variantu instalátoru navíc použije export popsaný níže.
@@ -226,7 +269,9 @@ zůstat dílčí artefakty. Zaznamenejte tag, revizi, číslo běhu a zveřejně
 digesty. Ověřte, které verze už používají existující katalogy. Zachovejte je.
 Pro přechodnou chybu zopakujte neúspěšné úlohy stejného běhu, dokud jsou
 dostupné původní artefakty. U již nahraného balíčku se musí shodovat vrstvy.
-Pokud se obsah změnil, zvyšte verzi dotčeného balíčku a připravte nové vydání.
+Při neshodě obrazu API nebo indexu ponechte původní značky beze změny
+a připravte nové vydání s novou verzí v `deploy/VERSION`. Pokud se změnil
+obsah balíčku, zvyšte také jeho verzi.
 Při chybějících artefaktech nebo nejasném původu nepokračujte ručním sestavením
 katalogu. Spusťte znovu celý postup pro nové vydání.
 
@@ -252,8 +297,14 @@ Toto omezení sítě se nevztahuje na démona Dockeru ani na služby školy.
 Příkaz `bod install` připraví samotné jádro v dočasném adresáři.
 Pak `bod modules add` přidá agendy z exportu a `bod update` znovu
 použije stejné vydání. CI porovná stav instalace, identifikátory,
-verze a dostupnost webu z `bod modules list --json` s původním katalogem.
-Po úspěšném porovnání odstraní pouze tuto dočasnou instalaci.
+verze, závislosti a dostupnost webu z `bod modules list --json` s původním katalogem.
+
+Stejná binárka vytvoří zálohu mimo instalaci a příkazem
+`bod verify --max-age-hours 1` ověří její obsah a stáří. CI odstraní dočasnou
+instalaci včetně svazků a přes `bod restore` obnoví školu do nového adresáře
+se stejným exportem. Porovná obnovený katalog se zálohou, znovu zkontroluje
+agendy vůči vydání a odstraní obnovenou instalaci. Tento průchod ověřuje
+obnovu stejné verze. Přechod mezi vydáními vyžaduje samostatnou zkoušku.
 
 Nezávisle na tom provede `tests.deploy.smoke` aktivaci jádra, přidání agend,
 aktualizaci, zálohu a obnovu. Při použití `--bundle` získá balíčky z exportu.

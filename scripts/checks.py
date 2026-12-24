@@ -88,6 +88,7 @@ SUITES: dict[str, tuple[str, ...]] = {
         "-v",
         "tests.tooling.test_commit_conventions",
         "tests.tooling.test_ci",
+        "tests.tooling.test_workspace_commands",
     ),
 }
 DEFAULT_SUITES = ("api", "deploy", "tooling", "web")

@@ -154,6 +154,35 @@ def build(name: str, architecture: str) -> None:
     print(target)
 
 
+def package_checksums(name: str, architecture: str, *, check: bool) -> None:
+    dist = ROOT / "dist"
+    target = dist / "packages" / name / architecture
+    inventory = dist / "sbom" / name / architecture
+    record = dist / "staged.sha256"
+    error = MESSAGES["invalid_stage"].format(name=name)
+    required = {target / "LICENSE"}
+    if name != "core-web":
+        required.update((target / "module.json", inventory / "api.spdx.json"))
+        if not any(target.glob("*.whl")):
+            raise OperationError(error)
+    if has_frontend(name):
+        required.update((target / "web.tar.gz", inventory / "web.cdx.json"))
+    # adresar site-packages slouzi jen k vytvoreni soupisu, neprenasi se
+    files = sorted(target.glob("*")) + sorted(inventory.glob("*.json"))
+    if not required.issubset(files) or any(
+        not path.is_file() or path.is_symlink() or path.name.startswith(".")
+        for path in files
+    ):
+        raise OperationError(error)
+    content = "".join(
+        f"{checksum(path)}  {path.relative_to(dist).as_posix()}\n" for path in files
+    ).encode()
+    if not check:
+        record.write_bytes(content)
+    elif not record.is_file() or record.read_bytes() != content:
+        raise OperationError(error)
+
+
 def fetch_manifest(reference: str) -> dict[str, Any] | None:
     result = subprocess.run(
         ["oras", "manifest", "fetch", reference], capture_output=True, text=True
@@ -169,6 +198,62 @@ def fetch_manifest(reference: str) -> dict[str, Any] | None:
     if not isinstance(manifest, dict):
         raise OperationError(MESSAGES["invalid_result"])
     return manifest
+
+
+def publish_image(registry: str, architecture: str) -> None:
+    version = (ROOT / "deploy/VERSION").read_text().strip()
+    reference = f"{registry}/api:{version}-{architecture}"
+    dist = ROOT / "dist"
+    digest = checked_digest((dist / "api.digest").read_text().strip())
+    if fetch_manifest(reference) is None:
+        builder.capture(
+            "oras", "cp", "--from-oci-layout", f"{dist / 'api.tar'}@{digest}", reference
+        )
+    if resolve(reference) != digest:
+        raise OperationError(MESSAGES["changed_package"].format(name=reference))
+    # katalog prevezme overeny otisk, ne aktualni hodnotu promenlive znacky
+    (dist / f"api-{architecture}.digest").write_text(digest + "\n")
+
+
+def image_members(reference: str, digest: str) -> list[str]:
+    manifest = fetch_manifest(f"{reference}@{digest}")
+    if not manifest:
+        raise OperationError(MESSAGES["invalid_result"])
+    if "manifests" not in manifest:
+        return [digest]
+    members = manifest["manifests"]
+    if (
+        not isinstance(members, list)
+        or not members
+        or not all(isinstance(member, dict) for member in members)
+    ):
+        raise OperationError(MESSAGES["invalid_result"])
+    return [checked_digest(member.get("digest")) for member in members]
+
+
+def publish_api_index(registry: str) -> str:
+    version = (ROOT / "deploy/VERSION").read_text().strip()
+    repository = f"{registry}/api"
+    reference = f"{repository}:{version}"
+    sources = []
+    expected = []
+    for arch in ARCHITECTURES:
+        path = ROOT / "dist/metadata" / f"api-{arch}.digest"
+        digest = checked_digest(path.read_text().strip())
+        source = f"{repository}@{digest}"
+        if source in sources:
+            raise OperationError(MESSAGES["invalid_result"])
+        sources.append(source)
+        # buildx do indexu zahrnuje i doklady puvodu a soupisy zavislosti
+        expected.extend(image_members(repository, digest))
+    if fetch_manifest(reference) is None:
+        builder.capture(
+            "docker", "buildx", "imagetools", "create", "--tag", reference, *sources
+        )
+    digest = resolve(reference)
+    if sorted(image_members(repository, digest)) != sorted(expected):
+        raise OperationError(MESSAGES["changed_package"].format(name=reference))
+    return f"{repository}@{digest}"
 
 
 def publish(name: str, registry: str, architecture: str) -> None:
@@ -375,12 +460,19 @@ def main() -> None:
     commands.add_parser("preview")
     build_parser = commands.add_parser("build")
     publisher = commands.add_parser("publish")
-    for package in (build_parser, publisher):
+    checksums = commands.add_parser("checksums")
+    checksums.add_argument("--check", action="store_true")
+    for package in (build_parser, publisher, checksums):
         package.add_argument("name", choices=names)
         package.add_argument("--arch", choices=(*ARCHITECTURES, "any"))
     publisher.add_argument("--registry", default="ghcr.io/bodhq/bod")
+    image = commands.add_parser("publish-image")
+    image.add_argument("--arch", choices=ARCHITECTURES, required=True)
+    image.add_argument("--registry", default="ghcr.io/bodhq/bod")
     index = commands.add_parser("catalog")
-    index.add_argument("--api", required=True)
+    source = index.add_mutually_exclusive_group(required=True)
+    source.add_argument("--api")
+    source.add_argument("--staged-api", action="store_true")
     index.add_argument("--registry", default="ghcr.io/bodhq/bod")
     binary = commands.add_parser("installer")
     binary.add_argument("--arch", choices=ARCHITECTURES, required=True)
@@ -389,7 +481,7 @@ def main() -> None:
     assets.add_argument("--version", required=True)
     args = parser.parse_args()
     if (
-        args.action in {"build", "publish"}
+        args.action in {"build", "publish", "checksums"}
         and args.name != "core-web"
         and args.arch == "any"
     ):
@@ -402,16 +494,21 @@ def main() -> None:
 
 
 def execute(args: argparse.Namespace) -> None:
-    if args.action in {"build", "publish"}:
+    if args.action in {"build", "publish", "checksums"}:
         arch = "any" if args.name == "core-web" else args.arch or host_architecture()
         if args.action == "build":
             build(args.name, arch)
+        elif args.action == "checksums":
+            package_checksums(args.name, arch, check=args.check)
         else:
             publish(args.name, args.registry, arch)
     elif args.action == "preview":
         preview()
+    elif args.action == "publish-image":
+        publish_image(args.registry, args.arch)
     elif args.action == "catalog":
-        catalog(args.api, args.registry)
+        api = publish_api_index(args.registry) if args.staged_api else args.api
+        catalog(api, args.registry)
     elif args.action == "assemble":
         assemble(args.version)
     else:

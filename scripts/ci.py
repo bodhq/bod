@@ -289,7 +289,60 @@ def scope() -> None:
     write_outputs(changes.jobs(release))
 
 
+# pro kazdy vystup vyberu jsou povinne vsechny odpovidajici ulohy
+CHECKS = {
+    "api": ("api",),
+    "api_tests": ("api", "api-part", "api-tests", "integration"),
+    "deploy_tests": ("api",),
+    "tooling_tests": ("api",),
+    "web": ("web", "browser"),
+    "docs": ("docs",),
+}
+VALIDATION = {"build_packages": "validate-packages", "api_image": "validate-image"}
+STAGED = {"build-packages", "build-api-image"}
+
+
+def gate() -> None:
+    needs = json.loads(os.environ["BOD_NEEDS"])
+    if not isinstance(needs, dict) or not all(
+        isinstance(v, dict) for v in needs.values()
+    ):
+        raise SystemExit("Chybí výsledky kontrol CI.")
+    results = {job: data.get("result") for job, data in needs.items()}
+    if results.get("changes") != "success":
+        raise SystemExit("Výběr kontrol CI nebyl úspěšný.")
+    outputs = needs["changes"].get("outputs")
+    flags = {*CHECKS, *VALIDATION, "release"}
+    if not isinstance(outputs, dict) or any(
+        outputs.get(key) not in ("true", "false") for key in flags
+    ):
+        raise SystemExit("Výběr kontrol CI je neúplný.")
+
+    release = outputs["release"] == "true"
+    if release and any(outputs[key] != "true" for key in flags):
+        raise SystemExit("Pro vydání je nutný úplný výběr kontrol.")
+    required = {
+        job for key, jobs in CHECKS.items() if outputs[key] == "true" for job in jobs
+    }
+    if release:
+        required.update(STAGED)
+    else:
+        required.update(
+            job for key, job in VALIDATION.items() if outputs[key] == "true"
+        )
+
+    failed = {
+        job for job, result in results.items() if result not in ("success", "skipped")
+    }
+    failed.update(job for job in required if results.get(job) != "success")
+    if failed:
+        raise SystemExit(
+            "Neúspěšné nebo chybějící kontroly CI: " + ", ".join(sorted(failed))
+        )
+
+
 if __name__ == "__main__":
+    commands = {"metadata": metadata, "scope": scope, "gate": gate}
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("metadata", "scope"))
-    {"metadata": metadata, "scope": scope}[parser.parse_args().command]()
+    parser.add_argument("command", choices=commands)
+    commands[parser.parse_args().command]()

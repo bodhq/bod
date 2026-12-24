@@ -101,11 +101,14 @@ jobs:
           PYTEST_ADDOPTS: >-
             -n 4 --dist=load --maxschedchunk=2
             -p tests.api.support.partition --api-part=${{ matrix.part }}
+            --api-selection="${{ runner.temp }}/selection.${{ matrix.part }}.json"
             -p tests.api.support.timings --durations=10
       - uses: actions/upload-artifact@v4
         with:
           name: api-coverage-${{ matrix.part }}
-          path: ${{ runner.temp }}/coverage.${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/coverage.${{ matrix.part }}
+            ${{ runner.temp }}/selection.${{ matrix.part }}.json
           if-no-files-found: error
           retention-days: 1
   api-tests:
@@ -267,11 +270,10 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
       - name: Record package and inventory checksums
-        working-directory: dist
         env:
           PACKAGE: ${{ matrix.name }}
           ARCH: ${{ matrix.arch }}
-        run: sha256sum "packages/$PACKAGE/$ARCH/"* "sbom/$PACKAGE/$ARCH/"*.json > staged.sha256
+        run: scripts/run python3 -m scripts.packages checksums "$PACKAGE" --arch "$ARCH"
       - name: Stage package and software inventory
         uses: actions/upload-artifact@v4
         with:
@@ -325,34 +327,18 @@ jobs:
           retention-days: 7
           compression-level: 0
   check:
-    needs: [changes, api, api-tests, web, docs, integration, browser, validate-packages, validate-image, build-packages, build-api-image]
+    needs: [changes, api, api-part, api-tests, web, docs, integration, browser, validate-packages, validate-image, build-packages, build-api-image]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Require all checks and staged builds for a release
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require selected checks and staged release builds
         env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-          EXPECT_API_TESTS: ${{ needs.changes.outputs.api_tests }}
-          API_TESTS: ${{ needs.api-tests.result }}
-          RELEASE: ${{ needs.changes.outputs.release }}
-          READY: >-
-            ${{ needs.changes.outputs.api_tests == 'true' &&
-                needs.changes.outputs.deploy_tests == 'true' &&
-                needs.changes.outputs.tooling_tests == 'true' &&
-                needs.api.result == 'success' && needs.api-tests.result == 'success' &&
-                needs.web.result == 'success' &&
-                needs.docs.result == 'success' && needs.integration.result == 'success' &&
-                needs.browser.result == 'success' && needs.build-packages.result == 'success' &&
-                needs.build-api-image.result == 'success' }}
-        run: |
-          test "$FAILED" = false
-          if [ "$EXPECT_API_TESTS" = true ]; then
-            test "$API_TESTS" = success
-          fi
-          if [ "$RELEASE" = true ]; then
-            test "$READY" = true
-          fi
+          BOD_NEEDS: ${{ toJSON(needs) }}
+        run: python3 -m scripts.ci gate
   packages:
     needs: [changes, check]
     if: needs.changes.outputs.release == 'true' && needs.check.result == 'success'
@@ -373,8 +359,10 @@ jobs:
           name: staged-package-${{ matrix.name }}-${{ matrix.arch }}
           path: dist
       - name: Verify package and inventory checksums
-        working-directory: dist
-        run: sha256sum --check --strict staged.sha256
+        env:
+          PACKAGE: ${{ matrix.name }}
+          ARCH: ${{ matrix.arch }}
+        run: scripts/run python3 -m scripts.packages checksums "$PACKAGE" --arch "$ARCH" --check
       - uses: oras-project/setup-oras@v2
         with:
           version: 1.4.0
@@ -438,6 +426,9 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.images) }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: staged-api-${{ matrix.arch }}
@@ -453,11 +444,10 @@ jobs:
       - name: Publish the staged API image
         id: image
         env:
-          IMAGE: ghcr.io/bodhq/bod/api:${{ github.ref_name }}-${{ matrix.arch }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          digest=$(cat dist/api.digest)
-          oras cp --from-oci-layout "dist/api.tar@$digest" "$IMAGE"
-          test "$(oras resolve "$IMAGE")" = "$digest"
+          scripts/run python3 -m scripts.packages publish-image --arch "$ARCH"
+          digest=$(cat "dist/api-$ARCH.digest")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
@@ -465,6 +455,12 @@ jobs:
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: published-api-${{ matrix.arch }}
+          path: dist/api-${{ matrix.arch }}.digest
+          if-no-files-found: error
+          retention-days: 7
   catalog:
     needs: [changes, check, integration, browser, packages, api-image]
     if: needs.changes.outputs.release == 'true'
@@ -494,13 +490,13 @@ jobs:
           pattern: package-*
           path: dist/metadata
           merge-multiple: true
-      - run: |
-          image="ghcr.io/bodhq/bod/api:$VERSION"
-          docker buildx imagetools create --tag "$image" "$image-amd64" "$image-arm64"
-          digest=$(oras resolve "$image")
-          scripts/run uv run --frozen --package bod-module-kit --no-dev python -m scripts.packages catalog --api "ghcr.io/bodhq/bod/api@$digest"
-        env:
-          VERSION: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: published-api-*
+          path: dist/metadata
+          merge-multiple: true
+      - name: Verify the API index and build the release catalog
+        run: scripts/run uv run --frozen --package bod-module-kit --no-dev python -m scripts.packages catalog --staged-api
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: dist/release.json
@@ -576,6 +572,7 @@ jobs:
           set -euo pipefail
           bundle="$RUNNER_TEMP/bundle"
           school=$(mktemp -d "$RUNNER_TEMP/school-XXXXXXXX")
+          snapshot=$(mktemp -d "$RUNNER_TEMP/snapshot-XXXXXXXX")
 
           # jen na jednorazovem runneru odstranime obraz API z exportu,
           # jinak by spravce pri instalaci preskocil nacteni images.tar
@@ -599,6 +596,7 @@ jobs:
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume "$PWD/dist/installer/$BINARY:/usr/local/bin/bod:ro" \
               --volume "$bundle:/bundle:ro" --volume "$school:$school" \
+              --volume "$snapshot:$snapshot" \
               bod-export --root "$school" "$@"
           }
           packaged_manager install --bundle /bundle --modules none --domain localhost --proxy --yes
@@ -606,11 +604,23 @@ jobs:
           mapfile -t names <<< "$modules"
           packaged_manager modules add --bundle /bundle "${names[@]}"
           packaged_manager update --bundle /bundle
-          packaged_manager modules list --json > "$RUNNER_TEMP/installed.json"
-          jq -e --slurpfile inventory "$RUNNER_TEMP/installed.json" '
-            [.modules[] | {id, version, installed: true, web_enabled: (.web.enabled != false)}]
-            | sort_by(.id) == ($inventory[0] | sort_by(.id) | map({id, version, installed, web_enabled}))
-          ' dist/release.json
+          check_inventory() {
+            packaged_manager modules list --json > "$RUNNER_TEMP/installed.json"
+            jq -e --slurpfile inventory "$RUNNER_TEMP/installed.json" '
+              [.modules[] | {id, version, requires, installed: true, web_enabled: (.web.enabled != false)}]
+              | sort_by(.id) == ($inventory[0] | sort_by(.id) | map({id, version, requires, installed, web_enabled}))
+            ' dist/release.json
+          }
+          check_inventory
+          packaged_manager backup "$snapshot"
+          packaged_manager verify "$snapshot" --max-age-hours 1
+          packaged_manager uninstall --purge --yes
+
+          # obnova nema pristup k adresari ani svazkum puvodni instalace
+          school=$(mktemp -d "$RUNNER_TEMP/restored-XXXXXXXX")
+          packaged_manager restore "$snapshot" --bundle /bundle --yes
+          cmp "$snapshot/release.json" "$school/release.json"
+          check_inventory
           packaged_manager uninstall --purge --yes
       - name: Check activation, login, update and recovery
         shell: bash

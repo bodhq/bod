@@ -18,6 +18,8 @@
     "host.build": "Sestavení webu",
     "modules.build": "Sestavení agend",
     "package.build": "Sestavení balíčku",
+    "package.checksums": "Kontrolní součty balíčku",
+    "invalid_stage": "Balíček {name} nebo soupis závislostí chybí, je neúplný nebo se změnil.",
     "package.publish": "Publikace balíčku",
     "package.catalog": "Katalog vydání",
     "package.installer": "Sestavení instalátoru",
@@ -81,7 +83,8 @@
     "call": "Provedení",
     "workers": "Procesy",
     "teardown": "Úklid",
-    "coverage_failed": "Pokrytí {actual} % nedosáhlo požadovaných {required} %."
+    "coverage_failed": "Pokrytí {actual} % nedosáhlo požadovaných {required} %.",
+    "package.publish-image": "Publikace obrazu API"
   },
   "en": {
     "infra.shell": "Installer syntax",
@@ -101,6 +104,8 @@
     "host.build": "Build web application",
     "modules.build": "Build modules",
     "package.build": "Build package",
+    "package.checksums": "Package checksums",
+    "invalid_stage": "Package {name} or its software inventory is missing, incomplete or changed.",
     "package.publish": "Publish package",
     "package.catalog": "Release catalog",
     "package.installer": "Build installer",
@@ -164,6 +169,7 @@
     "call": "Call",
     "workers": "Workers",
     "teardown": "Teardown",
-    "coverage_failed": "Coverage of {actual}% is below the required {required}%."
+    "coverage_failed": "Coverage of {actual}% is below the required {required}%.",
+    "package.publish-image": "Publish API image"
   }
 }
