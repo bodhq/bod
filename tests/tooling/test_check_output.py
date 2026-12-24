@@ -147,3 +147,30 @@ class CheckOutputTests(unittest.TestCase):
         self.assertEqual(self.stderr.getvalue().count("item.py"), 1)
         self.assertIn("limitu výpisu: 1", self.stderr.getvalue())
         self.assertIn("Hotovo", self.summary.read_text())
+
+    def test_compose_check_expands_volumes_without_school_settings(self):
+        with (
+            patch.dict(
+                os.environ,
+                BOD_RUNTIME="/private",
+                OIDC_ISSUER="private",
+                COMPOSE_FILE="private.yml",
+            ),
+            patch("scripts.checks.subprocess.run") as execute,
+        ):
+            execute.return_value.returncode = 0
+            checks.infra()
+        (compose,) = [
+            call
+            for call in execute.call_args_list
+            if call.args[0][:2] == ["docker", "compose"]
+        ]
+        command = compose.args[0]
+        self.assertNotIn("--no-interpolate", command)
+        self.assertEqual(command[command.index("--env-file") + 1], os.devnull)
+        env = compose.kwargs["env"]
+        self.assertTrue(Path(env["BOD_RUNTIME"]).is_absolute())
+        self.assertNotEqual(env["BOD_RUNTIME"], "/private")
+        self.assertNotIn("OIDC_ISSUER", env)
+        self.assertNotIn("COMPOSE_FILE", env)
+        self.assertTrue(compose.kwargs["check"])

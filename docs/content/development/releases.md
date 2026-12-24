@@ -48,7 +48,8 @@ shell sh, Docker s Compose a Buildx. Spouštěč postupně ověří syntaxi
 `deploy/install.sh`, strukturu `deploy/compose.yml` a cílovou fázi
 `artifact` v Dockerfile správce. Při chybě se zastaví a vrátí neúspěšný stav.
 
-Compose při této kontrole nedoplňuje proměnné a nečte konfiguraci školy.
+Compose ověřuje cesty svazků a další povinné hodnoty na fiktivní konfiguraci.
+Nepřebírá údaje školy z prostředí terminálu ani z místního souboru `.env`.
 Buildx může stáhnout metadata základních obrazů. Kontrola nespouští
 kontejnery a neověřuje skutečnou instalaci. Dockerfile API můžete zkontrolovat
 samostatně přes `docker buildx build --check -f apps/api/Dockerfile .`.

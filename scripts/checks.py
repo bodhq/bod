@@ -436,19 +436,40 @@ def run(action: str, *command: str) -> None:
 def infra() -> None:
     """Check deployment inputs without starting a school or loading its secrets."""
     run("infra.shell", "sh", "-n", "deploy/install.sh")
-    run(
-        "infra.compose",
-        "docker",
-        "compose",
-        "--env-file",
-        os.devnull,
-        "-f",
-        "deploy/compose.yml",
-        "config",
-        "--no-interpolate",
-        "--no-env-resolution",
-        "--quiet",
-    )
+    # Bez interpolace nektere verze Compose ctou dvojtecku v povinne
+    # promenne jako oddelovac svazku. Predame jen fiktivni hodnoty.
+    with operation("infra.compose"):
+        subprocess.run(
+            [
+                "docker",
+                "compose",
+                "--env-file",
+                os.devnull,
+                "-f",
+                "deploy/compose.yml",
+                "config",
+                "--no-env-resolution",
+                "--quiet",
+            ],
+            check=True,
+            env={
+                "PATH": os.getenv("PATH", os.defpath),
+                "HOME": str(Path.home()),
+                "BOD_PROJECT": "bod-check",
+                "BOD_RUNTIME": "/tmp/bod-check/runtime",
+                "SITE_ADDRESS": "school.invalid",
+                "POSTGRES_USER": "example",
+                "POSTGRES_DB": "example",
+                "POSTGRES_PASSWORD": "unused",
+                "DOCKER_DATABASE_URL": "postgresql://example@db:5432/example",
+                "ALLOWED_ORIGINS": "https://school.invalid",
+                "CREDENTIAL_ENCRYPTION_KEY": "unused",
+                **{
+                    f"{service.upper()}_IMAGE": f"registry.invalid/{service}:check"
+                    for service in ("api", "caddy", "postgres", "redis", "clamav")
+                },
+            },
+        )
     run(
         "infra.installer",
         "docker",
