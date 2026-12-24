@@ -141,7 +141,13 @@ před počtem úspěšných testů.
 Pro samostatnou integrační sadu nastavte `TEST_POSTGRES_URL` a `TEST_REDIS_URL`
 na izolované testovací služby. Spouštěč vyžaduje obě adresy místně i v CI.
 Pokud se přeskočí všechny integrační scénáře, kontrola selže. V CI se také
-u integrací měří doba přípravy, provedení a úklidu.
+u integrací měří doba přípravy, provedení a úklidu. Dva procesy používají
+samostatné databáze ve stejné dočasné službě PostgreSQL. Každý scénář má
+vlastní schéma. Tím se procesy při migraci vzájemně neblokují na stejném
+databázovém zámku. Místní běh je standardně sériový. Pro souběh vytvořte
+dvě prázdné testovací databáze na určeném serveru. Jejich názvy předejte
+v `BOD_TEST_DATABASES` oddělené čárkou a nastavte `PYTEST_ADDOPTS="-n 2 --maxschedchunk=2"`.
+Testy databáze samy nevytvářejí ani neodstraňují.
 
 ```sh
 scripts/run python3 scripts/checks.py unit --suite integration

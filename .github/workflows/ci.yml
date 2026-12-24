@@ -138,13 +138,18 @@ jobs:
       - uses: ./.github/actions/setup-env
         with:
           node: "false"
+      - name: Prepare isolated databases for migration tests
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec "$POSTGRES_CONTAINER" createdb -U bod bod_second
       - run: scripts/run python3 scripts/checks.py unit --suite integration
         env:
           DATABASE_URL: sqlite://
           DEBUG: "false"
           TEST_POSTGRES_URL: postgresql+psycopg://bod:bod@localhost:5432/bod
           TEST_REDIS_URL: redis://localhost:6379/0
-          PYTEST_ADDOPTS: -p tests.api.support.timings --durations=10
+          BOD_TEST_DATABASES: bod,bod_second
+          PYTEST_ADDOPTS: -n 2 --maxschedchunk=2 -p tests.api.support.timings --durations=10
   browser:
     needs: changes
     if: needs.changes.outputs.web == 'true'

@@ -34,10 +34,10 @@ from server import main
 from server.compat.migrations import migrate as migrate_legacy
 from server.database import convert_legacy
 from sqlalchemy import event
-from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import Session, SQLModel, create_engine
 
 from tests.api.support.http import HEADERS
+from tests.api.support.postgres import postgres_database
 from tests.api.support.sqlite import sqlite_support
 
 
@@ -53,6 +53,8 @@ def normalize_utc(session, flush_context, instances):
 def isolated_media(monkeypatch, tmp_path):
     # i zalozeni bezneho testovaciho uctu muze zapsat profilovy obrazek
     monkeypatch.setattr(settings, "media_root", tmp_path / "media")
+    # testy pristupu k mediim nesmi odesilat data skeneru z mistniho .env
+    monkeypatch.setattr(settings, "clamav_host", None)
 
 
 @pytest.fixture
@@ -120,29 +122,10 @@ def engine(monkeypatch, request, isolated_limiter, sqlite_copy):
     )
     if request.node.get_closest_marker("postgres") and not postgres_url:
         pytest.skip("Set TEST_POSTGRES_URL to an isolated PostgreSQL test server.")
-    schema = "bod_api_test_" + uuid4().hex
+    stack = ExitStack()
+    request.addfinalizer(stack.close)
     if postgres_url:
-        control = create_engine(postgres_url, connect_args={"connect_timeout": 5})
-        with control.begin() as connection:
-            connection.execute(CreateSchema(schema))
-        current = create_engine(
-            postgres_url,
-            connect_args={
-                "connect_timeout": 5,
-                "options": f"-c search_path={schema} "
-                "-c statement_timeout=30000 -c lock_timeout=15000",
-            },
-            execution_options={"schema_translate_map": {None: schema}},
-        )
-
-        def cleanup_database():
-            current.dispose()
-            with control.begin() as connection:
-                connection.execute(DropSchema(schema, cascade=True))
-            control.dispose()
-
-        # uklid registrujeme pred migraci i pro pripad jejiho selhani
-        request.addfinalizer(cleanup_database)
+        current = stack.enter_context(postgres_database(postgres_url))
         # historicke scenare konci pred prevodem na modulove migrace
         if schema_mode in ("legacy", "upgrade"):
             migrate_legacy(current)
@@ -169,8 +152,6 @@ def engine(monkeypatch, request, isolated_limiter, sqlite_copy):
                 ),
             )
 
-        stack = ExitStack()
-        request.addfinalizer(stack.close)
         stack.callback(current.dispose)
         stack.enter_context(sqlite_support(current, monkeypatch, all_models=True))
         event.listen(Session, "before_flush", normalize_utc)

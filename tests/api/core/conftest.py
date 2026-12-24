@@ -1,9 +1,8 @@
 import os
 from collections.abc import Callable, Generator
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 from pathlib import Path
 from typing import cast
-from uuid import uuid4
 
 import bod_core.auth.methods as methods
 import bod_core.database as database
@@ -18,34 +17,12 @@ from fastapi.testclient import TestClient
 from redis import Redis
 from server.compat.migrations import migrate
 from sqlalchemy import Engine
-from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import Session, create_engine
 
 from tests.api.support.http import HEADERS
+from tests.api.support.postgres import postgres_database
 from tests.api.support.redis import FakeRedis
 from tests.api.support.sqlite import sqlite_support
-
-
-@contextmanager
-def postgres_database(url: str) -> Generator[Engine, None, None]:
-    # Pouze volitelné testy skutečného PostgreSQL migračního SQL.
-    schema = f"bod_test_{uuid4().hex}"
-    url = url.replace("postgresql://", "postgresql+psycopg://", 1)
-    control = create_engine(url, connect_args={"connect_timeout": 5})
-    with control.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    engine = create_engine(
-        url,
-        connect_args={"connect_timeout": 5, "options": f"-c search_path={schema}"},
-        execution_options={"schema_translate_map": {None: schema}},
-    )
-    try:
-        yield engine
-    finally:
-        engine.dispose()
-        with control.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        control.dispose()
 
 
 @pytest.fixture
