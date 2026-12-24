@@ -1,6 +1,7 @@
 import { History, KeyRound, Laptop, ShieldCheck } from "lucide-react";
 import { useId } from "react";
 
+import { authPaths } from "../../auth/routes";
 import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
@@ -22,7 +23,8 @@ import { useSettingsNavigation } from "../hooks/useSettingsNavigation";
 
 export default function SecurityView() {
   const { t } = useTranslation();
-  const firstPassword = !!useAuthUser()?.must_change_password;
+  const user = useAuthUser();
+  const firstPassword = !!user?.must_change_password;
   const { status, canRead, canManage } = useMfaStatus(firstPassword);
   const { active, items } = useSettingsNavigation([
     ...(!firstPassword && canRead
@@ -64,7 +66,9 @@ export default function SecurityView() {
         <Section
           icon={<ShieldCheck aria-hidden="true" />}
           title={t("identity.mfa")}
-          description={t("identity.description")}
+          description={t(
+            user?.mfa_setup_required ? "identity.requiredHint" : "identity.description",
+          )}
         >
           {status.isPending ? (
             <LoadingState layout="inline" />
@@ -74,7 +78,7 @@ export default function SecurityView() {
             <div className="account-mfa-status">
               <p>{t(status.data.enabled ? "identity.enabled" : "identity.disabled")}</p>
               {canManage && (
-                <NavigationLink href="/app/settings/security/mfa">
+                <NavigationLink href={authPaths.mfa}>
                   {t(status.data.enabled ? "identity.manage" : "identity.enable")}
                 </NavigationLink>
               )}

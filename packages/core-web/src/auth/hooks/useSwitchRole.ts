@@ -4,6 +4,7 @@ import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../.
 import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { switchRole } from "../api";
+import { loginDestination } from "../routes";
 import { replaceAuthUser } from "../session";
 import { useAuthStore } from "../store";
 
@@ -16,7 +17,7 @@ export function useSwitchRole() {
     mutationFn: switchRole,
     onSuccess: async (user, _role, version) => {
       if (!(await replaceAuthUser(queryClient, user, version))) return;
-      router.replace("/app");
+      router.replace(loginDestination(user));
       toast.success(moduleI18n.t("core:copy.activeRoleChanged"));
     },
     onError: (error: Error, _role, version) => {

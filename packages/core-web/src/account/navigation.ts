@@ -6,6 +6,7 @@ export const accountPaths = {
   root: "/app/settings",
   profile: "/app/settings/profile",
   security: authPaths.security,
+  mfa: authPaths.mfa,
   appearance: "/app/settings/appearance",
   system: "/app/settings/system",
   access: "/app/settings/access",

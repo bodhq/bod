@@ -10,6 +10,7 @@ import {
   useRevokeSession,
   useSessions,
 } from "../../auth/hooks/useSessions";
+import { loginDestination } from "../../auth/routes";
 import { useAuthStore } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { messageError, useTranslation } from "../../i18n/runtime";
@@ -78,7 +79,7 @@ export function useSecuritySettings(showDevices: boolean) {
       setConfirmPassword("");
       setPasswordError(null);
       toast.success(t("security.passwordChanged"));
-      if (firstPassword) router.replace("/app");
+      if (firstPassword && user) router.replace(loginDestination(user));
     },
     onError: (error: Error, _variables, version) => {
       if (version === useAuthStore.getState().sessionVersion) setPasswordError(error);

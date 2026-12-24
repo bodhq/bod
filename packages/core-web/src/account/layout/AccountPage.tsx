@@ -11,7 +11,7 @@ import { AccountNavigation } from "./AccountNavigation";
 const titles = {
   [accountPaths.profile]: "nav.profile",
   [accountPaths.security]: "security.title",
-  [`${accountPaths.security}/mfa`]: "identity.mfa",
+  [accountPaths.mfa]: "identity.mfa",
   [accountPaths.appearance]: "appearance.title",
   [accountPaths.system]: "system.title",
   [accountPaths.access]: "access.title",

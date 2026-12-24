@@ -95,6 +95,10 @@ export const cs = {
   "identity.mfa": "Dvoufázové ověření",
   "identity.description": "Při přihlášení zadáte kromě hesla i kód z aplikace v telefonu.",
   "identity.manage": "Spravovat ověření",
+  "identity.requiredHint":
+    "Škola pro tuto roli vyžaduje dvoufázové ověření. Pro přístup ke správě potvrďte heslo a připojte ověřovací aplikaci.",
+  "identity.requiredHelp":
+    "Škola vyžaduje dvoufázové ověření, ale vaše role nemůže změnit zabezpečení účtu. Požádejte správce školy o pomoc.",
   "identity.startHint": "Potvrďte své heslo a připravte si v telefonu ověřovací aplikaci.",
   "identity.stepPassword": "Heslo",
   "identity.stepPair": "Propojení aplikace",
@@ -267,6 +271,10 @@ export const en = {
   "identity.mfa": "Two-factor authentication",
   "identity.description": "Sign in with your password and a code from an app on your phone.",
   "identity.manage": "Manage authentication",
+  "identity.requiredHint":
+    "Your school requires two-factor authentication for this role. Confirm your password and connect an authenticator app to access administrative tools.",
+  "identity.requiredHelp":
+    "Your school requires two-factor authentication, but your role cannot change account security. Contact your school administrator for help.",
   "identity.startHint": "Confirm your password and have an authenticator app ready on your phone.",
   "identity.stepPassword": "Password",
   "identity.stepPair": "Connect app",
