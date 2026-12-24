@@ -413,6 +413,36 @@ class Operations(unittest.TestCase):
         call.assert_not_called()
         self.assertFalse(self.school.config.exists())
 
+    def test_first_activation_creates_missing_configuration(self):
+        school = bod.Installation(self.root / "empty")
+        school.root.mkdir()
+        with patch.object(school, "compose") as compose:
+            school.activate(
+                self.release,
+                self.runtime,
+                updating=False,
+                domain="localhost",
+                proxy=True,
+                offline=True,
+            )
+        config = bod.read_env(school.config)
+        self.assertTrue(config["CREDENTIAL_ENCRYPTION_KEY"])
+        self.assertEqual(config["BOD_BIND"], "127.0.0.1")
+        self.assertTrue((school.root / ".initialized").is_file())
+        self.assertEqual(
+            [call.args[0] for call in compose.call_args_list], ["up", "exec"]
+        )
+
+    def test_update_requires_existing_configuration_before_switch(self):
+        self.school.config.unlink()
+        with (
+            patch.object(self.school, "compose") as compose,
+            self.assertRaises(FileNotFoundError),
+        ):
+            self.school.activate(self.release, self.runtime, updating=True)
+        compose.assert_not_called()
+        self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:old")
+
     def test_offline_install_starts_loaded_images_and_never_pulls(self):
         with patch.object(self.school, "compose") as compose:
             self.school.install("school.example", False, offline=True)

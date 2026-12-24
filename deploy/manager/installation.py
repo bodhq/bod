@@ -350,7 +350,9 @@ class Installation:
             raise ValueError(
                 "Runtime není kompletně připravený. Instalace se nezměnila."
             )
-        validate_limits(read_env(self.config))
+        # pri prvni instalaci vytvori config.env az install
+        if updating or self.config.exists():
+            validate_limits(read_env(self.config))
         templates = runtime_files(DEPLOY_ROOT)
         # starsi balicek vyzaduje odpovidajici sablonu
         if "CLAMAV_IMAGE" not in release.service_images and any(
