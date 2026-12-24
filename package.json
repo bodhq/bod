@@ -46,6 +46,8 @@
   "pnpm": {
     "overrides": {
       "css-what@7": "8.1.0",
+      "css-select@6>domutils": "4.1.0",
+      "parse5@8": "8.1.1",
       "semver@<7.8.6": "7.8.6",
       "postcss@8": "^8.5.23",
       "undici@7": "^7.30.1",
