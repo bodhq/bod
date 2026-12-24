@@ -155,6 +155,66 @@ class PublicationTests(unittest.TestCase):
             "docker", "buildx", "imagetools", "create", "--tag", tag, first, second
         )
 
+    def test_package_retry_rejects_malformed_and_duplicate_layers(self):
+        target = self.dist / "packages/core-web/any"
+        target.mkdir(parents=True)
+        (target / "web.tar.gz").write_bytes(b"")
+        layer = {
+            "annotations": {"org.opencontainers.image.title": "web.tar.gz"},
+            "digest": "sha256:" + packages.checksum(target / "web.tar.gz"),
+        }
+        with patch.object(packages, "metadata", return_value="1.0.0"):
+            for layers in (None, [None], [{"annotations": []}], [layer, layer]):
+                self.fetch.return_value = {"layers": layers}
+                with (
+                    self.subTest(layers=layers),
+                    self.assertRaises(packages.OperationError),
+                ):
+                    packages.publish("core-web", self.registry, "any")
+            self.resolve.assert_not_called()
+            self.assertFalse((self.dist / "metadata/core-web.json").exists())
+            self.fetch.return_value = {"layers": [layer]}
+            self.resolve.return_value = self.index
+            packages.publish("core-web", self.registry, "any")
+            self.assertTrue((self.dist / "metadata/core-web.json").exists())
+
+    def test_module_index_rejects_malformed_artifacts_and_duplicate_members(self):
+        prefix = f"{self.registry}/web@"
+        for arch, digest in (("amd64", self.amd), ("arm64", self.arm)):
+            path = self.dist / "metadata" / f"school-{arch}.json"
+            path.write_text(
+                json.dumps({"version": "1.0.0", "artifact": prefix + digest})
+            )
+        with patch.object(packages, "metadata", return_value="1.0.0"):
+            members = [{"digest": self.arm}, {"digest": self.amd}]
+            for items in (None, [None], [*members, members[0]]):
+                self.fetch.return_value = {"manifests": items}
+                with (
+                    self.subTest(items=items),
+                    self.assertRaises(packages.OperationError),
+                ):
+                    packages.combine("school", self.registry)
+            self.fetch.return_value = {"manifests": members}
+            self.resolve.return_value = self.index
+            self.assertEqual(
+                packages.combine("school", self.registry)["artifact"],
+                prefix + self.index,
+            )
+            self.fetch.reset_mock()
+            for item in (
+                [],
+                {"version": "1.0.0", "artifact": None},
+                {"version": "1.0.0", "artifact": "other/web@" + self.arm},
+            ):
+                path.write_text(json.dumps(item))
+                with (
+                    self.subTest(item=item),
+                    self.assertRaises(packages.OperationError),
+                ):
+                    packages.combine("school", self.registry)
+            self.fetch.assert_not_called()
+            self.capture.assert_not_called()
+
     def test_duplicate_architecture_stops_index(self):
         for arch in ("amd64", "arm64"):
             (self.dist / "metadata" / f"api-{arch}.digest").write_text(self.amd)

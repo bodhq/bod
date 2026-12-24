@@ -25,11 +25,27 @@ from scripts.wheels import bundle
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def checked_record(value: object) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise OperationError(MESSAGES["invalid_result"])
+    return value
+
+
+def descriptors(value: object) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or not value:
+        raise OperationError(MESSAGES["invalid_result"])
+    return [checked_record(item) for item in value]
+
+
+def read_record(path: Path) -> dict[str, Any]:
+    return checked_record(json.loads(path.read_text()))
+
+
 def has_frontend(name: str) -> bool:
     if name == "core-web":
         return True
-    manifest = json.loads((ROOT / "modules" / name / "module.json").read_text())
-    enabled = manifest.get("web", {}).get("enabled", True)
+    manifest = read_record(ROOT / "modules" / name / "module.json")
+    enabled = checked_record(manifest.get("web", {})).get("enabled", True)
     if not isinstance(enabled, bool):
         raise OperationError(MESSAGES["invalid_result"])
     return enabled
@@ -46,7 +62,7 @@ def resolve(reference: str) -> str:
 
 
 def version(data: dict[str, Any]) -> str:
-    value = data["project"]["version"]
+    value = checked_record(data["project"])["version"]
     if not isinstance(value, str) or not value:
         raise OperationError(MESSAGES["invalid_result"])
     return value
@@ -55,21 +71,21 @@ def version(data: dict[str, Any]) -> str:
 def metadata(name: str) -> str:
     if name == "core-web":
         data = tomllib.loads((ROOT / "packages/core-api/pyproject.toml").read_text())
-        core_web = json.loads((ROOT / "packages/core-web/package.json").read_text())
-        host = json.loads((ROOT / "apps/web/package.json").read_text())
+        core_web = read_record(ROOT / "packages/core-web/package.json")
+        host = read_record(ROOT / "apps/web/package.json")
         api = tomllib.loads((ROOT / "apps/api/pyproject.toml").read_text())
         if (
-            core_web["version"] != data["project"]["version"]
+            core_web["version"] != version(data)
             or host["version"] != core_web["version"]
-            or api["project"]["version"] != core_web["version"]
+            or version(api) != core_web["version"]
         ):
             raise OperationError(MESSAGES["core_version"])
         return version(data)
     data = tomllib.loads((ROOT / "modules" / name / "api/pyproject.toml").read_text())
     if not has_frontend(name):
         return version(data)
-    web = json.loads((ROOT / "modules" / name / "web/package.json").read_text())
-    if web["version"] != data["project"]["version"]:
+    web = read_record(ROOT / "modules" / name / "web/package.json")
+    if web["version"] != version(data):
         raise OperationError(MESSAGES["module_version"].format(name=name))
     return version(data)
 
@@ -80,7 +96,7 @@ def preview() -> None:
     modules = {}
     for path in sorted((ROOT / "modules").glob("*/module.json")):
         name = path.parent.name
-        modules[name] = {**json.loads(path.read_text()), "version": metadata(name)}
+        modules[name] = {**read_record(path), "version": metadata(name)}
     print(json.dumps({"format": 1, "modules": modules}))
 
 
@@ -194,10 +210,7 @@ def fetch_manifest(reference: str) -> dict[str, Any] | None:
         ):
             return None
         result.check_returncode()
-    manifest = json.loads(result.stdout)
-    if not isinstance(manifest, dict):
-        raise OperationError(MESSAGES["invalid_result"])
-    return manifest
+    return checked_record(json.loads(result.stdout))
 
 
 def publish_image(registry: str, architecture: str) -> None:
@@ -221,13 +234,7 @@ def image_members(reference: str, digest: str) -> list[str]:
         raise OperationError(MESSAGES["invalid_result"])
     if "manifests" not in manifest:
         return [digest]
-    members = manifest["manifests"]
-    if (
-        not isinstance(members, list)
-        or not members
-        or not all(isinstance(member, dict) for member in members)
-    ):
-        raise OperationError(MESSAGES["invalid_result"])
+    members = descriptors(manifest["manifests"])
     return [checked_digest(member.get("digest")) for member in members]
 
 
@@ -270,12 +277,14 @@ def publish(name: str, registry: str, architecture: str) -> None:
                 expected[path.name] = (
                     "sha256:" + hashlib.file_digest(source, "sha256").hexdigest()
                 )
-        published = {
-            layer.get("annotations", {}).get("org.opencontainers.image.title"): layer[
-                "digest"
-            ]
-            for layer in manifest.get("layers", [])
-        }
+        published = {}
+        for layer in descriptors(manifest.get("layers")):
+            title = checked_record(layer.get("annotations")).get(
+                "org.opencontainers.image.title"
+            )
+            if not isinstance(title, str) or not title or title in published:
+                raise OperationError(MESSAGES["invalid_result"])
+            published[title] = checked_digest(layer.get("digest"))
         if published != expected:
             raise OperationError(MESSAGES["changed_package"].format(name=name))
         digest = resolve(reference)
@@ -327,29 +336,34 @@ def push(
         *files,
         cwd=target,
     )
-    descriptor = json.loads(result)
-    if not isinstance(descriptor, dict):
-        raise OperationError(MESSAGES["invalid_result"])
+    descriptor = checked_record(json.loads(result))
     if "digest" not in descriptor and isinstance(descriptor.get("descriptor"), dict):
         descriptor = descriptor["descriptor"]
     return checked_digest(descriptor.get("digest"))
 
 
+def artifact_digest(item: dict[str, Any], registry: str) -> str:
+    artifact = item.get("artifact")
+    if not isinstance(artifact, str) or not artifact.startswith(f"{registry}/web@"):
+        raise OperationError(MESSAGES["invalid_result"])
+    return checked_digest(artifact.partition("@")[2])
+
+
 def combine(name: str, registry: str) -> dict[str, str]:
     """Publish the standard OCI index after both native wheelhouses are ready."""
     folder = ROOT / "dist/metadata"
-    variants = [
-        json.loads((folder / f"{name}-{arch}.json").read_text())
-        for arch in ARCHITECTURES
-    ]
+    variants = [read_record(folder / f"{name}-{arch}.json") for arch in ARCHITECTURES]
     if any(item["version"] != metadata(name) for item in variants):
         raise OperationError(MESSAGES["module_version"].format(name=name))
     reference = f"{registry}/web:{name}-{metadata(name)}"
-    digests = {checked_digest(item["artifact"].rpartition("@")[2]) for item in variants}
+    digests = [artifact_digest(item, registry) for item in variants]
     manifest = fetch_manifest(reference)
     if manifest is not None:
-        actual = {item["digest"] for item in manifest.get("manifests", [])}
-        if actual != digests:
+        actual = [
+            checked_digest(item.get("digest"))
+            for item in descriptors(manifest.get("manifests"))
+        ]
+        if sorted(actual) != sorted(digests):
             raise OperationError(MESSAGES["changed_package"].format(name=name))
     else:
         builder.capture(
@@ -374,9 +388,12 @@ def catalog(api: str, registry: str) -> None:
 
     from_path = ROOT / "dist/metadata"
     definitions = discover(ROOT / "modules")
+    web = read_record(from_path / "core-web.json")
+    artifact_digest(web, registry)
+    if web.get("version") != metadata("core-web"):
+        raise OperationError(MESSAGES["core_version"])
     for name in definitions:
         definitions[name].update(combine(name, registry))
-    web = json.loads((from_path / "core-web.json").read_text())
     data = {
         "format": 1,
         "core": {"version": web["version"], "api": api, "web": web["artifact"]},
@@ -489,7 +506,12 @@ def main() -> None:
     with operation(f"package.{args.action}"):
         try:
             execute(args)
-        except (json.JSONDecodeError, tomllib.TOMLDecodeError, KeyError) as error:
+        except (
+            json.JSONDecodeError,
+            tomllib.TOMLDecodeError,
+            UnicodeDecodeError,
+            KeyError,
+        ) as error:
             raise OperationError(MESSAGES["invalid_result"]) from error
 
 
