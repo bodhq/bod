@@ -106,6 +106,14 @@ SQLite a lokální limiter. Práh pokrytí určuje `pyproject.toml`;
 aktuální pilotní výjimku a cílové pokrytí popisuje
 [CI a vydávání](releases.md).
 
+Pro rychlé testy vytvoří každý proces pytest jednu šablonu SQLite se
+schématem a výchozími oprávněními. Po uzavření všech spojení dostane
+každý test vlastní soubor v dočasné složce. Zápisy uvnitř testu jsou
+viditelné i z dalšího spojení, do jiného scénáře se nepřenesou.
+Pro porovnání s vytvořením databáze od začátku nastavte
+`BOD_TEST_SQLITE_TEMPLATE=false`. Výběr testů a příprava PostgreSQL
+zůstávají stejné.
+
 Scénáře označené `postgres` nebo `redis` používají skutečné služby. Nastav
 `TEST_POSTGRES_URL` a `TEST_REDIS_URL` na testovací prostředí a spusť:
 

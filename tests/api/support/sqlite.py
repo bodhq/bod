@@ -68,6 +68,21 @@ def restore_utc(target, context, attrs=None):
             attributes.set_committed_value(target, name, value.replace(tzinfo=UTC))
 
 
+def configure_connection(connection, record=None):
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.create_function("btrim", 1, lambda value: value.strip(" "))
+    connection.create_function(
+        "greatest",
+        -1,
+        lambda *values: max((v for v in values if v is not None), default=None),
+    )
+    connection.create_function(
+        "least",
+        -1,
+        lambda *values: min((v for v in values if v is not None), default=None),
+    )
+
+
 @contextmanager
 def sqlite_support(
     engine: Engine, monkeypatch: pytest.MonkeyPatch, *, all_models: bool = False
@@ -75,20 +90,6 @@ def sqlite_support(
     adapt_json_defaults(monkeypatch)
     lock = Lock()
     lock_key = "sqlite_test_management_lock"
-
-    def configure_connection(connection, record):
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.create_function("btrim", 1, lambda value: value.strip(" "))
-        connection.create_function(
-            "greatest",
-            -1,
-            lambda *values: max((v for v in values if v is not None), default=None),
-        )
-        connection.create_function(
-            "least",
-            -1,
-            lambda *values: min((v for v in values if v is not None), default=None),
-        )
 
     def acquire_management(repository: AccessRepository) -> None:
         if not repository.db.info.get(lock_key):

@@ -1,5 +1,5 @@
 import os
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import cast
@@ -19,7 +19,7 @@ from redis import Redis
 from server.compat.migrations import migrate
 from sqlalchemy import Engine
 from sqlalchemy.schema import CreateSchema, DropSchema
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, create_engine
 
 from tests.api.support.http import HEADERS
 from tests.api.support.redis import FakeRedis
@@ -50,9 +50,9 @@ def postgres_database(url: str) -> Generator[Engine, None, None]:
 
 @pytest.fixture
 def db_engine(
+    sqlite_copy: Callable[[str], Path],
     request: pytest.FixtureRequest,
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
 ) -> Generator[Engine, None, None]:
     postgres = request.node.get_closest_marker("postgres") is not None
     if postgres:
@@ -61,8 +61,9 @@ def db_engine(
             pytest.skip("Volitelná PostgreSQL migrace: nastav TEST_POSTGRES_URL.")
         database_context = postgres_database(url)
     else:
+        path = sqlite_copy("test.sqlite3")
         engine = create_engine(
-            f"sqlite:///{tmp_path / 'test.sqlite3'}",
+            f"sqlite:///{path}",
             connect_args={"check_same_thread": False, "timeout": 15},
         )
         database_context = nullcontext(engine)
@@ -81,11 +82,6 @@ def db_engine(
             try:
                 if postgres:
                     migrate(engine)
-                else:
-                    SQLModel.metadata.create_all(engine)
-                    with Session(engine) as db:
-                        AccessService(AccessRepository(db)).seed_catalog()
-                        db.commit()
                 # Schéma už připravila fixture. PostgreSQL migrace se na SQLite
                 # nespouštějí; jejich SQL má vlastní volitelné integrační testy.
                 monkeypatch.setattr(main, "init_db", lambda: None)

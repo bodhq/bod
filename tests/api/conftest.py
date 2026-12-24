@@ -1,8 +1,11 @@
 """Isolated database fixtures; never connect to DATABASE_URL from the application."""
 
 import os
+import shutil
+from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -73,8 +76,44 @@ class ValidationLimiter:
         return False
 
 
+def seed_sqlite(path: Path) -> None:
+    template = create_engine(f"sqlite:///{path}")
+    try:
+        with pytest.MonkeyPatch.context() as patch, sqlite_support(template, patch):
+            SQLModel.metadata.create_all(template)
+            with Session(template) as db:
+                AccessService(AccessRepository(db)).seed_catalog()
+                db.commit()
+    finally:
+        template.dispose()
+
+
+@pytest.fixture(scope="session")
+def sqlite_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One closed, seeded database per worker. No test connects to this file."""
+    path = tmp_path_factory.mktemp("sqlite-template") / "empty.sqlite3"
+    seed_sqlite(path)
+    return path
+
+
 @pytest.fixture
-def engine(tmp_path, monkeypatch, request, isolated_limiter):
+def sqlite_copy(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> Callable[[str], Path]:
+    # Kazde spojeni jednoho testu vidi jeho commity. Jiny test zacina s cistou kopii.
+    def prepare(filename: str) -> Path:
+        path = tmp_path / filename
+        if os.getenv("BOD_TEST_SQLITE_TEMPLATE") == "false":
+            seed_sqlite(path)
+        else:
+            shutil.copyfile(request.getfixturevalue("sqlite_template"), path)
+        return path
+
+    return prepare
+
+
+@pytest.fixture
+def engine(monkeypatch, request, isolated_limiter, sqlite_copy):
     schema_mode = getattr(request, "param", "legacy")
     postgres_url = (
         None if schema_mode == "sqlite" else os.environ.get("TEST_POSTGRES_URL")
@@ -110,8 +149,9 @@ def engine(tmp_path, monkeypatch, request, isolated_limiter):
         if schema_mode in ("fresh", "upgrade"):
             migrate_current(current, legacy_upgrade=convert_legacy)
     else:
+        path = sqlite_copy("api.sqlite3")
         current = create_engine(
-            f"sqlite:///{tmp_path / 'api.sqlite3'}",
+            f"sqlite:///{path}",
             connect_args={"check_same_thread": False},
         )
 
@@ -135,14 +175,14 @@ def engine(tmp_path, monkeypatch, request, isolated_limiter):
         stack.enter_context(sqlite_support(current, monkeypatch, all_models=True))
         event.listen(Session, "before_flush", normalize_utc)
         stack.callback(event.remove, Session, "before_flush", normalize_utc)
-        SQLModel.metadata.create_all(current)
     monkeypatch.setattr(database, "engine", current)
     monkeypatch.setattr(main, "engine", current)
     monkeypatch.setattr(main, "init_db", lambda: None)
     monkeypatch.setattr(settings, "cookie_secure", False)
-    with Session(current) as db:
-        AccessService(AccessRepository(db)).seed_catalog()
-        db.commit()
+    if postgres_url:
+        with Session(current) as db:
+            AccessService(AccessRepository(db)).seed_catalog()
+            db.commit()
     try:
         yield current
     finally:
