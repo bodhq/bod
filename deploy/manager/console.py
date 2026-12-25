@@ -8,6 +8,7 @@ import re
 import select
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -51,6 +52,58 @@ def clean(value: object, secrets: Iterable[str] = ()) -> str:
     )
 
 
+# Ukládají se pouze pevné názvy operací. Texty CLI mohou obsahovat cesty,
+# názvy modulů, hodnoty nastavení nebo obsah výjimky.
+COMMAND_TITLES = {
+    "install": "instalace",
+    "update": "aktualizace",
+    "doctor": "kontrola prostředí",
+    "modules": "agendy",
+    "backup": "záloha",
+    "restore": "obnova",
+    "status": "stav instalace",
+    "start": "spuštění služeb",
+    "stop": "zastavení služeb",
+    "restart": "restart služeb",
+    "uninstall": "odinstalace",
+    "cache": "cache balíčků",
+    "verify": "ověření zálohy",
+    "export": "offline vydání",
+    "logs": "logy",
+}
+LOG_STEPS = COMMAND_TITLES.keys() | {
+    "environment",
+    "purge",
+    "web",
+    "module",
+    "runtime",
+    "services",
+    "admin",
+    "health",
+    "manager",
+    "images",
+}
+LOG_ERRORS = {"operation_failed", "interrupted", "input_required", "invalid_request"}
+LOG_FILENAME = re.compile(r"operation-[0-9]{8}T[0-9]{12}Z\.json")
+LOG_LIMIT = 20
+
+
+def trim_logs(directory: int) -> None:
+    records = []
+    for name in os.listdir(directory):
+        if not LOG_FILENAME.fullmatch(name):
+            continue
+        try:
+            info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid():
+            records.append(name)
+    for name in sorted(records)[:-LOG_LIMIT]:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(name, dir_fd=directory)
+
+
 class Console:
     def __init__(
         self,
@@ -91,22 +144,7 @@ class Console:
             return
         self.started = True
         if not self.json_mode and self.command != "logs":
-            title = {
-                "install": "instalace",
-                "update": "aktualizace",
-                "doctor": "kontrola prostředí",
-                "modules": "agendy",
-                "backup": "záloha",
-                "restore": "obnova",
-                "status": "stav instalace",
-                "start": "spuštění služeb",
-                "stop": "zastavení služeb",
-                "restart": "restart služeb",
-                "uninstall": "odinstalace",
-                "cache": "cache balíčků",
-                "verify": "ověření zálohy",
-                "export": "offline vydání",
-            }.get(self.command, self.command)
+            title = COMMAND_TITLES.get(self.command, self.command)
             print(f"bod {title}", file=sys.stderr, flush=True)
 
     def line(
@@ -233,7 +271,7 @@ class Console:
             payload["message"] = self.summary
         if self.error:
             payload["error"] = self.error
-        self._save_log(payload)
+        self._save_log(exit_code)
         if self.log:
             payload["log"] = self.log
         if self.json_mode:
@@ -249,24 +287,58 @@ class Console:
             if self.log and (exit_code or self.verbose):
                 self.line(f"Diagnostika: {self.log}")
 
-    def _save_log(self, payload: dict[str, object]) -> None:
-        # diagnostika uklada jen nase udalosti, nikdy syrove vystupy podprocesu
-        if self.root.is_dir() and (self.steps or self.error):
-            folder = self.root / "logs"
+    def _diagnostic(self, exit_code: int) -> dict[str, object]:
+        steps = []
+        for step in self.steps:
+            identifier = str(step["id"]).partition(":")[0]
+            steps.append(
+                {
+                    "id": identifier if identifier in LOG_STEPS else "other",
+                    "status": step["status"],
+                    "seconds": step.get("seconds"),
+                }
+            )
+        record: dict[str, object] = {
+            "status": "ok" if exit_code == 0 else "error",
+            "command": self.command if self.command in COMMAND_TITLES else "other",
+            "steps": steps,
+        }
+        if self.error:
+            code = self.error["code"]
+            record["error"] = {
+                "code": code if code in LOG_ERRORS else "operation_failed"
+            }
+        return record
+
+    def _save_log(self, exit_code: int) -> None:
+        if not self.root.is_dir() or not (self.steps or self.error):
+            return
+        folder = self.root / "logs"
+        try:
+            folder.mkdir(mode=0o700, exist_ok=True)
+            # Oprávnění, zápis i rotace patří stále témuž adresáři.
+            directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
-                folder.mkdir(mode=0o700, exist_ok=True)
-                folder.chmod(0o700)
+                if os.fstat(directory).st_uid != os.geteuid():
+                    raise PermissionError
+                os.fchmod(directory, 0o700)
                 name = datetime.now(UTC).strftime("operation-%Y%m%dT%H%M%S%fZ.json")
-                path = folder / name
-                with path.open("x", encoding="utf-8") as handle:
-                    os.chmod(path, 0o600)
-                    json.dump(payload, handle, ensure_ascii=False, indent=2)
-                self.log = str(path)
-                for old in sorted(folder.glob("operation-*.json"))[:-20]:
-                    if old.is_file() and not old.is_symlink():
-                        old.unlink()
-            except OSError:
-                self.line("Diagnostiku se nepodařilo uložit.")
+                fd = os.open(
+                    name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory
+                )
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    json.dump(
+                        self._diagnostic(exit_code),
+                        handle,
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                self.log = str(folder / name)
+                trim_logs(directory)
+            finally:
+                os.close(directory)
+        except OSError:
+            self.line("Diagnostiku se nepodařilo uložit.")
 
 
 def notice(message: str) -> None:

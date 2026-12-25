@@ -10,6 +10,7 @@ from sqlmodel import col
 
 from bod_core.access.dependencies import AccessServiceDep
 from bod_core.access.repository import AccessRepository
+from bod_core.access.service import AccessContext, AccessService
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.router import domain_router
@@ -141,11 +142,23 @@ def verify_contact(
     service.repo.commit()
 
 
+def setup_actor(
+    service: AccessService, actor: AccessContext, *, read_only: bool = False
+) -> AccessContext:
+    # Výjimka platí jen při vynuceném zápisu, po kontrole aktuální relace pod zámkem.
+    fresh = service.refresh_actor(actor)
+    if fresh.user.must_change_password or not fresh.mfa_setup_required:
+        service.require(
+            fresh, "profile.self.read" if read_only else "profile.self.update"
+        )
+    return fresh
+
+
 @router.post("/mfa/enroll", response_model=MfaEnrollment)
 def enroll(
     payload: MfaProof, actor: CurrentContextDep, service: AccessServiceDep
 ) -> MfaEnrollment:
-    fresh = service.manage(actor, "profile.self.update")
+    fresh = setup_actor(service, actor)
     user = service.repo.user(fresh.user.id, lock=True)
     repo = DomainRepository(service.repo.db)
     rate_limit(repo, "mfa-proof:" + str(user.id), 10)
@@ -178,7 +191,7 @@ def enroll(
 def confirm_mfa(
     payload: MfaProof, actor: CurrentContextDep, service: AccessServiceDep
 ) -> RecoveryCodes:
-    fresh = service.manage(actor, "profile.self.update")
+    fresh = setup_actor(service, actor)
     user = service.repo.user(fresh.user.id, lock=True)
     repo = DomainRepository(service.repo.db)
     rate_limit(repo, "mfa-proof:" + str(user.id), 10)
@@ -264,7 +277,7 @@ def disable(
 
 @router.get("/mfa", response_model=MfaStatus)
 def mfa_status(actor: CurrentContextDep, service: AccessServiceDep) -> MfaStatus:
-    fresh = service.manage(actor, "profile.self.read")
+    fresh = setup_actor(service, actor, read_only=True)
     rows = DomainRepository(service.repo.db).rows(
         "mfa_credentials", user_id=fresh.user.id
     )

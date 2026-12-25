@@ -3,6 +3,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import EmailStr, Field
+from sqlalchemy import select
 
 from bod_core.access.catalog import ADMIN_PERMISSIONS, PERSON_PERMISSIONS
 from bod_core.access.service import AccessContext
@@ -12,7 +13,7 @@ from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.service import DomainService, authorize, instant
 from bod_core.domain.workflows import record_revision
 from bod_core.exceptions import AppException
-from bod_core.modules import hook_results
+from bod_core.modules import batch_hook_results
 from bod_core.operations.schemas import RevisionCommand
 from bod_core.operations.service import digest, reject
 from bod_core.users.models import User, utcnow
@@ -78,29 +79,41 @@ class AccountIssueResult(DomainRead):
     people: list[AccountIssued]
 
 
+def allowed_roles(
+    current: DomainService,
+    actor: AccessContext,
+    identities: set[UUID],
+    codes: set[str],
+    permissions: list[dict[str, Any]],
+) -> dict[UUID, set[str]]:
+    if "roles.manage" in actor.permissions:
+        return {key: codes for key in identities}
+    if "accounts.roles.assign" not in actor.permissions:
+        return {key: set() for key in identities}
+    protected = {
+        row["role_code"]
+        for row in permissions
+        if row["permission_code"] in ADMIN_PERMISSIONS | PERSON_PERMISSIONS
+    }
+    available = codes - protected
+    results = batch_hook_results("people.account_roles", current.repo, identities)
+    return {
+        key: available & {code for result in grants for code in result}
+        for key, grants in results.items()
+    }
+
+
 def delegable_roles(
     current: DomainService, actor: AccessContext, identity: UUID
 ) -> set[str]:
     codes = {row["code"] for row in current.repo.rows("roles")}
-    if "roles.manage" in actor.permissions:
-        return codes
-    if "accounts.roles.assign" not in actor.permissions:
-        return set()
-    allowed = {
-        code
-        for result in hook_results("people.account_roles", current.repo, identity)
-        for code in result
-    }
-    protected = {
-        row["role_code"]
-        for row in current.repo.rows("role_permissions")
-        if row["permission_code"] in ADMIN_PERMISSIONS | PERSON_PERMISSIONS
-    }
-    return (allowed & codes) - protected
+    return allowed_roles(
+        current, actor, {identity}, codes, current.repo.rows("role_permissions")
+    )[identity]
 
 
 def role_conflicts(
-    current: Any, actor: AccessContext, identity: UUID, codes: list[str]
+    actor: AccessContext, codes: list[str], known: set[str], allowed: set[str]
 ) -> list[str]:
     conflicts = []
     if (
@@ -112,9 +125,8 @@ def role_conflicts(
         conflicts.append("admin_role_requires_separate_account")
     if len(codes) != len(set(codes)):
         conflicts.append("duplicate_role")
-    allowed = delegable_roles(current, actor, identity)
     for code in codes:
-        if not current.repo.rows("roles", code=code):
+        if code not in known:
             conflicts.append("role_missing")
         elif code not in allowed:
             conflicts.append("role_not_delegable")
@@ -123,8 +135,41 @@ def role_conflicts(
 
 def calculate(
     current: Any, actor: AccessContext, payload: AccountIssuePreviewRequest
-) -> AccountIssuePreview:
+) -> tuple[AccountIssuePreview, dict[UUID, dict[str, Any]]]:
     repo = current.repo
+    # Podklady revize se načtou znovu při potvrzení pod zámkem transakce.
+    people = {row["id"]: row for row in repo.rows("persons")}
+    users = repo.table("users").c
+    account_query = select(
+        users.id,
+        users.person_id,
+        users.username,
+        users.is_active,
+        users.must_change_password,
+        users.activation_pending,
+        users.email,
+    )
+    accounts = [dict(row) for row in repo.db.execute(account_query).mappings()]
+    by_person = {row["person_id"]: row for row in accounts}
+    by_name = {row["username"]: row["id"] for row in accounts}
+    roles = repo.rows("roles")
+    permissions = repo.rows("role_permissions")
+    known = {row["code"] for row in roles}
+    selected = {item.person_id for item in payload.people}
+    checks = batch_hook_results(
+        "people.identity_conflict", repo, selected & people.keys()
+    )
+    allowed = allowed_roles(
+        current,
+        actor,
+        {
+            item.person_id
+            for item in payload.people
+            if item.role_codes and item.person_id not in by_person
+        },
+        known,
+        permissions,
+    )
     rows = []
     try:
         cipher()
@@ -134,33 +179,30 @@ def calculate(
     ids: set[UUID] = set()
     usernames: set[str] = set()
     for item in payload.people:
-        people = repo.rows("persons", id=item.person_id)
-        accounts = repo.rows("users", person_id=item.person_id)
-        existing = accounts[0] if accounts else None
+        person = people.get(item.person_id)
+        existing = by_person.get(item.person_id)
         conflicts = []
         if (
-            not people
-            or people[0]["redirected_to_id"] is not None
-            or not people[0]["is_active"]
+            not person
+            or person["redirected_to_id"] is not None
+            or not person["is_active"]
         ):
             conflicts.append("person_unavailable")
-        if people and any(
-            hook_results("people.identity_conflict", repo, item.person_id)
-        ):
+        if person and any(checks[item.person_id]):
             conflicts.append("registry_identity_history_conflict")
         if item.person_id in ids or item.username in usernames:
             conflicts.append("duplicate_selection")
         ids.add(item.person_id)
         usernames.add(item.username)
-        collisions = repo.rows("users", username=item.username)
-        if collisions and (existing is None or collisions[0]["id"] != existing["id"]):
+        collision = by_name.get(item.username)
+        if collision is not None and (existing is None or collision != existing["id"]):
             conflicts.append("username_taken")
         if existing and existing["username"] != item.username:
             conflicts.append("account_username_mismatch")
         invited = existing is None or (
             not existing["is_active"] and existing["activation_pending"]
         )
-        address = delivery_address(item, people[0] if people else None)
+        address = delivery_address(item, person)
         if (
             existing
             and invited
@@ -179,7 +221,7 @@ def calculate(
             conflicts.append("duplicate_role")
         if existing is None and item.role_codes:
             conflicts.extend(
-                role_conflicts(current, actor, item.person_id, item.role_codes)
+                role_conflicts(actor, item.role_codes, known, allowed[item.person_id])
             )
         rows.append(
             IssueRow(
@@ -197,25 +239,8 @@ def calculate(
     revision = digest(
         {
             "request": payload.model_dump(mode="json"),
-            "persons": sorted(repo.rows("persons"), key=digest),
-            "accounts": sorted(
-                (
-                    {
-                        key: row[key]
-                        for key in (
-                            "id",
-                            "person_id",
-                            "username",
-                            "is_active",
-                            "must_change_password",
-                            "activation_pending",
-                            "email",
-                        )
-                    }
-                    for row in repo.rows("users")
-                ),
-                key=digest,
-            ),
+            "persons": sorted(people.values(), key=digest),
+            "accounts": sorted(accounts, key=digest),
             "invitations": sorted(
                 (
                     {
@@ -234,8 +259,8 @@ def calculate(
                 ),
                 key=digest,
             ),
-            "roles": sorted(repo.rows("roles"), key=digest),
-            "permissions": sorted(repo.rows("role_permissions"), key=digest),
+            "roles": sorted(roles, key=digest),
+            "permissions": sorted(permissions, key=digest),
             "capabilities": sorted(actor.permissions),
             "rows": [row.model_dump(mode="json") for row in rows],
         }
@@ -244,7 +269,7 @@ def calculate(
         revision=revision,
         confirmation_available=all(not row.conflicts for row in rows),
         rows=rows,
-    )
+    ), people
 
 
 class IssuedBatch(DomainRead):
@@ -332,7 +357,10 @@ def apply_assign_account_roles(
             current_revision=before["revision"],
         )
     conflicts = role_conflicts(
-        current, fresh, user.person_id or user.id, payload.role_codes
+        fresh,
+        payload.role_codes,
+        {row["code"] for row in current.repo.rows("roles")},
+        delegable_roles(current, fresh, user.person_id or user.id),
     )
     protected = set().union(
         *(

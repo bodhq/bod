@@ -543,7 +543,7 @@ def field_guidance(
 ) -> object:
     from ..collection_engine import generated_attributes, latest_records, study_findings
     from ..report_profile import FIELDS, validate_record
-    from ..study_review import adjacent_records, study_warnings
+    from ..study_review import adjacent_records, study_codes, study_warnings
 
     permission = ReportPermission.READ.for_actor(actor)
     current = service(
@@ -607,19 +607,15 @@ def field_guidance(
                 continue
             if event["event_type"] in {"started", "transfer_in"}:
                 suggestions.clear()
-            for field, value in (
-                ("ZAHDAT", day.isoformat()),
-                ("OBOR", event["field_code"]),
-                ("FST", event["form_code"]),
-            ):
-                if value:
-                    suggestions[field] = (
-                        "registry_study_events",
-                        event["id"],
-                        value,
-                        day,
-                        end,
-                    )
+            values = {"ZAHDAT": day.isoformat(), **study_codes(event)}
+            for field, value in values.items():
+                suggestions[field] = (
+                    "registry_study_events",
+                    event["id"],
+                    value,
+                    day,
+                    end,
+                )
         enrollments = [
             item
             for item in repo.rows("class_enrollments", student_id=student["person_id"])

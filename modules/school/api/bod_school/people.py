@@ -102,43 +102,69 @@ class ImportedPerson(DomainRead):
 
 
 def account_roles(repo: DomainRepository, identity: UUID) -> list[str]:
-    roles = {
-        row["role"] for row in repo.rows("school_person_roles", person_id=identity)
-    }
-    if "contact" in roles:
-        roles.add("parent")
+    return account_roles_batch(repo, {identity})[identity]
+
+
+def account_roles_batch(
+    repo: DomainRepository, identities: set[UUID]
+) -> dict[UUID, list[str]]:
+    roles: dict[UUID, set[str]] = {identity: set() for identity in identities}
+    people = repo.table("school_person_roles")
+    for identity, role in repo.db.execute(
+        select(people.c.person_id, people.c.role).where(
+            people.c.person_id.in_(identities)
+        )
+    ):
+        roles[identity].add(role)
+        if role == "contact":
+            roles[identity].add("parent")
     scopes = {
         row["role_code"]: row["school_role_code"]
         for row in repo.rows("role_school_scopes")
     }
     scopes.update({code: code for code in ("student", "teacher", "parent")})
-    return sorted(
-        row["code"]
-        for row in repo.rows("roles")
-        if row["code"] != "admin"
-        and (
-            scopes.get(row["code"]) in roles
-            or (
-                scopes.get(row["code"]) is None
-                and bool(roles & {"employee", "teacher"})
-            )
+    codes = [row["code"] for row in repo.rows("roles") if row["code"] != "admin"]
+    return {
+        identity: sorted(
+            code
+            for code in codes
+            if scopes.get(code) in assigned
+            or (scopes.get(code) is None and bool(assigned & {"employee", "teacher"}))
         )
-    )
+        for identity, assigned in roles.items()
+    }
 
 
 def identity_conflict(repo: DomainRepository, identity: UUID) -> bool:
-    users = repo.rows("users", person_id=identity)
-    uid = users[0]["id"] if users else None
-    return any(
-        row["linked_user_id"] not in (None, uid)
-        for row in repo.rows("registry_students", person_id=identity)
-    ) or bool(
-        uid
-        and any(
-            row["person_id"] != identity
-            for row in repo.rows("registry_students", linked_user_id=uid)
+    return identity_conflict_batch(repo, {identity})[identity]
+
+
+def identity_conflict_batch(
+    repo: DomainRepository, identities: set[UUID]
+) -> dict[UUID, bool]:
+    users = repo.table("users")
+    registry = repo.table("registry_students")
+    accounts = dict(
+        repo.db.execute(
+            select(users.c.person_id, users.c.id).where(
+                users.c.person_id.in_(identities)
+            )
         )
+        .tuples()
+        .all()
     )
+    owners = {uid: person for person, uid in accounts.items()}
+    conflicts = {identity: False for identity in identities}
+    # Kontrolujeme i opačný směr, účet může být propojený s jinou osobou mimo dávku.
+    query = select(registry.c.person_id, registry.c.linked_user_id).where(
+        or_(registry.c.person_id.in_(identities), registry.c.linked_user_id.in_(owners))
+    )
+    for person, uid in repo.db.execute(query):
+        if person in identities and uid not in (None, accounts.get(person)):
+            conflicts[person] = True
+        if uid in owners and owners[uid] != person:
+            conflicts[owners[uid]] = True
+    return conflicts
 
 
 def check_direct(repo: DomainRepository, accounts: set[UUID]) -> None:

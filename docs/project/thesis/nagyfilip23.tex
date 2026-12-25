@@ -3,11 +3,91 @@
 \textbf{Autor části:} Filip Nagy.
 
 \section{Datový model}
-Zde bude popsán datový model a vazby mezi uživateli, skupinami, učebnami
-a rozvrhem.
+
+Při návrhu evidence jsem oddělil osobu od přihlašovacího účtu. Škola může
+zařadit žáka do třídy a sestavit rozvrh ještě před vydáním přístupových
+údajů. Tabulka \texttt{persons} proto uchovává identitu osoby. Cizí klíč
+\texttt{users.person\_id} spojuje účet s právě jednou osobou a omezení
+jedinečnosti brání založení druhého účtu pro tutéž osobu. Při aktivaci
+pozvánky zůstávají vazby žáka na třídu a dřívější výuku beze změny.
+
+Pro rozvrh je podstatné, kdo se konkrétní hodiny účastní. Výuková skupina
+může přebírat žáky ze třídy nebo mít vlastní členství. Při kontrole hodiny
+se členství vyhodnocuje k datu výuky. Dvě různé skupiny tak mohou sdílet
+žáka jen po část školního roku. Pouhé porovnání identifikátorů skupin by
+takovou kolizi přehlédlo.
+
+Učební plán patří ke školnímu roku. Úvazek v plánu určuje skupinu, předmět
+a učitele. Požadovaný počet hodin se eviduje pro jednotlivé týdny cyklu.
+Verze rozvrhu určuje období platnosti a sadu časů zvonění. Položka verze
+přiřazuje úvazku týden cyklu, den v týdnu, vyučovací hodinu a případně
+učebnu. Nad pravidelnou položkou může vzniknout konkrétní výskyt s datem.
+Suplování se pak vztahuje pouze k tomuto výskytu.
 
 \section{Aplikační rozhraní}
-Zde bude popsáno API, autentizace a vyhodnocení oprávnění.
+
+Server přijímá požadavky prostřednictvím FastAPI. Vstupní modely ověřují
+tvar a rozsah hodnot. Význam požadavku kontroluje příslušná služba nad
+aktuálním stavem databáze. Po přihlášení klient předává identifikátor
+relace v cookie. Server uloží jeho otisk a při vyřízení požadavku ověřuje
+platnost relace, stav účtu a oprávnění aktivní role. Učitel s právem číst
+rozvrh například dostane v přehledu vlastní výuky pouze hodiny, ke kterým
+má vazbu.
+
+Příkladem zápisu ve dvou krocích je vydání účtů. Požadavek
+\texttt{POST /api/v1/accounts/issue-preview} vrátí pro každou osobu
+případné konflikty a pro celou dávku revizi podkladů. Klient při potvrzení
+na cestě \texttt{/api/v1/accounts/issue} přidá očekávanou revizi
+a identifikátor příkazu. Server uvnitř transakce opět ověří oprávnění
+a vypočítá náhled. Pokud se od prvního kroku změnily podklady, vrátí
+konflikt HTTP~409. Při úspěchu uloží účty, pozvánky, auditní záznamy
+a výsledek příkazu společně. Když se cestou ke klientovi ztratí odpověď,
+opakování stejného příkazu vrátí uložený výsledek a další pozvánky
+nevzniknou.
 
 \section{Validace rozvrhu}
-Kontroly kolizí a podmínky publikace budou popsány podle skutečné implementace.
+
+Rozvrh kontroluji po rozvinutí cyklu do konkrétních kalendářních dnů.
+Zohledňuji přitom výjimky v kalendáři a změny jednotlivých hodin.
+Pro dva časové intervaly $[s_1,e_1)$ a $[s_2,e_2)$ nastává překryv právě
+tehdy, když $s_1 < e_2$ a zároveň $s_2 < e_1$. U překrývajících se hodin
+se kontroluje společný učitel, učebna a průnik množin žáků. U navazujících
+hodin je navíc potřeba ověřit čas na přesun. Skončí-li první hodina
+v 8.45 a další začne v 8.50, při potřebné době přesunu sedm minut chybějí
+dvě minuty, přestože se intervaly nepřekrývají.
+
+Před publikací služba ověřuje také úplnost cyklu, soulad počtu umístěných
+hodin s úvazky, kapacitu a požadované vybavení učeben. Hlášení může
+obsahovat dotčené položky, první datum výskytu a očekávanou i skutečnou
+hodnotu. Po úspěšné kontrole server zveřejní verzi, uloží čas publikace
+a uzamkne její podklady včetně zvonění. Pozdější změna pravidelného
+rozvrhu tak vyžaduje novou verzi.
+
+\section{Příspěvek ke generování a vyhodnocení}
+
+Do modelu generátoru jsem doplnil již zveřejněné mimořádné hodiny.
+Pro každou takovou hodinu určím účastníky podle školního data, převedu
+čas do pásma plánu a případný interval přes půlnoc rozdělím po dnech.
+V příslušných dnech vstupuje hodina do modelu jako pevně daná událost.
+Generátor tak při hledání volného místa pro pravidelnou výuku počítá
+i s již obsazeným učitelem, žáky a učebnou. Dále jsem rozšířil omezení
+obědových přestávek o pravidla pro učitele. Pro učitele se hledá souvislý
+interval požadované délky uvnitř časového okna, který se nepřekrývá
+s jeho výukou. Pravidlo pro konkrétního učitele má přednost před obecným
+pravidlem pro učitele.
+
+Po sestavení kandidáta služba znovu vyhodnotí rozvrh. Vedle chyb bránících
+publikaci sleduje cenu nesplněných preferencí. Výsledná hodnota
+\texttt{soft\_penalty} je součtem penalizací jednotlivých nálezů.
+U vážené preference se počet jednotek porušení násobí její vahou.
+Například při váze čtyři a třech jednotkách vznikne příspěvek dvanáct.
+Při sloučení shodných upozornění pro více žáků se příspěvky sčítají.
+Nižší součet při stejném zadání, vahách a počtu umístěných hodin znamená
+lepší splnění zvolených preferencí.
+
+Ve společném měření na syntetickém zadání pro 42 tříd s limitem 60~s
+klesl medián penalizace ze tří běhů z $1\,770\,703$ na $889\,001$
+při $1\,848$ umístěných hodinách. Pokles o $881\,702$ bodů odpovídá
+přibližně $49{,}8\,\%$. Měření neprokazuje dosažení optima ani podíl
+jednotlivých úprav na výsledku. Časy 141 a 144~ms patří k odpovědím
+analýzy rozvrhu. Z těchto dvou hodnot nelze určit rychlost generování.

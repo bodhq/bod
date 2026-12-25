@@ -17,7 +17,6 @@ from .catalog import (
     DEFAULT_ROLE_CONTEXTS,
     DEFAULT_ROLES,
     PERMISSIONS,
-    PERSON_PERMISSIONS,
 )
 from .models import Permission, Role, RolePermission
 from .repository import AccessError, AccessRepository
@@ -510,10 +509,7 @@ class AccessService:
                 self.repo.flush()
             existing = self.repo.permission_codes(code)
             for permission in defaults - existing:
-                if created or (
-                    code == "admin"
-                    and permission in (ADMIN_PERMISSIONS | PERSON_PERMISSIONS)
-                ):
+                if created or (code == "admin" and permission in ADMIN_PERMISSIONS):
                     self.repo.add(
                         RolePermission(role_code=code, permission_code=permission)
                     )

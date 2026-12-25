@@ -11,6 +11,16 @@ CHANGES = {
 }
 
 
+def study_codes(event: dict[str, Any]) -> dict[str, str]:
+    """Souběh změn vyjadřují dvě samostatné události se stejným datem."""
+    kind = event["event_type"]
+    return {
+        field: event[source]
+        for change, (source, field, _) in CHANGES.items()
+        if (kind in ADMISSIONS or kind == change) and event[source]
+    }
+
+
 def adjacent_records(previous: dict[str, Any], following: dict[str, Any]) -> bool:
     # konec platnosti vykazove vety je vcetne uvedeneho dne
     end = previous["effective_to"]

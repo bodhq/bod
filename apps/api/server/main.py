@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import ExitStack, asynccontextmanager
 
@@ -21,6 +22,22 @@ from sqlalchemy.exc import OperationalError
 
 from server.api.router import api_router
 from server.database import init_db
+
+
+def safe_server_error(record: logging.LogRecord) -> bool:
+    # Starlette předá neošetřenou výjimku Uvicornu i po vrácení obecné 500.
+    # Text a parametry výjimky mohou obsahovat celé databázové záznamy.
+    if record.exc_info or record.levelno >= logging.ERROR:
+        record.msg = "Chyba serveru ASGI."
+        record.args = ()
+        record.exc_info = record.exc_text = record.stack_info = None
+    return True
+
+
+# Požadavek může obsahovat citlivou cestu, vyhledávací dotaz nebo hlavičky.
+logging.getLogger("uvicorn.access").addFilter(lambda _: False)
+logging.getLogger("uvicorn.asgi").addFilter(lambda _: False)
+logging.getLogger("uvicorn.error").addFilter(safe_server_error)
 
 
 @asynccontextmanager

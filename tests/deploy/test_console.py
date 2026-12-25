@@ -178,3 +178,52 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(result.stdout, b"private-input\x00\xff")
         self.assertEqual((self.root / "backup").read_bytes(), result.stdout)
         self.assert_private()
+
+    def test_persist_only_operation_metadata(self):
+        marker = "synthetic-school-content"
+        with console.Console(self.root, "restore", json_mode=True) as output:
+            with output.step("module:" + marker, marker):
+                output.field("school", marker)
+                output.notice(marker)
+                output.outcome(marker)
+            output.fail(marker, recovery="bod restore " + marker)
+            output.finish(1)
+        path = Path(output.log)
+        self.assertNotIn(marker, path.read_text())
+        record = json.loads(path.read_text())
+        self.assertEqual(record["error"]["code"], "operation_failed")
+        self.assertEqual(record["steps"][0]["id"], "module")
+        self.assertEqual(record["status"], "error")
+        self.assertEqual(record["command"], "restore")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+
+    def test_diagnostics_do_not_use_a_linked_directory(self):
+        target = self.root / "other"
+        target.mkdir(mode=0o755)
+        previous = target.stat().st_mode
+        (self.root / "logs").symlink_to(target, target_is_directory=True)
+        with console.Console(self.root, "restore") as output:
+            output.fail("Test")
+            output.finish(1)
+        self.assertIsNone(output.log)
+        self.assertEqual(list(target.iterdir()), [])
+        self.assertEqual(target.stat().st_mode, previous)
+
+    def test_retention_only_counts_regular_operation_files(self):
+        folder = self.root / "logs"
+        folder.mkdir(mode=0o755)
+        other = folder / "operation-notes.json"
+        other.write_text("test")
+        link = folder / "operation-20990101T000000000000Z.json"
+        link.symlink_to(other)
+        paths = []
+        for _ in range(22):
+            with console.Console(self.root, "backup") as output:
+                output.fail("Test")
+                output.finish(1)
+                paths.append(Path(output.log))
+        self.assertEqual([p.exists() for p in paths], [False] * 2 + [True] * 20)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(other.read_text(), "test")
+        self.assertEqual(folder.stat().st_mode & 0o777, 0o700)

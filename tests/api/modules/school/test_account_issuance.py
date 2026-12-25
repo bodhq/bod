@@ -2,6 +2,7 @@ import json
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
+import pytest
 from bod_core.auth.models import IdentityToken
 from bod_core.operations.models import CommandRecord
 from bod_core.users.models import User
@@ -467,3 +468,126 @@ def test_account_roles_are_separate_from_record_classification(
     assert clerk.get("/api/v1/school/people/" + identity + "/roles").json()[
         "roles"
     ] == ["employee", "student"]
+
+
+def test_issue_rechecks_grants_and_rolls_back_whole_batch(clerk, engine, monkeypatch):
+    from bod_core.access.models import RolePermission
+    from bod_core.access.repository import AccessError
+    from bod_core.audit.models import AuditEvent
+    from bod_core.people.routes import accounts
+
+    imported, _ = preview_and_import(
+        clerk,
+        dict(
+            mode="records",
+            source="rollback",
+            records=[
+                dict(
+                    external_id=str(i),
+                    role="student",
+                    first_name="Demo",
+                    last_name=f"Test {i}",
+                )
+                for i in range(2)
+            ],
+        ),
+    )
+    choice = dict(
+        people=[
+            dict(
+                person_id=row["person_id"],
+                username=f"rollback-{i}",
+                role_codes=["student"],
+            )
+            for i, row in enumerate(imported["records"])
+        ]
+    )
+    url = "/api/v1/accounts/issue"
+    preview = clerk.post(url + "-preview", json=choice).json()
+    assert preview["confirmation_available"]
+    command = choice | dict(
+        expected_revision=preview["revision"], command_id=str(uuid4())
+    )
+    with Session(engine) as db:
+        grant = db.get(RolePermission, ("record_clerk", "accounts.roles.assign"))
+        db.delete(grant)
+        db.commit()
+    assert clerk.post(url, json=command).status_code == 409
+    with Session(engine) as db:
+        db.add(
+            RolePermission(
+                role_code="record_clerk", permission_code="accounts.roles.assign"
+            )
+        )
+        db.commit()
+    original = accounts.issue
+    calls = 0
+
+    def fail_second(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise AccessError("conflict", "Test rollback")
+        return original(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(accounts, "issue", fail_second)
+        assert clerk.post(url, json=command).status_code == 409
+        assert calls == 2
+    with Session(engine) as db:
+        assert not db.scalars(
+            select(User).where(User.username.like("rollback-%"))
+        ).all()
+        assert not db.scalars(select(IdentityToken)).all()
+        assert not db.scalars(
+            select(AuditEvent).where(AuditEvent.event_code == "people.account_issued")
+        ).all()
+    result = clerk.post(url, json=command)
+    assert result.status_code == 200
+    assert clerk.post(url, json=command).json() == result.json()
+    with Session(engine) as db:
+        assert len(db.scalars(select(IdentityToken)).all()) == 2
+        assert (
+            len(
+                db.scalars(
+                    select(AuditEvent).where(
+                        AuditEvent.event_code == "people.account_issued"
+                    )
+                ).all()
+            )
+            == 2
+        )
+
+
+@pytest.mark.parametrize(
+    "engine",
+    ["sqlite", pytest.param("fresh", marks=pytest.mark.postgres)],
+    indirect=True,
+)
+def test_issue_preview_keeps_school_roles_separate_in_batch(clerk):
+    imported, _ = preview_and_import(
+        clerk,
+        dict(
+            mode="records",
+            source="role-selection",
+            records=[
+                dict(external_id=role, role=role, first_name="Demo", last_name=role)
+                for role in ["student", "teacher"]
+            ],
+        ),
+    )
+    people = [
+        dict(
+            person_id=row["person_id"],
+            username="demo-" + row["external_id"],
+            role_codes=["teacher"],
+        )
+        for row in imported["records"]
+    ]
+    preview = clerk.post("/api/v1/accounts/issue-preview", json={"people": people})
+    assert preview.status_code == 200
+    assert not preview.json()["confirmation_available"]
+    assert {row["username"]: row["conflicts"] for row in preview.json()["rows"]} == {
+        "demo-student": ["role_not_delegable"],
+        "demo-teacher": [],
+    }

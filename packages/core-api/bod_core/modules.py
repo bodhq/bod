@@ -8,6 +8,7 @@ from importlib import import_module
 from importlib.metadata import entry_points, version
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from bod_module_kit import Plugin, select, validate
 
@@ -133,3 +134,28 @@ def run_hooks(event: str, *args: Any) -> None:
 
 def hook_results(event: str, *args: Any) -> list[Any]:
     return [callback(*args) for callback in _callbacks(event)]
+
+
+def batch_hook_results(
+    event: str, repo: Any, identities: set[UUID]
+) -> dict[UUID, list[Any]]:
+    """Keep single-person hooks working for modules without a batch hook."""
+    results: dict[UUID, list[Any]] = {key: [] for key in identities}
+    if not results:
+        return results
+    for identifier, manifest in definitions.items():
+        hooks = manifest.get("api", {}).get("hooks", {})
+        batch = hooks.get(event + "_batch")
+        target = batch or hooks.get(event)
+        if not target:
+            continue
+        module, _, function = target.rpartition(".")
+        callback = getattr(import_module(f"{namespace(identifier)}.{module}"), function)
+        values = (
+            callback(repo, identities)
+            if batch
+            else {key: callback(repo, key) for key in identities}
+        )
+        for key in identities:
+            results[key].append(values[key])
+    return results

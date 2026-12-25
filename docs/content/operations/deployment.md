@@ -151,15 +151,23 @@ Náhled odebrání vrací také `removed_modules`, `remaining_modules`,
 dat; `changed: false` výslovně označuje náhled bez provedení změny.
 Výsledný souhrn úspěšných změnových příkazů je v poli `message`.
 
-V `logs/operation-*.json` uvnitř instalace se uchovává nejvýše 20 diagnostik
-soukromých pro správce. Obsahují naše kroky a výsledky, nikoli syrové výstupy
-podprocesů nebo úvodní heslo. Režim `--verbose` uvádí u volání Dockeru,
+Do `logs/operation-*.json` správce ukládá jen označení příkazu a kroků,
+jejich stav, délku kroků a případný kód chyby. Text chyby, parametry
+a podrobnosti z výstupu CLI se do souboru nezapisují. Adresář musí patřit
+uživateli, který správce spouští. Správce neukládá diagnostiku přes odkaz
+na jiný adresář. Soubory mají práva `0600` a adresář `0700`.
+
+Při zápisu se ponechá posledních 20 diagnostik daného uživatele podle
+časové značky v názvu souboru. Stáří se nekontroluje. Aktualizace nemění
+obsah dřívějších souborů. Před sdílením starší diagnostiky zkontrolujte,
+zda neobsahuje školní data nebo přístupové údaje.
+
+Režim `--verbose` uvádí u volání Dockeru,
 Docker Compose a ORAS název nástroje, výsledek a dobu běhu. Při chybě
 správce uvádí dostupný návratový kód, signál nebo časový limit. Původní
 text podprocesu se do souhrnu nekopíruje. U běžných diagnostických proudů
 správce hlásí počet rozpoznaných značek `WARN` a `WARNING`.
-Diagnostické soubory mají práva `0600`
-a jejich adresář `0700`. Nejde o aplikační logy zobrazované přes `bod logs`.
+Aplikační logy zobrazíte samostatně přes `bod logs`.
 
 První přihlašovací údaje se ukládají do soukromého `.first-admin.txt` v adresáři
 instalace s právy `0600`. V interaktivním terminálu se také vypíšou při prvním

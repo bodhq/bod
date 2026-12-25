@@ -47,7 +47,7 @@ def preview(
 ) -> object:
     current = service(session, "users", User, "accounts.issue")
     return current.transaction(
-        actor, "accounts.issue", lambda fresh: calculate(current, fresh, payload)
+        actor, "accounts.issue", lambda fresh: calculate(current, fresh, payload)[0]
     )
 
 
@@ -60,7 +60,7 @@ def confirm(
     def action(fresh: AccessContext) -> dict[str, Any]:
         def apply() -> dict[str, Any]:
             request = AccountIssuePreviewRequest(people=payload.people)
-            snapshot = calculate(current, fresh, request)
+            snapshot, people = calculate(current, fresh, request)
             if snapshot.revision != payload.expected_revision:
                 reject(
                     "stale_account_preview",
@@ -76,10 +76,9 @@ def confirm(
             results = []
             for item, planned in zip(payload.people, snapshot.rows, strict=True):
                 created = planned.account_id is None
-                person = current.repo.one("persons", id=item.person_id)
+                person = people[item.person_id]
                 address = delivery_address(item, person)
                 if created:
-                    person = current.repo.one("persons", id=item.person_id)
                     user = User(
                         id=uuid4(),
                         person_id=item.person_id,

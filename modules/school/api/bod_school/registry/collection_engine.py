@@ -22,7 +22,7 @@ from .report_profile import (
     profile_revision,
     validate_record,
 )
-from .study_review import adjacent_records, study_warnings
+from .study_review import adjacent_records, study_codes, study_warnings
 
 
 def current_record_filter(
@@ -175,9 +175,7 @@ def study_findings(
         elif admission is not None:
             admission = effective
         # zmena jednoho udaje zachova druhy z posledni platne udalosti
-        for source, target in (("field_code", "OBOR"), ("form_code", "FST")):
-            if event[source] is not None:
-                codes[target] = event[source]
+        codes.update(study_codes(event))
 
     if admission is None:
         findings.append(

@@ -82,7 +82,7 @@ def _send(engine: Engine, identity: UUID) -> None:
             )
         deliver(payload["address"], payload["purpose"], payload["token"])
     except Exception:
-        logger.warning("Doručení ověřovací zprávy %s se nezdařilo.", identity)
+        logger.warning("Doručení ověřovací zprávy se nezdařilo.")
         with Session(engine) as session:
             failed = session.get(IdentityDelivery, identity)
             if failed:

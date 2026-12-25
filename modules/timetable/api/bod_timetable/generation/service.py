@@ -360,7 +360,7 @@ def _execute(engine: Engine, worker_id: UUID, run_id: UUID) -> None:
             engine, worker_id, run_id, _worker_stop
         )
     except Exception:
-        logger.exception("generation_worker_failed")
+        logger.error("generation_worker_failed")
         status, result, nodes, termination, context = (
             "failed",
             None,
@@ -393,7 +393,7 @@ def _worker(engine: Engine) -> None:
                 _execute(engine, identity, run_id)
                 continue
         except Exception:
-            logger.exception("Pracovník generátoru nemohl načíst další běh.")
+            logger.error("Pracovník generátoru nemohl načíst další běh.")
         _worker_stop.wait(1)
 
 

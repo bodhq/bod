@@ -136,7 +136,7 @@ def _solve_job(
     except (BrokenPipeError, EOFError, OSError):
         logger.info("generation_channel_closed")
     except Exception:
-        logger.exception("generation_process_failed")
+        logger.error("generation_process_failed")
         send(("finished", "failed", None, 0, "solver_failure", None))
     finally:
         channel.close()

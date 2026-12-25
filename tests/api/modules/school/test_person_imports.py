@@ -1,7 +1,8 @@
+from contextvars import ContextVar
 from uuid import uuid4
 
 from bod_core.users.models import User
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlmodel import Session, SQLModel
 
 from tests.api.factories.registry import preview_and_import
@@ -45,7 +46,7 @@ def test_record_csv_import_is_replayable_without_accounts_or_matrix(clerk, engin
         assert db.scalar(select(func.count()).select_from(User)) == 1
 
 
-def test_resume_large_import(clerk):
+def test_resume_large_import(clerk, engine):
     result, preview = preview_and_import(
         clerk,
         dict(
@@ -75,8 +76,31 @@ def test_resume_large_import(clerk):
             for i, row in enumerate(result["records"][:500])
         ]
     )
-    plan = clerk.post("/api/v1/accounts/issue-preview", json=selection).json()
-    assert plan["confirmation_available"]
+    # Započteme jen dotazy v kontextu požadavku, bez SQL a parametrů v záznamu.
+    batch = ContextVar("preview_size", default=None)
+    counts = {1: 0, 100: 0, 500: 0}
+
+    def count_selects(conn, cursor, statement, parameters, context, executemany):
+        size = batch.get()
+        if size and statement.lstrip().upper().startswith("SELECT"):
+            counts[size] += 1
+
+    event.listen(engine, "before_cursor_execute", count_selects)
+    try:
+        for size in counts:
+            token = batch.set(size)
+            try:
+                plan = clerk.post(
+                    "/api/v1/accounts/issue-preview",
+                    json={"people": selection["people"][:size]},
+                ).json()
+            finally:
+                batch.reset(token)
+            assert plan["confirmation_available"]
+            assert len(plan["rows"]) == size
+    finally:
+        event.remove(engine, "before_cursor_execute", count_selects)
+    assert counts[1] > 0 and counts[1] == counts[100] == counts[500], counts
     issued = clerk.post(
         "/api/v1/accounts/issue",
         json=selection

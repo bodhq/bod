@@ -228,7 +228,7 @@ async def database_exception_handler(
     request: Request,
     exc: Exception,
 ) -> JSONResponse:
-    logger.exception("Database is unavailable")
+    logger.error("Database is unavailable")
 
     return error_response(
         status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -241,7 +241,7 @@ async def unexpected_exception_handler(
     request: Request,
     exc: Exception,
 ) -> JSONResponse:
-    logger.exception("Unhandled API exception")
+    logger.error("Unhandled API exception")
 
     return error_response(
         status.HTTP_500_INTERNAL_SERVER_ERROR,
