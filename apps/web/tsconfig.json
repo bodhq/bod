@@ -15,6 +15,7 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "config/community-index.ts",
+    "../../tests/e2e/**/*.ts",
     "vite.config.ts",
     "vitest.config.ts",
     "../../packages/core-web/src/**/*.ts",

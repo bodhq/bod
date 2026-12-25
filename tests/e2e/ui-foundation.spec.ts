@@ -76,6 +76,7 @@ test("keyboard focus preserves the rounded action face, edge and footprint", asy
   });
   const geometry = () =>
     button.evaluate((el) => {
+      if (!(el instanceof HTMLElement)) throw new Error("Expected an HTML button");
       const face = getComputedStyle(el, "::before");
       const edge = getComputedStyle(el, "::after");
       return {

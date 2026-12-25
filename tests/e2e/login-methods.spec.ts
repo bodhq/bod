@@ -4,6 +4,7 @@ import { version } from "../../apps/web/package.json";
 
 const security = "/app/settings/security";
 const methods = "/api/v1/auth/methods";
+const anonymous = { status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } };
 const user = {
   id: "teacher",
   username: "test.teacher",
@@ -84,9 +85,7 @@ for (const mfa of [true, false]) {
 test("login offers only configured alternatives and allows returning to password", async ({
   page,
 }) => {
-  await page.route("**/api/v1/auth/me", (route) =>
-    route.fulfill({ status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } }),
-  );
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill(anonymous));
   await page.goto("/login");
   await expect(page.getByText("Přihlásit se přístupovým klíčem")).toBeVisible();
   await expect(page.locator("input[name=username]")).toHaveAttribute(

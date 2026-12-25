@@ -14,7 +14,7 @@ nebo explicitní `TEST_*` adresy.
 | Příkaz | Rozsah |
 | --- | --- |
 | `pnpm lint` | Python a frontendové zdroje |
-| `pnpm typecheck` | Python, web a generovaný API klient |
+| `pnpm typecheck` | Python, web včetně scénářů Playwrightu v TypeScriptu a generovaný API klient |
 | `pnpm test` | Testy API, instalátoru, vývojových nástrojů a webu |
 | `pnpm build` | Produkční frontend a samostatné agendy |
 | `pnpm check` | Shoda OpenAPI, lint, typy, testy a sestavení webu |
