@@ -1,3 +1,4 @@
+import { lstatSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -5,35 +6,43 @@ import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 
+const listing = process.argv.includes("--list");
+const diagnostics = !process.env.CI && process.env.BOD_E2E_DIAGNOSTICS === "1";
+const directory = path.resolve(
+  process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
+  "playwright/private",
+);
+// pri chybe muze Playwright docasne zapsat i obsah otevrene stranky
+if (!listing) {
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const stat = lstatSync(directory);
+  if (
+    !stat.isDirectory() ||
+    (process.getuid && (stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0))
+  )
+    throw new Error("Pro výsledky Playwrightu použijte vlastní soukromý adresář s právy 0700.");
+}
+
 export default defineConfig({
   testDir: ".",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  outputDir: path.join(
-    process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
-    "playwright/results",
-  ),
-  reporter: process.argv.includes("--list")
+  outputDir: path.join(directory, "results"),
+  preserveOutput: diagnostics ? "failures-only" : "never",
+  reporter: listing
     ? "list"
-    : [
-        ["./check-reporter.ts"],
-        [
-          "html",
-          {
-            outputFolder: path.join(
-              process.env.BOD_CACHE_DIR ?? path.join(homedir(), ".cache/bod"),
-              "playwright/report",
-            ),
-            open: "never",
-          },
-        ],
-      ],
+    : diagnostics
+      ? [
+          ["./check-reporter.ts"],
+          ["html", { outputFolder: path.join(directory, "report"), open: "never" }],
+        ]
+      : [["./check-reporter.ts"]],
   use: {
     baseURL,
     ignoreHTTPSErrors: process.env.PLAYWRIGHT_IGNORE_HTTPS_ERRORS === "1",
-    trace: "on-first-retry",
+    trace: diagnostics ? "retain-on-failure" : "off",
   },
   projects: [
     {

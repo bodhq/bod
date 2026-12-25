@@ -160,10 +160,25 @@ přihlášení, síťové chyby, formuláře, veřejné soubory, omezení pohybu
 automatickou kontrolu přístupnosti a zvětšení textu. Používají jeden worker.
 
 Konzole a souhrn GitHub Actions počítají každý scénář jednou. Úspěch po
-opakování je uveden zvlášť. Podrobnosti jsou v místním HTML reportu
-v adresáři `playwright/report` pod [kořenem cache](setup.md#cache-a-generované-soubory).
-Report může obsahovat záznamy průchodu a údaje ze stránky. Před sdílením
-zkontrolujte jeho obsah. Příkaz `pnpm test:e2e --list` pouze vypíše scénáře.
+opakování je uveden zvlášť. Při běžném spuštění se nevytváří HTML report
+ani záznam průchodu. Playwright po dokončení jednotlivých scénářů zahodí
+jejich přílohy. Příkaz `pnpm test:e2e --list` pouze vypíše scénáře.
+
+Podrobnosti zapínejte jen místně na fiktivních datech. V CI tato volba
+zůstává vypnutá.
+
+```sh
+BOD_E2E_DIAGNOSTICS=1 pnpm test:e2e
+```
+
+Pod [kořenem cache](setup.md#cache-a-generované-soubory) najdete HTML
+v `playwright/private/report` a přílohy neúspěšných scénářů v
+`playwright/private/results`. Na systémech POSIX musí adresář
+`playwright/private` patřit aktuálnímu uživateli a mít práva 0700.
+Obsah stránek, síťové požadavky a výjimky mohou zahrnovat citlivé údaje.
+Po kontrole odstraňte příslušné výstupy. Zkontrolujte je také po přerušení
+běhu. Vypnutí volby neodstraní starší reporty ani původní adresáře
+`playwright/report` a `playwright/results`.
 
 Existující testovací server lze předat přes `PLAYWRIGHT_BASE_URL`
 a `PLAYWRIGHT_SKIP_WEBSERVER=1`. `PLAYWRIGHT_IGNORE_HTTPS_ERRORS=1` umožňuje

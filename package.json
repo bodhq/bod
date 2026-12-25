@@ -17,7 +17,7 @@
     "format": "pnpm exec biome format --write . && scripts/run uv run --locked --all-packages ruff format .",
     "typecheck": "pnpm gen:client && scripts/run python3 scripts/checks.py typecheck",
     "test": "pnpm gen:client && scripts/run python3 scripts/checks.py unit",
-    "test:e2e": "scripts/run pnpm --filter @bod/e2e test",
+    "test:e2e": "scripts/run pnpm --filter @bod/e2e run test",
     "catalog:check": "node apps/web/config/community-index.ts",
     "check:api": "scripts/run uv run --locked --all-packages python -m server.openapi --check",
     "check": "pnpm check:api && pnpm gen:client && pnpm lint && scripts/run python3 scripts/checks.py typecheck && scripts/run python3 scripts/checks.py unit && pnpm build:web",
