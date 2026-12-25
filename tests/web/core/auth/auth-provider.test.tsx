@@ -136,3 +136,57 @@ it("keeps the current draft when the same actor's profile refreshes", () => {
   act(() => useAuthStore.getState().setUser({ ...user, display_name: "Updated profile" }));
   expect(screen.getByRole("textbox", { name: "Draft" })).toHaveValue("unsaved");
 });
+
+it("keeps a draft on return but clears it and cached data after permission loss", async () => {
+  const editor = { ...user, permissions: ["school.manage"] } as User;
+  const reader = { ...editor, permissions: [] };
+  vi.mocked(getMe)
+    .mockResolvedValueOnce(editor)
+    .mockResolvedValueOnce(editor)
+    .mockResolvedValueOnce(reader);
+  const screen = render(
+    <AuthProvider>
+      <Draft />
+    </AuthProvider>,
+    { wrapper },
+  );
+  await waitFor(() => expect(useAuthStore.getState().user).toBe(editor));
+  queryClient.setQueryData(["private"], "old");
+  const input = () => screen.getByRole("textbox", { name: "Draft" });
+  fireEvent.change(input(), { target: { value: "unfinished" } });
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(getMe).toHaveBeenCalledTimes(2);
+  expect(input()).toHaveValue("unfinished");
+  expect(queryClient.getQueryData(["private"])).toBe("old");
+  fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+  await waitFor(() => expect(useAuthStore.getState().user).toBe(reader));
+  expect(input()).toHaveValue("");
+  expect(queryClient.getQueryData(["private"])).toBeUndefined();
+});
+
+it("checks again after a return during renewal and ignores events after unmount", async () => {
+  let finish!: (user: User) => void;
+  const other = { ...user, id: "another" };
+  vi.mocked(getMe)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(other);
+  const screen = render(
+    <AuthProvider>
+      <Draft />
+    </AuthProvider>,
+    { wrapper },
+  );
+  fireEvent(document, new Event("visibilitychange"));
+  fireEvent(document, new Event("visibilitychange"));
+  await act(async () => finish(user));
+  await waitFor(() => expect(useAuthStore.getState().user).toBe(other));
+  screen.unmount();
+  fireEvent(document, new Event("visibilitychange"));
+  expect(getMe).toHaveBeenCalledTimes(2);
+});

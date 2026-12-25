@@ -165,3 +165,23 @@ for (const section of ["roles", "accounts"]) {
     }
   });
 }
+
+test("returning to a protected tab detects a session closed in another tab", async ({
+  page,
+  context,
+}) => {
+  let signedIn = true;
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill(signedIn ? { json: user } : anonymous),
+  );
+  await page.goto("/app/settings/appearance");
+  await expect(page.locator("main")).toBeVisible();
+  const other = await context.newPage();
+  await other.bringToFront();
+  signedIn = false;
+  await page.bringToFront();
+  // bezhlavy prohlizec muze ponechat obe stranky viditelne
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page).toHaveURL(/\/login\?error=unauthorized$/);
+  await expect(page.locator('input[name="username"]')).toBeVisible();
+});
