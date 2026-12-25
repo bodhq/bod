@@ -23,6 +23,8 @@ export const cs = {
   "journal.fullLesson": "Přítomen celou hodinu",
   "journal.closeDetails": "Zavřít",
   "journal.lateArrival": "Pozdní příchod",
+  "journal.prefilledAttendance":
+    "S uložením zápisu se uloží i docházka. Zkontrolujte předvyplněnou přítomnost žáků bez záznamu.",
   "journal.markHint": "Kliknutím na jméno označíte absenci. Další možnosti najdete vpravo.",
   "journal.findStudent": "Hledat žáka",
   "journal.noMatch": "Tomuto jménu neodpovídá žádný žák.",
@@ -71,6 +73,8 @@ export const en = {
   "journal.fullLesson": "Present for the entire lesson",
   "journal.closeDetails": "Close",
   "journal.lateArrival": "Late arrival",
+  "journal.prefilledAttendance":
+    "Saving the lesson also saves attendance. Check students marked present by default because they have no record yet.",
   "journal.markHint": "Select a name to mark an absence. More options are on the right.",
   "journal.findStudent": "Find a student",
   "journal.noMatch": "No students match this name.",

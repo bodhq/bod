@@ -121,7 +121,13 @@ it("loads a parent's linked child and selects children by name", async () => {
   expect(screen.queryByLabelText(/Identifikátor/)).toBeNull();
 });
 
-it("saves attendance for the lesson roster without entering student identifiers", async () => {
+it.each([
+  { markAbsent: true, expected: "absent" },
+  { markAbsent: false, expected: "present" },
+])("saves an unrecorded student as $expected when saving the lesson", async ({
+  markAbsent,
+  expected,
+}) => {
   useAuthStore.setState({
     user: {
       id: "teacher",
@@ -156,7 +162,15 @@ it("saves attendance for the lesson roster without entering student identifiers"
     }),
   );
   render(<LessonPage entry={entry} names={{}} onDirtyChange={vi.fn()} />, { wrapper });
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Chybí: Anna Nováková" }));
+  const checkbox = await screen.findByRole("checkbox", { name: "Chybí: Anna Nováková" });
+  expect(body).toBeUndefined();
+  fireEvent.change(screen.getByLabelText("Probraná látka"), { target: { value: "Zlomky" } });
+  const hint = /Zkontrolujte předvyplněnou přítomnost/;
+  expect(screen.getByText(hint)).toBeVisible();
+  if (markAbsent) {
+    fireEvent.click(checkbox);
+    expect(screen.queryByText(hint)).toBeNull();
+  }
   expect(screen.queryByLabelText("Interní poznámka: Anna Nováková")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Uložit zápis" }));
   await waitFor(() => expect(body).toBeDefined());
@@ -164,7 +178,7 @@ it("saves attendance for the lesson roster without entering student identifiers"
     records: [
       {
         student_id: "anna",
-        status: "absent",
+        status: expected,
         late_minutes: null,
         missed_minutes: null,
         note: null,

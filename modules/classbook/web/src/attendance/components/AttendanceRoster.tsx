@@ -267,6 +267,11 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
   const [query, setQuery] = useState("");
   const byId = new Map(records.map((record) => [record.student_id, record]));
   const count = { present: 0, absent: 0, late: 0, released_early: 0, unrecorded: 0 };
+  const prefilled =
+    !props.readOnly &&
+    participants.some(
+      (person) => !person.attendance && byId.get(person.student_id)?.status === "present",
+    );
   const singleColumn = participants.length <= 4;
   const filter = searchText(query);
   const rows = participants
@@ -333,6 +338,7 @@ export function AttendanceRoster({ participants, records, ...props }: RosterProp
           />
         )}
       </div>
+      {prefilled && <p className="attendance-hint">{t("journal.prefilledAttendance")}</p>}
       {!props.readOnly && <p className="attendance-hint">{t("journal.markHint")}</p>}
       {!rows.length ? (
         <p role="status">{t("journal.noMatch")}</p>
