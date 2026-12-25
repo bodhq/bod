@@ -130,6 +130,27 @@
   :is(.ui-popover, .ui-select-popup)[data-side="top"] {
     --overlay-offset: translateY(calc(var(--bod-space-1) / 2));
   }
+  .ui-popover.ui-reaction-popover {
+    transition-property: opacity, transform, display, overlay, border-radius;
+    --overlay-duration: var(--bod-motion-surface);
+    --overlay-offset: translateY(calc(-1 * var(--bod-space-1))) scale(0.94);
+    transform-origin: center top;
+  }
+  .ui-popover.ui-reaction-popover[data-side="top"] {
+    --overlay-offset: translateY(var(--bod-space-1)) scale(0.94);
+    transform-origin: center bottom;
+  }
+  .ui-reaction-picker .ui-navigation-button > svg {
+    transition: transform var(--bod-motion-surface) var(--bod-easing-enter);
+  }
+  .ui-reaction-library {
+    transition: opacity var(--bod-motion-control);
+  }
+  .ui-reaction-popover .ui-reaction-library {
+    transition:
+      height var(--bod-motion-spatial) var(--bod-easing-enter),
+      opacity var(--bod-motion-surface);
+  }
   .ui-popover:not([data-positioned="true"]),
   .app-dialog:not([open]),
   .ui-select-popup:is([data-starting-style], [data-ending-style]),

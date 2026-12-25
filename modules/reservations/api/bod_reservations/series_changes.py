@@ -88,7 +88,7 @@ def persist_changes(
                 item.starts_at,
                 item.ends_at,
                 item.quantity,
-                require_verified=True,
+                series=True,
             )
             row.starts_at, row.ends_at = item.starts_at, item.ends_at
             row.quantity, row.purpose = item.quantity, item.purpose

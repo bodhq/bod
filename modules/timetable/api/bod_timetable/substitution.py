@@ -9,7 +9,7 @@ from bod_core.media.service import permitted
 from bod_core.modules import hook_results, run_hooks
 from bod_core.users.models import utcnow
 from fastapi.encoders import jsonable_encoder
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from .analysis.substitution import (
     SubstitutionIssueChanges,
@@ -19,12 +19,12 @@ from .analysis.substitution import (
 )
 from .checks import TimetableIssue, summarize_issues
 from .models import LessonChanges, TimetableChangeRequests
-from .planning import command, fail
+from .planning import command, fail, validation_service
 from .planning_schemas import PlanningCommand
 from .repository import PlanningSnapshot, resolved_lessons
 from .resources import RESOURCES
 from .schemas import LessonChangesCreate, LessonChangesRead
-from .service import TimetableService
+from .service import TimetableService, validate_replacements
 
 UNVERIFIED_RULES = {
     "teacher_qualification_unknown": "unrecorded_teacher_qualifications",
@@ -34,6 +34,10 @@ UNVERIFIED_RULES = {
 
 class BatchLessonChanges(PlanningCommand):
     changes: list[LessonChangesCreate] = Field(min_length=1, max_length=100)
+
+    def command_data(self) -> dict[str, Any]:
+        # otisk musi odlisit vynechane hodnoty od vyslovneho zruseni nahrady
+        return self.model_dump(mode="json", exclude_unset=True)
 
 
 class AgendaImpact(DomainRead):
@@ -59,6 +63,13 @@ class SubstitutionPreview(DomainRead):
     revision: str
     expires_at: datetime
     can_apply: bool
+    blocking_reasons: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Kódy chyb rozvrhu a blokujících dopadů. Skrytý zdroj uvádí "
+            "pouze obecný důvod restricted_dependency."
+        ),
+    )
     before: list[dict[str, Any]]
     after: list[dict[str, Any]]
     issues: list[TimetableIssue]
@@ -79,6 +90,15 @@ class BatchLessonChangesResult(DomainRead):
     command_id: UUID
     revision: str
     changes: list[LessonChangesRead]
+
+
+def lesson_summary(lesson: dict[str, Any]) -> dict[str, Any]:
+    # zadost o zmenu hodiny nepotrebuje seznam zaku
+    result = lesson.copy()
+    students = result.pop("students", None)
+    if students is not None:
+        result["student_count"] = len(students)
+    return result
 
 
 def substitution_state(
@@ -105,7 +125,7 @@ def substitution_state(
     pending = []
     for change in changes:
         old = existing.get(change.lesson_occurrence_id)
-        data = change.model_dump()
+        data = change.values_for_write(old)
         validator.validate_change(data, old, check_dependencies=False)
         pending.append(
             (
@@ -172,16 +192,31 @@ def substitution_state(
             item.disposition,
         )
     )
+    blocking_reasons: set[str] = {
+        issue.code for issue in issues if issue.severity == "error"
+    }
+    blocking_reasons.update(
+        "restricted_dependency"
+        if item.disposition == "restricted"
+        else "agenda_" + item.disposition
+        for item in impacts
+        if item.blocking
+    )
+    with_roster = actor is not None and "timetable.substitute" in actor.permissions
+    if not with_roster:
+        before = [lesson_summary(row) for row in before]
+        after = [lesson_summary(row) for row in after]
+        issues = [issue.model_copy(update={"student_ids": []}) for issue in issues]
     return proposed, SubstitutionPreview(
         revision=snapshot.revision(),
         expires_at=utcnow() + timedelta(minutes=15),
-        can_apply=not any(i.severity == "error" for i in issues)
-        and not any(item.blocking for item in impacts),
+        can_apply=not blocking_reasons,
+        blocking_reasons=sorted(blocking_reasons),
         before=jsonable_encoder(before),
         after=jsonable_encoder(after),
         issues=issues,
         checked_dates=sorted(scope.dates),
-        issue_changes=issue_changes,
+        issue_changes=issue_changes if with_roster else None,
         unsupported_rules=sorted(
             {
                 UNVERIFIED_RULES[issue.code]
@@ -192,9 +227,7 @@ def substitution_state(
         affected_teacher_ids=sorted(
             {r["teacher_id"] for r in [*before, *after]}, key=str
         ),
-        affected_student_ids=sorted(
-            set().union(*(r["students"] for r in [*before, *after])), key=str
-        ),
+        affected_student_ids=sorted(scope.student_ids, key=str) if with_roster else [],
         agenda_impacts=impacts,
     )
 
@@ -210,6 +243,7 @@ def persist_changes(
         fail(
             "substitution_invalid",
             "Změna výuky porušuje pravidla.",
+            blocking_reasons=preview.blocking_reasons,
             issues=[i.model_dump(mode="json") for i in preview.issues],
             agenda_impacts=[
                 item.model_dump(mode="json") for item in preview.agenda_impacts
@@ -223,15 +257,18 @@ def persist_changes(
         if item.source_type == "classbook_entries"
         and item.disposition == "update_draft"
     }
+    validated: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
     setattr(changes_service.repo, "_batch_classbook_updates", mutable_classbook)  # noqa: B010
     try:
         for change in payload.changes:
             old_rows = current.repo.rows(
                 "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
             )
-            changes_service.validate_change(
-                change.model_dump(), old_rows[0] if old_rows else None
-            )
+            old = old_rows[0] if old_rows else None
+            data = change.values_for_write(old)
+            # validace prevadi nahradni slot na zvoneni cilove verze
+            changes_service.validate_change(data, old)
+            validated.append((data, old))
     finally:
         delattr(changes_service.repo, "_batch_classbook_updates")
     selected_ids = {change.lesson_occurrence_id for change in payload.changes}
@@ -247,30 +284,25 @@ def persist_changes(
     ]
     result = []
     written = []
-    for change in payload.changes:
-        old = current.repo.rows(
-            "lesson_changes", lesson_occurrence_id=change.lesson_occurrence_id
-        )
+    for data, old in validated:
         entity = (
-            current.repo.entity(LessonChanges, {"id": old[0]["id"]})
+            current.repo.entity(LessonChanges, {"id": old["id"]})
             if old
             else LessonChanges(
-                **change.model_dump(),
+                **data,
                 created_by=fresh.user.id,
                 updated_by=fresh.user.id,
             )
         )
         if old:
-            for k, v in change.model_dump().items():
+            for k, v in data.items():
                 setattr(entity, k, v)
             entity.updated_by = fresh.user.id
             entity.updated_at = utcnow()
         current.repo.add(entity)
         current.repo.flush()
-        changes_service.audit(
-            fresh, entity, "updated" if old else "created", old[0] if old else None
-        )
-        written.append((entity.model_dump(), old[0] if old else None))
+        changes_service.audit(fresh, entity, "updated" if old else "created", old)
+        written.append((entity.model_dump(), old))
         result.append(LessonChangesRead.model_validate(entity))
     run_hooks(
         "timetable.apply_changes", current.repo, fresh, before_lessons, after_lessons
@@ -316,6 +348,12 @@ class ChangeRequestRead(DomainRead):
     created_at: datetime
     decided_at: datetime | None
 
+    @field_validator("original_lessons")
+    @classmethod
+    def summarize_lessons(cls, lessons: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        # plati i pro drive ulozene zadosti a odpovedi na opakovany prikaz
+        return [lesson_summary(row) for row in lessons]
+
 
 def propose(
     current: TimetableService, actor: AccessContext, payload: ChangeProposal
@@ -337,11 +375,18 @@ def propose(
             ),
             "Navrhnout lze změnu vlastní výuky.",
         )
+        require(len(payload.changes) == len(ids), "Hodina je v žádosti vícekrát.")
+        validator = validation_service(current, snapshot)
+        requested = []
+        for change in payload.changes:
+            data = change.model_dump()
+            validator.validate_change(data, None, check_dependencies=False)
+            requested.append(data)
         entity = TimetableChangeRequests(
             created_by=fresh.user.id,
             reason=payload.reason,
-            changes=[c.model_dump(mode="json") for c in payload.changes],
-            original_lessons=jsonable_encoder(lessons),
+            changes=jsonable_encoder(requested),
+            original_lessons=jsonable_encoder([lesson_summary(row) for row in lessons]),
             revision=snapshot.revision(),
         )
         current.repo.add(entity)
@@ -352,7 +397,6 @@ def propose(
             "timetable_change_requests",
             str(entity.id),
             after={
-                "reason": payload.reason,
                 "lesson_occurrence_ids": sorted(map(str, ids)),
             },
             operation="created",
@@ -376,6 +420,35 @@ def propose(
 class ProposalDecision(PlanningCommand):
     decision: Literal["apply", "reject", "withdraw"]
     note: str | None = Field(default=None, max_length=10000)
+
+
+def proposal_changes(
+    snapshot: PlanningSnapshot, requested: list[dict[str, Any]]
+) -> list[LessonChangesCreate]:
+    existing = {
+        row["lesson_occurrence_id"]: row for row in snapshot.rows("lesson_changes")
+    }
+    result = []
+    for item in requested:
+        change = LessonChangesCreate.model_validate(item)
+        validate_replacements(change.model_dump())
+        old = existing.get(change.lesson_occurrence_id)
+        if old is not None:
+            # interni poznamku neprenasime do zadosti ani do odpovedi zadateli
+            if old["note"] is not None:
+                change.note = old["note"]
+            if change.change_type == "modified" and old["change_type"] == "modified":
+                if change.replacement_teacher_id is None:
+                    change.replacement_teacher_id = old["replacement_teacher_id"]
+                if not change.room_changed:
+                    change.room_changed = old["room_changed"]
+                    change.replacement_room_id = old["replacement_room_id"]
+                if change.replacement_date is None:
+                    change.replacement_date = old["replacement_date"]
+                if change.replacement_time_slot_id is None:
+                    change.replacement_time_slot_id = old["replacement_time_slot_id"]
+        result.append(change)
+    return result
 
 
 def decide_proposal(
@@ -408,10 +481,7 @@ def decide_proposal(
                     BatchLessonChanges(
                         command_id=payload.command_id,
                         expected_revision=payload.expected_revision,
-                        changes=[
-                            LessonChangesCreate.model_validate(c)
-                            for c in entity.changes
-                        ],
+                        changes=proposal_changes(snapshot, entity.changes),
                     ),
                 )
             entity.status = "applied" if payload.decision == "apply" else "rejected"
@@ -425,7 +495,7 @@ def decide_proposal(
             "timetable.change_decided",
             "timetable_change_requests",
             str(request_id),
-            after={"status": entity.status, "note": entity.decision_note},
+            after={"status": entity.status},
             operation="updated",
         )
         return ChangeRequestRead.model_validate(entity)
@@ -525,6 +595,14 @@ class SubstituteRecommendations(DomainRead):
     candidates: list[SubstituteRecommendation]
     evaluated_candidates: int
     search_complete: bool
+    stop_reason: Literal["evaluation_limit", "time_limit"] | None = None
+    rejection_counts: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Počty vyřazených kandidátů podle důvodu. Jeden kandidát může mít "
+            "více důvodů. Nevyhodnocení kandidáti se nezapočítávají."
+        ),
+    )
 
 
 class SubstituteRequest(DomainInput):

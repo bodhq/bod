@@ -88,9 +88,14 @@ export const cs = {
   "placement.serverRoomHint": "Učebny podle typu a kapacity. Obsazenost ověří náhled změny.",
   "placement.noSuitableRooms":
     "Pro tento úvazek server nenašel vhodnou učebnu. Zkontrolujte typy a kapacity učeben nebo členství skupiny.",
-  "placement.linkedRoom": "Učebna: {{assignment}}",
+  "placement.addInWeek": "Umístit hodinu v týdnu {{code}}",
+  "placement.editInWeek": "Upravit hodinu v týdnu {{code}}",
+  "placement.reviewPeers":
+    "U dalších úvazků v bloku chybí počet hodin nebo by se překročil ({{count}}).",
+  "placement.otherRooms": "Učebny dalších skupin ({{count}})",
+  "placement.linkedRoom": "Učebna pro {{assignment}}",
   "placement.linkedPlacement":
-    "Počet hodin společného umístění: {{count}}. Navazující a souběžná výuka se umístí spolu. Učebny všech hodin zkontrolujte v náhledu; chybějící učebny tam můžete doplnit.",
+    "Počet hodin v bloku je {{count}}. Učebny můžete doplnit i v náhledu.",
   "placement.samePosition":
     "Vyberte hodiny na různých místech v rozvrhu. Výměna ve stejném čase by nic nezměnila.",
   "placement.linkedCount":
@@ -107,13 +112,24 @@ export const cs = {
   "placement.blockLocked":
     "Některá propojená hodina je zamčená. Před přesunem celého bloku ji odemkněte.",
   "studio.unlockBeforeEditing": "Hodina je zamčená. Pro úpravu nebo přesun ji nejprve odemkněte.",
+  "studio.weekendActive": "Včetně víkendu",
+  "studio.moreFilters": "Vyučující a víkend",
+  "studio.weekOverview": "Výuka v tomto týdnu",
+  "studio.weekProgress": "Umístěno {{placed}} z {{required}}",
+  "studio.noMatchingScope": "Pro tento výběr nejsou žádné úvazky",
+  "studio.weekOff": "Pro tento výběr není v tomto týdnu plánovaná výuka.",
+  "studio.completeHours": "Doplnit počty hodin ({{count}})",
+  "studio.excessHint": "Vidíte všechny hodiny dotčených úvazků. Vyberte, kterou chcete upravit.",
+  "studio.inspectExcess": "Prověřit hodiny navíc ({{count}})",
+  "studio.pendingPane": "Umístit ({{count}})",
+  "placement.overHours":
+    "Překročíte týdenní dotaci ({{placed}} z {{required}}). Zkontrolujte úvazek.",
   "studio.movingTitle": "Přesun hodiny",
   "studio.movingHint":
     "Vyberte nový čas. Náhled ukáže výsledek kontroly. Rozvrh se změní až po potvrzení.",
   "studio.inspectorHint":
     "Úprava nebo přesun se nejdřív zkontroluje. Změnu uložíte až potvrzením náhledu.",
-  "studio.completeBacklog":
-    "Všechny hodiny jsou umístěné. Přesun začněte výběrem hodiny v rozvrhu.",
+  "studio.completeBacklog": "Pro přesun nebo výměnu vyberte hodinu v rozvrhu.",
   "assembly.morning": "Ráno",
   "assembly.afternoon": "Později",
   "assembly.navigation": "Práce s návrhem rozvrhu",
@@ -191,6 +207,7 @@ export const cs = {
   "studio.calendarPane": "Rozvrh",
   "studio.planNavigation": "Vybrat školní rok, plán a návrh",
   "studio.shortReview": "Kontrola",
+  "studio.checkHours": "Než přidáte výuku, zkontrolujte počty hodin u označených úvazků.",
   "studio.remainingOnly": "Jen neumístěné",
   "studio.allPlaced": "Vše umístěno",
   "studio.showAllAssignments": "Zobrazit i umístěnou výuku",
@@ -223,6 +240,8 @@ export const cs = {
   "placement.roomName": "{{code}} ({{name}})",
   "placement.roomCapacity": "{{name}}, {{capacity}} míst",
   "placement.roomWithIssue": "{{name}}: {{reason}}",
+  "placement.roomClear": "Bez zjištěných potíží",
+  "placement.roomIssues": "S upozorněním",
   "placement.roomOrderHint":
     "Učebny bez zjištěných překážek jsou nahoře. Kontrola platí pro tento návrh.",
   "placement.roomUnavailable":
@@ -335,9 +354,13 @@ export const en = {
     "Rooms matching the type and capacity. The change preview checks availability.",
   "placement.noSuitableRooms":
     "The server found no suitable room for this assignment. Check room types, capacities and group membership.",
-  "placement.linkedRoom": "Room: {{assignment}}",
+  "placement.addInWeek": "Place a lesson in week {{code}}",
+  "placement.editInWeek": "Edit a lesson in week {{code}}",
+  "placement.reviewPeers": "Other linked assignments with missing or exceeded targets ({{count}}).",
+  "placement.otherRooms": "Rooms for other groups ({{count}})",
+  "placement.linkedRoom": "Room for {{assignment}}",
   "placement.linkedPlacement":
-    "Lessons placed together: {{count}}. Consecutive and synchronized teaching is placed together. Check all rooms in the preview; missing rooms can be assigned there.",
+    "The entire block ({{count}} periods) will be placed together. You can also assign rooms in the preview.",
   "placement.samePosition":
     "Choose lessons at different timetable positions. Swapping the same time would not change anything.",
   "placement.linkedCount":
@@ -353,12 +376,24 @@ export const en = {
     "The whole linked block does not fit within the bell schedule from this period. Choose an earlier start.",
   "placement.blockLocked": "A linked lesson is locked. Unlock it before moving the whole block.",
   "studio.unlockBeforeEditing": "This lesson is locked. Unlock it before editing or moving it.",
+  "studio.weekendActive": "Including weekends",
+  "studio.moreFilters": "Teacher and weekends",
+  "studio.weekOverview": "This week’s lessons",
+  "studio.weekProgress": "{{placed}} of {{required}} periods placed",
+  "studio.noMatchingScope": "No assignments match these filters",
+  "studio.weekOff": "No lessons are planned for this selection this week.",
+  "studio.completeHours": "Enter required periods ({{count}})",
+  "studio.excessHint": "All periods for the affected assignments are listed. Choose one to edit.",
+  "studio.inspectExcess": "Review extra periods ({{count}})",
+  "studio.pendingPane": "To place ({{count}})",
+  "placement.overHours":
+    "This would place {{placed}} periods this week against a target of {{required}}. Check the assignment.",
   "studio.movingTitle": "Move a lesson",
   "studio.movingHint":
     "Choose a new time. The preview shows the results of the checks. Confirm the change to save it.",
   "studio.inspectorHint":
     "Edits and moves are checked first. Confirm the preview to save a change.",
-  "studio.completeBacklog": "All lessons are placed. Select a lesson in the timetable to move it.",
+  "studio.completeBacklog": "Select a lesson in the timetable to move or swap it.",
   "assembly.morning": "Morning",
   "assembly.afternoon": "Later",
   "assembly.navigation": "Timetable draft workspace",
@@ -437,6 +472,7 @@ export const en = {
   "studio.calendarPane": "Timetable",
   "studio.planNavigation": "Choose the school year, plan and draft",
   "studio.shortReview": "Check",
+  "studio.checkHours": "Check the flagged assignments before adding more lessons.",
   "studio.remainingOnly": "Only unplaced",
   "studio.allPlaced": "All placed",
   "studio.showAllAssignments": "Include placed assignments",
@@ -469,6 +505,8 @@ export const en = {
   "placement.roomName": "{{code}} ({{name}})",
   "placement.roomCapacity": "{{name}}, capacity {{capacity}}",
   "placement.roomWithIssue": "{{name}}: {{reason}}",
+  "placement.roomClear": "No issues detected",
+  "placement.roomIssues": "With warnings",
   "placement.roomOrderHint": "Rooms without detected issues come first. Checks cover this draft.",
   "placement.roomUnavailable":
     "The room directory is unavailable for this role. You may leave this field empty.",

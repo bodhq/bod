@@ -10,8 +10,9 @@ import {
   Dialog,
   dateLabel,
   EmptyState,
+  LoadMore,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -44,8 +45,8 @@ function SnapshotList() {
   const { t } = useTranslation("classbook");
   const scope = useRecordScope();
   const [group, setGroup] = useState("");
-  const [offset, setOffset] = useState(0);
-  const query = useSnapshots(group, offset);
+
+  const query = useSnapshots(group);
   const [create, setCreate] = useState(false);
   const [selected, setSelected] = useState<Snapshot | null>(null);
   return (
@@ -66,7 +67,6 @@ function SnapshotList() {
         filter={(row) => row.school_year_id === scope?.defaults.school_year_id}
         onChange={(ids) => {
           setGroup(ids[0] ?? "");
-          setOffset(0);
         }}
       />
       {!group ? (
@@ -114,13 +114,7 @@ function SnapshotList() {
               )
             }
           </AsyncList>
-          <Pagination
-            offset={offset}
-            pageSize={10}
-            count={query.data?.length ?? 0}
-            pending={query.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
       {create && (
@@ -129,7 +123,7 @@ function SnapshotList() {
           onClose={() => setCreate(false)}
           onSaved={(snapshot) => {
             setCreate(false);
-            setOffset(0);
+
             setSelected(snapshot);
           }}
         />
@@ -183,8 +177,9 @@ function SnapshotForm({
 }
 function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: () => void }) {
   const { t } = useTranslation("classbook");
-  const [offset, setOffset] = useState(0);
+
   const names = useReferenceNames(["teaching_groups", "users"]);
+  const [offset, setOffset] = useState(0);
   return (
     <Dialog open size="wide" title={t("snapshots.detailTitle")} onClose={onClose} showCancel>
       <div className="ui-stack">
@@ -214,7 +209,7 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
         />
         <DataTable
           label={t("snapshots.entries")}
-          rows={snapshot.entries.slice(offset, offset + 20)}
+          rows={snapshot.entries.slice(0, offset + 20)}
           getKey={(row) => row.id}
           columns={[
             {
@@ -242,10 +237,9 @@ function SnapshotDetails({ snapshot, onClose }: { snapshot: Snapshot; onClose: (
             },
           ]}
         />
-        <Pagination
+        <MoreRows
           offset={offset}
           pageSize={20}
-          count={snapshot.entries.slice(offset, offset + 20).length}
           total={snapshot.entries.length}
           onChange={setOffset}
         />

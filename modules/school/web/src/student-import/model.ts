@@ -6,9 +6,19 @@ export type ImportKind = NonNullable<CsvImportPreview["record_type"]>;
 export type Delimiter = NonNullable<CsvImportPreview["delimiter"]>;
 export const importKinds = ["student", "parent", "parent_link"] as const;
 const identityFields = ["external_id", "username", "first_name", "last_name"] as const;
+export const recordKinds = ["person", "parent", "parent_link"] as const;
+export type RecordKind = (typeof recordKinds)[number];
 const studentFields = ["external_id", "first_name", "last_name"] as const;
+const personFields = [...studentFields, "record_code", "email", "phone", "gender"] as const;
 export const importFields = {
-  person: [...studentFields, "class_name", "valid_from", "valid_to"],
+  person: [
+    ...personFields,
+    "class_name",
+    "valid_from",
+    "valid_to",
+    "study_field_id",
+    "specialization_id",
+  ],
   student: [
     ...identityFields,
     "class_name",
@@ -47,8 +57,11 @@ export function csvHeaders(content: string, delimiter: Delimiter): string[] {
     : [];
 }
 
-export function templateFields(kind: ImportKind): readonly ImportField[] {
-  if (kind === "person") return studentFields;
+export function mappedFields(kind: ImportKind, registry: boolean): readonly ImportField[] {
+  return registry && kind === "parent" ? personFields : importFields[kind];
+}
+export function templateFields(kind: ImportKind, registry = false): readonly ImportField[] {
+  if (kind === "person" || (registry && kind === "parent")) return studentFields;
   if (kind !== "parent_link") return identityFields;
   return [
     "parent_external_id",

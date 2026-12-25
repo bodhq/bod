@@ -1,4 +1,7 @@
+import type { ProfileDescription } from "@bod/api-client/types.gen";
+
 import {
+  addDays,
   Button,
   Checkbox,
   DataTable,
@@ -6,11 +9,12 @@ import {
   DetailList,
   DetailSection,
   Dialog,
+  dateLabel,
   ErrorState,
   FormActions,
   LoadingState,
+  LoadMore,
   NavigationLink,
-  Pagination,
   StepProgress,
   Textarea,
   usePermissions,
@@ -23,6 +27,7 @@ import { LinkedValidation } from "../../classes/components/LinkedValidation";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import { ImportChanges } from "../components/ImportChanges";
 import { ImportData } from "../components/ImportData";
+import { ImportIssues } from "../components/ImportIssues";
 import { RecentImports } from "../components/RecentImports";
 import { useStudentImport } from "../hooks/useStudentImport";
 import { isImportField } from "../model";
@@ -57,21 +62,29 @@ export function StudentImport({ registry = false }: { registry?: boolean }) {
   );
 }
 
-function StudentImportDialog({
+export function StudentImportDialog({
   onClose,
   registry,
   selector,
+  profile,
 }: {
   onClose: () => void;
   registry: boolean;
   selector?: ReactNode;
+  profile?: ProfileDescription;
 }) {
   const { t } = useTranslation("school");
-  const m = useStudentImport(onClose, registry);
-  const title = t(registry ? "import.registry" : "import.open");
+  const m = useStudentImport(onClose, registry, profile);
+  const title = t(profile ? "profiles.person" : registry ? "import.registry" : "import.open");
   const plan = m.current;
-  const [issueOffset, setIssueOffset] = useState(0);
-  const blocked = m.expired || !plan?.can_confirm || !!m.state.error || m.state.isFetching;
+  const year = m.plan?.year;
+  const blocked =
+    m.yearChanged ||
+    m.expired ||
+    m.revoked ||
+    !plan?.can_confirm ||
+    !!m.state.error ||
+    m.state.isFetching;
   return (
     <Dialog
       open
@@ -89,10 +102,25 @@ function StudentImportDialog({
           current={m.completed ? 2 : m.plan ? 1 : 0}
           completed={[!!m.plan, m.completed, false]}
         />
-        {!m.plan ? (
+        {!m.plan && profile ? (
+          <Textarea
+            label={t("import.data")}
+            rows={6}
+            value={m.text}
+            maxLength={4194304}
+            description={t("profiles.columns", {
+              columns: Object.values(profile.profile.columns).join(";"),
+            })}
+            error={m.text && m.invalidHeaders ? t("profiles.headers") : undefined}
+            disabled={m.pending}
+            onChange={(event) => {
+              m.setText(event.target.value);
+              m.preview.reset();
+            }}
+          />
+        ) : !m.plan ? (
           <>
-            {selector}
-            <ImportData model={m} />
+            <ImportData model={m} selector={selector} />
             <RecentImports />
           </>
         ) : m.completed ? (
@@ -122,7 +150,7 @@ function StudentImportDialog({
                         label: t("import.resultStatus"),
                         render: (row) => t(row.created ? "import.created" : "import.retained"),
                       },
-                      ...(m.kind === "student" || registry
+                      ...(m.kind === "student" || m.kind === "person"
                         ? [
                             {
                               key: "enrollment",
@@ -136,7 +164,7 @@ function StudentImportDialog({
                             },
                           ]
                         : []),
-                      ...(m.kind === "parent_link" || registry
+                      ...(m.kind === "parent_link" || m.kind === "person" || registry
                         ? []
                         : [
                             {
@@ -152,18 +180,11 @@ function StudentImportDialog({
                           ]),
                     ]}
                   />
-                  <Pagination
-                    offset={m.offset}
-                    pageSize={m.pageSize}
-                    count={m.results.data?.entries.length ?? 0}
-                    total={m.results.data?.total_rows ?? 0}
-                    pending={m.results.isFetching}
-                    onChange={m.setOffset}
-                  />
+                  <LoadMore {...m.results.continuation} />
                 </>
               )}
             </DetailSection>
-            {m.kind !== "parent_link" && !registry && (
+            {!registry && m.kind !== "parent_link" && m.kind !== "person" && (
               <div className="ui-stack">
                 <p>{t("import.credentialsHint")}</p>
                 <div>
@@ -179,7 +200,22 @@ function StudentImportDialog({
             <>
               <DetailList
                 items={[
-                  { key: "source", label: t("import.source"), value: m.source },
+                  ...(registry && !profile
+                    ? [
+                        {
+                          key: "kind",
+                          label: t("import.type"),
+                          value: t(
+                            m.kind === "person" ? "import.type.student" : `import.type.${m.kind}`,
+                          ),
+                        },
+                      ]
+                    : []),
+                  { key: "source", label: t("import.source"), value: m.source.trim() },
+                  ...(m.fileName
+                    ? [{ key: "file", label: t("import.fileName"), value: m.fileName }]
+                    : []),
+                  ...(year ? [{ key: "year", label: t("scope.year"), value: year.label }] : []),
                   {
                     key: "rows",
                     label: t("import.rows"),
@@ -191,9 +227,9 @@ function StudentImportDialog({
                   },
                   {
                     key: "accounts",
-                    label: t(registry ? "import.newStudents" : "import.newAccounts"),
+                    label: t(profile || registry ? "profiles.people" : "import.newAccounts"),
                     value: String(
-                      registry
+                      m.kind === "person" || registry
                         ? (plan.create_person_count ?? 0)
                         : plan.create_account_count + (plan.create_parent_account_count ?? 0),
                     ),
@@ -205,11 +241,32 @@ function StudentImportDialog({
                   },
                 ]}
               />
+              {!!plan.issues.length && <ImportIssues key={plan.id} issues={plan.issues} />}
+              {m.yearChanged && <ErrorState message={t("import.yearChanged")} />}
+              {!!plan.validation_issues?.length && (
+                <LinkedValidation issues={plan.validation_issues} />
+              )}
+              {m.revoked ? (
+                <p role="status">{t("import.revokedHint")}</p>
+              ) : (
+                m.expired && <ErrorState message={t("import.expired")} />
+              )}
+              {!!m.state.error && (
+                <ErrorState error={m.state.error} onRetry={() => m.state.refetch()} />
+              )}
+              {!m.revoked && m.attempted && m.execute.isError && (
+                <p role="status">{t("import.retryHint")}</p>
+              )}
               <DetailSection title={t("import.mapping")}>
                 <DetailList
                   items={Object.entries(m.mapping).map(([field, column]) => ({
                     key: field,
-                    label: isImportField(field) ? t(`import.field.${field}`) : field,
+                    label:
+                      field === "role"
+                        ? t("profiles.role")
+                        : isImportField(field)
+                          ? t(`import.field.${field}`)
+                          : field,
                     value: column,
                   }))}
                 />
@@ -217,8 +274,8 @@ function StudentImportDialog({
                   <>
                     <p>
                       {t("import.classPeriod", {
-                        start: m.year?.interval.start ?? "",
-                        end: m.year?.interval.end ?? "",
+                        start: year ? dateLabel(year.start) : "",
+                        end: year ? dateLabel(addDays(year.end, -1)) : "",
                       })}
                     </p>
                     <DetailList
@@ -230,14 +287,12 @@ function StudentImportDialog({
                     />
                   </>
                 )}
-                {m.classId && !m.mapping.class_id && !m.mapping.class_name && (
+                {m.plan.className && (
                   <p>
                     {t("import.assignedClass", {
-                      name: String(
-                        m.availableClasses.find((row) => row.id === m.classId)?.name ?? m.classId,
-                      ),
-                      start: m.year?.interval.start ?? "",
-                      end: m.year?.interval.end ?? "",
+                      name: m.plan.className,
+                      start: year ? dateLabel(year.start) : "",
+                      end: year ? dateLabel(addDays(year.end, -1)) : "",
                     })}
                   </p>
                 )}
@@ -250,69 +305,34 @@ function StudentImportDialog({
                   {t("import.ignored", { columns: m.plan.ignored_source_columns.join(", ") })}
                 </p>
               )}
-              {!!plan.issues.length && (
-                <DetailSection title={t("import.fixIssues")}>
-                  <DataTable
-                    label={t("import.fixIssues")}
-                    rows={plan.issues.slice(issueOffset, issueOffset + m.pageSize)}
-                    getKey={(issue) => `${issue.section}:${issue.row}:${issue.field}:${issue.code}`}
-                    columns={[
-                      {
-                        key: "row",
-                        label: t("import.row"),
-                        render: (issue) => String(issue.row + 1),
-                      },
-                      {
-                        key: "field",
-                        label: t("import.field"),
-                        render: (issue) =>
-                          issue.field && isImportField(issue.field)
-                            ? t(`import.field.${issue.field}`)
-                            : (issue.field ?? t("import.wholeRow")),
-                      },
-                      {
-                        key: "problem",
-                        label: t("import.problem"),
-                        render: (issue) =>
-                          t(
-                            issue.code === "invalid_field"
-                              ? "import.invalidField"
-                              : issue.code === "AUTH_FORBIDDEN"
-                                ? "import.permissionIssue"
-                                : "import.invalidRow",
-                          ),
-                      },
-                    ]}
-                  />
-                  <Pagination
-                    offset={issueOffset}
-                    pageSize={m.pageSize}
-                    count={plan.issues.slice(issueOffset, issueOffset + m.pageSize).length}
-                    total={plan.issues.length}
-                    onChange={setIssueOffset}
-                  />
-                </DetailSection>
+              {m.revoke && !m.expired && (
+                <div>
+                  <Button type="button" variant="secondary" disabled={m.pending} onClick={m.revoke}>
+                    {t("import.revoke")}
+                  </Button>
+                </div>
               )}
-              {!!plan.validation_issues?.length && (
-                <LinkedValidation issues={plan.validation_issues} />
+              {!m.revoked && (
+                <Checkbox
+                  label={t("import.acknowledge")}
+                  checked={m.acknowledged}
+                  onChange={(event) => m.setAcknowledged(event.target.checked)}
+                  disabled={blocked || m.pending}
+                />
               )}
-              {m.expired && <ErrorState message={t("import.expired")} />}
-              {!!m.state.error && (
-                <ErrorState error={m.state.error} onRetry={() => m.state.refetch()} />
-              )}
-              {m.attempted && m.execute.isError && <p role="status">{t("import.retryHint")}</p>}
-              <Checkbox
-                label={t("import.acknowledge")}
-                checked={m.acknowledged}
-                onChange={(event) => m.setAcknowledged(event.target.checked)}
-                disabled={blocked || m.pending}
-              />
             </>
           )
         )}
         {m.preview.error && <ErrorState error={m.preview.error} />}
-        {!m.completed && m.execute.error && <ErrorState error={m.execute.error} />}
-        {m.completed ? (
+        {!m.completed && !m.revoked && m.execute.error && <ErrorState error={m.execute.error} />}
+        {m.revoked ? (
+          <FormActions
+            onCancel={m.close}
+            dirty={m.dirty}
+            onSubmit={m.edit}
+            submitLabel={t("import.edit")}
+          />
+        ) : m.completed ? (
           <FormActions onSubmit={m.close} submitLabel={t("import.finish")} />
         ) : (
           <FormActions
@@ -323,15 +343,7 @@ function StudentImportDialog({
             pending={m.pending}
             status={m.pending ? <p role="status">{t("import.loading")}</p> : undefined}
             onSubmit={m.submit}
-            disabled={
-              m.plan
-                ? blocked || !m.acknowledged
-                : !m.text.trim() ||
-                  m.namesBlocked ||
-                  !m.source.trim() ||
-                  !m.headers.length ||
-                  !Object.keys(m.mapping).length
-            }
+            disabled={m.plan ? blocked || !m.acknowledged : m.previewBlocked}
             submitLabel={t(m.plan ? "import.confirm" : "import.preview")}
           />
         )}

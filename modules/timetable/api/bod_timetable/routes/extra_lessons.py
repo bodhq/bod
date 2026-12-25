@@ -6,6 +6,7 @@ from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.service import authorize, instant, overlaps, require
 from bod_core.operations.configuration import school_zone
 from bod_core.users.models import utcnow
+from bod_school.class_context import display_name
 from bod_school.parent_access import ParentAccessSnapshot
 from bod_school.repository import RosterSnapshot
 from fastapi import Query
@@ -19,9 +20,15 @@ from ..extra_lessons import (
     ExtraPublicRead,
     extra_findings,
 )
+from ..lesson_classes import LessonClasses
 from ..models import ExtraLessonDecisions, ExtraLessonRequests
 from ..planning import command, fail, service
-from ..repository import PlanningSnapshot, referenced_rows
+from ..repository import (
+    PlanningSnapshot,
+    referenced_people,
+    referenced_rows,
+    room_label,
+)
 from ._shared import planning_router
 
 router = planning_router("extra lessons")
@@ -312,6 +319,7 @@ def public_extra_lessons(
             )
         snapshot = PlanningSnapshot(current.repo)
         roster = RosterSnapshot(snapshot)
+        classes = LessonClasses(snapshot)
         parent = (
             ParentAccessSnapshot(current.repo, fresh.person_id)
             if fresh.context_type == "parent"
@@ -352,17 +360,30 @@ def public_extra_lessons(
                     or (fresh.context_type == "student" and fresh.person_id in students)
                     or bool(children & students)
                 )
-            if allowed:
-                visible.append(row)
-        groups = referenced_rows(
-            current.repo, "teaching_groups", {r["group_id"] for r in visible}
-        )
+            if not allowed:
+                continue
+            full_group = manager or fresh.context_type == "teacher"
+            if not full_group:
+                scope = (
+                    {fresh.person_id} if fresh.context_type == "student" else children
+                )
+                if student_id is not None:
+                    scope = scope & {student_id}
+                students = students & scope
+            group = roster.groups[row["group_id"]]
+            visible.append(
+                row
+                | {
+                    "classes": classes.for_day(
+                        students, day, group, include_source=full_group
+                    )
+                }
+            )
         subjects = referenced_rows(
             current.repo, "subjects", {r["subject_id"] for r in visible}
         )
-        users = referenced_rows(
-            current.repo, "users", {r["teacher_id"] for r in visible}
-        )
+        teacher_ids = {r["teacher_id"] for r in visible}
+        teachers = referenced_people(snapshot, teacher_ids)
         rooms = referenced_rows(
             current.repo, "rooms", {r["room_id"] for r in visible if r["room_id"]}
         )
@@ -370,7 +391,7 @@ def public_extra_lessons(
         teacher_absences = snapshot.rows("teacher_unavailability")
         room_absences = snapshot.rows("room_unavailability")
         for row in visible:
-            user = users[row["teacher_id"]]
+            teacher = teachers[row["teacher_id"]]
             unresolved = []
             if row["status"] == "published":
                 for code, field, absences in (
@@ -392,14 +413,10 @@ def public_extra_lessons(
                 ExtraPublicRead.model_validate(
                     row
                     | {
-                        "group_name": groups[row["group_id"]]["name"],
+                        "group_name": roster.groups[row["group_id"]]["name"],
                         "subject_name": subjects[row["subject_id"]]["name"],
-                        "teacher_name": user["display_name"]
-                        or " ".join(
-                            p for p in (user["first_name"], user["last_name"]) if p
-                        )
-                        or user["username"],
-                        "room_name": rooms.get(row["room_id"], {}).get("name"),
+                        "teacher_name": display_name(teacher),
+                        "room_name": room_label(rooms.get(row["room_id"])),
                         "unresolved_reasons": unresolved,
                     }
                 )

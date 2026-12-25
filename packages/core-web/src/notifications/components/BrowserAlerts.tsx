@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { usePagedRows } from "../../api/hooks/usePageSeries";
 import { useAuthStore } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { DateText } from "../../time/components/DateText";
@@ -8,7 +9,7 @@ import { Button } from "../../ui/actions/Button";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
-import { Pagination } from "../../ui/navigation/Pagination";
+import { LoadMore } from "../../ui/navigation/LoadMore";
 import { notificationsApi } from "../api";
 
 async function registerBrowser(key: string, title: string) {
@@ -116,13 +117,16 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
 export function DeliveryHistory({ id }: { id: string }) {
   const { t } = useTranslation();
   const [open, toggle] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const list = useQuery({
-    queryKey: ["notifications", "deliveries", id, offset],
-    enabled: open,
-    gcTime: 0,
-    queryFn: ({ signal }) => notificationsApi.deliveries(id, offset, signal),
-  });
+
+  const list = usePagedRows(
+    (offset) => ({
+      queryKey: ["notifications", "deliveries", id, offset],
+      enabled: open,
+      gcTime: 0,
+      queryFn: ({ signal }) => notificationsApi.deliveries(id, offset, signal),
+    }),
+    10,
+  );
   return (
     <div className="ui-stack" data-compact="true">
       <div>
@@ -145,12 +149,7 @@ export function DeliveryHistory({ id }: { id: string }) {
                 {t("notifications.attempts", { count: row.attempts })}
               </div>
             ))}
-            <Pagination
-              offset={offset}
-              count={list.data.length}
-              pageSize={10}
-              onChange={setOffset}
-            />
+            <LoadMore {...list.continuation} />
           </>
         ))}
     </div>

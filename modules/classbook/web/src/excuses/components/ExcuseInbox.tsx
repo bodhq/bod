@@ -4,9 +4,9 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  MoreRows,
   i18n as moduleI18n,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   useTranslation,
@@ -122,9 +122,8 @@ export function ExcuseInbox() {
               ))}
             </ul>
             {requests.length > pageSize && (
-              <Pagination
+              <MoreRows
                 offset={pageOffset}
-                count={page.length}
                 total={requests.length}
                 pageSize={pageSize}
                 onChange={setOffset}

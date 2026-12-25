@@ -9,16 +9,16 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   ModuleLayout,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordPicker,
   RecordRow,
   TextContent,
   today,
-  usePagedCollection,
+  useCollectionSeries,
   usePermissions,
   useQueryValue,
   useRecordOptions,
@@ -45,7 +45,7 @@ export function PoliciesView({ navigation }: { navigation: ReactNode }) {
     (y) => String(y.starts_on) <= date && date < String(y.ends_on),
   );
   const year = chosenYear || String(currentYear?.id ?? years.rows[0]?.id ?? "");
-  const list = usePagedCollection<PolicyDraftRead>(
+  const list = useCollectionSeries<PolicyDraftRead>(
     "grading",
     "/api/v1/grading/policy-drafts",
     { school_year_id: year },
@@ -76,7 +76,6 @@ export function PoliciesView({ navigation }: { navigation: ReactNode }) {
           onSaved={(id) => {
             setCreate(false);
             setYear(id, { policy: "" });
-            list.setOffset(0);
           }}
         />
       ) : policy ? (
@@ -162,7 +161,6 @@ export function PoliciesView({ navigation }: { navigation: ReactNode }) {
             onChange={(ids) => {
               select("");
               setYear(ids[0] ?? "");
-              list.setOffset(0);
             }}
           />
           {tab === "approved" ? (
@@ -199,14 +197,7 @@ export function PoliciesView({ navigation }: { navigation: ReactNode }) {
               ))}
             </ul>
           )}
-          {tab === "drafts" && (
-            <Pagination
-              offset={list.offset}
-              count={list.data?.length ?? 0}
-              pending={list.isFetching}
-              onChange={list.setOffset}
-            />
-          )}
+          {tab === "drafts" && <LoadMore {...list.continuation} />}
         </Panel>
       )}
     </ModuleLayout>

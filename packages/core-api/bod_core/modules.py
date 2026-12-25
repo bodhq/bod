@@ -11,25 +11,40 @@ from typing import Any
 
 from bod_module_kit import Plugin, select, validate
 
-plugins: dict[str, Plugin] = {}
-for entry in entry_points(group="bod.modules"):
-    plugin = entry.load()()
-    if (
-        not isinstance(plugin, Plugin)
-        or plugin.manifest.get("id") != entry.name
-        or entry.name in plugins
-    ):
-        raise RuntimeError(f"Neplatný nebo duplicitní plugin: {entry.name}")
-    plugins[entry.name] = plugin
-catalog = {identifier: plugin.manifest for identifier, plugin in plugins.items()}
-validate(catalog)
 core_version = version("bod-core")
 runtime_file = os.environ.get("BOD_MODULES_FILE")
+selected: dict[str, Any] | None = None
 if runtime_file:
     descriptor = json.loads(Path(runtime_file).read_text())
     if descriptor.get("core_version") != core_version:
         raise RuntimeError("Instalační lock neodpovídá verzi core.")
     selected = descriptor["modules"]
+    if not isinstance(selected, dict):
+        raise RuntimeError("Instalační lock neobsahuje seznam modulů.")
+
+# pred importem kodu zkontrolujeme vyber a verze v cele instalaci
+entries = {}
+for entry in entry_points(group="bod.modules"):
+    if selected is not None and entry.name not in selected:
+        continue
+    if entry.name in entries:
+        raise RuntimeError(f"Duplicitní plugin: {entry.name}")
+    entries[entry.name] = entry
+if selected is not None:
+    for identifier, record in selected.items():
+        package = entries[identifier].dist if identifier in entries else None
+        if package is None or package.version != record["version"]:
+            raise RuntimeError(f"Instalovaný balíček neodpovídá locku: {identifier}")
+
+plugins: dict[str, Plugin] = {}
+for entry in entries.values():
+    plugin = entry.load()()
+    if not isinstance(plugin, Plugin) or plugin.manifest.get("id") != entry.name:
+        raise RuntimeError(f"Neplatný nebo duplicitní plugin: {entry.name}")
+    plugins[entry.name] = plugin
+catalog = {identifier: plugin.manifest for identifier, plugin in plugins.items()}
+validate(catalog)
+if selected is not None:
     for identifier, record in selected.items():
         if (
             identifier not in plugins

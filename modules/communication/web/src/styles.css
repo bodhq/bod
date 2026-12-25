@@ -128,6 +128,22 @@
   min-height: 0;
   overflow-y: auto;
 }
+.communication-welcome {
+  height: 100%;
+  justify-content: safe center;
+  overflow: auto;
+}
+@container master-detail (max-width: 22rem) {
+  .communication-directory-body:has(.communication-inbox-search) .communication-conversations {
+    flex: none;
+    overflow: visible;
+  }
+}
+.communication-inbox-search {
+  display: grid;
+  gap: var(--bod-space-1);
+  min-width: 0;
+}
 .communication-search-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -339,9 +355,6 @@
   padding: var(--bod-space-1);
   border-block-end: 1px solid var(--theme-border-subtle);
 }
-.communication-context-content {
-  background: var(--theme-surface-100);
-}
 .communication-context-content .communication-directory-body {
   overflow: auto;
 }
@@ -358,15 +371,48 @@
   min-inline-size: 0;
   flex: 1;
 }
-.communication-channel-heading [aria-expanded] > svg:last-child {
+.communication-channel-heading [data-disclosure] > svg:first-child {
   transition: rotate var(--bod-motion-control);
 }
-.communication-channel-heading [aria-expanded="false"] > svg:last-child {
+.communication-channel-heading [data-disclosure][aria-expanded="false"] > svg:first-child {
   rotate: -90deg;
 }
-.communication-team > ul,
-.communication-team > p {
-  margin-inline-start: var(--bod-space-3);
+.communication-team {
+  margin-block-end: var(--bod-space-1);
+}
+.communication-team-name {
+  color: var(--color-text-primary);
+  font-size: var(--bod-type-small);
+  font-weight: var(--bod-type-semibold);
+  line-height: var(--leading-control);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.communication-channel-heading [aria-expanded="true"] .communication-team-name {
+  -webkit-line-clamp: 3;
+}
+.communication-team > ul {
+  margin-inline-start: var(--bod-space-5);
+  padding-inline-start: var(--bod-space-2);
+  border-inline-start: 1px solid var(--theme-border-subtle);
+}
+.communication-channel-name {
+  overflow-wrap: anywhere;
+  font-weight: var(--bod-type-regular);
+}
+.communication-channel-name[data-unread="true"],
+.communication-channel-row [aria-pressed="true"] .communication-channel-name {
+  color: var(--color-text-primary);
+  font-weight: var(--bod-type-semibold);
+}
+@container team-heading (width < 16rem) {
+  .communication-channel-heading .ui-avatar {
+    display: none;
+  }
 }
 .communication-roster {
   min-inline-size: 0;
@@ -430,6 +476,19 @@
   min-width: 0;
   overflow: hidden;
   container: thread / inline-size;
+}
+.communication-thread-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@container thread (max-width: 30rem) {
+  .communication-thread-title {
+    font-size: var(--bod-type-control);
+    line-height: 1.25;
+  }
 }
 .communication-heading-avatar {
   display: flex;
@@ -513,6 +572,11 @@
   margin-block-end: var(--bod-space-2);
   border-block-end: 1px solid var(--theme-border-subtle);
   border-radius: 0;
+}
+@container thread (width >= 22rem) {
+  .communication-timeline[data-context="false"]:has(> .communication-jump) .communication-stream {
+    scroll-padding-block-end: calc(var(--bod-layout-touch) + var(--bod-space-2));
+  }
 }
 .communication-older,
 .communication-newer,
@@ -625,7 +689,7 @@
   }
 }
 .communication-message[data-compact="true"] {
-  padding-block: 0;
+  padding-block: 0 var(--bod-space-1);
 }
 .communication-message[data-compact="true"]:has(.communication-record, .media-record) {
   padding-block: var(--bod-space-1);
@@ -656,36 +720,19 @@
   overflow-wrap: anywhere;
 }
 .communication-message-copy time,
-.communication-compact-time,
 .communication-message-identity small,
 .communication-delivery {
   font-size: var(--bod-type-caption);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
 }
-.communication-compact-time {
-  align-self: start;
-  display: grid;
-  align-items: center;
-  min-height: var(--bod-layout-inline-action);
-  opacity: 0;
-  line-height: 1.5rem;
-}
-.communication-message:is(:hover, :focus-within) .communication-compact-time {
-  opacity: 1;
-}
 .communication-message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: var(--leading-copy);
 }
 .communication-message[data-deleted="true"] .communication-message-text {
   color: var(--color-text-secondary);
   font-style: italic;
-}
-.communication-message[data-compact="true"][data-editing="false"] .communication-message-text {
-  padding-block-start: max(0px, calc((var(--bod-layout-inline-action) - 1.5em) / 2));
-  padding-block-end: var(--bod-space-1);
 }
 .communication-message-text > strong {
   color: var(--color-primary-accessible);
@@ -722,6 +769,52 @@
   float: inline-end;
   margin-inline-start: var(--bod-space-2);
 }
+.communication-message[data-chat="true"] {
+  align-items: start;
+}
+.communication-message[data-chat="true"][data-own="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.communication-message[data-chat="true"][data-own="true"] .communication-message-avatar {
+  display: none;
+}
+.communication-message[data-chat="true"] .communication-message-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--bod-space-1);
+  max-inline-size: 42rem;
+}
+.communication-message[data-chat="true"][data-own="true"] .communication-message-content {
+  margin-inline-start: auto;
+  justify-items: end;
+}
+.communication-message[data-chat="true"][data-own="true"] .communication-message-content > header {
+  order: 1;
+}
+.communication-message[data-chat="true"][data-editing="true"] .communication-message-content {
+  max-inline-size: none;
+}
+.communication-message[data-chat="true"] .communication-message-tools {
+  float: none;
+  margin: 0;
+  flex: none;
+}
+.communication-menu-reactions {
+  display: none;
+}
+@media (hover: none), (pointer: coarse) {
+  .communication-add-reaction {
+    display: none;
+  }
+  .communication-menu-reactions {
+    display: block;
+    min-width: 0;
+  }
+  .ui-action-menu:has(> .communication-menu-reactions [data-expanded="true"])
+    > :not(.communication-menu-reactions) {
+    visibility: hidden;
+  }
+}
 .communication-message[data-editing="true"] .communication-message-tools {
   display: none;
 }
@@ -731,7 +824,11 @@
     pointer-events: none;
     transition: opacity var(--bod-motion-instant);
   }
-  .communication-message:is(:hover, :focus-within, :has([aria-expanded="true"])) {
+  .communication-message:not([data-chat="true"]):is(
+    :hover,
+    :focus-within,
+    :has([aria-expanded="true"])
+  ) {
     background: var(--theme-surface-hover);
   }
   .communication-message:is(:hover, :focus-within, :has([aria-expanded="true"], [aria-busy="true"]))
@@ -741,14 +838,14 @@
   }
 }
 @container thread (width < 34rem) {
-  .communication-reaction-shortcut {
-    display: none;
-  }
-  .communication-message-copy header:not(.sr-only) {
+  .communication-message:not([data-chat="true"]) .communication-message-copy header:not(.sr-only) {
     min-height: var(--bod-layout-inline-action);
     align-items: center;
   }
-  .communication-message-copy header:not(.sr-only) + * {
+  .communication-message:not([data-chat="true"])
+    .communication-message-copy
+    header:not(.sr-only)
+    + * {
     clear: inline-end;
   }
 }
@@ -878,7 +975,36 @@
     gap: var(--bod-space-1);
   }
 }
+@container thread (width < 22rem) {
+  .communication-jump-label {
+    display: none;
+  }
+  .communication-timeline {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .communication-jump {
+    position: static;
+    padding-inline: var(--bod-space-2);
+    justify-content: flex-end;
+  }
+}
 @container thread (width < 18rem) {
+  .communication-message[data-chat="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .communication-message[data-chat="true"] .communication-message-avatar:not(:empty) {
+    position: absolute;
+    inset-inline-start: var(--bod-space-1);
+    inset-block-start: var(--bod-space-2);
+    z-index: 1;
+  }
+  .communication-message[data-chat="true"]:has(.communication-message-avatar:not(:empty))
+    .communication-message-content
+    > header {
+    padding-inline-start: calc(max(2rem, var(--bod-layout-touch)) + var(--bod-space-2));
+    min-block-size: max(2rem, var(--bod-layout-touch));
+  }
   .communication-compose-line {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr);
@@ -911,8 +1037,7 @@
   }
 }
 @media (hover: none), (pointer: coarse) {
-  .communication-quick-action,
-  .communication-reaction-shortcut {
+  .communication-quick-action {
     display: none;
   }
 }
@@ -958,7 +1083,7 @@
 }
 .communication-thread-layout[data-split="false"] > .communication-context-panel {
   transform: translateX(100%);
-  background: var(--theme-surface-100);
+  background: var(--theme-surface-0);
   transition:
     transform var(--bod-motion-sidebar) var(--bod-easing-sidebar),
     visibility 0s var(--bod-motion-sidebar);
@@ -1001,22 +1126,13 @@
   .communication-channel-row .communication-last {
     display: flex;
   }
-  .communication-team > ul {
-    margin-inline-start: 0;
-  }
   .communication-roster-list {
     max-block-size: clamp(10rem, 32dvh, 22rem);
   }
 }
-.communication-team-name {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.communication-last:empty {
+  display: none;
 }
-
 .communication-record-kind {
   display: none;
 }
@@ -1044,9 +1160,6 @@
       .communication-record-copy small,
       .communication-record-heading > :first-child > svg:first-child
     ) {
-    display: none;
-  }
-  .communication-message:has(.communication-record-kind) .communication-reaction-shortcut {
     display: none;
   }
 }
@@ -1088,13 +1201,6 @@
   font-weight: normal;
 }
 
-.communication-message-avatar .communication-sent {
-  position: absolute;
-  top: calc((var(--bod-layout-inline-action) - 14px) / 2);
-}
-.communication-message:is(:hover, :focus-within) .communication-message-avatar .communication-sent {
-  visibility: hidden;
-}
 .communication-message[data-editing="true"] form {
   transition:
     opacity var(--bod-motion-control),

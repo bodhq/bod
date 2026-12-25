@@ -84,6 +84,7 @@ export function usePlannerWorkspace({
     availableVersions.find((row) => row.status === "draft") ??
     availableVersions[0];
   const needsPlan = [
+    "prepare",
     "blocks",
     "cycle",
     "teaching",
@@ -104,10 +105,21 @@ export function usePlannerWorkspace({
   return {
     getResource,
     hasSchoolYear: !!scope?.defaults.school_year_id,
+    assemblyGroup:
+      step === "groups"
+        ? params.get("planningGroup")
+        : step === "teaching"
+          ? params.get("loadGroup")
+          : null,
     stepHref: (value: string, nextTab = "") => {
       const query = new URLSearchParams(params);
       query.set("step", value);
       query.delete("record");
+      query.delete("groupClass");
+      const selectedGroup = params.get("planningGroup");
+      if (value === "teaching" && step === "groups" && selectedGroup)
+        query.set("loadGroup", selectedGroup);
+      else if (value !== "teaching") query.delete("loadGroup");
       query.delete("section");
       if (value !== "teaching") query.delete("loadAssignment");
       if (activePlanId) query.set("plan", activePlanId);

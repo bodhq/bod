@@ -1,8 +1,7 @@
-import type { ComponentType } from "react";
 import type { RoomBookingProps } from "../../public";
 
 import {
-  DateTimePicker,
+  DateTimeRangePicker,
   localInstant,
   NavigationButton,
   PanelToolbar,
@@ -17,7 +16,7 @@ function WithoutBooking({ children }: RoomBookingProps) {
   return children();
 }
 export function useRoomBooking() {
-  return useExtension<ComponentType<RoomBookingProps>>("rooms.booking") ?? WithoutBooking;
+  return useExtension("rooms.booking") ?? WithoutBooking;
 }
 
 export function currentPeriod(minutes = 45): Period {
@@ -58,20 +57,11 @@ export function RoomPeriod({
           </NavigationButton>
         ))}
       </PanelToolbar>
-      <div className="ui-form-grid">
-        <DateTimePicker
-          label={t("finder.starts")}
-          value={v.starts}
-          required
-          onChange={(starts) => set({ ...v, starts })}
-        />
-        <DateTimePicker
-          label={t("finder.ends")}
-          value={v.ends}
-          required
-          onChange={(ends) => set({ ...v, ends })}
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        value={{ from: v.starts, to: v.ends }}
+        onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
+      />
     </>
   );
 }

@@ -9,16 +9,16 @@ import {
   ErrorState,
   isSchoolDate,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
+  usePageSeries,
   usePermissions,
   useReferenceNames,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { eventImpactQueries } from "../api";
+import { eventImpactQueries, impactLimits } from "../api";
 
 export function EnrollmentTeachingImpact(props: EnrollmentImpactProps) {
   return EnrollmentTeachingImpact.canAccess(usePermissions()) ? (
@@ -31,7 +31,7 @@ EnrollmentTeachingImpact.canAccess = (can: ReturnType<typeof usePermissions>) =>
 function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
   const { t } = useTranslation("timetable");
   const names = useReferenceNames(["users"]);
-  const [offset, setOffset] = useState(0);
+
   const [period, setPeriod] = useState(() => ({
     from: preview.effective_on,
     to:
@@ -51,7 +51,16 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
     date_from: period.from,
     date_to: valid ? addDays(period.to, 1) : period.to,
   };
-  const query = useQuery(eventImpactQueries.enrollment(body, offset, valid && !disabled));
+  const query = usePageSeries(
+    (offset) => eventImpactQueries.enrollment(body, offset, valid && !disabled),
+    {
+      size: impactLimits.enrollment,
+      revision: (page) => page.teaching_revision,
+      count: (p) => p.lessons.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], lessons: pages.flatMap((p) => p.lessons) }),
+    },
+  );
   return (
     <DetailSection title={t("eventImpact.enrollmentTitle")}>
       <div className="ui-stack">
@@ -67,7 +76,6 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
               max={addDays(preview.planned_until, -1)}
               onChange={(value) => {
                 setPeriod(value);
-                setOffset(0);
               }}
               error={valid ? undefined : t("eventImpact.invalidPeriod")}
             />
@@ -144,14 +152,7 @@ function TeachingImpact({ request, preview, disabled }: EnrollmentImpactProps) {
                       ))}
                     </ul>
                   )}
-                  <Pagination
-                    offset={offset}
-                    pageSize={30}
-                    count={query.data.lessons.length}
-                    total={query.data.total}
-                    onChange={setOffset}
-                    pending={query.isFetching}
-                  />
+                  <LoadMore {...query.continuation} />
                 </>
               )
             )}

@@ -13,10 +13,18 @@ import { DataTable } from "../../ui/layout/DataTable";
 import { Link } from "../../ui/navigation/Link";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { Dialog } from "../../ui/overlays/Dialog";
+import { Tooltip } from "../../ui/overlays/Tooltip";
 import { previewTable } from "../delimited";
 import { useAttachmentPreview } from "../hooks/useAttachments";
-import { isMediaImage, mediaFormats, mediaPath } from "../upload";
-import { FileSummary } from "./FileSummary";
+import {
+  isMediaImage,
+  isMediaSource,
+  mediaFormat,
+  mediaPath,
+  mediaPreview,
+  mediaType,
+} from "../upload";
+import { FileSummary, fileSize } from "./FileSummary";
 import { MediaPager, MediaViewport } from "./MediaViewport";
 import { PdfPreview } from "./PdfPreview";
 
@@ -53,14 +61,14 @@ export function AttachmentPreview({
   attachment,
   ...props
 }: PreviewProps & { id: string; attachment?: MediaAttachmentRead }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const query = useAttachmentPreview(id);
   const file = query.data?.id === id ? query.data : undefined;
   const inline = `${mediaPath(id)}/inline`;
   const visual =
     file?.kind === "inline" &&
     file.inline_url === inline &&
-    (isMediaImage(file.content_type) || file.content_type === "application/pdf")
+    mediaPreview(file.content_type) === "inline"
       ? { src: inline, type: file.content_type }
       : undefined;
   return (
@@ -72,7 +80,12 @@ export function AttachmentPreview({
       summary={
         attachment && (
           <>
-            <FileSummary type={attachment.content_type} size={attachment.size_bytes} />
+            <FileSummary
+              name={attachment.filename}
+              hideName
+              type={attachment.content_type}
+              size={attachment.size_bytes}
+            />
             <span className="media-meta">
               {t("media.added")} <DateText value={attachment.created_at} includeTime />
             </span>
@@ -91,6 +104,30 @@ export function AttachmentPreview({
           text={file.text}
           truncated={file.truncated}
         />
+      ) : file?.kind === "archive" && file.entries ? (
+        <div className="media-archive ui-stack">
+          <strong>{t("media.archiveContents")}</strong>
+          {file.entries.length ? (
+            <ul className="ui-stack">
+              {file.entries.map((entry) => (
+                <li key={entry.name}>
+                  <bdi>{entry.name}</bdi>
+                  <span className="media-meta">{fileSize(entry.size_bytes, i18n.language)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{t("media.archiveEmpty")}</p>
+          )}
+          {file.truncated && <p>{t("media.previewTruncated")}</p>}
+        </div>
+      ) : file?.kind === "download" ? (
+        <div className="ui-stack">
+          {attachment && (
+            <FileSummary name={name} type={file.content_type} size={attachment.size_bytes} />
+          )}
+          <p>{t("media.downloadOnly")}</p>
+        </div>
       ) : (
         <EmptyState title={t("media.previewUnavailable")} />
       )}
@@ -130,7 +167,7 @@ function PreviewDialog({
         event.shiftKey
       )
         return;
-      if (event.target instanceof Element && event.target.closest("pre")) return;
+      if (event.target instanceof Element && event.target.closest("pre, audio, video")) return;
       if (dialog.querySelector(".media-zoomed")) return;
       const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
       const next = gallery.index + direction;
@@ -155,54 +192,67 @@ function PreviewDialog({
     <Dialog
       open
       size="wide"
-      className="media-dialog"
-      title={name}
+      className="ui-viewer media-dialog"
+      title={
+        details ? (
+          t("media.details")
+        ) : (
+          <Tooltip label={name}>
+            <span dir="auto">{name}</span>
+          </Tooltip>
+        )
+      }
       onClose={onClose}
       showCancel
       contentKey={id}
       headerActions={
-        <div className="media-actions">
-          {sourceAction && (
+        <>
+          {pager}
+          <div className="ui-viewer-actions">
+            {sourceAction && (
+              <NavigationButton
+                title={sourceAction.label}
+                aria-label={sourceAction.label}
+                onClick={() => {
+                  onClose();
+                  sourceAction.open();
+                }}
+              >
+                <CornerUpRight />
+              </NavigationButton>
+            )}
             <NavigationButton
-              title={sourceAction.label}
-              aria-label={sourceAction.label}
-              onClick={() => {
-                onClose();
-                sourceAction.open();
-              }}
+              title={t("media.details")}
+              aria-label={t("media.details")}
+              aria-expanded={details}
+              aria-controls={detailsId}
+              onClick={() => setDetails(!details)}
             >
-              <CornerUpRight />
+              <Info />
             </NavigationButton>
-          )}
-          <NavigationButton
-            title={t("media.details")}
-            aria-label={t("media.details")}
-            aria-expanded={details}
-            aria-controls={detailsId}
-            onClick={() => setDetails(!details)}
-          >
-            <Info />
-          </NavigationButton>
-          {id && <AttachmentDownload id={id} name={name} />}
-        </div>
+            {id && <AttachmentDownload id={id} name={name} />}
+          </div>
+        </>
       }
     >
-      <div className="media-viewer" ref={root}>
+      <div className="media-viewer" ref={root} data-gallery={!!gallery || undefined}>
         <div id={detailsId} className="media-details" hidden={!details}>
+          <strong dir="auto">{name}</strong>
           {sourceLabel && <p>{sourceLabel}</p>}
-          <div className="media-toolbar">{summary}</div>
+          {summary && <div className="media-toolbar">{summary}</div>}
         </div>
         {visual ? (
-          <VisualPreview key={visual.src} {...visual} name={name} tools={pager} details={details} />
+          <VisualPreview key={visual.src} {...visual} name={name} details={details} />
         ) : (
-          <>
-            <div className="media-document">{children}</div>
-            {pager && <div className="media-tools">{pager}</div>}
-          </>
+          <div className="media-document">{children}</div>
         )}
       </div>
     </Dialog>
   );
+}
+
+function isPlainText(type: string) {
+  return isMediaSource(type) || type.startsWith("text/") || type === "application/json";
 }
 
 function TextPreview({
@@ -215,13 +265,16 @@ function TextPreview({
   truncated?: boolean;
 }) {
   const { t } = useTranslation();
-  const format = mediaFormats.get(type);
+  const format = mediaFormat(type);
   const table =
-    format === "CSV" || format === "XLSX" ? previewTable(text, format === "XLSX") : null;
+    format === "CSV" || format === "TSV" || format === "XLSX"
+      ? previewTable(text, format !== "CSV")
+      : null;
   const [plain, setPlain] = useState(false);
   return (
     <div className="ui-stack">
-      {!type.startsWith("text/") && (
+      {isMediaSource(type) && <p className="media-meta">{t("media.sourcePreview")}</p>}
+      {!isPlainText(type) && (
         <p className="media-meta">
           {t(
             format === "XLSX"
@@ -258,7 +311,9 @@ function TextPreview({
           />
         </div>
       ) : (
-        <pre className="media-text">{text}</pre>
+        <pre className="media-text" dir={isMediaSource(type) ? "ltr" : "auto"}>
+          {text}
+        </pre>
       )}
       {truncated && <p>{t("media.previewTruncated")}</p>}
     </div>
@@ -269,13 +324,11 @@ function VisualPreview({
   src,
   type,
   name,
-  tools,
   details,
 }: {
   src: string;
   type: string;
   name: string;
-  tools: ReactNode;
   details: boolean;
 }) {
   const { t } = useTranslation();
@@ -284,21 +337,34 @@ function VisualPreview({
   const fail = useCallback(() => setFailed(true), []);
   if (failed)
     return (
-      <>
-        <div className="media-document">
-          <EmptyState title={t("media.previewUnavailable")} />
-        </div>
-        {tools && <div className="media-tools">{tools}</div>}
-      </>
+      <div className="media-document">
+        <EmptyState title={t("media.previewUnavailable")} />
+      </div>
     );
-  if (!isMediaImage(type)) return <PdfPreview src={src} name={name} onError={fail} tools={tools} />;
+  if (type.startsWith("audio/") || type.startsWith("video/")) {
+    const Player = type.startsWith("audio/") ? "audio" : "video";
+    return (
+      <div className="media-playback">
+        <Player
+          controls
+          playsInline
+          preload="metadata"
+          aria-label={name}
+          src={src}
+          onError={fail}
+        />
+      </div>
+    );
+  }
+  if (!isMediaImage(type)) return <PdfPreview src={src} name={name} onError={fail} />;
   return (
     <>
       {details && dimensions && <span className="media-meta media-dimensions">{dimensions}</span>}
-      <MediaViewport ready={!!dimensions} tools={tools}>
+      <MediaViewport ready={!!dimensions}>
         {!dimensions && <LoadingState layout="inline" />}
         <img
           src={src}
+          data-vector={type === "image/svg+xml" || undefined}
           alt={name}
           draggable={false}
           onError={fail}
@@ -315,17 +381,21 @@ export function LocalAttachment({ file }: { file: File }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
-  const image = isMediaImage(file.type);
-  const needUrl = image || file.type === "application/pdf";
+  const type = mediaType(file);
+  // SVG zobrazime az po kontrole, z puvodniho XML nevytvarime blob URL
+  const vector = type === "image/svg+xml";
+  const needUrl = !vector && mediaPreview(type) === "inline";
   useEffect(() => {
     if (!needUrl) {
       setUrl("");
       return;
     }
-    const objectUrl = URL.createObjectURL(file);
+    const objectUrl = URL.createObjectURL(
+      file.type === type ? file : file.slice(0, file.size, type),
+    );
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
-  }, [file, needUrl]);
+  }, [file, needUrl, type]);
   return (
     <>
       <NavigationButton
@@ -336,20 +406,30 @@ export function LocalAttachment({ file }: { file: File }) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <FileSummary src={url} name={file.name} type={file.type} size={file.size} />
+        <FileSummary src={url} name={file.name} type={type} size={file.size} />
       </NavigationButton>
       {open && (
         <PreviewDialog
           name={file.name}
           sourceLabel={t("media.queued")}
-          summary={<FileSummary type={file.type} size={file.size} />}
-          visual={needUrl && url ? { src: url, type: file.type } : undefined}
+          summary={<FileSummary name={file.name} hideName type={type} size={file.size} />}
+          visual={needUrl && url ? { src: url, type } : undefined}
           onClose={() => setOpen(false)}
         >
-          {file.type.startsWith("text/") ? (
-            <LocalText file={file} />
+          {isPlainText(type) ? (
+            <LocalText file={file} type={type} />
+          ) : vector ? (
+            <p>{t("media.vectorPending")}</p>
           ) : (
-            <p>{t("media.afterUpload")}</p>
+            <p>
+              {t(
+                mediaPreview(type) === "download"
+                  ? "media.downloadOnly"
+                  : mediaPreview(type) === "archive"
+                    ? "media.archivePending"
+                    : "media.afterUpload",
+              )}
+            </p>
           )}
         </PreviewDialog>
       )}
@@ -357,7 +437,7 @@ export function LocalAttachment({ file }: { file: File }) {
   );
 }
 
-function LocalText({ file }: { file: File }) {
+function LocalText({ file, type }: { file: File; type: string }) {
   const [content, setContent] = useState<ReactNode>(<LoadingState />);
   useEffect(() => {
     let disposed = false;
@@ -368,11 +448,7 @@ function LocalText({ file }: { file: File }) {
         (text) => {
           if (!disposed)
             setContent(
-              <TextPreview
-                type={file.type}
-                text={text.slice(0, 8000)}
-                truncated={text.length > 8000}
-              />,
+              <TextPreview type={type} text={text.slice(0, 8000)} truncated={text.length > 8000} />,
             );
         },
         (error) => {
@@ -382,6 +458,6 @@ function LocalText({ file }: { file: File }) {
     return () => {
       disposed = true;
     };
-  }, [file]);
+  }, [file, type]);
   return content;
 }

@@ -27,6 +27,7 @@ function RoomTransferLink({ from, to }: { from: string; to?: string }) {
 
 export default {
   ...definition,
+  extensionVersion: 1,
   extensions: {
     "rooms.transfer-link": RoomTransferLink,
     "rooms.equipment-requirements": EquipmentRequirements,

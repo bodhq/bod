@@ -40,6 +40,7 @@ export function TimetableView() {
       ) : (
         <SchoolYearScope
           compact
+          inline
           beforeChange={navigate}
           source={{ key: "timetable-planning", load: workspaceApi.schoolYears }}
         >

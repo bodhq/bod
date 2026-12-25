@@ -10,6 +10,7 @@ import { defineConfig } from "astro/config";
 
 import { documentationMarkdown } from "./src/markdown";
 import { community, guides, schoolLinks, technicalGuides } from "./src/navigation";
+import { sourceFile, sourceRoot } from "./src/repository";
 
 const workspace = fileURLToPath(new URL("../../", import.meta.url));
 const iconVersion = createHash("sha256")
@@ -31,7 +32,8 @@ export default defineConfig({
   devToolbar: { enabled: false },
   markdown: {
     processor: unified({
-      remarkPlugins: [documentationMarkdown],
+      // revize v konfiguraci zneplatni i ulozene html nezmenenych stranek
+      remarkPlugins: [[documentationMarkdown, { sourceFile, sourceRoot }]],
     }),
   },
   vite: {

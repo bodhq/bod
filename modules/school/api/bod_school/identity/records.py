@@ -11,6 +11,7 @@ from bod_core.users.models import utcnow
 from ..models import IdentityField
 from ..parent_access import school_today
 from ..registry.models import RegistryReportingRecord
+from ..registry.report_access import ReportPermission
 from ..registry.report_profile import PROFILE_ID, decrypt, encrypt
 from .access import Rights
 from .schemas import FieldName, IdentityValue, SchoolField, VerifiedValue
@@ -154,6 +155,7 @@ def write(
     selected = set(verified.update_draft_ids)
     if selected:
         current.access.require(actor, "registry.manage")
+        current.access.require(actor, ReportPermission.WRITE.for_actor(actor))
         if not selected.issubset(state.draft_ids):
             reject("identity_draft_unavailable", "Podklad již není rozpracovaný.")
         for row in latest(repo, sid, field):

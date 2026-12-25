@@ -115,7 +115,7 @@ export const cs = {
   "generator.publishSeparate": "Zveřejnění rozvrhu pro žáky a učitele je samostatný krok.",
   "generator.allFindings": "Všechny nálezy",
   "generator.acceptImpact":
-    "Uložíte návrh do pracovní varianty „{{version}}“. Upravená rozmístění: {{changed}}. Doplněné hodiny: {{added}}. Odebrané hodiny: {{removed}}.",
+    "Uložíte celý návrh do pracovní varianty „{{version}}“. Upravená rozmístění: {{changed}}. Doplněné hodiny: {{added}}. Odebrané hodiny: {{removed}}.",
   "generator.acceptPreferencesHint":
     "Některá přání zůstávají nesplněná. Zveřejnění rozvrhu je samostatný krok.",
   "generator.phase.queued": "Čeká na spuštění",
@@ -172,6 +172,10 @@ export const cs = {
     "Původní stav a návrh podle stejných pravidel za celé období varianty. Nižší penalizace je lepší; nula sama nepotvrzuje splnění povinných podmínek.",
   "generator.previewView": "Prohlížení návrhu",
   "generator.previewTimetable": "Rozvrh",
+  "generator.findChange": "Hledat změnu podle výuky, vyučujícího nebo učebny",
+  "generator.noMatch": "Zadanému hledání neodpovídá žádná změna.",
+  "generator.matchCount": "Nalezené změny ({{count}} z {{total}}). Použije se celý návrh.",
+  "generator.showEveryChange": "Zobrazit všechny změny",
   "generator.previewChanges": "Změny ({{count}})",
   "generator.previewSide": "Zobrazené rozmístění",
   "generator.original": "Původní",
@@ -233,6 +237,9 @@ export const cs = {
   "generator.blockedRun": "Tento běh nemá úspěšně dokončený výsledek k převzetí.",
   "generator.blockedInvalid":
     "Aktuální kontrola nedovoluje výsledek převzít. Opravte uvedené kolize nebo podklady a spusťte nové sestavení.",
+  "generator.linkedAssignments": "Další úvazky v propojených blocích ({{count}})",
+  "generator.emptySelection":
+    "Výběr neobsahuje žádné úvazky. Změňte rozsah nebo výběr v ručním sestavení.",
   "generator.filteredHint":
     "Souběžné a navazující hodiny zůstávají propojené. Před uložením si prohlédnete celý výsledek.",
   "generator.lockedInputs":
@@ -438,7 +445,7 @@ export const en = {
     "Publishing the timetable for students and teachers is a separate step.",
   "generator.allFindings": "All findings",
   "generator.acceptImpact":
-    "Save the candidate to draft “{{version}}”. Changed placements: {{changed}}. Added lessons: {{added}}. Removed lessons: {{removed}}.",
+    "Save the entire candidate to draft “{{version}}”. Changed placements: {{changed}}. Added lessons: {{added}}. Removed lessons: {{removed}}.",
   "generator.acceptPreferencesHint":
     "Some preferences remain unmet. Publishing is a separate step.",
   "generator.phase.queued": "Waiting to start",
@@ -495,6 +502,11 @@ export const en = {
     "Original and proposed timetables use the same rules over the full validity period. A lower penalty is better; zero alone does not confirm required constraints.",
   "generator.previewView": "Proposal view",
   "generator.previewTimetable": "Timetable",
+  "generator.findChange": "Find a change by assignment, teacher or room",
+  "generator.noMatch": "No changes match your search.",
+  "generator.matchCount":
+    "Matching changes ({{count}} of {{total}}). The entire proposal will be applied.",
+  "generator.showEveryChange": "Show all changes",
   "generator.previewChanges": "Changes ({{count}})",
   "generator.previewSide": "Displayed arrangement",
   "generator.original": "Original",
@@ -556,6 +568,9 @@ export const en = {
   "generator.blockedRun": "This run has no successfully completed result to accept.",
   "generator.blockedInvalid":
     "The current validation prevents accepting this result. Resolve the listed conflicts or input issues and start a new run.",
+  "generator.linkedAssignments": "Additional assignments in linked blocks ({{count}})",
+  "generator.emptySelection":
+    "No assignments are selected. Change the scope or the selection in the manual editor.",
   "generator.filteredHint":
     "Parallel and consecutive lessons stay linked. Review the entire result before applying it.",
   "generator.lockedInputs":

@@ -2,7 +2,7 @@ import type { PublicationContext, TimetableIssue } from "@bod/api-client/types.g
 
 import { cs as analysisCs } from "../../i18n/planning/analysis";
 
-export function findingTitleKey(issue: TimetableIssue) {
+export function findingTitleKey(issue: Pick<TimetableIssue, "code">) {
   const key = `analysis.${issue.code}`;
   return Object.hasOwn(analysisCs, key)
     ? (key as "analysis.otherFinding")

@@ -247,15 +247,7 @@ def update_assignment(
                 current.repo.add(assignment_version(entity, fresh.user.id))
             current.repo.add(entity)
             current.repo.flush()
-            current.access.repo.audit(
-                fresh,
-                "assignments.updated",
-                "school_assignments",
-                str(entity.id),
-                before=old,
-                after=entity.model_dump(mode="json") | {"reason": payload.reason},
-                operation="updated",
-            )
+            audit(current, fresh, "assignments.updated", entity, old)
             if entity.status == "published":
                 emit(
                     current.repo,
@@ -325,15 +317,7 @@ def assignment_lifecycle(
             entity.updated_at = utcnow()
             current.repo.add(entity)
             current.repo.flush()
-            current.access.repo.audit(
-                fresh,
-                "assignments.lifecycle_changed",
-                "school_assignments",
-                str(entity.id),
-                before={"status": old["status"]},
-                after={"status": entity.status, "reason": payload.reason},
-                operation="updated",
-            )
+            audit(current, fresh, "assignments.lifecycle_changed", entity, old)
             emit(
                 current.repo,
                 recipient_kind="person",

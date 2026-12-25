@@ -11,7 +11,7 @@ import {
   CommandForm,
   ContentColumns,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailSection,
   ErrorState,
   Input,
@@ -139,17 +139,10 @@ export function SeriesChange({
           </DetailSection>
           {changing && (
             <>
-              <DateTimePicker
+              <DateTimeRangePicker
                 required
-                label={t("starts")}
-                value={values.starts_at}
-                onChange={(starts_at) => update({ starts_at })}
-              />
-              <DateTimePicker
-                required
-                label={t("ends")}
-                value={values.ends_at}
-                onChange={(ends_at) => update({ ends_at })}
+                value={{ from: values.starts_at, to: values.ends_at }}
+                onChange={({ from: starts_at, to: ends_at }) => update({ starts_at, ends_at })}
               />
               {!interval && <p role="alert">{t("booking.intervalHint")}</p>}
               {!room && (

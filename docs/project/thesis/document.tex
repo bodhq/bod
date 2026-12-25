@@ -1,25 +1,31 @@
 \begin{document}
 \MakeTitlePage
+\hypersetup{pageanchor=false}
 \pagenumbering{gobble}
 \setcounter{page}{2}
 \includepdf[pages=-]{../assignments/prochazkaelias23-zadani.pdf}
 \includepdf[pages=-]{../assignments/nagyfilip23-zadani.pdf}
 
 \section*{Anotace}
-Práce se zabývá návrhem modulárního školního informačního systému bod se
-zaměřením na správu rozvrhu, učeben a výukových skupin. Zahrnuje návrh
-uživatelského rozhraní, backendu a databáze. Dokument je pracovní osnovou; popis implementace,
-výsledky testování a závěry budou doplňovány podle skutečného stavu projektu.
+Práce popisuje návrh modulárního školního informačního systému bod.
+Na příkladu změny učebny ukazuje, jak rozvrhář zkontroluje návrh před
+uložením a jak může pokračovat po souběžné úpravě jiným uživatelem.
+V pokusu se dvěma relacemi server odmítl zastaralý návrh. Po načtení
+aktuálního rozvrhu a nové kontrole se podařilo zachovat obě změny.
+Ověření proběhlo na datech fiktivní školy. Tato pracovní verze se
+soustředí na webového klienta a jeho komunikaci se serverem.
 
 \section*{Klíčová slova}
 školní informační systém, rozvrh, výukové skupiny, učebny, webová aplikace
 
 \section*{Annotation}
-The project concerns the design of bod, a modular school information system
-focused on timetables, classrooms and teaching groups. It covers the design
-of the user interface, backend and database. This document is a working outline;
-implementation details, test results and conclusions will be added as the
-project progresses.
+This thesis describes the design of bod, a modular school information
+system. A classroom change illustrates how a timetable editor can review
+a proposal before saving it and recover when another user has modified
+the same timetable. In a two-session experiment, the server rejected
+a stale proposal. Reloading the timetable and reviewing the proposal
+again preserved both changes. The experiment used fictional school data.
+This draft focuses on the web client and its interaction with the server.
 
 \section*{Key words}
 school information system, timetable, teaching groups, classrooms, web application
@@ -54,6 +60,7 @@ Eliáš Jan Procházka & Filip Nagy
 \edef\FirstTextPage{\arabic{page}}
 \pagenumbering{arabic}
 \setcounter{page}{\FirstTextPage}
+\hypersetup{pageanchor=true}
 
 \tocchapter{Úvod}
 Školní informační systém propojuje správu uživatelů, výukových skupin,
@@ -63,8 +70,25 @@ systému a datový model podle přiložených zadání.
 
 \chapter{Analýza požadavků}
 \section{Práce rozvrháře}
-Kapitola bude obsahovat popis přípravy úvazků, dělení skupin a kontroly
-kolizí. Poznatky z konzultací budou odlišeny od implementovaných funkcí.
+Rozvrhář potřebuje nejprve určit, kdo má koho učit a kolik hodin výuky
+připadá na daný týden. Tyto údaje tvoří úvazek. Teprve při umístění
+konkrétní hodiny volí den, čas a učebnu. Při dělené výuce mohou dvě skupiny
+stejné třídy pracovat současně. Shodné označení třídy a stejný čas proto
+samy o sobě nestačí k rozhodnutí, zda lze obě hodiny uskutečnit.
+
+Uvažujme přesun jedné hodiny matematiky do jiné místnosti. Rozvrhář
+potřebuje v náhledu odlišit tři situace. Pokud je cílová učebna obsazená,
+musí hledat jiné umístění. Pokud chybí informace o době přechodu mezi
+budovami, musí sám posoudit proveditelnost přesunu. Pokud se mezitím změnil
+rozvrh, musí nejprve zjistit, zda původní záměr stále dává smysl.
+Každá situace vyžaduje jiný další krok.
+
+\section{Podmínky přijetí změny}
+Pro ověření souběhu jsme zvolili dvě úpravy různých dnů téže pracovní
+verze. Úspěch lze posoudit ze tří pozorování. Odmítnutý druhý zápis
+ponechá první změnu v platnosti. Po nové kontrole budou v rozvrhu obě
+úpravy. Vrácení poslední úpravy pak zachová první změnu i všechny
+nedotčené termíny. Zveřejnění rozvrhu není součástí tohoto postupu.
 
 \section{Rozdělení práce}
 Eliáš Jan Procházka zpracovává frontend a uživatelské rozhraní
@@ -72,25 +96,98 @@ Eliáš Jan Procházka zpracovává frontend a uživatelské rozhraní
 (kapitola~\ref{chap:backend}). Analýza požadavků a návrh architektury jsou společné.
 
 \chapter{Návrh řešení}
-Kapitola bude popisovat hranice modulů, vazbu frontendu a API a způsob
-správy dat. Diagramy musí odpovídat skutečné implementaci.
+\section{Hranice mezi editorem a serverem}
+Webový klient uchovává rozpracovaný výběr. Server posuzuje návrh
+v kontextu dalších hodin, včetně těch, které rozvrhář právě nevidí
+kvůli nastavenému filtru. Při změně učebny tedy nestačí vyhledat
+volné místo ve zobrazené mřížce. Dvě oddělené operace API umožňují
+zkontrolovat důsledky změny před zápisem~\cite{bod-kontrakt}.
+Tabulka~\ref{tab:predani} shrnuje údaje potřebné v každém kroku.
+
+\begin{table}[htbp]
+\centering
+\caption{Předání změny mezi klientem a serverem}
+\label{tab:predani}
+\begin{tabular}{@{}p{0.18\linewidth}p{0.35\linewidth}p{0.37\linewidth}@{}}
+\toprule
+Krok & Údaje z klienta & Další postup klienta \\
+\midrule
+Náhled & Verze rozvrhu, očekávaná revize a navržené rozmístění &
+Porovná původní a navržené termíny a zobrazí výsledek kontroly. \\
+\addlinespace
+Potvrzení & Identifikátor náhledu, jeho revize a identifikátor příkazu &
+Po úspěchu načte rozvrh. Při změně revize nabídne obnovení podkladů. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Platnost návrhu}
+Verze určuje, kterou pracovní kopii člověk upravuje. Revize určuje stav
+této kopie v okamžiku přípravy změny. Dva lidé tedy mohou pracovat
+ve stejné verzi a po prvním zápisu vycházet z různých revizí.
+
+Editor při potvrzení kontroluje také časovou platnost náhledu. Údaj
+\texttt{expires\_at} omezuje dobu, po kterou může rozvrhář náhled
+použít. I časově platný náhled může mezitím zastarat kvůli zápisu
+jiného člověka. Proto klient posílá s příkazem i očekávanou revizi
+\texttt{expected\_revision}~\cite{bod-kontrakt}. Rozdíl mezi zastaralým
+návrhem a ztrátou odpovědi rozebírá oddíl~\ref{fe:presun}.
 
 \input{prochazkaelias23}
 \input{nagyfilip23}
 
 \chapter{Testování a vyhodnocení}
-Kapitola bude obsahovat reprodukovatelné postupy a skutečné výsledky.
-Naměřené hodnoty budou uvedeny s verzí aplikace a podmínkami měření.
+\section{Jak zopakovat souběžnou úpravu}
+\label{sec:opakovani}
+Postup vychází z měření v kapitole~\ref{chap:frontend}. Vyžaduje
+oddělenou školu s fiktivními daty, dvě samostatné relace rozvrháře
+a pracovní kopii rozvrhu. Obě cílové učebny musí být v příslušném čase
+volné. Výchozí učebny a pořadí výsledků uvádí tabulka~\ref{fe:tab-soubeh}.
+
+\begin{enumerate}
+\item V obou relacích otevřít stejnou pracovní verzi a vybrat třídu 1.A.
+      Zaznamenat umístění všech pěti hodin matematiky.
+\item V první relaci připravit změnu pondělní učebny na D204.
+      Ve druhé připravit změnu úterní učebny na D205. Oba náhledy
+      vytvořit před prvním potvrzením.
+\item Potvrdit pondělí. Ve druhé relaci bez obnovení stránky potvrdit
+      úterní náhled před vypršením jeho časového limitu. Zaznamenat důvod odmítnutí a ověřit
+      stav obou dnů novým načtením rozvrhu.
+\item Připravit nový náhled úterní změny nad aktuálními údaji.
+      Potvrdit jej a zkontrolovat všech pět termínů. Poté vrátit
+      jen poslední změnu a celý týden znovu načíst.
+\end{enumerate}
+
+\section{Vyhodnocení a meze pokusu}
+V zaznamenaném průchodu zůstalo po odmítnutí úterý v D206 a pondělí
+v D204. Nový náhled umožnil úterý přesunout do D205. Po vrácení této
+změny bylo pondělí stále v D204. Všechny tři podmínky byly v tomto
+průchodu splněny.
+
+Obě úpravy se týkaly různých hodin. Při pokusu změnit tutéž hodinu
+na dvě různé učebny by bylo třeba rozhodnout, který návrh zachovat.
+Výsledek také neudává, kolik současně připojených uživatelů zvládne
+školní server. Pro opakování je třeba uvést použitou revizi aplikace
+i místní úpravy, protože měření proběhlo na vývojové sestavě.
 
 \tocchapter{Závěr}
-Závěr bude doplněn po vyhodnocení stanovených cílů. Pracovní osnova
-nepředstavuje tvrzení o dokončení zadání.
+Na příkladu změny učebny se ukázalo, proč má rozvrhář po odmítnutí
+zastaralého návrhu vidět aktuální stav rozvrhu. Mohl znovu posoudit
+úterní změnu a současně zachovat již uloženou pondělní úpravu.
+Při vyhodnocení rozvrhu se také ukázalo, že celkový počet hlášení
+zahrnuje různé druhy problémů. Pro rozhodnutí o zveřejnění potřebuje
+rozvrhář znát jejich závažnost a dopad na konkrétní hodiny.
+
+Závěry této pracovní verze se vztahují k popsaným případům na fiktivních
+datech. Zbývá vyhodnotit výsledky serverové části a ověřit průchod
+od zadání úvazků po zveřejnění na sestavě určené k obhajobě.
 
 \printbibliography[heading=bibintoc]
 \tocchapter{Seznam zkratek}
 \begin{description}
   \item[API] Aplikační programové rozhraní.
   \item[CI/CD] Průběžná integrace a nasazování.
+  \item[HTTP] Protokol pro přenos hypertextu.
   \item[IS] Informační systém.
 \end{description}
 
@@ -98,7 +195,10 @@ nepředstavuje tvrzení o dokončení zadání.
 \StartAppendices
 \chapter{Použité nástroje}
 Dokument je sestaven ze školní šablony pro dlouhodobé maturitní práce.
-K inicializaci struktury dokumentace a sestavovacích skriptů byl použit
-asistent OpenAI Codex. Odborný text, zdroje a výsledky musí ověřit autoři.
-Další využití asistivních nástrojů bude popsáno podle skutečné práce autorů.
+Asistent OpenAI Codex byl použit při přípravě struktury dokumentace,
+úpravách sestavovacích skriptů a při práci na webovém klientu. Pomohl
+také při ověřování uživatelských postupů a vytvořil pracovní návrh
+kapitoly~\ref{chap:frontend}, navazujících společných částí a plakátu
+na základě zdrojového kódu a záznamů měření.
+Odborný text, zdroje a výsledky musí před odevzdáním ověřit autoři.
 \end{document}

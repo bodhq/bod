@@ -7,6 +7,7 @@ import { useDiscardChanges } from "../../hooks/useDiscardChanges";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
+import { toast } from "../../ui/feedback/toast";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { StepProgress } from "../../ui/navigation/StepProgress";
@@ -17,6 +18,7 @@ import { useFormState } from "./FormNavigation";
 export function CommandForm({
   title,
   values,
+  errorKey,
   onClose,
   onSubmit,
   onSaved,
@@ -32,6 +34,7 @@ export function CommandForm({
 }: {
   title: string;
   values: unknown;
+  errorKey?: string;
   onClose: () => void;
   onSubmit: () => Promise<unknown>;
   onSaved?: (result: unknown) => void;
@@ -65,6 +68,7 @@ export function CommandForm({
     !committed && (uncertain || hasPendingChanges || initial.current !== JSON.stringify(values));
   const [pending, setPending] = useState(false);
   const blocked = pending || busy;
+  const [submittedKey, setSubmittedKey] = useState(errorKey);
   const [error, setError] = useState<unknown>(null);
   const invalid = lastStep
     ? disabled || steps?.some((item) => !item.complete)
@@ -104,6 +108,7 @@ export function CommandForm({
           goToStep(step + 1);
           return;
         }
+        setSubmittedKey(errorKey);
         setPending(true);
         setError(null);
         let result: unknown;
@@ -127,6 +132,7 @@ export function CommandForm({
         try {
           if (onSaved) onSaved(result);
           else onClose();
+          if (submitLabel == null) toast.success(t("copy.changeSaved"));
         } catch (reason) {
           setError(reason);
         } finally {
@@ -161,7 +167,9 @@ export function CommandForm({
           {t(error.commandStatus === "committed" ? "command.committedHint" : "command.unknownHint")}
         </p>
       )}
-      {error != null && <ErrorState error={error} />}
+      {error != null && (uncertain || committed || submittedKey === errorKey) && (
+        <ErrorState error={error} />
+      )}
       <FormActions
         form={formId}
         onCancel={close}

@@ -1,6 +1,5 @@
 @layer components {
   .timetable-workspace {
-    background: var(--theme-surface-0);
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
@@ -64,22 +63,23 @@
     display: none;
   }
   .schedule-options:popover-open {
-    max-height: min(30rem, var(--popup-available));
-    scroll-padding-top: 7rem;
+    width: min(30rem, var(--popup-width));
+    max-height: min(34rem, var(--popup-available));
   }
-  .schedule-options .schedule-lookup {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--theme-surface-100);
+  .schedule-options > fieldset {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    max-block-size: min(32rem, calc(var(--popup-available) - var(--bod-space-8)));
   }
-  @media (max-height: 32rem), (max-width: 26rem) {
-    .schedule-options .schedule-lookup {
-      position: static;
-    }
-    .schedule-options:popover-open {
-      scroll-padding-top: var(--bod-space-2);
-    }
+  .schedule-results {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--bod-space-1);
+  }
+  .schedule-lookup {
+    flex: none;
   }
   .schedule-option {
     display: grid;

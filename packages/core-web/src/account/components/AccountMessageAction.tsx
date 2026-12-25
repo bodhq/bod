@@ -1,5 +1,3 @@
-import type { ComponentType } from "react";
-
 import { useExtension } from "../../modules/extensions";
 
 export interface AccountMessageProps {
@@ -9,6 +7,6 @@ export interface AccountMessageProps {
 }
 
 export function AccountMessageAction(props: AccountMessageProps) {
-  const Message = useExtension<ComponentType<AccountMessageProps>>("account.direct-message");
+  const Message = useExtension("account.direct-message");
   return Message ? <Message {...props} /> : null;
 }

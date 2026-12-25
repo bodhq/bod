@@ -20,8 +20,8 @@ import {
   apiData,
   collectPages,
   request,
+  useCollectionSeries,
   useCommandSender,
-  usePagedCollection,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 export function useMonthReservations(date_from: string, date_to: string, enabled: boolean) {
@@ -40,9 +40,9 @@ export function useMonthReservations(date_from: string, date_to: string, enabled
   });
 }
 export const useReservations = (enabled = true) =>
-  usePagedCollection<ReservationRead>("reservations", "/api/v1/reservations", {}, enabled);
+  useCollectionSeries<ReservationRead>("reservations", "/api/v1/reservations", {}, enabled);
 export const useReservationSeries = (enabled: boolean) =>
-  usePagedCollection<ReservationSeriesRead>(
+  useCollectionSeries<ReservationSeriesRead>(
     "reservations",
     "/api/v1/reservations/series",
     {},

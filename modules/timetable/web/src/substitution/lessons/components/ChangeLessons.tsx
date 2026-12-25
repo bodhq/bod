@@ -3,6 +3,7 @@ import {
   ChoiceGroup,
   CommandForm,
   DatePicker,
+  DisclosureSummary,
   dateLabel,
   ErrorState,
   LoadingState,
@@ -120,6 +121,18 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
           })}
         </div>
       )}
+      {!props.original && lessons.length > 1 && (
+        <details open={lessons.length <= 3}>
+          <DisclosureSummary>
+            {t("substitute.batchScope", { count: lessons.length })}
+          </DisclosureSummary>
+          <ul className="ui-stack" data-compact="true">
+            {lessons.map((lesson) => (
+              <li key={substitutionLessonKey(lesson)}>{lessonLabel(lesson)}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {!props.original && first && lessons.length === 1 && (
         <>
           <strong>{first.subject_name}</strong>
@@ -138,8 +151,14 @@ export function ChangeLessons(props: ChangeLessonsOptions) {
         value={values.kind}
         onChange={change("kind")}
         options={[
-          { value: "modified", label: t("view.changeLesson") },
-          { value: "cancelled", label: t("requests.cancelLesson") },
+          {
+            value: "modified",
+            label: t(lessons.length > 1 ? "substitute.modifyAll" : "view.changeLesson"),
+          },
+          {
+            value: "cancelled",
+            label: t(lessons.length > 1 ? "substitute.cancelAll" : "requests.cancelLesson"),
+          },
         ]}
       />
       {modified && previous.isError && (

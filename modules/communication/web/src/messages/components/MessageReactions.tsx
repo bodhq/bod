@@ -3,17 +3,16 @@ import type { useMessageActions } from "../api";
 
 import {
   ActionMenu,
-  EmojiPicker,
   NavigationButton,
   Popover,
   ReactionButton,
+  ReactionPicker,
   useTranslation,
 } from "@bod/core";
 import { SmilePlus } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
-const direct = ["👍", "❤️"];
-const shortcuts = [...direct, "😂", "🎉", "👀"];
+const shortcuts = ["👍", "❤️", "😂", "🎉", "👀"];
 
 export function useMessageReactions(
   message: MessageView,
@@ -21,6 +20,7 @@ export function useMessageReactions(
 ) {
   const { t } = useTranslation("communication");
   const trigger = useRef<HTMLButtonElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const confirmed = message.reactions ?? [];
   const requested = actions.variables?.body.emoji;
   const pending = actions.isPending && typeof requested === "string" ? requested : undefined;
@@ -46,10 +46,11 @@ export function useMessageReactions(
   };
   return {
     trigger,
+    menuTrigger,
     reactions,
     mine,
     pending,
-    requested: actions.isError ? undefined : requested,
+    busy: actions.isPending,
     select,
     button(emoji: string, count?: number) {
       const active = mine.includes(emoji);
@@ -62,7 +63,10 @@ export function useMessageReactions(
         "aria-disabled": actions.isPending || undefined,
         onClick: () => {
           if (actions.isPending) return;
-          if (active && count === 1) trigger.current?.focus({ preventScroll: true });
+          if (active && count === 1) {
+            const target = trigger.current?.getClientRects().length ? trigger : menuTrigger;
+            target.current?.focus({ preventScroll: true });
+          }
           select(emoji);
         },
       };
@@ -72,68 +76,65 @@ export function useMessageReactions(
 
 type Controls = ReturnType<typeof useMessageReactions>;
 
-export function ReactionTools({ controls }: { controls: Controls }) {
+function MessageReactionPicker({ controls, close }: { controls: Controls; close: () => void }) {
   const { t } = useTranslation("communication");
+  // behem vyberu ani pri zavirani se emoji nesmi preskupit pod kurzorem
+  const [quick] = useState(() => {
+    const existing = controls.reactions.map(({ emoji }) => emoji);
+    return [...new Set([...existing, ...shortcuts])].slice(0, shortcuts.length);
+  });
+  const choose = (emoji: string) => {
+    if (controls.busy) return;
+    close();
+    controls.select(emoji);
+  };
   return (
-    <>
-      {direct.map((emoji) => (
-        <ReactionButton
-          key={emoji}
-          className="communication-reaction-shortcut"
-          {...controls.button(emoji)}
-        />
+    <ReactionPicker
+      label={t("reactions")}
+      moreLabel={t("allEmoji")}
+      disabled={controls.busy}
+      selected={controls.mine}
+      onSelect={choose}
+    >
+      {quick.map((emoji) => (
+        <ReactionButton key={emoji} {...controls.button(emoji)} onClick={() => choose(emoji)} />
       ))}
-      <Popover
-        lazy
-        size="compact"
-        align="end"
-        triggerRef={controls.trigger}
-        label={t("reactions")}
-        trigger={(props) => (
-          <NavigationButton
-            {...props}
-            aria-label={t("addReaction")}
-            title={t("addReaction")}
-            aria-busy={!!controls.pending}
-          >
-            <SmilePlus size={18} />
-          </NavigationButton>
-        )}
-      >
-        {(close) => {
-          const choose = (emoji: string) => {
-            if (controls.pending) return;
-            close();
-            controls.select(emoji);
-          };
-          return (
-            <div className="ui-reaction-chooser">
-              <ActionMenu
-                className="ui-reaction-picker"
-                orientation="horizontal"
-                label={t("reactions")}
-              >
-                {shortcuts.map((emoji) => (
-                  <ReactionButton
-                    key={emoji}
-                    {...controls.button(emoji)}
-                    onClick={() => choose(emoji)}
-                  />
-                ))}
-              </ActionMenu>
-              <section className="ui-reaction-library" aria-label={t("allEmoji")}>
-                <EmojiPicker
-                  autoFocus={false}
-                  disabled={!!controls.pending}
-                  selected={controls.mine}
-                  onSelect={choose}
-                />
-              </section>
-            </div>
-          );
-        }}
-      </Popover>
-    </>
+    </ReactionPicker>
+  );
+}
+
+export function ReactionTools({
+  controls,
+  onChoose,
+}: {
+  controls: Controls;
+  onChoose?: () => void;
+}) {
+  const { t } = useTranslation("communication");
+  if (onChoose) return <MessageReactionPicker controls={controls} close={onChoose} />;
+  return (
+    <Popover
+      lazy
+      size="compact"
+      align="center"
+      preferMoreSpace
+      className="ui-reaction-popover"
+      triggerRef={controls.trigger}
+      label={t("reactions")}
+      trigger={(props) => (
+        <NavigationButton
+          {...props}
+          className="communication-add-reaction"
+          aria-label={t("addReaction")}
+          title={t("addReaction")}
+          aria-busy={!!controls.pending}
+        >
+          <SmilePlus size={18} />
+        </NavigationButton>
+      )}
+    >
+      {(close) => <MessageReactionPicker controls={controls} close={close} />}
+    </Popover>
   );
 }
 
@@ -152,7 +153,7 @@ export function MessageReactions({
         <ReactionButton
           key={emoji}
           {...controls.button(emoji, count)}
-          animateOnMount={controls.requested === emoji}
+          animateOnMount={controls.pending === emoji}
           disabled={!canWrite}
         />
       ))}

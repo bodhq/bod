@@ -7,11 +7,12 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  useAuthStore,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
-import { submissionQuery } from "../api";
+import { submissionQueries } from "../api";
 import { SubmissionDetail } from "../views/AssignmentSubmission";
 
 export function SubmissionRoute({
@@ -32,9 +33,8 @@ export function SubmissionRoute({
   onClose: () => void;
 }) {
   const { t } = useTranslation("assignments");
-  const query = useQuery({
-    ...submissionQuery(assignment.id, submissionId),
-  });
+  const session = useAuthStore((state) => state.sessionVersion);
+  const query = useQuery(submissionQueries.detail(assignment.id, submissionId, session));
   const status = (query.error as { status?: number } | null)?.status;
   const inaccessible = status === 401 || status === 403 || status === 404;
   if (query.data && !inaccessible) {

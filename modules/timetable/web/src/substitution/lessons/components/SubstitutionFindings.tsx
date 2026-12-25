@@ -1,13 +1,18 @@
 import type { SubstitutionPreview } from "@bod/api-client/types.gen";
 
-import { DisclosureSummary, useTranslation } from "@bod/core";
+import { DisclosureSummary, dateLabel, useTranslation } from "@bod/core";
 
 import { PlanningIssues } from "../../../planning/analysis/components/PlanningIssues";
 
 export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview }) {
-  const { t, i18n } = useTranslation("timetable");
+  const { t } = useTranslation("timetable");
   const changes = preview.issue_changes;
-  if (!changes) return preview.issues.length ? <PlanningIssues issues={preview.issues} /> : null;
+  const errorsFirst = (issues: SubstitutionPreview["issues"]) => [
+    ...issues.filter((issue) => issue.severity === "error"),
+    ...issues.filter((issue) => issue.severity !== "error"),
+  ];
+  if (!changes)
+    return preview.issues.length ? <PlanningIssues issues={errorsFirst(preview.issues)} /> : null;
   const existingErrors = changes.existing.filter((issue) => issue.severity === "error");
   const existingWarnings = changes.existing.filter((issue) => issue.severity !== "error");
   return (
@@ -15,16 +20,7 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
       {!!preview.checked_dates?.length && (
         <p>
           {t("substitute.checkedDates", {
-            dates: preview.checked_dates
-              .map((day) =>
-                new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                  day: "numeric",
-                  month: "numeric",
-                  year: "numeric",
-                  timeZone: "UTC",
-                }).format(new Date(`${day}T12:00:00Z`)),
-              )
-              .join(", "),
+            dates: preview.checked_dates.map((day) => dateLabel(day)).join(", "),
           })}
         </p>
       )}
@@ -33,7 +29,7 @@ export function SubstitutionFindings({ preview }: { preview: SubstitutionPreview
         <div className="ui-stack">
           <h3>{t("substitute.newFindings")}</h3>
           {changes.introduced.length ? (
-            <PlanningIssues issues={changes.introduced} />
+            <PlanningIssues issues={errorsFirst(changes.introduced)} />
           ) : preview.can_apply ? (
             <p>{t("substitute.noNewFindings")}</p>
           ) : null}

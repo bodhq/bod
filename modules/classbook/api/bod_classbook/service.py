@@ -231,29 +231,32 @@ class ClassbookDomainService(DomainService):
                 == day,
                 "Výuka musí začít i skončit ve stejný školní den.",
             )
-            if not old:
+            if not old or old["actual_teacher_id"] != data["actual_teacher_id"]:
                 from .repository import ClassbookRepository
 
+                if old:
+                    self.repo.lock_records("teacher:" + str(data["actual_teacher_id"]))
                 conflict(
                     ClassbookRepository(self.repo.db).has_lesson_conflict(data),
                     "Výuka koliduje s již uloženým zápisem učitele nebo skupiny.",
                 )
-                if not data.get("lesson_occurrence_id") and not data.get(
-                    "extra_lesson_id"
-                ):
-                    authorize(
-                        "classbook.manage" in actor.permissions
-                        or bool(
-                            self.repo.rows(
-                                "teaching_assignments",
-                                group_id=data["group_id"],
-                                teacher_id=actor.person_id,
-                                subject_id=data["subject_id"],
-                            )
-                        ),
-                        "Mimořádnou výuku lze zapsat pouze "
-                        "pro vlastní předmět a skupinu.",
-                    )
+            if (
+                not old
+                and not data.get("lesson_occurrence_id")
+                and not data.get("extra_lesson_id")
+            ):
+                authorize(
+                    "classbook.manage" in actor.permissions
+                    or bool(
+                        self.repo.rows(
+                            "teaching_assignments",
+                            group_id=data["group_id"],
+                            teacher_id=actor.person_id,
+                            subject_id=data["subject_id"],
+                        )
+                    ),
+                    "Mimořádnou výuku lze zapsat pouze pro vlastní předmět a skupinu.",
+                )
             if not old and data.get("extra_lesson_id"):
                 extra = self.repo.one(
                     "timetable_extra_lessons", id=data["extra_lesson_id"]
@@ -543,9 +546,10 @@ class ClassbookDomainService(DomainService):
         *,
         _actor: AccessContext | None = None,
     ) -> Any:
+        from .repository import ClassbookRepository
         from .resources import RESOURCES
 
-        # The same audited CRUD path validates teacher ownership and roster membership.
+        # spolecna validace overuje ucitele hodiny a ucast zaka
         data = payload.model_dump()
         data["classbook_entry_id"] = entry_id
         resource = next(r for r in RESOURCES if r.name == "attendance_records")
@@ -579,6 +583,10 @@ class ClassbookDomainService(DomainService):
 
             link_notices(self, fresh, entry_id)
             service.audit(fresh, entity, operation, old)
+            if entity.excuse_reason is not None and not ClassbookRepository(
+                self.repo.db
+            ).can_view_reason(fresh, entity.id):
+                return entity.model_dump() | {"excuse_reason": None}
             return entity
 
         if _actor is not None:
@@ -601,6 +609,19 @@ class ClassbookDomainService(DomainService):
             ]
 
         return self.transaction(actor, "attendance.mark", action)
+
+    def submitted_request(
+        self, actor: AccessContext, student_id: UUID, request_id: UUID
+    ) -> dict[str, Any]:
+        from .schemas import AbsenceExcuseRequestsRead
+
+        request = self.repo.one(
+            "absence_excuse_requests",
+            id=request_id,
+            requested_by=actor.user.id,
+            student_id=student_id,
+        )
+        return AbsenceExcuseRequestsRead.model_validate(request).model_dump(mode="json")
 
     def request_excuse(
         self,
@@ -688,8 +709,6 @@ class ClassbookDomainService(DomainService):
             from bod_core.operations.schemas import IdempotentCommand
             from bod_core.operations.service import execute
 
-            from .schemas import AbsenceExcuseRequestsRead
-
             class SubmissionCommand(IdempotentCommand):
                 student_id: UUID
                 reason: str
@@ -701,16 +720,15 @@ class ClassbookDomainService(DomainService):
                 reason=reason,
                 attendance_record_ids=record_ids,
             )
-            return execute(
+            result = execute(
                 self.repo,
                 fresh,
                 payload,
                 "classbook.excuse_submit",
                 student_id,
-                lambda: AbsenceExcuseRequestsRead.model_validate(apply()).model_dump(
-                    mode="json"
-                ),
+                lambda: {"id": str(apply().id)},
             )
+            return self.submitted_request(fresh, student_id, UUID(result["id"]))
 
         return self.transaction(actor, "attendance.request", action)
 

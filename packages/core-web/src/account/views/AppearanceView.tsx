@@ -1,7 +1,6 @@
 import { Check, RotateCcw } from "lucide-react";
 import { useTheme } from "next-themes";
 
-import { accentOptions } from "../../appearance/accents";
 import { ThemeChoice } from "../../appearance/components/ThemeChoice";
 import { appearanceDefaults, useAppearanceStore } from "../../appearance/preferences";
 import { useTranslation } from "../../i18n/runtime";
@@ -12,6 +11,7 @@ import { ContentColumns } from "../../ui/layout/ContentColumns";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { SettingRow, SettingsList } from "../../ui/layout/Settings";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
+import { accentOptions } from "../../ui/styles/accents";
 
 export default function AppearanceView() {
   const { t } = useTranslation();

@@ -1,6 +1,22 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "requests.before": "Před změnou",
+  "requests.after": "Podle návrhu",
+  "requests.noRoom": "Bez učebny",
+
+  "requests.previewMismatch":
+    "Náhled neodpovídá hodinám v žádosti. Zavřete ji a znovu načtěte rozvrh. Do té doby nelze žádost schválit.",
+  "requests.incomplete": "Chybí údaje pro porovnání hodin. Požadavek nelze schválit.",
+  "requests.unexpectedAssignment":
+    "Návrh by změnil i vyučujícího nebo učebnu bez výslovné žádosti. Pro zachování suplování upravte hodinu přímo v rozvrhu.",
+  "requests.lessonChanged":
+    "Hodina se změnila nebo už není ve vašem rozvrhu. Vraťte se na seznam a vyberte aktuální hodinu.",
+  "requests.retryRevision":
+    "Rozvrh se mezitím změnil. Při dalším odeslání hodinu znovu ověříme. Důvod změny zůstává vyplněný.",
+  "requests.uncertain":
+    "Škola už mohla požadavek přijmout. Zopakujte stejné odeslání nebo zkontrolujte podané požadavky.",
+  "requests.retry": "Zopakovat stejné odeslání",
   "requests.back": "Zpět na hodiny",
   "requests.sent": "Podané požadavky",
   "requests.title": "Moje požadavky",
@@ -12,8 +28,7 @@ export const cs = {
   "requests.kind": "Co potřebujete změnit",
   "requests.move": "Změnit termín",
   "requests.cancelLesson": "Zrušit hodinu",
-  "requests.changedLesson":
-    "Tato hodina už byla změněna. Další přesun by mohl přepsat suplování nebo učebnu. O nový termín požádejte správce rozvrhu. Zde můžete požádat o zrušení hodiny.",
+  "requests.preserveAssignment": "Při přesunu zůstane současný učitel i přiřazení učebny.",
   "requests.submitCancellation": "Požádat o zrušení hodiny",
   "requests.reason": "Důvod změny",
   "requests.date": "Nové datum",
@@ -33,6 +48,22 @@ export const cs = {
 } as const;
 
 export const en = {
+  "requests.before": "Before the change",
+  "requests.after": "Proposed lesson",
+  "requests.noRoom": "No room assigned",
+
+  "requests.previewMismatch":
+    "The preview does not match the lessons in the request. Close the request and reload the timetable before approving it.",
+  "requests.incomplete": "Lesson details are missing. This request cannot be approved.",
+  "requests.unexpectedAssignment":
+    "The proposal would also change the teacher or room without an explicit request. Edit the lesson directly in the timetable to keep the substitution.",
+  "requests.lessonChanged":
+    "This lesson changed or is no longer in your timetable. Return to the list and select the current lesson.",
+  "requests.retryRevision":
+    "The timetable changed. We will check the lesson again when you resubmit. Your reason is still filled in.",
+  "requests.uncertain":
+    "The school may already have received this request. Retry the same submission or check your submitted requests.",
+  "requests.retry": "Retry the same submission",
   "requests.back": "Back to lessons",
   "requests.sent": "Submitted requests",
   "requests.title": "My requests",
@@ -43,8 +74,7 @@ export const en = {
   "requests.kind": "What needs to change",
   "requests.move": "Reschedule lesson",
   "requests.cancelLesson": "Cancel lesson",
-  "requests.changedLesson":
-    "This lesson has already changed. Moving it again could reset the substitute teacher or room. Contact the timetable manager to reschedule. You can request a cancellation here.",
+  "requests.preserveAssignment": "Rescheduling keeps the current teacher and room assignment.",
   "requests.submitCancellation": "Request cancellation",
   "requests.reason": "Reason for the change",
   "requests.date": "New date",

@@ -6,7 +6,7 @@ import {
   ChoiceGroup,
   DetailSection,
   DisclosureSummary,
-  NavigationButton,
+  LoadMore,
   RecordRow,
   useTranslation,
   ValueGroup,
@@ -31,9 +31,7 @@ export function TransferReview({
   const { t } = useTranslation("rooms");
   const { t: coreT } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const [page, setPage] = useState(0);
-  const pageCount = Math.max(1, Math.ceil(setup.operations.length / 100));
-  const currentPage = Math.min(page, pageCount - 1);
+  const [limit, setLimit] = useState(100);
   const byId = new Map(rooms.map((room) => [room.id, room.code]));
   const original = new Map(saved.map((edge) => [connectionKey(edge), edge.relative_cost]));
   const counts = { create: 0, update: 0, delete: 0 };
@@ -58,7 +56,7 @@ export function TransferReview({
               { value: "all", label: t("review.all") },
             ]}
             onChange={(value) => {
-              setPage(0);
+              setLimit(100);
               setup.changeRecalculation(value);
             }}
           />
@@ -116,64 +114,44 @@ export function TransferReview({
           {expanded && (
             <>
               <ul className="ui-plain-list">
-                {setup.operations
-                  .slice(currentPage * 100, (currentPage + 1) * 100)
-                  .map((operation) => {
-                    const previous = original.get(connectionKey(operation));
-                    return (
-                      <RecordRow
-                        key={connectionKey(operation)}
-                        title={t("review.route", {
-                          from: byId.get(operation.from_room_id) ?? coreT("common.notAvailable"),
-                          to: byId.get(operation.to_room_id) ?? coreT("common.notAvailable"),
-                        })}
-                        metadata={
-                          <>
-                            <ValueText>
-                              {t("review.before", {
-                                value:
-                                  previous === undefined
-                                    ? t("transfers.unset")
-                                    : displayCost(previous),
-                              })}
-                            </ValueText>
-                            <ValueText tone={operation.kind === "delete" ? "warning" : "info"}>
-                              {t("review.after", {
-                                value:
-                                  operation.kind === "delete"
-                                    ? t("transfers.unset")
-                                    : displayCost(operation.cost),
-                              })}
-                            </ValueText>
-                          </>
-                        }
-                      />
-                    );
-                  })}
+                {setup.operations.slice(0, limit).map((operation) => {
+                  const previous = original.get(connectionKey(operation));
+                  return (
+                    <RecordRow
+                      key={connectionKey(operation)}
+                      title={t("review.route", {
+                        from: byId.get(operation.from_room_id) ?? coreT("common.notAvailable"),
+                        to: byId.get(operation.to_room_id) ?? coreT("common.notAvailable"),
+                      })}
+                      metadata={
+                        <>
+                          <ValueText>
+                            {t("review.before", {
+                              value:
+                                previous === undefined
+                                  ? t("transfers.unset")
+                                  : displayCost(previous),
+                            })}
+                          </ValueText>
+                          <ValueText tone={operation.kind === "delete" ? "warning" : "info"}>
+                            {t("review.after", {
+                              value:
+                                operation.kind === "delete"
+                                  ? t("transfers.unset")
+                                  : displayCost(operation.cost),
+                            })}
+                          </ValueText>
+                        </>
+                      }
+                    />
+                  );
+                })}
               </ul>
-              {pageCount > 1 && (
-                <div className="page-actions">
-                  <NavigationButton
-                    size="default"
-                    aria-label={coreT("pagination.previous")}
-                    disabled={!currentPage}
-                    onClick={() => setPage(currentPage - 1)}
-                  >
-                    {coreT("pagination.previous")}
-                  </NavigationButton>
-                  <ValueText>
-                    {t("plan.page", { current: currentPage + 1, total: pageCount })}
-                  </ValueText>
-                  <NavigationButton
-                    size="default"
-                    aria-label={coreT("pagination.next")}
-                    disabled={currentPage + 1 >= pageCount}
-                    onClick={() => setPage(currentPage + 1)}
-                  >
-                    {coreT("pagination.next")}
-                  </NavigationButton>
-                </div>
-              )}
+              <LoadMore
+                loaded={limit}
+                hasMore={limit < setup.operations.length}
+                onLoad={() => setLimit(limit + 100)}
+              />
             </>
           )}
         </details>

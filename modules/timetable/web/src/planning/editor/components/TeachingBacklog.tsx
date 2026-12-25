@@ -5,16 +5,16 @@ import {
   ChoiceGroup,
   clampPageOffset,
   Input,
+  MoreRows,
   NavigationButton,
-  Pagination,
   PanelHeader,
+  Tooltip,
   useTranslation,
   ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
 import { teacherSurname } from "../../../grid/names";
-import { assignmentProgress } from "../model";
 import { PlacementTools } from "./PlacementInspector";
 import { PlacementTerms } from "./PlacementTerms";
 
@@ -22,7 +22,7 @@ type Model = ReturnType<typeof useTimetableStudio>;
 
 function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => void }) {
   const { t } = useTranslation("timetable");
-  const { week, selected, data, subject, group, name } = model;
+  const { week, selected, subject, group, name } = model;
   const [offset, setOffset] = useState(0);
   const pageSize = 8;
   const pageOffset = clampPageOffset(offset, model.backlog.length, pageSize);
@@ -37,10 +37,18 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
       }}
     />
   );
-  if (model.backlogComplete) {
+  if (model.noPendingPeriods) {
     return (
       <div className="ui-stack gap-2">
-        <p className="text-sm text-(--color-muted-foreground)">{t("studio.completeBacklog")}</p>
+        <p className="text-sm text-(--color-muted-foreground)">
+          {t(
+            model.excess || model.unset
+              ? "studio.checkHours"
+              : model.required === 0
+                ? "studio.weekOff"
+                : "studio.completeBacklog",
+          )}
+        </p>
         <NavigationButton
           size="default"
           aria-label={t("studio.showAllAssignments")}
@@ -53,16 +61,18 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
   }
   return (
     <div className="ui-stack gap-3">
-      <Input
-        label={t("studio.search")}
-        type="search"
-        placeholder={t("studio.searchHint")}
-        value={model.search}
-        onChange={(event) => {
-          model.setSearch(event.target.value);
-          setOffset(0);
-        }}
-      />
+      {(model.search || model.visibleAssignments.length > pageSize) && (
+        <Input
+          label={t("studio.search")}
+          type="search"
+          placeholder={t("studio.searchHint")}
+          value={model.search}
+          onChange={(event) => {
+            model.setSearch(event.target.value);
+            setOffset(0);
+          }}
+        />
+      )}
       {remainingFilter}
       <ChoiceGroup
         label={t("studio.backlogTitle")}
@@ -76,8 +86,8 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
           model.setPreferredTime("");
           onChoose();
         }}
-        options={model.backlog.slice(pageOffset, pageOffset + pageSize).map((assignment) => {
-          const progress = assignmentProgress(assignment.id, week.id, data.workloads);
+        options={model.backlog.slice(0, pageOffset + pageSize).map((assignment) => {
+          const progress = model.progressFor(assignment.id);
           const teacher = name(assignment.teacher_id, "users", t("studio.teacher"));
           return {
             value: String(assignment.id),
@@ -89,9 +99,11 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
             content: (
               <span className="planner-workload">
                 <strong>{subject(assignment)}</strong>
-                <span title={teacher}>
-                  {group(assignment)}, {teacherSurname(teacher)}
-                </span>
+                <Tooltip label={teacher}>
+                  <span>
+                    {group(assignment)}, {teacherSurname(teacher)}
+                  </span>
+                </Tooltip>
                 <ValueText
                   title={
                     progress.remaining !== null && progress.remaining > 0
@@ -123,10 +135,9 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
         })}
       />
       {model.backlog.length > pageSize && (
-        <Pagination
+        <MoreRows
           offset={pageOffset}
           pageSize={pageSize}
-          count={model.backlog.slice(pageOffset, pageOffset + pageSize).length}
           total={model.backlog.length}
           onChange={setOffset}
         />
@@ -158,7 +169,15 @@ export function TeachingBacklog({ model, onChoose }: { model: Model; onChoose: (
   return (
     <div className="ui-stack gap-3 planner-backlog">
       <PanelHeader
-        title={t(model.moving ? "studio.movingTitle" : "studio.backlogTitle")}
+        title={t(
+          model.moving
+            ? "studio.movingTitle"
+            : model.selected
+              ? "placement.title"
+              : model.noPendingPeriods || !model.remainingOnly
+                ? "studio.weekOverview"
+                : "studio.backlogTitle",
+        )}
         description={model.selected ? model.label(model.selected) : undefined}
       />
       {model.moving ? (

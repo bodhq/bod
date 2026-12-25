@@ -12,7 +12,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -70,7 +70,7 @@ export function IncidentsView() {
         <EmptyState title={t("admin.noIncidents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => {
+          {rows.slice(0, start + 30).map((row) => {
             const account = accounts.rows.find((item) => item.id === row.person_id);
             const name = account
               ? rowLabel(account)
@@ -110,13 +110,7 @@ export function IncidentsView() {
           })}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }

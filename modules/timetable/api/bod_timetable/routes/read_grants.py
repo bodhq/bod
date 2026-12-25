@@ -64,9 +64,12 @@ def create_grant(
                 grant_view(entity.model_dump())
             ).model_dump(mode="json")
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "timetable.read_grant_create", None, apply
         )
+        # opakovany prikaz nesmi vydavat odvolane povereni za platne
+        grant = current.repo.one("timetable_read_grants", id=UUID(str(result["id"])))
+        return grant_view(grant)
 
     return current.transaction(actor, "timetable.edit", action)
 

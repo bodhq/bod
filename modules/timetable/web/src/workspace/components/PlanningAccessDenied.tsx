@@ -1,4 +1,11 @@
-import { Dialog, ErrorState, refreshAuthUser, useTranslation } from "@bod/core";
+import {
+  Dialog,
+  ErrorState,
+  refreshAuthUser,
+  toast,
+  useAuthStore,
+  useTranslation,
+} from "@bod/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -16,8 +23,22 @@ export function PlanningAccessDenied({ onClose }: { onClose: () => void }) {
   const [failure, setFailure] = useState<unknown>();
   useEffect(() => {
     // kontrola opravneni musi dobehnout i pri okamzitem zavreni dialogu
-    void refreshAuthUser(client).catch((error: unknown) => setFailure(error));
-  }, [client]);
+    const previous = useAuthStore.getState();
+    void refreshAuthUser(client)
+      .then(({ applied, user }) => {
+        // po zmene prav se puvodni dialog odpoji spolu s pracovnim prostorem
+        if (
+          applied &&
+          user &&
+          user.id === previous.user?.id &&
+          user.active_role === previous.user.active_role &&
+          useAuthStore.getState().sessionVersion !== previous.sessionVersion
+        ) {
+          toast.error(t("commands.deniedHint"));
+        }
+      })
+      .catch((error: unknown) => setFailure(error));
+  }, [client, t]);
 
   return (
     <Dialog open title={t("commands.denied")} onClose={onClose} showCancel>

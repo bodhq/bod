@@ -2,6 +2,7 @@ import { type ReactNode, useId } from "react";
 
 import { cn } from "../../utils";
 import { useActiveNavigation } from "../navigation/useActiveNavigation";
+import { Tooltip } from "../overlays/Tooltip";
 import { ControlCopy } from "./ControlCopy";
 
 export interface Choice<T extends string> {
@@ -25,7 +26,7 @@ export function ChoiceGroup<T extends string>({
   optionContext,
   required = false,
   variant = "default",
-  layout = variant === "filter" ? "scroll" : "wrap",
+  layout = variant === "default" ? "wrap" : "scroll",
   stretch = true,
   className,
 }: {
@@ -38,17 +39,20 @@ export function ChoiceGroup<T extends string>({
   optionContext?: string;
   required?: boolean;
   layout?: "wrap" | "scroll" | "list" | "grid" | "cards" | "swatches";
-  variant?: "default" | "filter";
+  variant?: "default" | "filter" | "categories";
   stretch?: boolean;
   className?: string;
 }) {
   const name = useId();
+  const categories = variant === "categories";
   const tabValue = options.some((option) => option.value === value) ? value : options[0]?.value;
   const ref = useActiveNavigation<HTMLDivElement>(
     value,
     ".ui-choice:has(> input:checked)",
     layout === "scroll"
-      ? "nearest"
+      ? categories
+        ? "tabs"
+        : "nearest"
       : variant === "filter" || layout === "wrap"
         ? "selection"
         : "none",
@@ -56,53 +60,49 @@ export function ChoiceGroup<T extends string>({
   const group = (
     <div
       ref={ref}
-      className={cn("ui-choice-group", className)}
+      className={cn("ui-choice-group", categories && "ui-option-categories", className)}
       data-layout={layout}
-      data-variant={variant}
+      data-variant={categories ? "filter" : variant}
       data-stretch={stretch}
       role="radiogroup"
       aria-label={label}
     >
       {options.map((option) => (
-        <label
-          key={option.value}
-          className="ui-choice"
-          data-tone={option.tone}
-          lang={option.lang}
-          title={option.content ? option.label : undefined}
-        >
-          <input
-            type="radio"
-            tabIndex={option.value === tabValue ? 0 : -1}
-            name={name}
-            value={option.value}
-            checked={value === option.value}
-            disabled={disabled}
-            required={required}
-            aria-label={optionContext ? `${option.label}: ${optionContext}` : option.label}
-            aria-describedby={
-              option.description != null && option.content == null
-                ? `${name}-${option.value}-description`
-                : undefined
-            }
-            onChange={() => onChange(option.value)}
-          />
-          <span>
-            {option.icon}
-            <span className={option.content != null ? "ui-choice-content" : undefined}>
-              {option.content ??
-                (option.description != null ? (
-                  <ControlCopy
-                    label={option.label}
-                    description={option.description}
-                    descriptionId={`${name}-${option.value}-description`}
-                  />
-                ) : (
-                  option.label
-                ))}
+        <Tooltip key={option.value} label={categories || option.content ? option.label : undefined}>
+          <label className="ui-choice" data-tone={option.tone} lang={option.lang}>
+            <input
+              type="radio"
+              tabIndex={option.value === tabValue ? 0 : -1}
+              name={name}
+              value={option.value}
+              checked={value === option.value}
+              disabled={disabled}
+              required={required}
+              aria-label={optionContext ? `${option.label}: ${optionContext}` : option.label}
+              aria-describedby={
+                option.description != null && option.content == null
+                  ? `${name}-${option.value}-description`
+                  : undefined
+              }
+              onChange={() => onChange(option.value)}
+            />
+            <span>
+              {option.icon}
+              <span className={option.content != null ? "ui-choice-content" : undefined}>
+                {option.content ??
+                  (option.description != null ? (
+                    <ControlCopy
+                      label={option.label}
+                      description={option.description}
+                      descriptionId={`${name}-${option.value}-description`}
+                    />
+                  ) : (
+                    option.label
+                  ))}
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+        </Tooltip>
       ))}
     </div>
   );

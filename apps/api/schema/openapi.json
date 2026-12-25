@@ -862,6 +862,11 @@
       },
       "AccountHistory": {
         "properties": {
+          "active_calendar_subscriptions": {
+            "default": 0,
+            "title": "Active Calendar Subscriptions",
+            "type": "integer"
+          },
           "active_teams": {
             "default": 0,
             "title": "Active Teams",
@@ -875,6 +880,11 @@
           "direct_conversations": {
             "default": 0,
             "title": "Direct Conversations",
+            "type": "integer"
+          },
+          "unexpired_timetable_grants": {
+            "default": 0,
+            "title": "Unexpired Timetable Grants",
             "type": "integer"
           },
           "uploaded_files": {
@@ -2721,6 +2731,24 @@
         "title": "ApprovedPolicyRead",
         "type": "object"
       },
+      "ArchiveEntry": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "size_bytes"
+        ],
+        "title": "ArchiveEntry",
+        "type": "object"
+      },
       "AssessmentCoverage": {
         "properties": {
           "absence_is_failure": {
@@ -4285,6 +4313,57 @@
           "terms"
         ],
         "title": "AssignmentWeekPlacement",
+        "type": "object"
+      },
+      "AssistedRecovery": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed_username": {
+            "maxLength": 64,
+            "minLength": 3,
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+            "title": "Confirmed Username",
+            "type": "string"
+          },
+          "otp": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otp"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "recovery_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Code"
+          }
+        },
+        "required": [
+          "password",
+          "confirmed_username"
+        ],
+        "title": "AssistedRecovery",
         "type": "object"
       },
       "AttachFile": {
@@ -15270,6 +15349,95 @@
         "title": "DelegationRead",
         "type": "object"
       },
+      "DeviceApproval": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[A-Z2-9]{10}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "otp": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otp"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "recovery_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Code"
+          }
+        },
+        "required": [
+          "password",
+          "code"
+        ],
+        "title": "DeviceApproval",
+        "type": "object"
+      },
+      "DeviceCode": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "ticket",
+          "expires_in"
+        ],
+        "title": "DeviceCode",
+        "type": "object"
+      },
+      "DeviceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "username": {
+            "maxLength": 64,
+            "minLength": 3,
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "DeviceRequest",
+        "type": "object"
+      },
       "DivisionCompleteness": {
         "properties": {
           "complete": {
@@ -15738,6 +15906,19 @@
             "maxItems": 100,
             "title": "Content",
             "type": "array"
+          },
+          "expected_audience_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Revize z n\u00e1hledu skupinov\u00fdch zm\u00ednek. P\u0159i zm\u00ednce skupiny je povinn\u00e1, pokud upraven\u00e1 zpr\u00e1va obsahuje novou nebo ponechanou p\u0159\u00edlohu.",
+            "title": "Expected Audience Revision"
           },
           "expected_preview_revision": {
             "anyOf": [
@@ -17760,6 +17941,9 @@
           "DATABASE_UNAVAILABLE",
           "MEDIA_FILE_TOO_LARGE",
           "MEDIA_UNSUPPORTED_TYPE",
+          "MEDIA_UNSAFE_ARCHIVE",
+          "MEDIA_SCAN_REJECTED",
+          "MEDIA_SCAN_UNAVAILABLE",
           "MEDIA_UNAVAILABLE",
           "INTERNAL_SERVER_ERROR"
         ],
@@ -19005,6 +19189,13 @@
       },
       "ExtraPublicRead": {
         "properties": {
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleClass"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -19458,6 +19649,14 @@
             ],
             "title": "Source Id"
           },
+          "study_warnings": {
+            "description": "Upozorn\u011bn\u00ed ze studijn\u00ed historie. Sama o sob\u011b neblokuj\u00ed export.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Study Warnings",
+            "type": "array"
+          },
           "suggested_value": {
             "anyOf": [
               {
@@ -19712,6 +19911,46 @@
         "title": "Finding",
         "type": "object"
       },
+      "FinishLogin": {
+        "additionalProperties": false,
+        "properties": {
+          "otp": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otp"
+          },
+          "recovery_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Code"
+          },
+          "ticket": {
+            "pattern": "^[a-zA-Z0-9_-]{43}$",
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "title": "FinishLogin",
+        "type": "object"
+      },
       "FormField": {
         "additionalProperties": false,
         "properties": {
@@ -19856,6 +20095,8 @@
           },
           "options": {
             "items": {
+              "maxLength": 1000,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 100,
@@ -19864,6 +20105,8 @@
           },
           "rating_labels": {
             "items": {
+              "maxLength": 500,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 10,
@@ -19906,6 +20149,42 @@
           "type"
         ],
         "title": "FormField",
+        "type": "object"
+      },
+      "FormFieldRules": {
+        "properties": {
+          "default_max_files": {
+            "title": "Default Max Files",
+            "type": "integer"
+          },
+          "default_text_max_length": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Default Text Max Length",
+            "type": "object"
+          },
+          "max_option_length": {
+            "title": "Max Option Length",
+            "type": "integer"
+          },
+          "max_rating_label_length": {
+            "title": "Max Rating Label Length",
+            "type": "integer"
+          },
+          "min_rating_labels": {
+            "title": "Min Rating Labels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "default_text_max_length",
+          "default_max_files",
+          "max_option_length",
+          "max_rating_label_length",
+          "min_rating_labels"
+        ],
+        "title": "FormFieldRules",
         "type": "object"
       },
       "FormProgress": {
@@ -24726,6 +25005,135 @@
         "title": "JoinReceipt",
         "type": "object"
       },
+      "KeyChallenge": {
+        "properties": {
+          "options": {
+            "title": "Options",
+            "type": "string"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "options"
+        ],
+        "title": "KeyChallenge",
+        "type": "object"
+      },
+      "KeyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "credential": {
+            "maxLength": 65536,
+            "minLength": 1,
+            "title": "Credential",
+            "type": "string"
+          },
+          "ticket": {
+            "pattern": "^[a-zA-Z0-9_-]{43}$",
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "credential"
+        ],
+        "title": "KeyResponse",
+        "type": "object"
+      },
+      "KeySetup": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "otp": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otp"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "recovery_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Code"
+          }
+        },
+        "required": [
+          "password",
+          "name"
+        ],
+        "title": "KeySetup",
+        "type": "object"
+      },
+      "KeySummary": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "KeySummary",
+        "type": "object"
+      },
       "LeaderboardEntry": {
         "properties": {
           "name": {
@@ -24752,6 +25160,7 @@
       },
       "LessonChangesCreate": {
         "additionalProperties": false,
+        "description": "V p\u0159\u00edm\u00e9 d\u00e1vce a n\u00e1hledu \u00fapravy zachovaj\u00ed vynechan\u00e1 pole dosavadn\u00ed hodnotu.\n\nV\u00fdslovn\u00e9 null ru\u0161\u00ed n\u00e1hradu u\u010ditele, data \u010di slotu nebo ma\u017ee pozn\u00e1mku.\nM\u00edstnost se zad\u00e1v\u00e1 jako celek. room_changed=false obnov\u00ed p\u016fvodn\u00ed u\u010debnu,\nroom_changed=true bez ID znamen\u00e1 v\u00fduku bez u\u010debny. Zru\u0161en\u00ed hodiny odstran\u00ed n\u00e1hrady.",
         "properties": {
           "change_type": {
             "enum": [
@@ -25773,6 +26182,31 @@
         "title": "LinkLesson",
         "type": "object"
       },
+      "LinkedMethods": {
+        "properties": {
+          "passkeys": {
+            "items": {
+              "$ref": "#/components/schemas/KeySummary"
+            },
+            "title": "Passkeys",
+            "type": "array"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/MethodPolicy"
+          },
+          "school": {
+            "title": "School",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "policy",
+          "passkeys",
+          "school"
+        ],
+        "title": "LinkedMethods",
+        "type": "object"
+      },
       "LinkedReservationMove": {
         "properties": {
           "available_quantity": {
@@ -26263,6 +26697,96 @@
         "title": "LiveRead",
         "type": "object"
       },
+      "LoginEntry": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "new_device": {
+            "title": "New Device",
+            "type": "boolean"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "method",
+          "new_device",
+          "user_agent"
+        ],
+        "title": "LoginEntry",
+        "type": "object"
+      },
+      "LoginGrant": {
+        "properties": {
+          "factor_required": {
+            "title": "Factor Required",
+            "type": "boolean"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "factor_required"
+        ],
+        "title": "LoginGrant",
+        "type": "object"
+      },
+      "LoginMethods": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "school": {
+            "title": "School",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "origin",
+          "email",
+          "school"
+        ],
+        "title": "LoginMethods",
+        "type": "object"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -26314,6 +26838,21 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginTicket": {
+        "additionalProperties": false,
+        "properties": {
+          "ticket": {
+            "pattern": "^[a-zA-Z0-9_-]{43}$",
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "title": "LoginTicket",
         "type": "object"
       },
       "LunchInterval": {
@@ -26762,6 +27301,20 @@
           "content_type": {
             "title": "Content Type",
             "type": "string"
+          },
+          "entries": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ArchiveEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entries"
           },
           "filename": {
             "title": "Filename",
@@ -27626,6 +28179,40 @@
         "title": "MessageView",
         "type": "object"
       },
+      "MethodPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "device": {
+            "title": "Device",
+            "type": "boolean"
+          },
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          },
+          "passkey": {
+            "title": "Passkey",
+            "type": "boolean"
+          },
+          "passkey_alone": {
+            "title": "Passkey Alone",
+            "type": "boolean"
+          },
+          "school": {
+            "title": "School",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passkey",
+          "passkey_alone",
+          "email",
+          "school",
+          "device"
+        ],
+        "title": "MethodPolicy",
+        "type": "object"
+      },
       "MetricDifference": {
         "properties": {
           "after_denominator": {
@@ -27942,6 +28529,11 @@
             "title": "Format",
             "type": "string"
           },
+          "origin": {
+            "default": "built_in",
+            "title": "Origin",
+            "type": "string"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -27951,6 +28543,17 @@
           },
           "profile_id": {
             "title": "Profile Id",
+            "type": "string"
+          },
+          "publisher": {
+            "default": "bodhq",
+            "title": "Publisher",
+            "type": "string"
+          },
+          "purpose": {
+            "const": "person_records",
+            "default": "person_records",
+            "title": "Purpose",
             "type": "string"
           },
           "revision": {
@@ -31659,6 +32262,53 @@
           "snapshot"
         ],
         "title": "PolicyApprovalPreview",
+        "type": "object"
+      },
+      "PolicyChange": {
+        "additionalProperties": false,
+        "properties": {
+          "otp": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Otp"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "policy": {
+            "$ref": "#/components/schemas/RolePolicy"
+          },
+          "recovery_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Code"
+          }
+        },
+        "required": [
+          "password",
+          "policy"
+        ],
+        "title": "PolicyChange",
         "type": "object"
       },
       "PolicyDraftCreate": {
@@ -36406,7 +37056,7 @@
           },
           "same_person_confirmed": {
             "default": false,
-            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b p\u0159i\u0159azen\u00ed bude \u00fa\u010det vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
+            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b osoby se zru\u0161\u00ed odb\u011bry kalend\u00e1\u0159e a dosud nevypr\u0161el\u00e1 pov\u011b\u0159en\u00ed k rozvrhu. \u00da\u010det bude vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
             "title": "Same Person Confirmed",
             "type": "boolean"
           },
@@ -36510,7 +37160,7 @@
           },
           "same_person_confirmed": {
             "default": false,
-            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b p\u0159i\u0159azen\u00ed bude \u00fa\u010det vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
+            "description": "Spr\u00e1vce ov\u011b\u0159il, \u017ee ob\u011b ID pat\u0159\u00ed t\u00e9\u017ee fyzick\u00e9 osob\u011b. P\u0159i zm\u011bn\u011b osoby se zru\u0161\u00ed odb\u011bry kalend\u00e1\u0159e a dosud nevypr\u0161el\u00e1 pov\u011b\u0159en\u00ed k rozvrhu. \u00da\u010det bude vy\u017eadovat novou osobn\u00ed aktivaci. Pro jinou osobu vydejte samostatn\u00fd \u00fa\u010det.",
             "title": "Same Person Confirmed",
             "type": "boolean"
           },
@@ -36861,6 +37511,14 @@
           "revision": {
             "title": "Revision",
             "type": "string"
+          },
+          "transferred_lessons": {
+            "description": "Hodiny po p\u0159evodu do n\u00e1hradn\u00ed varianty v\u010detn\u011b platn\u00fdch zm\u011bn. S occurrence_transfers se p\u00e1ruj\u00ed p\u0159es lesson_occurrence_id. P\u016fvodn\u00ed nab\u00eddka pro v\u00fdb\u011br c\u00edle z\u016fst\u00e1v\u00e1 v replacement_lessons.",
+            "items": {
+              "$ref": "#/components/schemas/ReplacedLesson"
+            },
+            "title": "Transferred Lessons",
+            "type": "array"
           }
         },
         "required": [
@@ -39321,6 +39979,53 @@
         "title": "RolePlan",
         "type": "object"
       },
+      "RolePolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "device": {
+            "title": "Device",
+            "type": "boolean"
+          },
+          "email": {
+            "title": "Email",
+            "type": "boolean"
+          },
+          "passkey": {
+            "title": "Passkey",
+            "type": "boolean"
+          },
+          "passkey_alone": {
+            "title": "Passkey Alone",
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "school": {
+            "title": "School",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passkey",
+          "passkey_alone",
+          "email",
+          "school",
+          "device",
+          "revision"
+        ],
+        "title": "RolePolicy",
+        "type": "object"
+      },
       "RoleRead": {
         "additionalProperties": false,
         "properties": {
@@ -39499,6 +40204,23 @@
       },
       "RolloverGroupTarget": {
         "properties": {
+          "name_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_group",
+                  "target_class",
+                  "explicit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Zdroj c\u00edlov\u00e9ho n\u00e1zvu skupiny. U star\u0161\u00edch n\u00e1hled\u016f nemus\u00ed b\u00fdt zn\u00e1m.",
+            "title": "Name Source"
+          },
           "source_group_id": {
             "format": "uuid",
             "title": "Source Group Id",
@@ -40406,6 +41128,137 @@
         "title": "RoomBatch",
         "type": "object"
       },
+      "RoomChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "floor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Id"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "room_type_code": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Type Code"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "title": "RoomChanges",
+        "type": "object"
+      },
       "RoomChoice": {
         "properties": {
           "capacity": {
@@ -40728,6 +41581,33 @@
         "title": "RoomImpact",
         "type": "object"
       },
+      "RoomImpactConfirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "preview_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Preview Revision",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at",
+          "preview_revision"
+        ],
+        "title": "RoomImpactConfirmation",
+        "type": "object"
+      },
       "RoomImpactItem": {
         "properties": {
           "ends_at": {
@@ -40833,7 +41713,7 @@
             "type": "array"
           },
           "preview_revision": {
-            "description": "Otisk n\u00e1hledu; b\u011b\u017en\u00e1 zm\u011bna m\u00edstnosti jej automaticky neov\u011b\u0159uje.",
+            "description": "Otisk n\u00e1vrhu, obdob\u00ed, kontrolovan\u00fdch agend a jejich dopad\u016f.",
             "title": "Preview Revision",
             "type": "string"
           },
@@ -40872,7 +41752,7 @@
         "additionalProperties": false,
         "properties": {
           "changes": {
-            "$ref": "#/components/schemas/RoomsPatch"
+            "$ref": "#/components/schemas/RoomChanges"
           },
           "ends_at": {
             "format": "date-time",
@@ -41268,6 +42148,17 @@
               }
             ],
             "title": "Height"
+          },
+          "impact_confirmation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoomImpactConfirmation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "P\u0159i sn\u00ed\u017een\u00ed kapacity, deaktivaci nebo zm\u011bn\u011b typu potvr\u010f n\u00e1hled pokr\u00fdvaj\u00edc\u00ed dot\u010den\u00e9 rezervace a v\u00fduku v p\u0159\u00ed\u0161t\u00edch 366 dnech. Samotn\u00e9 sn\u00ed\u017een\u00ed kapacity u v\u00fduky, kde se v\u0161ichni \u017e\u00e1ci vejdou, potvrzen\u00ed nevy\u017eaduje."
           },
           "is_active": {
             "anyOf": [
@@ -41788,6 +42679,17 @@
             ],
             "title": "Original Room Id"
           },
+          "original_room_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Room Name"
+          },
           "original_starts_at": {
             "format": "date-time",
             "title": "Original Starts At",
@@ -41797,6 +42699,17 @@
             "format": "uuid",
             "title": "Original Teacher Id",
             "type": "string"
+          },
+          "original_teacher_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Teacher Name"
           },
           "room_code": {
             "anyOf": [
@@ -41911,6 +42824,35 @@
           "unresolved_reasons"
         ],
         "title": "ScheduleLesson",
+        "type": "object"
+      },
+      "SchoolCallback": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "State",
+            "type": "string"
+          },
+          "ticket": {
+            "pattern": "^[a-zA-Z0-9_-]{43}$",
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "code",
+          "state"
+        ],
+        "title": "SchoolCallback",
         "type": "object"
       },
       "SchoolChildRead": {
@@ -42405,6 +43347,24 @@
         "title": "SchoolReadiness",
         "type": "object"
       },
+      "SchoolRedirect": {
+        "properties": {
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "ticket"
+        ],
+        "title": "SchoolRedirect",
+        "type": "object"
+      },
       "SchoolRoleDelta": {
         "additionalProperties": false,
         "properties": {
@@ -42796,6 +43756,7 @@
                 "type": "null"
               }
             ],
+            "description": "Revize z n\u00e1hledu skupinov\u00fdch zm\u00ednek. P\u0159i zm\u00ednce skupiny se souborem nebo jinou p\u0159\u00edlohou je povinn\u00e1 i p\u0159i pou\u017eit\u00ed file_ids.",
             "title": "Expected Audience Revision"
           },
           "expected_preview_revision": {
@@ -46083,6 +47044,14 @@
             "title": "Evaluated Candidates",
             "type": "integer"
           },
+          "rejection_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Po\u010dty vy\u0159azen\u00fdch kandid\u00e1t\u016f podle d\u016fvodu. Jeden kandid\u00e1t m\u016f\u017ee m\u00edt v\u00edce d\u016fvod\u016f. Nevyhodnocen\u00ed kandid\u00e1ti se nezapo\u010d\u00edt\u00e1vaj\u00ed.",
+            "title": "Rejection Counts",
+            "type": "object"
+          },
           "revision": {
             "title": "Revision",
             "type": "string"
@@ -46090,6 +47059,21 @@
           "search_complete": {
             "title": "Search Complete",
             "type": "boolean"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "evaluation_limit",
+                  "time_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
           }
         },
         "required": [
@@ -46315,6 +47299,14 @@
               "type": "object"
             },
             "title": "Before",
+            "type": "array"
+          },
+          "blocking_reasons": {
+            "description": "K\u00f3dy chyb rozvrhu a blokuj\u00edc\u00edch dopad\u016f. Skryt\u00fd zdroj uv\u00e1d\u00ed pouze obecn\u00fd d\u016fvod restricted_dependency.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking Reasons",
             "type": "array"
           },
           "can_apply": {
@@ -70005,6 +70997,3576 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/methods": {
+      "get": {
+        "operationId": "login_methods_api_v1_auth_methods_get",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Login Methods",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/device/approve": {
+      "post": {
+        "operationId": "approve_device_api_v1_auth_methods_device_approve_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Approve Device",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/device/request": {
+      "post": {
+        "operationId": "device_request_api_v1_auth_methods_device_request_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceCode"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Device Request",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/device/verify": {
+      "post": {
+        "operationId": "verify_device_api_v1_auth_methods_device_verify_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginTicket"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginGrant"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Verify Device",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/email/request": {
+      "post": {
+        "operationId": "email_link_api_v1_auth_methods_email_request_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Email Link",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/email/verify": {
+      "post": {
+        "operationId": "verify_link_api_v1_auth_methods_email_verify_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginGrant"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Verify Link",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/finish": {
+      "post": {
+        "operationId": "finish_login_api_v1_auth_methods_finish_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Finish Login",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/history": {
+      "get": {
+        "operationId": "login_history_api_v1_auth_methods_history_get",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LoginEntry"
+                  },
+                  "title": "Response Login History Api V1 Auth Methods History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Login History",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/linked": {
+      "get": {
+        "operationId": "linked_methods_api_v1_auth_methods_linked_get",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedMethods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Linked Methods",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/passkeys/challenge": {
+      "post": {
+        "operationId": "key_challenge_api_v1_auth_methods_passkeys_challenge_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyChallenge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Key Challenge",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/passkeys/register": {
+      "post": {
+        "operationId": "register_key_api_v1_auth_methods_passkeys_register_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyResponse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeySummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Register Key",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/passkeys/setup": {
+      "post": {
+        "operationId": "setup_key_api_v1_auth_methods_passkeys_setup_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeySetup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyChallenge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Setup Key",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/passkeys/verify": {
+      "post": {
+        "operationId": "verify_key_api_v1_auth_methods_passkeys_verify_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyResponse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginGrant"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Verify Key",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/passkeys/{key_id}/remove": {
+      "post": {
+        "operationId": "remove_key_api_v1_auth_methods_passkeys__key_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Key Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaProof"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Remove Key",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/policy/{role_code}": {
+      "get": {
+        "operationId": "read_login_policy_api_v1_auth_methods_policy__role_code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 2,
+              "pattern": "^[a-z][a-z0-9._-]{1,63}$",
+              "title": "Role Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Login Policy",
+        "tags": [
+          "login methods"
+        ]
+      },
+      "put": {
+        "operationId": "change_login_policy_api_v1_auth_methods_policy__role_code__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 2,
+              "pattern": "^[a-z][a-z0-9._-]{1,63}$",
+              "title": "Role Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Change Login Policy",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/recovery/{user_id}": {
+      "post": {
+        "operationId": "recover_account_api_v1_auth_methods_recovery__user_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistedRecovery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedAccount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Recover Account",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/school/link": {
+      "post": {
+        "operationId": "link_school_api_v1_auth_methods_school_link_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchoolCallback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Link School",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/school/setup": {
+      "post": {
+        "operationId": "setup_school_api_v1_auth_methods_school_setup_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaProof"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolRedirect"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Setup School",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/school/start": {
+      "post": {
+        "operationId": "start_school_api_v1_auth_methods_school_start_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolRedirect"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Start School",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/school/unlink": {
+      "post": {
+        "operationId": "unlink_school_api_v1_auth_methods_school_unlink_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaProof"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Unlink School",
+        "tags": [
+          "login methods"
+        ]
+      }
+    },
+    "/api/v1/auth/methods/school/verify": {
+      "post": {
+        "operationId": "verify_school_api_v1_auth_methods_school_verify_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SchoolCallback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginGrant"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Verify School",
+        "tags": [
+          "login methods"
         ]
       }
     },
@@ -95419,6 +99981,167 @@
         ]
       }
     },
+    "/api/v1/forms/field-rules": {
+      "get": {
+        "operationId": "field_rules_api_v1_forms_field_rules_get",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormFieldRules"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Field Rules",
+        "tags": [
+          "forms"
+        ]
+      }
+    },
     "/api/v1/forms/versions/{version_id}": {
       "get": {
         "operationId": "version_detail_api_v1_forms_versions__version_id__get",
@@ -111517,60 +116240,1162 @@
         ],
         "requestBody": {
           "content": {
+            "application/graphql": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "graphql",
+                  "gql"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/json": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "json"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
             "application/pdf": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "pdf"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "application/sql": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "sql"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/toml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "toml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/vnd.oasis.opendocument.presentation": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "odp"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "application/vnd.oasis.opendocument.spreadsheet": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ods"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "application/vnd.oasis.opendocument.text": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "odt"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "application/vnd.openxmlformats-officedocument.presentationml.presentation": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "pptx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "xlsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "docx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "application/x-ipynb+json": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ipynb"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/x-ndjson": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ndjson",
+                  "jsonl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/xhtml+xml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "xhtml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/xml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "xml",
+                  "xsd",
+                  "xsl",
+                  "xslt",
+                  "csproj",
+                  "fsproj",
+                  "props"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/yaml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "yaml",
+                  "yml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "zip"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "archive",
+                "x-source": false
+              }
+            },
+            "audio/aac": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "aac"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/flac": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "flac"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/mp4": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "m4a"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/mpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mp3"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ogg",
+                  "oga",
+                  "opus"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "wav",
+                  "wave"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/avif": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "avif"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/bmp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "bmp"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
               }
             },
             "image/jpeg": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "jpeg",
+                  "jpg",
+                  "jfif"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
               }
             },
             "image/png": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "png"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/svg+xml": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "svg"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "image/tiff": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "tiff",
+                  "tif"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "download",
+                "x-source": false
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "webp"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "text/css": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "css"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
               }
             },
             "text/csv": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "csv"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "text/html": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "html",
+                  "htm"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/javascript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "js",
+                  "mjs",
+                  "cjs",
+                  "jsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/markdown": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "md",
+                  "markdown"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
               }
             },
             "text/plain": {
               "schema": {
                 "format": "binary",
                 "type": "string",
-                "x-maxSizeBytes": 26214400
+                "x-extensions": [
+                  "txt",
+                  "log"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "text/tab-separated-values": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "tsv"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": false
+              }
+            },
+            "text/typescript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ts",
+                  "mts",
+                  "cts",
+                  "tsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-arduino": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ino",
+                  "pde"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-asm": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "asm",
+                  "s",
+                  "inc"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-astro": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "astro"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-c": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "c",
+                  "h"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-c++": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "cpp",
+                  "cc",
+                  "cxx",
+                  "hpp",
+                  "hh",
+                  "hxx",
+                  "ipp",
+                  "inl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-clojure": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "clj",
+                  "cljs",
+                  "cljc"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-cmake": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "cmake"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-csharp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "cs",
+                  "csx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-dart": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "dart"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-diff": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "patch",
+                  "diff"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-dockerfile": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "dockerfile"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-elixir": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ex",
+                  "exs"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-erlang": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "erl",
+                  "hrl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-fortran": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "f",
+                  "f90",
+                  "f95"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-fsharp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "fs",
+                  "fsi",
+                  "fsx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-gdscript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "gd"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-go": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "go"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-groovy": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "groovy",
+                  "gradle"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-haskell": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "hs",
+                  "lhs"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-ini": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ini",
+                  "cfg",
+                  "conf",
+                  "properties"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-java-source": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "java"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-jsonc": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "jsonc",
+                  "json5"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-julia": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "jl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-kotlin": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "kt",
+                  "kts"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-lisp": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "lisp",
+                  "lsp",
+                  "scm",
+                  "rkt"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-lua": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "lua",
+                  "luau"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-makefile": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mk",
+                  "makefile"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-matlab": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "m"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-mdx": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mdx"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-pascal": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "pas",
+                  "pp",
+                  "dpr",
+                  "lpr"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-perl": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "pl",
+                  "pm"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-php": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "php",
+                  "phtml"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-protobuf": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "proto"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-python": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "py",
+                  "pyi",
+                  "pyw",
+                  "pyx",
+                  "pxd"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-r": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "r",
+                  "rmd"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-ruby": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "rb",
+                  "erb",
+                  "rake"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-rust": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "rs"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-scala": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "scala",
+                  "sc"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-scss": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "scss",
+                  "sass",
+                  "less",
+                  "styl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-shader": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "glsl",
+                  "vert",
+                  "frag",
+                  "wgsl",
+                  "hlsl"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-shellscript": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "sh",
+                  "bash",
+                  "zsh",
+                  "fish"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-svelte": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "svelte"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-swift": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "swift"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-template": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "ejs",
+                  "hbs",
+                  "twig",
+                  "pug",
+                  "jinja",
+                  "jinja2",
+                  "j2"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-tex": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "tex",
+                  "sty",
+                  "cls",
+                  "bib"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-vb": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "vb"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-vue": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "vue"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "text/x-zig": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "zig"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "text",
+                "x-source": true
+              }
+            },
+            "video/mp4": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mp4",
+                  "m4v"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "video/quicktime": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "mov"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
+              }
+            },
+            "video/webm": {
+              "schema": {
+                "format": "binary",
+                "type": "string",
+                "x-extensions": [
+                  "webm"
+                ],
+                "x-maxSizeBytes": 26214400,
+                "x-preview": "inline",
+                "x-source": false
               }
             }
           },
@@ -148680,7 +154505,8 @@
                   "enum": [
                     "preview",
                     "completed",
-                    "expired"
+                    "expired",
+                    "revoked"
                   ],
                   "type": "string"
                 },
@@ -150686,6 +156512,187 @@
           }
         },
         "summary": "Result Page",
+        "tags": [
+          "school imports"
+        ]
+      }
+    },
+    "/api/v1/school/imports/{plan_id}/revoke": {
+      "post": {
+        "operationId": "revoke_preview_api_v1_school_imports__plan_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Revoke Preview",
         "tags": [
           "school imports"
         ]
@@ -171387,7 +177394,7 @@
     },
     "/api/v1/timetable/lesson-changes/batch": {
       "post": {
-        "description": "Atomically create or replace changes, then check the resulting whole block.",
+        "description": "Atomically create or update changes, then check the resulting whole block.",
         "operationId": "batch_lesson_changes_api_v1_timetable_lesson_changes_batch_post",
         "parameters": [
           {

@@ -2,6 +2,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
+from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, record_revision, service
 from bod_core.media.models import MediaLink
@@ -31,6 +32,18 @@ from .service import (
 )
 
 
+def own_response(
+    repo: DomainRepository, actor: AccessContext, version_id: UUID, response_id: UUID
+) -> dict[str, Any]:
+    row = repo.one(
+        "form_responses",
+        id=response_id,
+        version_id=version_id,
+        responded_by=actor.user.id,
+    )
+    return ResponseRead.model_validate(response_view(row, repo)).model_dump(mode="json")
+
+
 def respond(
     *, version_id: UUID, payload: Respond, actor: AccessContext, session: Session
 ) -> object:
@@ -50,9 +63,7 @@ def respond(
                 utcnow() <= instant(version["due_at"]), "Termín odpovědi již uplynul."
             )
             validate_submitted_answers(version["fields"], payload.answers)
-            validate_answer_files(
-                current.repo, fresh, version["fields"], payload.answers
-            )
+            validate_answer_files(current, fresh, version["fields"], payload.answers)
             if current.repo.rows(
                 "form_responses", version_id=version_id, responded_by=fresh.user.id
             ):
@@ -92,11 +103,12 @@ def respond(
                 )
             current.repo.flush()
             audit(current, fresh, "forms.response_submitted", entity)
-            return ResponseRead.model_validate(
-                response_view(entity.model_dump(), current.repo)
-            ).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(current.repo, fresh, payload, "forms.respond", version_id, apply)
+        result = execute(
+            current.repo, fresh, payload, "forms.respond", version_id, apply
+        )
+        return own_response(current.repo, fresh, version_id, UUID(result["id"]))
 
     return current.transaction(actor, "forms.respond", action)
 
@@ -212,7 +224,7 @@ def change_response(
                 assert payload.answers is not None
                 validate_submitted_answers(version["fields"], payload.answers)
                 validate_answer_files(
-                    current.repo, fresh, version["fields"], payload.answers
+                    current, fresh, version["fields"], payload.answers
                 )
             else:
                 require(
@@ -249,13 +261,12 @@ def change_response(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "forms.response_changed", entity, old)
-            return ResponseRead.model_validate(
-                response_view(entity.model_dump(), current.repo)
-            ).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
+        execute(
             current.repo, fresh, payload, "forms.response_change", response_id, apply
         )
+        return own_response(current.repo, fresh, version_id, response_id)
 
     return current.transaction(actor, "forms.respond", action)
 

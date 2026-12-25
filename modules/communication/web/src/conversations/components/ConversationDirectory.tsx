@@ -7,15 +7,14 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   queryContent,
   useActiveNavigation,
   useAuthUser,
   useQueryValue,
   useTranslation,
-  WorkspaceHeader,
 } from "@bod/core";
 import { Bookmark, Search, SquarePen } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -85,24 +84,16 @@ export function ConversationDirectory({
     if (pins.isError) void pins.refetch();
     return list.refetch();
   };
+  const favorites = [
+    ...(list.data?.filter((item) => pinned.has(item.id)) ?? []),
+    ...(pins.data ?? []),
+  ];
+  // server radi vsechny druhy chatu spolecne podle posledni viditelne aktivity
   const groups = [
+    { title: t("chat.favorites"), items: favorites },
     {
-      title: t("chat.favorites"),
-      items: [...(list.data?.filter((item) => pinned.has(item.id)) ?? []), ...(pins.data ?? [])],
-    },
-    {
-      title: t("chat.directList"),
-      items: list.data?.filter((item) => !pinned.has(item.id) && item.kind === "direct"),
-    },
-    {
-      title: t("chat.groupList"),
-      items: list.data?.filter(
-        (item) => !pinned.has(item.id) && item.kind === "group" && !channels.has(item.id),
-      ),
-    },
-    {
-      title: t("workspace.channels"),
-      items: list.data?.filter((item) => !pinned.has(item.id) && channels.has(item.id)),
+      title: favorites.length ? t("chat.recent") : "",
+      items: list.data?.filter((item) => !pinned.has(item.id)),
     },
   ];
   const container = useActiveNavigation<HTMLDivElement>(
@@ -111,6 +102,11 @@ export function ConversationDirectory({
     "vertical",
   );
   const titleFor = (item: ConversationView) =>
+    (item.channel &&
+      t("chat.channelTitle", {
+        team: item.channel.team_name,
+        channel: item.channel.channel_name,
+      })) ||
     conversationTitle(item, user?.id) ||
     directory
       .get(item.id)
@@ -119,11 +115,46 @@ export function ConversationDirectory({
       .join(", ");
   return (
     <Panel surface="plain" padded={false} className="communication-directory">
-      <WorkspaceHeader
-        title={t("conversations")}
-        actions={
-          <>
+      <h2 className="sr-only">{t("conversations")}</h2>
+      <div className="communication-directory-body">
+        <form
+          className="communication-inbox-search"
+          aria-label={t("findConversation")}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!drafts) onSearch(input.trim());
+          }}
+        >
+          <div className="communication-search-form">
+            <Input
+              data-pane-trigger=""
+              aria-label={t(drafts ? "findDraft" : "chat.findChat")}
+              placeholder={t(drafts ? "findDraft" : "chat.inboxSearch")}
+              value={input}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Escape" && input) {
+                  event.preventDefault();
+                  setInput("");
+                }
+                if (event.key === "ArrowDown" && input.trim() === search) {
+                  const first =
+                    container.current?.querySelector<HTMLButtonElement>(".ui-selection");
+                  if (first) {
+                    event.preventDefault();
+                    first.focus();
+                  }
+                }
+              }}
+              type="search"
+              enterKeyHint="search"
+              maxLength={200}
+              onChange={(event) => {
+                setInput(event.target.value);
+              }}
+            />
             <NavigationButton
+              data-pane-trigger=""
               aria-label={t("savedMessages")}
               aria-pressed={saved}
               title={t("savedMessages")}
@@ -132,58 +163,25 @@ export function ConversationDirectory({
               <Bookmark size={18} />
             </NavigationButton>
             <NavigationButton
+              data-pane-focus=""
               aria-pressed={selected === "new"}
+              data-pane-trigger=""
               aria-label={t("newConversation")}
               title={t("newConversation")}
               onClick={onCreate}
             >
               <SquarePen size={18} />
             </NavigationButton>
-          </>
-        }
-      />
-      <div className="communication-directory-body">
-        <form
-          className="communication-search-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!drafts) onSearch(input.trim());
-          }}
-        >
-          <Input
-            aria-label={t(drafts ? "findDraft" : "chat.findChat")}
-            placeholder={t(drafts ? "findDraft" : "chat.findChat")}
-            value={input}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Escape" && input) {
-                event.preventDefault();
-                setInput("");
-                list.setOffset(0);
-              }
-              if (event.key === "ArrowDown" && input.trim() === search) {
-                const first = container.current?.querySelector<HTMLButtonElement>(".ui-selection");
-                if (first) {
-                  event.preventDefault();
-                  first.focus();
-                }
-              }
-            }}
-            type="search"
-            enterKeyHint="search"
-            maxLength={200}
-            onChange={(event) => {
-              setInput(event.target.value);
-              list.setOffset(0);
-            }}
-          />
-          {!drafts && (
+          </div>
+          {!drafts && !!input.trim() && (
             <NavigationButton
+              size="default"
+              data-pane-trigger=""
               aria-label={t("searchMessages")}
-              title={t("workspace.searchAll")}
               onClick={() => onSearch(input.trim())}
             >
               <Search size={18} />
+              {t("workspace.searchAll")}
             </NavigationButton>
           )}
         </form>
@@ -192,7 +190,6 @@ export function ConversationDirectory({
           label={t("conversations")}
           value={drafts ? "drafts" : unreadOnly ? "unread" : "all"}
           onChange={(value) => {
-            list.setOffset(0);
             if (drafts || value === "drafts") {
               setInput("");
               setSearch("");
@@ -241,14 +238,14 @@ export function ConversationDirectory({
                       ({ title, items }) =>
                         !!items?.length && (
                           <section className="communication-chat-group" key={title}>
-                            <h3>{title}</h3>
+                            {title && <h3>{title}</h3>}
                             <ul className="ui-plain-list ui-selection-list">
                               {items.map((item) => (
                                 <ConversationRow
                                   key={item.id}
                                   conversation={item}
                                   selected={item.id === selected}
-                                  channel={channels.has(item.id)}
+                                  channel={!!item.channel || channels.has(item.id)}
                                   title={titleFor(item)}
                                   pending={directory.get(item.id)?.isPending ?? false}
                                   error={directory.get(item.id)?.error}
@@ -263,23 +260,13 @@ export function ConversationDirectory({
                   )
                 }
               </AsyncContent>
+              {list.continuation && <LoadMore {...list.continuation} />}
               {!unreadOnly && !!search.trim() && (
-                <section className="ui-stack">
-                  <h3>{t("people.title")}</h3>
-                  <PeopleDirectory key={search} search={search} />
-                </section>
+                <PeopleDirectory key={search} search={search} listed={list.data} />
               )}
             </>
           )}
         </div>
-        {!drafts && !unreadOnly && (
-          <Pagination
-            offset={list.offset}
-            count={list.data?.length ?? 0}
-            pending={list.isFetching}
-            onChange={list.setOffset}
-          />
-        )}
       </div>
     </Panel>
   );

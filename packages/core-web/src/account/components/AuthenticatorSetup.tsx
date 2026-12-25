@@ -1,29 +1,11 @@
-import type { QRCodeSVG } from "qrcode.react";
-import type { ComponentProps, ComponentType } from "react";
-
 import { Check, Copy, KeyRound, QrCode as QrIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
-import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
-
-function QrUnavailable() {
-  const { t } = useTranslation();
-  return (
-    <p role="alert" className="field-error">
-      {t("identity.qrUnavailable")}
-    </p>
-  );
-}
-
-const QrCode = lazy<ComponentType<ComponentProps<typeof QRCodeSVG>>>(() =>
-  import("qrcode.react")
-    .then(({ QRCodeSVG }) => ({ default: QRCodeSVG }))
-    .catch(() => ({ default: QrUnavailable })),
-);
+import { QrCode } from "../../ui/visuals/QrCode";
 
 export function AuthenticatorSetup({
   enrollment,
@@ -84,16 +66,12 @@ export function AuthenticatorSetup({
           </div>
         ) : (
           <div className="account-qr">
-            <Suspense fallback={<LoadingState layout="inline" />}>
-              <QrCode
-                value={enrollment.uri}
-                size={224}
-                level="M"
-                marginSize={4}
-                role="img"
-                aria-label={t("identity.qrLabel")}
-              />
-            </Suspense>
+            <QrCode
+              value={enrollment.uri}
+              size={224}
+              label={t("identity.qrLabel")}
+              unavailable={t("identity.qrUnavailable")}
+            />
           </div>
         )}
       </div>

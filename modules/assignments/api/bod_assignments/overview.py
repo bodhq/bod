@@ -2,7 +2,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
-from bod_core.domain.service import authorize, instant
+from bod_core.domain.service import authorize
 from bod_core.domain.workflows import record_revision, service
 from bod_core.users.models import utcnow
 from bod_school.audiences import SchoolAudience
@@ -14,7 +14,7 @@ from .schemas import (
     AssignmentProgress,
     AssignmentProgressStudent,
 )
-from .service import editable, project_submissions, view
+from .service import editable, project_submissions, view, within_submission_window
 
 
 def assignments(
@@ -36,7 +36,7 @@ def assignments(
         audience = SchoolAudience(current.repo, fresh)
         table = current.repo.table("school_assignments")
         candidate_students = (
-            {fresh.user.id}
+            {fresh.person_id}
             if fresh.context_type == "student"
             else audience.access.students()
             if audience.access is not None
@@ -166,15 +166,18 @@ def assignments(
                 projected_submission["assignment_id"], []
             ).append(projected_submission)
         output = []
+        now = utcnow()
         for row in visible:
             eligible = eligible_by_assignment[row["id"]]
             own = submissions_by_assignment.get(row["id"], [])
+            is_recipient = (
+                fresh.context_type == "student" and fresh.person_id in eligible
+            )
             can_submit = (
-                fresh.context_type == "student"
+                is_recipient
                 and "assignments.submit" in fresh.permissions
-                and fresh.user.id in eligible
                 and row["status"] == "published"
-                and (row["allow_late"] or utcnow() <= instant(row["due_at"]))
+                and within_submission_window(row["due_at"], row["allow_late"], now)
                 and (
                     row["allow_resubmission"]
                     or not own
@@ -204,7 +207,7 @@ def assignments(
                         if own
                         else "missing"
                     )
-                    if fresh.context_type == "student" and fresh.user.id in eligible
+                    if is_recipient
                     else None,
                 }
             )
@@ -291,8 +294,10 @@ def progress(
             )
         }
         result = []
-        receives_submissions = assignment["status"] == "published" and (
-            assignment["allow_late"] or utcnow() <= instant(assignment["due_at"])
+        receives_submissions = assignment[
+            "status"
+        ] == "published" and within_submission_window(
+            assignment["due_at"], assignment["allow_late"], utcnow()
         )
         for identity in page:
             submission = submissions.get(identity)
@@ -336,7 +341,7 @@ def progress(
                     can_return=bool(
                         submission
                         and row_state in {"submitted", "reviewed"}
-                        and assignment["status"] == "published"
+                        and receives_submissions
                     ),
                     can_give_feedback=submission is not None,
                 )

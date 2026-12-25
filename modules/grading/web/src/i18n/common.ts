@@ -1,6 +1,10 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  manageGradesOnly:
+    "Můžete spravovat společná zadání. Pro zápis, opravu, zveřejnění nebo stažení jednotlivé známky potřebujete oprávnění zapisovat hodnocení.",
+  gradeAuthorOnly:
+    "Tuto známku může změnit její autor nebo správce s oprávněním zapisovat hodnocení.",
   feedbackHint: "Přidat komentář",
   singleMark: "Známka",
   outsideAverage: "Mimo průměr",
@@ -11,7 +15,7 @@ export const cs = {
   entryPeriodHelp: "Vyberte období, do kterého se známka započítá.",
   batchKeys: "Číslem 1 až 5 vyberete známku. Enter přejde na další řádek.",
   worksheetOpen: "Pouze bez uloženého výsledku ({{count}})",
-  worksheetProgress: "Na této stránce vyplněno {{count}} z {{total}}",
+  worksheetProgress: "Vyplněno {{count}} z {{total}}",
   worksheetCount: "Vyplněno {{count}} z {{total}}",
   clearMark: "Vymazat zápis pro {{name}}",
   gradeUnavailable: "Toto hodnocení není dostupné",
@@ -97,6 +101,10 @@ export const cs = {
 } as const;
 
 export const en = {
+  manageGradesOnly:
+    "You can manage shared assessments. Adding, correcting, publishing or withdrawing an individual grade requires permission to enter grades.",
+  gradeAuthorOnly:
+    "Only the author or a grading manager with permission to enter grades can change this grade.",
   feedbackHint: "Add feedback",
   singleMark: "Single grade",
   outsideAverage: "Excluded from average",
@@ -107,7 +115,7 @@ export const en = {
   entryPeriodHelp: "Choose the grading period for this mark.",
   batchKeys: "Type 1 to 5 to choose a mark. Enter moves to the next row.",
   worksheetOpen: "Only without a saved result ({{count}})",
-  worksheetProgress: "Completed on this page: {{count}} of {{total}}",
+  worksheetProgress: "Completed {{count}} of {{total}}",
   worksheetCount: "Entered {{count}} of {{total}}",
   clearMark: "Clear entry for {{name}}",
   gradeUnavailable: "This grade is unavailable",

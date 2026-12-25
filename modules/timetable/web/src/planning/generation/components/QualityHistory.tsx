@@ -1,7 +1,13 @@
 import type { GenerationQualityPoint } from "@bod/api-client/types.gen";
 
-import { schoolDay, schoolTimeZone, useSchoolClock, useTranslation, ValueText } from "@bod/core";
-import { useId } from "react";
+import {
+  schoolDay,
+  schoolTimeZone,
+  Tooltip,
+  useSchoolClock,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
 
 export function QualityHistory({
   points,
@@ -38,7 +44,6 @@ function LiveQualityHistory({ points }: { points: GenerationQualityPoint[] }) {
 
 function QualityPlot({ points, now }: { points: GenerationQualityPoint[]; now: number }) {
   const { t, i18n } = useTranslation("timetable");
-  const id = useId();
   const first = points[0],
     last = points.at(-1);
   if (!first || !last || first.soft_penalty <= last.soft_penalty || first.soft_penalty <= 0)
@@ -80,21 +85,22 @@ function QualityPlot({ points, now }: { points: GenerationQualityPoint[]; now: n
           <span>{gain(last.soft_penalty)}</span>
           <span>{percentage.format(0)}</span>
         </div>
-        <svg viewBox="0 0 640 100" preserveAspectRatio="none" role="img" aria-labelledby={id}>
-          <title id={id}>{summary}</title>
-          <path
-            d="M4 10H636 M4 50H636 M4 90H636"
-            stroke="var(--theme-border-subtle)"
-            vectorEffect="non-scaling-stroke"
-          />
-          <path
-            d={path}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+        <Tooltip label={summary}>
+          <svg viewBox="0 0 640 100" preserveAspectRatio="none" role="img" aria-label={summary}>
+            <path
+              d="M4 10H636 M4 50H636 M4 90H636"
+              stroke="var(--theme-border-subtle)"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d={path}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </Tooltip>
         <div className="generation-quality-axis">
           <span>{formatTime.format(start)}</span>
           <span>{formatTime.format(end)}</span>

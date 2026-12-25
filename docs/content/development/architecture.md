@@ -65,6 +65,11 @@ protože prohlížeč i federovaný runtime mohou uchovávat neúspěšný impor
 
 ## Moduly
 
+[Komunitní moduly](modules.md#komunitní-moduly) sdílejí s agendami bodu
+manifest a pravidla závislostí. Registr návrhů vydání, katalog instalačních
+balíčků a seznam agend právě běžících ve škole mají různé účely. Samotné
+zařazení do registru ve škole žádný modul neaktivuje.
+
 Backend se distribuuje jako wheel s entry pointem ve skupině `bod.modules`.
 Jádro ho objeví přes `importlib.metadata.entry_points`, načte metadata a
 v pořadí závislostí zaregistruje jeho modely a routery. Nikdy neinstalovaný modul
@@ -91,6 +96,42 @@ neimportují implementaci hodnocení. Vývojová závislost hodnocení na veřej
 typu úkolů se při sestavení odstraní a nevynucuje instalaci této agendy.
 Bez příspěvku zůstává čtení pokusů samostatné.
 
+Klíče `extensions` a jejich typy určuje rozhraní `ModuleExtensions`
+v `@bod/core`. Kontrakty konkrétní agendy doplňte v jejím `public.ts`.
+Volání `useExtension("assignments.attempt-grading")` odvodí typ z klíče.
+Vstup poskytovatele uvádí `extensionVersion: 1`. Hostitel kvůli starším
+balíčkům čte i chybějící číslo jako verzi 1. Při jiné verzi vynechá
+příspěvky agendy a zapíše `unsupported_extension_version`.
+
+Pro každý jednohodnotový klíč v `extensions` registrujte jediného poskytovatele
+v [seznamu hostitele](../../../apps/web/src/application/module-extensions.ts).
+Hostitel kontroluje klíč, identifikátor poskytovatele a tvar hodnoty.
+U funkcí ověřuje volatelnost, typy argumentů kontroluje TypeScript při vývoji.
+Pokud dvě agendy nabídnou stejný klíč, hostitel ho vynechá a do konzole
+prohlížeče
+zapíše `duplicate_module_extension` s klíčem a seznamem agend. Ostatní
+rozšíření zůstanou dostupná. Při čtení přes `useExtension` počítejte
+s hodnotou `undefined` a zachovejte základní postup bez rozšíření.
+
+U `access.audit-titles` hostitel spojí slovníky všech agend. Kód události
+musí začínat identifikátorem agendy a tečkou. Pro překlad použijte stejný
+identifikátor v poli `namespace`. Kontexty, výchozí
+role a názvy rolí přebírá hostitel z katalogu API. Vlastní překlad vestavěné
+role může agenda připojit v `ModuleDefinition.roleLabels` jako odkaz na klíč
+svého slovníku. Hostitel spojí příspěvky podle kódu role. Další agenda, která
+jen doplňuje oprávnění, tím překlad nepřepíše. V profilu i nabídce účtu
+vyhodnocuje `useRoleLabel` překlad při vykreslení. Pro roli bez překladu
+ponechá název z katalogu, případně kód, pokud účet zná jen ten.
+Skupiny oprávnění
+a zobrazení oznámení sestavuje při vykreslení podle dostupných agend.
+
+Pro vysvětlení dopadu oprávnění v editoru rolí použijte
+`ModuleDefinition.permissionNotes`. Klíč odpovídá kódu oprávnění z API,
+`message` odkazuje na překlad ve slovníku dané agendy. Volitelné `unless`
+skryje vysvětlení, pokud je v roli vybrané i druhé uvedené oprávnění.
+Hostitel zpřístupní poznámky přes `access.permission-notes`. Editor zachová
+ruční výběr správce. Přístup k jednotlivým operacím vždy vyhodnocuje server.
+
 Společný přehled načítá veřejná API potřebných agend přes asynchronní
 `loadRemote` a předá je vlastnímu typovanému provideru. Vykreslí se až po
 dokončení načítání; samotné stažení komponenty nezaručuje připravenost
@@ -100,6 +141,10 @@ dostupná navigace do ostatních částí aplikace.
 
 Host přednačítá soubory registrovaných agend souběžně přes
 [`preloadRemote`](https://module-federation.io/guide/runtime/runtime-api#preloadremote).
+Odkazy na skripty a styly přednačítá se stejným nastavením
+`crossorigin="anonymous"`, jaké používá Vite při importu. Při odlišném
+režimu může prohlížeč pro stejný soubor odeslat další požadavek.
+
 Samotná inicializace dodržuje pořadí závislostí z katalogu API už při načítání
 definic. Veřejné API každé agendy se dokončí před její definicí a před dalším
 modulem; teprve poté se inicializují pluginy. Definice se hostu zpřístupňují
@@ -107,6 +152,23 @@ průběžně. I lehký vstup může po sestavení sdílet chunk s konzumentem AP
 takže souběžná inicializace definic by tuto hranici obešla.
 Samotná registrace sdíleného exportu nezaručuje připravenost jeho hodnot;
 souběžná inicializace závislých agend může jinak skončit neúplným namespace.
+
+Hostitel na výsledek přednačtení nečeká. Na každý vstup (`public`,
+`definition`, `plugin`) čeká nejvýše osm sekund. Při chybě nebo překročení
+limitu vynechá danou agendu a agendy, které ji podle `requires` potřebují.
+Pořadí z katalogu kontroluje při načítání veřejných API i při spouštění
+pluginů. Přehled obdrží pouze API úspěšně spuštěných agend. Když definice
+chybí, hostitel rozpozná přímý odkaz podle cesty `/app/<id>`.
+
+Před registrací hostitel ověří identifikátor agendy, navigaci a strukturu
+záznamů a stránek. Vstupy `definition` a `plugin` musí uvádět stejnou hlavní
+cestu. Při selhání uchová hostitel pro knihovnu fázi načítání a případně
+identifikátor chybějící závislosti.
+
+Na adrese nedostupné agendy se zobrazí možnost opakovat načtení.
+Pokud chybí povinná závislost, stránka uvede její název. Opakování obnoví
+celý web a znovu načte katalog. Chyba samotného katalogu nebo nesoulad
+verze jádra se nadále řeší pro celou aplikaci.
 
 Manifest je aplikační kontrakt bod, nikoli vlastní balíčkovací formát nebo
 síťový protokol. Python packaging, Module Federation a OCI zajišťují příslušné
@@ -286,6 +348,18 @@ agend. Modulové CSS skládá obsah a kreslí doménové vizualizace.
 UI primitiva s validací a ochranou neuložených změn při navigaci. Samotná
 vrstva `core/ui` zůstává nezávislá na routování a aplikačních hookách.
 
+Hostitel používá `createBrowserRouter` a jeden `HistoryGuard` uvnitř
+`AppProviders`. Editor mimo `CommandForm` hlásí rozpracované změny přes
+`useUnsavedChanges(dirty)`. Háček chrání odchod odkazem, historií prohlížeče
+a při opuštění dokumentu. Pro vlastní tlačítka měnící obsah použijte
+`useFormNavigation` nebo `useDiscardGuard`.
+
+Pokud změna konkrétního parametru adresy zachová editor i jeho obsah,
+předejte například `{ preserveQuery: ["schoolYear"] }`. Volbu
+`{ preserveQuery: true }` použijte pouze tehdy, když návrhy přežijí
+všechny změny parametrů na stejné cestě. Při změně cesty se ochrana
+uplatní i v takovém případě.
+
 PostgreSQL je zdroj dat, TanStack Query drží serverovou cache, Zustand
 přihlášení a preference. Formulářový stav zůstává u obrazovky. Změna účtu nebo
 role ruší běžící dotazy a vyčistí cache; verze relace brání použití opožděné
@@ -310,10 +384,34 @@ vložené do tisku.
 
 Menší agendy oddělují typovaný adaptér v `api.ts` od obrazovek v `views`.
 Příkazové vstupy používají typy generovaného klienta. Sdílený `useDomainCommand`
-drží `command_id` při opakování stejného požadavku po nejisté odpovědi;
-změněný obsah dostane nový identifikátor. Po úspěchu zneplatní cache agendy.
+drží `command_id` při opakování stejného požadavku po nejisté odpovědi.
+Změněný obsah dostane nový identifikátor. Po úspěchu zneplatní cache agendy.
 Upravující příkazy předávají serverovou revizi, aby nepřepsaly souběžnou změnu.
-`usePagedCollection` zachovává stránkování serveru a předává zrušení dotazu.
+
+Pro operace SDK předejte do `mutateAsync` klíč `key` s názvem operace
+a všemi parametry cesty, tělo `body` bez identifikátoru příkazu a funkci
+`execute`. Jádro při opakování porovná klíč i tělo. Funkce `execute` dostane
+identifikátor příkazu, přidá ho do odesílaného těla jako `command_id`
+a vyhodnotí odpověď přes `apiData`. Příklad je v `useFormActions`
+v souboru `modules/forms/web/src/library/api.ts`.
+Limity polí a výchozí hodnoty čtěte z generovaných schémat a z definice
+konkrétní otázky. Pokud je kontrakt neposkytuje, zpracujte odmítnutí
+serverem u pole určeného v `context.field_id` nebo `context.path`.
+
+Pro průběžné načítání seznamu použijte `useCollectionSeries` pro běžné
+požadavky GET, `usePagedRows` pro dotazy vracející pole nebo `usePageSeries`
+pro odpovědi se souhrny a počty. Každá dávka má v klíči dotazu vlastní
+`offset`. Do klíče zahrňte také filtry, řazení a rozsah dat. Změna klíče
+první dávky vrátí seznam na začátek. Starší agendy mohou dál používat
+`usePagedCollection` s hodnotami `offset` a `setOffset`. Při přechodu na
+`useCollectionSeries` předejte ovladači `LoadMore` vlastnosti z `continuation`.
+
+Nastavte velikost dávky podle limitu API. U složených odpovědí určuje
+`count` počet řádků v dávce a volitelné `total` počet všech výsledků.
+Funkce `merge` spojuje načtené dávky v pořadí od první. Souhrny za celý
+výběr převezměte pouze jednou. Při načítání další dávky nebo její chybě
+zůstávají předchozí řádky v `data`. Stav další dávky předává rozhraní
+`continuation`.
 
 Přechod školního roku uchovává v prohlížeči jen odkaz na serverový návrh,
 identitu potvrzovacího příkazu a příznak jeho odeslání. Odkaz je oddělený
@@ -336,9 +434,13 @@ který vyhledá konverzaci mezi čitelnými kanály.
 
 U odevzdání úkolu posílej identifikátory nahraných souborů v `file_ids`
 společně s textem. Přílohy konkrétního pokusu čti přes `assignment_attempts`.
-Starší přílohy odevzdání zůstávají na `assignment_submissions`. Uložení
-konceptu uchovává jen text. Při opakování požadavku se stejnými soubory
-použij původní identifikátory nahrávání.
+Starší přílohy odevzdání zůstávají na `assignment_submissions`. Při ukládání
+konceptu předávej také jeho revizi a v `file_ids` ponechané i nově nahrané
+přílohy. Prázdný seznam odebere všechny přílohy, vynechání pole je zachová.
+Po uzavření odevzdávání zpřístupni vlastní koncept pouze ke čtení.
+Pro náhled uložených souborů použij `StoredAttachments`. Při opakování
+požadavku se stejnými soubory zachová `useAttachmentUploads` v otevřeném
+editoru původní identifikátory nahrávání.
 
 ### Lokalizace
 

@@ -1,4 +1,5 @@
 import type { User } from "@core/auth/api";
+import type { HostExtensions } from "@core/modules/extension-types";
 import type { ReactNode } from "react";
 
 import { AccountsPanel } from "@core/access/components/AccountsPanel";
@@ -30,6 +31,8 @@ vi.mock("@core/hooks/useQueryValue", async () => {
   return { useQueryValue: (_key: string, fallback = "") => useState(fallback) };
 });
 
+const roleLabels = { teacher: { title: "Učitel" } } satisfies HostExtensions["access.role-labels"];
+
 function wrapper({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider
@@ -40,7 +43,7 @@ function wrapper({ children }: { children: ReactNode }) {
       }
     >
       <RecordCatalogProvider catalog={{ resources, workflows }}>
-        <ExtensionProvider value={{ "access.role-labels": { teacher: "Učitel" } }}>
+        <ExtensionProvider value={{ "access.role-labels": roleLabels }}>
           <ConfirmProvider>{children}</ConfirmProvider>
         </ExtensionProvider>
       </RecordCatalogProvider>
@@ -93,7 +96,7 @@ const account = (i: number) => ({
   roles: [],
   is_active: true,
 });
-it("navigates account pages and searches beyond the first fifty records", async () => {
+it("appends accounts and searches beyond the first fifty records", async () => {
   const offsets: number[] = [];
   vi.stubGlobal(
     "fetch",
@@ -117,10 +120,10 @@ it("navigates account pages and searches beyond the first fifty records", async 
   );
   render(<Accounts />, { wrapper });
   await screen.findByText("Uživatel 0");
-  const paging = screen.getByRole("navigation", { name: "Stránkování účtů" });
-  fireEvent.click(within(paging).getByRole("button", { name: "Další" }));
+  fireEvent.click(screen.getByRole("button", { name: "Načíst další" }));
   expect(await screen.findByText("Anna Zaškolená")).toBeVisible();
-  expect(within(paging).getByRole("button", { name: "Další" })).toBeDisabled();
+  expect(screen.getByText("Uživatel 0")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Načíst další" })).toBeNull();
   fireEvent.change(screen.getByRole("searchbox", { name: "Hledat účet" }), {
     target: { value: "Zaskolena" },
   });
@@ -141,7 +144,7 @@ const auditEvent = (id: string, topic = "Nové téma") => ({
   before_data: { topic: "Původní téma", password_hash: "hidden-before" },
   after_data: { topic, password_hash: "hidden-after" },
 });
-it("renders actual audit differences and paginates without account-directory permission", async () => {
+it("shows audit metadata and appends history without disclosing record contents or querying the directory", async () => {
   useAuthStore.setState({ user: { id: "viewer", permissions: ["audit.read"] } as User });
   const paths: string[] = [];
   vi.stubGlobal(
@@ -160,19 +163,20 @@ it("renders actual audit differences and paginates without account-directory per
   render(<Audit />, { wrapper });
   await screen.findAllByText("Zápisy třídnice (Upraveno)");
   fireEvent.click(screen.getAllByText("Zobrazit změnu")[0]);
-  expect(screen.getAllByText("Původní téma")[0]).toBeVisible();
-  expect(screen.getAllByText("Nové téma")[0]).toBeVisible();
-  expect(screen.queryByText(/hidden-before|hidden-after/)).toBeNull();
+  expect(within(screen.getByRole("dialog")).getByText("classbook.updated")).toBeVisible();
+  expect(within(screen.getByRole("dialog")).getByText("lesson")).toBeVisible();
+  expect(screen.queryByText(/Původní téma|Nové téma|hidden-before|hidden-after/)).toBeNull();
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zavřít" }));
-  const nav = screen.getByRole("navigation", { name: "Stránkování historie" });
-  fireEvent.click(within(nav).getByRole("button", { name: "Další" }));
+  fireEvent.click(screen.getByRole("button", { name: "Načíst další" }));
   await waitFor(() =>
-    expect(screen.getAllByRole("button", { name: /^Zobrazit změnu/ })).toHaveLength(1),
+    expect(screen.getAllByRole("button", { name: /^Zobrazit změnu/ })).toHaveLength(51),
   );
-  fireEvent.click(screen.getByRole("button", { name: /^Zobrazit změnu/ }));
-  expect(
-    within(screen.getByRole("table", { name: "Zobrazit změnu" })).getByText("Starší téma"),
-  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Načíst další" })).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: /^Zobrazit změnu/ })[50]);
+  const detail = within(screen.getByRole("dialog"));
+  fireEvent.click(detail.getByText("Technické údaje"));
+  expect(detail.getByText("old")).toBeVisible();
+  expect(detail.queryByText("Starší téma")).toBeNull();
   expect(paths.every((path) => path.endsWith("/audit"))).toBe(true);
 });
 
@@ -182,6 +186,7 @@ it("looks up the audit actor only when account management is authorized", async 
     "fetch",
     vi.fn(async (input: Request) => {
       const url = new URL(input.url);
+      if (url.pathname.endsWith("/user-directory")) return Response.json({ items: [], total: 0 });
       if (url.pathname.endsWith("/audit")) return Response.json([auditEvent("event")]);
       if (url.pathname.endsWith("/users/teacher")) {
         names.push(url.pathname);

@@ -1,15 +1,20 @@
-import type { AssignmentDraftRead, SaveAssignmentDraft } from "@bod/api-client";
+import type { AssignmentDraftRead, SaveAssignmentDraft, SubmitAssignment } from "@bod/api-client";
 
-import { getDraftApiV1AssignmentsAssignmentIdDraftGet } from "@bod/api-client/sdk.gen";
+import {
+  getDraftApiV1AssignmentsAssignmentIdDraftGet,
+  saveDraftApiV1AssignmentsAssignmentIdDraftPut,
+  submitApiV1AssignmentsAssignmentIdSubmissionsPost,
+} from "@bod/api-client/sdk.gen";
 import {
   apiClient,
+  apiData,
   apiNullableData,
-  uploadMediaFile,
+  useAttachmentUploads,
   useCommandSession,
   useDomainCommand,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 export const workQuery = (assignment: string) =>
   queryOptions({
@@ -29,44 +34,55 @@ export function useWorkActions(assignment: string) {
   const command = useDomainCommand("assignments");
   const [uploading, setUploading] = useState(0);
   const client = useQueryClient();
-  const uploads = useRef(new WeakMap<File, { command: string; id?: string }>()).current;
+  const upload = useAttachmentUploads();
   const checkSession = useCommandSession();
+  const path = { assignment_id: assignment };
+  async function prepare(text: string, stored: string[], files: File[]) {
+    try {
+      return { text, file_ids: [...stored, ...(await upload(files, setUploading))] } satisfies Omit<
+        SubmitAssignment,
+        "command_id"
+      >;
+    } finally {
+      setUploading(0);
+    }
+  }
   return {
     uploading,
+    prepare,
     save: async (body: Omit<SaveAssignmentDraft, "command_id">) => {
-      checkSession();
-      const result = await command.mutateAsync({
-        method: "PUT",
-        path: `/api/v1/assignments/${assignment}/draft`,
+      const result = (await command.mutateAsync({
+        key: ["saveDraft", assignment],
         body,
-      });
+        execute: async (command_id) =>
+          apiData(
+            await saveDraftApiV1AssignmentsAssignmentIdDraftPut({
+              client: apiClient,
+              path,
+              body: { ...body, command_id },
+            }),
+          ),
+      })) as AssignmentDraftRead;
       checkSession();
-      client.setQueryData(workQuery(assignment).queryKey, result as AssignmentDraftRead);
-      return result as AssignmentDraftRead;
+      client.setQueryData(workQuery(assignment).queryKey, result);
+      return result;
     },
-    submit: async (text: string, files: File[]) => {
-      checkSession();
-      const ids: string[] = [];
-      try {
-        for (const file of files) {
-          const upload = uploads.get(file) ?? { command: crypto.randomUUID() };
-          uploads.set(file, upload);
-          if (!upload.id) {
-            setUploading(ids.length + 1);
-            const result = await uploadMediaFile(file, upload.command);
-            checkSession();
-            upload.id = result.id;
-          }
-          ids.push(upload.id);
-        }
-      } finally {
-        setUploading(0);
-      }
+    submit: async (text: string, stored: string[], files: File[]) => {
+      const body = await prepare(text, stored, files);
       const result = await command.mutateAsync({
-        path: `/api/v1/assignments/${assignment}/submissions`,
-        body: { text, file_ids: ids },
+        key: ["submit", assignment],
+        body,
+        execute: async (command_id) =>
+          apiData(
+            await submitApiV1AssignmentsAssignmentIdSubmissionsPost({
+              client: apiClient,
+              path,
+              body: { ...body, command_id },
+            }),
+          ),
       });
       checkSession();
+      client.setQueryData(workQuery(assignment).queryKey, null);
       return result;
     },
   };

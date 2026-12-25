@@ -12,14 +12,16 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
+  MoreRows,
   NavigationButton,
   NavigationLink,
-  Pagination,
   Panel,
   PanelHeader,
   PanelToolbar,
   RecordRow,
   useAccountIdentity,
+  usePageSeries,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -62,10 +64,18 @@ export function StudentRegistryView() {
   const state = filter === "unlinked" ? "missing" : filter;
   const offset = Math.max(0, Number(page) || 0);
   const local = state === "different" || state === "missing";
-  const query = useQuery({
-    ...registryQueries.links(search.trim(), state, local ? 0 : offset),
-    enabled: !record,
-  });
+  const query = usePageSeries(
+    (offset) => ({
+      ...registryQueries.links(search.trim(), state, offset),
+      enabled: !record,
+    }),
+    {
+      size: local ? Infinity : 30,
+      count: (p) => p.rows.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], rows: pages.flatMap((p) => p.rows) }),
+    },
+  );
   const [batch, setBatch] = useState<string[]>([]);
   const [issuing, setIssuing] = useState<RegistryStudentRead[] | null>(null);
   const canIssue = can("accounts.issue") && (can("accounts.roles.assign") || can("roles.manage"));
@@ -123,7 +133,7 @@ export function StudentRegistryView() {
       />
     );
   const start = local ? clampPageOffset(offset, visible.length, 30) : offset;
-  const rows = local ? visible.slice(start, start + 30) : visible;
+  const rows = local ? visible.slice(0, start + 30) : visible;
   const saved = (row: RegistryStudentRead) => {
     setBatch([]);
     setCreating(false);
@@ -490,13 +500,16 @@ export function StudentRegistryView() {
               })}
             </ul>
           )}
-          <Pagination
-            offset={start}
-            pageSize={30}
-            count={rows.length}
-            total={local ? visible.length : query.data?.total}
-            onChange={(value) => setPage(String(value))}
-          />
+          {local ? (
+            <MoreRows
+              offset={start}
+              total={visible.length}
+              pageSize={30}
+              onChange={(value) => setPage(String(value), {}, { replace: true })}
+            />
+          ) : (
+            <LoadMore {...query.continuation} />
+          )}
         </div>
       </Panel>
       {importing && <ReconcileStudents onClose={() => setImporting(false)} />}

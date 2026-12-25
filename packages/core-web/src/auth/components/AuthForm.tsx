@@ -8,6 +8,8 @@ type AuthFormProps = {
   clearError?: () => void;
   feedback: ComponentProps<typeof FormFeedback> & { id: string };
   pending: boolean;
+  disabled?: boolean;
+  afterSubmit?: ReactNode;
   submitLabel: string;
   children: ReactNode;
   alternatives: ReactNode;
@@ -18,6 +20,8 @@ export function AuthForm({
   clearError,
   feedback,
   pending,
+  disabled,
+  afterSubmit,
   submitLabel,
   children,
   alternatives,
@@ -34,9 +38,10 @@ export function AuthForm({
         <FormFeedback {...feedback} />
         <fieldset disabled={pending} className="login-fields">
           {children}
-          <Button type="submit" variant="primary" isLoading={pending}>
+          <Button disabled={disabled} type="submit" variant="primary" isLoading={pending}>
             {submitLabel}
           </Button>
+          {afterSubmit}
         </fieldset>
       </form>
       <div className="login-recovery">{alternatives}</div>

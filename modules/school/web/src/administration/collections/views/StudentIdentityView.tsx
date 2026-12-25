@@ -14,12 +14,13 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
   Select,
+  usePagedRows,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -152,16 +153,19 @@ type Scope = Props & { school: InstitutionChoice; profile: ReportProfileRead };
 function StudentRecords({ change, ...props }: Scope & { change?: () => void }) {
   const { student, school, profile, close } = props;
   const { t } = useTranslation("school");
-  const [offset, setOffset] = useState(0);
+
   const [selected, select] = useState<ReportingRecordRead>();
-  const list = useQuery({
-    ...reporting.records(profile.id, school.id, offset, student.id),
-    refetchOnWindowFocus: false,
-  });
+  const list = usePagedRows(
+    (offset) => ({
+      ...reporting.records(profile.id, school.id, offset, student.id),
+      refetchOnWindowFocus: false,
+    }),
+    50,
+  );
   const records = list.data ?? [];
-  const only = records.length === 1 && offset === 0 ? records[0] : undefined;
+  const only = records.length === 1 ? records[0] : undefined;
   const previous = selected ?? only;
-  if (list.isSuccess && (previous || (!records.length && !offset))) {
+  if (list.isSuccess && (previous || !records.length)) {
     if (
       previous &&
       (!previous.attributes ||
@@ -224,7 +228,7 @@ function StudentRecords({ change, ...props }: Scope & { change?: () => void }) {
               </RecordRow>
             ))}
           </ul>
-          <Pagination offset={offset} count={records.length} pageSize={50} onChange={setOffset} />
+          <LoadMore {...list.continuation} />
         </>
       )}
     </Panel>

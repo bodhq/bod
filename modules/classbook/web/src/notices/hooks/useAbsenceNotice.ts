@@ -9,17 +9,21 @@ import {
   usePermissions,
   useTranslation,
 } from "@bod/core";
+import { resolveChild } from "@bod/school";
 import { useRef, useState } from "react";
 
 import { useClassbookChildren } from "../../workspace/hooks/useClassbookChildren";
 import { isUncertainClassbookError } from "../../workspace/hooks/useClassbookCommand";
 import { useNoticeActions } from "../api";
 
-export function useAbsenceNotice(studentId: string, onCreated?: (id: string) => void) {
+export function useAbsenceNotice(
+  studentId: string,
+  onCreated?: (id: string, student: string) => void,
+) {
   const { t } = useTranslation("classbook");
   const user = useAuthUser();
   const can = usePermissions();
-  const { parent, children } = useClassbookChildren();
+  const { parent, children, available } = useClassbookChildren();
   const actions = useNoticeActions();
   const original = useRef<Omit<AbsenceNotice, "command_id"> | null>(null);
   const [uncertain, setUncertain] = useState(false);
@@ -29,11 +33,9 @@ export function useAbsenceNotice(studentId: string, onCreated?: (id: string) => 
     ends: `${addDays(today(), 1)}T14:00`,
     reason: "",
   });
-  const available = children.data ?? [];
-  const student = parent
-    ? (available.find((child) => child.student_id === values.student)?.student_id ??
-      (!values.student && available.length === 1 ? (available[0]?.student_id ?? "") : ""))
-    : (personIdFor(user) ?? "");
+  const child =
+    values.student || available.length === 1 ? resolveChild(available, values.student) : undefined;
+  const student = parent ? (child?.student_id ?? "") : (personIdFor(user) ?? "");
   let starts = "",
     ends = "";
   try {
@@ -96,7 +98,7 @@ export function useAbsenceNotice(studentId: string, onCreated?: (id: string) => 
       }
       original.current = null;
       setUncertain(false);
-      onCreated?.(result.id);
+      onCreated?.(result.id, result.student_id);
       return result;
     },
   };

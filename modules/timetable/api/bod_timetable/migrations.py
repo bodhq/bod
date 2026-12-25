@@ -800,3 +800,66 @@ def calendar_impact_occurrence_scope(connection: Connection) -> None:
 
 
 UPGRADES = UPGRADES + (calendar_impact_occurrence_scope,)
+
+
+def calendar_history(connection: Connection) -> None:
+    from bod_core.audit.models import AuditEvent
+    from sqlalchemy import select
+
+    from .calendar_history import record_history
+
+    for name in ("timetable_lesson_change_history", "timetable_calendar_archives"):
+        SQLModel.metadata.tables[name].create(connection, checkfirst=True)
+    events = SQLModel.metadata.tables["audit_events"]
+    query = (
+        select(events)
+        .where(events.c.entity_type.in_(["lesson_changes", "timetable_versions"]))
+        .order_by(events.c.created_at, events.c.id)
+        .execution_options(yield_per=500)
+    )
+    for row in connection.execute(query).mappings():
+        record_history(connection, AuditEvent.model_validate(dict(row)))
+
+
+UPGRADES = UPGRADES + (calendar_history,)
+
+
+def calendar_student_identity(connection: Connection) -> None:
+    from bod_core.people.migrations import person_references
+
+    # nejednoznacny historicky odber nesmime prevest na jine dite podle uctu
+    connection.execute(
+        text("""
+        UPDATE timetable_calendar_subscriptions AS subscription
+        SET revoked_at = coalesce(revoked_at, now()), student_id = NULL
+        WHERE student_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM persons WHERE id = subscription.student_id
+        )
+        """)
+    )
+    person_references(connection, ["timetable_calendar_subscriptions"])
+    # ochrana zustava aktivni i pri docasnem vypnuti modulu rozvrhu
+    connection.execute(
+        text("""
+        CREATE OR REPLACE FUNCTION bod_revoke_reassigned_calendars()
+        RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            UPDATE timetable_calendar_subscriptions
+            SET revoked_at = now()
+            WHERE owner_id = NEW.id AND revoked_at IS NULL;
+            RETURN NEW;
+        END;
+        $$
+        """)
+    )
+    connection.execute(
+        text("""
+        CREATE OR REPLACE TRIGGER bod_revoke_reassigned_calendars
+        AFTER UPDATE OF person_id ON users
+        FOR EACH ROW WHEN (OLD.person_id IS DISTINCT FROM NEW.person_id)
+        EXECUTE FUNCTION bod_revoke_reassigned_calendars()
+        """)
+    )
+
+
+UPGRADES = UPGRADES + (calendar_student_identity,)

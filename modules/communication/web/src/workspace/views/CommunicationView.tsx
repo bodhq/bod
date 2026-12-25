@@ -5,6 +5,7 @@ import {
   EmptyState,
   ErrorState,
   MasterDetail,
+  NavigationButton,
   Panel,
   Skeleton,
   useAuthStore,
@@ -14,6 +15,7 @@ import {
   WorkspaceDocument,
 } from "@bod/core";
 import { useQueryClient } from "@tanstack/react-query";
+import { MessagesSquare, Search, SquarePen } from "lucide-react";
 import { useState } from "react";
 
 import { useConversation, useConversationsById } from "../../conversations/api";
@@ -239,7 +241,7 @@ function CommunicationWorkspace() {
       ) : selected && detail.isPending ? (
         <ConversationSkeleton />
       ) : (
-        <Panel surface="plain">
+        <Panel surface="plain" className="communication-welcome">
           {selected ? (
             detail.isError ? (
               <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
@@ -255,12 +257,18 @@ function CommunicationWorkspace() {
             )
           ) : (
             <EmptyState
+              icon={<MessagesSquare />}
               title={t("chooseConversation")}
               description={t("chat.chooseHint")}
               action={
-                pane === "chats" ? (
-                  <Button onClick={() => openConversation("new")}>{t("chat.friends")}</Button>
-                ) : undefined
+                <>
+                  <NavigationButton size="default" onClick={() => openConversation("new")}>
+                    <SquarePen /> {t("chat.friends")}
+                  </NavigationButton>
+                  <NavigationButton size="default" onClick={() => searchMessages()}>
+                    <Search /> {t("searchMessages")}
+                  </NavigationButton>
+                </>
               }
             />
           )}

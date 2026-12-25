@@ -4,6 +4,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
   ProfilePreview,
   Select,
@@ -143,12 +144,22 @@ export function PeoplePicker({
               </option>
             ))}
             {Array.from(roles).map((role) => (
-              <option key={role} value={`role:${role}`}>
+              <option
+                data-short-label={roleLabel(role)}
+                data-category={t("teamChooseRole")}
+                key={role}
+                value={`role:${role}`}
+              >
                 {t("teamRole", { name: roleLabel(role) })}
               </option>
             ))}
             {options.map((row) => (
-              <option key={row.id} value={row.id}>
+              <option
+                data-short-label={row.name}
+                data-category={t(row.kind === "class" ? "teamClasses" : "teamGroups")}
+                key={row.id}
+                value={row.id}
+              >
                 {t(row.kind === "class" ? "teamClass" : "teamGroup", { name: row.name })}
               </option>
             ))}
@@ -260,9 +271,11 @@ export function PeoplePicker({
           ))}
           {matches.length > visible && (
             <li>
-              <NavigationButton size="default" onClick={() => setVisible(visible + 40)}>
-                {t("teamMorePeople")}
-              </NavigationButton>
+              <LoadMore
+                loaded={visible}
+                hasMore={matches.length > visible}
+                onLoad={() => setVisible(visible + 40)}
+              />
             </li>
           )}
         </ul>

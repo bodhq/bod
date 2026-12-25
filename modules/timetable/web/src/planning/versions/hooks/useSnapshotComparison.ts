@@ -1,6 +1,12 @@
 import type { EntityDifference } from "@bod/api-client/types.gen";
 
-import { recordQueries, useRecordCatalog, workspaceKey } from "@bod/core";
+import {
+  recordQueries,
+  usePagedRows,
+  usePageSeries,
+  useRecordCatalog,
+  workspaceKey,
+} from "@bod/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -33,11 +39,7 @@ export function useSnapshotComparison(versionId: string) {
   const versions = useQuery(recordQueries.all(getResource("timetable_versions")));
   const [target, setTarget] = useState(""),
     [beforeId, setBefore] = useState(""),
-    [afterId, setAfter] = useState(""),
-    [offset, setOffset] = useState(0),
-    [metricOffset, setMetricOffset] = useState(0),
-    [beforeOffset, setBeforeOffset] = useState(0),
-    [afterOffset, setAfterOffset] = useState(0);
+    [afterId, setAfter] = useState("");
   const selected = target || versionId;
   const page = (id: string, start: number) => ({
     queryKey: [...workspaceKey, "snapshots", id, start, pageSize],
@@ -48,10 +50,14 @@ export function useSnapshotComparison(versionId: string) {
         signal,
       }),
   });
-  const a = useQuery(page(versionId, beforeOffset));
-  const b = useQuery(page(selected, afterOffset));
+  const a = usePagedRows((start) => page(versionId, start), pageSize);
+  const alternative = usePagedRows(
+    (start) => ({ ...page(selected, start), enabled: selected !== versionId }),
+    pageSize,
+  );
   // v jedne variante porovname posledni dva snimky, u ruznych vzdy nejnovejsi
-  const samePage = selected === versionId && beforeOffset === afterOffset;
+  const samePage = selected === versionId;
+  const b = samePage ? a : alternative;
   const base = a.data?.find((row) => row.id === beforeId);
   const next = b.data?.find((row) => row.id === afterId);
   const before =
@@ -62,6 +68,12 @@ export function useSnapshotComparison(versionId: string) {
   const after = next?.id ?? b.data?.find((row) => row.id !== before)?.id ?? "";
   const aOverview = useQuery(versionQueries.overview(versionId)),
     bOverview = useQuery(versionQueries.overview(selected));
+  const currentBefore = a.data?.some((row) => row.revision === aOverview.data?.revision);
+  const currentAfter = b.data?.some((row) => row.revision === bOverview.data?.revision);
+  const first = a.data?.find((row) => row.id === before);
+  const second = b.data?.find((row) => row.id === after);
+  const reversed =
+    !!first && !!second && Date.parse(first.created_at) > Date.parse(second.created_at);
   const capture = useMutation({
     mutationFn: ({ id, revision }: { id: string; revision: string; side: "before" | "after" }) =>
       command(`snapshot:${id}`, revision, {}, (body) =>
@@ -69,49 +81,55 @@ export function useSnapshotComparison(versionId: string) {
       ),
     onSuccess: async (row, variables) => {
       if (variables.side === "before") {
-        setBeforeOffset(0);
         setBefore(row.id);
         setAfter(after);
       } else {
-        setAfterOffset(0);
         setAfter(row.id);
         setBefore(before);
       }
       await client.invalidateQueries({ queryKey: [...workspaceKey, "snapshots", variables.id] });
-      setOffset(0);
-      setMetricOffset(0);
     },
   });
-  const comparison = useQuery({
-    queryKey: [...workspaceKey, "snapshot-comparison", before, after, offset, metricOffset],
-    queryFn: ({ signal }) =>
-      versionApi.compare({
-        query: {
-          before_snapshot_id: before,
-          after_snapshot_id: after,
-          offset,
-          limit: 20,
-          metric_offset: metricOffset,
-          metric_limit: 20,
-        },
-        signal,
+  const comparison = usePageSeries(
+    (offset) => ({
+      queryKey: [...workspaceKey, "snapshot-comparison", before, after, offset, offset],
+      queryFn: ({ signal }) =>
+        versionApi.compare({
+          query: {
+            before_snapshot_id: before,
+            after_snapshot_id: after,
+            offset,
+            limit: 20,
+            metric_offset: offset,
+            metric_limit: 20,
+          },
+          signal,
+        }),
+      enabled: !!before && !!after && before !== after,
+    }),
+    {
+      size: 20,
+      count: (p) => Math.max(p.differences.length, p.metric_differences.length),
+      total: (p) => Math.max(p.total, p.total_metric_differences),
+      merge: (pages) => ({
+        ...pages[0],
+        differences: pages.flatMap((p) => p.differences),
+        metric_differences: pages.flatMap((p) => p.metric_differences),
       }),
-    enabled: !!before && !!after && before !== after,
-  });
-  const reset = () => {
-    setOffset(0);
-    setMetricOffset(0);
-  };
+    },
+  );
+
   return {
     versions,
+    currentBefore,
+    currentAfter,
+    reversed,
     groups: groupDifferences(comparison.data?.differences ?? []),
     pageSize,
     selected,
     setTarget: (value: string) => {
       setTarget(value);
       setAfter("");
-      setAfterOffset(0);
-      reset();
     },
     a,
     b,
@@ -122,30 +140,10 @@ export function useSnapshotComparison(versionId: string) {
     setBefore: (value: string) => {
       setBefore(value);
       setAfter(value === after ? before : after);
-      reset();
     },
     setAfter: (value: string) => {
       setAfter(value);
       setBefore(value === before ? after : before);
-      reset();
-    },
-    offset,
-    setOffset,
-    metricOffset,
-    setMetricOffset,
-    beforeOffset,
-    setBeforeOffset: (start: number) => {
-      setBeforeOffset(start);
-      setBefore("");
-      setAfter(after);
-      reset();
-    },
-    afterOffset,
-    setAfterOffset: (start: number) => {
-      setAfterOffset(start);
-      setAfter("");
-      setBefore(before);
-      reset();
     },
     capture,
     comparison,

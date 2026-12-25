@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { motionReduced } from "../motion";
+import { revealItem } from "./reveal";
 
 function moveSelection(
   container: HTMLElement,
@@ -87,18 +88,7 @@ export function useActiveNavigation<T extends HTMLElement = HTMLElement>(
     const show = () => {
       const focused = reveal === "tabs" ? container.querySelector(":focus-visible") : null;
       const target = focused ?? selected;
-      if (!target?.isConnected || target.closest("[inert]")) return;
-      const vertical = reveal === "vertical";
-      const size = vertical ? container.clientHeight : container.clientWidth;
-      if (!size || (vertical ? container.scrollHeight : container.scrollWidth) <= size) return;
-      const item = target.getBoundingClientRect();
-      const bounds = container.getBoundingClientRect();
-      const start = vertical ? item.top - bounds.top : item.left - bounds.left;
-      const end = start + (vertical ? item.height : item.width) - size;
-      if ((start >= 0 && end <= 0) || (start <= 0 && end >= 0)) return;
-      const delta = start < 0 ? Math.max(start, end) : Math.min(start, end);
-      if (vertical) container.scrollTop += delta;
-      else container.scrollLeft += delta < 0 ? Math.floor(delta) : Math.ceil(delta);
+      revealItem(container, target, reveal === "vertical" ? "vertical" : "horizontal");
     };
     const refresh = () => {
       show();

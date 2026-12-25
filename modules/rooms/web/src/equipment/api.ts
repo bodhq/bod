@@ -10,8 +10,8 @@ import type {
 import {
   collectPages,
   request,
+  useCollectionSeries,
   useDomainCommand,
-  usePagedCollection,
   workspaceKey,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -31,7 +31,7 @@ export const useEquipmentTypes = () =>
       ),
   });
 export const useRoomEquipment = (roomId: string) =>
-  usePagedCollection<EquipmentRead>("module-records", `${path}/fixed`, { room_id: roomId });
+  useCollectionSeries<EquipmentRead>("module-records", `${path}/fixed`, { room_id: roomId });
 export function useEquipmentActions() {
   const command = useDomainCommand("module-records");
   return {

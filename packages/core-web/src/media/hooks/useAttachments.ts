@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import { apiClient } from "../../api/client";
-import { usePagedCollection } from "../../api/hooks/usePagedCollection";
+import { useCollectionSeries } from "../../api/hooks/useCollectionSeries";
 import { apiData, apiVoid } from "../../api/result";
 import { request } from "../../records/api";
 import { uploadMediaFile } from "../upload";
@@ -30,7 +30,7 @@ export function useAttachmentPreview(id: string) {
 }
 
 export function useAttachmentList(sourceType: string, sourceId: string, enabled = true) {
-  return usePagedCollection<MediaAttachmentRead>(
+  return useCollectionSeries<MediaAttachmentRead>(
     "attachments",
     links,
     source(sourceType, sourceId),

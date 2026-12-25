@@ -8,7 +8,7 @@ from bod_core.domain.workflows import audit, check_revision, record_revision, se
 from bod_core.media.models import MediaLink
 from bod_core.notifications.service import emit
 from bod_core.operations.schemas import RevisionCommand
-from bod_core.operations.service import execute
+from bod_core.operations.service import digest, execute, reject
 from bod_core.people.cards import account_card
 from bod_core.users.models import utcnow
 from sqlalchemy import and_, case, func, select
@@ -32,6 +32,7 @@ from .schemas import (
     HideMessage,
     MessageContentPart,
     MessageMutationRead,
+    SendMessage,
     SetMarker,
     plain_message_body,
 )
@@ -84,6 +85,40 @@ def group_mentions(
             )
         )
     )
+
+
+def audience_revision(
+    actor: AccessContext,
+    conversation_id: UUID,
+    groups: list[GroupMention],
+    targets: set[UUID],
+) -> str:
+    return digest(
+        [
+            actor.user.id,
+            conversation_id,
+            [part.model_dump() for part in groups],
+            sorted(targets),
+        ]
+    )
+
+
+def confirmed_group_mentions(
+    current: DomainService,
+    actor: AccessContext,
+    conversation_id: UUID,
+    payload: SendMessage | EditMessage,
+    *,
+    has_items: bool,
+) -> set[UUID]:
+    groups = [part for part in payload.content if isinstance(part, GroupMention)]
+    targets = group_mentions(current, actor, conversation_id, payload.content)
+    expected = payload.expected_audience_revision
+    if expected is None and not (groups and has_items):
+        return targets
+    if expected != audience_revision(actor, conversation_id, groups, targets):
+        reject("message_audience_stale", "Obnovte náhled zmínek.")
+    return targets
 
 
 def rendered_content(
@@ -499,11 +534,6 @@ def mutate_message(
                     payload.body,
                     mentions,
                 )
-                mentions.update(
-                    group_mentions(
-                        current, fresh, entity.conversation_id, payload.content
-                    )
-                )
                 linked = {
                     link["file_id"]
                     for link in current.repo.rows(
@@ -574,7 +604,18 @@ def mutate_message(
                         )
                     has_items = bool(updated)
                 else:
-                    has_items = bool(entity.attachment_items or linked)
+                    has_items = bool(
+                        entity.attachment_items
+                        or linked
+                        or current.repo.rows(
+                            "communication_references", message_id=message_id
+                        )
+                    )
+                mentions.update(
+                    confirmed_group_mentions(
+                        current, fresh, cid, payload, has_items=has_items
+                    )
+                )
                 require(
                     bool(rendered.strip()) or has_items,
                     "Zpráva musí obsahovat text nebo přílohu.",
@@ -635,12 +676,9 @@ def mutate_message(
                 after={"revision": record_revision(entity.model_dump())},
                 operation="updated",
             )
-            row = entity.model_dump()
-            return MessageMutationRead.model_validate(
-                row | {"revision": record_revision(row)}
-            ).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        result = execute(
+        execute(
             current.repo,
             fresh,
             payload,
@@ -650,9 +688,12 @@ def mutate_message(
             message_id,
             apply,
         )
-        return result | message_origins(current.repo, fresh, [message_id]).get(
-            message_id, {}
-        )
+        row = readable(current.repo, fresh.user.id, message_id)
+        return MessageMutationRead.model_validate(
+            row
+            | {"revision": record_revision(row)}
+            | message_origins(current.repo, fresh, [message_id])[message_id]
+        ).model_dump(mode="json")
 
     return current.transaction(actor, "communication.use", action)
 

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "../../utils";
+import { Tooltip } from "../overlays/Tooltip";
 
 const kindIcons = {
   date: CalendarDays,
@@ -47,6 +48,7 @@ const statusIcons = {
 export type BadgeKind = keyof typeof kindIcons | "status";
 
 export function Badge({
+  title,
   tone = "neutral",
   variant = "soft",
   kind,
@@ -61,19 +63,20 @@ export function Badge({
   const resolvedKind = kind ?? (tone === "neutral" ? "label" : "status");
   const Icon = resolvedKind === "status" ? statusIcons[tone] : kindIcons[resolvedKind];
   return (
-    <span
-      {...props}
-      title={props.title ?? (typeof children === "string" ? children : undefined)}
-      className={cn("ui-badge", className)}
-      data-tone={tone}
-      data-variant={variant}
-      data-kind={resolvedKind}
-    >
-      <span className="ui-badge-icon" aria-hidden="true">
-        <Icon />
+    <Tooltip label={title ?? (typeof children === "string" ? children : undefined)}>
+      <span
+        {...props}
+        className={cn("ui-badge", className)}
+        data-tone={tone}
+        data-variant={variant}
+        data-kind={resolvedKind}
+      >
+        <span className="ui-badge-icon" aria-hidden="true">
+          <Icon />
+        </span>
+        <span className="ui-badge-label">{children}</span>
       </span>
-      <span className="ui-badge-label">{children}</span>
-    </span>
+    </Tooltip>
   );
 }
 

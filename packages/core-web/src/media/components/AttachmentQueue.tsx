@@ -5,25 +5,28 @@ import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import {
   mediaAccept,
+  mediaExtensionCount,
   mediaFileKey,
-  mediaFormats,
   mediaSizeLimit,
+  mediaType,
   selectMediaFiles,
 } from "../upload";
 import { LocalAttachment } from "./AttachmentPreview";
 
+const limitMiB = mediaSizeLimit / 1024 ** 2;
+
 export function useMediaSelection() {
   const { t } = useTranslation();
-  return (files: File[], incoming: File[], multiple = true) => {
-    const selection = selectMediaFiles(multiple ? files : [], incoming, multiple ? 20 : 1);
+  return (files: File[], incoming: File[], multiple = true, limit?: number) => {
+    const selection = selectMediaFiles(multiple ? files : [], incoming, multiple ? limit : 1);
     const skipped = selection.rejected[0];
     if (!skipped) return { files: selection.files, error: "" };
-    if (!multiple) return { files, error: t("media.invalid") };
+    if (!multiple) return { files, error: t("media.invalid", { limitMiB }) };
     const reason = !skipped.size
       ? t("media.emptyFile")
       : skipped.size > mediaSizeLimit
-        ? t("media.tooLarge")
-        : !mediaFormats.has(skipped.type)
+        ? t("media.tooLarge", { limitMiB })
+        : !mediaType(skipped)
           ? t("media.unsupported")
           : t("media.tooMany");
     return {
@@ -68,22 +71,31 @@ export function AttachmentPicker({
   onChange,
   disabled,
   multiple = false,
+  limit,
 }: {
   files: File[];
   onChange: (files: File[]) => void;
   disabled?: boolean;
   multiple?: boolean;
+  limit?: number;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState("");
+  const [warning, setWarning] = useState<{ message: string; selection: File[]; limit?: number }>();
+  const error =
+    warning &&
+    warning.limit === limit &&
+    warning.selection.length === files.length &&
+    warning.selection.every((file, i) => file === files[i])
+      ? warning.message
+      : undefined;
   const [dragging, setDragging] = useState(false);
   const choose = useMediaSelection();
   const select = (incoming: File[]) => {
     if (disabled || !incoming.length) return;
-    const next = choose(files, incoming, multiple);
-    setError(next.error);
+    const next = choose(files, incoming, multiple, limit);
+    setWarning(next.error ? { message: next.error, selection: next.files, limit } : undefined);
     if (next.files.length && (!multiple || next.files.length > files.length)) onChange(next.files);
   };
   const label = t(
@@ -109,7 +121,7 @@ export function AttachmentPicker({
         className="media-drop"
         aria-label={label}
         aria-describedby={id}
-        title={t("media.accepted")}
+        title={t("media.accepted", { formats: mediaExtensionCount, limitMiB })}
         onPaste={(event) => {
           if (!event.clipboardData.files.length) return;
           event.preventDefault();
@@ -142,20 +154,20 @@ export function AttachmentPicker({
         <span className="media-drop-hint">
           {t(multiple ? "media.dropFiles" : "media.dropFile")}
         </span>
-        <span className="media-meta">{t("media.maxSize")}</span>
+        <span className="media-meta">{t("media.maxSize", { limitMiB })}</span>
         <span id={id} className="sr-only">
-          {t("media.accepted")}
+          {t("media.accepted", { formats: mediaExtensionCount, limitMiB })}
         </span>
       </NavigationButton>
       {error && (
         <p className="media-error" role="alert">
-          {error} {t("media.accepted")}
+          {error}
         </p>
       )}
       <AttachmentQueue
         files={files}
         onChange={(next) => {
-          setError("");
+          setWarning(undefined);
           onChange(next);
         }}
         disabled={disabled}

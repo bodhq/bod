@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   NavigationButton,
   SelectionButton,
   useTranslation,
@@ -28,7 +29,7 @@ export function PendingNotices({
   const { t } = useTranslation("communication");
   const [expanded, setExpanded] = useState(false);
   const items = pending.data?.pages.flatMap((page) => page.items) ?? [];
-  if (pending.isError)
+  if (pending.isError && !pending.isFetchNextPageError)
     return (
       <ErrorState title={t("notice.pending")} error={pending.error} onRetry={pending.refetch} />
     );
@@ -67,15 +68,13 @@ export function PendingNotices({
               </li>
             ))}
           </ul>
-          {pending.hasNextPage && (
-            <Button
-              variant="secondary"
-              isLoading={pending.isFetchingNextPage}
-              onClick={() => void pending.fetchNextPage()}
-            >
-              {t("notice.more")}
-            </Button>
-          )}
+          <LoadMore
+            loaded={pending.data?.pages.length ?? 0}
+            hasMore={pending.hasNextPage}
+            failed={pending.isFetchNextPageError}
+            pending={pending.isFetching}
+            onLoad={() => void pending.fetchNextPage({ cancelRefetch: false })}
+          />
         </>
       )}
     </section>

@@ -8,19 +8,19 @@ import {
   FormActions,
   Input,
   LoadingState,
+  LoadMore,
   i18n as moduleI18n,
   NavigationLink,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
   rowLabel,
+  usePageSeries,
   usePermissions,
   useQueryValue,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { PersonCode } from "../../people/components/PersonCode";
@@ -38,11 +38,19 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
   const { directory, links, users, parentsFor, filtered, selected, save } = model;
   const [accessId, setAccessId] = useQueryValue("familyAccess", "");
   const [reviewOnly, review] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const grants = useQuery({
-    ...familyAccessQueries.review(offset),
-    enabled: model.canManage && !studentId && !model.focused,
-  });
+
+  const grants = usePageSeries(
+    (offset) => ({
+      ...familyAccessQueries.review(offset),
+      enabled: model.canManage && !studentId && !model.focused,
+    }),
+    {
+      size: 20,
+      count: (p) => p.rows.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], rows: pages.flatMap((p) => p.rows) }),
+    },
+  );
   const accessStudent = users.find((user) => user.id === accessId);
   const pending = directory.isPending || links.isPending;
   const failed = directory.isError || links.isError;
@@ -68,7 +76,6 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                   variant="secondary"
                   onClick={() => {
                     review(!reviewOnly);
-                    setOffset(0);
                   }}
                 >
                   {reviewOnly
@@ -145,13 +152,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
                     })}
                   </ul>
                 )}
-                <Pagination
-                  offset={offset}
-                  count={grants.data.rows.length}
-                  total={grants.data.total}
-                  pageSize={20}
-                  onChange={setOffset}
-                />
+                <LoadMore {...grants.continuation} />
               </>
             )
           ) : (

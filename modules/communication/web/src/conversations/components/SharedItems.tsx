@@ -1,7 +1,6 @@
 import type { ChannelWork, SharedItem } from "@bod/api-client";
 
 import {
-  Button,
   ChoiceGroup,
   DateText,
   EmptyState,
@@ -9,7 +8,9 @@ import {
   Input,
   Link,
   LoadingState,
+  LoadMore,
   SelectionButton,
+  Tooltip,
   useAuthUser,
   useExtension,
   useTranslation,
@@ -58,7 +59,7 @@ export function SharedItems({
           })),
         ]}
       />
-      {items.isError ? (
+      {items.isError && !items.isFetchNextPageError ? (
         <ErrorState error={items.error} onRetry={items.refetch} />
       ) : items.isPending ? (
         <LoadingState />
@@ -83,7 +84,9 @@ export function SharedItems({
                   <Icon size={17} />
                   <span className="communication-conversation-copy">
                     <span className="communication-conversation-heading">
-                      <strong title={label}>{label}</strong>
+                      <Tooltip label={label}>
+                        <strong>{label}</strong>
+                      </Tooltip>
                     </span>
                     <DateText value={item.created_at} includeTime />
                   </span>
@@ -94,15 +97,13 @@ export function SharedItems({
           })}
         </ul>
       )}
-      {items.hasNextPage && (
-        <Button
-          variant="secondary"
-          isLoading={items.isFetchingNextPage}
-          onClick={() => void items.fetchNextPage()}
-        >
-          {t("notice.more")}
-        </Button>
-      )}
+      <LoadMore
+        loaded={items.data?.pages.length ?? 0}
+        hasMore={items.hasNextPage}
+        failed={items.isFetchNextPageError}
+        pending={items.isFetching}
+        onLoad={() => void items.fetchNextPage({ cancelRefetch: false })}
+      />
     </div>
   );
 }
@@ -133,9 +134,7 @@ export function ChannelTasks({ id }: { id: string }) {
 function WorkLink({ item }: { item: ChannelWork }) {
   const { t } = useTranslation("communication");
   const user = useAuthUser();
-  const resolve = useExtension<(id: string, role?: string | null) => string>(
-    `records.link.${item.source_type}`,
-  );
+  const resolve = useExtension(`records.link.${item.source_type}`);
   const target = resolve?.(item.source_id, user?.active_context ?? user?.active_role);
   const href =
     item.live_session_id && target?.startsWith("/app/assignments")

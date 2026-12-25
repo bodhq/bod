@@ -128,7 +128,13 @@ export function RoomTransfers({
                 disabled={mutation.isPending}
               >
                 {models.map((item) => (
-                  <option key={item.id} value={item.id}>
+                  <option
+                    data-category={moduleI18n.t(
+                      item.frozen_at ? "rooms:copy.lockedModels" : "rooms:copy.openModels",
+                    )}
+                    key={item.id}
+                    value={item.id}
+                  >
                     {item.name}
                     {item.frozen_at ? moduleI18n.t("rooms:copy.locked") : ""}
                   </option>

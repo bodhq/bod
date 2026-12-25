@@ -1,21 +1,39 @@
 # syntax=docker/dockerfile:1.20
-# Old glibc baseline supports Debian, Ubuntu, RHEL and compatible distributions.
-# The musl build runs directly on Alpine; no host Python is required.
+# glibc sestavujeme na nejnizsi podporovane verzi, pro musl predava CI Alpine
 ARG BUILD_BASE=rockylinux:8-minimal@sha256:860ad920951eb014f5d6edb12187df5d201ad0f37e76cc5dcc3a57b4f1567db0
+
 FROM ghcr.io/oras-project/oras:v1.4.0@sha256:5fabb4e523de1781443c227fca62782a51aeacd044413c07f54dc64935d7f013 AS oras
-FROM ${BUILD_BASE} AS build
-COPY --from=ghcr.io/astral-sh/uv:0.11.0@sha256:e49fde5daf002023f0a2e2643861ce9ca8a8da5b73d0e6db83ef82ff99969baf /uv /bin/uv
+FROM ghcr.io/astral-sh/uv:0.11.0@sha256:e49fde5daf002023f0a2e2643861ce9ca8a8da5b73d0e6db83ef82ff99969baf AS uv
+
+# pri exportu v CI potrebuje hotovy spravce jen klienta Dockeru
+FROM docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d AS docker-client
+FROM ${BUILD_BASE} AS exporter
+COPY --from=docker-client /usr/local/bin/docker /usr/local/bin/docker
+ENV HOME=/tmp
+ENTRYPOINT ["/usr/local/bin/bod"]
+
+# Alpine uz obsahuje Python, v Rocky Linuxu ho pripravi uv
+FROM ${BUILD_BASE} AS toolchain
+COPY --from=uv /uv /bin/uv
 ENV PATH="/build-env/bin:$PATH"
-RUN if command -v apk >/dev/null; then \
-      apk add --no-cache binutils; \
-    else \
-      microdnf install -y binutils && microdnf clean all \
-      && uv python install 3.12 && uv venv --python 3.12 --seed /build-env; \
-    fi
+RUN <<'SH'
+set -eu
+if command -v apk >/dev/null; then
+    apk add --no-cache binutils
+else
+    microdnf install -y binutils
+    microdnf clean all
+    uv python install 3.12
+    uv venv --python 3.12 --seed /build-env
+fi
+SH
 RUN pip install --no-cache-dir pyinstaller==6.22.3
-WORKDIR /build
 COPY packages/module-kit /module-kit
 RUN pip install --no-cache-dir /module-kit
+
+# katalog se meni s kazdym vydanim, proto ho kopirujeme az za nastroji
+FROM toolchain AS build
+WORKDIR /build
 COPY deploy/ ./deploy/
 COPY --from=oras /bin/oras ./oras
 COPY dist/release.json ./deploy/release.json
@@ -24,29 +42,50 @@ COPY LICENSE ./
 ARG BOD_VERSION
 ARG BOD_LIBC=gnu
 ARG TARGETARCH
-RUN if [ -n "$BOD_VERSION" ]; then printf '%s\n' "$BOD_VERSION" > deploy/VERSION; fi
-RUN cp "$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')/LICENSE.txt" Python-LICENSE.txt \
-    && pyinstaller --onefile --name bod --distpath /output \
-    --add-data deploy/compose.yml:deploy --add-data deploy/Caddyfile:deploy \
-    --add-data deploy/release.json:deploy --add-binary oras:. --add-data ORAS-LICENSE.txt:. --add-data deploy/VERSION:deploy --add-data LICENSE:. \
-    --add-data Python-LICENSE.txt:. deploy/__main__.py \
-    && case "$BOD_LIBC" in gnu) suffix= ;; musl) suffix=-musl ;; *) exit 1 ;; esac \
-    && mv /output/bod /output/bod-linux-${TARGETARCH}${suffix} \
-    && cp deploy/install.sh /output/install.sh \
-    && cp deploy/VERSION /output/version.txt \
-    && cd /output \
-    && sha256sum bod-linux-${TARGETARCH}${suffix} > bod-linux-${TARGETARCH}${suffix}.sha256
+RUN <<'SH'
+set -eu
+case "$BOD_LIBC" in
+    gnu)  name="bod-linux-$TARGETARCH" ;;
+    musl) name="bod-linux-$TARGETARCH-musl" ;;
+    *) echo "Neznámá varianta správce: $BOD_LIBC" >&2; exit 1 ;;
+esac
+if [ -n "${BOD_VERSION:-}" ]; then
+    printf '%s\n' "$BOD_VERSION" > deploy/VERSION
+fi
 
-# Verify the shipped binary on a clean baseline, without the build toolchain.
+stdlib=$(python -c 'import sysconfig; print(sysconfig.get_path("stdlib"))')
+cp "$stdlib/LICENSE.txt" Python-LICENSE.txt
+pyinstaller --onefile --name bod --distpath /output \
+    --add-data deploy/compose.yml:deploy \
+    --add-data deploy/Caddyfile:deploy \
+    --add-data deploy/release.json:deploy \
+    --add-data deploy/VERSION:deploy \
+    --add-binary oras:. \
+    --add-data ORAS-LICENSE.txt:. \
+    --add-data Python-LICENSE.txt:. \
+    --add-data LICENSE:. \
+    deploy/__main__.py
+
+cp deploy/install.sh /output/install.sh
+cp deploy/VERSION /output/version.txt
+cd /output
+mv bod "$name"
+sha256sum "$name" > "$name.sha256"
+SH
+
+# kontrola na cistem zakladu odhali zavislost na souborech sestavovaciho obrazu
 FROM ${BUILD_BASE} AS verify
-ARG BOD_LIBC=gnu
-ARG TARGETARCH
-COPY --from=build /output/ /output/
-RUN --network=none case "$BOD_LIBC" in gnu) suffix= ;; musl) suffix=-musl ;; *) exit 1 ;; esac \
-    && actual=$(/output/bod-linux-${TARGETARCH}${suffix} --version) \
-    && expected=$(cat /output/version.txt) \
-    && [ "$actual" = "bod $expected" ] \
-    && /output/bod-linux-${TARGETARCH}${suffix} --root /tmp/bod modules list
+WORKDIR /output
+COPY --from=build /output/ ./
+RUN --network=none <<'SH'
+set -eu
+set -- bod-linux-*.sha256
+binary="./${1%.sha256}"
+actual=$("$binary" --version)
+expected=$(cat version.txt)
+[ "$actual" = "bod $expected" ]
+"$binary" --root /tmp/bod modules list
+SH
 
 FROM scratch AS artifact
 COPY --from=verify /output/ /

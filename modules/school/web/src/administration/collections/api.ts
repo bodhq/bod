@@ -1,39 +1,51 @@
 import type {
+  AssignExpert,
   ConfirmProfile,
   CreateSnapshot,
-  FieldGuidance,
   GuidanceRequest,
   ImportedCodeList,
   ImportOfficialCodes,
-  ProfileConfirmationRead,
-  ReceiptRead,
   ReportingRecordCreate,
   ReportingRecordRead,
-  ReportProfileRead,
   ReportReceipt,
   BodSchoolRegistryCollectionSnapshotsSnapshotRead as Snapshot,
-  SnapshotPreview,
 } from "@bod/api-client";
 
 import {
+  assignExpertApiV1RegistryReportProfilesInstitutionsInstitutionIdExpertsPost,
+  confirmProfileApiV1RegistryReportProfilesProfileIdConfirmationsPost,
+  createRecordApiV1RegistryReportProfilesProfileIdRecordsPost,
+  createSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsPost,
+  expertsApiV1RegistryReportProfilesInstitutionsInstitutionIdExpertsGet,
   exportSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdExportGet,
+  guidanceApiV1RegistryReportProfilesProfileIdRecordsRecordIdGuidanceGet,
+  importCodesApiV1RegistryReportProfilesProfileIdCodeListsImportPost,
   institutionChoicesApiV1RegistryReportProfilesInstitutionsGet,
+  listConfirmationsApiV1RegistryReportProfilesProfileIdConfirmationsGet,
+  listProfilesApiV1RegistryReportProfilesGet,
+  listReceiptsApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdReceiptsGet,
+  listRecordsApiV1RegistryReportProfilesProfileIdRecordsGet,
+  listSnapshotsApiV1RegistryCollectionsCollectionIdSnapshotsGet,
   previewGuidanceApiV1RegistryReportProfilesProfileIdRecordsGuidancePreviewPost,
+  previewSnapshotApiV1RegistryCollectionsCollectionIdSnapshotPreviewPost,
+  readRecordApiV1RegistryReportProfilesProfileIdRecordsRecordIdGet,
+  readSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdGet,
+  recordReceiptApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdReceiptsPost,
 } from "@bod/api-client/sdk.gen";
 import {
+  type ApiError,
   apiClient,
   apiData,
   collectPages,
   i18n,
-  request,
+  localizedApiError,
+  PAGE_SIZE,
   useDomainCommand,
   workspaceKey,
 } from "@bod/core";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 
 const scope = "school-administration";
-const profiles = "/api/v1/registry/report-profiles";
-const collections = "/api/v1/registry/collections";
 type Payload<T> = Omit<T, "command_id">;
 
 export async function previewFields(profile_id: string, body: GuidanceRequest) {
@@ -50,6 +62,7 @@ export const reporting = {
   schools: () =>
     queryOptions({
       queryKey: [scope, "report-institutions"],
+      gcTime: 0,
       queryFn: ({ signal }) =>
         collectPages(
           async (offset, limit) =>
@@ -63,21 +76,40 @@ export const reporting = {
           signal,
         ),
     }),
+  experts: (institution: string) =>
+    queryOptions({
+      queryKey: [scope, "report-experts", institution],
+      gcTime: 0,
+      queryFn: async ({ signal }) =>
+        apiData(
+          await expertsApiV1RegistryReportProfilesInstitutionsInstitutionIdExpertsGet({
+            client: apiClient,
+            path: { institution_id: institution },
+            signal,
+          }),
+        ),
+    }),
   profiles: () =>
     queryOptions({
       queryKey: [scope, "report-profiles"],
-      queryFn: ({ signal }) => request<ReportProfileRead[]>("GET", profiles, { signal }),
+      queryFn: async ({ signal }) =>
+        apiData(await listProfilesApiV1RegistryReportProfilesGet({ client: apiClient, signal })),
     }),
   confirmations: (id: string, institution: string) =>
     queryOptions({
       queryKey: [scope, "confirmations", id, institution],
+      gcTime: 0,
       queryFn: ({ signal }) =>
         collectPages(
-          (offset, limit) =>
-            request<ProfileConfirmationRead[]>("GET", `${profiles}/${id}/confirmations`, {
-              signal,
-              query: { institution_id: institution, offset, limit },
-            }),
+          async (offset, limit) =>
+            apiData(
+              await listConfirmationsApiV1RegistryReportProfilesProfileIdConfirmationsGet({
+                client: apiClient,
+                signal,
+                path: { profile_id: id },
+                query: { institution_id: institution, offset, limit },
+              }),
+            ),
           signal,
         ),
     }),
@@ -85,31 +117,47 @@ export const reporting = {
     queryOptions({
       queryKey: [scope, "report-records", id, institution, offset, student],
       gcTime: 0,
-      queryFn: ({ signal }) =>
-        request<ReportingRecordRead[]>("GET", `${profiles}/${id}/records`, {
-          signal,
-          query: {
-            institution_id: institution,
-            offset,
-            limit: 50,
-            latest_only: "true",
-            ...(student ? { student_id: student } : {}),
-          },
-        }),
+      queryFn: async ({ signal }) =>
+        apiData(
+          await listRecordsApiV1RegistryReportProfilesProfileIdRecordsGet({
+            client: apiClient,
+            signal,
+            path: { profile_id: id },
+            query: {
+              institution_id: institution,
+              offset,
+              limit: PAGE_SIZE,
+              latest_only: true,
+              student_id: student || undefined,
+            },
+          }),
+        ),
     }),
   record: (id: string, record: string) =>
     queryOptions({
       queryKey: [scope, "report-record", id, record],
       gcTime: 0,
-      queryFn: ({ signal }) =>
-        request<ReportingRecordRead>("GET", `${profiles}/${id}/records/${record}`, { signal }),
+      queryFn: async ({ signal }) =>
+        apiData(
+          await readRecordApiV1RegistryReportProfilesProfileIdRecordsRecordIdGet({
+            client: apiClient,
+            signal,
+            path: { profile_id: id, record_id: record },
+          }),
+        ),
     }),
   guidance: (id: string, record: string) =>
     queryOptions({
       queryKey: [scope, "report-guidance", id, record],
       gcTime: 0,
-      queryFn: ({ signal }) =>
-        request<FieldGuidance[]>("GET", `${profiles}/${id}/records/${record}/guidance`, { signal }),
+      queryFn: async ({ signal }) =>
+        apiData(
+          await guidanceApiV1RegistryReportProfilesProfileIdRecordsRecordIdGuidanceGet({
+            client: apiClient,
+            signal,
+            path: { profile_id: id, record_id: record },
+          }),
+        ),
     }),
   snapshots: (id: string) =>
     queryOptions({
@@ -117,11 +165,15 @@ export const reporting = {
       gcTime: 0,
       queryFn: ({ signal }) =>
         collectPages(
-          (offset, limit) =>
-            request<Snapshot[]>("GET", `${collections}/${id}/snapshots`, {
-              signal,
-              query: { offset, limit },
-            }),
+          async (offset, limit) =>
+            apiData(
+              await listSnapshotsApiV1RegistryCollectionsCollectionIdSnapshotsGet({
+                client: apiClient,
+                path: { collection_id: id },
+                signal,
+                query: { offset, limit },
+              }),
+            ),
           signal,
         ),
     }),
@@ -129,21 +181,40 @@ export const reporting = {
     queryOptions({
       queryKey: [scope, "snapshot", id, snapshot],
       gcTime: 0,
-      queryFn: ({ signal }) =>
-        request<Snapshot>("GET", `${collections}/${id}/snapshots/${snapshot}`, { signal }),
+      queryFn: async ({ signal }) =>
+        apiData(
+          await readSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdGet({
+            client: apiClient,
+            signal,
+            path: { collection_id: id, snapshot_id: snapshot },
+          }),
+        ),
     }),
   receipts: (id: string, snapshot: string) =>
     queryOptions({
       queryKey: [scope, "receipts", id, snapshot],
       gcTime: 0,
-      queryFn: ({ signal }) =>
-        request<ReceiptRead[]>("GET", `${collections}/${id}/snapshots/${snapshot}/receipts`, {
-          signal,
-        }),
+      queryFn: async ({ signal }) =>
+        apiData(
+          await listReceiptsApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdReceiptsGet({
+            client: apiClient,
+            signal,
+            path: { collection_id: id, snapshot_id: snapshot },
+          }),
+        ),
     }),
-  preview: (id: string) =>
-    request<SnapshotPreview>("POST", `${collections}/${id}/snapshot-preview`),
-  download: async (snapshot: Snapshot) => {
+  preview: async (id: string) =>
+    apiData(
+      await previewSnapshotApiV1RegistryCollectionsCollectionIdSnapshotPreviewPost({
+        client: apiClient,
+        path: { collection_id: id },
+      }),
+    ),
+  download: async (
+    snapshot: Pick<Snapshot, "id" | "collection_id" | "filename">,
+    checkSession: () => void,
+  ) => {
+    checkSession();
     const data = apiData(
       await exportSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdExportGet({
         client: apiClient,
@@ -151,6 +222,7 @@ export const reporting = {
         path: { collection_id: snapshot.collection_id, snapshot_id: snapshot.id },
       }),
     );
+    checkSession();
     const xml: unknown = data;
     if (!(xml instanceof Blob)) throw new TypeError(i18n.t("school:report.invalidDownload"));
     const url = URL.createObjectURL(xml);
@@ -167,15 +239,68 @@ export function useReportingActions() {
   const cache = useQueryClient();
   return {
     ...command,
+    assignExpert: async (institution: string, body: Payload<AssignExpert>) => {
+      try {
+        return await command.mutateAsync({
+          key: reporting.experts(institution).queryKey,
+          body,
+          execute: async (command_id) =>
+            apiData(
+              await assignExpertApiV1RegistryReportProfilesInstitutionsInstitutionIdExpertsPost({
+                client: apiClient,
+                path: { institution_id: institution },
+                body: { ...body, command_id },
+              }),
+            ),
+        });
+      } catch (error) {
+        const failure = error as ApiError;
+        if (failure.reason === "registry_expert_unavailable") {
+          throw localizedApiError(failure, i18n.t("school:report.expertUnavailable"));
+        }
+        if (failure.reason === "stale_revision") {
+          void cache.invalidateQueries({ queryKey: reporting.experts(institution).queryKey });
+        }
+        throw error;
+      }
+    },
     importCodes: (id: string, body: Payload<ImportOfficialCodes>) =>
-      command.mutateAsync({ path: `${profiles}/${id}/code-lists/import`, body }) as Promise<
-        ImportedCodeList[]
-      >,
+      command.mutateAsync({
+        key: [scope, "import-codes", id],
+        body,
+        execute: async (command_id) =>
+          apiData(
+            await importCodesApiV1RegistryReportProfilesProfileIdCodeListsImportPost({
+              client: apiClient,
+              path: { profile_id: id },
+              body: { ...body, command_id },
+            }),
+          ),
+      }) as Promise<ImportedCodeList[]>,
     confirm: (id: string, body: Payload<ConfirmProfile>) =>
-      command.mutateAsync({ path: `${profiles}/${id}/confirmations`, body }),
+      command.mutateAsync({
+        key: reporting.confirmations(id, body.institution_id).queryKey,
+        body,
+        execute: async (command_id) =>
+          apiData(
+            await confirmProfileApiV1RegistryReportProfilesProfileIdConfirmationsPost({
+              client: apiClient,
+              path: { profile_id: id },
+              body: { ...body, command_id },
+            }),
+          ),
+      }),
     record: async (id: string, body: Payload<ReportingRecordCreate>) => {
       const result = (await command.mutateAsync({
-        path: `${profiles}/${id}/records`,
+        key: [scope, "report-record", id],
+        execute: async (command_id) =>
+          apiData(
+            await createRecordApiV1RegistryReportProfilesProfileIdRecordsPost({
+              client: apiClient,
+              path: { profile_id: id },
+              body: { ...body, command_id },
+            }),
+          ),
         body,
       })) as ReportingRecordRead;
       void cache.invalidateQueries({
@@ -185,8 +310,46 @@ export function useReportingActions() {
       return result;
     },
     snapshot: (id: string, body: Payload<CreateSnapshot>) =>
-      command.mutateAsync({ path: `${collections}/${id}/snapshots`, body }) as Promise<Snapshot>,
-    receipt: (id: string, snapshot: string, body: Payload<ReportReceipt>) =>
-      command.mutateAsync({ path: `${collections}/${id}/snapshots/${snapshot}/receipts`, body }),
+      command.mutateAsync({
+        key: reporting.snapshots(id).queryKey,
+        body,
+        execute: async (command_id) =>
+          apiData(
+            await createSnapshotApiV1RegistryCollectionsCollectionIdSnapshotsPost({
+              client: apiClient,
+              path: { collection_id: id },
+              body: { ...body, command_id },
+            }),
+          ),
+      }) as Promise<Snapshot>,
+    receipt: async (id: string, snapshot: string, body: Payload<ReportReceipt>) => {
+      try {
+        return await command.mutateAsync({
+          key: reporting.receipts(id, snapshot).queryKey,
+          body,
+          execute: async (command_id) =>
+            apiData(
+              await recordReceiptApiV1RegistryCollectionsCollectionIdSnapshotsSnapshotIdReceiptsPost(
+                {
+                  client: apiClient,
+                  path: { collection_id: id, snapshot_id: snapshot },
+                  body: { ...body, command_id },
+                },
+              ),
+            ),
+        });
+      } catch (error) {
+        const failure = error as ApiError;
+        if (
+          failure.reason === "registry_receipt_stale" ||
+          failure.reason === "registry_receipt_mismatch"
+        ) {
+          void cache.invalidateQueries({ queryKey: reporting.receipts(id, snapshot).queryKey });
+          void cache.invalidateQueries({ queryKey: reporting.snapshot(id, snapshot).queryKey });
+          throw localizedApiError(failure, i18n.t("school:review.receiptChanged"));
+        }
+        throw error;
+      }
+    },
   };
 }

@@ -15,12 +15,13 @@ import {
   PanelHeader,
   personIdFor,
   SelectionButton,
+  Tooltip,
   useAuthUser,
   useQueryValue,
   useReferenceNames,
   useTranslation,
 } from "@bod/core";
-import { ChildPicker, useChildren } from "@bod/school";
+import { ChildPicker, resolveChild, useChildren } from "@bod/school";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useGradeAverage } from "../../assessments/components/GradeAverage";
@@ -164,7 +165,7 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
 export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
   const { t } = useTranslation("grading");
   const user = useAuthUser();
-  const { parent, children } = useChildren();
+  const { parent, children, available } = useChildren();
   const [student, setStudent] = useQueryValue("student");
   const [subject, setSubject] = useQueryValue("subject");
   const [term] = useQueryValue("term");
@@ -172,10 +173,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
   const [from, setFrom] = useQueryValue("from");
   const [to] = useQueryValue("to");
   const names = useReferenceNames(["subjects"]);
-  const activeStudent = parent
-    ? (children.data?.find((child) => child.student_id === student) ?? children.data?.[0])
-        ?.student_id
-    : personIdFor(user);
+  const activeStudent = parent ? resolveChild(available, student)?.student_id : personIdFor(user);
   const status = view === "withdrawn" ? "withdrawn" : "published";
   const reports = new Map<string, Report>();
   for (const g of grades) {
@@ -208,7 +206,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
       <PanelHeader title={parent ? t("pageTitle") : t("myGrades")} />
       {parent && (
         <ChildPicker
-          value={activeStudent ?? ""}
+          value={activeStudent ?? student}
           onChange={(id) => setStudent(id, reset)}
           query={children}
         />
@@ -247,10 +245,12 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
               <strong>{row.name}</strong>
               <small>{row.period}</small>
             </span>
-            <strong title={t("lastGrade")}>
-              <span className="sr-only">{t("lastGrade")} </span>
-              {row.latest.value}
-            </strong>
+            <Tooltip label={t("lastGrade")}>
+              <strong>
+                <span className="sr-only">{t("lastGrade")} </span>
+                {row.latest.value}
+              </strong>
+            </Tooltip>
             <ChevronRight size={16} aria-hidden="true" />
           </SelectionButton>
         ))}

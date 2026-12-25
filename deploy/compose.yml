@@ -1,6 +1,7 @@
-# Školní instalace používá hotové obrazy. Přístup zvenčí vede přes Caddy.
+# konfiguraci skoly dodava config.env, vybrane obrazy a runtime urcuje images.env
 name: ${BOD_PROJECT:?Run bod install first}
 
+# stejne limity pro vsechny sluzby, aby logy nezaplnily disk se zalohami
 x-logging: &default-logging
   driver: json-file
   options:
@@ -8,6 +9,7 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
+  # jediny vstup zvenku obsluhuje web a predava pozadavky na API
   caddy:
     image: ${CADDY_IMAGE:?Missing CADDY_IMAGE}
     restart: unless-stopped
@@ -30,6 +32,7 @@ services:
     logging: *default-logging
     networks: [edge]
 
+  # databaze a Redis jsou dostupne jen uvnitr site data
   db:
     image: ${POSTGRES_IMAGE:?Missing POSTGRES_IMAGE}
     restart: unless-stopped
@@ -61,6 +64,20 @@ services:
     logging: *default-logging
     networks: [data]
 
+  # pouze API komunikuje s clamd, oddelena sit umoznuje aktualizaci signatur
+  clamav:
+    image: ${CLAMAV_IMAGE:?Missing CLAMAV_IMAGE}
+    restart: unless-stopped
+    environment:
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+      FRESHCLAM_CONF_CompressLocalDatabase: "yes"
+    volumes:
+      - clamav-data:/var/lib/clamav
+    logging: *default-logging
+    networks: [scanner]
+
+  # API propojuje site aplikace, databaze a kontroly priloh
   api:
     image: ${API_IMAGE:?Missing API_IMAGE in images.env}
     restart: unless-stopped
@@ -70,32 +87,55 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     tmpfs: [/tmp]
-    command: ["python", "-m", "uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]
+    command:
+      - python
+      - -m
+      - uvicorn
+      - server.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --proxy-headers
+      - --forwarded-allow-ips=*
     environment:
       DATABASE_URL: ${DOCKER_DATABASE_URL:?Set DOCKER_DATABASE_URL using db:5432}
       REDIS_URL: redis://redis:6379/0
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Set ALLOWED_ORIGINS to the public HTTPS origin}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?Missing identity encryption key}
       REQUIRE_PRIVILEGED_MFA: ${REQUIRE_PRIVILEGED_MFA:-false}
+
+      # skolni instalace muze bezet i bez odesilani upozorneni
       PUSH_ENABLED: ${PUSH_ENABLED:-false}
       PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
       PUSH_VAPID_SUBJECT: ${PUSH_VAPID_SUBJECT:-}
       PUSH_ALLOWED_HOSTS: '${PUSH_ALLOWED_HOSTS:-["fcm.googleapis.com","updates.push.services.mozilla.com","web.push.apple.com"]}'
+
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SENDER: ${SMTP_SENDER:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEBUG: "false"
       MEDIA_ROOT: /var/lib/bod/media
+      CLAMAV_HOST: clamav
       BOD_MODULES_FILE: /extensions/modules.json
       PYTHONPATH: /extensions/python
     volumes:
       - school-media:/var/lib/bod/media
       - ${BOD_RUNTIME:?Missing BOD_RUNTIME}:/extensions:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
       interval: 10s
       timeout: 5s
       retries: 6
@@ -105,15 +145,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      clamav:
+        condition: service_started
     logging: *default-logging
-    networks: [edge, data]
+    networks: [edge, data, scanner]
 
 networks:
+  scanner:
   edge:
   data:
     internal: true
 
 volumes:
+  clamav-data:
   school-media:
   postgres-data:
   caddy-data:

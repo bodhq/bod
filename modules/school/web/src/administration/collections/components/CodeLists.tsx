@@ -2,17 +2,12 @@ import type { CodeListRead } from "@bod/api-client";
 
 import {
   addDays,
-  Button,
   CommandForm,
   clampPageOffset,
   DateRangePicker,
-  DateText,
-  EmptyState,
-  ErrorState,
   Input,
-  LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -20,21 +15,19 @@ import {
   TextContent,
   useTranslation,
 } from "@bod/core";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { administrationQueries, useSchoolAdministrationActions } from "../../api";
+import { useSchoolAdministrationActions } from "../../api";
+import { CodeListSearch, ValidityPeriod, validCodeListCode } from "./CodeListSearch";
 
 export function CodeLists() {
   const { t } = useTranslation("school");
-  const [search, setSearch] = useState("");
   const [code, setCode] = useState("");
   const [form, setForm] = useState(false);
   const [detail, setDetail] = useState<CodeListRead | null>(null);
   const [offset, setOffset] = useState(0);
-  const query = useQuery(administrationQueries.codeLists(code));
   if (form) return <CodeListForm initialCode={code} onClose={() => setForm(false)} />;
-  const rows = detail?.entries ?? query.data ?? [];
+  const rows = detail?.entries ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
   return (
     <Panel className="ui-stack">
@@ -53,20 +46,18 @@ export function CodeLists() {
               {t("admin.back")}
             </NavigationButton>
           ) : (
-            <Button onClick={() => setForm(true)}>{t("admin.addCodeList")}</Button>
+            <NavigationButton size="default" onClick={() => setForm(true)}>
+              {t("admin.addCodeList")}
+            </NavigationButton>
           )
         }
       />
       {detail ? (
         <>
           <TextContent>{detail.source_reference}</TextContent>
-          <p>
-            <DateText value={detail.valid_from} />
-            {" – "}
-            <DateText value={addDays(detail.valid_to, -1)} />
-          </p>
+          <ValidityPeriod version={detail} />
           <ul className="ui-plain-list">
-            {detail.entries.slice(start, start + 30).map((entry) => (
+            {detail.entries.slice(0, start + 30).map((entry) => (
               <RecordRow key={entry.code} title={entry.label}>
                 <TextContent>{entry.code}</TextContent>
               </RecordRow>
@@ -74,73 +65,19 @@ export function CodeLists() {
           </ul>
         </>
       ) : (
-        <>
-          <form
-            className="ui-stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setCode(search.trim());
-              setOffset(0);
-            }}
-          >
-            <Input
-              required
-              label={t("admin.codeListCode")}
-              maxLength={100}
-              pattern="[a-zA-Z0-9_-]+"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <div className="page-actions">
-              <Button type="submit" variant="secondary" disabled={!search.trim()}>
-                {t("admin.findVersions")}
-              </Button>
-            </div>
-          </form>
-          {!code ? (
-            <EmptyState title={t("admin.chooseCodeList")} />
-          ) : query.isPending ? (
-            <LoadingState />
-          ) : query.error ? (
-            <ErrorState error={query.error} onRetry={() => query.refetch()} />
-          ) : !query.data?.length ? (
-            <EmptyState title={t("admin.noCodeLists")} />
-          ) : (
-            <ul className="ui-plain-list">
-              {query.data.slice(start, start + 30).map((row) => (
-                <RecordRow
-                  key={row.id}
-                  title={row.version_label}
-                  actions={
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setDetail(row);
-                        setOffset(0);
-                      }}
-                    >
-                      {t("admin.showEntries")}
-                    </Button>
-                  }
-                >
-                  <p>
-                    <DateText value={row.valid_from} />
-                    {" – "}
-                    <DateText value={addDays(row.valid_to, -1)} />
-                  </p>
-                </RecordRow>
-              ))}
-            </ul>
+        <CodeListSearch initialCode={code} onChange={setCode}>
+          {(row) => (
+            <RecordRow
+              key={row.id}
+              title={row.version_label}
+              open={{ label: t("admin.showEntries"), onClick: () => setDetail(row) }}
+            >
+              <ValidityPeriod version={row} />
+            </RecordRow>
           )}
-        </>
+        </CodeListSearch>
       )}
-      <Pagination
-        offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }
@@ -180,7 +117,7 @@ function CodeListForm({ initialCode, onClose }: { initialCode: string; onClose: 
       values={values}
       onClose={onClose}
       disabled={
-        !/^[a-zA-Z0-9_-]+$/.test(values.code) ||
+        !validCodeListCode(values.code) ||
         !values.version.trim() ||
         !values.source.trim() ||
         !values.from ||
@@ -204,6 +141,7 @@ function CodeListForm({ initialCode, onClose }: { initialCode: string; onClose: 
         required
         maxLength={100}
         label={t("admin.codeListCode")}
+        error={!!values.code && !validCodeListCode(values.code) && t("admin.invalidCodeList")}
         value={values.code}
         onChange={(event) => set({ ...values, code: event.target.value })}
       />

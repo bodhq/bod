@@ -1,9 +1,11 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { cn } from "../../utils";
+import { Tooltip } from "../overlays/Tooltip";
 
 // hodnota je text bez geometrie stitku, semanticky ton zustava citelny i bez barvy
 export function ValueText({
+  title,
   tone,
   icon,
   className,
@@ -14,10 +16,12 @@ export function ValueText({
   icon?: ReactNode;
 }) {
   return (
-    <span {...props} className={cn("ui-value-text", className)} data-tone={tone}>
-      {icon && <span aria-hidden="true">{icon}</span>}
-      {children}
-    </span>
+    <Tooltip label={title}>
+      <span {...props} className={cn("ui-value-text", className)} data-tone={tone}>
+        {icon && <span aria-hidden="true">{icon}</span>}
+        {children}
+      </span>
+    </Tooltip>
   );
 }
 

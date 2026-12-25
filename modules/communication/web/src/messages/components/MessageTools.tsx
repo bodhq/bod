@@ -12,9 +12,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   MenuAction,
   NavigationButton,
-  Pagination,
   Textarea,
   TextContent,
   useConfirm,
@@ -103,6 +103,7 @@ export function MessageTools({
         {canWrite && !message.deleted_at && <ReactionTools controls={reactions} />}
         <ActionDropdown
           contextual
+          triggerRef={reactions.menuTrigger}
           lazy
           align="end"
           label={t("messageActions")}
@@ -118,6 +119,11 @@ export function MessageTools({
         >
           {(close) => (
             <>
+              {canWrite && !message.deleted_at && (
+                <div className="communication-menu-reactions">
+                  <ReactionTools controls={reactions} onChoose={close} />
+                </div>
+              )}
               {canWrite && !message.deleted_at && onReply && (
                 <MenuAction
                   className="communication-touch-action"
@@ -338,12 +344,7 @@ function MessageHistory({ id, onClose }: { id: string; onClose: () => void }) {
               <TextContent linkify>{item.previous_body}</TextContent>
             </DetailSection>
           ))}
-          <Pagination
-            offset={query.offset}
-            count={query.data.length}
-            pending={query.isFetching}
-            onChange={query.setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Dialog>

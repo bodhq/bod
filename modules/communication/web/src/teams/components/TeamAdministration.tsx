@@ -8,7 +8,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   PanelHeader,
   Select,
   SettingRow,
@@ -211,12 +211,7 @@ function AccessHistory({ team, members, channels }: TeamContext & { channels: Ch
           })}
         </ol>
       )}
-      <Pagination
-        offset={history.offset}
-        count={events.length}
-        pending={history.isFetching}
-        onChange={history.setOffset}
-      />
+      <LoadMore {...history.continuation} />
     </div>
   );
 }

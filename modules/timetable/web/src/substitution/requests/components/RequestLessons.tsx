@@ -1,19 +1,12 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
-import {
-  DateText,
-  DayPages,
-  EmptyState,
-  Input,
-  SelectionButton,
-  textMatcher,
-  useTranslation,
-} from "@bod/core";
+import { DateText, DayPages, EmptyState, Input, SelectionButton, useTranslation } from "@bod/core";
 import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { lessonMatcher } from "../../../schedule/entities";
+import { LessonTime } from "../../lessons/components/LessonTime";
 import { substitutionLessonKey } from "../../lessons/model";
-import { RequestLessonTime } from "./RequestLessonTime";
 
 const startTime = (lesson: ScheduleLesson) => lesson.starts_at;
 export function RequestLessons({
@@ -30,13 +23,8 @@ export function RequestLessons({
   const { t } = useTranslation("timetable");
   const [search, setSearch] = useState("");
   const visible = useMemo(() => {
-    const matches = textMatcher(search, "words");
     return lessons
-      .filter((lesson) =>
-        matches(
-          [lesson.subject_name, lesson.group_name, lesson.room_code, lesson.room_name].join(" "),
-        ),
-      )
+      .filter(lessonMatcher(search))
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   }, [lessons, search]);
   return (
@@ -68,7 +56,7 @@ export function RequestLessons({
                   >
                     <span className="ui-stack flex-1 text-left">
                       <strong>{lesson.subject_name}</strong>
-                      <RequestLessonTime lesson={lesson} />
+                      <LessonTime lesson={lesson} />
                     </span>
                     <ChevronRight size={16} aria-hidden="true" />
                   </SelectionButton>

@@ -16,6 +16,7 @@ import {
   ReferenceScopeProvider,
   request,
   resourcePath,
+  Tooltip,
   today,
   useTranslation as useModuleTranslation,
   WorkflowDialog,
@@ -173,32 +174,32 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
                     value2: record?.reason ? `, ${record.reason}` : "",
                   });
                   return (
-                    <button
-                      key={day}
-                      type="button"
-                      className="visual-calendar-day focus-visible:outline-2 focus-visible:outline-(--color-ring) enabled:hover:bg-(--color-surface-hover)"
-                      data-outside={!day.startsWith(month) || outside}
-                      data-off={!teaching}
-                      data-exception={!!record || undefined}
-                      aria-current={day === current ? "date" : undefined}
-                      disabled={locked || outside}
-                      aria-label={description}
-                      title={description}
-                      onClick={() => setEditing({ kind: "day", date: day })}
-                    >
-                      <span className="visual-calendar-weekday">{label}</span>
-                      <strong>{Number(day.slice(8))}</strong>
-                      {record && (
-                        <span className="visual-calendar-note">
-                          {String(
-                            record.reason ||
-                              (teaching
-                                ? moduleI18n.t("timetable:copy.teaching2")
-                                : moduleI18n.t("timetable:copy.dayOff")),
-                          )}
-                        </span>
-                      )}
-                    </button>
+                    <Tooltip key={day} label={description}>
+                      <button
+                        type="button"
+                        className="visual-calendar-day focus-visible:outline-2 focus-visible:outline-(--color-ring) enabled:hover:bg-(--color-surface-hover)"
+                        data-outside={!day.startsWith(month) || outside}
+                        data-off={!teaching}
+                        data-exception={!!record || undefined}
+                        aria-current={day === current ? "date" : undefined}
+                        disabled={locked || outside}
+                        aria-label={description}
+                        onClick={() => setEditing({ kind: "day", date: day })}
+                      >
+                        <span className="visual-calendar-weekday">{label}</span>
+                        <strong>{Number(day.slice(8))}</strong>
+                        {record && (
+                          <span className="visual-calendar-note">
+                            {String(
+                              record.reason ||
+                                (teaching
+                                  ? moduleI18n.t("timetable:copy.teaching2")
+                                  : moduleI18n.t("timetable:copy.dayOff")),
+                            )}
+                          </span>
+                        )}
+                      </button>
+                    </Tooltip>
                   );
                 })}
               </div>

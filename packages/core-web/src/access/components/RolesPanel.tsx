@@ -1,4 +1,3 @@
-import type { ComponentType } from "react";
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
 import { useId, useState } from "react";
@@ -26,10 +25,9 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
   const formId = useId();
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
-  const contexts = useExtension<{ value: string; label: string }[]>("access.role-contexts") ?? [];
-  const defaults = useExtension<string[]>("access.default-roles") ?? [];
-  const Help =
-    useExtension<ComponentType<{ context: string; permissions: string[] }>>("access.role-help");
+  const contexts = useExtension("access.role-contexts") ?? [];
+  const defaults = useExtension("access.default-roles") ?? [];
+  const Help = useExtension("access.role-help");
   const {
     roleCode,
     setRoleCode,

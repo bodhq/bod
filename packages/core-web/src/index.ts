@@ -1,3 +1,5 @@
+import type { CoreExtensions } from "./modules/extension-types";
+
 export type { ApiError } from "./api/api-errors";
 export type { User } from "./auth/api";
 export type { FrontendModule, ModuleDefinition } from "./modules/contracts";
@@ -14,8 +16,9 @@ export type { BadgeKind } from "./ui/feedback/Badge";
 
 export { AppProviders } from "./AppProviders";
 export { createAccount } from "./access/api";
+export { type AccountChoice, ActiveAccountSearch } from "./access/components/ActiveAccountSearch";
 export { IssuedCredentials } from "./access/components/IssuedCredentials";
-export { useAccountIdentity } from "./access/hooks/useAccountIdentity";
+export { accountIdentityQuery, useAccountIdentity } from "./access/hooks/useAccountIdentity";
 export {
   AccountMessageAction,
   type AccountMessageProps,
@@ -26,6 +29,7 @@ export { accountPaths } from "./account/navigation";
 export { AccessView, AppearanceView, ProfileView, SecurityView, SystemView } from "./account/views";
 export { isUnauthenticated, isUncertainCommandError, localizedApiError } from "./api/api-errors";
 export { apiClient } from "./api/client";
+export { useCollectionSeries } from "./api/hooks/useCollectionSeries";
 export {
   getCommandStatus,
   useCommandSender,
@@ -33,6 +37,7 @@ export {
   useDomainCommand,
 } from "./api/hooks/useDomainCommand";
 export { usePagedCollection } from "./api/hooks/usePagedCollection";
+export { usePagedRows, usePageSeries } from "./api/hooks/usePageSeries";
 export { collectPages, PAGE_SIZE } from "./api/pagination";
 export { QueryProvider } from "./api/QueryProvider";
 export { apiData, apiNullableData, apiVoid } from "./api/result";
@@ -61,8 +66,10 @@ export {
   Attachments,
   RecordAttachments,
 } from "./media/components/Attachments";
+export { StoredAttachments } from "./media/components/StoredAttachments";
 export { readDelimited } from "./media/delimited";
 export { useAttachmentList } from "./media/hooks/useAttachments";
+export { useAttachmentUploads } from "./media/hooks/useAttachmentUploads";
 export { type PluginCatalog, pluginCatalogQuery } from "./modules/catalog";
 export { ExtensionProvider, useExtension } from "./modules/extensions";
 export { modulePage } from "./modules/module-page";
@@ -94,6 +101,7 @@ export { ResourceWorkspace } from "./records/components/ResourceWorkspace";
 export { WorkflowDialog } from "./records/components/WorkflowDialog";
 export { field } from "./records/fields";
 export { rowLabel, shortId, valueLabels } from "./records/format";
+export { useDraftSave } from "./records/hooks/useDraftSave";
 export { useRecordData, useRecordQuery } from "./records/hooks/useRecordData";
 export { useRecordOptions } from "./records/hooks/useRecordOptions";
 export { useReferenceNames } from "./records/hooks/useReferenceNames";
@@ -110,6 +118,7 @@ export {
   useRecordScope,
 } from "./records/scope";
 export { BrowserRouter, Link, usePathname, useRouter, useSearchParams } from "./routing";
+export { HistoryGuard } from "./routing/HistoryGuard";
 export { AppShell } from "./shell/components/AppShell";
 export { HOME_NAVIGATION, navigationTitle } from "./shell/navigation";
 export { SchoolConfigurationProvider } from "./system/components/SchoolConfigurationProvider";
@@ -135,6 +144,7 @@ export { Button, ButtonLink } from "./ui/actions/Button";
 export { bindButtonInteractions } from "./ui/actions/button-interactions";
 export { CancelButton } from "./ui/actions/CancelButton";
 export { type RowAction, RowActionItems, RowActions } from "./ui/actions/RowActions";
+export { Logo } from "./ui/brand/Logo";
 export { Avatar } from "./ui/feedback/Avatar";
 export { Badge, BadgeGroup } from "./ui/feedback/Badge";
 export { EmptyState } from "./ui/feedback/EmptyState";
@@ -169,6 +179,7 @@ export { ValueGroup, ValueText } from "./ui/layout/ValueText";
 export { observeBarHeight } from "./ui/layout/viewport";
 export { playMotion } from "./ui/motion";
 export { type PageCommand, usePageCommands } from "./ui/navigation/commands";
+export { LoadMore, type LoadMoreProps, MoreRows } from "./ui/navigation/LoadMore";
 export { matchesNavigationPath } from "./ui/navigation/NavList";
 export { StepProgress } from "./ui/navigation/StepProgress";
 export { useActiveNavigation } from "./ui/navigation/useActiveNavigation";
@@ -181,7 +192,10 @@ export { Popover } from "./ui/overlays/Popover";
 export { Tooltip } from "./ui/overlays/Tooltip";
 export { useOverlayPresence } from "./ui/overlays/useOverlayPresence";
 export { searchText, textMatcher } from "./ui/search";
+export { QrCode } from "./ui/visuals/QrCode";
 export { Distribution, Quantity } from "./ui/visuals/Quantity";
+
+export interface ModuleExtensions extends CoreExtensions {}
 
 export interface TranslationCatalogs {
   core: typeof import("./i18n").cs;
@@ -199,6 +213,7 @@ export { i18n, registerTranslations, useTranslation } from "./i18n/runtime";
 export {
   appendMediaFiles,
   mediaAccept,
+  mediaImageAccept,
   uploadMediaFile,
   validMediaFile,
 } from "./media/upload";
@@ -215,8 +230,10 @@ export { ChoicePicker, type PickerChoice } from "./ui/forms/ChoicePicker";
 export { DatePicker } from "./ui/forms/DatePicker";
 export { DateRangePicker, type DateRangeValue } from "./ui/forms/DateRangePicker";
 export { DateTimePicker, TimePicker } from "./ui/forms/DateTimePicker";
+export { DateTimeRangePicker, TimeRangePicker } from "./ui/forms/DateTimeRangePicker";
 export { EmojiPicker } from "./ui/forms/EmojiPicker";
 export { ReactionButton } from "./ui/forms/ReactionButton";
+export { ReactionPicker } from "./ui/forms/ReactionPicker";
 export { SelectionPicker } from "./ui/forms/SelectionPicker";
 export { DataTable, type DataTableColumn } from "./ui/layout/DataTable";
 export { DetailHeader, DetailList, DetailSection } from "./ui/layout/Detail";

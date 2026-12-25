@@ -6,9 +6,10 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  NavigationButton,
+  LoadMore,
   ProfilePreview,
   SelectionButton,
+  Tooltip,
   textMatcher,
   useAuthUser,
   useTranslation,
@@ -24,7 +25,9 @@ import { usePeopleAccounts } from "../hooks/usePeopleAccounts";
 export function PeopleDirectory({
   search,
   onSearch,
+  listed,
 }: {
+  listed?: ConversationView[];
   search: string;
   onSearch?: (value: string) => void;
 }) {
@@ -41,9 +44,20 @@ export function PeopleDirectory({
     const person = chat.participants?.find((item) => item.id !== user?.id);
     if (person && !previous.has(person.id)) previous.set(person.id, chat);
   }
+  const listedPeople = new Set(
+    listed?.flatMap((chat) =>
+      chat.kind === "direct" ? (chat.participants?.map((person) => person.id) ?? []) : [],
+    ),
+  );
   const matchesPerson = textMatcher(search, "words");
   const matches = (people.allowed ? (people.data ?? []) : []).flatMap((person) => {
-    if (!person.is_active || !person.can_start_dm || person.id === user?.id) return [];
+    if (
+      !person.is_active ||
+      !person.can_start_dm ||
+      person.id === user?.id ||
+      listedPeople.has(person.id)
+    )
+      return [];
     const account = accounts.get(person.id);
     const conversation = previous.get(person.id);
     const participant = conversation?.participants?.find((row) => row.id === person.id);
@@ -98,12 +112,13 @@ export function PeopleDirectory({
     </ul>
   );
   if (!people.allowed) return <EmptyState title={t("people.unavailable")} />;
+  if (!onSearch && listed?.length && !matches.length && !people.isError) return null;
   const content = people.isPending ? (
     <LoadingState layout="list" />
   ) : people.isError ? (
     <ErrorState error={people.error} onRetry={people.refetch} />
   ) : !matches.length ? (
-    <EmptyState title={t("people.empty")} />
+    <EmptyState title={t(onSearch ? "people.empty" : "chat.noPeopleOrChats")} />
   ) : (
     <>
       {contacts.length > 0 && (
@@ -123,11 +138,13 @@ export function PeopleDirectory({
                   onClick={() => open(person)}
                 >
                   <Avatar name={person.name} src={person.avatarUrl} />
-                  <strong title={person.name}>{person.name}</strong>
+                  <Tooltip label={person.name}>
+                    <strong>{person.name}</strong>
+                  </Tooltip>
                   {person.detail && (
-                    <small className="communication-note" title={person.detail}>
-                      {person.detail}
-                    </small>
+                    <Tooltip label={person.detail}>
+                      <small className="communication-note">{person.detail}</small>
+                    </Tooltip>
                   )}
                 </SelectionButton>
               </li>
@@ -139,13 +156,11 @@ export function PeopleDirectory({
         <section className="communication-chat-group">
           {featured && <h3>{t("people.contacts")}</h3>}
           {list(others.slice(0, limit))}
-          {others.length > limit && (
-            <div className="page-actions">
-              <NavigationButton size="default" onClick={() => setLimit((value) => value + 20)}>
-                {t("people.showMore")}
-              </NavigationButton>
-            </div>
-          )}
+          <LoadMore
+            loaded={limit}
+            hasMore={others.length > limit}
+            onLoad={() => setLimit(limit + 20)}
+          />
         </section>
       )}
     </>
@@ -179,7 +194,14 @@ export function PeopleDirectory({
         />
       )}
       {direct.error != null && <ErrorState error={direct.error} />}
-      {onSearch ? <div className="communication-conversations">{content}</div> : content}
+      {onSearch ? (
+        <div className="communication-conversations">{content}</div>
+      ) : (
+        <section className="communication-chat-group">
+          {!!matches.length && <h3>{t("people.title")}</h3>}
+          {content}
+        </section>
+      )}
     </>
   );
 }

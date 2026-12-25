@@ -5,7 +5,7 @@ import type {
 } from "@bod/api-client";
 
 import { choicesApiV1TimetableAssignmentRequestChoicesGet } from "@bod/api-client/sdk.gen";
-import { apiClient, apiData, collectPages, useDomainCommand, usePagedCollection } from "@bod/core";
+import { apiClient, apiData, collectPages, useCollectionSeries, useDomainCommand } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 const path = "/api/v1/timetable/assignment-requests";
@@ -30,7 +30,7 @@ export function useAssignmentChoices(enabled = true) {
   });
 }
 export const useAssignmentRequests = () =>
-  usePagedCollection<AssignmentRequestRead>("timetable", path, {}, true, undefined, "always");
+  useCollectionSeries<AssignmentRequestRead>("timetable", path, {}, true, undefined, "always");
 export function useAssignmentRequestActions() {
   const command = useDomainCommand("timetable");
   return {

@@ -43,28 +43,30 @@ export function useTimetableNavigation(beforeChange?: (action: () => void) => vo
         icon: item.icon,
       })),
     select: (value: string) => {
+      if (value === selected) return;
       const action = () =>
-        setView(
-          value,
-          Object.fromEntries(
-            [
-              "focusLesson",
-              "step",
-              "tab",
-              "evidence",
-              "record",
-              "plan",
-              "version",
-              "cycleWeek",
-              "group",
-              "teacher",
-              "room",
-              "placement",
-              "loadAssignment",
-              "lessonSearch",
-            ].map((key) => [key, ""]),
-          ),
-        );
+        setView(value, {
+          step: value === "manage" ? "prepare" : "",
+          focusLesson: "",
+          tab: "",
+          evidence: "",
+          record: "",
+          plan: "",
+          version: "",
+          cycleWeek: "",
+          group: "",
+          teacher: "",
+          room: "",
+          placement: "",
+          loadAssignment: "",
+          planningGroup: "",
+          groupClass: "",
+          loadGroup: "",
+          lessonSearch: "",
+          workspace: "",
+          canvasFocus: "",
+          generationRun: "",
+        });
       if (beforeChange) beforeChange(action);
       else action();
     },

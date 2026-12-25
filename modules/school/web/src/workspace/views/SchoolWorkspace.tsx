@@ -44,7 +44,9 @@ export function SchoolWorkspace({
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const administration = schoolAdministrationSections.filter((section) => can(section.permission));
+  const administration = schoolAdministrationSections.filter(
+    (section) => can(section.permission) && (section.id !== "approvals" || !can("registry.manage")),
+  );
   const people = peopleSections.filter((section) => can(section.permission));
   const area = params.get("schoolArea");
   const requested = params.get("adminSection");
@@ -61,7 +63,16 @@ export function SchoolWorkspace({
     canonicalize: !section,
   });
   const activeId = section?.id ?? resource?.id;
-  const contextual = ["record", "section", "person", "zak", "familyAccess", "registryStudent"];
+  const contextual = [
+    "record",
+    "groupClass",
+    "planningGroup",
+    "section",
+    "person",
+    "zak",
+    "familyAccess",
+    "registryStudent",
+  ];
   const hrefForSection = (id: SchoolAdministrationSection) => {
     const query = new URLSearchParams(params.toString());
     query.set(
@@ -100,6 +111,8 @@ export function SchoolWorkspace({
           zak: "",
           familyAccess: "",
           registryStudent: "",
+          groupClass: "",
+          planningGroup: "",
         }),
         isActive: () => activeId === item.id,
       }));

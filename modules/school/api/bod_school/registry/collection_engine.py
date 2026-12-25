@@ -7,6 +7,7 @@ from bod_core.auth.mfa import cipher
 from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import require
 from bod_core.operations.service import digest
+from sqlalchemy import ColumnElement, or_, select
 
 from .report_profile import (
     FIELDS,
@@ -21,28 +22,42 @@ from .report_profile import (
     profile_revision,
     validate_record,
 )
+from .study_review import adjacent_records, study_warnings
+
+
+def current_record_filter(
+    repo: DomainRepository, institution_id: UUID
+) -> ColumnElement[bool]:
+    records = repo.table("registry_reporting_records")
+    correction = records.alias("correction")
+    # oprava muze presunout vetu do jine casti skoly nebo mimo obdobi sberu
+    return (
+        (records.c.institution_id == institution_id)
+        & (records.c.profile_id == PROFILE_ID)
+        & (records.c.effective_from <= REFERENCE_DATE)
+        & or_(records.c.effective_to.is_(None), records.c.effective_to >= WINDOW_START)
+        & ~select(correction.c.id)
+        .where(correction.c.previous_id == records.c.id)
+        .exists()
+    )
 
 
 def latest_records(
-    repo: DomainRepository, institution_id: UUID, school_part: str
+    repo: DomainRepository,
+    institution_id: UUID,
+    school_part: str,
+    *,
+    student_id: UUID | None = None,
 ) -> list[dict[str, Any]]:
-    rows = repo.rows(
-        "registry_reporting_records",
-        institution_id=institution_id,
-        profile_id=PROFILE_ID,
+    records = repo.table("registry_reporting_records")
+    query = select(records).where(
+        current_record_filter(repo, institution_id),
+        records.c.school_part == school_part,
     )
-    superseded = {row["previous_id"] for row in rows if row["previous_id"] is not None}
-    return sorted(
-        [
-            row
-            for row in rows
-            if row["id"] not in superseded
-            and row["school_part"] == school_part
-            and row["effective_from"] <= REFERENCE_DATE
-            and (row["effective_to"] is None or row["effective_to"] >= WINDOW_START)
-        ],
-        key=lambda row: (str(row["student_id"]), row["effective_from"], str(row["id"])),
-    )
+    if student_id is not None:
+        query = query.where(records.c.student_id == student_id)
+    query = query.order_by(records.c.student_id, records.c.effective_from, records.c.id)
+    return [dict(row) for row in repo.db.execute(query).mappings()]
 
 
 def current_confirmations(
@@ -242,7 +257,8 @@ def calculate_snapshot(
         reason="registry_collection_record_limit",
     )
     students = {row["id"]: row for row in repo.rows("registry_students")}
-    all_events = repo.rows("registry_study_events")
+    study = repo.table("registry_study_events")
+    all_events = repo.rows("registry_study_events", institution_id=institution["id"])
     corrected_events = {
         row["corrects_event_id"] for row in all_events if row["corrects_event_id"]
     }
@@ -252,33 +268,26 @@ def calculate_snapshot(
         if row["id"] not in corrected_events and row["effective_on"] <= REFERENCE_DATE
     ]
     by_student: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
-    known_institution = {
-        row["student_id"] for row in all_events if row["id"] not in corrected_events
-    }
+    known_institution = set(repo.db.scalars(select(study.c.student_id).distinct()))
     for event in events:
-        if event["institution_id"] == institution["id"]:
-            by_student[event["student_id"]].append(event)
+        by_student[event["student_id"]].append(event)
     for history in by_student.values():
         history.sort(
             key=lambda row: (row["effective_on"], row["recorded_at"], str(row["id"]))
         )
     report_students = {row["student_id"] for row in records}
-    all_profile_records = repo.rows(
-        "registry_reporting_records",
-        institution_id=institution["id"],
-        profile_id=PROFILE_ID,
+    profile_records = repo.table("registry_reporting_records")
+    assigned_other_parts = set(
+        repo.db.scalars(
+            select(profile_records.c.student_id)
+            .distinct()
+            .where(
+                current_record_filter(repo, institution["id"]),
+                profile_records.c.school_part != collection.get("school_part"),
+            )
+        )
     )
-    superseded_records = {
-        row["previous_id"] for row in all_profile_records if row["previous_id"]
-    }
-    assigned_other_parts = {
-        row["student_id"]
-        for row in all_profile_records
-        if row["id"] not in superseded_records
-        and row["school_part"] != collection.get("school_part")
-        and row["effective_from"] <= REFERENCE_DATE
-        and (row["effective_to"] is None or row["effective_to"] >= WINDOW_START)
-    }
+    evidence_students = report_students.copy()
     for identity, student in students.items():
         if identity not in known_institution:
             issues.append(
@@ -316,6 +325,7 @@ def calculate_snapshot(
             and identity not in assigned_other_parts
         ):
             student = students[identity]
+            evidence_students.add(identity)
             issues.append(
                 ReportIssue(
                     code="registry_student_reporting_data_missing",
@@ -325,6 +335,7 @@ def calculate_snapshot(
                 )
             )
     prepared = []
+    values: dict[UUID, dict[str, str | None]] = {}
     sequences: dict[UUID, list[dict[str, Any]]] = defaultdict(list)
     owners: dict[str, set[UUID]] = defaultdict(set)
     for record in records:
@@ -333,6 +344,19 @@ def calculate_snapshot(
         findings = validate_record(attributes)
         history = by_student.get(student["id"], [])
         findings.extend(study_findings(history, record, attributes))
+        sequence = sequences[student["id"]]
+        previous = sequence[-1] if sequence else None
+        findings.extend(
+            study_warnings(
+                history,
+                record,
+                attributes,
+                values[previous["id"]]
+                if previous and adjacent_records(previous, record)
+                else None,
+            )
+        )
+        values[record["id"]] = attributes
         for finding in findings:
             issues.append(
                 finding.model_copy(
@@ -359,7 +383,7 @@ def calculate_snapshot(
                 "attributes": attributes,
             }
         )
-        sequences[student["id"]].append(record)
+        sequence.append(record)
     for identities in owners.values():
         if len(identities) > 1:
             for identity in identities:
@@ -372,7 +396,7 @@ def calculate_snapshot(
                 )
     for identity, sequence in sequences.items():
         first = sequence[0]
-        initial = generated_attributes(first, institution)
+        initial = values[first["id"]]
         admission = parse_date(initial.get("ZAHDAT"))
         if admission and first["effective_from"] > max(WINDOW_START, admission):
             issues.append(
@@ -384,7 +408,7 @@ def calculate_snapshot(
                 )
             )
         last = sequence[-1]
-        current = generated_attributes(last, institution)
+        current = values[last["id"]]
         if current.get("KOD_VETY") in {"1", "2"} and (
             last["effective_to"] is not None and last["effective_to"] < REFERENCE_DATE
         ):
@@ -440,12 +464,7 @@ def calculate_snapshot(
                     )
                 )
         for previous, following in zip(sequence, sequence[1:], strict=False):
-            if (
-                previous["effective_to"] is None
-                or following["effective_from"].toordinal()
-                - previous["effective_to"].toordinal()
-                != 1
-            ):
+            if not adjacent_records(previous, following):
                 issues.append(
                     ReportIssue(
                         code="registry_record_sequence_gap_or_overlap",
@@ -461,7 +480,7 @@ def calculate_snapshot(
                 and (
                     record["effective_to"] is None or record["effective_to"] >= boundary
                 )
-                and decrypt(record["encrypted_attributes"]).get("KOD_VETY") == "1"
+                and values[record["id"]].get("KOD_VETY") == "1"
             ):
                 issues.append(
                     ReportIssue(
@@ -491,7 +510,7 @@ def calculate_snapshot(
             students[identity] for identity in sorted(report_students, key=str)
         ],
         "study_events": sorted(
-            [row for row in events if row["institution_id"] == institution["id"]],
+            [row for row in events if row["student_id"] in evidence_students],
             key=lambda row: str(row["id"]),
         ),
         "code_lists": [

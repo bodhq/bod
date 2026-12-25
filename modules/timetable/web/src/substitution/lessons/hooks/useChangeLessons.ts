@@ -113,7 +113,7 @@ export function useChangeLessons({
   const submit = async () => {
     const ids = await model.materialize(lessons);
     const changes = ids.map((id, i) => {
-      // api uklada celou zmenu. dalsi presun nesmi vymazat drivejsi suplovani
+      // starsi API uklada celou zmenu, proto zachovavame i nezadane hodnoty
       const old = existing.get(id);
       if (lessons[i]?.change_type && !old) throw new Error(t("commands.changed"));
       return resource.parseCreate({

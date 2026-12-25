@@ -104,7 +104,7 @@ it("combines account status and role across API pages", async () => {
     }),
   );
   render(<Accounts />, { wrapper });
-  await screen.findByText("Účty na této stránce: 50");
+  await screen.findByText("Načtené účty: 50");
   fireEvent.click(screen.getByRole("radio", { name: "Neaktivní", exact: true }));
   await screen.findByText("Anna Nováková");
   expect(filters.some((query) => query.includes("active=false"))).toBe(true);
@@ -115,7 +115,7 @@ it("combines account status and role across API pages", async () => {
   await screen.findByText("Anna Nováková");
   expect(screen.getByText("Nalezené účty: 1")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Zrušit filtry" }));
-  await screen.findByText("Účty na této stránce: 50");
+  await screen.findByText("Načtené účty: 50");
 });
 
 it("requires confirmation before replacing a password and labels the issued password with its owner", async () => {

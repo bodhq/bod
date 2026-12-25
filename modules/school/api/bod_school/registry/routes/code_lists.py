@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from ..code_lists import CodeListCreate, CodeListRead, view
 from ..models import RegistryCodeListVersion
+from ..report_access import ReportPermission
 
 router = domain_router("/registry/code-lists", "registry code lists")
 
@@ -20,11 +21,12 @@ router = domain_router("/registry/code-lists", "registry code lists")
 def create_code_list(
     payload: CodeListCreate, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    permission = ReportPermission.WRITE.for_actor(actor)
     current = service(
         session,
         "registry_code_list_versions",
         RegistryCodeListVersion,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -51,7 +53,7 @@ def create_code_list(
             current.repo, fresh, payload, "registry.code_list_create", None, apply
         )
 
-    return current.transaction(actor, "registry.manage", action)
+    return current.transaction(actor, permission, action)
 
 
 @router.get("", response_model=list[CodeListRead])
@@ -63,11 +65,12 @@ def list_code_lists(
     offset: int = Query(0, ge=0),
     limit: int = Query(10, ge=1, le=50),
 ) -> object:
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_code_list_versions",
         RegistryCodeListVersion,
-        "registry.manage",
+        permission,
     )
 
     def read(_fresh: AccessContext) -> list[CodeListRead]:
@@ -86,4 +89,4 @@ def list_code_lists(
             CodeListRead.model_validate(view(dict(row), current.repo)) for row in rows
         ]
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)

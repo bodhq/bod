@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
-# Build the joint thesis from the shared structure and both authors' chapters.
+# sestaveni spolecne prace z obou autorskych kapitol
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 command -v latexmk >/dev/null || { echo 'Chybí latexmk (TeX Live).' >&2; exit 1; }
 command -v biber >/dev/null || { echo 'Chybí Biber.' >&2; exit 1; }
+# nektere univerzalni sestavy Biberu na macOS nedokazou samy vybrat architekturu
+if [[ $(uname -s) == Darwin ]] && ! diagnostic=$(biber --version 2>&1); then
+  arch=$(uname -m)
+  if [[ "$diagnostic" != *"extracting $arch binary with lipo failed"* ]]; then
+    printf '%s\n' "$diagnostic" >&2
+    exit 1
+  fi
+  tools=$(mktemp -d "${TMPDIR:-/tmp}/bod-tex.XXXXXXXX")
+  trap 'rm -rf "$tools"' EXIT
+  lipo "$(command -v biber)" -thin "$arch" -output "$tools/biber"
+  export PATH="$tools:$PATH"
+fi
 mkdir -p "$root/dist/docs"
 cd "$root/docs/project/thesis"
 latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error \

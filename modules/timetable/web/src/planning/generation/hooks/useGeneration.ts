@@ -7,6 +7,7 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
   useConfirm,
+  usePagedRows,
   useQueryValue,
   useTranslation,
   useWorkspaceRefresh,
@@ -25,14 +26,12 @@ import { generationImpact, generationReviewState, generationRisks } from "../rev
 import { generationActive } from "../status";
 
 export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
-  const runPageSize = 5;
   const recentLimit = 20;
   const { t } = useTranslation("timetable"),
     command = usePlanningCommand(),
     refresh = useWorkspaceRefresh(),
     confirm = useConfirm();
-  const [runId, setRunId] = useQueryValue("generationRun"),
-    [runOffset, setRunOffset] = useState(0);
+  const [runId, setRunId] = useQueryValue("generationRun");
   const [inputs, setInputs] = useState({
     revision: model.data.overview?.revision ?? "",
     assignment: String(model.selected?.id ?? ""),
@@ -88,6 +87,25 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     }
   }
   const selectedCount = scope === "all" ? model.data.assignments.length : expandedIds.size;
+  const directIds = new Set(selectedIds);
+  const linkedAssignments = model.assignments.filter(
+    (row) => expandedIds.has(String(row.id)) && !directIds.has(String(row.id)),
+  );
+  const workloads = model.data.workloads.filter(
+    (row) => scope === "all" || expandedIds.has(row.teaching_assignment_id),
+  );
+  const weekTotals = model.weeks.map((week) => {
+    const rows = workloads.filter((row) => row.cycle_week_id === week.id);
+    return {
+      id: String(week.id),
+      code: String(week.code),
+      placed: rows.reduce((total, row) => total + row.scheduled_periods, 0),
+      required:
+        rows.length === selectedCount && rows.every((row) => row.required_periods != null)
+          ? rows.reduce((total, row) => total + (row.required_periods ?? 0), 0)
+          : null,
+    };
+  });
   const readiness = useQuery({
     queryKey: [
       ...workspaceKey,
@@ -129,18 +147,16 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
         signal,
       }),
   });
-  const latestRuns = useQuery({
-    ...runList(0, recentLimit),
-    refetchInterval: (query) => (!runId && query.state.data?.some(generationActive) ? 4000 : false),
-  });
-  const fromRecent = runOffset < recentLimit;
-  const runs = useQuery({
-    ...runList(fromRecent ? 0 : runOffset, fromRecent ? recentLimit : runPageSize),
-    select: (data) => (fromRecent ? data.slice(runOffset, runOffset + runPageSize) : data),
-    refetchInterval: (query) =>
-      !runId && !fromRecent && query.state.data?.some(generationActive) ? 4000 : false,
-  });
-  const activeRun = [...(latestRuns.data ?? []), ...(runs.data ?? [])].find(generationActive);
+  const runs = usePagedRows<GenerationRunRead>(
+    (offset) => ({
+      ...runList(offset, recentLimit),
+      refetchInterval: (query) =>
+        !runId && query.state.data?.some(generationActive) ? 4000 : false,
+    }),
+    recentLimit,
+  );
+  const latestRuns = runs;
+  const activeRun = runs.data?.find(generationActive);
   const revision = model.data.overview?.revision;
   const savedProposal = latestRuns.data?.find(
     (row) =>
@@ -228,7 +244,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     onSuccess: async (run) => {
       setIntent(crypto.randomUUID());
       setRunId(run.id);
-      setRunOffset(0);
+
       await latestRuns.refetch();
     },
   });
@@ -363,9 +379,10 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     readiness,
     shortages,
     selectedCount,
-    workloads: model.data.workloads.filter(
-      (row) => scope === "all" || expandedIds.has(row.teaching_assignment_id),
-    ),
+    workloads,
+    weekTotals,
+    linkedAssignments,
+    selectedAssignment: model.assignments.find((row) => row.id === inputs.assignment),
     valid,
     runs,
     latestRuns,
@@ -375,7 +392,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
     newDraft: () => {
       setRunId("");
       setReviewedPreview(null);
-      setRunOffset(0);
+
       setInputs((previous) => ({ ...previous, revision: model.data.overview?.revision ?? "" }));
       setIntent(crypto.randomUUID());
       start.reset();
@@ -389,9 +406,7 @@ export function useGeneration(model: ReturnType<typeof useTimetableStudio>) {
       setRunId(id);
       setReviewedPreview(null);
     },
-    runPageSize,
-    runOffset,
-    setRunOffset,
+
     mode,
     setMode,
     scope,

@@ -37,6 +37,27 @@ RAM pro generování. Před nasazením ověřte paměť pro API, databázi a sam
 výpočet. Při hlášení nedostatku paměti nejprve upravte prostředky serveru;
 neobcházejte ověření připravovaného runtime.
 
+## Kontrola příloh
+
+Školní instalace posílá nové přílohy před uložením službě ClamAV ve vlastní
+síti Dockeru. Port 3310 nevystavujte do internetu. Databázi signatur aktualizuje
+FreshClam v kontejneru `clamav`. Pro aktualizace potřebuje odchozí připojení.
+Při plánování paměti počítejte podle [doporučení ClamAV](https://docs.clamav.net/manual/Installing/Docker.html)
+se 4 GB pro antivir vedle prostředků aplikace a databáze.
+
+Při nálezu nebo překročení limitu skeneru API odmítne soubor s kódem
+`MEDIA_SCAN_REJECTED`. Pokud antivir neodpoví nebo kontrolu nedokončí,
+API vrátí `MEDIA_SCAN_UNAVAILABLE` a soubor neuloží. Stav služby a průběh
+aktualizace signatur ověřte přes `bod logs clamav`. Kontrola nových příloh
+nezahrnuje zpětné skenování dříve uložených souborů.
+
+Jedna příloha může mít nejvýše 25 MiB. ZIP, DOCX, XLSX, PPTX, ODT, ODS
+a ODP procházejí před antivirovou kontrolou také kontrolou obsahu archivu.
+Platí nejvýše 2 000 položek, 25 MiB na položku, celkem 64 MiB po rozbalení
+a nejvýše 150násobek velikosti archivu. Do limitů se započítávají
+i vložené kancelářské dokumenty. Šifrované archivy, vnořené ZIPy, odkazy,
+nebezpečné cesty a vybrané spustitelné formáty API odmítá.
+
 ## Správa existující instalace
 
 Pokud adresář `~/.local/bin` není v PATH, používejte úplnou cestu k `bod`.
@@ -54,6 +75,24 @@ bod status
 bod modules list
 bod logs api --tail 100
 ```
+
+## Knihovna modulů ve škole
+
+V účtu s oprávněním `school.manage` otevřete **Systém → Knihovna modulů**.
+Na kartě **Agendy** najdete verzi jádra, verze webových agend z katalogu
+školy a jejich závislosti. Stav **Načteno** potvrzuje načtení webové části
+v tomto prohlížeči. Provoz serveru ověřte příkazem `bod status`.
+Karta **Komunita** popisuje připravované integrace. Instalace z ní zatím
+není dostupná.
+
+Pokud se načetla agenda Škola a máte také oprávnění `people.manage`,
+vyberte na kartě **Agendy** modul **Škola** a otevřete **Importovat osoby z CSV**.
+Tím zobrazíte [vestavěný import osob](../development/modules.md#vestavěný-import-osob).
+Zkontrolujte revizi, otisk profilu, požadovaná oprávnění a sloupce CSV.
+Výběr platí pro jeden import. Vložte obsah CSV a odešlete ho ke kontrole
+na server školy.
+Teprve po kontrole náhledu potvrďte zápis. Import uloží osoby a role,
+žáky zapíše také do matriky. Účty ani zařazení do tříd nevytvoří.
 
 ## Výstup příkazů
 
@@ -139,6 +178,22 @@ verzi aplikace. Restart nejdřív zastaví vybrané služby a potom je znovu
 spustí. Restart databáze nebo Redis za běhu API může krátce přerušit požadavky.
 Stop zachovává kontejnery i data. Prohlížení stavu a průběžných logů neblokuje
 údržbu instalace. Sledování logů ukončí Ctrl+C.
+
+### Nedostupná agenda
+
+1. Otevřete přímý odkaz na agendu. Pokud stránka uvádí chybějící závislost,
+   začněte tou. Například rozvrh vyžaduje učebny.
+2. Porovnejte výstup `bod modules list --json` a `bod modules info timetable`
+   s katalogem `/api/v1/system/plugins` v síťovém panelu přihlášeného webu.
+   Pro jinou agendu nahraďte `timetable` jejím identifikátorem.
+3. V síťovém panelu zkontrolujte odpověď na adresu `entry` z katalogu
+   a následné požadavky na soubory agendy. V konzoli vyhledejte
+   `module_load_failed`. Záznam obsahuje identifikátor agendy a název
+   vstupu. Samotné upozornění `module_preload_failed` ještě neznamená,
+   že se agenda nespustila.
+4. Po nápravě použijte „Zkusit znovu“. Ověřte otevření původní stránky
+   a načtení dat. Pokud chybí celý katalog, zkontrolujte stav API a jeho
+   logy podle příkazů výše.
 
 ### Odebrání modulů
 
@@ -235,12 +290,9 @@ souboru: opakované `bod update` také ověří běh a healthchecky služeb.
 
 Na novém serveru stejné architektury obnova chybějící obrazy stáhne podle
 přesných digestů z katalogu zálohy. Lokální Docker ID z offline instalace
-použije pouze tehdy, když obraz skutečně existuje. Bez internetu před obnovou
-načtěte `images.tar` stejného vydání přes `docker image load --input images.tar`.
-Samotná datová záloha obrazy nekopíruje; odpovídající offline vydání uchovejte
-společně s ní. Vydané OCI artefakty se během jejich podpory nemažou.
-Certifikáty Caddy se v novém projektu vydají znovu; pro obnovu bez internetu
-použijte školní HTTPS proxy.
+použije pouze tehdy, když obraz skutečně existuje. Datová záloha obrazy
+nekopíruje. Pro obnovu bez přístupu k registru uchovejte i odpovídající
+[offline vydání](#offline-instalace) pro stejnou architekturu.
 
 Pro provoz nastavte pravidelné spouštění `bod backup` přes školní plánovač,
 kopii mimo server a pravidelnou zkušební obnovu. Místní záloha před aktualizací
@@ -250,10 +302,13 @@ nenahrazuje pravidelnou zálohu školních dat.
 
 Příkaz `bod verify` zkontroluje soubory zálohy. U aktuálního formátu porovná
 také součty v souboru `.complete`. Starší zálohy s prázdným souborem
-`.complete` tyto součty nemají. Výsledek přihlášení a dostupnost příloh
-zjistíte až po obnovení služeb.
+`.complete` tyto součty nemají. Při automatizaci kontrolujte návratový kód
+příkazu a ve výstupu `bod verify /bezpecna/cesta/zaloha --json` také pole
+`checksums_verified`. Po úspěšném porovnání má hodnotu `true`, u staršího
+formátu bez součtů `false`. Při neshodě součtů příkaz skončí chybou.
+Přihlášení a dostupnost příloh ověřte až po obnovení služeb.
 
-1. Na odděleném serveru stejné architektury připravte prázdnou instalaci
+1. Na odděleném serveru stejné architektury připravte prázdný adresář
    a kopii zálohy. Zamezte přístupu uživatelů a odesílání pošty či upozornění
    ze zkušební instance. Produkční DNS ponechte beze změny.
 2. Zaznamenejte čas začátku, verzi správce a poslední známý zápis před zálohou.
@@ -276,6 +331,11 @@ Na počítači s Linuxem stejné architektury, Dockerem a připojením k interne
 bod export ./bod-offline --modules timetable
 ```
 
+Zvolte prázdný cílový adresář. Správce nejprve připraví balíčky a obrazy
+v dočasném podadresáři na stejném disku. Katalog `release.json` přesune
+na místo jako poslední. Po chybě během stahování můžete export do prázdného
+adresáře zopakovat. Přenášejte pouze výsledek úspěšně dokončeného příkazu.
+
 Přeneste adresář, příslušný instalační binární soubor a jeho kontrolní součet
 na školní server. Ověřte součet a spusťte:
 
@@ -287,7 +347,33 @@ Na Alpine použijte variantu `-musl`. Bez internetu HTTPS ukončuje školní pro
 automatické vydání veřejného certifikátu vyžaduje internet. Export obsahuje stejné OCI artefakty jako
 online instalace v jednom OCI layoutu a jednou exportované Docker runtime
 obrazy. Závislosti nemají samostatné kopie celého systému. Offline aktualizace
-používá `bod update --bundle /cesta/k/nove-verzi`.
+používá `bod update --bundle /cesta/k/nove-verzi`. Nové vydání musí
+obsahovat všechny zachované agendy. Ponechte v Dockeru i obraz dosavadního
+API. Správce ho potřebuje pro zálohu médií a jeho dostupnost ověří ještě
+před zastavením služeb. Při přípravě prostředí a offline záloze správce
+zakáže Dockeru chybějící obraz stáhnout.
+
+### Obnova bez stahování obrazů
+
+V adresáři offline vydání ponechte společně `release.json`, `images.json`
+a `images.tar`. Použijte vydání se stejným jádrem a provozními obrazy,
+jaké obsahuje katalog zálohy. Záloha uchovává také původní konfiguraci
+domény a portů. Před obnovou zkontrolujte, že na cílovém serveru odpovídají
+zapojení školní proxy. Nový projekt Caddy nemá původní veřejné certifikáty.
+
+Zkontrolujte v `bod restore --help`, že váš správce podporuje `--bundle`.
+Na odděleném serveru použijte například tyto příkazy.
+
+```sh
+bod verify /bezpecna/cesta/zaloha
+bod --root /srv/bod restore /bezpecna/cesta/zaloha --bundle ./bod-offline
+bod --root /srv/bod status
+```
+
+Správce porovná katalogy a identifikátory obrazů. Chybějící obrazy načte
+z archivu a při spuštění obnovy zakáže Compose jejich stažení. Web a agendy
+obnoví ze zálohy. Při neshodě ověřte, ke kterému vydání export patří.
+Po spuštění dokončete [kontrolu obnovených dat](#zkouška-obnovy).
 
 ## Provozní soubory
 
@@ -381,6 +467,76 @@ odesílatele a serveru tyto operace vracejí chybu nedostupné služby; samotné
 ověřovací aplikace SMTP nepotřebuje. `REQUIRE_PRIVILEGED_MFA=true` zapínejte až po
 nastavení druhého faktoru u správců a ověření obnovy přístupu.
 
+### Přístupové klíče a další přihlášení
+
+Jako první položku `ALLOWED_ORIGINS` uveďte přesnou adresu webu školy
+s HTTPS bez cesty a koncového lomítka. Vývoj podporuje i HTTP na
+`localhost`. Pro WebAuthn používá bod název hostitele této adresy jako
+RP ID. Po změně domény může být nutné klíče znovu zaregistrovat.
+Při deaktivaci účtu, přidělení dočasného hesla nebo změně osoby se
+uložené vazby na klíče a školní přihlášení odeberou.
+
+Jednorázové výzvy a potvrzení z druhého zařízení používají Redis 7.
+Obnovení přístupu vyžaduje zachování původní konfigurace, databáze a domény.
+Přihlášení e-mailem se nabízí při nastaveném doručování a šifrování.
+Zkontrolujte doručení na ověřenou adresu a otevření odkazu ve stejném
+prohlížeči. Adresa musí být přiřazena jedinému aktivnímu účtu.
+
+### Školní přihlášení přes OpenID Connect
+
+Nastavte `OIDC_ISSUER` na přesnou HTTPS adresu vydavatele a
+`OIDC_CLIENT_ID` na veřejný identifikátor registrované aplikace.
+Provozujte pouze s důvěryhodným poskytovatelem, který podporuje discovery,
+veřejného klienta bez tajemství, autorizační kód s PKCE S256, rozsah
+`openid` a podpis ID tokenu RS256. ID token musí mít jediného příjemce,
+kterým je registrovaná aplikace. Výměnu kódu provádí server bodu.
+Ponecháte-li proměnné prázdné, školní přihlášení se nenabídne.
+
+Zaregistrujte dvě přesné návratové adresy na hlavní doméně školy,
+jednu s cestou `/login` a druhou s `/app/settings/security`. Přesměrování
+s parametry `code` a `state` nezaznamenávejte do provozních logů.
+Po změně konfigurace spusťte `bod restart`. Uživatelé si propojení
+[potvrdí v zabezpečení účtu](../guides/account.md). Bod používá dvojici
+vydavatele a identifikátoru subjektu. Nepřiděluje účty ani role podle
+shody e-mailu nebo údajů přijatých od poskytovatele.
+
+### Pravidla přihlášení podle rolí
+
+V nabídce akcí u role zvolte **Pravidla přihlášení**. Správce rolí může
+zakázat klíče, přihlášení bez dalšího kódu u ověřeného klíče, potvrzení
+jiným zařízením, e-mail i školní účet. Ve výchozím stavu role povoluje
+všechny tyto možnosti. E-mail a školní účet vyžadují i provozní nastavení.
+Heslo zůstává dostupné. Změnu potvrďte vlastním heslem a při zapnutém
+dvoufázovém ověření také kódem.
+
+U více rolí platí průnik povolených metod. Přepnutí aktivní role omezení
+neuvolní. Při zpřísnění pravidel může server při dalším požadavku odmítnout
+stávající relaci. Při `REQUIRE_PRIVILEGED_MFA=true` u účtů s privilegovanou
+rolí přístupový klíč nenahrazuje zapnutý druhý faktor.
+
+### Historie a obnova přístupu
+
+Cookie `bod_browser` obsahuje náhodný identifikátor pro rozpoznání
+prohlížeče. Sama nepřihlašuje. Historie uchovává čas, metodu, údaj
+o prohlížeči a otisk identifikátoru vázaný na účet. Zobrazuje nejvýše
+50 úspěšných přihlášení za posledních 90 dní. Pro mazání starších
+záznamů zajistěte pravidelný běh `server.scripts.maintain_records`.
+Po vymazání cookie nebo vyřazení posledního záznamu o prohlížeči
+se při dalším přihlášení znovu odešle upozornění v aplikaci.
+
+Po osobním ověření totožnosti vyberte u účtu **Obnovit přístup**.
+Obnovu provádí jiný správce v aktivní roli správce s oprávněním spravovat
+uživatele a se zapnutým dvoufázovým ověřením. Opíše jméno účtu a potvrdí
+vlastní heslo a kód. Obnova zruší relace, klíče, školní propojení, druhý
+faktor a dosud platné odkazy. Dočasné heslo předejte přímo uživateli.
+Po přihlášení si musí změnit heslo. Zkontrolujte nové nastavení ověření.
+Obnova se zaznamená do auditu a uživatel dostane upozornění v aplikaci.
+
+Pokud už žádný správce nemá přístup, může pověřený provozovatel po
+ověření totožnosti obnovit aktivní účet správce v interaktivním terminálu
+prostředí API příkazem `python -m server.scripts.recover_admin JMENO`.
+Potvrďte jméno správce. Příkaz vypíše dočasné heslo, proto nepoužívejte
+záznam terminálu ani přesměrování výstupu.
 
 ## Ověřování školních údajů
 

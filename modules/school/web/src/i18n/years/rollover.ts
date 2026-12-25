@@ -11,6 +11,10 @@ export const cs = {
     "U dělených a smíšených skupin může zůstat původní název. Porovnejte jej s očekávaným zařazením žáků. Skutečné složení ověřte po převodu.",
   "rollover.expectedClasses": "Očekávané třídy žáků",
   "rollover.groupSource": "Původní skupina",
+
+  "rollover.groupNameOriginal": "Převzato z původní skupiny",
+  "rollover.groupNameClass": "Podle cílové třídy",
+  "rollover.groupNameExplicit": "Vlastní název",
   "rollover.groupTarget": "Název po převodu",
   "rollover.unconfirmed": "Ověřit po převodu",
   "rollover.classCount": "{{name}} ({{count}})",
@@ -74,6 +78,8 @@ export const cs = {
   "rollover.preferenceInvalid":
     "Vybraná varianta obsahuje pravidlo s neplatným nastavením. Opravte zdrojovou variantu, nebo vynechte její pravidla a obnovte náhled.",
   "rollover.workloadSelection": "Úvazky pro nový rok",
+  "rollover.openPlans": "Odemčené plány",
+  "rollover.lockedPlans": "Uzamčené plány",
   "rollover.sourcePlan": "Výchozí výukový plán",
   "rollover.allPlans": "Všechny plány",
   "rollover.unknownPlan": "Plán není dostupný",
@@ -214,6 +220,10 @@ export const en = {
     "Split and mixed groups may keep their original names. Compare the names with expected enrolments. Verify actual membership after the transfer.",
   "rollover.expectedClasses": "Expected classes of students",
   "rollover.groupSource": "Original group",
+
+  "rollover.groupNameOriginal": "Kept from the original group",
+  "rollover.groupNameClass": "Based on the target class",
+  "rollover.groupNameExplicit": "Custom name",
   "rollover.groupTarget": "Name after transfer",
   "rollover.unconfirmed": "Check after transfer",
   "rollover.classCount": "{{name}} ({{count}})",
@@ -278,6 +288,8 @@ export const en = {
   "rollover.preferenceInvalid":
     "The selected version contains a rule with invalid settings. Correct the source version or omit its rules, then refresh the preview.",
   "rollover.workloadSelection": "Teaching assignments for the new year",
+  "rollover.openPlans": "Unlocked plans",
+  "rollover.lockedPlans": "Locked plans",
   "rollover.sourcePlan": "Source teaching plan",
   "rollover.allPlans": "All plans",
   "rollover.unknownPlan": "Plan unavailable",

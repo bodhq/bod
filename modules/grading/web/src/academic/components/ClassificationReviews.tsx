@@ -11,7 +11,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -75,7 +75,7 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
         <EmptyState title={t("academic.emptyReviews")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 20).map((row) => (
+          {rows.slice(0, start + 20).map((row) => (
             <RecordRow key={row.id} title={row.external_reference || t("academic.reviews")}>
               <DateText value={row.created_at} includeTime />
               <DetailList
@@ -110,13 +110,7 @@ export function ClassificationReviews({ grade }: { grade: GradeRead }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={20}
-        total={rows.length}
-        count={rows.slice(start, start + 20).length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={20} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from bod_core.access.service import AccessContext
 from bod_core.domain.repository import DomainRepository
+from bod_core.domain.service import instant
 from bod_core.users.models import utcnow
 from bod_school.audiences import own_students
 from bod_school.parent_access import student_scope
@@ -16,21 +17,17 @@ from sqlalchemy.sql.elements import ColumnElement
 class ClassbookRepository(DomainRepository):
     def has_lesson_conflict(self, data: dict[str, Any]) -> bool:
         entries = self.table("classbook_entries")
-        return (
-            self.db.execute(
-                select(entries.c.id)
-                .where(
-                    or_(
-                        entries.c.group_id == data["group_id"],
-                        entries.c.actual_teacher_id == data["actual_teacher_id"],
-                    ),
-                    entries.c.starts_at < data["ends_at"].astimezone(UTC),
-                    entries.c.ends_at > data["starts_at"].astimezone(UTC),
-                )
-                .limit(1)
-            ).first()
-            is not None
+        query = select(entries.c.id).where(
+            or_(
+                entries.c.group_id == data["group_id"],
+                entries.c.actual_teacher_id == data["actual_teacher_id"],
+            ),
+            entries.c.starts_at < instant(data["ends_at"]).astimezone(UTC),
+            entries.c.ends_at > instant(data["starts_at"]).astimezone(UTC),
         )
+        if data.get("id") is not None:
+            query = query.where(entries.c.id != data["id"])
+        return self.db.scalar(query.limit(1)) is not None
 
     def students(self, actor: AccessContext) -> set[UUID]:
         return own_students(self, actor)
@@ -255,6 +252,25 @@ class ClassbookRepository(DomainRepository):
     def reason_scope(self, actor: AccessContext) -> ColumnElement[bool]:
         return self.record_scope(actor, permission="reason")
 
+    def lesson_attendance(
+        self, actor: AccessContext, entry_id: UUID, student_ids: set[UUID]
+    ) -> list[dict[str, Any]]:
+        records = self.table("attendance_records")
+        query = select(
+            records, self.reason_scope(actor).label("_can_view_reason")
+        ).where(
+            records.c.classbook_entry_id == entry_id,
+            records.c.student_id.in_(student_ids),
+        )
+        result = []
+        for row in self.db.execute(query).mappings():
+            record = dict(row)
+            can_view_reason = record.pop("_can_view_reason")
+            if actor.context_type not in {"student", "parent"} and not can_view_reason:
+                record["excuse_reason"] = None
+            result.append(record)
+        return result
+
     def can_decide(self, actor: AccessContext, record_id: UUID) -> bool:
         records = self.table("attendance_records")
         return (
@@ -280,7 +296,6 @@ class ClassbookRepository(DomainRepository):
     def can_view_request_reason(self, actor: AccessContext, request_id: UUID) -> bool:
         from datetime import timedelta
 
-        from bod_core.domain.service import instant
         from bod_core.operations.configuration import school_zone
         from bod_school.repository import active_on
 

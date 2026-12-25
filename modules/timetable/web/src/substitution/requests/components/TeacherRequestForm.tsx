@@ -18,8 +18,9 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect } from "react";
 
 import { PeriodPicker } from "../../../grid/components/PeriodPicker";
+import { LessonTime } from "../../lessons/components/LessonTime";
+import { requestLimits } from "../api";
 import { useTeacherRequestForm } from "../hooks/useTeacherRequestForm";
-import { RequestLessonTime } from "./RequestLessonTime";
 
 export function TeacherRequestForm({
   lesson,
@@ -34,6 +35,7 @@ export function TeacherRequestForm({
 }) {
   const { t } = useTranslation("timetable");
   const m = useTeacherRequestForm(lesson, onSaved);
+  const locked = m.save.isPending || m.uncertain;
   const close = useDiscardChanges(m.dirty, m.save.isPending, onClose);
   useUnsavedChanges(m.dirty);
   useEffect(
@@ -54,29 +56,26 @@ export function TeacherRequestForm({
         </NavigationButton>
       </div>
       <PanelHeader title={lesson.subject_name} />
-      <RequestLessonTime lesson={lesson} showDate />
-      {m.canMove ? (
-        <ChoiceGroup
-          label={t("requests.kind")}
-          value={m.kind}
-          onChange={m.setKind}
-          disabled={m.save.isPending}
-          options={[
-            { value: "move", label: t("requests.move") },
-            { value: "cancel", label: t("requests.cancelLesson") },
-          ]}
-        />
-      ) : (
-        <p className="panel-description">{t("requests.changedLesson")}</p>
-      )}
-      {m.canMove && m.kind === "move" && (
+      <LessonTime lesson={lesson} showDate />
+      <ChoiceGroup
+        label={t("requests.kind")}
+        value={m.kind}
+        onChange={m.setKind}
+        disabled={locked}
+        options={[
+          { value: "move", label: t("requests.move") },
+          { value: "cancel", label: t("requests.cancelLesson") },
+        ]}
+      />
+      {m.kind === "move" && (
         <div className="ui-stack" data-compact="true">
+          {lesson.change_type === "modified" && <p>{t("requests.preserveAssignment")}</p>}
           <DatePicker
             label={t("requests.date")}
             required
             value={m.date}
             onChange={m.setDate}
-            disabled={m.save.isPending}
+            disabled={locked}
           />
           {m.bells.isPending ? (
             <LoadingState layout="inline" />
@@ -91,7 +90,7 @@ export function TeacherRequestForm({
                 label={t("requests.period")}
                 value={m.slot}
                 onChange={m.setSlotId}
-                disabled={m.save.isPending}
+                disabled={locked}
               />
               <p className="panel-description" role="status">
                 {t(m.changedTime ? "requests.approval" : "requests.choosePeriod")}
@@ -106,16 +105,29 @@ export function TeacherRequestForm({
         label={t("requests.reason")}
         value={m.reason}
         onChange={(event) => m.setReason(event.target.value)}
-        maxLength={10000}
-        disabled={m.save.isPending}
+        maxLength={requestLimits.reason}
+        disabled={locked}
       />
-      {m.save.isError && <ErrorState error={m.save.error} />}
+      {m.save.isError &&
+        (m.uncertain ? (
+          <p role="alert">{t("requests.uncertain")}</p>
+        ) : "reason" in m.save.error && m.save.error.reason === "stale_revision" ? (
+          <p role="alert">{t("requests.retryRevision")}</p>
+        ) : (
+          <ErrorState error={m.save.error} />
+        ))}
       <FormActions
         onCancel={close}
         dirty={m.dirty}
         pending={m.save.isPending}
         disabled={!m.valid}
-        submitLabel={t(m.canMove ? "requests.submit" : "requests.submitCancellation")}
+        submitLabel={t(
+          m.uncertain
+            ? "requests.retry"
+            : m.kind === "cancel"
+              ? "requests.submitCancellation"
+              : "requests.submit",
+        )}
         onSubmit={() => m.save.mutate()}
       />
     </Panel>

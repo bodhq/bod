@@ -7,12 +7,13 @@ import type {
 import {
   isSchoolDate,
   useAuthStore,
+  usePageSeries,
   useRecordScope,
   useTranslation,
   useWorkspaceRefresh,
   workspaceKey,
 } from "@bod/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { GROUP_PREVIEW_PAGE_SIZE, groupApi } from "../api";
@@ -37,7 +38,7 @@ export function useFilteredGroup(onCreated: (id: string) => void) {
     data: GroupPreview;
     command: RevisionCommand;
   } | null>(null);
-  const [offset, setOffset] = useState(0);
+
   const valid =
     !!scope &&
     !!values.name.trim() &&
@@ -50,17 +51,29 @@ export function useFilteredGroup(onCreated: (id: string) => void) {
     if (session !== useAuthStore.getState().sessionVersion)
       throw new Error(t("filtered.sessionChanged"));
   };
-  const page = useQuery({
-    queryKey: [...workspaceKey, "group-filter-preview", session, preview?.data.id, offset],
-    queryFn: async ({ signal }) => {
-      checkSession();
-      const result = await groupApi.page(preview?.data.id ?? "", offset, signal);
-      checkSession();
-      return result;
+  const page = usePageSeries(
+    (offset) => ({
+      queryKey: [...workspaceKey, "group-filter-preview", session, preview?.data.id, offset],
+      queryFn: async ({ signal }) => {
+        checkSession();
+        if (!offset && preview) return preview.data;
+        const result = await groupApi.page(preview?.data.id ?? "", offset, signal);
+        checkSession();
+        return result;
+      },
+      enabled: !!preview,
+      initialData: offset === 0 ? preview?.data : undefined,
+      staleTime: Infinity,
+      retry: false,
+    }),
+    {
+      size: GROUP_PREVIEW_PAGE_SIZE,
+      revision: (page) => page.revision,
+      count: (p) => p.candidates.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], candidates: pages.flatMap((p) => p.candidates) }),
     },
-    enabled: !!preview && offset > 0,
-    retry: false,
-  });
+  );
   const prepare = useMutation({
     mutationFn: async () => {
       checkSession();
@@ -86,7 +99,7 @@ export function useFilteredGroup(onCreated: (id: string) => void) {
     },
     onSuccess: (data) => {
       save.reset();
-      setOffset(0);
+
       setPreview({
         data,
         command: { command_id: crypto.randomUUID(), expected_revision: data.revision },
@@ -106,12 +119,12 @@ export function useFilteredGroup(onCreated: (id: string) => void) {
       void refresh();
       setValues(defaults);
       setPreview(null);
-      setOffset(0);
+
       prepare.reset();
       onCreated(result.group.id);
     },
   });
-  const error = save.error ?? prepare.error ?? (offset > 0 ? page.error : null);
+  const error = save.error ?? prepare.error;
   const reason = error && "reason" in error ? String(error.reason) : "";
   const stale = reason === "stale_preview";
   const uncertain =
@@ -121,7 +134,7 @@ export function useFilteredGroup(onCreated: (id: string) => void) {
   const back = () => {
     if (uncertain) return;
     setPreview(null);
-    setOffset(0);
+
     prepare.reset();
     save.reset();
   };
@@ -135,9 +148,8 @@ export function useFilteredGroup(onCreated: (id: string) => void) {
     scope,
     valid,
     preview: preview?.data,
-    rows: offset === 0 ? preview?.data.candidates : page.data?.candidates,
-    offset,
-    setOffset,
+    rows: page.data?.candidates,
+
     page,
     pageSize: GROUP_PREVIEW_PAGE_SIZE,
     prepare,

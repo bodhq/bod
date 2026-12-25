@@ -15,6 +15,7 @@ from bod_core.exceptions import AppException, ErrorCode
 from bod_core.modules import hook_results
 from bod_core.users.models import utcnow
 
+from .formats import OPEN_DOCUMENT
 from .models import MediaFile
 from .schemas import MediaFileRead
 
@@ -53,23 +54,31 @@ def permitted(
     return any(c is True for c in checks) and not any(c is False for c in checks)
 
 
+def file_access_allowed(
+    current: DomainService, actor: AccessContext, links: list[dict[str, Any]]
+) -> bool:
+    return not any(
+        result is False
+        for result in hook_results("media.file_access", current.repo, actor, links)
+    )
+
+
+def linked_file_readable(
+    current: DomainService, actor: AccessContext, links: list[dict[str, Any]]
+) -> bool:
+    return file_access_allowed(current, actor, links) and any(
+        permitted(current, actor, link["source_type"], link["source_id"], False)
+        for link in links
+    )
+
+
 def authorized_file(
     current: DomainService, actor: AccessContext, file_id: UUID
 ) -> dict[str, Any]:
     file = current.repo.one("media_files", id=file_id)
     links = current.repo.rows("media_links", file_id=file_id)
     authorize(
-        not any(
-            result is False
-            for result in hook_results("media.file_access", current.repo, actor, links)
-        ),
-        "Příloha není dostupná.",
-    )
-    authorize(
-        any(
-            permitted(current, actor, link["source_type"], link["source_id"], False)
-            for link in links
-        )
+        linked_file_readable(current, actor, links)
         if links
         else file["uploaded_by"] == actor.user.id
         and instant(file["expires_at"]) > utcnow(),
@@ -78,10 +87,19 @@ def authorized_file(
     return file
 
 
+def authorize_attachment(
+    current: DomainService, actor: AccessContext, file_id: UUID
+) -> None:
+    file = authorized_file(current, actor, file_id)
+    authorize(file["uploaded_by"] == actor.user.id, "Soubor patří jinému uživateli.")
+
+
 def preview_office(data: bytes, content_type: str) -> str:
     try:
         with ZipFile(BytesIO(data)) as archive:
-            if content_type.endswith("wordprocessingml.document"):
+            if content_type in OPEN_DOCUMENT:
+                names = ["content.xml"]
+            elif content_type.endswith("wordprocessingml.document"):
                 names = ["word/document.xml"]
             elif content_type.endswith("spreadsheetml.sheet"):
                 strings: list[str] = []

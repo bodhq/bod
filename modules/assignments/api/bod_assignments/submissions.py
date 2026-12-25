@@ -2,12 +2,13 @@ from typing import Any
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
+from bod_core.domain.repository import DomainRepository
 from bod_core.domain.service import authorize, instant, require
 from bod_core.domain.workflows import audit, check_revision, service
 from bod_core.media.models import MediaLink
-from bod_core.media.service import upload_permission
+from bod_core.media.service import authorize_attachment, upload_permission
 from bod_core.notifications.service import emit
-from bod_core.operations.service import execute
+from bod_core.operations.service import execute, reject
 from bod_core.users.models import utcnow
 from bod_school.audiences import (
     record_recipient_allowed,
@@ -28,7 +29,23 @@ from .schemas import (
     SubmissionRead,
     SubmitAssignment,
 )
-from .service import editable, project_submissions, view
+from .service import editable, project_submissions, within_submission_window
+
+
+def current_submission(
+    repo: DomainRepository, result: dict[str, Any], *, student_id: UUID | None = None
+) -> dict[str, Any]:
+    row = repo.one("assignment_submissions", id=UUID(result["id"]))
+    if student_id is not None:
+        authorize(row["student_id"] == student_id, "Odevzdání patří jinému žákovi.")
+    if row["attempt"] != result["attempt"]:
+        reject(
+            "assignment_attempt_superseded",
+            "Mezitím byl odevzdán další pokus. Obnov přehled práce.",
+        )
+    return SubmissionRead.model_validate(
+        project_submissions(repo, [row])[0]
+    ).model_dump(mode="json")
 
 
 def submit(
@@ -72,19 +89,14 @@ def submit(
             if payload.file_ids:
                 current.access.require(fresh, upload_permission(fresh))
                 for identity in payload.file_ids:
-                    file = current.repo.one("media_files", id=identity)
-                    authorize(
-                        file["uploaded_by"] == fresh.user.id,
-                        "Soubor patří jinému uživateli.",
-                    )
-                    authorize(
-                        instant(file["expires_at"]) > utcnow()
-                        or bool(current.repo.rows("media_links", file_id=identity)),
-                        "Platnost dočasného souboru vypršela.",
-                    )
-            late = utcnow() > instant(assignment["due_at"])
+                    authorize_attachment(current, fresh, identity)
+            submitted_at = utcnow()
             require(
-                not late or assignment["allow_late"], "Termín odevzdání již uplynul."
+                within_submission_window(
+                    assignment["due_at"], assignment["allow_late"], submitted_at
+                ),
+                "Termín odevzdání již uplynul.",
+                reason="assignment_deadline_passed",
             )
             old = current.repo.rows(
                 "assignment_submissions",
@@ -114,8 +126,8 @@ def submit(
                 )
                 entity.attempt += 1
             entity.text = payload.text
-            entity.submitted_at = utcnow()
-            entity.late = late
+            entity.submitted_at = submitted_at
+            entity.late = submitted_at > instant(assignment["due_at"])
             entity.assignment_version_number = assignment["current_version_number"]
             entity.workflow_status = "submitted"
             entity.feedback = None
@@ -167,21 +179,12 @@ def submit(
             audit(
                 current, fresh, "assignments.submitted", entity, old[0] if old else None
             )
-            legacy = current.repo.rows(
-                "media_links", source_type="assignment_submissions", source_id=entity.id
-            )
-            return SubmissionRead.model_validate(
-                view(entity.model_dump())
-                | {
-                    "attempt_id": attempt.id,
-                    "attachment_ids": payload.file_ids,
-                    "legacy_attachment_ids": [row["file_id"] for row in legacy],
-                }
-            ).model_dump(mode="json")
+            return {"id": str(entity.id), "attempt": entity.attempt}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "assignments.submit", assignment_id, apply
         )
+        return current_submission(current.repo, result, student_id=fresh.person_id)
 
     return current.transaction(actor, "assignments.submit", action)
 
@@ -264,6 +267,14 @@ def return_submission(
                 "Tuto práci nelze vrátit k dopracování.",
                 reason="assignment_return_invalid",
             )
+            returned_at = utcnow()
+            require(
+                within_submission_window(
+                    assignment["due_at"], assignment["allow_late"], returned_at
+                ),
+                "Termín už uplynul. Můžeš přidat zpětnou vazbu bez žádosti o opravu.",
+                reason="assignment_deadline_passed",
+            )
             current.repo.add(
                 SubmissionRevision(
                     submission_id=entity.id, data=entity.model_dump(mode="json")
@@ -271,7 +282,7 @@ def return_submission(
             )
             entity.feedback = payload.feedback
             entity.feedback_by = fresh.user.id
-            entity.feedback_at = utcnow()
+            entity.feedback_at = returned_at
             entity.workflow_status = "returned"
             current.repo.add(entity)
             current.repo.flush()
@@ -294,13 +305,12 @@ def return_submission(
                     current.repo, assignment, {entity.student_id}
                 ),
             )
-            return SubmissionRead.model_validate(
-                project_submissions(current.repo, [entity.model_dump()])[0]
-            ).model_dump(mode="json")
+            return {"id": str(entity.id), "attempt": entity.attempt}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "assignments.return", submission_id, apply
         )
+        return current_submission(current.repo, result)
 
     return current.transaction(actor, permission, action)
 
@@ -358,12 +368,11 @@ def feedback(
                     current.repo, assignment, {entity.student_id}
                 ),
             )
-            return SubmissionRead.model_validate(
-                project_submissions(current.repo, [entity.model_dump()])[0]
-            ).model_dump(mode="json")
+            return {"id": str(entity.id), "attempt": entity.attempt}
 
-        return execute(
+        result = execute(
             current.repo, fresh, payload, "assignments.feedback", submission_id, apply
         )
+        return current_submission(current.repo, result)
 
     return current.transaction(actor, "assignments.write", action)

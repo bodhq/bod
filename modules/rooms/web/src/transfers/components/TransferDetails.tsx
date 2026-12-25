@@ -34,6 +34,7 @@ export function TransferDetails({
     id: room.id,
     code: room.code,
     label: roomOption(room),
+    category: t(counts.missing ? "board.incompleteRoutes" : "board.completeRoutes"),
     note: counts.missing ? t("review.remaining", { count: counts.missing }) : undefined,
   }));
   const origin =

@@ -91,6 +91,7 @@ export function FormActions({
           </NavigationButton>
         )}
         <Button
+          data-submit-action=""
           type={onSubmit ? "button" : "submit"}
           form={form}
           onClick={onSubmit}

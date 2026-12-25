@@ -139,6 +139,11 @@ export const cs = {
   "analysis.sources": "Zdrojové hodiny a souvislosti",
   "analysis.noSources": "Metrika nemá odkaz na konkrétní hodinu.",
   "analysis.locate": "Ukázat hodinu",
+  "analysis.findingProgress": "Nalezené problémy ({{loaded}} z {{total}})",
+  "analysis.sourceChanged":
+    "Původní hodina už mezi podklady metriky není. Zkontrolujte aktuální výsledky.",
+  "analysis.findingChanged":
+    "Původní nález už v načteném seznamu není. Zkontrolujte aktuální výsledky.",
   "analysis.prepare": "Otevřít podklady",
   "analysis.source": "{{subject}}, {{group}}",
   "analysis.weight": "Váha: {{value}}",
@@ -377,6 +382,11 @@ export const en = {
   "analysis.sources": "Source lessons and context",
   "analysis.noSources": "This metric has no reference to a specific lesson.",
   "analysis.locate": "Show lesson",
+  "analysis.findingProgress": "Findings ({{loaded}} of {{total}})",
+  "analysis.sourceChanged":
+    "The original lesson is no longer a source for this metric. Check the current results.",
+  "analysis.findingChanged":
+    "The original finding is no longer in the loaded list. Check the current results.",
   "analysis.prepare": "Open preparation",
   "analysis.source": "{{subject}}, {{group}}",
   "analysis.weight": "Weight: {{value}}",

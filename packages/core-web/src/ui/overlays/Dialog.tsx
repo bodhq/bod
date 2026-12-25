@@ -16,6 +16,8 @@ import { observeViewport } from "../layout/viewport";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { DialogActionsContext } from "./DialogActions";
 import { firstControl, tabStops } from "./focus";
+import { observeOverlayContent } from "./overlay-layout";
+import { registerDialog } from "./useOverlayContainer";
 import { useOverlayPresence } from "./useOverlayPresence";
 
 // nativni navrat fokusu po odpojeni dialogu nemusi zachovat puvodni ovladac
@@ -110,6 +112,9 @@ export function Dialog({
       previousFocus.current = null;
     }
   }, [open, initialFocus, presentation]);
+  useLayoutEffect(() => {
+    if (open && ref.current?.open) return registerDialog(ref.current);
+  }, [open]);
   const present = useOverlayPresence(ref, open);
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
@@ -136,13 +141,14 @@ export function Dialog({
       firstControl(footer)?.focus({ preventScroll: true });
     }
   }, [footer, open, initialFocus]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previousContentKey.current === contentKey) return;
     previousContentKey.current = contentKey;
     if (!open || !ref.current?.open) return;
     // novy krok zacina nadpisem; fokus nesmi zustat na odstranene nebo zakazane akci
     titleRef.current?.focus({ preventScroll: true });
-    ref.current.querySelector<HTMLElement>(".dialog-content")?.scrollTo({ top: 0 });
+    ref.current.scrollTop = 0;
+    ref.current.querySelector<HTMLElement>(":scope > .dialog-content")?.scrollTo({ top: 0 });
     footer?.scrollTo({ top: 0 });
   }, [contentKey, open, footer]);
   useEffect(() => {
@@ -176,7 +182,12 @@ export function Dialog({
           const content = event.currentTarget.querySelector<HTMLElement>(
             ":scope > .dialog-content",
           );
-          if (content) content.tabIndex = content.scrollHeight > content.clientHeight ? 0 : -1;
+          if (content) {
+            const scrollArea = event.currentTarget.hasAttribute("data-scroll-all")
+              ? event.currentTarget
+              : content;
+            content.tabIndex = scrollArea.scrollHeight > scrollArea.clientHeight ? 0 : -1;
+          }
           const controls = tabStops(event.currentTarget);
           const first = controls[0];
           const last = controls.at(-1);
@@ -242,7 +253,12 @@ export function Dialog({
           {presentation === "drawer" ? (
             children
           ) : (
-            <section className="dialog-content" aria-labelledby={titleId} tabIndex={-1}>
+            <section
+              ref={observeOverlayContent}
+              className="dialog-content"
+              aria-labelledby={titleId}
+              tabIndex={-1}
+            >
               {description && (
                 <p id={descriptionId} className="dialog-description">
                   {description}

@@ -73,7 +73,7 @@ export function useClassRoster({
   );
   const pageSize = 20;
   const page = clampPageOffset(offset, matches.length, pageSize);
-  const rows = matches.slice(page, page + pageSize).map((row) => ({
+  const rows = matches.slice(0, page + pageSize).map((row) => ({
     ...row,
     id: row.enrollment_id,
     student_id: row.id,

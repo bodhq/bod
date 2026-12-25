@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bod. Do školy musíš. Do minulosti ne.</title>
+    <style>
+      @font-face {
+        font-family: "Plus Jakarta Sans";
+        src: url("../../apps/web/public/fonts/plus-jakarta-sans.ttf") format("truetype");
+        font-weight: 200 800;
+      }
+      @page { size: A4 portrait; margin: 0; }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        background: #121212;
+        color: #fafafa;
+        font: 500 12pt/1.48 "Plus Jakarta Sans", sans-serif;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      main {
+        --lime: #b9ff08;
+        width: 210mm;
+        height: 296.8mm;
+        margin: auto;
+        padding: 14mm 15mm 11mm;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+      }
+      header, footer {
+        display: flex;
+        width: 100%;
+        align-items: end;
+        justify-content: space-between;
+      }
+      header img { width: 23mm; }
+      header p { font-size: 11pt; font-weight: 650; letter-spacing: -.025em; }
+      h1 {
+        font-size: 52pt;
+        line-height: 1.08;
+        letter-spacing: -.04em;
+        word-spacing: .045em;
+        font-weight: 800;
+        text-align: center;
+      }
+      h1 span { color: var(--lime); }
+      .clock {
+        flex: none;
+        position: relative;
+        width: 330mm;
+        aspect-ratio: 8 / 3;
+        margin-block: -18mm;
+        isolation: isolate;
+        z-index: 0;
+      }
+      .clock img { width: 100%; }
+      .clock svg { position: absolute; inset: 0; width: 100%; }
+      .story { text-align: center; max-width: 154mm; z-index: 1; }
+      h2 { font-size: 23pt; letter-spacing: -.025em; font-weight: 750; margin-bottom: 2mm; }
+      .story p { font-size: 14pt; line-height: 1.44; color: #d3d3d3; letter-spacing: -.015em; }
+      footer { color: #bdbdbd; font-size: 10pt; font-weight: 550; line-height: 1.6; }
+      strong { font-weight: 750; color: white; }
+      a { display: flex; align-items: end; gap: 5mm; color: var(--lime); font-size: 14pt; font-weight: 750; text-decoration: none; }
+      a img { width: 27mm; border-radius: 2mm; }
+      @media screen {
+        body { background: #333; }
+        main { background: #121212; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../../apps/web/public/brand/logo-white.svg" alt="bod" />
+        <p>Školní informační systém</p>
+      </header>
+      <h1>Do školy musíš.<br /><span>Do minulosti ne.</span></h1>
+      <div class="clock" aria-hidden="true">
+        <img src="assets/school-week-dark.webp" alt="" />
+        <svg aria-hidden="true" viewBox="-600 -225 1200 450" fill="#202020" stroke="#202020" stroke-linecap="round">
+          <path d="M0 0V-83.5" stroke="#5c5c5c" stroke-width="2.36" transform="rotate(-50)" />
+          <path d="M0 0V-66.25" stroke-width="3.84" transform="rotate(242.5)" />
+          <path d="M0 0V-89.75" stroke-width="2.88" transform="rotate(30)" />
+          <circle r="5" stroke="none" />
+        </svg>
+      </div>
+      <section class="story">
+        <h2>Neděle, 20:05. „Na kolik zítra?“</h2>
+        <p>
+          Otevřeš bod a hned víš, kdy začínáš, do které učebny
+          máš jít a kdo bude suplovat. Třídní chat může počkat.
+        </p>
+      </section>
+      <footer>
+        <p>
+          <strong>Eliáš Jan Procházka a Filip Nagy</strong><br />
+          Maturitní projekt SPŠE Plzeň, 4. H<br />
+          Aplikaci s otevřeným zdrojovým kódem dál vyvíjíme.
+        </p>
+        <a href="https://bodhq.cz/">bodhq.cz<img src="assets/bod-web.svg" alt="QR kód webu projektu" /></a>
+      </footer>
+    </main>
+  </body>
+</html>

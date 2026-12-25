@@ -86,9 +86,9 @@ def create_snapshot(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "classbook.period_snapshot_created", entity)
-            return SnapshotRead.model_validate(entity).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo,
             fresh,
             payload,
@@ -96,6 +96,8 @@ def create_snapshot(
             None,
             apply,
         )
+        snapshot = current.repo.one("classbook_period_snapshots", id=UUID(result["id"]))
+        return SnapshotRead.model_validate(snapshot).model_dump(mode="json")
 
     return current.transaction(actor, "classbook.manage", action)
 

@@ -15,9 +15,10 @@ export default {
       async () => (await import("./workspace/views/ClassbookView")).ClassbookView,
     ),
   ],
+  extensionVersion: 1,
   extensions: {
     "records.source-choice.absence_excuse_requests": ExcuseReferenceChoice,
-    "records.link.absence_excuse_requests": (id: string, role?: string) =>
+    "records.link.absence_excuse_requests": (id: string, role?: string | null) =>
       `/app/classbook?view=${role === "student" || role === "parent" ? "excuses" : "decide"}&request=${encodeURIComponent(id)}`,
     "classbook.excuse-placeholder": ExcuseRequestLoading,
     "timetable.lesson-detail": ScheduledLessonDetail,

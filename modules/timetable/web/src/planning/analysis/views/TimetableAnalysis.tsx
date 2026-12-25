@@ -1,5 +1,5 @@
 import type { TimetableMetric } from "@bod/api-client/types.gen";
-import type { AnalysisEntity } from "../hooks/useTimetableAnalysis";
+import type { AnalysisEntity, AnalysisPosition } from "../hooks/useTimetableAnalysis";
 
 import {
   addDays,
@@ -13,8 +13,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -25,13 +26,14 @@ import {
   ViewSwitcher,
 } from "@bod/core";
 import { ChartNoAxesCombined, ClipboardCheck } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 
 import { weekdays } from "../../../grid/names";
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 import { AnalysisSummary, MetricMeter } from "../components/AnalysisSummary";
 import { PlanningIssues } from "../components/PlanningIssues";
 import { PlanningRules } from "../components/PlanningRules";
+import { metricIdentity, useAnalysisReturn } from "../hooks/useAnalysisReturn";
 import { useTimetableAnalysis } from "../hooks/useTimetableAnalysis";
 
 type Model = ReturnType<typeof useTimetableAnalysis>;
@@ -41,6 +43,8 @@ type AnalysisLabel = {
 
 export function TimetableAnalysis({
   versionId,
+  position,
+  rememberPosition,
   context,
   onClose,
   onLocate,
@@ -48,6 +52,8 @@ export function TimetableAnalysis({
   embedded = false,
 }: {
   versionId: string;
+  position?: AnalysisPosition;
+  rememberPosition: (position: AnalysisPosition | undefined) => void;
   context?: ComponentProps<typeof PlanningIssues>["context"];
   onClose: () => void;
   embedded?: boolean;
@@ -55,9 +61,18 @@ export function TimetableAnalysis({
   onPrepare?: (step: string) => void;
 }) {
   const { t, i18n } = useTranslation("timetable");
-  const m = useTimetableAnalysis(versionId);
-  const [details, setDetails] = useState<"info" | "issues" | null>(null);
-  const [selectedMetric, setSelectedMetric] = useState<TimetableMetric | null>(null);
+  const m = useTimetableAnalysis(versionId, position);
+  const origin = useAnalysisReturn(position, m);
+  const findingList = useRef<HTMLUListElement>(null);
+  const [details, setDetails] = useState<"info" | "issues" | null>(
+    origin.finding ? "issues" : null,
+  );
+  const [pickedMetric, setSelectedMetric] = useState<TimetableMetric | null>(null);
+  const selectedMetric = pickedMetric ?? origin.metric;
+  const showMetric = (metric: TimetableMetric | null) => {
+    rememberPosition(undefined);
+    setSelectedMetric(metric);
+  };
   const number = (value: number) =>
     new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 }).format(value);
   const title = (
@@ -192,6 +207,9 @@ export function TimetableAnalysis({
                     </NavigationButton>
                   )}
                 </div>
+                {origin.source && origin.missing && !origin.metric && (
+                  <p role="status">{t("analysis.sourceChanged")}</p>
+                )}
                 {!m.analysis.data.metrics.length ? (
                   <EmptyState
                     title={t(m.metricView === "gaps" ? "analysis.noGaps" : "analysis.empty")}
@@ -201,14 +219,14 @@ export function TimetableAnalysis({
                     model={m}
                     metrics={m.analysis.data.metrics}
                     format={value}
-                    onSources={setSelectedMetric}
+                    onSources={showMetric}
                   />
                 ) : (
                   <DataTable
                     label={t("analysis.metrics")}
                     rows={m.analysis.data.metrics.map((metric, index) => ({
                       metric,
-                      id: `${m.offset + index}`,
+                      id: `${index}`,
                     }))}
                     getKey={(row) => row.id}
                     columns={[
@@ -261,21 +279,14 @@ export function TimetableAnalysis({
                     ]}
                     actions={({ metric }) =>
                       metric.sources?.some((source) => (source.entry_ids?.length ?? 0) > 0) ? (
-                        <NavigationButton size="default" onClick={() => setSelectedMetric(metric)}>
+                        <NavigationButton size="default" onClick={() => showMetric(metric)}>
                           {t("analysis.openSources")}
                         </NavigationButton>
                       ) : null
                     }
                   />
                 )}
-                <Pagination
-                  label={t("analysis.metrics")}
-                  offset={m.offset}
-                  count={m.analysis.data.metrics.length}
-                  total={m.analysis.data.total_metrics}
-                  onChange={m.setOffset}
-                  pending={m.analysis.isFetching}
-                />
+                <LoadMore {...m.analysis.continuation} />
               </>
             )
           )}
@@ -405,14 +416,7 @@ export function TimetableAnalysis({
                     ))}
                   </ul>
                 )}
-                <Pagination
-                  label={t("analysis.readiness")}
-                  offset={m.readinessOffset}
-                  count={m.readiness.data.findings.length}
-                  total={m.readiness.data.total}
-                  onChange={m.setReadinessOffset}
-                  pending={m.readiness.isFetching}
-                />
+                <LoadMore {...m.readiness.continuation} />
               </>
             )
           )}
@@ -421,8 +425,21 @@ export function TimetableAnalysis({
       {details && m.analysis.data && (
         <Dialog
           open
-          title={t(details === "info" ? "analysis.explain" : "analysis.findings")}
-          onClose={() => setDetails(null)}
+          title={
+            details === "info"
+              ? t("analysis.explain")
+              : m.findings.continuation.hasMore
+                ? t("analysis.findingProgress", {
+                    loaded: m.findings.continuation.loaded,
+                    total: m.analysis.data.total_issues,
+                  })
+                : t("analysis.findings")
+          }
+          contentKey={details}
+          onClose={() => {
+            rememberPosition(undefined);
+            setDetails(null);
+          }}
           showCancel
           size="wide"
         >
@@ -445,24 +462,26 @@ export function TimetableAnalysis({
               </>
             ) : (
               <>
+                {origin.missing && <p role="status">{t("analysis.findingChanged")}</p>}
                 <PlanningIssues
+                  listRef={findingList}
+                  returnTarget={origin.finding}
                   grouped={false}
-                  issues={m.analysis.data.issues}
+                  issues={m.findings.data?.issues ?? m.analysis.data.issues}
                   context={context}
-                  onLocate={(id, week) => {
-                    setDetails(null);
-                    onLocate(id, week);
-                  }}
+                  onLocate={
+                    m.findings.isPlaceholderData
+                      ? undefined
+                      : (id, week, finding) => {
+                          rememberPosition({
+                            ...m.position,
+                            target: { kind: "finding", key: finding },
+                          });
+                          onLocate(id, week);
+                        }
+                  }
                 />
-                <Pagination
-                  label={t("analysis.findings")}
-                  offset={m.issueOffset}
-                  count={m.analysis.data.issues.length}
-                  total={m.analysis.data.total_issues}
-                  pageSize={20}
-                  onChange={m.setIssueOffset}
-                  pending={m.analysis.isFetching}
-                />
+                <LoadMore listRef={findingList} {...m.findings.continuation} />
               </>
             )}
           </div>
@@ -472,18 +491,23 @@ export function TimetableAnalysis({
         <Dialog
           open
           title={title(selectedMetric.code)}
-          onClose={() => setSelectedMetric(null)}
+          onClose={() => showMetric(null)}
           showCancel
           size="wide"
         >
           <div className="ui-stack">
             <MetricContext metric={selectedMetric} model={m} />
             <p>{value(selectedMetric)}</p>
+            {origin.source && origin.missing && <p role="status">{t("analysis.sourceChanged")}</p>}
             <MetricSources
+              origin={origin.source}
               metric={selectedMetric}
               model={m}
               onLocate={(id, week) => {
-                setSelectedMetric(null);
+                rememberPosition({
+                  ...m.position,
+                  target: { kind: "metric", key: metricIdentity(selectedMetric), entryId: id },
+                });
                 onLocate(id, week);
               }}
             />
@@ -568,26 +592,33 @@ function MetricContext({ metric, model }: { metric: TimetableMetric; model: Mode
 }
 
 function MetricSources({
+  origin,
   metric,
   model,
   onLocate,
 }: {
+  origin?: ReturnType<typeof useAnalysisReturn>["source"];
   metric: TimetableMetric;
   model: Model;
   onLocate: (id: string, week: string) => void;
 }) {
   const { t } = useTranslation("timetable");
-  const [offset, setOffset] = useState(0);
-  const ids = [...new Set((metric.sources ?? []).flatMap((source) => source.entry_ids))];
-  const entries = model.overview.entries.filter((row) => ids.includes(row.id));
+  const sourceList = useRef<HTMLUListElement>(null);
+  const ids = new Set((metric.sources ?? []).flatMap((source) => source.entry_ids ?? []));
+  const entries = model.overview.entries.filter((row) => ids.has(row.id));
+  const pageSize = 10;
+  const [offset, setOffset] = useState(() => {
+    const index = origin ? entries.findIndex((row) => row.id === origin.entryId) : 0;
+    return Math.max(0, Math.floor(index / pageSize) * pageSize);
+  });
   return (
     <>
       {!entries.length ? (
         <p>{t("analysis.noSources")}</p>
       ) : (
         <>
-          <ul className="ui-plain-list">
-            {entries.slice(offset, offset + 10).map((entry) => {
+          <ul ref={sourceList} className="ui-plain-list">
+            {entries.slice(0, offset + pageSize).map((entry) => {
               const assignment = model.overview.assignments.find(
                 (row) => row.id === entry.teaching_assignment_id,
               );
@@ -622,6 +653,7 @@ function MetricSources({
                   actions={
                     <NavigationButton
                       size="default"
+                      ref={origin?.entryId === entry.id ? origin.ref : undefined}
                       onClick={() => onLocate(String(entry.id), String(entry.cycle_week_id))}
                     >
                       {t("analysis.locate")}
@@ -631,11 +663,11 @@ function MetricSources({
               );
             })}
           </ul>
-          <Pagination
+          <MoreRows
+            listRef={sourceList}
             offset={offset}
-            count={entries.slice(offset, offset + 10).length}
             total={entries.length}
-            pageSize={10}
+            pageSize={pageSize}
             onChange={setOffset}
           />
         </>

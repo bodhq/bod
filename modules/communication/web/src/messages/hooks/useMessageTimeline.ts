@@ -39,8 +39,9 @@ function restore(stream: HTMLElement, position: Position) {
     return;
   }
   const node = position.id && locate(stream, position.id);
-  if (node) stream.scrollTop += distance(node, stream) - position.offset;
-  else stream.scrollTop = position.top;
+  const top = node ? stream.scrollTop + distance(node, stream) - position.offset : position.top;
+  // i zapis stejne pozice prerusi plynuly posun k nove reakci
+  if (stream.scrollTop !== top) stream.scrollTop = top;
 }
 function highlight(node: HTMLElement) {
   node.dataset.highlight = "true";

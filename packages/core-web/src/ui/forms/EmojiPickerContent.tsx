@@ -4,6 +4,7 @@ import { EmojiPicker as Picker } from "frimousse";
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { Tooltip } from "../overlays/Tooltip";
 import { resolveEmojiData } from "./emoji-data";
 
 export default function EmojiPickerContent({
@@ -67,18 +68,19 @@ export default function EmojiPickerContent({
               </div>
             ),
             Emoji: ({ emoji, ...props }) => (
-              // biome-ignore lint/a11y/useSemanticElements: virtualizovana mrizka Frimousse vyzaduje interaktivni gridcell mimo tabulku
-              <button
-                {...props}
-                type="button"
-                role="gridcell"
-                className="ui-emoji-option"
-                disabled={disabled}
-                aria-selected={selected.includes(emoji.emoji)}
-                title={emoji.label}
-              >
-                {emoji.emoji}
-              </button>
+              <Tooltip label={emoji.label}>
+                {/* biome-ignore lint/a11y/useSemanticElements: virtualizovana mrizka Frimousse vyzaduje interaktivni gridcell mimo tabulku */}
+                <button
+                  {...props}
+                  type="button"
+                  role="gridcell"
+                  className="ui-emoji-option"
+                  disabled={disabled}
+                  aria-selected={selected.includes(emoji.emoji)}
+                >
+                  {emoji.emoji}
+                </button>
+              </Tooltip>
             ),
           }}
         />

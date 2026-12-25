@@ -24,6 +24,7 @@ export function Popover({
   className,
   size = "default",
   align = "start",
+  preferMoreSpace = false,
   lazy = false,
   contextual = false,
 }: {
@@ -33,7 +34,8 @@ export function Popover({
   children: (close: () => void, context: MenuContext | null) => ReactNode;
   className?: string;
   size?: "default" | "compact" | "detail" | "profile";
-  align?: "start" | "end";
+  align?: "start" | "center" | "end";
+  preferMoreSpace?: boolean;
   lazy?: boolean;
   contextual?: boolean;
 }) {
@@ -75,13 +77,22 @@ export function Popover({
     const width = popup.offsetWidth;
     const height = popup.offsetHeight;
     const toLeft = point ? anchor.left + width > right : align === "end";
-    const x = Math.max(start, Math.min(toLeft ? anchor.right - width : anchor.left, right - width));
-    const upwards = below < height && above > below;
+    const left =
+      !point && align === "center"
+        ? anchor.left + (anchor.width - width) / 2
+        : toLeft
+          ? anchor.right - width
+          : anchor.left;
+    const x = Math.max(start, Math.min(left, right - width));
+    const upwards = (preferMoreSpace || below < height) && above > below;
     popup.dataset.side = upwards ? "top" : "bottom";
     const y = upwards ? anchor.top - height - gap : anchor.bottom + gap;
     popup.style.left = `${x}px`;
-    popup.style.top = `${Math.max(top, Math.min(y, bottom - height))}px`;
-  }, [align, button]);
+    // pri rozbalovani nahoru zustane spodni hrana na miste i mezi snimky
+    const fromBottom = preferMoreSpace && upwards && above >= height && anchor.top - gap <= bottom;
+    popup.style.bottom = fromBottom ? `calc(100% - ${anchor.top - gap}px)` : "auto";
+    popup.style.top = fromBottom ? "auto" : `${Math.max(top, Math.min(y, bottom - height))}px`;
+  }, [align, button, preferMoreSpace]);
   useLayoutEffect(() => {
     if (!context || !panel.current) return;
     const popup = panel.current;

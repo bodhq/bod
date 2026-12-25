@@ -45,14 +45,6 @@ def require_profile(identity: str) -> None:
     )
 
 
-def profile_permission(actor: AccessContext) -> str:
-    return (
-        "registry.manage"
-        if "registry.manage" in actor.permissions
-        else "registry.profile.approve"
-    )
-
-
 class ImportOfficialCodes(IdempotentCommand):
     expected_bundle_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
@@ -176,6 +168,10 @@ class FieldGuidance(DomainRead):
     code_list: str | None
     suggested_value: str | None
     issues: list[str]
+    study_warnings: list[str] = Field(
+        default_factory=list,
+        description="Upozornění ze studijní historie. Sama o sobě neblokují export.",
+    )
 
 
 class InstitutionChoice(DomainRead):

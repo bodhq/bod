@@ -4,7 +4,7 @@ import {
   DisclosureSummary,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   RecordRow,
   useTranslation,
 } from "@bod/core";
@@ -14,9 +14,9 @@ import { ExtraDetail } from "../../extra/components/ExtraDetail";
 import { useSubstitutionWork } from "../api";
 export function SubstitutionWork({ from, to }: { from: string; to: string }) {
   const { t } = useTranslation("timetable");
-  const [offset, setOffset] = useState(0);
+
   const [extraId, setExtraId] = useState("");
-  const query = useSubstitutionWork(from, to, offset);
+  const query = useSubstitutionWork(from, to);
   const data = query.data;
   if (query.isPending) return <LoadingState layout="inline">{t("work.title")}</LoadingState>;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
@@ -74,14 +74,7 @@ export function SubstitutionWork({ from, to }: { from: string; to: string }) {
           </ul>
         </>
       )}
-      <Pagination
-        offset={offset}
-        pageSize={10}
-        count={Math.max(data.extra_lessons.length, data.unavailability.length)}
-        total={total}
-        pending={query.isFetching}
-        onChange={setOffset}
-      />
+      <LoadMore {...query.continuation} />
       {extraId && <ExtraDetail id={extraId} onClose={() => setExtraId("")} />}
     </details>
   );

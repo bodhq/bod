@@ -1,6 +1,6 @@
 import type {
-  AudiencePreview,
   AudiencePreviewRequest,
+  EventRead,
   OccurrenceRead,
   RegistrationOverview,
   RegistrationParticipant,
@@ -8,7 +8,20 @@ import type {
   SettingsRead,
 } from "@bod/api-client";
 
-import { request, requireValue, schoolInstant, usePagedCollection } from "@bod/core";
+import {
+  audiencePreviewApiV1SchoolCalendarEventsEventIdAudiencePreviewPost,
+  eventsApiV1SchoolCalendarEventsGet,
+} from "@bod/api-client/sdk.gen";
+import {
+  addDays,
+  apiClient,
+  apiData,
+  collectPages,
+  request,
+  requireValue,
+  schoolInstant,
+  useCollectionSeries,
+} from "@bod/core";
 import { queryOptions } from "@tanstack/react-query";
 
 export function eventInterval(from: string, to: string) {
@@ -22,26 +35,56 @@ export function eventInterval(from: string, to: string) {
   }
 }
 
-export const audienceQuery = (event: string, body: AudiencePreviewRequest | null) =>
+export function currentEventQuery(original: EventRead, day: string) {
+  return queryOptions({
+    queryKey: ["calendar", "compare-event", original.id, day],
+    enabled: !!day,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const date_from = schoolInstant(`${day}T00:00`),
+        date_to = schoolInstant(`${addDays(day, 1)}T00:00`);
+      const rows = await collectPages(
+        async (offset, limit) =>
+          apiData(
+            await eventsApiV1SchoolCalendarEventsGet({
+              client: apiClient,
+              signal,
+              query: { date_from, date_to, offset, limit },
+            }),
+          ),
+        signal,
+      );
+      return rows.find((row) => row.id === original.id && !row.occurrence_id) ?? null;
+    },
+  });
+}
+export const audienceQuery = (event: string, body: AudiencePreviewRequest | null, review = 0) =>
   queryOptions({
-    queryKey: ["calendar", "event-audience", event, body],
+    queryKey: ["calendar", "event-audience", event, body, review],
     enabled: !!event && !!body,
     staleTime: 0,
-    queryFn: ({ signal }) =>
-      request<AudiencePreview>("POST", `/api/v1/school-calendar/events/${event}/audience-preview`, {
-        signal,
-        body: requireValue(body),
-      }),
+    gcTime: 0,
+    queryFn: async ({ signal }) =>
+      apiData(
+        await audiencePreviewApiV1SchoolCalendarEventsEventIdAudiencePreviewPost({
+          client: apiClient,
+          path: { event_id: event },
+          signal,
+          body: requireValue(body),
+        }),
+      ),
   });
 
 export const useEventOccurrences = (event: string) =>
-  usePagedCollection<OccurrenceRead>(
+  useCollectionSeries<OccurrenceRead>(
     "calendar",
     `/api/v1/school-calendar/events/${event}/occurrences`,
   );
 
 export const useEventSeries = (event: string) =>
-  usePagedCollection<SeriesRead>("calendar", `/api/v1/school-calendar/events/${event}/series`);
+  useCollectionSeries<SeriesRead>("calendar", `/api/v1/school-calendar/events/${event}/series`);
 
 export const seriesQuery = (event: string, series: string) =>
   queryOptions({
@@ -85,7 +128,7 @@ export const registrationQueries = {
 };
 
 export const useRegistrationParticipants = (event: string, enabled: boolean) =>
-  usePagedCollection<RegistrationParticipant>(
+  useCollectionSeries<RegistrationParticipant>(
     "calendar",
     `/api/v1/school-calendar/events/${event}/registration-participants`,
     {},

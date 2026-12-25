@@ -7,15 +7,15 @@ import {
   Checkbox,
   CommandForm,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   DetailSection,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   localInstant,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -106,12 +106,7 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
           )
         }
       </AsyncList>
-      <Pagination
-        offset={list.offset}
-        count={list.data?.length ?? 0}
-        pending={list.isFetching}
-        onChange={list.setOffset}
-      />
+      <LoadMore {...list.continuation} />
     </Panel>
   );
 }
@@ -208,20 +203,11 @@ function SeriesForm({
       <p>{t("events.seriesHint")}</p>
       {!cancel && (
         <>
-          <div className="ui-form-grid">
-            <DateTimePicker
-              required
-              label={t("starts")}
-              value={values.from}
-              onChange={(from) => set({ ...values, from })}
-            />
-            <DateTimePicker
-              required
-              label={t("ends")}
-              value={values.to}
-              onChange={(to) => set({ ...values, to })}
-            />
-          </div>
+          <DateTimeRangePicker
+            required
+            value={{ from: values.from, to: values.to }}
+            onChange={({ from, to }) => set({ ...values, from, to })}
+          />
           <Input
             required
             type="number"

@@ -16,6 +16,8 @@ import {
   Users,
 } from "lucide-react";
 
+import { gradeCategory } from "../groups/grade-category";
+import { groupCategory } from "../groups/membership";
 import { registryResource } from "../registry/resource";
 
 export const resources: ResourceDefinition[] = [
@@ -150,6 +152,7 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "classes",
+    getCategory: gradeCategory,
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.classes");
@@ -347,6 +350,7 @@ export const resources: ResourceDefinition[] = [
   }),
   defineResource({
     id: "teaching_groups",
+    getCategory: groupCategory,
     module: "school",
     get title() {
       return moduleI18n.t("school:copy.teachingGroups");

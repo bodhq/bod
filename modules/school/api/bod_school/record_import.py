@@ -241,6 +241,7 @@ def apply_records(
         repo.db, next(r for r in RESOURCES if r.name == "parent_students")
     )
     links = []
+    seen_links: set[tuple[UUID, UUID]] = set()
     for index, raw in enumerate(request.parent_links):
         link = ImportParentLinkRow.model_validate(raw)
         parent = repo.one(
@@ -253,6 +254,13 @@ def apply_records(
             source=request.source,
             external_id=link.student_external_id,
         )["person_id"]
+        require(
+            (parent, student) not in seen_links,
+            "Vazba je v importu uvedena vícekrát.",
+            reason="record_import_duplicate_parent_link",
+            context={"field": f"parent_links.{index}"},
+        )
+        seen_links.add((parent, student))
         values = {"parent_id": parent, "student_id": student}
         link_service.validate(values, None, actor)
         existing_link = repo.rows("parent_students", **values)

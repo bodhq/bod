@@ -39,6 +39,25 @@ export const cs = {
   "reportIssues.source_value_differs": "Údaj se liší od zdrojové evidence",
   "reportIssues.student_institution_unresolved": "Nelze určit školu žáka",
   "reportIssues.student_reporting_data_missing": "Chybí výkazové údaje žáka",
+
+  "reportIssues.study_admission_overlap": "Nové zahájení se překrývá s dosavadním studiem",
+  "reportIssues.study_change_code_unverified": "Kód změny se nepodařilo ověřit v číselníku",
+  "reportIssues.study_change_date_review": "Porovnejte datum změny s událostí ve studiu",
+  "reportIssues.study_change_event_missing": "Údaj se změnil bez odpovídající události ve studiu",
+  "reportIssues.study_change_kind_review": "Ověřte druh změny podle události ve studiu",
+  "reportIssues.study_change_value_unchanged": "Po zaznamenané změně zůstala stejná hodnota",
+  "reportIssues.study_interruption_months_review": "Zkontrolujte počet měsíců přerušení",
+  "reportIssues.study_interruption_overlap": "Přerušení se překrývají",
+  "reportIssues.study_period_state_review": "Ověřte stav studia na začátku období",
+  "reportIssues.study_period_termination_review": "Porovnejte datum ukončení s historií studia",
+  "reportIssues.study_resume_without_interruption": "Před obnovením studia chybí přerušení",
+  "reportIssues.study_same_day_transitions": "V jednom dni se stav studia změnil několikrát",
+  "reportIssues.study_status_boundary_review":
+    "Ověřte hranice období při přerušení nebo obnovení studia",
+  "reportIssues.study_status_flag_review": "Ověřte příznak stavu studia",
+  "reportIssues.study_termination_reason_mismatch": "Důvod ukončení se liší od historie studia",
+  "reportIssues.study_termination_reason_unverified": "Důvod ukončení se nepodařilo ověřit",
+  "reportIssues.study_transition_without_admission": "Před změnou stavu chybí zahájení studia",
   "reportIssues.study_admission_mismatch": "Zahájení nesouhlasí s průběhem studia",
   "reportIssues.study_admission_missing": "V průběhu studia chybí zahájení",
   "reportIssues.study_attribute_mismatch": "Údaj nesouhlasí s průběhem studia",
@@ -94,6 +113,30 @@ export const en = {
   "reportIssues.source_value_differs": "Value differs from the source record",
   "reportIssues.student_institution_unresolved": "The student's school could not be determined",
   "reportIssues.student_reporting_data_missing": "Missing student reporting details",
+
+  "reportIssues.study_admission_overlap": "New admission overlaps an existing period of study",
+  "reportIssues.study_change_code_unverified":
+    "Change code could not be verified against the code list",
+  "reportIssues.study_change_date_review": "Compare the change date with the study event",
+  "reportIssues.study_change_event_missing": "Value changed without a corresponding study event",
+  "reportIssues.study_change_kind_review": "Check the change type against the study event",
+  "reportIssues.study_change_value_unchanged": "Value stayed the same after a recorded change",
+  "reportIssues.study_interruption_months_review":
+    "Check the number of months of interrupted study",
+  "reportIssues.study_interruption_overlap": "Study interruptions overlap",
+  "reportIssues.study_period_state_review": "Check the study status at the start of the period",
+  "reportIssues.study_period_termination_review": "Compare the end date with the study history",
+  "reportIssues.study_resume_without_interruption":
+    "No interruption recorded before studies resumed",
+  "reportIssues.study_same_day_transitions": "Study status changed more than once on the same day",
+  "reportIssues.study_status_boundary_review":
+    "Check the period boundaries for interruption or resumption",
+  "reportIssues.study_status_flag_review": "Check the study status flag",
+  "reportIssues.study_termination_reason_mismatch":
+    "Reason for leaving differs from the study history",
+  "reportIssues.study_termination_reason_unverified": "Reason for leaving could not be verified",
+  "reportIssues.study_transition_without_admission":
+    "No admission recorded before the status change",
   "reportIssues.study_admission_mismatch": "Admission differs from the study history",
   "reportIssues.study_admission_missing": "Missing admission in the study history",
   "reportIssues.study_attribute_mismatch": "Value differs from the study history",

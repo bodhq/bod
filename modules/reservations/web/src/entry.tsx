@@ -6,6 +6,7 @@ import { definition } from "./module";
 import "./styles.css";
 export default {
   ...definition,
+  extensionVersion: 1,
   extensions: {
     "rooms.booking": RoomBooking,
     "calendar.reservation-impact": EventReservationImpact,

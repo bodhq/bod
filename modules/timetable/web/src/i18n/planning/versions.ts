@@ -10,10 +10,29 @@ export const cs = {
     "Některé střety mohou po nastavení období zmizet. Než přesunete hodiny, zkontrolujte platnost.",
   "snapshots.hint":
     "Porovnejte dva stavy rozvrhu. Můžete vybrat i jinou variantu. Uložení snímku hodiny nezmění.",
+  "snapshots.sameRevision": "Aktuální stav už má uložený snímek.",
+  "snapshots.nextEdit":
+    "Upravte rozvrh a pak uložte nový snímek. Porovnat můžete i jinou variantu.",
+  "snapshots.people": "Možný dopad na výuku",
+  "snapshots.peopleCount": "Vyučující ({{teachers}}), žáci ({{students}})",
+  "snapshots.reason.different_period": "Varianty platí pro různá období.",
+  "snapshots.reason.different_timezone": "Plány používají různá časová pásma.",
+  "snapshots.reason.different_scoring_rules": "Liší se pravidla hodnocení rozvrhu.",
+  "snapshots.reason.different_calendar_or_grid": "Změnil se kalendář nebo zvonění.",
+  "snapshots.reason.different_population_or_workloads": "Liší se složení skupin nebo úvazky.",
+  "snapshots.reason.incomplete_data": "Chybí údaje pro úplné hodnocení rozvrhu.",
+  "snapshots.reason.lineage_unavailable":
+    "Nelze spolehlivě přiřadit všechny záznamy mezi variantami.",
+  "snapshots.beforeTime": "Původní termín",
+  "snapshots.afterTime": "Nový termín",
+  "snapshots.assigned": "Výuka",
+  "snapshots.reference": "Názvy a časy zvonění vycházejí z nynějších údajů variant.",
+  "snapshots.earlier": "Druhý snímek je starší. Změny čtěte od prvního snímku ke druhému.",
+  "snapshots.reverse": "Prohodit snímky",
   "snapshots.capture": "Uložit aktuální snímek",
   "snapshots.same": "Historie této varianty",
   "snapshots.saved": "Uložený snímek z {{date}}",
-  "snapshots.current": "{{date}}, aktuální stav",
+  "snapshots.current": "{{label}}, aktuální stav",
   "snapshots.needSecond": "Pro porovnání uložte ještě druhý stav nebo vyberte jinou variantu.",
   "snapshots.before": "Původní snímek",
   "snapshots.after": "Nový snímek",
@@ -40,6 +59,15 @@ export const cs = {
   "replacement.mapping": "Návaznost existujících hodin",
   "replacement.mappingHint":
     "Vyberte odpovídající hodinu stejné skupiny a předmětu. Nejbližší termíny jsou první. Pokud výuka nepokračuje, můžete ji ponechat v historii.",
+
+  "replacement.outcome": "Podoba hodin po převodu ({{count}})",
+  "replacement.previous": "Před převodem",
+  "replacement.result": "Po převodu",
+  "replacement.incomplete":
+    "U některých hodin chybí výsledný termín. Obnovte náhled před potvrzením.",
+  "replacement.unknownRoom": "Název učebny není k dispozici",
+  "replacement.unknownTeacher": "Jméno učitele není k dispozici",
+  "replacement.changed": "Se změnou výuky",
   "replacement.transfers": "Převáděné výskyty hodin",
   "replacement.retirements": "Hodiny zachované v historii",
   "replacement.automatic": "Automaticky přiřazeno ({{term}})",
@@ -134,7 +162,7 @@ export const cs = {
   "compare.changed": "Změněno",
   "compare.record": "Položka",
   "compare.pageRange":
-    "Změny {{first}} až {{last}} z {{total}}. Počty u výuky platí pro tuto stránku.",
+    "Změny {{first}} až {{last}} z {{total}}. Počty u výuky zahrnují načtené změny.",
   "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Ano",
   "compare.no": "Ne",
@@ -156,10 +184,31 @@ export const en = {
     "Some conflicts may disappear once dates are set. Check the dates before moving lessons.",
   "snapshots.hint":
     "Compare two saved timetables. You can also choose another version. Saving a snapshot leaves lessons unchanged.",
+  "snapshots.sameRevision": "The current version already has a snapshot.",
+  "snapshots.nextEdit":
+    "Edit the timetable and capture another snapshot, or compare with a different version.",
+  "snapshots.people": "Potential teaching impact",
+  "snapshots.peopleCount": "Teachers ({{teachers}}), students ({{students}})",
+  "snapshots.reason.different_period": "The versions cover different periods.",
+  "snapshots.reason.different_timezone": "The plans use different time zones.",
+  "snapshots.reason.different_scoring_rules": "The scoring rules differ.",
+  "snapshots.reason.different_calendar_or_grid": "The calendar or bell schedule changed.",
+  "snapshots.reason.different_population_or_workloads":
+    "Group membership or teaching loads differ.",
+  "snapshots.reason.incomplete_data": "Some data needed for a full evaluation is missing.",
+  "snapshots.reason.lineage_unavailable":
+    "Some records cannot be matched reliably across versions.",
+  "snapshots.beforeTime": "Original time",
+  "snapshots.afterTime": "New time",
+  "snapshots.assigned": "Assignment",
+  "snapshots.reference": "Names and bell times use the current version details.",
+  "snapshots.earlier":
+    "The second snapshot is older. Changes are shown from the first snapshot to the second.",
+  "snapshots.reverse": "Swap snapshots",
   "snapshots.capture": "Capture current snapshot",
   "snapshots.same": "History of this version",
   "snapshots.saved": "Snapshot saved on {{date}}",
-  "snapshots.current": "{{date}}, current state",
+  "snapshots.current": "{{label}}, current state",
   "snapshots.needSecond": "Save a second snapshot or choose another version to compare.",
   "snapshots.before": "Before snapshot",
   "snapshots.after": "After snapshot",
@@ -186,6 +235,15 @@ export const en = {
   "replacement.mapping": "Existing lesson continuity",
   "replacement.mappingHint":
     "Choose a lesson with the same group and subject. The closest dates come first. If teaching has ended, keep the lesson in the history.",
+
+  "replacement.outcome": "Lessons after transfer ({{count}})",
+  "replacement.previous": "Before transfer",
+  "replacement.result": "After transfer",
+  "replacement.incomplete":
+    "Some lessons have no resulting time. Refresh the preview before confirming.",
+  "replacement.unknownRoom": "Room name unavailable",
+  "replacement.unknownTeacher": "Teacher name unavailable",
+  "replacement.changed": "Modified lesson",
   "replacement.transfers": "Transferred lesson occurrences",
   "replacement.retirements": "Lessons retained in history",
   "replacement.automatic": "Matched automatically ({{term}})",
@@ -282,7 +340,7 @@ export const en = {
   "compare.changed": "Changed",
   "compare.record": "Item",
   "compare.pageRange":
-    "Changes {{first}} to {{last}} of {{total}}. Counts by assignment apply to this page.",
+    "Changes {{first}} to {{last}} of {{total}}. Counts by assignment include loaded changes.",
   "compare.group": "{{name}} ({{count}})",
   "compare.yes": "Yes",
   "compare.no": "No",

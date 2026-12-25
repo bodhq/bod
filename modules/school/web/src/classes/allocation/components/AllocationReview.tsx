@@ -4,7 +4,7 @@ import {
   clampPageOffset,
   DataTable,
   DetailSection,
-  Pagination,
+  MoreRows,
   RecordRow,
   ValueText,
 } from "@bod/core";
@@ -56,7 +56,7 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
       <DetailSection title={m.t("allocation.assigned")}>
         <DataTable
           label={m.t("allocation.assigned")}
-          rows={preview.students.slice(offset, offset + 30)}
+          rows={preview.students.slice(0, offset + 30)}
           getKey={(row) => row.student_id}
           columns={[
             {
@@ -96,10 +96,9 @@ export function AllocationReview({ m }: { m: AllocationModel }) {
             },
           ]}
         />
-        <Pagination
+        <MoreRows
           offset={offset}
           pageSize={30}
-          count={preview.students.slice(offset, offset + 30).length}
           total={preview.students.length}
           onChange={m.setOffset}
         />

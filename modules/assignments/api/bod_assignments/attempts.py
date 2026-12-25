@@ -14,35 +14,71 @@ from .schemas import AssignmentAttemptGradesRead
 from .service import editable
 
 
+def attempt_permission(actor: AccessContext) -> str:
+    return next(
+        (
+            code
+            for code in (
+                "assignments.read",
+                "assignments.submit",
+                "assignments.write",
+                "assignments.manage",
+            )
+            if code in actor.permissions
+        ),
+        "assignments.read",
+    )
+
+
 def assignment_attempt_grades(
     *, attempt_id: UUID, actor: AccessContext, session: Session
 ) -> object:
     current = service(
-        session, "school_assignments", SchoolAssignment, "assignments.write"
-    )
-    permission = (
-        "assignments.write"
-        if "assignments.write" in actor.permissions
-        else "assignments.manage"
+        session, "school_assignments", SchoolAssignment, "assignments.read"
     )
 
     def read(fresh: AccessContext) -> AssignmentAttemptGradesRead:
         attempt = current.repo.one("assignment_attempts", id=attempt_id)
-        assignment = current.repo.one("school_assignments", id=attempt["assignment_id"])
-        authorize(editable(fresh, assignment), "K pokusu nemáš přístup.")
-        sources = hook_results(
-            "assignments.attempt_grade_links", current.repo, fresh, attempt_id
+        submission = current.repo.one(
+            "assignment_submissions", id=attempt["submission_id"]
         )
+        assignment = current.repo.one("school_assignments", id=attempt["assignment_id"])
+        editor = fresh.context_type not in {"student", "parent"} and editable(
+            fresh, assignment
+        )
+        authorize(
+            submission["assignment_id"] == assignment["id"]
+            and (
+                editor
+                or assignment["status"] in {"published", "withdrawn", "archived"}
+                and submission["student_id"]
+                in record_students(current.repo, fresh, assignment)
+            ),
+            "K pokusu nemáš přístup.",
+        )
+        sources = hook_results(
+            "assignments.attempt_grade_links",
+            current.repo,
+            fresh,
+            attempt_id,
+            submission["student_id"],
+            assignment["group_id"],
+            assignment["subject_id"],
+            editor,
+        )
+        available = bool(sources) and all(source["available"] for source in sources)
         return AssignmentAttemptGradesRead(
             attempt_id=attempt_id,
-            available=bool(sources) and all(source["available"] for source in sources),
+            available=available,
             grade_ids=sorted(
                 {grade_id for source in sources for grade_id in source["grade_ids"]},
                 key=str,
-            ),
+            )
+            if available
+            else [],
         )
 
-    return current.transaction(actor, permission, read)
+    return current.transaction(actor, attempt_permission(actor), read)
 
 
 def submission_attempts(
@@ -56,19 +92,7 @@ def submission_attempts(
     current = service(
         session, "school_assignments", SchoolAssignment, "assignments.read"
     )
-    permission = next(
-        (
-            code
-            for code in (
-                "assignments.read",
-                "assignments.submit",
-                "assignments.write",
-                "assignments.manage",
-            )
-            if code in actor.permissions
-        ),
-        "assignments.read",
-    )
+    permission = attempt_permission(actor)
 
     def read(fresh: AccessContext) -> list[dict[str, Any]]:
         submission = current.repo.one("assignment_submissions", id=submission_id)

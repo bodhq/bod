@@ -3,6 +3,7 @@ import type { LessonChangesCreate, ScheduleLesson } from "@bod/api-client/types.
 import {
   addDays,
   isSchoolDate,
+  isUncertainCommandError,
   localInstant,
   schoolDay,
   useTranslation,
@@ -21,19 +22,21 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
   const command = usePlanningCommand(),
     refresh = useWorkspaceRefresh();
   const actualDay = schoolDay(lesson.starts_at);
-  // dalsi presun by nahradil i prirazeni suplujiciho a ucebny
-  const canMove = lesson.change_type === null;
-  const initialKind = canMove ? "move" : "cancel";
-  const [kind, setKind] = useState<string>(initialKind);
+  const [kind, setKind] = useState<string>("move");
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(actualDay);
   const [slotId, setSlotId] = useState("");
-  const prepared = useRef<{ key: string; revision: string; change: LessonChangesCreate } | null>(
-    null,
-  );
+  const [uncertain, setUncertain] = useState(false);
+  const [outdated, setOutdated] = useState(false);
+  const prepared = useRef<{
+    key: string;
+    revision: string;
+    change: LessonChangesCreate;
+    reason: string;
+  } | null>(null);
   const bells = useQuery({
     ...scheduleQueries.bells(lesson.scheduled_date, addDays(lesson.scheduled_date, 1)),
-    enabled: canMove && kind === "move",
+    enabled: kind === "move",
   });
   const slots =
     bells.data?.find((row) => row.timetable_version_id === lesson.timetable_version_id)
@@ -47,26 +50,34 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
   const slot = slotId || originalSlot?.id || "";
   const changedTime = date !== actualDay || (!!slot && slot !== originalSlot?.id);
   const valid =
+    !outdated &&
     !!reason.trim() &&
     (kind === "cancel" ||
       (kind === "move" &&
-        canMove &&
         bells.isSuccess &&
         isSchoolDate(date) &&
         slots.some((item) => item.id === slot) &&
         changedTime));
+  const changedLesson = () => {
+    setOutdated(true);
+    void refresh();
+    return new Error(t("requests.lessonChanged"));
+  };
   const save = useMutation({
+    retry: false,
+    networkMode: "always",
+    gcTime: 0,
     mutationFn: async () => {
-      if (!valid) throw new Error(t("requests.invalid"));
+      if (!valid && !uncertain) throw new Error(t("requests.invalid"));
       const key = JSON.stringify(
         kind === "cancel" ? [kind, reason.trim()] : [kind, reason.trim(), date, slot],
       );
-      if (prepared.current?.key !== key) {
+      if (!uncertain && prepared.current?.key !== key) {
         const occurrenceId =
           lesson.lesson_occurrence_id ??
           (await materializeLesson(lesson.timetable_entry_id, lesson.scheduled_date)).id;
         const context = await findOwnLesson(actualDay, addDays(actualDay, 1), occurrenceId);
-        if (!context) throw new Error(t("commands.changed"));
+        if (!context) throw changedLesson();
         const current = context.lesson;
         if (
           current.is_retired ||
@@ -82,25 +93,32 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
           current.room_id !== lesson.room_id ||
           current.change_type !== lesson.change_type
         )
-          throw new Error(t("commands.changed"));
+          throw changedLesson();
         const change: LessonChangesCreate =
           kind === "cancel"
-            ? { lesson_occurrence_id: occurrenceId, change_type: "cancelled", room_changed: false }
+            ? { lesson_occurrence_id: occurrenceId, change_type: "cancelled" }
             : {
                 lesson_occurrence_id: occurrenceId,
                 change_type: "modified",
                 replacement_date: date,
                 replacement_time_slot_id: slot,
-                room_changed: false,
               };
-        prepared.current = { key, revision: context.revision, change };
+        prepared.current = { key, revision: context.revision, change, reason: reason.trim() };
       }
       const draft = prepared.current;
+      if (!draft) throw new Error(t("requests.invalid"));
       return command(
         `own-proposal:${lesson.timetable_entry_id}:${lesson.scheduled_date}`,
         draft.revision,
-        { reason: reason.trim(), changes: [draft.change] },
-        (body) => requestApi.propose({ body }),
+        { reason: draft.reason, changes: [draft.change] },
+        async (body) => {
+          try {
+            return await requestApi.propose({ body });
+          } catch (error) {
+            setUncertain(isUncertainCommandError(error));
+            throw error;
+          }
+        },
       );
     },
     onError: (error) => {
@@ -114,7 +132,7 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
     },
   });
   return {
-    canMove,
+    uncertain,
     kind,
     setKind,
     reason,
@@ -126,8 +144,8 @@ export function useTeacherRequestForm(lesson: ScheduleLesson, onSaved: () => voi
     setSlotId,
     slots,
     bells,
-    valid,
+    valid: uncertain || valid,
     save,
-    dirty: !!reason || kind !== initialKind || (kind === "move" && changedTime),
+    dirty: !!reason || kind !== "move" || (kind === "move" && changedTime),
   };
 }

@@ -9,6 +9,7 @@ import {
   DateText,
   DetailList,
   DetailSection,
+  DisclosureSummary,
   ErrorState,
   LoadingState,
   NavigationButton,
@@ -37,11 +38,15 @@ export function GenerationSetup({
 }) {
   const { t } = useTranslation("timetable");
   const limits = m.capabilities.data;
-  const placed = m.workloads.reduce((total, row) => total + row.scheduled_periods, 0);
-  const required = m.workloads.reduce((total, row) => total + (row.required_periods ?? 0), 0);
   const noGaps = m.workloads.length > 0 && m.workloads.every((row) => row.remaining_periods === 0);
   const lockedInputs = model.data.overview?.plan_editable === false;
   const saved = m.savedProposal;
+  const assignmentLabel = (row: (typeof model.assignments)[number]) =>
+    t("studio.assignmentLabel", {
+      subject: model.subject(row),
+      group: model.group(row),
+      teacher: model.name(row.teacher_id, "users", t("studio.teacher")),
+    });
   return (
     <fieldset disabled={pending || !model.writable} className="ui-stack">
       {(m.capabilities.isError ||
@@ -101,24 +106,6 @@ export function GenerationSetup({
             title={t("generator.mode")}
             icon={<WandSparkles size={19} />}
             description={String(model.version.name ?? "")}
-            actions={
-              m.staleStart ? (
-                <Button
-                  isLoading={m.reloadInputs.isPending}
-                  onClick={() => m.reloadInputs.mutate()}
-                >
-                  {t("commands.reload")}
-                </Button>
-              ) : (
-                <Button
-                  disabled={!m.valid || !!m.inputProblems.length || (noGaps && m.mode === "fill")}
-                  isLoading={m.start.isPending}
-                  onClick={() => m.start.mutate()}
-                >
-                  {t("generator.start")}
-                </Button>
-              )
-            }
           />
           {m.staleStart && <p role="alert">{t("generator.inputsChanged")}</p>}
           {m.staleStart && m.reloadInputs.isError && <ErrorState error={m.reloadInputs.error} />}
@@ -189,20 +176,51 @@ export function GenerationSetup({
                 ]}
               />
             )}
-            {m.scope !== "all" && <p>{t("generator.filteredHint")}</p>}
+            {m.scope === "selected" && m.selectedAssignment && (
+              <p>{assignmentLabel(m.selectedAssignment)}</p>
+            )}
+            {m.scope === "view" && m.inputs.teacher && (
+              <p>
+                {[
+                  m.inputs.group &&
+                    model.name(m.inputs.group, "teaching_groups", t("studio.group")),
+                  model.name(m.inputs.teacher, "users", t("studio.teacher")),
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            )}
+            {m.scope !== "all" && !m.selectedCount && (
+              <p role="status">{t("generator.emptySelection")}</p>
+            )}
+            {!!m.linkedAssignments.length && (
+              <details>
+                <DisclosureSummary>
+                  {t("generator.linkedAssignments", { count: m.linkedAssignments.length })}
+                </DisclosureSummary>
+                <p>{t("generator.filteredHint")}</p>
+                <ul>
+                  {m.linkedAssignments.map((row) => (
+                    <li key={String(row.id)}>{assignmentLabel(row)}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <DetailList
               layout="columns"
               items={[
                 { key: "selection", label: t("generator.assignments"), value: m.selectedCount },
-                ...(required && !m.workloads.some((row) => row.required_periods == null)
-                  ? [
-                      {
-                        key: "periods",
-                        label: t("generator.placedLabel"),
-                        value: t("generator.placedValue", { placed, required }),
-                      },
-                    ]
-                  : []),
+                ...m.weekTotals.map(({ id, code, placed, required }) => ({
+                  key: id,
+                  label:
+                    m.weekTotals.length > 1
+                      ? t("loads.week", { code })
+                      : t("generator.placedLabel"),
+                  value:
+                    required === null
+                      ? t("studio.unknownHours")
+                      : t("studio.weekProgress", { placed, required }),
+                })),
               ]}
             />
           </DetailSection>
@@ -281,6 +299,21 @@ export function GenerationSetup({
               {!onPrepare && <p>{t("generator.inputsUnavailable")}</p>}
             </div>
           )}
+          <div className="page-actions">
+            {m.staleStart ? (
+              <Button isLoading={m.reloadInputs.isPending} onClick={() => m.reloadInputs.mutate()}>
+                {t("commands.reload")}
+              </Button>
+            ) : (
+              <Button
+                disabled={!m.valid || !!m.inputProblems.length || (noGaps && m.mode === "fill")}
+                isLoading={m.start.isPending}
+                onClick={() => m.start.mutate()}
+              >
+                {t("generator.start")}
+              </Button>
+            )}
+          </div>
         </Panel>
         <Panel className="ui-stack">
           <GenerationRuleSummary

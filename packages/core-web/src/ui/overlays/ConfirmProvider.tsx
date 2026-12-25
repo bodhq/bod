@@ -10,10 +10,12 @@ import { Dialog } from "./Dialog";
 interface Confirmation {
   title: string;
   description: string;
+  details?: ReactNode;
   confirmLabel: string;
   destructive?: boolean;
   tone?: ButtonProps["tone"];
   onConfirm: () => unknown;
+  onCancel?: () => void;
 }
 const ConfirmContext = createContext<((options: Confirmation) => void) | null>(null);
 export function ConfirmProvider({ children }: { children: ReactNode }) {
@@ -23,13 +25,17 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const active = useRef(false);
   const confirm = useCallback((options: Confirmation) => {
-    if (active.current) return;
+    if (active.current) {
+      options.onCancel?.();
+      return;
+    }
     active.current = true;
     setError(null);
     setRequest(options);
   }, []);
   const close = () => {
     if (busy) return;
+    request?.onCancel?.();
     active.current = false;
     setRequest(null);
     setError(null);
@@ -45,6 +51,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         busy={busy}
         size="compact"
       >
+        {request?.details}
         {error && <ErrorState className="mt-4" message={error} />}
         <FormActions
           onCancel={close}

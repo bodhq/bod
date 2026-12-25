@@ -2,27 +2,22 @@ import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
   Button,
-  DateBadge,
-  DetailList,
+  ChoiceGroup,
+  DateText,
   Dialog,
+  DisclosureSummary,
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   RecordRow,
-  useAuthUser,
-  useConfirm,
   useTranslation,
-  useWorkspaceRefresh,
-  workspaceKey,
+  ValueText,
 } from "@bod/core";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
-import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand";
-import { versionApi } from "../api";
+import { usePlacementHistory } from "../hooks/usePlacementHistory";
 
 export function PlacementHistory({
   model,
@@ -33,46 +28,42 @@ export function PlacementHistory({
   onClose: () => void;
   embedded?: boolean;
 }) {
-  const { t } = useTranslation("timetable"),
-    command = usePlanningCommand(),
-    confirm = useConfirm(),
-    refresh = useWorkspaceRefresh();
-  const user = useAuthUser();
-  const [offset, setOffset] = useState(0);
-  const [revision, setRevision] = useState(model.data.overview?.revision ?? "");
-  const query = useQuery({
-    queryKey: [...workspaceKey, "planning-operations", model.version.id, "variant", offset],
-    queryFn: ({ signal }) =>
-      versionApi.operations({
-        path: { version_id: String(model.version.id) },
-        query: { offset, limit: 20, scope: "variant" },
-        signal,
-      }),
-  });
-  const undo = useMutation({
-    mutationFn: ({ id, revision }: { id: string; revision: string }) =>
-      command(`undo:${id}`, revision, {}, (body) =>
-        versionApi.undo({ path: { operation_id: id }, body }),
-      ),
-    onSuccess: async (result) => {
-      setRevision(result.revision);
-      await refresh();
-      await query.refetch();
-    },
-  });
+  const { t } = useTranslation("timetable");
+  const { query, rows, scope, setScope, undo, refresh } = usePlacementHistory(model);
+  const title = t("commands.history");
+  const description = t(scope === "own" ? "commands.undoOwn" : "commands.variantHistoryHint");
   const content = (
     <div className="ui-stack">
-      <p>{t("commands.variantHistoryHint")}</p>
+      <ChoiceGroup
+        variant="filter"
+        label={t("commands.author")}
+        value={scope}
+        onChange={(value) => setScope(value === "own" ? "own" : "variant")}
+        disabled={undo.isPending}
+        options={[
+          { value: "variant", label: t("commands.allAuthors") },
+          { value: "own", label: t("commands.ownEdits") },
+        ]}
+      />
+      {undo.isError && (
+        <ErrorState
+          error={undo.error}
+          onRetry={async () => {
+            await refresh();
+            undo.reset();
+          }}
+        />
+      )}
       {query.isPending ? (
         <LoadingState>{t("review.loading")}</LoadingState>
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
-      ) : !query.data.length ? (
-        <EmptyState title={t("commands.historyEmpty")} />
+      ) : !rows.length ? (
+        <EmptyState title={t(scope === "own" ? "commands.historyEmpty" : "commands.noEdits")} />
       ) : (
         <>
           <ul className="ui-plain-list">
-            {query.data.map((row) => (
+            {rows.map(({ row, date, changes, cycle, items, requestUndo }) => (
               <RecordRow
                 key={row.id}
                 title={t(
@@ -82,67 +73,60 @@ export function PlacementHistory({
                       ? "commands.undone"
                       : "commands.savedPreview",
                 )}
-                metadata={<DateBadge value={row.applied_at ?? row.created_at} />}
+                metadata={
+                  <>
+                    <DateText value={date} includeTime />
+                    <ValueText>{row.actor_name}</ValueText>
+                    {cycle && <ValueText>{cycle}</ValueText>}
+                  </>
+                }
                 actions={
-                  model.writable &&
-                  row.actor_id === user?.id &&
-                  row.status === "applied" && (
-                    <Button
-                      variant="secondary"
-                      disabled={undo.isPending}
-                      onClick={async () => {
-                        confirm({
-                          title: t("commands.undo"),
-                          description: t("commands.undoHint"),
-                          confirmLabel: t("commands.undo"),
-                          onConfirm: () =>
-                            undo.mutateAsync({
-                              id: row.id,
-                              revision,
-                            }),
-                        });
-                      }}
-                    >
+                  requestUndo && (
+                    <Button variant="secondary" disabled={undo.isPending} onClick={requestUndo}>
                       {t("commands.undo")}
                     </Button>
                   )
                 }
               >
-                <DetailList
-                  items={[
-                    { key: "author", label: t("commands.author"), value: row.actor_name },
-                    {
-                      key: "changes",
-                      label: t("commands.changes"),
-                      value: t("commands.changeSummary", {
-                        added: row.summary.added_entries,
-                        changed: row.summary.changed_entries,
-                        removed: row.summary.removed_entries,
-                      }),
-                    },
-                  ]}
-                />
+                <p>{changes}</p>
+                {items.length === 1 ? (
+                  <p>{items[0]?.label}</p>
+                ) : (
+                  items.length > 1 && (
+                    <details>
+                      <DisclosureSummary>
+                        {t("commands.affectedAssignments", { count: items.length })}
+                      </DisclosureSummary>
+                      <ul>
+                        {items.map((item) => (
+                          <li key={item.id}>{item.label}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )
+                )}
               </RecordRow>
             ))}
           </ul>
-          <Pagination
-            offset={offset}
-            pageSize={20}
-            count={query.data.length}
-            onChange={setOffset}
-          />
+          <LoadMore {...query.continuation} />
         </>
       )}
-      {undo.isError && <ErrorState error={undo.error} />}
     </div>
   );
   return embedded ? (
     <Panel className="ui-stack">
-      <PanelHeader title={t("commands.history")} />
+      <PanelHeader title={title} description={description} />
       {content}
     </Panel>
   ) : (
-    <Dialog open title={t("commands.history")} onClose={onClose} busy={undo.isPending} showCancel>
+    <Dialog
+      open
+      title={title}
+      description={description}
+      onClose={onClose}
+      busy={undo.isPending}
+      showCancel
+    >
       {content}
     </Dialog>
   );

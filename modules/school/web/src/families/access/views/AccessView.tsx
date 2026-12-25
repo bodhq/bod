@@ -13,13 +13,14 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   PanelBoundary,
   PanelHeader,
   queryContent,
   RecordRow,
   rowLabel,
   TextContent,
+  usePagedRows,
   useReferenceNames,
   useTranslation,
 } from "@bod/core";
@@ -42,11 +43,14 @@ export function FamilyAccessView({
   onBack: () => void;
 }) {
   const { t } = useTranslation("school");
-  const [offset, setOffset] = useState(0);
+
   const studentId = String(student.id);
   const context = useQuery(familyAccessQueries.student(studentId));
   const [reviewOnly, filter] = useState(false);
-  const grants = useQuery(familyAccessQueries.grants(studentId, offset, reviewOnly));
+  const grants = usePagedRows(
+    (offset) => familyAccessQueries.grants(studentId, offset, reviewOnly),
+    20,
+  );
   const [grantParent, setGrantParent] = useState<string | null>(null);
   const [revoke, setRevoke] = useState<AccessGrantRead | null>(null);
   const [editContext, setEditContext] = useState(false);
@@ -154,7 +158,6 @@ export function FamilyAccessView({
             checked={reviewOnly}
             onChange={(event) => {
               filter(event.target.checked);
-              setOffset(0);
             }}
           />
           <AsyncList
@@ -280,13 +283,7 @@ export function FamilyAccessView({
               )
             }
           </AsyncList>
-          <Pagination
-            offset={offset}
-            pageSize={20}
-            count={grants.data?.length ?? 0}
-            pending={grants.isFetching}
-            onChange={setOffset}
-          />
+          <LoadMore {...grants.continuation} />
         </DetailSection>
         {grantParent && (
           <GrantEditor
@@ -295,7 +292,6 @@ export function FamilyAccessView({
             parentName={parentName(grantParent)}
             onClose={() => {
               setGrantParent(null);
-              setOffset(0);
             }}
           />
         )}

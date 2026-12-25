@@ -83,6 +83,9 @@ class ActivityContextLink(SQLModel, table=True):
 
 class ActivityAttempt(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "activity_attempts"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"version_id", "number", "status", "submitted_at"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(["version_id"], ["activity_versions.id"]),
         ForeignKeyConstraint(["student_id"], ["persons.id"]),
@@ -112,6 +115,9 @@ class ActivityAttempt(SQLModel, table=True):
 
 class LiveSession(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "activity_live_sessions"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"version_id", "status", "question_index", "updated_at"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(["version_id"], ["activity_versions.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),
@@ -163,6 +169,9 @@ class LiveParticipant(SQLModel, table=True):
 
 class LiveAnswer(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "activity_live_answers"
+    audit_fields: ClassVar[frozenset[str]] = frozenset(
+        {"session_id", "question_index", "received_at"}
+    )
     __table_args__ = (
         ForeignKeyConstraint(
             ["session_id", "student_id"],
@@ -188,6 +197,7 @@ class LiveAnswer(SQLModel, table=True):
 
 class ActivityGradeProposal(SQLModel, table=True):
     __tablename__: ClassVar[Any] = "activity_grade_proposals"
+    audit_fields: ClassVar[frozenset[str]] = frozenset({"attempt_id", "grade_id"})
     __table_args__ = (
         ForeignKeyConstraint(["attempt_id"], ["activity_attempts.id"]),
         ForeignKeyConstraint(["created_by"], ["users.id"]),

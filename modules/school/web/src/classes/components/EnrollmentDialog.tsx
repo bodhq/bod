@@ -3,7 +3,7 @@ import type { EnrollmentContext } from "../hooks/useBulkEnrollment";
 import {
   addDays,
   Button,
-  DatePicker,
+  DateRangePicker,
   DateText,
   DetailList,
   Dialog,
@@ -22,6 +22,7 @@ import {
   ValueText,
 } from "@bod/core";
 
+import { gradeCategory } from "../../groups/grade-category";
 import { useBulkEnrollment } from "../hooks/useBulkEnrollment";
 import { EnrollmentReview } from "./EnrollmentReview";
 export function EnrollmentDialog({
@@ -78,20 +79,17 @@ export function EnrollmentDialog({
               </ValueGroup>
             )}
             <div className="ui-form-grid">
-              <DatePicker
-                label={t("enrollment.effectiveOn")}
+              <DateRangePicker
                 required
+                allowOpenEnd
+                label={t("student.period")}
                 min={m.scope?.interval.start}
                 max={m.scope?.interval.end ? addDays(m.scope.interval.end, -1) : undefined}
-                value={m.date}
-                onChange={m.setDate}
-              />
-              <DatePicker
-                label={t("people.lastDay")}
-                min={m.date}
-                max={m.scope?.interval.end ? addDays(m.scope.interval.end, -1) : undefined}
-                value={m.lastDay}
-                onChange={m.setLastDay}
+                value={{ from: m.date, to: m.lastDay }}
+                onChange={({ from, to }) => {
+                  if (from !== m.date) m.setDate(from);
+                  m.setLastDay(to);
+                }}
               />
               {m.classes.isSuccess && !!m.availableClasses.length && (
                 <Select
@@ -102,7 +100,11 @@ export function EnrollmentDialog({
                 >
                   <option value="">{t("enrollment.choose")}</option>
                   {m.availableClasses.map((row) => (
-                    <option key={String(row.id)} value={String(row.id)}>
+                    <option
+                      data-category={gradeCategory(row)}
+                      key={String(row.id)}
+                      value={String(row.id)}
+                    >
                       {rowLabel(row)}
                     </option>
                   ))}

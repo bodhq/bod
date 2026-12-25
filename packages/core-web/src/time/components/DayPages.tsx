@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 import { Fragment, useMemo, useState } from "react";
 
-import { clampPageOffset, Pagination } from "../../ui/navigation/Pagination";
+import { MoreRows } from "../../ui/navigation/LoadMore";
+import { clampPageOffset } from "../../ui/navigation/Pagination";
 import { schoolDay } from "../school";
 
 // jedna stranka vzdy obsahuje cele dny ve skolnim casovem pasmu
@@ -31,15 +32,14 @@ export function DayPages<T>({
   }, [items, instant]);
   const size = 5;
   const start = clampPageOffset(offset, days.length, size);
-  const page = days.slice(start, start + size);
+  const page = days.slice(0, start + size);
   return (
     <>
       {page.map(([day, entries]) => (
         <Fragment key={day}>{children(day, entries)}</Fragment>
       ))}
-      <Pagination
+      <MoreRows
         label={label}
-        count={page.length}
         total={days.length}
         offset={start}
         pageSize={size}

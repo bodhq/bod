@@ -3,8 +3,8 @@ import type { PickerChoice } from "./ChoicePicker";
 import { useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { MoreRows } from "../navigation/LoadMore";
 import { NavigationButton } from "../navigation/NavigationButton";
-import { Pagination } from "../navigation/Pagination";
 import { searchText } from "../search";
 import { Checkbox } from "./Checkbox";
 import { Input } from "./Input";
@@ -18,7 +18,7 @@ interface SelectionProps {
   selectedLabels?: Record<string, string>;
   limit?: number;
   bulk?: boolean;
-  groups?: { id: string; label: string; members: ReadonlySet<string> }[];
+  groups?: { id: string; label: string; category?: string; members: ReadonlySet<string> }[];
 }
 
 const size = 12;
@@ -54,7 +54,7 @@ export function SelectionPicker({
       terms.every((term) => searchText(option.label).includes(term)),
   );
   const start = offset < matches.length ? offset : 0;
-  const page = matches.slice(start, start + size);
+  const page = matches.slice(0, start + size);
   const ids = new Set(matches.map((item) => item.value));
   const marked = matches.filter((row) => checked.has(row.value)).length;
   const all = marked > 0 && marked === matches.length;
@@ -107,7 +107,7 @@ export function SelectionPicker({
             >
               <option value="">{t("records.allOptions")}</option>
               {groups?.map((row) => (
-                <option key={row.id} value={row.id}>
+                <option data-category={row.category} key={row.id} value={row.id}>
                   {row.label}
                 </option>
               ))}
@@ -154,9 +154,8 @@ export function SelectionPicker({
         <p role="status">{t("records.noOptions")}</p>
       )}
       {matches.length > size && (
-        <Pagination
+        <MoreRows
           label={label}
-          count={page.length}
           total={matches.length}
           pageSize={size}
           offset={start}

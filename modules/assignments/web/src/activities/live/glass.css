@@ -1,0 +1,163 @@
+@layer components {
+  .live-stack {
+    --spread: 4.5;
+    --zoom: 1;
+    --pan: 0deg;
+    width: min(80%, 26rem);
+    aspect-ratio: 1;
+    position: absolute;
+    top: 0;
+    left: 0;
+    translate: calc(var(--center-x, 50cqi) - 50%) calc(var(--center-y, 50%) - 50%);
+    transform: scale(calc(var(--magnification, 1) * var(--zoom))) rotate(var(--pan));
+    container-type: inline-size;
+    isolation: isolate;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .live-join-visual .live-stack {
+    width: min(80%, 19rem, 35dvh);
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+  }
+  .live-camera {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transform: perspective(240cqi) rotateX(-10deg) rotateY(24deg);
+  }
+  .live-plane {
+    --distance: calc(var(--depth) * var(--spread) * 1cqi);
+    --shine: color-mix(in srgb, var(--tint) 62%, var(--bod-brand-white));
+    position: absolute;
+    inset: calc(4% + var(--depth) * .68%);
+    border-radius: 50%;
+    transform: translate3d(
+        calc(var(--distance) * 0.12),
+        calc(var(--distance) * -0.08),
+        var(--distance)
+      )
+      rotateZ(calc(var(--depth) * 14deg));
+    background:
+      radial-gradient(
+        closest-side,
+        transparent 66%,
+        var(--tint) 67%,
+        transparent 68.5%,
+        transparent 95%,
+        var(--tint) 99%,
+        transparent
+      ),
+      conic-gradient(
+        from 25deg,
+        var(--tint),
+        transparent 16%,
+        var(--shine) 25%,
+        white 26%,
+        transparent 29%,
+        transparent 45%,
+        var(--shine) 53%,
+        transparent 71%,
+        var(--tint) 94%
+      );
+    mask-image: radial-gradient(
+      closest-side,
+      transparent 65%,
+      #000 66%,
+      #000 67%,
+      #0003 69%,
+      #0001 82%,
+      #0004 97%,
+      #000 99.3%,
+      transparent
+    );
+  }
+  .live-stack::before {
+    content: "";
+    position: absolute;
+    inset: -18%;
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side at 25% 35%, var(--swatch-purple), transparent),
+      radial-gradient(closest-side at 74% 66%, var(--swatch-lime), transparent),
+      radial-gradient(closest-side, var(--swatch-cyan), transparent);
+    opacity: 0.21;
+    mask-image: radial-gradient(closest-side, transparent 28%, black 57%, transparent);
+  }
+  .live-stage[data-scene="invite"] .live-stack {
+    --zoom: 1.82;
+    --spread: 5.2;
+  }
+  .live-stage[data-scene="invite"] .live-glass {
+    opacity: 0.58;
+    transform: translateX(34%) scale(1.12);
+  }
+  .live-stage[data-scene="countdown"] .live-stack {
+    --spread: 6;
+    --pan: 12deg;
+  }
+  .live-stage[data-beat="2"] .live-stack {
+    --spread: 3;
+    --zoom: 0.87;
+    --pan: 27deg;
+  }
+  .live-stage[data-beat="1"] .live-stack {
+    --spread: 7;
+    --zoom: 1.12;
+    --pan: 46deg;
+  }
+  .live-stage[data-scene="question"] .live-stack {
+    --spread: 3;
+    --zoom: 2.15;
+    --pan: 68deg;
+    opacity: 0.13;
+  }
+  .live-stage[data-scene="podium"] .live-stack {
+    --zoom: 1.8;
+    --pan: 14deg;
+    opacity: 0.26;
+  }
+  @container (max-width: 39rem) {
+    .live-stage[data-scene="invite"] .live-glass {
+      transform: translateY(28%) scale(1.05);
+    }
+    .live-stage[data-scene="invite"] .live-stack {
+      --zoom: 1.54;
+    }
+  }
+  @container (max-width: 34rem) {
+    .live-join-visual .live-stack {
+      width: min(60%, 12rem, 23dvh);
+    }
+  }
+  @keyframes live-orient {
+    from {
+      transform: perspective(240cqi) rotateZ(-24deg) rotateY(26deg) rotateZ(24deg);
+    }
+    to {
+      transform: perspective(240cqi) rotateZ(336deg) rotateY(26deg) rotateZ(-336deg);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :root:not([data-reduce-motion="true"]) {
+      .live-stack[data-ready] {
+        transition:
+          translate 0.88s var(--live-ease),
+          transform 0.95s var(--live-ease),
+          opacity 0.62s ease;
+      }
+      .live-camera {
+        animation: live-orient 10s linear infinite;
+      }
+      .live-plane {
+        transition: transform 0.92s var(--live-ease);
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    .live-stack {
+      display: none;
+    }
+  }
+}

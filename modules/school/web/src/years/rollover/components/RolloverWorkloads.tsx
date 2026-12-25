@@ -8,8 +8,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
   Select,
   searchText,
@@ -71,7 +71,11 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               >
                 <option value="">{t("rollover.allPlans")}</option>
                 {m.sourcePlans.map((row) => (
-                  <option key={String(row.id)} value={String(row.id)}>
+                  <option
+                    data-category={t(row.frozen_at ? "rollover.lockedPlans" : "rollover.openPlans")}
+                    key={String(row.id)}
+                    value={String(row.id)}
+                  >
                     {m.plansById.get(String(row.id))}
                   </option>
                 ))}
@@ -141,7 +145,7 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               </div>
             )}
             <ul className="ui-plain-list">
-              {matches.slice(start, start + m.pageSize).map((row) => {
+              {matches.slice(0, start + m.pageSize).map((row) => {
                 const eligible = !row.skip_reasons.includes("group_not_copied");
                 const checked = eligible && m.selectedAssignments.has(row.id);
                 const subject = row.subject_name ?? t("rollover.unknownSubject");
@@ -204,9 +208,8 @@ export function RolloverWorkloads({ model: m }: { model: YearRolloverModel }) {
               })}
             </ul>
             {!matches.length && <EmptyState title={t("rollover.noMatches")} />}
-            <Pagination
+            <MoreRows
               offset={start}
-              count={matches.slice(start, start + m.pageSize).length}
               total={matches.length}
               pageSize={m.pageSize}
               onChange={setOffset}

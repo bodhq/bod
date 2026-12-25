@@ -2,17 +2,16 @@ import type { EventRead, OccurrenceRead } from "@bod/api-client";
 
 import {
   AsyncList,
-  Button,
   ChoiceGroup,
   CommandForm,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   EmptyState,
   FormNavigation,
+  LoadMore,
   localInstant,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -28,7 +27,7 @@ import {
   useTranslation,
   ViewSwitcher,
 } from "@bod/core";
-import { type ComponentType, useState } from "react";
+import { useState } from "react";
 
 import { eventInterval, useEventOccurrences } from "../api";
 import { useEventActions } from "../hooks/useEvents";
@@ -58,18 +57,23 @@ function EventWorkspace({
   const user = useAuthUser();
   const editable =
     can("calendar.manage") || (can("calendar.write") && event.organizer_id === user?.id);
+  const canWrite = editable && can("calendar.write");
   const occurrences = useEventOccurrences(event.id);
   const [publish, setPublish] = useState(false);
   const [editing, setEditing] = useState<OccurrenceRead | "new" | null>(null);
   const [impactDirty, setImpactDirty] = useState(false);
-  const TeachingImpact = useExtension<
-    ComponentType<{ event: EventRead; onDirtyChange?: (dirty: boolean) => void }>
-  >("calendar.teaching-impact");
+  const TeachingImpact = useExtension("calendar.teaching-impact");
   const canCheckTeaching = editable && (can("timetable.edit") || can("timetable.substitute"));
-  const [section, change] = useState("event");
+  const [requested, change] = useState("event");
+  const section =
+    (requested === "registration" && !editable) ||
+    (requested === "teaching" && (!canCheckTeaching || !TeachingImpact))
+      ? "event"
+      : requested;
   const navigate = useFormNavigation(impactDirty);
-  if (publish) return <EventPublish event={event} onClose={onClose} />;
-  if (editing)
+  if (publish && canWrite && event.status === "draft")
+    return <EventPublish event={event} onClose={onClose} />;
+  if (editing && editable)
     return (
       <OccurrenceForm
         event={event}
@@ -88,19 +92,20 @@ function EventWorkspace({
               <NavigationButton size="default" onClick={() => navigate(onClose)}>
                 {t("events.back")}
               </NavigationButton>
-              {editable && can("calendar.write") && !event.occurrence_id && (
-                <Button variant="secondary" onClick={() => navigate(onEdit)}>
+              {canWrite && !event.occurrence_id && (
+                <NavigationButton size="default" onClick={() => navigate(onEdit)}>
                   {t("edit")}
-                </Button>
+                </NavigationButton>
               )}
-              {editable && can("calendar.write") && event.status === "draft" && (
-                <Button onClick={() => navigate(() => setPublish(true))}>
+              {canWrite && event.status === "draft" && (
+                <NavigationButton size="default" onClick={() => navigate(() => setPublish(true))}>
                   {t("events.publish")}
-                </Button>
+                </NavigationButton>
               )}
             </>
           }
         />
+        {editable && !canWrite && <p className="panel-description">{t("events.manageOnly")}</p>}
         <ViewSwitcher
           label={event.title}
           items={[
@@ -153,7 +158,7 @@ function EventWorkspace({
               sourceType="school_events"
               sourceId={event.id}
               sourceLabel={event.title}
-              editable={editable && can("calendar.write")}
+              editable={canWrite}
             />
           </>
         )}
@@ -170,9 +175,12 @@ function EventWorkspace({
               actions={
                 editable &&
                 event.status !== "cancelled" && (
-                  <Button onClick={() => navigate(() => setEditing("new"))}>
+                  <NavigationButton
+                    size="default"
+                    onClick={() => navigate(() => setEditing("new"))}
+                  >
                     {t("events.addOccurrence")}
-                  </Button>
+                  </NavigationButton>
                 )
               }
             />
@@ -193,12 +201,12 @@ function EventWorkspace({
                     actions={
                       editable &&
                       Date.parse(item.data.starts_at) > Date.now() && (
-                        <Button
-                          variant="secondary"
+                        <NavigationButton
+                          size="default"
                           onClick={() => navigate(() => setEditing(item.data))}
                         >
                           {t("events.editOccurrence")}
-                        </Button>
+                        </NavigationButton>
                       )
                     }
                   >
@@ -221,12 +229,7 @@ function EventWorkspace({
                 )
               }
             </AsyncList>
-            <Pagination
-              offset={occurrences.offset}
-              count={occurrences.data?.length ?? 0}
-              pending={occurrences.isFetching}
-              onChange={occurrences.setOffset}
-            />
+            <LoadMore {...occurrences.continuation} />
           </Panel>
           {editable && <EventSeries event={event} editable={editable} />}
         </>
@@ -257,9 +260,7 @@ function OccurrenceForm({
   });
   const interval = eventInterval(values.from, values.to);
   const can = usePermissions();
-  const ReservationImpact = useExtension<
-    ComponentType<{ id: string; starts_at: string; ends_at: string }>
-  >("calendar.reservation-impact");
+  const ReservationImpact = useExtension("calendar.reservation-impact");
   const future = !!interval && Date.parse(interval.starts_at) > Date.now();
   return (
     <CommandForm
@@ -280,20 +281,11 @@ function OccurrenceForm({
       }
     >
       <p>{t("events.singleOccurrenceHint")}</p>
-      <div className="ui-form-grid">
-        <DateTimePicker
-          required
-          label={t("starts")}
-          value={values.from}
-          onChange={(from) => set({ ...values, from })}
-        />
-        <DateTimePicker
-          required
-          label={t("ends")}
-          value={values.to}
-          onChange={(to) => set({ ...values, to })}
-        />
-      </div>
+      <DateTimeRangePicker
+        required
+        value={{ from: values.from, to: values.to }}
+        onChange={({ from, to }) => set({ ...values, from, to })}
+      />
       {!future && values.from && values.to && <p role="alert">{t("events.futureInterval")}</p>}
       {occurrence &&
         interval &&

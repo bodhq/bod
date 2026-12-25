@@ -7,6 +7,7 @@ import { definition } from "./module";
 import "./styles.css";
 export default {
   ...definition,
+  extensionVersion: 1,
   extensions: {
     "records.source-choice.student_grades": GradeReferenceChoice,
     "records.preview.student_grades": GradeReferencePreview,

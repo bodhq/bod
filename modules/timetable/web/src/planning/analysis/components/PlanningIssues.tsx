@@ -1,4 +1,5 @@
 import type { TimetableIssue } from "@bod/api-client/types.gen";
+import type { Ref } from "react";
 import type { useTimetableStudio } from "../../editor/hooks/useTimetableStudio";
 
 import {
@@ -13,12 +14,20 @@ import {
   useTranslation,
 } from "@bod/core";
 
-import { combineStudentFindings, findingTitleKey, isPreferenceFinding } from "../findings";
+import { PlacementTerms } from "../../editor/components/PlacementTerms";
+import {
+  combineStudentFindings,
+  findingIdentity,
+  findingTitleKey,
+  isPreferenceFinding,
+} from "../findings";
 import { FindingGroups } from "./FindingGroups";
 
 export function PlanningIssues({
   issues,
   onLocate,
+  returnTarget,
+  listRef,
   onRule,
   context,
   grouped = true,
@@ -27,7 +36,9 @@ export function PlanningIssues({
   resolved = false,
 }: {
   issues: TimetableIssue[];
-  onLocate?: (id: string, week: string) => void;
+  onLocate?: (id: string, week: string, finding: string) => void;
+  returnTarget?: { finding: string; ref: Ref<HTMLButtonElement> };
+  listRef?: Ref<HTMLUListElement>;
   onRule?: (id: string) => void;
   grouped?: boolean;
   inGroup?: boolean;
@@ -36,7 +47,11 @@ export function PlanningIssues({
   context?: Omit<
     Pick<ReturnType<typeof useTimetableStudio>, "assignments" | "subject" | "group" | "name">,
     "assignments"
-  > & { assignments: Row[]; entries?: Row[] };
+  > & {
+    assignments: Row[];
+    entries?: Row[];
+    terms?: Pick<ReturnType<typeof useTimetableStudio>, "slots" | "weeks">;
+  };
 }) {
   const { t, i18n } = useTranslation("timetable");
   issues = combineStudentFindings(issues);
@@ -116,9 +131,14 @@ export function PlanningIssues({
       />
     );
   }
+  const occurrences = new Map<string, number>();
   return (
-    <ul className="ui-plain-list">
+    <ul ref={listRef} className="ui-plain-list">
       {issues.map((issue, index) => {
+        const identity = findingIdentity(issue.code, issue);
+        const occurrence = occurrences.get(identity) ?? 0;
+        occurrences.set(identity, occurrence + 1);
+        const key = `${identity}:${occurrence}`;
         const entries =
           context?.entries?.filter((row) => issue.entry_ids?.includes(String(row.id))) ?? [];
         const assignments =
@@ -140,14 +160,15 @@ export function PlanningIssues({
         const headingDate = inGroup && !teacher && issue.first_date;
         return (
           <RecordRow
-            key={JSON.stringify(issue)}
+            key={key}
             title={teacher || (headingDate ? dateLabel(headingDate) : title(issue))}
             actions={
               onLocate &&
               localEntryId && (
                 <NavigationButton
                   size="default"
-                  onClick={() => onLocate(String(localEntryId), issue.cycle_week_id ?? "")}
+                  ref={key === returnTarget?.finding ? returnTarget.ref : undefined}
+                  onClick={() => onLocate(localEntryId, issue.cycle_week_id ?? "", key)}
                 >
                   {t("analysis.locate")}
                 </NavigationButton>
@@ -266,6 +287,13 @@ export function PlanningIssues({
                   </li>
                 ))}
               </ul>
+            )}
+            {context?.terms && entries.length > 0 && (
+              <PlacementTerms
+                model={{ slots: context.terms.slots, name: context.name }}
+                weeks={context.terms.weeks}
+                rows={entries}
+              />
             )}
             {external && <p>{t("review.externalLesson")}</p>}
           </RecordRow>

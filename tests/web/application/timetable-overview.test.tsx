@@ -204,8 +204,9 @@ it("loads one variant with named teachers and authoritative workload counts usin
   expect(await screen.findByRole("table", { name: "Sestavení rozvrhu" })).toBeVisible();
   await chooseOption(screen.getByRole("combobox", { name: "Zobrazit vyučujícího" }), "Jan Novák");
   fireEvent.click(screen.getByRole("button", { name: "Zobrazit i umístěnou výuku" }));
-  expect(screen.getByText("Zbývá umístit: 0")).toBeVisible();
-  expect(screen.getAllByText("Hodiny navíc: 1")).toHaveLength(2);
+  expect(screen.getByText("Umístěno 3 z 2")).toBeVisible();
+  expect(screen.getByText("Prověřit hodiny navíc (1)")).toBeVisible();
+  expect(screen.getByText("Hodiny navíc: 1")).toBeVisible();
   expect(new Set(paths)).toEqual(
     new Set([
       `/api/v1/timetable/timetable-versions/${version.id}/overview`,

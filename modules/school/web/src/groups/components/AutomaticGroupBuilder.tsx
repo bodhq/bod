@@ -21,6 +21,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
+import { gradeCategory } from "../grade-category";
 import { useAutomaticGroupBuilder } from "../hooks/useAutomaticGroupBuilder";
 
 export function AutomaticGroupBuilder({
@@ -162,7 +163,11 @@ export function AutomaticGroupBuilder({
                   >
                     <option value="">{moduleI18n.t("school:copy.chooseAClass")}</option>
                     {classes.map((row) => (
-                      <option key={String(row.id)} value={String(row.id)}>
+                      <option
+                        data-category={gradeCategory(row)}
+                        key={String(row.id)}
+                        value={String(row.id)}
+                      >
                         {rowLabel(row)}
                       </option>
                     ))}

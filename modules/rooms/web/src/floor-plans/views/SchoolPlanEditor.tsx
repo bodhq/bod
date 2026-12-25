@@ -11,6 +11,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  LoadMore,
   NavigationButton,
   Select,
   textMatcher,
@@ -45,7 +46,7 @@ export function SchoolPlanEditor({
   const [destination, setDestination] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(12);
   const [target, setTarget] = useState<SchoolAreaTarget | null>(null);
   const [error, setError] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -56,9 +57,7 @@ export function SchoolPlanEditor({
   const unplaced = rooms.filter((room) => !locations.has(room.id));
   const matchesRoom = textMatcher(search);
   const matches = unplaced.filter((room) => matchesRoom(room.code, room.name));
-  const pages = Math.max(1, Math.ceil(matches.length / 12));
-  const currentPage = Math.min(page, pages - 1);
-  const visible = matches.slice(currentPage * 12, (currentPage + 1) * 12);
+  const visible = matches.slice(0, limit);
   const select = (id: string) =>
     setSelected((previous) =>
       previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id],
@@ -120,7 +119,7 @@ export function SchoolPlanEditor({
             }}
             onChange={(event) => {
               setSearch(event.target.value);
-              setPage(0);
+              setLimit(12);
             }}
           />
         )}
@@ -192,7 +191,7 @@ export function SchoolPlanEditor({
                   <option value="">{t("plan.chooseFloor")}</option>
                   {plan.buildings.flatMap((building) =>
                     building.floors.map((floor) => (
-                      <option key={floor.id} value={floor.id}>
+                      <option data-category={building.name} key={floor.id} value={floor.id}>
                         {t("plan.floorLocation", { building: building.name, floor: floor.name })}
                       </option>
                     )),
@@ -263,29 +262,11 @@ export function SchoolPlanEditor({
                   ))}
                 </div>
                 {!matches.length && <p>{t("plan.noMatches")}</p>}
-                {pages > 1 && (
-                  <div className="page-actions">
-                    <NavigationButton
-                      size="default"
-                      aria-label={coreT("pagination.previous")}
-                      disabled={currentPage === 0}
-                      onClick={() => setPage(currentPage - 1)}
-                    >
-                      {coreT("pagination.previous")}
-                    </NavigationButton>
-                    <ValueText>
-                      {t("plan.page", { current: currentPage + 1, total: pages })}
-                    </ValueText>
-                    <NavigationButton
-                      size="default"
-                      aria-label={coreT("pagination.next")}
-                      disabled={currentPage + 1 >= pages}
-                      onClick={() => setPage(currentPage + 1)}
-                    >
-                      {coreT("pagination.next")}
-                    </NavigationButton>
-                  </div>
-                )}
+                <LoadMore
+                  loaded={limit}
+                  hasMore={limit < matches.length}
+                  onLoad={() => setLimit(limit + 12)}
+                />
               </div>
             </details>
           )}

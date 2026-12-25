@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { useExtension } from "../../modules/extensions";
 
@@ -25,6 +25,6 @@ export interface RecordSourceChoiceProps {
 }
 
 export function RecordShareButton(props: RecordShareProps) {
-  const Share = useExtension<ComponentType<RecordShareProps>>("records.share");
+  const Share = useExtension("records.share");
   return Share ? <Share {...props} /> : null;
 }

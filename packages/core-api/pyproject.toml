@@ -19,6 +19,9 @@ dependencies = [
     "pyotp>=2.9,<3",
     "cryptography>=50.0.2,<51",
     "pywebpush>=2.5,<3",
+    "webauthn>=2.7,<3",
+    "pyjwt[crypto]>=2.12,<3",
+    "httpx>=0.28,<1",
 ]
 
 [build-system]

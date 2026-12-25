@@ -34,13 +34,13 @@ import { classGroupLabel } from "../../grid/names";
 import { loadingPeriods, scheduleDays, schedulePeriods } from "../../grid/schedule-periods";
 import { AssignmentRequestsButton } from "../../preparation/assignment-requests/views/AssignmentRequests";
 import { PublishedExtraLessons } from "../../substitution/extra/components/PublishedExtraLessons";
-import { type BoardLesson, lessonKey, lessonRoom } from "../board-lesson";
+import { type BoardLesson, hasMissingClassData, lessonKey, lessonRoom } from "../board-lesson";
 import {
   belongs,
   commonClassLabel,
   indexSchedule,
   lessonChanges,
-  matchingLesson,
+  lessonMatcher,
   normalize,
   useScheduleEntities,
 } from "../entities";
@@ -77,8 +77,8 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const overview = can("timetable.edit") || can("timetable.substitute");
   const teacher = schoolRole(user) === "teacher" ? personIdFor(user) : undefined;
   const locale = i18n.resolvedLanguage ?? "cs";
-  const lessons = query.data ?? empty;
   const authorized = !parent || !!student;
+  const lessons = authorized && (!parent || !query.isError) ? (query.data ?? empty) : empty;
   const publication = usePublishedTemplate(
     { from: start, studentId: student },
     regular && authorized,
@@ -121,20 +121,18 @@ export function ScheduleBoard({ model }: { model: Model }) {
     () => [...visible, ...scopedExtras.filter((lesson) => lesson.status === "published")],
     [visible, scopedExtras],
   );
-  const classScope =
-    showExtras &&
-    selected?.kind === "class" &&
-    publishedExtras.some((row) => row.status === "published");
-  const incomplete = showExtras && (!extras.isSuccess || classScope || query.isError);
-  const childProblem =
-    parent && !children.isPending && (children.isError || !children.data?.length);
+  const missingClassData =
+    showExtras && selected?.kind === "class" && hasMissingClassData(publishedExtras);
+  const incomplete = showExtras && (!extras.isSuccess || missingClassData || query.isError);
+  const childProblem = parent && !student && !children.isPending;
   const pending =
     !childProblem &&
     (!authorized ||
       query.isLoading ||
       (regular ? published.query.isPending : bellSchedule.isPending));
   const error = query.error ?? (regular ? published.query.error : bellSchedule.error);
-  const failed = !!error && (!query.data || (regular ? !published.query.data : !bellSchedule.data));
+  const failed =
+    !!error && (parent || !query.data || (regular ? !published.query.data : !bellSchedule.data));
   const retry = () => {
     void query.refetch();
     void (regular ? published.query : bellSchedule).refetch();
@@ -198,7 +196,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
   const changes = useMemo(
     () =>
       visible
-        .filter((lesson) => matchingLesson(lesson, "", true))
+        .filter(lessonMatcher("", true))
         .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)),
     [visible],
   );
@@ -216,7 +214,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
   }, [day, model.view, target]);
   const search = normalize(filter.term);
   const matches = useMemo(
-    () => new Set(displayed.filter((item) => matchingLesson(item, search, filter.changes))),
+    () => new Set(displayed.filter(lessonMatcher(search, filter.changes))),
     [displayed, search, filter.changes],
   );
   const lastMatch = useRef<{ filter: typeof filter; id: string } | null>(null);
@@ -302,7 +300,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     />
   );
   const info = childProblem ? (
-    <ChildPicker value={student} onChange={setStudent} query={children} />
+    <ChildPicker value={model.childValue} onChange={setStudent} query={children} />
   ) : error ? (
     <ErrorState title={t("copy.couldNotLoadTheTimetable")} error={error} onRetry={retry} />
   ) : pending ? null : showExtras && extras.isError ? (
@@ -315,7 +313,7 @@ export function ScheduleBoard({ model }: { model: Model }) {
     !published.ready ? (
       <EmptyState title={t("board.noPublished")} />
     ) : null
-  ) : classScope ? (
+  ) : missingClassData ? (
     <p role="status">{t("board.classExtras")}</p>
   ) : !displayed.length ? (
     <div className="schedule-empty">

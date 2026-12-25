@@ -47,7 +47,7 @@ export function RecordField({
   const options =
     field.options ??
     (field.name === "day_of_week" ? ["1", "2", "3", "4", "5", "6", "7"] : undefined);
-  if (options && options.length <= 4)
+  if (options && !field.searchable && options.length <= 4)
     return (
       <fieldset className="ui-field">
         <legend className="text-sm font-medium mb-2">{field.label}</legend>
@@ -70,6 +70,7 @@ export function RecordField({
   if (options)
     return (
       <Select
+        searchable={field.searchable}
         label={field.label}
         value={String(value ?? "")}
         required={field.required}

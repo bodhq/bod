@@ -1,6 +1,7 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "eventImpact.roomLabel": "učebna {{name}}",
   "eventImpact.groupsAffected": "Dotčené skupiny {{groups}}, hodiny {{lessons}}",
   "eventImpact.blockedMove":
     "Přestup je zablokovaný. Důvody najdete v náhledu zařazení ({{count}}).",
@@ -55,11 +56,11 @@ export const cs = {
   "eventImpact.stale": "Podklady se změnily. Zrušte výběr a zkontrolujte aktuální náhled.",
   "eventImpact.selection": "Vybrané hodiny: {{count}}",
   "eventImpact.selectionHint":
-    "V jednom kroku lze vybrat nejvýše 100 hodin. Hodiny, kterých se účastní jen část dotčených žáků, zůstávají beze změny.",
+    "V jednom kroku lze vybrat nejvýše {{limit}} hodin. Hodiny, kterých se účastní jen část dotčených žáků, zůstávají beze změny.",
   "eventImpact.lessons": "Pravidelná výuka, celkem {{count}}",
   "eventImpact.extras": "Mimořádná výuka, celkem {{count}}",
-  "eventImpact.noLessons": "Na této stránce nejsou pravidelné hodiny",
-  "eventImpact.noExtras": "Na této stránce není mimořádná výuka",
+  "eventImpact.noLessons": "Žádné pravidelné hodiny",
+  "eventImpact.noExtras": "Žádná mimořádná výuka",
   "eventImpact.students": "Dotčených žáků: {{count}}",
   "eventImpact.past": "Již zahájenou výuku tímto postupem zrušit nelze.",
   "eventImpact.partial": "Akce se týká jen části žáků. Celá hodina se neruší.",
@@ -95,6 +96,7 @@ export const cs = {
 } as const;
 
 export const en = {
+  "eventImpact.roomLabel": "room {{name}}",
   "eventImpact.groupsAffected": "{{groups}} groups, {{lessons}} lessons",
   "eventImpact.blockedMove":
     "The transfer is blocked. Review the enrollment preview for details ({{count}}).",
@@ -151,11 +153,11 @@ export const en = {
     "The underlying data changed. Clear the selection and review the current preview.",
   "eventImpact.selection": "Selected lessons: {{count}}",
   "eventImpact.selectionHint":
-    "Select up to 100 lessons per action. Lessons attended by only some affected students remain unchanged.",
+    "Select up to {{limit}} lessons per action. Lessons attended by only some affected students remain unchanged.",
   "eventImpact.lessons": "Regular teaching, {{count}} in total",
   "eventImpact.extras": "Extra teaching, {{count}} in total",
-  "eventImpact.noLessons": "No regular lessons on this page",
-  "eventImpact.noExtras": "No extra lessons on this page",
+  "eventImpact.noLessons": "No regular lessons",
+  "eventImpact.noExtras": "No extra lessons",
   "eventImpact.students": "Affected students: {{count}}",
   "eventImpact.past":
     "Teaching that has already started cannot be cancelled through this workflow.",

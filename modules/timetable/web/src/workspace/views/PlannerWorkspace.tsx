@@ -22,6 +22,7 @@ import {
   SubNavigation,
   usePermissions,
   useQueryValue,
+  useRecordScope,
   useTranslation,
   ValueText,
 } from "@bod/core";
@@ -38,6 +39,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { ReadGrantsButton } from "../../access/views/ReadGrants";
 import "../../planning/editor/styles.css";
 import { TimetableEditor } from "../../planning/editor/views/TimetableEditor";
 import { PlanningPreferences } from "../../planning/preferences/views/PlanningPreferences";
@@ -61,14 +63,17 @@ export function PlannerWorkspace({
 }) {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
+  const scope = useRecordScope();
   const [workspace] = useQueryValue("workspace", "manual");
   const [contextOpen, setContextOpen] = useState(false);
   const [batchPlan, setBatchPlan] = useState("");
   const [canvasFocus] = useQueryValue("canvasFocus");
+  const [editorGroup] = useQueryValue("group");
   const {
     getResource,
     hasSchoolYear,
     stepHref,
+    assemblyGroup,
     step,
     setStep,
     setCycleDirty,
@@ -97,15 +102,27 @@ export function PlannerWorkspace({
     bound,
   } = usePlannerWorkspace({ onDirtyChange });
   const drafts = useTeachingLoadDrafts(activePlanId);
+  const canManageGroups = can(getResource("teaching_groups").permission);
   const go = (value: string, assignmentId?: string) => {
     if (value !== step || assignmentId)
       navigate(() =>
         setStep(value, {
           plan: activePlanId,
-          version: String(version?.id ?? ""),
+          ...(version ? { version: String(version.id) } : {}),
           tab: "",
           loadAssignment: assignmentId ?? "",
-          ...(value === "versions" && (step === "review" || assignmentId)
+          loadGroup:
+            value === "teaching" && step === "versions" && !assignmentId && editorGroup !== "all"
+              ? editorGroup
+              : "",
+          groupClass: "",
+          record: "",
+          section: "",
+          ...(value === "versions" && assemblyGroup
+            ? { group: assemblyGroup, teacher: "", lessonSearch: "", room: "", placement: "" }
+            : {}),
+          ...(value === "versions" &&
+          (step === "prepare" || step === "review" || assemblyGroup || assignmentId)
             ? { workspace: "manual", generationRun: "" }
             : {}),
         }),
@@ -122,20 +139,20 @@ export function PlannerWorkspace({
         value={String(version?.id ?? "")}
         onValueChange={(id) => setVersionId(id, { generationRun: "", placement: "" })}
       >
-        {availableVersions.map((row) => (
-          <option key={String(row.id)} value={String(row.id)}>
-            {t("planner.namedState", {
-              name: rowLabel(row),
-              state: t(
-                row.status === "draft"
-                  ? "planner.draftStatus"
-                  : row.status === "published"
-                    ? "planner.publishedStatus"
-                    : "planner.closedStatus",
-              ),
-            })}
-          </option>
-        ))}
+        {availableVersions.map((row) => {
+          const state = t(
+            row.status === "draft"
+              ? "planner.draftStatus"
+              : row.status === "published"
+                ? "planner.publishedStatus"
+                : "planner.closedStatus",
+          );
+          return (
+            <option key={String(row.id)} value={String(row.id)} data-category={state}>
+              {t("planner.namedState", { name: rowLabel(row), state })}
+            </option>
+          );
+        })}
       </Select>
     ) : undefined
   ) : undefined;
@@ -150,19 +167,35 @@ export function PlannerWorkspace({
           value={activePlanId}
           onValueChange={(value) =>
             navigate(() =>
-              setPlanId(value, { version: "", tab: "", generationRun: "", placement: "" }),
+              setPlanId(value, {
+                version: "",
+                group: "",
+                teacher: "",
+                lessonSearch: "",
+                room: "",
+                cycleWeek: "",
+                tab: "",
+                generationRun: "",
+                placement: "",
+                loadGroup: "",
+                loadAssignment: "",
+              }),
             )
           }
         >
           {availablePlans.map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>
+            <option
+              data-category={t(row.frozen_at ? "planner.lockedPlans" : "planner.openPlans")}
+              key={String(row.id)}
+              value={String(row.id)}
+            >
               {rowLabel(row)}
               {row.frozen_at ? `, ${t("planner.locked")}` : ""}
             </option>
           ))}
         </Select>
       ) : plan ? (
-        <BadgeGroup>
+        <BadgeGroup className="planner-current-plan">
           <ValueText>{rowLabel(plan)}</ValueText>
           {!!plan.frozen_at && <Badge kind="locked">{t("planner.locked")}</Badge>}
         </BadgeGroup>
@@ -209,6 +242,11 @@ export function PlannerWorkspace({
         !(step === "versions" && workspace === "manual" && canvasFocus === "true") && (
           <Panel>
             <div className="ui-stack gap-3 w-full planner-header">
+              {!can("timetable.read") && (
+                <div className="page-actions">
+                  <ReadGrantsButton />
+                </div>
+              )}
               <div className="planner-context-row">
                 <NavigationButton
                   className="planner-context-switch"
@@ -216,10 +254,16 @@ export function PlannerWorkspace({
                   title={t("studio.planNavigation")}
                   aria-controls="planner-context-selectors"
                   aria-expanded={contextOpen}
-                  aria-label={t("studio.planNavigation")}
                   onClick={() => setContextOpen((value) => !value)}
                 >
                   <FolderOpen aria-hidden="true" size={18} />
+                  {[
+                    scope?.interval.label,
+                    plan && rowLabel(plan),
+                    isDraftArea && version && rowLabel(version),
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || t("studio.planNavigation")}
                 </NavigationButton>
                 <div className="planner-context-selectors" id="planner-context-selectors">
                   {contextSelectors}
@@ -266,7 +310,7 @@ export function PlannerWorkspace({
                   )}
                 </div>
                 <StepProgress
-                  compactOnNarrow
+                  density="compact"
                   label={t("planner.navigation")}
                   steps={phases.map((item) => {
                     if (item.id === "review") {
@@ -276,7 +320,10 @@ export function PlannerWorkspace({
                     return t(item.titleKey);
                   })}
                   current={plannerPhase(step)}
-                  onChange={(index) => go(phases[index]?.id ?? "prepare")}
+                  onChange={(index) => {
+                    const next = phases[index];
+                    if (next) go(next.id);
+                  }}
                 />
               </div>
               {phase.ids.length > 1 && (
@@ -309,8 +356,7 @@ export function PlannerWorkspace({
                             (item) =>
                               (phase.ids as readonly string[]).includes(item.id) &&
                               item.id !== "plans" &&
-                              (item.id !== "groups" ||
-                                can(getResource("teaching_groups").permission)),
+                              (item.id !== "groups" || canManageGroups),
                           )
                           .map((item) => ({
                             title: t(item.categoryKey),
@@ -340,7 +386,22 @@ export function PlannerWorkspace({
         </Panel>
       )}
       {step === "groups" ? (
-        <PlanningGroups planId={activePlanId} />
+        <PlanningGroups
+          planId={activePlanId}
+          onOpenLoads={
+            plan
+              ? (id) =>
+                  setStep("teaching", {
+                    plan: activePlanId,
+                    loadGroup: id,
+                    planningGroup: id,
+                    loadAssignment: "",
+                    groupClass: "",
+                    tab: "",
+                  })
+              : undefined
+          }
+        />
       ) : needsPlan && plans.isPending ? (
         <LoadingState>{t("planner.loading")}</LoadingState>
       ) : needsPlan && !plan ? (
@@ -383,6 +444,7 @@ export function PlannerWorkspace({
                 onPrepare={go}
               />
             ))}
+          {step === "prepare" && plan && <StartTimetable planId={activePlanId} onPrepare={go} />}
           {step === "blocks" && plan && (
             <CommonTeachingBlocks
               key={activePlanId}
@@ -425,6 +487,7 @@ export function PlannerWorkspace({
                   <PlanningPreferences version={version} />
                 ) : resourceId === "teaching_assignments" ? (
                   <TeachingLoads
+                    key={activePlanId}
                     drafts={drafts}
                     editingBatch={editingLoads}
                     setBatchPlan={setBatchPlan}
@@ -438,7 +501,16 @@ export function PlannerWorkspace({
                   <CycleDesigner
                     plan={plan}
                     onDirtyChange={setCycleDirty}
-                    onSaved={() => setStep("groups", { plan: activePlanId, version: "", tab: "" })}
+                    onSaved={() =>
+                      setStep(canManageGroups ? "groups" : "teaching", {
+                        plan: activePlanId,
+                        version: "",
+                        tab: "",
+                        groupClass: "",
+                        loadGroup: "",
+                        loadAssignment: "",
+                      })
+                    }
                   />
                 ) : resourceId === "time_grids" ? (
                   <RelatedRecords

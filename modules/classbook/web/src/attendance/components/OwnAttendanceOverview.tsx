@@ -1,7 +1,7 @@
 import {
   AsyncContent,
   ChoiceGroup,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   queryContent,
@@ -45,16 +45,7 @@ export function OwnAttendanceOverview() {
             )}
           </AsyncContent>
         )}
-        {!rangeError && !!student && (
-          <Pagination
-            offset={attendance.offset}
-            pageSize={20}
-            total={query.data?.total_groups}
-            count={query.data?.groups.length ?? 0}
-            pending={query.isFetching}
-            onChange={attendance.setOffset}
-          />
-        )}
+        {!rangeError && !!student && <LoadMore {...query.continuation} />}
       </Panel>
     </section>
   );

@@ -1,4 +1,6 @@
+from collections import Counter
 from datetime import date, datetime
+from time import monotonic
 from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -7,13 +9,20 @@ from bod_core.access.repository import AccessError
 from bod_core.access.service import AccessContext
 from bod_core.auth.dependencies import CurrentContextDep, SessionDep
 from bod_core.domain.service import authorize, require
+from bod_school.class_context import display_name
 from fastapi import Query
-from sqlalchemy import or_, select
 
+from ..calendar_history import cancelled_terms, previous_teaching
 from ..mobility import qualification_status
-from ..planning import service
+from ..planning import fail, service
 from ..preferences import preference_issues
-from ..repository import PlanningSnapshot, resolved_lessons, retired_occurrence_lessons
+from ..repository import (
+    PlanningSnapshot,
+    referenced_people,
+    resolved_lessons,
+    retired_occurrence_lessons,
+    room_label,
+)
 from ..schemas import LessonChangesCreate
 from ..substitution import (
     BatchLessonChanges,
@@ -57,34 +66,15 @@ def own_teaching_context(
         snapshot = PlanningSnapshot(current.repo)
         subjects = {row["id"]: row for row in current.repo.rows("subjects")}
         groups = {row["id"]: row for row in current.repo.rows("teaching_groups")}
-        users = {row["id"]: row for row in current.repo.rows("people")}
+        users = {row["id"]: row for row in snapshot.rows("people")}
         rooms = {row["id"]: row for row in current.repo.rows("rooms")}
-        audit = current.repo.table("audit_events")
-        before_teacher = audit.c.before_data["replacement_teacher_id"].astext
-        after_teacher = audit.c.after_data["replacement_teacher_id"].astext
-        before_occurrence = audit.c.before_data["lesson_occurrence_id"].astext
-        after_occurrence = audit.c.after_data["lesson_occurrence_id"].astext
-        previously_taught: set[UUID] = set()
-        for before_id, after_id in current.repo.db.execute(
-            select(before_occurrence, after_occurrence).where(
-                audit.c.entity_type == "lesson_changes",
-                or_(
-                    before_teacher == str(fresh.person_id),
-                    after_teacher == str(fresh.person_id),
-                ),
-            )
-        ):
-            identity = after_id or before_id
-            if identity:
-                previously_taught.add(UUID(identity))
+        previously_taught = previous_teaching(current.repo, fresh.person_id)
+        cancelled = cancelled_terms(current.repo)
 
         def teacher_name(identity: UUID) -> str:
-            user = users[identity]
-            return (
-                user["display_name"]
-                or " ".join(p for p in (user["first_name"], user["last_name"]) if p)
-                or user["username"]
-            )
+            if identity not in users:
+                users.update(referenced_people(current.repo, {identity}))
+            return display_name(users[identity])
 
         def named_lesson(
             row: dict[str, Any], *, retired: bool = False
@@ -116,10 +106,8 @@ def own_teaching_context(
                         else "replaced"
                     ),
                     "is_retired": retired,
-                    "room_name": room["name"] if room else None,
-                    "original_room_name": original_room["name"]
-                    if original_room
-                    else None,
+                    "room_name": room_label(room),
+                    "original_room_name": room_label(original_room),
                 }
             )
 
@@ -133,7 +121,11 @@ def own_teaching_context(
         lessons = [
             named_lesson(row)
             for row in resolved_lessons(
-                snapshot, date_from=date_from, date_to=date_to, include_cancelled=True
+                snapshot,
+                date_from=date_from,
+                date_to=date_to,
+                include_cancelled=True,
+                cancelled_terms=cancelled,
             )
             if belongs(row)
         ]
@@ -145,6 +137,11 @@ def own_teaching_context(
             for retirement in snapshot.rows("timetable_occurrence_retirements")
             if date_from <= retirement["source_scheduled_date"] < date_to
             or (
+                (term := cancelled.get(retirement["lesson_occurrence_id"])) is not None
+                and term.day is not None
+                and date_from <= term.day < date_to
+            )
+            or (
                 (
                     moved := changes_by_occurrence.get(
                         retirement["lesson_occurrence_id"], {}
@@ -154,7 +151,9 @@ def own_teaching_context(
                 and date_from <= moved < date_to
             )
         ]
-        for row in retired_occurrence_lessons(snapshot, retirements).values():
+        for row in retired_occurrence_lessons(
+            snapshot, retirements, cancelled_terms=cancelled
+        ).values():
             if date_from <= row["starts_at"].date() < date_to and belongs(row):
                 lessons.append(named_lesson(row, retired=True))
         lessons.sort(key=lambda row: (row.starts_at, str(row.timetable_entry_id)))
@@ -182,7 +181,8 @@ def proposal_context(
         own = row["created_by"] == fresh.user.id
         reviewer = "timetable.substitute" in fresh.permissions
         authorize(own or reviewer, "Návrh patří jinému uživateli.")
-        revision = PlanningSnapshot(current.repo).revision()
+        snapshot = PlanningSnapshot(current.repo)
+        revision = snapshot.revision()
         decisions: list[Literal["apply", "reject", "withdraw"]] = []
         if row["status"] == "proposed":
             if own:
@@ -192,25 +192,38 @@ def proposal_context(
                 if row["revision"] == revision:
                     decisions.append("apply")
         request = ChangeRequestRead.model_validate(row)
-        users = {u["id"]: u for u in current.repo.rows("people")}
-        rooms = {r["id"]: r for r in current.repo.rows("rooms")}
-        groups = {g["id"]: g for g in current.repo.rows("teaching_groups")}
-        subjects = {s["id"]: s for s in current.repo.rows("subjects")}
-        versions = {v["id"]: v for v in current.repo.rows("timetable_versions")}
-        plans = {p["id"]: p for p in current.repo.rows("teaching_plans")}
-        slots = {s["id"]: s for s in current.repo.rows("time_slots")}
+        teacher_ids = {
+            UUID(str(lesson["teacher_id"])) for lesson in request.original_lessons
+        }
+        users = referenced_people(current.repo, teacher_ids)
+        substitutes = {
+            change.replacement_teacher_id
+            for change in request.changes
+            if change.replacement_teacher_id is not None
+        }
+        users.update(
+            (teacher["id"], teacher)
+            for teacher in snapshot.rows("people")
+            if teacher["id"] in substitutes
+        )
+        rooms = {r["id"]: r for r in snapshot.rows("rooms")}
+        groups = {g["id"]: g for g in snapshot.rows("teaching_groups")}
+        subjects = {s["id"]: s for s in snapshot.rows("subjects")}
+        versions = {v["id"]: v for v in snapshot.rows("timetable_versions")}
+        plans = {p["id"]: p for p in snapshot.rows("teaching_plans")}
+        slots = {s["id"]: s for s in snapshot.rows("time_slots")}
         changes = {c.lesson_occurrence_id: c for c in request.changes}
         before: list[RequestLessonView] = []
         after: list[RequestLessonView] = []
 
-        def display_name(identity: UUID) -> str:
-            user = users[identity]
-            return (
-                user["display_name"]
-                or " ".join(p for p in (user["first_name"], user["last_name"]) if p)
-                or user["username"]
+        def unavailable() -> None:
+            fail(
+                "change_request_target_unavailable",
+                "Podklady návrhu už nejsou dostupné. Založ aktuální návrh.",
             )
 
+        if not (teacher_ids | substitutes) <= users.keys():
+            unavailable()
         for original in request.original_lessons:
             occurrence_id = UUID(str(original["lesson_occurrence_id"]))
             version_id = UUID(str(original["timetable_version_id"]))
@@ -218,6 +231,15 @@ def proposal_context(
             subject_id = UUID(str(original["subject_id"]))
             teacher_id = UUID(str(original["teacher_id"]))
             room_id = UUID(str(original["room_id"])) if original["room_id"] else None
+            if (
+                group_id not in groups
+                or subject_id not in subjects
+                or version_id not in versions
+                or versions[version_id]["teaching_plan_id"] not in plans
+                or occurrence_id not in changes
+                or (room_id is not None and room_id not in rooms)
+            ):
+                unavailable()
             data = {
                 "lesson_occurrence_id": occurrence_id,
                 "timetable_version_id": version_id,
@@ -227,35 +249,35 @@ def proposal_context(
                 "subject_id": subject_id,
                 "subject_name": subjects[subject_id]["name"],
                 "teacher_id": teacher_id,
-                "teacher_name": display_name(teacher_id),
+                "teacher_name": display_name(users[teacher_id]),
                 "room_id": room_id,
-                "room_name": rooms[room_id]["name"] if room_id else None,
+                "room_name": room_label(rooms.get(room_id)),
                 "starts_at": original["starts_at"],
                 "ends_at": original["ends_at"],
                 "change_type": original["change_type"],
             }
             before.append(RequestLessonView.model_validate(data))
             change = changes[occurrence_id]
-            base_teacher = UUID(str(original["original_teacher_id"]))
-            base_room = (
-                UUID(str(original["original_room_id"]))
-                if original["original_room_id"]
-                else None
-            )
-            next_teacher = change.replacement_teacher_id or base_teacher
-            next_room = change.replacement_room_id if change.room_changed else base_room
-            base_start = datetime.fromisoformat(original["original_starts_at"])
-            base_end = datetime.fromisoformat(original["original_ends_at"])
-            day = change.replacement_date or date.fromisoformat(
-                original["scheduled_date"]
-            )
+            if change.change_type == "cancelled":
+                data["change_type"] = "cancelled"
+                after.append(RequestLessonView.model_validate(data))
+                continue
+            next_teacher = change.replacement_teacher_id or teacher_id
+            next_room = change.replacement_room_id if change.room_changed else room_id
             zone = ZoneInfo(plans[versions[version_id]["teaching_plan_id"]]["timezone"])
+            base_start = datetime.fromisoformat(original["starts_at"]).astimezone(zone)
+            base_end = datetime.fromisoformat(original["ends_at"]).astimezone(zone)
+            day = change.replacement_date or base_start.date()
             slot = slots.get(change.replacement_time_slot_id)
+            if (next_room is not None and next_room not in rooms) or (
+                change.replacement_time_slot_id is not None and slot is None
+            ):
+                unavailable()
             data.update(
                 teacher_id=next_teacher,
-                teacher_name=display_name(next_teacher),
+                teacher_name=display_name(users[next_teacher]),
                 room_id=next_room,
-                room_name=rooms[next_room]["name"] if next_room else None,
+                room_name=room_label(rooms.get(next_room)),
                 starts_at=datetime.combine(
                     day, slot["start_time"] if slot else base_start.time(), zone
                 ),
@@ -330,13 +352,13 @@ def proposals(
 ) -> object:
     current = service(session, readonly=True)
 
-    def read(fresh: object) -> object:
+    def read(fresh: AccessContext) -> object:
         return sorted(
             [
                 r
                 for r in current.repo.rows("timetable_change_requests")
-                if "timetable.substitute" in actor.permissions
-                or r["created_by"] == actor.user.id
+                if "timetable.substitute" in fresh.permissions
+                or r["created_by"] == fresh.user.id
             ],
             key=lambda r: (r["created_at"], str(r["id"])),
             reverse=True,
@@ -369,7 +391,8 @@ def recommendations(
         )
         require(original is not None, "Konkrétní výuka nebyla nalezena.")
         assert original is not None
-        if "timetable.substitute" not in fresh.permissions:
+        can_substitute = "timetable.substitute" in fresh.permissions
+        if not can_substitute:
             authorize(
                 fresh.context_type == "teacher"
                 and payload.replace == "room"
@@ -377,52 +400,19 @@ def recommendations(
                 in {original["teacher_id"], original["original_teacher_id"]},
                 "Výběr místnosti je dostupný pouze pro vlastní výuku.",
             )
-        scopes = {
-            r["role_code"]: r["school_role_code"]
-            for r in snapshot.rows("role_school_scopes")
-        }
-        scopes.update({"teacher": "teacher"})
-        teacher_ids = {
-            r["user_id"]
-            for r in snapshot.rows("user_roles")
-            if scopes.get(r["role_code"]) == "teacher"
-        }
-        choices = (
-            [
-                u
-                for u in snapshot.rows("people")
-                if u["is_active"]
-                and u["id"] in teacher_ids
-                and u["id"] != original["teacher_id"]
-            ]
-            if payload.replace == "teacher"
-            else [
-                r
-                for r in snapshot.rows("rooms")
-                if r["is_active"] and r["id"] != original["room_id"]
-            ]
-        )
-        candidate_teachers = {}
         if payload.replace == "teacher":
-            users = current.repo.table("people")
-            candidate_ids = {
-                choice["id"]
-                for choice in sorted(choices, key=lambda row: str(row["id"]))[
-                    : payload.max_evaluations
-                ]
-            }
-            candidate_teachers = {
-                row["id"]: dict(row)
-                for row in current.repo.db.execute(
-                    select(
-                        users.c.id,
-                        users.c.display_name,
-                        users.c.first_name,
-                        users.c.last_name,
-                        users.c.username,
-                    ).where(users.c.id.in_(candidate_ids))
-                ).mappings()
-            }
+            # projekce people v planovacim snimku obsahuje pouze skolni ucitele
+            choices = [
+                person
+                for person in snapshot.rows("people")
+                if person["is_active"] and person["id"] != original["teacher_id"]
+            ]
+        else:
+            choices = [
+                room
+                for room in snapshot.rows("rooms")
+                if room["is_active"] and room["id"] != original["room_id"]
+            ]
         existing_changes = snapshot.rows(
             "lesson_changes", lesson_occurrence_id=payload.lesson_occurrence_id
         )
@@ -434,13 +424,19 @@ def recommendations(
                 "change_type": "modified",
             }
         )
+        if not can_substitute:
+            base_change["note"] = None
         candidates = []
         evaluated = 0
-        from time import monotonic
-
+        rejected: Counter[str] = Counter()
+        stopped: Literal["evaluation_limit", "time_limit"] | None = None
         started = monotonic()
         for choice in sorted(choices, key=lambda r: str(r["id"])):
-            if evaluated >= payload.max_evaluations or monotonic() - started >= 5:
+            if evaluated >= payload.max_evaluations:
+                stopped = "evaluation_limit"
+                break
+            if monotonic() - started >= 5:
+                stopped = "time_limit"
                 break
             evaluated += 1
             fields = (
@@ -448,41 +444,38 @@ def recommendations(
                 if payload.replace == "teacher"
                 else {"room_changed": True, "replacement_room_id": choice["id"]}
             )
-            qualification = qualification_status(
-                snapshot,
-                choice["id"]
-                if payload.replace == "teacher"
-                else original["teacher_id"],
-                original["subject_id"],
-                original["starts_at"].date(),
-            )
-            if payload.replace == "teacher" and qualification == "not_qualified":
+            if (
+                payload.replace == "teacher"
+                and qualification_status(
+                    snapshot,
+                    choice["id"],
+                    original["subject_id"],
+                    original["starts_at"].date(),
+                )
+                == "not_qualified"
+            ):
+                rejected["teacher_not_qualified"] += 1
                 continue
             change = LessonChangesCreate.model_validate(base_change | fields)
             try:
-                _state, result = substitution_state(current, snapshot, [change])
+                _state, result = substitution_state(
+                    current,
+                    snapshot,
+                    [change],
+                    fresh if can_substitute else None,
+                )
             except AccessError:
+                rejected["candidate_validation_failed"] += 1
                 continue
             if not result.can_apply:
+                rejected.update(result.blocking_reasons)
                 continue
-            teacher = candidate_teachers.get(choice["id"], {})
             candidates.append(
                 SubstituteRecommendation(
                     change=change,
-                    teacher_name=(
-                        teacher.get("display_name")
-                        or " ".join(
-                            part
-                            for part in (
-                                teacher.get("first_name"),
-                                teacher.get("last_name"),
-                            )
-                            if part
-                        )
-                        or teacher.get("username")
-                        if teacher
-                        else None
-                    ),
+                    teacher_name=display_name(choice)
+                    if payload.replace == "teacher"
+                    else None,
                     room_code=choice["code"] if payload.replace == "room" else None,
                     room_name=choice["name"] if payload.replace == "room" else None,
                     score=sum(
@@ -526,7 +519,9 @@ def recommendations(
             revision=snapshot.revision(),
             candidates=candidates[: payload.limit],
             evaluated_candidates=evaluated,
-            search_complete=evaluated == len(choices),
+            search_complete=stopped is None,
+            stop_reason=stopped,
+            rejection_counts=dict(sorted(rejected.items())),
         )
 
     return current.transaction(

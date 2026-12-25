@@ -5,16 +5,15 @@ import {
   AsyncList,
   addDays,
   agendaPeriod,
-  Button,
   ChoiceGroup,
   DateRangePicker,
   daysInPeriod,
   EmptyState,
   isSchoolDate,
+  LoadMore,
   ModuleLayout,
   monthRange,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   PanelToolbar,
@@ -68,7 +67,6 @@ export function CalendarView() {
     !monthly,
   );
   const setRange = (value: typeof range) => {
-    list.setOffset(0);
     selectFrom(value.from, { to: value.to, eventDay: "" });
   };
   const shift = (direction: 1 | -1) => {
@@ -80,7 +78,8 @@ export function CalendarView() {
   };
   const [form, setForm] = useState<EventRead | "new" | null>(null);
   const [details, setDetails] = useState<EventRead | null>(null);
-  const create = can("calendar.write") && !details && !form ? () => setForm("new") : undefined;
+  const canWrite = can("calendar.write");
+  const create = canWrite && !details && !form ? () => setForm("new") : undefined;
   usePageCommands(create ? [{ id: "new-event", title: t("newEvent"), run: create }] : undefined);
   if (details)
     return (
@@ -101,7 +100,7 @@ export function CalendarView() {
         />
       </ModuleLayout>
     );
-  if (form)
+  if (form && canWrite)
     return (
       <ModuleLayout title={t("pageTitle")} contentKey={form === "new" ? "new" : `edit:${form.id}`}>
         <EventForm
@@ -129,12 +128,12 @@ export function CalendarView() {
           title={t("noEvents")}
           action={
             !selected && (
-              <Button
-                variant="secondary"
+              <NavigationButton
+                size="default"
                 onClick={() => (monthly ? showMonth(addDays(calendar.to, 1)) : shift(1))}
               >
                 {t("nextPeriod")}
-              </Button>
+              </NavigationButton>
             )
           }
         />
@@ -163,7 +162,14 @@ export function CalendarView() {
       <Panel className="ui-stack calendar-program">
         <PanelHeader
           title={t("agenda")}
-          actions={create && <Button onClick={create}>{t("newEvent")}</Button>}
+          description={can("calendar.manage") && !canWrite ? t("events.manageOnly") : undefined}
+          actions={
+            create && (
+              <NavigationButton size="default" onClick={create}>
+                {t("newEvent")}
+              </NavigationButton>
+            )
+          }
         />
         <PanelToolbar>
           <ChoiceGroup
@@ -228,12 +234,7 @@ export function CalendarView() {
         ) : (
           <>
             {agenda}
-            <Pagination
-              offset={list.offset}
-              count={list.data?.length ?? 0}
-              pending={list.isFetching}
-              onChange={list.setOffset}
-            />
+            <LoadMore {...list.continuation} />
           </>
         )}
       </Panel>

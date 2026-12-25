@@ -1,7 +1,7 @@
 import type { ExtraPublicRead, ScheduleLesson, TemplateEntry } from "@bod/api-client/types.gen";
 import type { BoardLesson } from "./board-lesson";
 
-import { i18n, schoolDay, timeLabel, useQueryValue } from "@bod/core";
+import { i18n, schoolDay, textMatcher, timeLabel, useQueryValue } from "@bod/core";
 import { useEffect, useMemo, useState } from "react";
 export type EntityKind = "class" | "group" | "teacher" | "room";
 export type ScheduleEntity = { id: string; kind: EntityKind; name: string; label: string };
@@ -44,8 +44,11 @@ function entities(
     );
     byId.set(id, { kind, id, name, label });
   };
-  for (const lesson of lessons)
-    for (const row of lesson.classes ?? []) add("class", row.id, row.name);
+  for (const lesson of [...lessons, ...extras]) {
+    if ("classes" in lesson) {
+      for (const row of lesson.classes ?? []) add("class", row.id, row.name);
+    }
+  }
   for (const lesson of [...lessons, ...template, ...extras]) {
     if (
       !("group_source_class_id" in lesson) ||
@@ -171,20 +174,18 @@ export function lessonChanges(lesson: ScheduleLesson) {
       Date.parse(lesson.ends_at) !== Date.parse(lesson.original_ends_at),
   };
 }
-export function matchingLesson(lesson: BoardLesson, search: string, changes: boolean) {
-  return (
+export function lessonMatcher(search: string, changes = false) {
+  const matches = textMatcher(search, "words");
+  return (lesson: BoardLesson) =>
     (!changes || "id" in lesson || !!lesson.change_type || !!lesson.unresolved_reasons.length) &&
     (!search ||
-      normalize(
-        [
-          lesson.subject_name,
-          "subject_code" in lesson ? lesson.subject_code : "",
-          lesson.group_name,
-          "room_code" in lesson ? lesson.room_code : "",
-          lesson.room_name,
-          lesson.teacher_name,
-          ...("classes" in lesson ? (lesson.classes ?? []) : []).map((row) => row.name),
-        ].join(" "),
-      ).includes(search))
-  );
+      matches(
+        lesson.subject_name,
+        "subject_code" in lesson ? lesson.subject_code : "",
+        lesson.group_name,
+        "room_code" in lesson ? lesson.room_code : "",
+        lesson.room_name,
+        lesson.teacher_name,
+        ...("classes" in lesson ? (lesson.classes ?? []) : []).map((row) => row.name),
+      ));
 }

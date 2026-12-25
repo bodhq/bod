@@ -16,6 +16,7 @@ import {
   Panel,
   queryContent,
   Skeleton,
+  Tooltip,
   useAuthUser,
   usePermissions,
   useRouter,
@@ -159,6 +160,9 @@ export function ConversationPane({
     },
     [jump, onOpenOriginal],
   );
+  const latestLabel = timeline.newBelow
+    ? t("messagesBelow", { count: timeline.newBelow })
+    : t("latestMessages");
   const latest = () => {
     timeline.showLatest();
     if (focusMessageId) onClearFocus?.();
@@ -187,11 +191,18 @@ export function ConversationPane({
   const lastOwn = items.at(-1)?.sent_by === user?.id ? items.at(-1)?.id : undefined;
   const renderHeader = (profile?: ReactElement) => (
     <WorkspaceHeader
-      title={profile ?? title}
+      title={
+        profile ?? (
+          <Tooltip label={title}>
+            <span className="communication-thread-title">{title}</span>
+          </Tooltip>
+        )
+      }
       leading={
         <>
           <NavigationButton
             className="communication-back"
+            data-pane-focus=""
             aria-label={resultsPath ? backLabel : t("backToConversations")}
             onClick={resultsPath ? returnToResults : onClose}
           >
@@ -378,6 +389,7 @@ export function ConversationPane({
                       <MessageItem
                         message={message}
                         previous={items[position - 1]}
+                        next={items[position + 1]}
                         repliedTo={parent}
                         replyAuthor={people.get(parent?.sent_by ?? "")?.name}
                         threadRootId={relatedReplies ? "" : threadId}
@@ -399,7 +411,7 @@ export function ConversationPane({
                         onReply={rootsOnly ? undefined : onReply}
                         replyInChat={relatedReplies}
                         people={people}
-                        unread={message.id === timeline.boundary}
+                        unreadBoundary={timeline.boundary}
                         editLast={message.id === editable ? editLast : undefined}
                         composer={composer}
                         sent={message.id === lastOwn && !focusMessageId && !delivery}
@@ -435,11 +447,15 @@ export function ConversationPane({
                     {backLabel}
                   </NavigationButton>
                 )}
-                <Button variant="secondary" size="sm" onClick={latest}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={latestLabel}
+                  title={latestLabel}
+                  onClick={latest}
+                >
                   <ArrowDown size={16} />
-                  {timeline.newBelow
-                    ? t("messagesBelow", { count: timeline.newBelow })
-                    : t("latestMessages")}
+                  <span className="communication-jump-label">{latestLabel}</span>
                 </Button>
               </div>
             )}

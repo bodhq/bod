@@ -7,7 +7,6 @@ import {
   LoadingState,
   listRows,
   monday,
-  NavigationButton,
   PAGE_SIZE,
   Panel,
   PanelToolbar,
@@ -16,6 +15,7 @@ import {
   type Row,
   Select,
   today,
+  usePagedRows,
   usePermissions,
   useQueryValue,
   useRecordCatalog,
@@ -23,7 +23,6 @@ import {
   ValueText,
   workspaceKey,
 } from "@bod/core";
-import { useInfiniteQuery } from "@tanstack/react-query";
 
 export function SchoolYearScope({
   children,
@@ -44,16 +43,16 @@ export function SchoolYearScope({
   const can = usePermissions();
   const { getResource } = useRecordCatalog();
   const [chosen, setChosen] = useQueryValue("schoolYear", "");
-  const years = useInfiniteQuery({
-    queryKey: [...workspaceKey, "academic-years", source?.key ?? "school"],
-    initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      source ? source.load(signal) : listRows(getResource("school_years"), pageParam, signal),
-    getNextPageParam: (last, pages) =>
-      !source && last.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
-    enabled: !!source || can("school.manage"),
-  });
-  const available = (years.data?.pages.flat() ?? [])
+  const years = usePagedRows<Row>(
+    (offset) => ({
+      queryKey: [...workspaceKey, "academic-years", source?.key ?? "school", offset],
+      queryFn: ({ signal }) =>
+        source ? source.load(signal) : listRows(getResource("school_years"), offset, signal),
+      enabled: !!source || can("school.manage"),
+    }),
+    source ? Infinity : PAGE_SIZE,
+  );
+  const available = (years.data ?? [])
     .filter(
       (year) =>
         typeof year.id === "string" &&
@@ -96,8 +95,15 @@ export function SchoolYearScope({
         label={compact && !inline ? undefined : t("scope.year")}
         aria-label={t("scope.year")}
         value={String(year.id)}
+        continuation={years.continuation.hasMore ? years.continuation : undefined}
         onValueChange={(value) => {
-          const action = () => setChosen(value);
+          const action = () =>
+            setChosen(value, {
+              groupClass: "",
+              planningGroup: "",
+              loadGroup: "",
+              loadAssignment: "",
+            });
           if (beforeChange) beforeChange(action);
           else action();
         }}
@@ -114,15 +120,6 @@ export function SchoolYearScope({
           {"–"}
           {dateLabel(addDays(String(year.ends_on), -1))}
         </ValueText>
-      )}
-      {years.hasNextPage && (
-        <NavigationButton
-          size="default"
-          disabled={years.isFetchingNextPage}
-          onClick={() => years.fetchNextPage()}
-        >
-          {t("scope.loadMore")}
-        </NavigationButton>
       )}
     </>
   );

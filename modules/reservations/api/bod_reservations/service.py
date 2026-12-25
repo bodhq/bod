@@ -242,7 +242,7 @@ def check_availability(
     quantity: int,
     *,
     exclude_reservation_id: UUID | None = None,
-    require_verified: bool = False,
+    series: bool = False,
 ) -> bool:
     require(
         resource["is_active"],
@@ -265,9 +265,11 @@ def check_availability(
             reasons=reasons,
         )
     require(
-        not require_verified or verified,
+        verified,
         "Pokrytí obsazenosti není ověřené.",
-        reason="reservation_series_coverage_unverified",
+        reason="reservation_series_coverage_unverified"
+        if series
+        else "reservation_coverage_unverified",
         context={"reasons": reasons},
     )
     return verified
@@ -292,7 +294,12 @@ def persist_reservation(
     )
     resource = repo.one("reservable_resources", id=payload.resource_id)
     verified = check_availability(
-        repo, resource, payload.starts_at, payload.ends_at, payload.quantity
+        repo,
+        resource,
+        payload.starts_at,
+        payload.ends_at,
+        payload.quantity,
+        series=series_id is not None,
     )
     entity = ResourceReservation(
         **payload.model_dump(exclude={"command_id"}),

@@ -8,10 +8,10 @@ import { useTranslation } from "../../i18n/runtime";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { ContentColumns } from "../../ui/layout/ContentColumns";
+import { LoadMore } from "../../ui/navigation/LoadMore";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
-import { Pagination } from "../../ui/navigation/Pagination";
 import { type useAttachmentList, useAttachmentPreview } from "../hooks/useAttachments";
-import { isMediaImage, mediaFormats, mediaPath } from "../upload";
+import { isMediaImage, mediaPath, mediaPreview } from "../upload";
 import { AttachmentDownload, AttachmentPreview } from "./AttachmentPreview";
 import { FileSummary } from "./FileSummary";
 
@@ -40,6 +40,7 @@ function AttachmentTile({ file, onOpen }: { file: MediaAttachmentRead; onOpen: (
       {isMediaImage(file.content_type) && !failed ? (
         <img
           src={`${mediaPath(file.file_id)}/inline`}
+          data-vector={file.content_type === "image/svg+xml" || undefined}
           alt=""
           loading="lazy"
           decoding="async"
@@ -53,9 +54,7 @@ function AttachmentTile({ file, onOpen }: { file: MediaAttachmentRead; onOpen: (
         />
       ) : (
         <>
-          {mediaFormats.has(file.content_type) &&
-            !isMediaImage(file.content_type) &&
-            file.content_type !== "application/pdf" && <TextExcerpt id={file.file_id} />}
+          {mediaPreview(file.content_type) === "text" && <TextExcerpt id={file.file_id} />}
           <FileSummary
             name={file.filename}
             type={file.content_type}
@@ -128,12 +127,7 @@ export function AttachmentGallery({
           ))}
         </ContentColumns>
       )}
-      <Pagination
-        offset={query.offset}
-        count={files.length}
-        pending={query.isFetching}
-        onChange={query.setOffset}
-      />
+      <LoadMore {...query.continuation} />
       {current && (
         <AttachmentPreview
           id={current.file_id}

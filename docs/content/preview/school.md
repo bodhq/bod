@@ -7,6 +7,120 @@ description: Import osob, matrika, třídy, kontakty a převod do nového školn
 > Pokud jste systém instalovali z vydání, použijte
 > [návody pro vydanou verzi](../getting-started/introduction.md).
 
+## Jak přidělit přístup k matrice
+
+1. Ve **Správě přístupu** otevřete **Role a oprávnění** a zvolte **Nová role**.
+   K vytvoření role potřebujete `roles.manage`.
+2. Zadejte název **Matrikář** a volný kód, například `matrikar`. Ponechte
+   **Provozní role**. Vyberte pouze **Spravovat matriční evidenci**
+   (`registry.manage`) a zvolte **Uložit roli**. Toto oprávnění zahrnuje
+   také úpravy a export. Pro člověka, který smí údaje jen číst, je příliš široké.
+3. V **Účtech** otevřete u konkrétního člověka **Přiřadit role**. Zachovejte
+   jeho dosavadní role, přidejte novou a zvolte **Uložit role účtu**. Ke správě
+   účtu potřebujete `users.manage` a pro přidělení role `roles.manage` nebo
+   odpovídající pověření `accounts.roles.assign`.
+4. V profilu přepněte na novou aktivní roli a otevřete **Škola → Matrika**.
+   Ověřte seznam žáků a zkontrolujte, že běžná role bez `registry.manage`
+   matriku nezpřístupní. Správce s `audit.read` může vytvoření role a změnu
+   účtu ověřit v části **Záznamy změn**.
+
+Samotný název role ani správa školy přístup k matrice nezaručují. Přidáním
+oprávnění do společné role by ho získali všichni její držitelé.
+
+### Co zkontrolovat při úpravě role
+
+Při výběru oprávnění se zobrazí dopad na práci v příslušné agendě.
+Oprávnění `registry.manage` zahrnuje také čtení výkazových údajů a stažení
+celého XML. Pokud má člověk pouze odborně posoudit rozsah výkazu, přidělte
+mu `registry.profile.approve` a pověřte ho pro konkrétní školu.
+
+## Jak dohledat změnu
+
+Ve **Správě přístupů → Záznamy změn** otevřete událost. Uvidíte čas,
+dostupné údaje o vykonavateli a roli, typ záznamu a jeho identifikátor,
+pokud ho událost obsahuje. Pro dohledání jmen jiných účtů potřebujete
+také `users.manage`. V **Technických údajích** najdete identifikátor
+události, operaci a případné ID účtu. Původní a nové hodnoty polí se
+v tomto protokolu nezobrazují.
+
+Volbou **Historie vybraného záznamu** omezíte výpis na stejný typ a
+identifikátor. Starší události se načítají postupně. Volba **Celá historie**
+filtr zruší.
+
+## Kdo potvrzuje rozsah výkazu M8
+
+Ve **Škole → Správa školy → Příprava výkazů** vyberte školu a otevřete
+**Výkaz M8**. Zkontrolujte verzi, rozhodný den a metodiku. V **Potvrzení
+rozsahu** se pro každou stranu zobrazuje poslední potvrzení aktuální verze.
+Starší doklady najdete v **Dřívějších potvrzeních**.
+
+1. Pracovník s `registry.manage` zvolí **Zapsat stanovisko školy**. Uvede,
+   zda škole stačí základní soubor, a doplní odkaz nebo číslo dokladu.
+   Pokud škola potřebuje doplňkové soubory, samotný základní soubor nestačí.
+2. Správce s `registry.manage` a `users.manage` rozbalí **Pověření odborníků**.
+   Vyhledá aktivní účet, zkontroluje uživatelské jméno a IZO školy a zvolí
+   **Pověřit odborníka**. Účet už musí mít roli s `registry.profile.approve`.
+   Stejně lze pověření odvolat. Dřívější potvrzení zůstanou v evidenci.
+3. Odborník s tímto oprávněním bez správy matriky otevře **Škola → Odborné
+   posouzení výkazu**. Pokud má přidělených více škol, jednu vybere.
+   Zkontroluje název, IZO a verzi výkazu a zvolí **Zapsat posouzení**.
+   Při souběhu obou oprávnění najde tuto akci v **Přípravě výkazů**.
+   Také v tomto případě potřebuje pověření pro danou školu.
+
+Obě potvrzení dokládají posouzení rozsahu. Přijetí výkazu ministerstvem
+ověřte samostatně podle výsledku podání.
+
+Pro vlastní podklad zvolte **Připravit podklad**. Zadejte rozhodný den a
+vyhledejte číselník podle kódu. Nová volba verze stejného číselníku nahradí
+předchozí výběr. Při změně dne zkontrolujte označené verze. Neplatnou verzi
+nahraďte nebo odeberte.
+
+## Jak opravit nález ve výkazu M8
+
+1. V podkladu zvolte **Zkontrolovat data**. Výsledky můžete omezit podle
+   závažnosti a vyhledat podle jména žáka, evidenčního kódu, položky nebo
+   popisu chyby. U shodných jmen porovnejte evidenční kód.
+2. Pokud je chyba ve výkazu, zvolte **Opravit výkazový záznam**. Ověřte
+   část školy, období a zdroj. Uveďte důvod opravy. Ve druhém kroku se
+   předvybere dotčená položka, pokud ji lze upravit. Další pole otevřete
+   volbou **Zobrazit všechny položky**.
+3. Pokud nesouhlasí podklad o studiu, otevřete **Průběh studia**. Podle
+   data účinnosti a zdroje vyberte správnou událost. Původní záznam po
+   opravě dohledáte volbou **Zobrazit i záznamy nahrazené opravou**.
+4. Po uložení se spustí nová kontrola. Hledání i výběr závažnosti zůstanou
+   zachované. Před uložením nové verze projděte také ostatní nálezy.
+   Dříve uložené verze a jejich výsledky zůstávají beze změny.
+
+Pokud systém nedokáže žáka jednoznačně přiřadit, zkontrolujte nejprve
+jeho údaje v matrice a zopakujte kontrolu.
+
+### Stažení výkazu
+
+U uložené verze zvolte **Stáhnout XML**. Před potvrzením porovnejte
+číslo verze, počet záznamů, název souboru a otisk SHA-256. XML může
+obsahovat rodná čísla. Uložte ho do úložiště určeného školou.
+Potvrzení stažení nemění oprávnění účtu ani neodesílá soubor na portál.
+
+## Jak doložit výsledek podání
+
+Vyberte uloženou verzi a ověřte, že otisk SHA-256 odpovídá odeslanému
+souboru. V části **Výsledek z portálu** zvolte **Zapsat výsledek**.
+Podle dokladu z portálu vyberte výsledek a uveďte odkaz nebo číslo dokladu.
+
+Chybný zápis upravíte volbou **Opravit výsledek podání**. Změňte výsledek
+nebo odkaz a doplňte důvod. Dřívější zápisy najdete v **Předchozích
+dokladech**. Bod výsledek pouze eviduje. Soubor odešlete a přijetí ověřte
+přímo na portálu.
+
+## Jak zkontrolovat pravidla zpracování dat
+
+V **Systému → Pravidla zpracování dat** rozbalte podrobnosti datové oblasti.
+S oprávněním `audit.read` můžete pravidla číst. Pro úpravu potřebujete
+`school.manage` nebo `roles.manage`. Pevnou lhůtu vyplňte jen tehdy, když
+ji lze určit počtem dní. Vždy popište, od které události se počítá.
+Uložení pravidla samo o sobě údaje nesmaže. Provedení výmazu nebo archivace
+ověřte zvlášť u správce instalace.
+
 ## Základ matriky
 
 Ve **Škole → Matrika** je evidence osob nezávislá na přihlašovacích účtech.
@@ -53,8 +167,40 @@ obnovte náhled. Při nejisté odpovědi opakování potvrzení ve stejném dial
 použije původní příkaz; před ověřením výsledek neupravujte.
 
 Z detailu propojené matriční osoby lze otevřít zařazení žáka a podle
-oprávnění také rodičovské vazby. Samostatnou osobu bez propojeného účtu
-zatím nelze zařadit do třídy. Založení matričního záznamu účet nevytváří.
+oprávnění také rodičovské vazby. Založení matričního záznamu účet nevytváří.
+
+## Import žáků a rodin bez účtů
+
+V **Škole → Matrika** otevřete **Importovat do matriky**. Kromě přístupu do
+matriky potřebujete `school.manage` a `people.manage`. Vyberte školní rok.
+Pro každou část importu použijte stejný zdroj. Identifikátor `external_id`
+musí ve zdroji trvale patřit jediné osobě, i mezi žáky a rodiči.
+
+1. Pro **Žáky** přiřaďte `external_id`, `first_name` a `last_name`. Třídu
+   vyberte společně nebo přiřaďte `class_name` s jednoznačným názvem v daném
+   roce. Bez vlastních sloupců `valid_from` a `valid_to` platí zařazení po
+   celý školní rok. Koncové datum je první den mimo zařazení. K zařazení
+   můžete doplnit školní identifikátory `study_field_id` a `specialization_id`.
+2. Pro **Rodiče** použijte samostatný soubor se stejnými třemi povinnými
+   údaji osoby. U obou druhů osob lze doplnit evidenční kód `record_code`,
+   e-mail `email`, telefon `phone` a pohlaví `gender` podle nabídky u mapování.
+   Při neshodě identity ověřte zdroj a opravte údaje před potvrzením.
+3. **Vazby rodičů** přidejte až po ověření obou osob. Vyplňte
+   `parent_external_id` a `student_external_id`, vztah, počátek a případný
+   konec přístupu a jeho podklad. Pro čtení, omlouvání a souhlas zletilého
+   uveďte jednotlivě `true` nebo `false`. Omlouvání vyžaduje i čtení.
+   Rozsah a dobu přístupu vždy zkontrolujte podle doloženého pověření.
+4. U každého souboru zvolte **Zkontrolovat na serveru**. Ověřte přiřazení
+   sloupců, počty, období a upozornění. Pak zvolte **Potvrdit import**.
+   Každý soubor se ukládá samostatně. Odmítnutí vazby nevrátí předchozí
+   import osob. Při opakování stejných dat zkontrolujte počet nových osob
+   a výsledek jednotlivých řádků.
+
+Přístupy se vydávají samostatně. U žáka bez účtu použijte **Vydat přístup**.
+Pověřený správce potřebuje `accounts.issue` a právo přidělit příslušnou
+roli. Ověřte osobu, uživatelské jméno a způsob předání. Zvolte
+**Zkontrolovat přístupy** a po kontrole **Vytvořit účty a pozvánky**.
+Založení osoby rodiče ani jeho pověření samo o sobě přístupové údaje nevydá.
 
 ## Hromadný nástup žáků a rodičů
 
@@ -90,6 +236,16 @@ Potřebujete oprávnění ke správě školy i uživatelských účtů.
 Import nevydává hesla. Po dokončení otevřete **Správu přístupu** a novým
 účtům vydejte dočasná přístupová hesla přes obnovení hesla. Každému člověku
 předejte pouze jeho vlastní údaje. Opakování importu není obnovením hesel.
+
+## Odvolání náhledu importu
+
+Zavřením dialogu zůstává náhled na serveru aktivní až do vypršení platnosti.
+Pokud jste například zvolili nesprávnou třídu, otevřete připravený náhled,
+zvolte **Odvolat náhled** a potvrďte odvolání. Původní náhled už nelze použít
+k importu. Po opravě údajů vytvořte nový.
+
+Po výpadku spojení nejdřív ověřte stav v seznamu posledních importů.
+Odvolat lze jen dosud platný náhled. Již dokončený import tím nevrátíte.
 
 ## Zařazení a kontakty žáka
 
@@ -130,11 +286,19 @@ uplatní se také období, rodinná vazba, účet kontaktu a případný souhlas
 
 ## Kontrola skupin před rozvrhem
 
-Ve **Škole → Výukové skupiny → Skupiny** vyberte skupinu. Akce
+Ve **Škole → Výukové skupiny → Skupiny** vyhledejte skupinu podle názvu
+nebo třídy. Na úzké obrazovce se po výběru otevře detail. Přes
+**Všechny skupiny** se vrátíte ke stejnému hledání.
+
+Seznam žáků zahrnuje členství během vybraného školního roku. Akce
 **Prověřit výběr žáků** otevře jmenný přehled pro konkrétní den se třídou
 a členstvím ve vybrané skupině. Lze hledat a zobrazit jen dosud nezařazené
-žáky. Přehled respektuje rozsah skupiny, platné zařazení a aktivní účet;
-nejde o změnu členství.
+žáky. Přehled respektuje rozsah skupiny, platné zařazení a aktivní účet.
+
+V části **Souběhy** vyberte druhou skupinu. Společný žák se započítá jen
+tehdy, když se období obou členství překrývají. Pro rychlejší kontrolu
+zapněte **Jen skupiny se společnými žáky**. Dostupnost vyučujících
+a učeben zkontrolujte při sestavení rozvrhu.
 
 U skupiny navázané na dělení třídy se zobrazí **Kontrola dělení**. Stejná
 kontrola je také v detailu záznamu v **Dělení tříd**. Prověřuje celé období

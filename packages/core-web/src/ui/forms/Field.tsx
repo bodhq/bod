@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "../../utils";
+import { focusDialogError } from "../overlays/focus";
 
 export interface FieldProps {
   label?: string;
@@ -41,7 +42,7 @@ export function Field({
         </p>
       )}
       {typeof error === "string" && (
-        <p id={`${id}-error`} className="field-error" role="alert">
+        <p id={`${id}-error`} className="field-error" ref={focusDialogError} role="alert">
           {error}
         </p>
       )}

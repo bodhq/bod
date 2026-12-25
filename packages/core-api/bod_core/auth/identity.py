@@ -65,7 +65,17 @@ def deliver(address: str, purpose: str, raw_token: str) -> None:
     message = EmailMessage()
     message["From"] = settings.smtp_sender
     message["To"] = address
-    if purpose == "password_reset":
+    if purpose == "email_login":
+        from .methods import public_origin
+
+        message["Subject"] = "bod: přihlášení ke školnímu účtu"
+        message.set_content(
+            "Otevřete odkaz v prohlížeči, ve kterém jste o přihlášení požádali.\n\n"
+            f"{public_origin()}/login#email-login={raw_token}\n\n"
+            f"Odkaz platí {CODE_VALIDITY_MINUTES} minut a lze ho použít jen jednou. "
+            "Pokud jste o přihlášení nežádali, zprávu ignorujte."
+        )
+    elif purpose == "password_reset":
         compose_reset_email(message, raw_token, CODE_VALIDITY_MINUTES)
     else:
         message["Subject"] = (

@@ -22,7 +22,7 @@ export function useExcuseInbox() {
     pageSize,
     pageOffset,
     setOffset,
-    page: requests.slice(pageOffset, pageOffset + pageSize),
+    page: requests.slice(0, pageOffset + pageSize),
     setSelected: (id: string | null) => selectRequest(id ?? ""),
     setSearch: (value: string) => {
       selectSearch(value);

@@ -9,9 +9,9 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  LoadMore,
   NavigationButton,
   NavigationLink,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -33,6 +33,7 @@ import { useState } from "react";
 import { AcademicTools } from "../../academic/views/AcademicTools";
 import { GradeAverage } from "../../assessments/components/GradeAverage";
 import { GradeWeightValue } from "../../assessments/components/GradeWeight";
+import { PublishedGradeSource } from "../../assignment-links/components/PublishedGradeSource";
 import { DecisionHistory } from "../../classification/components/Decisions";
 import { GradeExceptions } from "../../policies/components/GradeExceptions";
 import { PolicyReview } from "../../policies/components/PolicyReview";
@@ -77,7 +78,7 @@ export function GradeDetail({
         onClose={() => setTools("")}
       />
     );
-  if (change)
+  if (change && editable && grade.status !== "withdrawn")
     return <GradeChangeForm grade={grade} mode={change} onClose={() => setChange(null)} />;
   return (
     <div className="ui-stack">
@@ -92,9 +93,9 @@ export function GradeDetail({
             .filter(Boolean)
             .join(", ")}
           actions={
-            <Button variant="secondary" onClick={onClose}>
+            <NavigationButton size="default" onClick={onClose}>
               {coreT("common.close")}
-            </Button>
+            </NavigationButton>
           }
         />
         <div className="grading-toolbar">
@@ -147,7 +148,15 @@ export function GradeDetail({
             )}
           </div>
         </div>
+        {!editable &&
+          grade.status !== "withdrawn" &&
+          (can("grading.manage") || can("grading.write")) && (
+            <p className="panel-description">
+              {t(can("grading.manage") ? "manageGradesOnly" : "gradeAuthorOnly")}
+            </p>
+          )}
         {actions.isError && <ErrorState error={actions.error} />}
+        <PublishedGradeSource grade={grade} />
         {grade.comment && (
           <DetailSection title={t("comment")}>
             <TextContent>{grade.comment}</TextContent>
@@ -250,12 +259,7 @@ export function GradeDetail({
                 )
               }
             </AsyncList>
-            <Pagination
-              offset={history.offset}
-              count={history.data?.length ?? 0}
-              pending={history.isFetching}
-              onChange={history.setOffset}
-            />
+            <LoadMore {...history.continuation} />
           </>
         )}
       </Panel>

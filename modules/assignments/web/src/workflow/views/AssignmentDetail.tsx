@@ -8,8 +8,8 @@ import {
   DetailSection,
   EmptyState,
   ErrorState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -29,7 +29,7 @@ import { ClipboardCheck, FileText, History, Users } from "lucide-react";
 import { useState } from "react";
 
 import { AssignmentConnections } from "../../connections/components/AssignmentConnections";
-import { StudentWork } from "../../submissions/components/StudentWork";
+import { ClosedDraft, StudentWork } from "../../submissions/components/StudentWork";
 import { SubmissionRoute } from "../../submissions/components/SubmissionRoute";
 import { AssignmentEditor, AssignmentStateForm } from "../components/AssignmentEditor";
 import { AssignmentProgressView } from "../components/AssignmentProgress";
@@ -127,6 +127,11 @@ export function AssignmentDetail({
       />
     );
   const solving = instructions && eligible && submit;
+  const closedDraft =
+    instructions &&
+    assignment.own_workflow_state === "draft" &&
+    assignment.can_submit === false &&
+    can("assignments.submit");
   return (
     <div className="ui-stack">
       <ContentColumns layout="paired">
@@ -246,6 +251,8 @@ export function AssignmentDetail({
               setSubmit(false);
             }}
           />
+        ) : closedDraft ? (
+          <ClosedDraft assignmentId={assignment.id} />
         ) : null}
       </ContentColumns>
       {reviewing && <AssignmentProgressView queue={queue} onOpen={openSubmission} />}
@@ -292,12 +299,7 @@ export function AssignmentDetail({
               )
             }
           </AsyncList>
-          <Pagination
-            offset={submissions.offset}
-            count={submissions.data?.length ?? 0}
-            pending={submissions.isFetching}
-            onChange={submissions.setOffset}
-          />
+          <LoadMore {...submissions.continuation} />
         </Panel>
       )}
     </div>

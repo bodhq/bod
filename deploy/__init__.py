@@ -1,1 +1,1 @@
-"""School deployment manager, distributed as a standalone Linux executable."""
+"""spravce skolni instalace distribuovany jako samostatny program pro Linux."""

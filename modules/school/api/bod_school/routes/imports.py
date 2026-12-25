@@ -18,7 +18,8 @@ from ..import_profiles import (
     ProfileDescription,
     ProfileSelection,
     checked_mapping,
-    migration_profile,
+    current_approval,
+    profile_choices,
 )
 from ..imports import (
     CsvImportPreview,
@@ -54,13 +55,30 @@ router = domain_router("/school/imports", "school imports")
 def preview(
     payload: ImportPreviewRequest, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    return create_preview(payload, actor, session, ignored_source_columns=[])
+
+
+def create_preview(
+    payload: ImportPreviewRequest,
+    actor: AccessContext,
+    session: SessionDep,
+    *,
+    ignored_source_columns: list[str],
+) -> ImportPreview:
     current = SchoolDomainService(
         session, next(item for item in RESOURCES if item.name == "class_enrollments")
     )
 
     def action(fresh: AccessContext) -> ImportPreview:
+        require(
+            not payload.source.startswith("bod-profile:"),
+            "Pro tento zdroj použij schválený profil.",
+            reason="import_profile_required",
+        )
         if payload.mode == "records":
-            return preview_records(current, fresh, payload)
+            return preview_records(
+                current, fresh, payload, ignored_source_columns=ignored_source_columns
+            )
         parsed, issues, count = preview_rows(current, payload, fresh)
         parents, parent_issues, parent_count = preview_parent_rows(
             current, payload, fresh, parsed
@@ -70,15 +88,15 @@ def preview(
         issues.extend(link_issues)
         updates = identity_updates(current, payload)
         replacements = grant_replacements(current, payload)
-        revision = import_revision(
-            current, include_parent_links=bool(payload.parent_links)
-        )
+        request = payload.model_dump(mode="json")
+        revision = import_revision(current, request)
         plan = OperationPlan(
             kind="school.import",
             created_by=fresh.user.id,
             revision=revision,
             data={
-                "request": payload.model_dump(mode="json"),
+                "request": request,
+                "ignored_source_columns": ignored_source_columns,
                 "issues": [i.model_dump(mode="json") for i in issues],
                 "identity_updates": [item.model_dump(mode="json") for item in updates],
                 "grant_replacements": [
@@ -121,6 +139,7 @@ def preview(
         current.repo.flush()
         return ImportPreview(
             validation_issues=validation_issues,
+            ignored_source_columns=ignored_source_columns,
             id=plan.id,
             revision=revision,
             expires_at=plan.expires_at,
@@ -150,17 +169,29 @@ def confirm(
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
-        def apply() -> dict[str, Any]:
-            plan = current.repo.entity(OperationPlan, {"id": plan_id})
-            authorize(
-                plan.kind == "school.import" and plan.created_by == fresh.user.id,
-                "Import patří jinému uživateli.",
+        plan = current.repo.entity(OperationPlan, {"id": plan_id})
+        authorize(
+            plan.kind == "school.import" and plan.created_by == fresh.user.id,
+            "Import patří jinému uživateli.",
+        )
+        if plan.data["request"].get("mode") == "records":
+            current.access.require(fresh, "people.manage")
+
+        profile = plan.data.get("profile")
+        if profile is not None and not current_approval(
+            fresh, profile["profile_id"], profile["approved_digest"]
+        ):
+            reject(
+                "import_profile_changed",
+                "Profil už není schválený. Vytvoř nový náhled.",
             )
+
+        def apply() -> dict[str, Any]:
+            if plan.status == "revoked":
+                reject("import_preview_revoked", "Náhled importu byl odvolán.")
             require(plan.status == "preview", "Import byl již potvrzen.")
             request = ImportPreviewRequest.model_validate(plan.data["request"])
-            revision = import_revision(
-                current, include_parent_links=bool(request.parent_links)
-            )
+            revision = import_revision(current, plan.data["request"], profile)
             if (
                 revision != plan.revision
                 or revision != payload.expected_revision
@@ -199,13 +230,15 @@ def confirm(
             plan.status = "completed"
             plan.completed_at = utcnow()
             current.repo.add(plan)
+            result_key = "records" if request.mode == "records" else "rows"
             current.access.repo.audit(
                 fresh,
                 "school.import_completed",
                 "core_operation_plans",
                 str(plan_id),
                 after={
-                    "row_count": len(response["rows"]),
+                    **({"profile": profile} if profile is not None else {}),
+                    "row_count": len(response[result_key]),
                     "parent_row_count": len(response["parents"]),
                     "parent_link_count": len(response["parent_links"]),
                 },
@@ -214,11 +247,12 @@ def confirm(
             plan.data = plan.data | {"result": response}
             current.repo.add(plan)
             current.repo.flush()
-            return response
+            return {"plan_id": str(plan_id)}
 
-        return execute(
-            current.repo, fresh, payload, "school.import_confirm", plan_id, apply
-        )
+        execute(current.repo, fresh, payload, "school.import_confirm", plan_id, apply)
+        if plan.status != "completed" or "result" not in plan.data:
+            reject("import_result_unavailable", "Výsledek importu není dostupný.")
+        return dict(plan.data["result"])
 
     return current.transaction(actor, "school.manage", action)
 
@@ -227,7 +261,7 @@ def confirm(
 def recent_imports(
     actor: CurrentContextDep,
     session: SessionDep,
-    status: Literal["preview", "completed", "expired"] | None = None,
+    status: Literal["preview", "completed", "expired", "revoked"] | None = None,
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
@@ -251,6 +285,13 @@ def recent_imports(
             plans.c.expires_at,
             plans.c.completed_at,
         ).where(plans.c.created_by == fresh.user.id, plans.c.kind == "school.import")
+        if "people.manage" not in fresh.permissions:
+            from sqlalchemy import func
+
+            query = query.where(
+                func.coalesce(plans.c.data["request"]["mode"].as_string(), "accounts")
+                == "accounts"
+            )
         if status:
             query = query.where(state == status)
         rows = current.repo.db.execute(
@@ -265,22 +306,89 @@ def recent_imports(
 
 @router.get("/profiles", response_model=list[ProfileDescription])
 def migration_profiles(actor: CurrentContextDep) -> object:
-    profile = migration_profile()
-    authorize(
-        set(profile.permissions) <= actor.permissions, "Chybí oprávnění k importu osob."
-    )
-    return [
-        ProfileDescription(
-            profile=profile, approval_digest=digest(profile.model_dump())
-        )
-    ]
+    return profile_choices(actor)
 
 
 @router.post("/profile-previews", response_model=ImportPreview, status_code=201)
 def profile_preview(
     payload: ProfileSelection, actor: CurrentContextDep, session: SessionDep
 ) -> object:
-    return preview_csv(checked_mapping(actor, payload), actor, session)
+    current = SchoolDomainService(session, RESOURCES[0])
+
+    def action(fresh: AccessContext) -> ImportPreview:
+        request, ignored = parse_csv(checked_mapping(fresh, payload))
+        preview = preview_records(
+            current,
+            fresh,
+            request,
+            ignored_source_columns=ignored,
+            profile=payload.model_dump(exclude={"content"})
+            | {
+                "content_digest": digest(payload.content),
+            },
+        )
+        current.access.repo.audit(
+            fresh,
+            "school.import_profile_selected",
+            "core_operation_plans",
+            str(preview.id),
+            after=payload.model_dump(exclude={"content"}),
+            operation="created",
+        )
+        return preview
+
+    return current.transaction(actor, "school.manage", action)
+
+
+def owned_import(
+    current: SchoolDomainService, actor: AccessContext, plan_id: UUID
+) -> dict[str, Any]:
+    plan = current.repo.one("core_operation_plans", id=plan_id)
+    authorize(
+        plan["kind"] == "school.import" and plan["created_by"] == actor.user.id,
+        "Import není dostupný.",
+    )
+    if plan["data"]["request"].get("mode") == "records":
+        current.access.require(actor, "people.manage")
+    return plan
+
+
+@router.post("/{plan_id}/revoke", response_model=ImportSummary)
+def revoke_preview(
+    plan_id: UUID,
+    payload: RevisionCommand,
+    actor: CurrentContextDep,
+    session: SessionDep,
+) -> object:
+    current = SchoolDomainService(session, RESOURCES[0])
+
+    def action(fresh: AccessContext) -> ImportSummary:
+        owned_import(current, fresh, plan_id)
+
+        def apply() -> dict[str, Any]:
+            plan = current.repo.entity(OperationPlan, {"id": plan_id})
+            if (
+                plan.status != "preview"
+                or plan.revision != payload.expected_revision
+                or instant(plan.expires_at) <= utcnow()
+            ):
+                reject("stale_import_preview", "Náhled importu už není aktuální.")
+            plan.status = "revoked"
+            current.repo.add(plan)
+            current.repo.flush()
+            current.access.repo.audit(
+                fresh,
+                "school.import_preview_revoked",
+                "core_operation_plans",
+                str(plan_id),
+                after={"status": plan.status, "revision": plan.revision},
+            )
+            return {"plan_id": str(plan_id)}
+
+        execute(current.repo, fresh, payload, "school.import_revoke", plan_id, apply)
+        return ImportSummary.model_validate(owned_import(current, fresh, plan_id))
+
+    return current.transaction(actor, "school.manage", action)
 
 
 @router.get("/{plan_id}", response_model=ImportPreview)
@@ -288,20 +396,30 @@ def status(plan_id: UUID, actor: CurrentContextDep, session: SessionDep) -> obje
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> ImportPreview:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
+        plan = owned_import(current, fresh, plan_id)
+        profile = plan["data"].get("profile")
+        can_confirm = (
+            plan["status"] == "preview"
+            and instant(plan["expires_at"]) > utcnow()
+            and not plan["data"]["issues"]
+            and not plan["data"].get("validation_issues")
         )
+        request = plan["data"]["request"]
+        if can_confirm:
+            if profile is not None:
+                can_confirm = current_approval(
+                    fresh, profile["profile_id"], profile["approved_digest"]
+                )
+            can_confirm = can_confirm and plan["revision"] == import_revision(
+                current, request, profile
+            )
         return ImportPreview(
             id=plan_id,
+            ignored_source_columns=plan["data"].get("ignored_source_columns", []),
             status=plan["status"],
             revision=plan["revision"],
             expires_at=plan["expires_at"],
-            can_confirm=plan["status"] == "preview"
-            and instant(plan["expires_at"]) > utcnow()
-            and not plan["data"]["issues"]
-            and not plan["data"].get("validation_issues"),
+            can_confirm=can_confirm,
             validation_issues=plan["data"].get("validation_issues", []),
             mode=plan["data"]["request"].get("mode", "accounts"),
             create_person_count=plan["data"].get("create_person_count", 0),
@@ -335,11 +453,7 @@ def result_page(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> dict[str, Any]:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
+        plan = owned_import(current, fresh, plan_id)
         result = plan["data"].get("result", {}).get("rows", [])
         return {
             "plan_id": plan_id,
@@ -364,11 +478,7 @@ def parent_link_result_page(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> dict[str, Any]:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
+        plan = owned_import(current, fresh, plan_id)
         result = plan["data"].get("result", {}).get("parent_links", [])
         return {
             "plan_id": plan_id,
@@ -393,11 +503,7 @@ def parent_result_page(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> dict[str, Any]:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
+        plan = owned_import(current, fresh, plan_id)
         result = plan["data"].get("result", {}).get("parents", [])
         return {
             "plan_id": plan_id,
@@ -415,11 +521,16 @@ def parent_result_page(
 def preview_csv(
     payload: CsvImportPreview, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    current = SchoolDomainService(session, RESOURCES[0])
+    current.access.require(actor, "school.manage")
+    request, ignored = parse_csv(payload)
+    return create_preview(request, actor, session, ignored_source_columns=ignored)
+
+
+def parse_csv(payload: CsvImportPreview) -> tuple[ImportPreviewRequest, list[str]]:
     import csv
     from io import StringIO
 
-    current = SchoolDomainService(session, RESOURCES[0])
-    current.access.require(actor, "school.manage")
     allowed_fields = {
         "student": set(ImportStudentRow.model_fields),
         "parent": set(ImportParentRow.model_fields),
@@ -482,11 +593,7 @@ def preview_csv(
         parents=rows if payload.record_type == "parent" else [],
         parent_links=rows if payload.record_type == "parent_link" else [],
     )
-    response = ImportPreview.model_validate(preview(request, actor, session))
-    response.ignored_source_columns = sorted(
-        set(headers) - set(payload.columns.values())
-    )
-    return response
+    return request, sorted(set(headers) - set(payload.columns.values()))
 
 
 @router.get("/{plan_id}/records-result", response_model=RecordImportResultPage)
@@ -501,17 +608,14 @@ def records_result(
     current = SchoolDomainService(session, RESOURCES[0])
 
     def read(fresh: AccessContext) -> object:
-        plan = current.repo.one("core_operation_plans", id=plan_id)
-        authorize(
-            plan["kind"] == "school.import" and plan["created_by"] == fresh.user.id,
-            "Import není dostupný.",
-        )
+        plan = owned_import(current, fresh, plan_id)
+        if plan["data"]["request"].get("mode") != "records":
+            current.access.require(fresh, "people.manage")
         records = plan["data"].get("result", {}).get("records", [])
         if unissued_only:
             from sqlalchemy import select
 
             current.access.require(fresh, "accounts.issue")
-            current.access.require(fresh, "people.manage")
             users = current.repo.table("users")
             issued = set(
                 current.repo.db.scalars(

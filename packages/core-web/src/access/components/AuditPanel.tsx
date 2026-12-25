@@ -1,4 +1,4 @@
-import type { AuditEventRead } from "@bod/api-client/types.gen";
+import type { AuditMetadata } from "../audit";
 import type { useAccessManagement } from "../hooks/useAccessManagement";
 
 import { useState } from "react";
@@ -13,30 +13,29 @@ import { EmptyState } from "../../ui/feedback/EmptyState";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
-import { Link } from "../../ui/navigation/Link";
-import { Pagination } from "../../ui/navigation/Pagination";
+import { LoadMore } from "../../ui/navigation/LoadMore";
+import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { useAuditPresentation } from "../hooks/useAuditPresentation";
 import { AuditChanges } from "./AuditChanges";
 
 export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManagement> }) {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState<AuditEventRead | null>(null);
+  const [selectedId, setSelectedId] = useState<string>();
   const roleLabel = useRoleLabel();
-  const { auditQuery, auditOffset, setAuditOffset, auditActors, auditScope } = model;
-  const { present, format, eventTitle } = useAuditPresentation(
-    auditActors.data,
-    model.permissionsQuery.data,
-  );
-  const selectedDetails = selected && present(selected);
+  const { auditQuery, auditActors, auditScope, canManageUsers } = model;
+  const { eventTitle } = useAuditPresentation();
+  const selected = auditQuery.data?.find((row) => row.id === selectedId);
+  const { continuation } = auditQuery;
   const user = useAuthUser();
-  const actorLabel = (event: AuditEventRead) =>
+  const actorLabel = (event: AuditMetadata) =>
     event.actor_user_id === user?.id && user
       ? user.display_name || user.username
       : event.actor_user_id
-        ? (auditActors.data?.[event.actor_user_id] ?? t("access.user"))
+        ? ((canManageUsers ? auditActors.data?.[event.actor_user_id] : undefined) ??
+          t("access.user"))
         : t("access.system");
-  function eventInfo(event: AuditEventRead) {
+  function eventInfo(event: AuditMetadata) {
     return (
       <ValueGroup className="panel-description">
         <ValueText>{actorLabel(event)}</ValueText>
@@ -47,19 +46,29 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
   }
   return (
     <Panel className="ui-stack gap-3">
-      <PanelHeader title={t("access.audit")} description={t("access.auditDescription")} />
-      {(auditScope.entity || auditScope.record) && (
-        <p>
-          {t("access.auditScope")}{" "}
-          <Link href="/app/settings/access?section=audit">{t("access.fullHistory")}</Link>
-        </p>
-      )}
+      <PanelHeader
+        title={t(auditScope.entity || auditScope.record ? "access.auditScope" : "access.audit")}
+        description={t("access.auditDescription")}
+        actions={
+          (auditScope.entity || auditScope.record) && (
+            <NavigationLink href="/app/settings/access?section=audit">
+              {t("access.fullHistory")}
+            </NavigationLink>
+          )
+        }
+      />
       <AsyncList
         state={queryContent(auditQuery)}
         onRetry={() => auditQuery.refetch()}
         label={t("access.audit")}
         className="ui-plain-list"
-        empty={<EmptyState title={t("access.noAudit")} />}
+        empty={
+          continuation.hasMore ? (
+            <p role="status">{t("access.searchingHistory", { count: continuation.loaded })}</p>
+          ) : (
+            <EmptyState title={t("access.noAudit")} />
+          )
+        }
         getKey={(event) => event.id}
       >
         {(value) => {
@@ -68,31 +77,24 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
           return (
             <RecordRow
               title={eventTitle(event)}
-              open={{ label: t("access.showChange"), onClick: () => setSelected(event) }}
+              open={{ label: t("access.showChange"), onClick: () => setSelectedId(event.id) }}
             >
               {eventInfo(event)}
             </RecordRow>
           );
         }}
       </AsyncList>
-      <Pagination
-        label={t("access.auditPagination")}
-        offset={auditOffset}
-        count={auditQuery.data?.length ?? 0}
-        pending={auditQuery.isFetching}
-        onChange={setAuditOffset}
-      />
-      {selected && selectedDetails && (
+      {auditQuery.isSuccess && <LoadMore {...continuation} />}
+      {selected && (
         <Dialog
           open
           title={eventTitle(selected)}
-          onClose={() => setSelected(null)}
+          onClose={() => setSelectedId(undefined)}
           showCancel
-          size={selectedDetails.visible.length ? "wide" : "standard"}
         >
           <div className="ui-stack">
             {eventInfo(selected)}
-            <AuditChanges event={selected} presentation={selectedDetails} format={format} />
+            <AuditChanges event={selected} />
           </div>
         </Dialog>
       )}

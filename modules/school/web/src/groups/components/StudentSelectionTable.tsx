@@ -9,12 +9,15 @@ import {
   rowLabel,
   Select,
   shortId,
+  Tooltip,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
 
+import { gradeCategory } from "../grade-category";
 import { type StudentSelectionOptions, useStudentSelection } from "../hooks/useStudentSelection";
+import { groupCategory } from "../membership";
 
 export function StudentSelectionTable(props: StudentSelectionOptions) {
   const { classes, specializations, context, selected, onChange } = props;
@@ -61,7 +64,7 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
         >
           <option value="">{t("selection.allClasses")}</option>
           {classes.map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>
+            <option data-category={gradeCategory(row)} key={String(row.id)} value={String(row.id)}>
               {rowLabel(row)}
             </option>
           ))}
@@ -87,7 +90,7 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
           <option value="">{t("selection.allGroups")}</option>
           <option value="none">{t("selection.noGroup")}</option>
           {context.groups.map((row) => (
-            <option key={String(row.id)} value={String(row.id)}>
+            <option data-category={groupCategory(row)} key={String(row.id)} value={String(row.id)}>
               {rowLabel(row)}
             </option>
           ))}
@@ -206,14 +209,13 @@ export function StudentSelectionTable(props: StudentSelectionOptions) {
                   }
                 />
                 {row.identifier && (
-                  <span
-                    className="text-sm text-(--color-muted-foreground) wrap-anywhere"
-                    title={row.identifier}
-                  >
-                    {/^P-[0-9a-f]{32}$/i.test(row.identifier)
-                      ? shortId(row.identifier)
-                      : row.identifier}
-                  </span>
+                  <Tooltip label={row.identifier}>
+                    <span className="text-sm text-(--color-muted-foreground) wrap-anywhere">
+                      {/^P-[0-9a-f]{32}$/i.test(row.identifier)
+                        ? shortId(row.identifier)
+                        : row.identifier}
+                    </span>
+                  </Tooltip>
                 )}
                 {!row.active && <ValueText>{t("selection.inactive")}</ValueText>}
               </div>

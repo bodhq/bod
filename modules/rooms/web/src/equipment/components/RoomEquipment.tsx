@@ -7,7 +7,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   RecordRow,
@@ -85,12 +85,7 @@ export function RoomEquipment({ roomId }: { roomId: string }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={list.offset}
-        count={list.data?.length ?? 0}
-        pending={list.isFetching}
-        onChange={list.setOffset}
-      />
+      <LoadMore {...list.continuation} />
       {catalogue && <EquipmentTypes onClose={() => setCatalogue(false)} />}
       {editing && (
         <EquipmentForm

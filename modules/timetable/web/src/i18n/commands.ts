@@ -6,6 +6,12 @@ export const cs = {
     "K této akci nemáte oprávnění. Ověřte svůj přístup se správcem školy. Po obnovení přístupu vytvořte nový náhled.",
   "commands.variantHistoryHint":
     "Změny všech rozvrhářů v této variantě. Vrátit můžete vlastní uloženou operaci, pokud to aktuální rozvrh dovoluje.",
+  "commands.noEdits": "Tato varianta zatím nemá žádné úpravy ani náhledy.",
+  "commands.allAuthors": "Všichni rozvrháři",
+  "commands.ownEdits": "Moje úpravy",
+  "commands.affectedAssignments": "Zahrnuté úvazky ({{count}})",
+  "commands.unknownAssignment": "Úvazek už není dostupný",
+  "commands.confirmUndo": "Úprava z {{date}}. {{changes}}. {{hint}}",
   "commands.author": "Autor změny",
   "commands.changes": "Změněné hodiny",
   "commands.changeSummary":
@@ -80,6 +86,12 @@ export const en = {
     "You do not have permission for this action. Check your access with the school administrator. Once access is restored, create a new preview.",
   "commands.variantHistoryHint":
     "Changes by all planners in this version. You can undo your own saved operation when the current timetable allows it.",
+  "commands.noEdits": "This version has no edits or previews yet.",
+  "commands.allAuthors": "All planners",
+  "commands.ownEdits": "My edits",
+  "commands.affectedAssignments": "Assignments involved ({{count}})",
+  "commands.unknownAssignment": "Assignment no longer available",
+  "commands.confirmUndo": "Edit from {{date}}. {{changes}}. {{hint}}",
   "commands.author": "Changed by",
   "commands.changes": "Lesson changes",
   "commands.changeSummary": "Added {{added}}, moved or updated {{changed}}, removed {{removed}}",

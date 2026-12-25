@@ -5,7 +5,14 @@ import { useState } from "react";
 
 import "./directory.css";
 
-type Stop = { id: string; code: string; label: string; area?: string; note?: string };
+type Stop = {
+  id: string;
+  code: string;
+  label: string;
+  area?: string;
+  category?: string;
+  note?: string;
+};
 
 export function RouteDirectory({
   rooms,
@@ -36,7 +43,7 @@ export function RouteDirectory({
             onValueChange={onChange}
           >
             {rooms.map((room) => (
-              <option key={room.id} value={room.id}>
+              <option data-category={room.area ?? room.category} key={room.id} value={room.id}>
                 {room.label}
               </option>
             ))}

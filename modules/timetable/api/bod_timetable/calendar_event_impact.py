@@ -20,7 +20,7 @@ from sqlalchemy import select
 
 from .extra_lessons import extra_row
 from .models import CalendarTeachingImpact
-from .repository import PlanningSnapshot, resolved_lessons
+from .repository import PlanningSnapshot, resolved_lessons, room_label
 
 
 def before_event_change(
@@ -307,11 +307,7 @@ def calculate_impact(
             "teacher_name": person["display_name"]
             or " ".join(filter(None, [person["first_name"], person["last_name"]]))
             or person["username"],
-            "room_name": (
-                rooms_by_id[room_id].get("name") or rooms_by_id[room_id]["code"]
-            )
-            if room_id
-            else None,
+            "room_name": room_label(rooms_by_id.get(room_id)),
         }
 
     lessons: list[CalendarEventLessonImpact] = []

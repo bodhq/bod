@@ -21,7 +21,7 @@ export function RoomCheck({ room }: { room: Row }) {
   const [period, setPeriod] = useState(() => currentPeriod());
   const [scope, setScope] = useState<RoomSearch | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const results = useRoomAvailability(scope, 0, true);
+  const results = useRoomAvailability(scope, true);
   const match = results.data?.find((item) => item.id === room.id);
   if (room.is_active === false)
     return (

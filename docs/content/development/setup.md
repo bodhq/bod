@@ -44,6 +44,14 @@ Existující `.env` nepřepisujte. Pro lokální HTTP má obsahovat
 | API | `http://localhost:8000` |
 | PostgreSQL | `localhost:5433` |
 | Redis | `localhost:6379` |
+| ClamAV | `127.0.0.1:3310` |
+
+`pnpm db:dev` spouští také antivirovou kontrolu příloh. U staršího souboru
+`.env` doplňte `CLAMAV_HOST=127.0.0.1` a restartujte API, aby kontrolovalo
+všechny nové přílohy. Pokud hostitele nenastavíte, samostatné API vyžaduje
+ClamAV na místním počítači pro ZIP, dokumenty založené na ZIP, SVG
+a zdrojové soubory označené v OpenAPI příznakem `x-source`.
+Při změně portu nastavte stejnou hodnotu `CLAMAV_PORT` pro Compose i API.
 
 API při startu provede verzovanou inicializaci databáze.
 Podrobnosti jsou v [migracích API](../../../apps/api/README.md#migrace).

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { useTranslation } from "../../i18n/runtime";
@@ -31,6 +31,12 @@ export function useLoginForm() {
     defaultValues: { username: "", password: "" },
   });
   useStepFocus(showFactor ? "factor" : "username", setFocus, isSubmitting);
+
+  // po odemceni poli vratime jen ztraceny fokus, volbu uzivatele zachovame
+  useEffect(() => {
+    if (isSubmitting || !authError || document.activeElement !== document.body) return;
+    setFocus(showFactor ? "factor" : "password");
+  }, [authError, isSubmitting, setFocus, showFactor]);
 
   async function submit({ username, password, factor }: LoginFormData) {
     try {

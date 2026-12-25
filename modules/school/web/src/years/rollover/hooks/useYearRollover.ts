@@ -8,6 +8,7 @@ import {
   today,
   useAuthStore,
   useDiscardChanges,
+  usePageSeries,
   useRecordCatalog,
   useTranslation,
   useUnsavedChanges,
@@ -76,7 +77,7 @@ export function useYearRollover(onClose: () => void) {
   >(null);
   const [result, setResult] = useState<RolloverResult | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [offset, setOffset] = useState(0);
+
   const [changed, setChanged] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [confirmationAttempted, setConfirmationAttempted] = useState(false);
@@ -132,13 +133,22 @@ export function useYearRollover(onClose: () => void) {
   const pendingData =
     years.isPending || classes.isPending || enrollments.isPending || accounts.isPending;
   const dataError = years.error ?? classes.error ?? enrollments.error ?? accounts.error;
-  const review = useQuery({
-    queryKey: [...workspaceKey, "year-rollover", session, preview?.id, offset],
-    queryFn: ({ signal }) => rolloverApi.state(preview?.id ?? "", offset, signal),
-    enabled: !!preview && step === 2 && !result,
-    staleTime: 0,
-    refetchInterval: 30_000,
-  });
+  const review = usePageSeries(
+    (offset) => ({
+      queryKey: [...workspaceKey, "year-rollover", session, preview?.id, offset],
+      queryFn: ({ signal }) => rolloverApi.state(preview?.id ?? "", offset, signal),
+      enabled: !!preview && step === 2 && !result,
+      staleTime: 0,
+      refetchInterval: 30_000,
+    }),
+    {
+      size: rolloverPageSize,
+      revision: (page) => page.revision,
+      count: (p) => p.students.length,
+      total: (p) => p.total_students,
+      merge: (pages) => ({ ...pages[0], students: pages.flatMap((p) => p.students) }),
+    },
+  );
   const expiresAt = preview ? Date.parse(review.data?.expires_at ?? preview.expires_at) : NaN;
   useEffect(() => {
     if (!Number.isFinite(expiresAt)) return;
@@ -218,7 +228,9 @@ export function useYearRollover(onClose: () => void) {
     !workloadContextError &&
     !blockingIssues.length &&
     !review.isFetching &&
-    !review.error;
+    !review.error &&
+    !review.continuation.failed &&
+    !review.continuation.pending;
   const makePreview = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -262,7 +274,7 @@ export function useYearRollover(onClose: () => void) {
       persist({ planId: response.id, commandId, attempted: false });
       setRecoveryDismissed(true);
       setAcknowledged(false);
-      setOffset(0);
+
       setStep(2);
     },
   });
@@ -457,9 +469,7 @@ export function useYearRollover(onClose: () => void) {
     affectedAssignments,
     handledError:
       step === 2 && reason === "rollover_block_incomplete" && affectedAssignments.size > 0,
-    offset,
     pageSize: rolloverPageSize,
-    setOffset,
     acknowledged,
     setAcknowledged,
     pending,

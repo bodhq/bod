@@ -2,6 +2,10 @@ import type { MessageShape } from "./catalog";
 
 export const cs = {
   "command.verify": "Ověřit výsledek",
+  "command.reload": "Načíst uložený koncept",
+  "command.reloadTitle": "Nahradit rozepsané změny?",
+  "command.reloadHint":
+    "Uložený koncept nahradí obsah editoru včetně výběru příloh. Neuložené změny ztratíte.",
   "command.saved": "Uloženo",
   "command.inputsMissing": "Chybí aktuální podklady. Obnovte údaje a zkuste akci znovu.",
   "command.uncertain":
@@ -11,6 +15,7 @@ export const cs = {
     "Zápis už mohl být uložen. Zavření jej nevrátí zpět. Před další úpravou ověřte aktuální stav.",
   "command.sessionChanged": "Přihlášení se změnilo. Otevřete formulář znovu.",
   "system.title": "Systém",
+  "system.modules": "Knihovna modulů",
   "system.configuration": "Jazyk a čas školy",
   "system.configurationHint":
     "Výchozí jazyk školy se použije, pokud uživatel nemá vlastní volbu jazyka.",
@@ -21,6 +26,14 @@ export const cs = {
   "system.policies": "Pravidla zpracování dat",
   "system.policiesHint":
     "Evidence účelu, právního základu, příjemců a uchování dat. Uložení pravidla samo data nemaže ani nepotvrzuje soulad s předpisy.",
+  "system.noPolicies": "Žádné datové oblasti k zobrazení",
+  "system.readOnly": "Pravidla můžete prohlížet. Změny může uložit správce školy nebo rolí.",
+  "system.policyDetails": "Podrobnosti pravidla",
+  "system.reviewed": "Poslední kontrola",
+  "system.fixedDays": "Pevná lhůta ve dnech",
+  "system.invalidDays": "Zadejte celé číslo od 1 do 36 500 nebo pole nechte prázdné.",
+  "system.recipientLimit": "Zadejte 1 až 100 příjemců, každého na samostatný řádek.",
+  "system.policyRequired": "Vyplňte všechna pole kromě pevné lhůty ve dnech.",
   "system.editPolicy": "Upravit pravidlo",
   "system.configured": "Pravidlo zaznamenáno",
   "system.unconfigured": "Pravidlo dosud není nastavené",
@@ -64,6 +77,10 @@ export const cs = {
 
 export const en = {
   "command.verify": "Verify result",
+  "command.reload": "Load saved draft",
+  "command.reloadTitle": "Replace your changes?",
+  "command.reloadHint":
+    "The saved draft will replace your work and selected attachments. You will lose unsaved changes.",
   "command.saved": "Saved",
   "command.inputsMissing": "Current inputs are missing. Refresh the data and try again.",
   "command.uncertain":
@@ -73,6 +90,7 @@ export const en = {
     "The change may already be saved. Closing does not undo it. Verify the current state before making another change.",
   "command.sessionChanged": "Your session has changed. Open the form again.",
   "system.title": "System",
+  "system.modules": "Module library",
   "system.configuration": "School language and time",
   "system.configurationHint":
     "The school default is used when a user has no personal language preference.",
@@ -83,6 +101,14 @@ export const en = {
   "system.policies": "Data processing policies",
   "system.policiesHint":
     "Record purposes, lawful bases, recipients and retention. Saving a policy does not delete data or certify legal compliance.",
+  "system.noPolicies": "No datasets to display",
+  "system.readOnly": "You can review policies. A school or role administrator can save changes.",
+  "system.policyDetails": "Policy details",
+  "system.reviewed": "Last reviewed",
+  "system.fixedDays": "Fixed retention period in days",
+  "system.invalidDays": "Enter a whole number from 1 to 36,500 or leave this field empty.",
+  "system.recipientLimit": "Enter 1 to 100 recipients, one per line.",
+  "system.policyRequired": "Fill in all fields except the optional fixed retention period.",
   "system.editPolicy": "Edit policy",
   "system.configured": "Policy recorded",
   "system.unconfigured": "Policy not configured yet",

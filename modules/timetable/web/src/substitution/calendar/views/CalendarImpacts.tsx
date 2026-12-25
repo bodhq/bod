@@ -9,8 +9,8 @@ import {
   ErrorState,
   isSchoolDate,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -22,7 +22,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { eventImpactQueries } from "../api";
+import { eventImpactQueries, impactLimits } from "../api";
 import { EventTeachingImpact } from "../components/EventTeachingImpact";
 
 export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
@@ -57,7 +57,7 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
   const rows = (query.data ?? []).filter(
     (row) => can("calendar.manage") || row.organizer_id === user?.id,
   );
-  const start = clampPageOffset(offset, rows.length, 30);
+  const start = clampPageOffset(offset, rows.length, impactLimits.events);
   return (
     <Panel className="ui-stack">
       <PanelHeader title={t("eventImpact.title")} description={t("eventImpact.hint")} />
@@ -78,7 +78,7 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
         <EmptyState title={t("eventImpact.noEvents")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 30).map((row) => (
+          {rows.slice(0, start + impactLimits.events).map((row) => (
             <RecordRow
               key={row.occurrence_id ?? row.id}
               title={row.title}
@@ -107,10 +107,9 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
           ))}
         </ul>
       )}
-      <Pagination
+      <MoreRows
         offset={start}
-        pageSize={30}
-        count={rows.slice(start, start + 30).length}
+        pageSize={impactLimits.events}
         total={rows.length}
         onChange={setOffset}
       />

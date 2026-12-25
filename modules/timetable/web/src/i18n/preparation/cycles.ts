@@ -10,6 +10,8 @@ export const cs = {
   "cycle.step.pattern": "Způsob střídání",
   "cycle.step.repeat": "Opakování a začátek",
   "cycle.continueGroups": "Pokračovat ke skupinám",
+  "cycle.continueLoads": "Pokračovat k úvazkům",
+  "cycle.saveToLoads": "Uložit a pokračovat k úvazkům",
   "cycle.save": "Uložit opakování",
   "cycle.saveAndContinue": "Uložit a pokračovat ke skupinám",
   "cycle.startTitle": "Je výuka každý týden stejná?",
@@ -22,6 +24,8 @@ export const cs = {
 } as const;
 
 export const en = {
+  "cycle.continueLoads": "Continue to assignments",
+  "cycle.saveToLoads": "Save and continue to assignments",
   "cycle.calendarHint":
     "Saving also prepares the teaching calendar. Manual calendar overrides are preserved.",
   "cycle.sequenceTitle": "Arrange the sequence",

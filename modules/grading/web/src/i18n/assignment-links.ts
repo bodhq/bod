@@ -1,6 +1,12 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "attemptLinks.assignment": "Hodnocený úkol",
+  "attemptLinks.openAttempt": "Otevřít pokus č. {{number}}",
+  "attemptLinks.attempt": "Pokus č. {{number}}",
+  "attemptLinks.missingCourse":
+    "Pro dnešní datum se ve vaší výuce nenašla skupina s předmětem tohoto úkolu.",
+  "attemptLinks.missingStudent": "Žák není pro dnešní datum v seznamu této výukové skupiny.",
   "attemptLinks.existing": "Připojit existující",
   "attemptLinks.saveLink": "Uložit a připojit koncept",
   "attemptLinks.pending": "Připojuji uložený koncept k pokusu…",
@@ -32,6 +38,12 @@ export const cs = {
 } as const;
 
 export const en = {
+  "attemptLinks.assignment": "Graded assignment",
+  "attemptLinks.openAttempt": "Open attempt {{number}}",
+  "attemptLinks.attempt": "Attempt {{number}}",
+  "attemptLinks.missingCourse":
+    "Your teaching list for today does not include this assignment’s group and subject.",
+  "attemptLinks.missingStudent": "The student is not listed in this teaching group for today.",
   "attemptLinks.existing": "Link existing grade",
   "attemptLinks.saveLink": "Save and link draft",
   "attemptLinks.pending": "Linking the saved draft to the attempt…",

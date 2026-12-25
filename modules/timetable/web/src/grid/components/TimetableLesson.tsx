@@ -10,6 +10,7 @@ import {
   type RowAction,
   RowActionItems,
   Skeleton,
+  Tooltip,
   useTranslation,
   ValueGroup,
   ValueText,
@@ -194,25 +195,26 @@ export function TimetableLesson({
     </>
   );
   const selectButton = (ref?: Ref<HTMLButtonElement>, controls?: string) => (
-    <button
-      ref={ref}
-      aria-controls={controls}
-      tabIndex={0}
-      type="button"
-      className="timetable-lesson-content"
-      aria-description={
-        [teacher && moduleI18n.t("timetable:copy.teacher", { value0: teacher }), description]
-          .filter(Boolean)
-          .join(", ") || undefined
-      }
-      aria-pressed={selected}
-      draggable={!!drag}
-      onDragStart={drag}
-      title={warning ?? description ?? title}
-      onClick={onSelect}
-    >
-      {content}
-    </button>
+    <Tooltip label={warning ?? description ?? title}>
+      <button
+        ref={ref}
+        aria-controls={controls}
+        tabIndex={0}
+        type="button"
+        className="timetable-lesson-content"
+        aria-description={
+          [teacher && moduleI18n.t("timetable:copy.teacher", { value0: teacher }), description]
+            .filter(Boolean)
+            .join(", ") || undefined
+        }
+        aria-pressed={selected}
+        draggable={!!drag}
+        onDragStart={drag}
+        onClick={onSelect}
+      >
+        {content}
+      </button>
+    </Tooltip>
   );
   return (
     <article
@@ -248,18 +250,19 @@ export function TimetableLesson({
         <LessonPopover
           title={title}
           trigger={(props) => (
-            <button
-              {...props}
-              type="button"
-              tabIndex={0}
-              className="timetable-lesson-content"
-              aria-description={
-                [teacher, group, description].filter(Boolean).join(", ") || undefined
-              }
-              title={[title, group, teacher, room, description].filter(Boolean).join(", ")}
-            >
-              {content}
-            </button>
+            <Tooltip label={[title, group, teacher, room, description].filter(Boolean).join(", ")}>
+              <button
+                {...props}
+                type="button"
+                tabIndex={0}
+                className="timetable-lesson-content"
+                aria-description={
+                  [teacher, group, description].filter(Boolean).join(", ") || undefined
+                }
+              >
+                {content}
+              </button>
+            </Tooltip>
           )}
         >
           {detail ?? (

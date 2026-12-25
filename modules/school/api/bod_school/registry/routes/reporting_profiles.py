@@ -22,6 +22,7 @@ from ..models import (
     RegistryProfileConfirmation,
     RegistryReportingRecord,
 )
+from ..report_access import ReportPermission, check_record_history, profile_permission
 from ..report_profile import (
     REFERENCE_DATE,
     bundle_revision,
@@ -45,7 +46,6 @@ from ..reporting_profiles import (
     ReportingRecordCreate,
     ReportingRecordRead,
     ReportProfileRead,
-    profile_permission,
     record_view,
     require_assignment,
     require_profile,
@@ -89,11 +89,12 @@ def import_codes(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.WRITE.for_actor(actor)
     current = service(
         session,
         "registry_code_list_versions",
         RegistryCodeListVersion,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -174,7 +175,7 @@ def import_codes(
             apply,
         )
 
-    result = current.transaction(actor, "registry.manage", action)
+    result = current.transaction(actor, permission, action)
     return result["items"]
 
 
@@ -190,7 +191,9 @@ def confirm_profile(
     session: SessionDep,
 ) -> object:
     permission = (
-        "registry.manage" if payload.role == "school" else "registry.profile.approve"
+        ReportPermission.APPROVE.for_actor(actor)
+        if payload.role == "school"
+        else "registry.profile.approve"
     )
     current = service(
         session,
@@ -231,7 +234,16 @@ def confirm_profile(
                 "registry.profile_scope_confirmed",
                 "registry_profile_confirmations",
                 str(entity.id),
-                after=entity.model_dump(mode="json"),
+                after=entity.model_dump(
+                    mode="json",
+                    include={
+                        "institution_id",
+                        "profile_id",
+                        "profile_revision",
+                        "role",
+                        "primary_file_only_applicable",
+                    },
+                ),
             )
             return ProfileConfirmationRead.model_validate(entity).model_dump(
                 mode="json"
@@ -258,7 +270,7 @@ def list_confirmations(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
-    permission = profile_permission(actor)
+    permission = profile_permission(actor, history=True)
     current = service(
         session,
         "registry_profile_confirmations",
@@ -268,7 +280,7 @@ def list_confirmations(
 
     def read(fresh: AccessContext) -> object:
         require_profile(profile_id)
-        if "registry.manage" not in fresh.permissions:
+        if permission == "registry.profile.approve":
             require_assignment(current.repo, fresh, institution_id)
         current.repo.one("registry_institutions", id=institution_id)
         table = current.repo.table("registry_profile_confirmations")
@@ -298,11 +310,12 @@ def create_record(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
+    permission = ReportPermission.WRITE.for_actor(actor)
     current = service(
         session,
         "registry_reporting_records",
         RegistryReportingRecord,
-        "registry.manage",
+        permission,
     )
 
     def action(fresh: AccessContext) -> dict[str, Any]:
@@ -410,18 +423,19 @@ def create_record(
             apply,
         )
 
-    return current.transaction(actor, "registry.manage", action)
+    return current.transaction(actor, permission, action)
 
 
 @router.get("/{profile_id}/records/{record_id}", response_model=ReportingRecordRead)
 def read_record(
     profile_id: str, record_id: UUID, actor: CurrentContextDep, session: SessionDep
 ) -> object:
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_reporting_records",
         RegistryReportingRecord,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> object:
@@ -432,9 +446,10 @@ def read_record(
             "Věta patří jinému profilu.",
             reason="registry_record_profile_mismatch",
         )
+        check_record_history(current, fresh, row)
         return record_view(current.repo, row, include_attributes=True)
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.get("/{profile_id}/records", response_model=list[ReportingRecordRead])
@@ -448,11 +463,12 @@ def list_records(
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_reporting_records",
         RegistryReportingRecord,
-        "registry.manage",
+        permission,
     )
 
     def read(fresh: AccessContext) -> object:
@@ -463,6 +479,8 @@ def list_records(
         )
         if student_id is not None:
             query = query.where(table.c.student_id == student_id)
+        if not latest_only:
+            current.access.require(fresh, ReportPermission.HISTORY.for_actor(fresh))
         if latest_only:
             correction = table.alias("correction")
             query = query.where(
@@ -479,7 +497,7 @@ def list_records(
             ).mappings()
         ]
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.get(
@@ -510,14 +528,16 @@ def field_guidance(
     actor: CurrentContextDep,
     session: SessionDep,
 ) -> object:
-    from ..collection_engine import generated_attributes, study_findings
+    from ..collection_engine import generated_attributes, latest_records, study_findings
     from ..report_profile import FIELDS, validate_record
+    from ..study_review import adjacent_records, study_warnings
 
+    permission = ReportPermission.READ.for_actor(actor)
     current = service(
         session,
         "registry_reporting_records",
         RegistryReportingRecord,
-        "registry.manage",
+        permission,
     )
     repo = current.repo
 
@@ -533,6 +553,7 @@ def field_guidance(
             row = payload.model_dump()
         else:
             row = repo.one("registry_reporting_records", id=record_id)
+            check_record_history(current, fresh, row)
             require(
                 row["profile_id"] == profile_id,
                 "Výkazová věta patří jinému profilu.",
@@ -605,11 +626,28 @@ def field_guidance(
                 else None,
             )
         issues = validate_record(attributes) + study_findings(history, row, attributes)
+        preceding = [
+            item
+            for item in latest_records(
+                repo,
+                row["institution_id"],
+                row["school_part"],
+                student_id=row["student_id"],
+            )
+            if adjacent_records(item, row)
+        ]
+        previous = (
+            decrypt(preceding[0]["encrypted_attributes"])
+            if len(preceding) == 1
+            else None
+        )
+        warnings = study_warnings(history, row, attributes, previous)
         result = []
         identity: UUID | None
         for spec in FIELDS:
             name = spec.name
             codes = [i.code for i in issues if i.field == name]
+            review = [i.code for i in warnings if i.field == name]
             condition = None
             if name == "STITEK" and attributes.get("KSTPR") == "D":
                 condition = "KSTPR=D"
@@ -635,6 +673,7 @@ def field_guidance(
                 spec.required
                 or condition
                 or codes
+                or review
                 or attributes.get(name)
                 or name in suggestions
             ):
@@ -664,11 +703,12 @@ def field_guidance(
                     code_list=spec.code_list,
                     suggested_value=value,
                     issues=codes,
+                    study_warnings=review,
                 )
             )
         return result
 
-    return current.transaction(actor, "registry.manage", read)
+    return current.transaction(actor, permission, read)
 
 
 @router.get("/institutions", response_model=list[InstitutionChoice])
@@ -687,7 +727,7 @@ def institution_choices(
         schools = current.repo.table("registry_institutions")
         grants = current.repo.table("registry_expert_assignments")
         query = select(schools.c.id, schools.c.name, schools.c.izo)
-        if "registry.manage" not in fresh.permissions:
+        if permission == "registry.profile.approve":
             query = query.join(grants, grants.c.institution_id == schools.c.id).where(
                 grants.c.user_id == fresh.user.id, grants.c.active.is_(True)
             )

@@ -97,7 +97,12 @@ function PublishDialog({ sourceId, title, lesson, close }: Props & { close: () =
             >
               <option value="">{t("channelChoice.choose")}</option>
               {options.map((row) => (
-                <option key={row.id} value={row.id}>
+                <option
+                  data-short-label={row.name}
+                  data-category={teamNames.get(row.team_id)}
+                  key={row.id}
+                  value={row.id}
+                >
                   {teamNames.get(row.team_id)} / {row.name}
                 </option>
               ))}

@@ -9,11 +9,12 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
+  usePageSeries,
   usePermissions,
   useQueryValue,
   useTranslation,
@@ -43,12 +44,20 @@ export function PeopleView() {
   const manage = can("school.manage");
   const canCreate = can("people.manage");
   const [term, search] = useState("");
-  const [offset, page] = useState(0);
+
   const [selected, select] = useState<PersonChoice[]>([]);
   const [editing, edit] = useQueryValue("person");
   const [single, open] = useState<PersonRead>();
   const [review, setReview] = useState(false);
-  const query = useQuery({ ...peopleQueries.list(term.trim(), offset), enabled: !editing });
+  const query = usePageSeries(
+    (offset) => ({ ...peopleQueries.list(term.trim(), offset), enabled: !editing }),
+    {
+      size: 30,
+      count: (p) => p.items.length,
+      total: (p) => p.total,
+      merge: (pages) => ({ ...pages[0], items: pages.flatMap((p) => p.items) }),
+    },
+  );
   const ids = new Set(selected.map((row) => row.person_id));
   const visible = query.data?.items ?? [];
   const remaining = visible.filter((row) => !ids.has(row.person_id));
@@ -98,7 +107,6 @@ export function PeopleView() {
         value={term}
         onChange={(event) => {
           search(event.target.value);
-          page(0);
         }}
       />
       {manage && (!!visible.length || !!selected.length) && (
@@ -195,14 +203,7 @@ export function PeopleView() {
           })}
         </ul>
       )}
-      <Pagination
-        count={query.data?.items.length ?? 0}
-        total={query.data?.total}
-        offset={offset}
-        pageSize={30}
-        pending={query.isFetching}
-        onChange={page}
-      />
+      <LoadMore {...query.continuation} />
     </Panel>
   );
 }

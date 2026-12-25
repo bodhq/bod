@@ -7,9 +7,9 @@ import type {
   WithdrawGrade,
 } from "@bod/api-client";
 
-import { useDomainCommand, usePagedCollection } from "@bod/core";
+import { useCollectionSeries, useDomainCommand } from "@bod/core";
 export const useGradeHistory = (id: string, enabled = true) =>
-  usePagedCollection<GradeHistoryRead>(
+  useCollectionSeries<GradeHistoryRead>(
     "grading",
     `/api/v1/grading/grades/${id}/history`,
     {},

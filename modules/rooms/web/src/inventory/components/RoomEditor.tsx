@@ -1,4 +1,6 @@
-import type { Row } from "@bod/core";
+import type { RoomImpactRequest } from "@bod/api-client";
+import type { ApiError, Row } from "@bod/core";
+import type { ImpactConfirmation } from "../../availability/hooks/useRoomImpactReview";
 
 import {
   Badge,
@@ -47,15 +49,16 @@ export function RoomEditor({
     capacity !== String(initial?.capacity ?? 30) ||
     type !== String(initial?.room_type_code ?? "") ||
     active !== (initial?.is_active !== false);
-  const save = useMutation({
-    mutationFn: () =>
-      onSave({
-        code: code.trim(),
-        name: name.trim() || null,
-        capacity: Number(capacity),
-        room_type_code: type,
-        is_active: active,
-      }),
+  const changes = {
+    code: code.trim(),
+    name: name.trim() || null,
+    capacity: Number(capacity),
+    room_type_code: type,
+    is_active: active,
+  } satisfies RoomImpactRequest["changes"];
+  const save = useMutation<void, ApiError, ImpactConfirmation | null>({
+    mutationFn: (confirmation) =>
+      onSave(confirmation ? { ...changes, impact_confirmation: confirmation } : changes),
   });
   useUnsavedChanges(changed && !save.isSuccess);
   const close = () => {
@@ -74,6 +77,7 @@ export function RoomEditor({
     return (
       <Dialog
         open
+        contentKey="impact"
         size="wide"
         title={moduleI18n.t("rooms:finder.impactTitle")}
         onClose={close}
@@ -81,24 +85,23 @@ export function RoomEditor({
       >
         <RoomImpactReview
           roomId={String(initial.id)}
-          changes={{
-            code: code.trim(),
-            name: name.trim() || null,
-            capacity: Number(capacity),
-            room_type_code: type,
-            is_active: active,
-          }}
+          changes={changes}
+          clearError={save.reset}
           pending={save.isPending}
           error={save.error}
-          onBack={() => setReview(false)}
+          onBack={() => {
+            save.reset();
+            setReview(false);
+          }}
           onClose={close}
-          onConfirm={() => save.mutate()}
+          onConfirm={(confirmation) => save.mutate(confirmation)}
         />
       </Dialog>
     );
   return (
     <Dialog
       open
+      contentKey="edit"
       title={initial ? moduleI18n.t("rooms:copy.editRoom") : moduleI18n.t("rooms:copy.newRoom")}
       onClose={close}
       busy={save.isPending}
@@ -109,7 +112,7 @@ export function RoomEditor({
         onSubmit={(event) => {
           event.preventDefault();
           if (initial && changed) setReview(true);
-          else save.mutate();
+          else save.mutate(null);
         }}
       >
         <section

@@ -13,7 +13,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   Panel,
   PanelHeader,
   RecordRow,
@@ -83,7 +83,7 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
         <EmptyState title={t("academic.emptyAdjustments")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 20).map((row) => {
+          {rows.slice(0, start + 20).map((row) => {
             const record = managed.data?.find((item) => item.id === row.id);
             return (
               <RecordRow
@@ -130,13 +130,7 @@ export function Adjustments({ grade }: { grade: GradeRead }) {
           })}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={20}
-        count={rows.slice(start, start + 20).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={20} total={rows.length} onChange={setOffset} />
       {revoking && <RevokeForm row={revoking} onClose={() => setRevoking(null)} />}
     </Panel>
   );

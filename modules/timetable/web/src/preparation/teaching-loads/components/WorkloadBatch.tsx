@@ -10,7 +10,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  Pagination,
+  MoreRows,
   RecordRow,
   SelectionPicker,
   useTranslation,
@@ -110,7 +110,7 @@ export function WorkloadBatch({
   const [accepted, setAccepted] = useState(false);
   const comparison = (
     <ul className="ui-plain-list">
-      {changes.slice(offset, offset + 12).map((change) => {
+      {changes.slice(0, offset + 12).map((change) => {
         const id = change.assignment_id ?? "";
         const updated = change.periods ?? {};
         return (
@@ -138,13 +138,7 @@ export function WorkloadBatch({
   const changesList = (
     <>
       {comparison}
-      <Pagination
-        offset={offset}
-        count={changes.slice(offset, offset + 12).length}
-        total={changes.length}
-        pageSize={12}
-        onChange={setOffset}
-      />
+      <MoreRows offset={offset} total={changes.length} pageSize={12} onChange={setOffset} />
     </>
   );
   const reset = () => {

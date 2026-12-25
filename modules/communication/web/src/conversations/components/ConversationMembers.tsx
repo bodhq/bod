@@ -4,8 +4,8 @@ import {
   AsyncList,
   EmptyState,
   ErrorState,
+  LoadMore,
   NavigationButton,
-  Pagination,
   queryContent,
   RecordRow,
   useAuthUser,
@@ -114,12 +114,7 @@ export function ConversationMembers({
           }
         </AsyncList>
       </div>
-      <Pagination
-        offset={members.offset}
-        count={members.data?.length ?? 0}
-        pending={members.isFetching}
-        onChange={members.setOffset}
-      />
+      <LoadMore {...members.continuation} />
     </div>
   );
 }

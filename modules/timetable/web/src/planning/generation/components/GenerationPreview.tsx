@@ -9,9 +9,10 @@ import {
   Dialog,
   EmptyState,
   ErrorState,
+  Input,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   PanelHeader,
   RecordRow,
   Select,
@@ -28,8 +29,10 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { weekdays } from "../../../grid/names";
 import { PlanningIssues } from "../../analysis/components/PlanningIssues";
 import { findingTitleKey, isPreferenceFinding } from "../../analysis/findings";
+import { CycleWeekChoice } from "../../editor/components/CycleWeekChoice";
 import { TimetableCanvas } from "../../editor/components/TimetableCanvas";
 import { useGenerationPreview } from "../hooks/useGenerationPreview";
 import { transferPairs } from "../review";
@@ -55,7 +58,7 @@ export function GenerationPreview({
   active: boolean;
   initialFilter?: GenerationFindingFilter;
 }) {
-  const { t, i18n } = useTranslation("timetable");
+  const { t } = useTranslation("timetable");
   const m = useGenerationPreview(model, runId, attempt, active ? null : resultRevision);
   useEffect(() => {
     if (m.query.data) onLoaded(m.query.data);
@@ -94,6 +97,10 @@ export function GenerationPreview({
     }
     setOffset(0);
     setFindingCode(undefined);
+  };
+  const searchChanges = (value: string) => {
+    m.setChangeSearch(value);
+    setOffset(0);
   };
   const [, setRule] = useQueryValue("rule");
   if (m.query.isPending)
@@ -203,10 +210,7 @@ export function GenerationPreview({
                 label={t("studio.group")}
                 searchable
                 value={m.groupId}
-                onValueChange={(value) => {
-                  m.setGroupId(value);
-                  m.setTeacherId("");
-                }}
+                onValueChange={m.setGroupId}
               >
                 <option value="">{t("workspace.allGroups")}</option>
                 {m.groups.map((group) => (
@@ -219,10 +223,7 @@ export function GenerationPreview({
                 label={t("studio.teacher")}
                 searchable
                 value={m.teacherId}
-                onValueChange={(value) => {
-                  m.setTeacherId(value);
-                  m.setGroupId("");
-                }}
+                onValueChange={m.setTeacherId}
               >
                 <option value="">{t("generator.allTeachers")}</option>
                 {[
@@ -235,19 +236,11 @@ export function GenerationPreview({
                   </option>
                 ))}
               </Select>
-              {(m.overview?.cycle_weeks.length ?? 0) > 1 && (
-                <Select
-                  label={t("studio.week")}
-                  value={m.week?.id ?? ""}
-                  onValueChange={m.setWeekId}
-                >
-                  {m.overview?.cycle_weeks.map((week) => (
-                    <option key={week.id} value={week.id}>
-                      {week.code}
-                    </option>
-                  ))}
-                </Select>
-              )}
+              <CycleWeekChoice
+                weeks={m.overview?.cycle_weeks ?? []}
+                value={m.week?.id ?? ""}
+                onChange={m.setWeekId}
+              />
             </>
           }
         />
@@ -281,15 +274,12 @@ export function GenerationPreview({
               pairs={pairs}
               weeks={data.after.cycle_weeks}
               offset={offset}
-              setOffset={(next) => {
-                setOffset(next);
-                reveal();
-              }}
+              setOffset={setOffset}
               locate={(id, key) => locate(id, "after", key)}
             />
           ) : (
             <PlanningIssues
-              issues={groupFindings ? findings : findings.slice(offset, offset + 10)}
+              issues={groupFindings ? findings : findings.slice(0, offset + 10)}
               grouped={groupFindings}
               context={{ ...m.calendar, entries: data.after.entries }}
               onLocate={(id) => locate(id)}
@@ -297,28 +287,42 @@ export function GenerationPreview({
             />
           )}
           {!groupFindings && !pairs?.length && (
-            <Pagination
-              offset={offset}
-              count={findings.slice(offset, offset + 10).length}
-              total={findings.length}
-              pageSize={10}
-              onChange={(next) => {
-                setOffset(next);
-                reveal();
-              }}
-            />
+            <MoreRows offset={offset} total={findings.length} pageSize={10} onChange={setOffset} />
           )}
         </>
       )}
       {view === "changes" && (
         <>
           {m.changes.length ? (
-            <p>{t("generator.identityHint")}</p>
+            <>
+              <p>{t("generator.identityHint")}</p>
+              <Input
+                type="search"
+                label={t("generator.findChange")}
+                value={m.changeSearch}
+                onChange={(event) => searchChanges(event.target.value)}
+              />
+              {m.changeSearch.trim() && (
+                <div className="page-actions">
+                  <span role="status">
+                    {m.matchingChanges.length
+                      ? t("generator.matchCount", {
+                          count: m.matchingChanges.length,
+                          total: m.changes.length,
+                        })
+                      : t("generator.noMatch")}
+                  </span>
+                  <NavigationButton size="default" onClick={() => searchChanges("")}>
+                    {t("generator.showEveryChange")}
+                  </NavigationButton>
+                </div>
+              )}
+            </>
           ) : (
             <EmptyState title={t("generator.noPlacementChanges")} />
           )}
           <ul className="ui-plain-list">
-            {m.changes.slice(offset, offset + 20).map((change) => {
+            {m.matchingChanges.slice(0, offset + 20).map((change) => {
               const row = change.after ?? change.before;
               const a = (change.after ? data.after : data.before).assignments.find(
                 (a) => a.teaching_assignment_id === row?.teaching_assignment_id,
@@ -330,10 +334,7 @@ export function GenerationPreview({
                 const week = snapshot.cycle_weeks.find((week) => week.id === entry.cycle_week_id);
                 return t("generator.changeTerm", {
                   week: week?.code ?? "",
-                  day: new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-                    weekday: "short",
-                    timeZone: "UTC",
-                  }).format(new Date(Date.UTC(2026, 0, 4 + Number(entry.day_of_week)))),
+                  day: weekdays()[Number(entry.day_of_week) - 1] ?? "",
                   position: time?.position ?? "",
                   time: time
                     ? t("review.timeRange", {
@@ -351,7 +352,9 @@ export function GenerationPreview({
                     subject: a?.subject_name ?? t("studio.teaching"),
                     group: a?.group_name ?? "",
                   })}
-                  metadata={t(`generator.change.${change.kind}`)}
+                  metadata={[t(`generator.change.${change.kind}`), a?.teacher_name]
+                    .filter(Boolean)
+                    .join(", ")}
                   actions={
                     row && (
                       <NavigationButton
@@ -375,15 +378,11 @@ export function GenerationPreview({
               );
             })}
           </ul>
-          <Pagination
+          <MoreRows
             offset={offset}
-            count={m.changes.slice(offset, offset + 20).length}
-            total={m.changes.length}
+            total={m.matchingChanges.length}
             pageSize={20}
-            onChange={(next) => {
-              setOffset(next);
-              reveal();
-            }}
+            onChange={setOffset}
           />
         </>
       )}

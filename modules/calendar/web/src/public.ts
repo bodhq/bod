@@ -1,1 +1,16 @@
-export {};
+import type { EventRead } from "@bod/api-client";
+import type { ComponentType } from "react";
+
+declare module "@bod/core" {
+  interface ModuleExtensions {
+    "calendar.teaching-impact": ComponentType<{
+      event: EventRead;
+      onDirtyChange?: (dirty: boolean) => void;
+    }>;
+    "calendar.reservation-impact": ComponentType<{
+      id: string;
+      starts_at: string;
+      ends_at: string;
+    }>;
+  }
+}

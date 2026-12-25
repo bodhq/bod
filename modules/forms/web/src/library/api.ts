@@ -2,19 +2,31 @@ import type {
   ChangeResponse,
   ContextCreate,
   CreateForm,
-  FormProgress,
-  FormVersionRead,
   ManageVersion,
   Respond,
   ResponseRead,
-  ResponseRevisionRead,
   RevisionCommand,
   SaveResponseDraft,
   UpdateDraft,
 } from "@bod/api-client";
 
 import {
+  changeResponseApiV1FormsVersionsVersionIdResponsesResponseIdChangePost,
+  createApiV1FormsPost,
+  createContextApiV1FormsVersionsVersionIdContextPost,
+  exportApiV1FormsVersionsVersionIdExportGet,
+  fieldRulesApiV1FormsFieldRulesGet,
+  formsApiV1FormsGet,
   getResponseDraftApiV1FormsVersionsVersionIdResponseDraftGet,
+  manageVersionApiV1FormsVersionsVersionIdLifecyclePost,
+  newVersionApiV1FormsFormIdVersionsPost,
+  progressApiV1FormsVersionsVersionIdProgressGet,
+  publishApiV1FormsVersionsVersionIdPublishPost,
+  respondApiV1FormsVersionsVersionIdResponsesPost,
+  responseHistoryApiV1FormsVersionsVersionIdResponsesResponseIdHistoryGet,
+  responsesApiV1FormsVersionsVersionIdResponsesGet,
+  saveResponseDraftApiV1FormsVersionsVersionIdResponseDraftPut,
+  updateDraftApiV1FormsVersionsVersionIdPatch,
   versionDetailApiV1FormsVersionsVersionIdGet,
 } from "@bod/api-client/sdk.gen";
 import {
@@ -23,18 +35,31 @@ import {
   apiNullableData,
   collectPages,
   downloadText,
-  request,
+  PAGE_SIZE,
   useDomainCommand,
-  usePagedCollection,
+  usePagedRows,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
+
+export function useFieldRules() {
+  return useQuery({
+    queryKey: ["forms", "field-rules"],
+    queryFn: async ({ signal }) =>
+      apiData(await fieldRulesApiV1FormsFieldRulesGet({ client: apiClient, signal })),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export const useForms = () =>
   useQuery({
     queryKey: ["forms", "inbox"],
     queryFn: ({ signal }) =>
       collectPages(
-        (offset, limit) =>
-          request<FormVersionRead[]>("GET", "/api/v1/forms", { signal, query: { offset, limit } }),
+        async (offset, limit) =>
+          apiData(
+            await formsApiV1FormsGet({ client: apiClient, signal, query: { offset, limit } }),
+          ),
         signal,
       ),
   });
@@ -55,61 +80,167 @@ export const useFormVersion = (id: string) =>
   });
 
 export const useResponses = (id: string, enabled = true) =>
-  usePagedCollection<ResponseRead>("forms", `/api/v1/forms/versions/${id}/responses`, {}, enabled);
+  usePagedRows<ResponseRead>((offset) => ({
+    queryKey: ["forms", "responses", id, offset],
+    enabled,
+    queryFn: async ({ signal }) =>
+      apiData(
+        await responsesApiV1FormsVersionsVersionIdResponsesGet({
+          client: apiClient,
+          signal,
+          path: { version_id: id },
+          query: { offset, limit: PAGE_SIZE },
+        }),
+      ),
+  }));
 export const useMyResponse = (id: string, user: string | undefined, enabled: boolean) =>
   useQuery({
     queryKey: ["forms", "my-response", id, user],
     enabled: enabled && !!user,
     queryFn: async ({ signal }) => {
-      const rows = await request<ResponseRead[]>("GET", `/api/v1/forms/versions/${id}/responses`, {
-        signal,
-        query: { responded_by: user ?? "", status: "submitted", limit: 1 },
-      });
+      if (!user) return null;
+      const rows = apiData(
+        await responsesApiV1FormsVersionsVersionIdResponsesGet({
+          client: apiClient,
+          path: { version_id: id },
+          signal,
+          query: { responded_by: user, status: "submitted", limit: 1 },
+        }),
+      );
       return rows.find((row) => row.responded_by === user && row.status === "submitted") ?? null;
     },
   });
 export function useFormActions() {
   const command = useDomainCommand("forms");
+  function send<T extends Record<string, unknown>>(
+    key: readonly string[],
+    body: T,
+    execute: (data: T & { command_id: string }) => Promise<unknown>,
+  ) {
+    return command.mutateAsync({
+      key,
+      body,
+      execute: (command_id) => execute({ ...body, command_id }),
+    });
+  }
   return {
     ...command,
     context: (id: string, body: Omit<ContextCreate, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/forms/versions/${id}/context`, body }),
+      send(["context", id], body, async (data) =>
+        apiData(
+          await createContextApiV1FormsVersionsVersionIdContextPost({
+            client: apiClient,
+            path: { version_id: id },
+            body: data,
+          }),
+        ),
+      ),
     updateDraft: (id: string, body: Omit<UpdateDraft, "command_id">) =>
-      command.mutateAsync({ method: "PATCH", path: `/api/v1/forms/versions/${id}`, body }),
+      send(["updateDraft", id], body, async (data) =>
+        apiData(
+          await updateDraftApiV1FormsVersionsVersionIdPatch({
+            client: apiClient,
+            path: { version_id: id },
+            body: data,
+          }),
+        ),
+      ),
     lifecycle: (id: string, body: Omit<ManageVersion, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/forms/versions/${id}/lifecycle`, body }),
+      send(["lifecycle", id], body, async (data) =>
+        apiData(
+          await manageVersionApiV1FormsVersionsVersionIdLifecyclePost({
+            client: apiClient,
+            path: { version_id: id },
+            body: data,
+          }),
+        ),
+      ),
     saveResponseDraft: (id: string, body: Omit<SaveResponseDraft, "command_id">) =>
-      command.mutateAsync({
-        method: "PUT",
-        path: `/api/v1/forms/versions/${id}/response-draft`,
-        body,
-      }),
+      send(["saveResponseDraft", id], body, async (data) =>
+        apiData(
+          await saveResponseDraftApiV1FormsVersionsVersionIdResponseDraftPut({
+            client: apiClient,
+            path: { version_id: id },
+            body: data,
+          }),
+        ),
+      ),
     changeResponse: (id: string, responseId: string, body: Omit<ChangeResponse, "command_id">) =>
-      command.mutateAsync({
-        path: `/api/v1/forms/versions/${id}/responses/${responseId}/change`,
-        body,
-      }),
+      send(["changeResponse", id, responseId], body, async (data) =>
+        apiData(
+          await changeResponseApiV1FormsVersionsVersionIdResponsesResponseIdChangePost({
+            client: apiClient,
+            path: { version_id: id, response_id: responseId },
+            body: data,
+          }),
+        ),
+      ),
     create: (body: Omit<CreateForm, "command_id">) =>
-      command.mutateAsync({ path: "/api/v1/forms", body }),
+      send(["create"], body, async (data) =>
+        apiData(
+          await createApiV1FormsPost({
+            client: apiClient,
+            body: data,
+          }),
+        ),
+      ),
     version: (id: string, body: Omit<CreateForm, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/forms/${id}/versions`, body }),
+      send(["version", id], body, async (data) =>
+        apiData(
+          await newVersionApiV1FormsFormIdVersionsPost({
+            client: apiClient,
+            path: { form_id: id },
+            body: data,
+          }),
+        ),
+      ),
     publish: (id: string, body: Omit<RevisionCommand, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/forms/versions/${id}/publish`, body }),
+      send(["publish", id], body, async (data) =>
+        apiData(
+          await publishApiV1FormsVersionsVersionIdPublishPost({
+            client: apiClient,
+            path: { version_id: id },
+            body: data,
+          }),
+        ),
+      ),
     respond: (id: string, body: Omit<Respond, "command_id">) =>
-      command.mutateAsync({ path: `/api/v1/forms/versions/${id}/responses`, body }),
+      send(["respond", id], body, async (data) =>
+        apiData(
+          await respondApiV1FormsVersionsVersionIdResponsesPost({
+            client: apiClient,
+            path: { version_id: id },
+            body: data,
+          }),
+        ),
+      ),
   };
 }
 export function useFormExport() {
   return useMutation({
     retry: false,
     mutationFn: async ({ id, title }: { id: string; title: string }) => {
-      const csv = await request<string>("GET", `/api/v1/forms/versions/${id}/export`, {});
+      const csv = apiData(
+        await exportApiV1FormsVersionsVersionIdExportGet({
+          client: apiClient,
+          path: { version_id: id },
+        }),
+      );
       downloadText(`${title}.csv`, csv, "text/csv;charset=utf-8");
     },
   });
 }
 
 export const formApi = {
+  submitted: async (id: string, offset: number, signal: AbortSignal) =>
+    apiData(
+      await responsesApiV1FormsVersionsVersionIdResponsesGet({
+        client: apiClient,
+        signal,
+        path: { version_id: id },
+        query: { status: "submitted", limit: PAGE_SIZE, offset },
+      }),
+    ),
   draft: async (id: string, signal?: AbortSignal) => {
     const result = await getResponseDraftApiV1FormsVersionsVersionIdResponseDraftGet({
       client: apiClient,
@@ -118,15 +249,22 @@ export const formApi = {
     });
     return apiNullableData(result);
   },
-  progress: (id: string, offset: number, signal?: AbortSignal) =>
-    request<FormProgress>("GET", `/api/v1/forms/versions/${id}/progress`, {
-      query: { offset, limit: 50 },
-      signal,
-    }),
-  history: (versionId: string, responseId: string, offset: number, signal?: AbortSignal) =>
-    request<ResponseRevisionRead[]>(
-      "GET",
-      `/api/v1/forms/versions/${versionId}/responses/${responseId}/history`,
-      { query: { offset, limit: 50 }, signal },
+  progress: async (id: string, offset: number, signal?: AbortSignal) =>
+    apiData(
+      await progressApiV1FormsVersionsVersionIdProgressGet({
+        client: apiClient,
+        path: { version_id: id },
+        query: { offset, limit: PAGE_SIZE },
+        signal,
+      }),
+    ),
+  history: async (versionId: string, responseId: string, offset: number, signal?: AbortSignal) =>
+    apiData(
+      await responseHistoryApiV1FormsVersionsVersionIdResponsesResponseIdHistoryGet({
+        client: apiClient,
+        path: { version_id: versionId, response_id: responseId },
+        query: { offset, limit: PAGE_SIZE },
+        signal,
+      }),
     ),
 };

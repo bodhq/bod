@@ -33,6 +33,7 @@
   }
   /* ikony zustavaji na ose pruhu i behem zmeny sirky */
   .app-sidebar {
+    --focus-scroll-margin: 0px;
     display: flex;
     flex-direction: column;
     gap: var(--nav-gap);
@@ -107,7 +108,6 @@
     min-height: var(--sidebar-row);
     font-size: var(--bod-type-navigation);
     font-weight: var(--bod-type-medium);
-    scroll-margin: 0;
   }
   .sidebar-search > svg,
   .app-sidebar > .nav-list .nav-link > :is(svg, .sidebar-placeholder-icon) {
@@ -387,9 +387,6 @@
     background-color: var(--theme-surface-0);
     transition: background-color var(--bod-motion-surface) ease;
   }
-  .app-main:has(.module-layout[data-layout="workspace"]) {
-    background-color: var(--theme-surface-100);
-  }
   .module-topbar,
   .ui-safe-inline {
     margin-inline: calc(-1 * var(--main-safe-start, 0px)) calc(-1 * var(--main-safe-end, 0px));
@@ -489,6 +486,15 @@
   }
   .mobile-navigation .app-sidebar {
     --sidebar-row: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    --brand-inset: var(--bod-space-3);
+    --brand-top: max(var(--brand-inset), var(--bod-safe-top));
+    --brand-height: max(
+      var(--sidebar-end-row),
+      var(--brand-top) +
+      var(--bod-layout-touch) +
+      var(--brand-inset)
+    );
+    scroll-padding-block: calc(var(--brand-height) + var(--bod-space-1)) var(--bod-space-2);
     display: flex;
     flex: 1;
     min-height: 0;
@@ -505,7 +511,7 @@
     z-index: 1;
     flex-shrink: 0;
     gap: var(--bod-space-4);
-    padding: max(var(--bod-space-3), var(--bod-safe-top)) 0 var(--bod-space-3);
+    padding: var(--brand-top) 0 var(--brand-inset);
     background: var(--surface-navigation);
   }
   .mobile-navigation .app-sidebar > .nav-list:not(.sidebar-overview) {
@@ -515,10 +521,12 @@
   @media (height < 480px) {
     .mobile-navigation .app-sidebar {
       --sidebar-row: var(--bod-layout-touch);
+      --brand-inset: var(--bod-space-1);
       padding-block-end: max(var(--bod-space-2), var(--bod-safe-bottom));
     }
-    .mobile-navigation .sidebar-brand {
-      padding-block: max(var(--bod-space-1), var(--bod-safe-top)) var(--bod-space-1);
+    .mobile-navigation .app-sidebar > .nav-list:not(.sidebar-overview) {
+      flex: 1 0 auto;
+      overflow: visible;
     }
     .mobile-navigation .sidebar-user {
       row-gap: var(--bod-space-1);

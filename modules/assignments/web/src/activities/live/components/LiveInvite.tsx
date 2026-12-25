@@ -1,0 +1,41 @@
+import { QrCode, useTranslation } from "@bod/core";
+
+export function LiveInvite({
+  id,
+  code,
+  title,
+}: {
+  title: string;
+  id: string;
+  code?: string | null;
+}) {
+  const { t } = useTranslation("assignments");
+  const link = new URL("/app/assignments", window.location.origin);
+  link.searchParams.set("assignmentArea", "live");
+  link.searchParams.set("liveSession", id);
+
+  return (
+    <div className="live-invite">
+      <div className="live-invitation">
+        <h2 data-long={title.length > 32}>{title}</h2>
+        <p>{t(code ? "game.scan" : "game.scanOnly")}</p>
+        {code && (
+          <div className="live-code">
+            <span>{t("activity.joinCode")}</span>
+            <strong dir="ltr" data-long={code.length > 10}>
+              {code}
+            </strong>
+          </div>
+        )}
+      </div>
+      <div className="live-qr">
+        <QrCode
+          size={480}
+          value={link.href}
+          label={t("game.qr")}
+          unavailable={t("game.qrUnavailable")}
+        />
+      </div>
+    </div>
+  );
+}

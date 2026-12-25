@@ -6,8 +6,8 @@ import {
   DetailSection,
   EmptyState,
   Input,
+  MoreRows,
   NavigationButton,
-  Pagination,
   RecordRow,
   rowLabel,
   Select,
@@ -126,7 +126,7 @@ export function RolloverPreferences({ model: m }: { model: YearRolloverModel }) 
               }}
             />
             <ul className="ui-plain-list">
-              {filtered.slice(start, start + m.pageSize).map((rule) => {
+              {filtered.slice(0, start + m.pageSize).map((rule) => {
                 const labels = context(rule);
                 return (
                   <RecordRow key={rule.id} title={ruleName(rule)}>
@@ -151,12 +151,11 @@ export function RolloverPreferences({ model: m }: { model: YearRolloverModel }) 
               })}
             </ul>
             {!filtered.length && <EmptyState title={t("rollover.noMatches")} />}
-            <Pagination
+            <MoreRows
               label={t("rollover.preferenceTitle")}
               offset={start}
               pageSize={m.pageSize}
               total={filtered.length}
-              count={filtered.slice(start, start + m.pageSize).length}
               onChange={setOffset}
             />
           </>

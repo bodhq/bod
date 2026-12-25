@@ -82,7 +82,12 @@ export function AssignmentRequestForm({
           >
             <option value="">{t("assignmentRequests.choose")}</option>
             {choices.data.map((row) => (
-              <option key={courseKey(row)} value={courseKey(row)}>
+              <option
+                data-short-label={[row.source_group_name, row.target_school_year_name].join(", ")}
+                data-category={row.subject_name}
+                key={courseKey(row)}
+                value={courseKey(row)}
+              >
                 {[row.source_group_name, row.subject_name, row.target_school_year_name].join(", ")}
               </option>
             ))}

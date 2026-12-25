@@ -1,65 +1,80 @@
 import os
 import re
-from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
-from zipfile import BadZipFile, ZipFile
 
+from bod_core.config import settings
 from bod_core.exceptions import AppException, ErrorCode
 
-MAX_FILE_BYTES = 25 * 1024 * 1024
-SIGNATURES = {
-    "application/pdf": b"%PDF-",
-    "image/png": b"\x89PNG\r\n\x1a\n",
-    "image/jpeg": b"\xff\xd8\xff",
-}
-OFFICE_TYPES = {
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": (
-        "word/document.xml"
-    ),
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": (
-        "xl/workbook.xml"
-    ),
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation": (
-        "ppt/presentation.xml"
-    ),
-}
-ALLOWED_TYPES = (*SIGNATURES, "text/plain", "text/csv", *OFFICE_TYPES)
+from .antivirus import scan
+from .archives import validate_archive
+from .formats import (
+    EXTENSIONS,
+    IMAGE_TYPES,
+    MAX_FILE_BYTES,
+    OFFICE_TYPES,
+    OPEN_DOCUMENT,
+    SOURCE_TYPES,
+    SVG,
+    TEXT_TYPES,
+    valid_image,
+    valid_recording,
+    valid_svg,
+    valid_text,
+)
 
 
-def validate_file(data: bytes, content_type: str) -> None:
-    if not data or len(data) > MAX_FILE_BYTES:
+def validate_size(size: int) -> None:
+    if not 0 < size <= MAX_FILE_BYTES:
         raise AppException(
             413, ErrorCode.MEDIA_FILE_TOO_LARGE, "Soubor musí mít 1 bajt až 25 MiB."
         )
-    if content_type in SIGNATURES and data.startswith(SIGNATURES[content_type]):
-        return
-    if content_type in {"text/plain", "text/csv"}:
-        try:
-            text = data.decode("utf-8")
-            if "\x00" not in text:
-                return
-        except UnicodeDecodeError:
-            pass
-    if content_type in OFFICE_TYPES:
-        try:
-            with ZipFile(BytesIO(data)) as archive:
-                files = archive.infolist()
-                names = {item.filename for item in files}
-                if (
-                    len(files) <= 2000
-                    and sum(item.file_size for item in files) <= 100 * 1024 * 1024
-                    and "[Content_Types].xml" in names
-                    and OFFICE_TYPES[content_type] in names
-                    and all(not item.flag_bits & 1 for item in files)
-                ):
-                    return
-        except (BadZipFile, ValueError):
-            pass
-    raise AppException(
+
+
+def validate_file(data: bytes, content_type: str, filename: str | None = None) -> None:
+    validate_size(len(data))
+    extensions = EXTENSIONS.get(content_type)
+    if not extensions or (
+        filename is not None and Path(filename).suffix[1:].lower() not in extensions
+    ):
+        raise unsupported()
+
+    archive = (
+        content_type == "application/zip"
+        or content_type in OFFICE_TYPES
+        or content_type in OPEN_DOCUMENT
+    )
+    if archive:
+        validate_archive(data, content_type)
+    elif content_type == SVG:
+        if not valid_svg(data):
+            raise unsupported()
+    elif content_type == "application/pdf":
+        if not data.startswith(b"%PDF-"):
+            raise unsupported()
+    elif content_type in TEXT_TYPES:
+        if not valid_text(data, content_type):
+            raise unsupported()
+    elif content_type not in IMAGE_TYPES and not valid_recording(data, content_type):
+        raise unsupported()
+
+    # archivy, zdrojove soubory a SVG kontrolujeme i v samostatnem vyvojovem API
+    if (
+        settings.clamav_host
+        or archive
+        or content_type in SOURCE_TYPES
+        or content_type == SVG
+    ):
+        scan(data)
+    if content_type in IMAGE_TYPES and not valid_image(data, content_type):
+        raise unsupported()
+
+
+def unsupported() -> AppException:
+    return AppException(
         415,
         ErrorCode.MEDIA_UNSUPPORTED_TYPE,
-        "Soubor musí odpovídat podporovanému formátu a uvedenému typu obsahu.",
+        "Soubor musí odpovídat podporovanému formátu, příponě a uvedenému typu obsahu.",
     )
 
 

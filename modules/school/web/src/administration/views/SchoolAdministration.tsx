@@ -22,6 +22,7 @@ import {
 import { administrationQueries } from "../api";
 import { CodeLists } from "../collections/components/CodeLists";
 import { CollectionsView } from "../collections/views/CollectionsView";
+import { ExpertReview } from "../collections/views/ExpertReview";
 import { DocumentsView } from "../documents/views/DocumentsView";
 import { StudyHistory } from "../history/views/StudyHistory";
 import { IncidentsView } from "../incidents/views/IncidentsView";
@@ -39,6 +40,7 @@ export function SchoolAdministration({
   if (section === "incidents") return <IncidentsView />;
   if (section === "people") return <PeopleView />;
   if (section === "issuance") return <IssuedAccess />;
+  if (section === "approvals") return <ExpertReview />;
   if (section === "codeLists") return <CodeLists />;
   return <RegistryAdministration key={section} section={section} onProfile={onProfile} />;
 }
@@ -146,7 +148,7 @@ function RegistryAdministration({
       ) : section === "documents" ? (
         <DocumentsView key={institution.id} institution={institution.id} />
       ) : section === "collections" ? (
-        <CollectionsView key={institution.id} institution={institution.id} />
+        <CollectionsView key={institution.id} institution={institution} />
       ) : (
         <StudyHistory key={institution.id} institution={institution.id} />
       )}

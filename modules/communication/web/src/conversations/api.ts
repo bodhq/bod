@@ -10,8 +10,8 @@ import {
   collectPages,
   request,
   useAuthUser,
+  useCollectionSeries,
   useDomainCommand,
-  usePagedCollection,
 } from "@bod/core";
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -31,7 +31,7 @@ export function conversationTitle(item: ConversationView, userId?: string) {
 }
 
 export function useRecentConversations(enabled: boolean) {
-  return usePagedCollection<ConversationView>("communication", conversationsPath, {}, enabled);
+  return useCollectionSeries<ConversationView>("communication", conversationsPath, {}, enabled);
 }
 export function useConversationTitles(enabled: boolean) {
   const client = useQueryClient();
@@ -48,7 +48,7 @@ export function useConversationTitles(enabled: boolean) {
 export function useConversations(q = "", unreadOnly = false) {
   const live = useCommunicationLive();
   const path = conversationsPath;
-  const list = usePagedCollection<ConversationView>(
+  const list = useCollectionSeries<ConversationView>(
     "communication",
     path,
     q ? { q } : {},
@@ -70,7 +70,7 @@ export function useConversations(q = "", unreadOnly = false) {
       return all.filter((row) => (row.unread_count ?? 0) > 0);
     },
   });
-  return unreadOnly ? { ...unread, offset: 0, setOffset: list.setOffset } : list;
+  return unreadOnly ? { ...unread, continuation: undefined } : list;
 }
 export function useConversationsById(ids: string[]) {
   const live = useCommunicationLive();
@@ -116,7 +116,7 @@ export function useConversation(id: string, enabled: boolean) {
   });
 }
 export const useMembers = (id: string, enabled = true) =>
-  usePagedCollection<MemberRead>(
+  useCollectionSeries<MemberRead>(
     "communication",
     `/api/v1/communication/conversations/${id}/members`,
     {},

@@ -12,8 +12,8 @@ import {
   ErrorState,
   Input,
   LoadingState,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Panel,
   PanelHeader,
   RecordRow,
@@ -93,7 +93,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
         <EmptyState title={t("academic.emptyDrafts")} />
       ) : (
         <ul className="ui-plain-list">
-          {rows.slice(start, start + 20).map((row) => (
+          {rows.slice(0, start + 20).map((row) => (
             <RecordRow
               key={row.id}
               title={t("academic.valueTitle", { value: row.proposed_value })}
@@ -109,13 +109,7 @@ export function ClassificationDrafts({ grade }: { grade: GradeRead }) {
           ))}
         </ul>
       )}
-      <Pagination
-        offset={start}
-        pageSize={20}
-        count={rows.slice(start, start + 20).length}
-        total={rows.length}
-        onChange={setOffset}
-      />
+      <MoreRows offset={start} pageSize={20} total={rows.length} onChange={setOffset} />
     </Panel>
   );
 }
@@ -204,7 +198,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
               onChange={(e) => setSelected(e.target.checked ? rows.map((row) => row.id) : [])}
             />
             <ul className="ui-plain-list">
-              {rows.slice(start, start + 30).map((row) => (
+              {rows.slice(0, start + 30).map((row) => (
                 <RecordRow
                   key={row.id}
                   title={
@@ -229,13 +223,7 @@ function DraftForm({ grade, onClose }: { grade: GradeRead; onClose: () => void }
                 </RecordRow>
               ))}
             </ul>
-            <Pagination
-              offset={start}
-              pageSize={30}
-              count={rows.slice(start, start + 30).length}
-              total={rows.length}
-              onChange={setOffset}
-            />
+            <MoreRows offset={start} pageSize={30} total={rows.length} onChange={setOffset} />
           </>
         )}
       </DetailSection>

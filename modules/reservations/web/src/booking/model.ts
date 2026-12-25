@@ -1,5 +1,10 @@
+import { zReserve, zSeriesPreviewInput } from "@bod/api-client/zod.gen";
 import { schoolInstant } from "@bod/core";
 
+export const initialQuantity = zReserve.shape.quantity.parse(undefined);
+export const quantityRule = zReserve.shape.quantity.unwrap().unwrap();
+export const repeatRule = zSeriesPreviewInput.shape.repeat_count;
+export const purposeLimit = zReserve.shape.purpose.maxLength ?? undefined;
 export function bookingInterval(from: string, to: string) {
   if (!from || !to) return null;
   try {

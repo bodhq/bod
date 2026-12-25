@@ -103,8 +103,22 @@ def snapshot_view(
 ) -> dict[str, Any]:
     payload = decrypt(row["encrypted_payload"])
     if include_evidence:
+        # starsi snimky mohou obsahovat historii i za jine casti skoly
+        relevant = {
+            issue["student_id"]
+            for issue in row["issues"]
+            if issue["code"] == "registry_student_reporting_data_missing"
+            and issue.get("student_id")
+        }
         for record in payload["records"]:
             record["attributes"]["RODC"] = None
+            relevant.add(record["student_id"])
+        if "study_events" in payload:
+            payload["study_events"] = [
+                event
+                for event in payload["study_events"]
+                if event["student_id"] in relevant
+            ]
     passed = not any(issue["severity"] == "error" for issue in row["issues"])
     results = sorted(
         [

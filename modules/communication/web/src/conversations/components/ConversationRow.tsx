@@ -11,6 +11,7 @@ import {
   SelectionButton,
   Skeleton,
   schoolDay,
+  Tooltip,
   timeLabel,
   today,
   useAuthUser,
@@ -26,7 +27,13 @@ import {
 import { useOutbox } from "../../messages/components/Outbox";
 import { eventLabel } from "../../references/event-label";
 
-export function ConversationPreview({ conversation }: { conversation: ConversationView }) {
+export function ConversationPreview({
+  conversation,
+  channel = false,
+}: {
+  conversation: ConversationView;
+  channel?: boolean;
+}) {
   const { t } = useTranslation("communication");
   const user = useAuthUser();
   const { id, last_message: last } = conversation;
@@ -40,24 +47,29 @@ export function ConversationPreview({ conversation }: { conversation: Conversati
       : last?.body || (last?.has_attachments ? t("workspace.attachmentOnly") : "");
   const text = delivery
     ? t(delivery.error ? "chat.failed" : "chat.sending")
-    : draft.body.trim() || draft.files.length || draft.records?.length
+    : draft.body.trim() || draft.files.length || draft.records?.length || draft.reply
       ? t("workspace.draftPreview", {
-          body: draft.body.trim() || draft.records?.[0]?.title || t("chat.oneFile"),
+          body:
+            draft.body.trim() ||
+            draft.records?.[0]?.title ||
+            (draft.files.length ? t("chat.oneFile") : t("reply")),
         })
       : last?.sent_by === user?.id && preview
         ? t("chat.sentByYou", { body: preview })
         : conversation.kind === "group" && last?.sender_name && preview
           ? `${last.sender_name}: ${preview}`
-          : preview || t("startConversation");
-  return <small>{text}</small>;
+          : preview || (channel && !last ? "" : t("startConversation"));
+  return text ? <small>{text}</small> : null;
 }
 
 export function ConversationTime({ conversation }: { conversation: ConversationView }) {
   const activity = conversation.last_activity_at ?? conversation.last_message?.created_at;
   return activity ? (
-    <time dateTime={activity} title={dateLabel(activity, true)}>
-      {schoolDay(activity) === today() ? timeLabel(activity) : dateLabel(activity)}
-    </time>
+    <Tooltip label={dateLabel(activity, true)}>
+      <time dateTime={activity}>
+        {schoolDay(activity) === today() ? timeLabel(activity) : dateLabel(activity)}
+      </time>
+    </Tooltip>
   ) : null;
 }
 
@@ -89,6 +101,7 @@ export function ConversationRow({
   return (
     <li {...contextSurface} data-chat-row="" data-unread={unread > 0 && !muted} data-muted={muted}>
       <SelectionButton
+        data-pane-trigger=""
         variant="list"
         selected={selected}
         onClick={onOpen}
@@ -113,10 +126,12 @@ export function ConversationRow({
           <span className="communication-conversation-heading">
             <strong>{pending && !title ? <Skeleton /> : name}</strong>
             {muted && <BellOff size={13} aria-label={t("chat.mutedChat")} />}
-            <ConversationTime conversation={conversation} />
+            {(!channel || conversation.last_message) && (
+              <ConversationTime conversation={conversation} />
+            )}
           </span>
           <span className="communication-last">
-            <ConversationPreview conversation={conversation} />
+            <ConversationPreview conversation={conversation} channel={channel} />
             {unread > 0 && (
               <span
                 className="communication-counter"

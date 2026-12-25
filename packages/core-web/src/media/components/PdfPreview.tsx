@@ -1,5 +1,4 @@
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import type { ReactNode } from "react";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -66,12 +65,10 @@ export function PdfPreview({
   src,
   name,
   onError,
-  tools,
 }: {
   src: string;
   name: string;
   onError: () => void;
-  tools: ReactNode;
 }) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -170,23 +167,20 @@ export function PdfPreview({
     <MediaViewport
       ready={rendered === page}
       onZoomSettled={setZoom}
-      tools={
-        <>
-          {tools}
-          {count > 1 && (
-            <MediaPager
-              kind="page"
-              current={page}
-              count={count}
-              select={(next) => {
-                setZoom(1);
-                setRendered(0);
-                setPageText("");
-                setPage(next);
-              }}
-            />
-          )}
-        </>
+      pages={
+        count > 1 && (
+          <MediaPager
+            kind="page"
+            current={page}
+            count={count}
+            select={(next) => {
+              setZoom(1);
+              setRendered(0);
+              setPageText("");
+              setPage(next);
+            }}
+          />
+        )
       }
     >
       {rendered !== page && <LoadingState layout="inline" />}

@@ -16,8 +16,8 @@ import {
   type DateRangeValue,
   request,
   schoolInstant,
+  useCollectionSeries,
   useDomainCommand,
-  usePagedCollection,
   useTranslation,
 } from "@bod/core";
 import { type QueryKey, useInfiniteQuery } from "@tanstack/react-query";
@@ -135,7 +135,7 @@ export function useSavedMessages(visible: number, searching: boolean) {
   return { ...source, data, loadMore };
 }
 export const useMessageHistory = (id: string, enabled: boolean) =>
-  usePagedCollection<MessageHistoryRead>(
+  useCollectionSeries<MessageHistoryRead>(
     "communication",
     `/api/v1/communication/messages/${id}/history`,
     {},

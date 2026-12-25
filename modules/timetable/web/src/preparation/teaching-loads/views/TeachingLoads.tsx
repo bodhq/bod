@@ -7,6 +7,8 @@ import {
   ButtonLink,
   Checkbox,
   DataTable,
+  type DataTableColumn,
+  DisclosureSummary,
   Distribution,
   EmptyState,
   ErrorState,
@@ -17,6 +19,7 @@ import {
   Panel,
   PanelHeader,
   RecordDialog,
+  type Row,
   Select,
   usePermissions,
   useRecordScope,
@@ -51,7 +54,9 @@ export function TeachingLoads({
   const canEdit = can("timetable.edit");
   const {
     focused,
-    clearFocus,
+    filtered,
+    clearFilters,
+    missingGroup,
     groupsAvailable,
     qualificationTeachers,
     qualificationSubjects,
@@ -95,6 +100,13 @@ export function TeachingLoads({
         )}
       </Panel>
     );
+  if (missingGroup && !editingBatch)
+    return (
+      <EmptyState
+        title={t("loads.unavailableGroup")}
+        action={<Button onClick={clearFilters}>{t("loads.showAll")}</Button>}
+      />
+    );
   if (!weeks.length && onSetCycle)
     return (
       <EmptyState
@@ -131,29 +143,53 @@ export function TeachingLoads({
         }
       />
     );
+  const hourColumn = (items: Row[]): DataTableColumn<Row> => ({
+    key: items.length === 1 ? String(items[0]?.id) : "hours",
+    label:
+      items.length === 1
+        ? t("loads.weekHours", { code: String(items[0]?.code) })
+        : t("loads.hours"),
+    render: (row) => (
+      <div className="ui-stack gap-2">
+        {items.map((week) => (
+          <TeachingLoadValue
+            drafts={drafts}
+            review={() => setBatchPlan(planId)}
+            key={String(week.id)}
+            assignment={row}
+            label={t("loads.assignmentLabel", {
+              subject: label(row.subject_id, "subjects", t("loads.subject")),
+              group: label(row.group_id, "teaching_groups", t("loads.group")),
+            })}
+            showWeek={items.length > 1}
+            week={week}
+            current={loadByWeek.get(`${row.id}:${week.id}`)}
+            readOnly={readOnly}
+          />
+        ))}
+      </div>
+    ),
+  });
+  const hourColumns =
+    weeks.length === 2 ? weeks.map((week) => hourColumn([week])) : [hourColumn(weeks)];
   return (
-    <section className="ui-stack">
-      <Panel className="ui-stack">
+    <section className="ui-stack" data-compact="true">
+      <Panel className="ui-stack" data-compact="true">
         <PanelHeader
           title={t("loads.title")}
-          description={t(readOnly ? "loads.lockedHint" : "loads.description")}
+          description={
+            readOnly
+              ? t("loads.lockedHint")
+              : assignments.length
+                ? t("commands.loadHint")
+                : t("loads.description")
+          }
           actions={
-            <div className="page-actions">
-              <AssignmentRequestsButton />
+            <>
               {!drafts.count && !readOnly && canEdit && !!weeks.length && !!rows.length && (
                 <Button variant="secondary" onClick={() => setBatchPlan(planId)}>
                   {t("workload.batch")}
                 </Button>
-              )}
-              <TeacherQualifications
-                teachers={qualificationTeachers}
-                subjects={qualificationSubjects}
-                initialTeacher={teacher}
-              />
-              {focused && (
-                <NavigationButton size="default" onClick={clearFocus}>
-                  {t("loads.showAll")}
-                </NavigationButton>
               )}
               {readOnly ? (
                 <NavigationLink
@@ -164,7 +200,7 @@ export function TeachingLoads({
               ) : groupsAvailable ? (
                 <Button onClick={() => setEditor({})}>{t("loads.add")}</Button>
               ) : undefined}
-            </div>
+            </>
           }
         />
         {drafts.count > 0 && (
@@ -182,75 +218,67 @@ export function TeachingLoads({
             </div>
           </>
         )}
-        <BadgeGroup>
-          {readOnly && (
-            <Badge kind="locked" tone="info">
-              {t("loads.locked")}
-            </Badge>
-          )}
-          <ValueText>
-            {t("loads.count", { count: focused ? rows.length : assignments.length })}
-          </ValueText>
-          {!focused && !!missing && (
-            <ValueText tone="warning">{t("loads.missingCount", { count: missing })}</ValueText>
-          )}
-        </BadgeGroup>
         {focused ? (
           <Badge kind="status" tone="info">
             {t("loads.focused")}
           </Badge>
         ) : (
-          <>
-            <div className="ui-form-grid" data-layout="filters">
-              <Input
-                label={t("loads.search")}
-                placeholder={t("loads.searchPlaceholder")}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-              <Select
-                searchable
-                label={t("loads.groupScope")}
-                value={group}
-                onValueChange={setGroup}
-              >
-                <option value="">{t("loads.allGroups")}</option>
-                {groupOptions.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                searchable
-                label={t("loads.teacher")}
-                value={teacher}
-                onValueChange={setTeacher}
-              >
-                <option value="">{t("loads.allTeachers")}</option>
-                {teacherTotals.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </div>
+          <div className="ui-form-grid" data-layout="filters">
+            <Input
+              label={t("loads.search")}
+              placeholder={t("loads.searchPlaceholder")}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <Select searchable label={t("loads.groupScope")} value={group} onValueChange={setGroup}>
+              <option value="">{t("loads.allGroups")}</option>
+              {groupOptions.map(({ id, label, category }) => (
+                <option data-category={category} key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              searchable
+              label={t("loads.teacher")}
+              value={teacher}
+              onValueChange={setTeacher}
+            >
+              <option value="">{t("loads.allTeachers")}</option>
+              {teacherTotals.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+        <div className="page-actions">
+          <BadgeGroup>
+            {readOnly && (
+              <Badge kind="locked" tone="info">
+                {t("loads.locked")}
+              </Badge>
+            )}
+            <ValueText role="status">{t("loads.count", { count: rows.length })}</ValueText>
+            {!!missing && (
+              <ValueText tone="warning">{t("loads.missingCount", { count: missing })}</ValueText>
+            )}
+          </BadgeGroup>
+          {!focused && (
             <Checkbox
               label={t("loads.incompleteOnly")}
               checked={incompleteOnly}
               onChange={(event) => setIncompleteOnly(event.target.checked)}
             />
-          </>
-        )}
-        {!weeks.length ? (
-          <p className="text-sm text-(--color-warning)">{t("loads.noWeeks")}</p>
-        ) : (
-          !readOnly && (
-            <p className="text-sm text-(--color-muted-foreground)">
-              {t("loads.hoursHint")} {t("commands.loadHint")}
-            </p>
-          )
-        )}
+          )}
+          {filtered && (
+            <NavigationButton size="default" onClick={clearFilters}>
+              {t("loads.showAll")}
+            </NavigationButton>
+          )}
+        </div>
+        {!weeks.length && <ValueText tone="warning">{t("loads.noWeeks")}</ValueText>}
       </Panel>
       {!groupsAvailable && (
         <EmptyState
@@ -275,6 +303,7 @@ export function TeachingLoads({
       {rows.length > 0 && (
         <Panel>
           <DataTable
+            compact
             label={t("loads.title")}
             rows={rows}
             getKey={(row) => String(row.id)}
@@ -319,33 +348,7 @@ export function TeachingLoads({
                 label: t("loads.teacher"),
                 render: (row) => teacherName(row.teacher_id),
               },
-              {
-                key: "hours",
-                label:
-                  weeks.length === 1
-                    ? t("loads.weekHours", { code: String(weeks[0]?.code) })
-                    : t("loads.hours"),
-                render: (row) => (
-                  <div className="ui-stack gap-2">
-                    {weeks.map((week) => (
-                      <TeachingLoadValue
-                        drafts={drafts}
-                        review={() => setBatchPlan(planId)}
-                        key={String(week.id)}
-                        assignment={row}
-                        label={t("loads.assignmentLabel", {
-                          subject: label(row.subject_id, "subjects", t("loads.subject")),
-                          group: label(row.group_id, "teaching_groups", t("loads.group")),
-                        })}
-                        showWeek={weeks.length > 1}
-                        week={week}
-                        current={loadByWeek.get(`${row.id}:${week.id}`)}
-                        readOnly={readOnly}
-                      />
-                    ))}
-                  </div>
-                ),
-              },
+              ...hourColumns,
             ]}
             actions={
               readOnly
@@ -359,20 +362,27 @@ export function TeachingLoads({
           />
         </Panel>
       )}
-      {!rows.length && (
+      {groupsAvailable && !rows.length && (
         <EmptyState
           title={t(assignments.length ? "loads.noMatches" : "loads.empty")}
           description={t(assignments.length ? "loads.noMatchesHint" : "loads.emptyHint")}
         />
       )}
+      <div className="page-actions">
+        <AssignmentRequestsButton />
+        <TeacherQualifications
+          teachers={qualificationTeachers}
+          subjects={qualificationSubjects}
+          initialTeacher={teacher}
+        />
+      </div>
       {!focused && assignments.length > 0 && (
         <Panel className="ui-stack">
-          <PanelHeader
-            level="h3"
-            title={t("loads.distribution")}
-            description={t("loads.distributionHint")}
-          />
-          <Distribution label={t("loads.distributionLabel")} items={teacherTotals} />
+          <details>
+            <DisclosureSummary>{t("loads.distribution")}</DisclosureSummary>
+            <p>{t("loads.distributionHint")}</p>
+            <Distribution label={t("loads.distributionLabel")} items={teacherTotals} />
+          </details>
         </Panel>
       )}
       {editor && (
@@ -380,7 +390,7 @@ export function TeachingLoads({
           title={t(editor.row ? "loads.edit" : "loads.add")}
           description={t("loads.editorHint")}
           editing={!!editor.row}
-          initial={editor.row ?? {}}
+          initial={editor.row ?? (group ? { group_id: group } : {})}
           fields={fields}
           onClose={() => setEditor(null)}
           onSave={saveAssignment}

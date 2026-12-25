@@ -2,6 +2,7 @@ import type { MessageShape } from "@bod/core";
 
 export const cs = {
   teamSettings: "Nastavení týmu",
+  teamActionsFor: "Možnosti týmu {{name}}",
   teamSettingsFor: "Nastavení týmu {{name}}",
   channelSettingsHint: "Vyberte kanál pro úpravu názvu, pořadí nebo přístupu.",
   "channelChoice.permission": "Pro výběr kanálu potřebujete přístup ke komunikaci.",
@@ -56,6 +57,8 @@ export const cs = {
   channelPrivate: "Soukromý kanál",
   channelPrivateHint: "Přístup mají vlastníci týmu a členové, které vyberete.",
   teamFilter: "Filtrovat členy",
+  teamClasses: "Třídy",
+  teamGroups: "Skupiny",
   teamChooseAudience: "Třída, skupina nebo role",
   teamChooseGroup: "Třída nebo skupina",
   teamChooseRole: "Role",
@@ -169,6 +172,7 @@ export const cs = {
 
 export const en = {
   teamSettings: "Team settings",
+  teamActionsFor: "Options for {{name}}",
   teamSettingsFor: "Settings for {{name}}",
   channelSettingsHint: "Choose a channel to edit its name, position or access.",
   "channelChoice.permission": "Communication access is required to choose a channel.",
@@ -223,6 +227,8 @@ export const en = {
   channelPrivate: "Private channel",
   channelPrivateHint: "Only team owners and the members you select have access.",
   teamFilter: "Filter members",
+  teamClasses: "Classes",
+  teamGroups: "Groups",
   teamChooseAudience: "Class, group or role",
   teamChooseGroup: "Class or group",
   teamChooseRole: "Role",

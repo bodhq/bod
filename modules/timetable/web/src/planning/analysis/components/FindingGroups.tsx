@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Button, clampPageOffset, Pagination, PanelHeader, useTranslation } from "@bod/core";
+import { Button, clampPageOffset, MoreRows, PanelHeader, useTranslation } from "@bod/core";
 import { useId, useState } from "react";
 
 type FindingGroup<T> = {
@@ -60,10 +60,9 @@ export function FindingGroups<T>({
             <div id={contentId} className={open ? "ui-stack" : undefined} hidden={!open}>
               {open && (
                 <>
-                  {renderPage(findings.slice(start, start + pageSize), group)}
-                  <Pagination
+                  {renderPage(findings.slice(0, start + pageSize), group)}
+                  <MoreRows
                     offset={start}
-                    count={Math.min(pageSize, findings.length - start)}
                     total={findings.length}
                     pageSize={pageSize}
                     onChange={setOffset}

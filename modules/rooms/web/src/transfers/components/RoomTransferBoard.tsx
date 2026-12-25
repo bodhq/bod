@@ -9,8 +9,8 @@ import {
   ChoiceGroup,
   EmptyState,
   Input,
+  MoreRows,
   NavigationButton,
-  Pagination,
   Select,
   SelectionButton,
   searchText,
@@ -82,7 +82,7 @@ export function RoomTransferBoard({
     setSelected([]);
   };
   const start = offset < visible.length ? offset : 0;
-  const page = visible.slice(start, start + pageSize);
+  const page = visible.slice(0, start + pageSize);
   const picked = new Set(selected);
   const all = visible.length > 0 && visible.every((room) => picked.has(room.id));
   const missing = setup.coverage.some((row) => row.room.id !== origin.id && row.counts.missing);
@@ -97,7 +97,11 @@ export function RoomTransferBoard({
           disabled={busy}
         >
           {setup.coverage.map(({ room, counts }) => (
-            <option key={room.id} value={room.id}>
+            <option
+              data-category={t(counts.missing ? "board.incompleteRoutes" : "board.completeRoutes")}
+              key={room.id}
+              value={room.id}
+            >
               {counts.missing
                 ? t("board.originOption", { name: roomOption(room), count: counts.missing })
                 : roomOption(room)}
@@ -206,11 +210,10 @@ export function RoomTransferBoard({
           )}
 
           {visible.length > pageSize && (
-            <Pagination
+            <MoreRows
               offset={start}
               total={visible.length}
               pageSize={pageSize}
-              count={page.length}
               onChange={setOffset}
             />
           )}

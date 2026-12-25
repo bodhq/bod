@@ -13,7 +13,13 @@ from bod_school.repository import RosterSnapshot
 from sqlalchemy import select
 from sqlmodel import SQLModel
 
+from .calendar_history import PreviousTerm
+
 SCHOOL_ZONE = ZoneInfo("Europe/Prague")
+
+
+def room_label(room: dict[str, Any] | None) -> str | None:
+    return (room.get("name") or room.get("code")) if room else None
 
 
 def planning_teachers(repo: DomainRepository) -> list[dict[str, Any]]:
@@ -75,8 +81,6 @@ class PlanningSnapshot(DomainRepository):
             "room_unavailability",
             "buildings",
             "building_floors",
-            "role_school_scopes",
-            "user_roles",
             "timetable_occurrence_transfers",
             "timetable_occurrence_retirements",
             "timetable_extra_lessons",
@@ -189,11 +193,11 @@ class PlanningSnapshot(DomainRepository):
                 }
                 for row in self.data["timetable_extra_lessons"]
             ]
-        self.data["people"] = source.rows("people")
-        self.data["school_person_roles"] = source.rows("school_person_roles")
-        self.data["users"] = [
-            {key: row[key] for key in ("id", "person_id", "is_active")}
-            for row in source.rows("users")
+        # do snimku planovani neukladame kontakty ani ucty cele skoly
+        teachers = planning_teachers(source)
+        self.data["people"] = teachers
+        self.data["school_person_roles"] = [
+            {"person_id": row["id"], "role": "teacher"} for row in teachers
         ]
 
     def rows(self, table_name: str, **filters: Any) -> list[dict[str, Any]]:
@@ -231,6 +235,8 @@ def resolved_lessons(
     date_to: date | None = None,
     include_cancelled: bool = False,
     include_change_details: bool = False,
+    cancelled_terms: dict[UUID, PreviousTerm] | None = None,
+    calendar_archive: bool = False,
 ) -> list[dict[str, Any]]:
     if versions is None:
         versions = [
@@ -256,6 +262,15 @@ def resolved_lessons(
     changes: dict[Any, dict[str, Any]] = {
         c["lesson_occurrence_id"]: c for c in repo.rows("lesson_changes")
     }
+    # posledni termin slouzi pouze pro osobni prehled a kalendar
+    if include_cancelled and cancelled_terms:
+        for identity, term in cancelled_terms.items():
+            previous = changes.get(identity)
+            if previous and previous["change_type"] == "cancelled":
+                changes[identity] = previous | {
+                    "replacement_date": term.day,
+                    "replacement_time_slot_id": term.slot_id,
+                }
     change: dict[str, Any] | None
     occurrence: dict[str, Any] | None
     moved_dates: dict[Any, set[date]] = {}
@@ -344,8 +359,18 @@ def resolved_lessons(
                 slot_id = (
                     change["replacement_time_slot_id"] if change else None
                 ) or entry["time_slot_id"]
-                slot = slots[slot_id]
-                if slot["time_grid_id"] != version["time_grid_id"]:
+                cancelled = change is not None and change["change_type"] == "cancelled"
+                slot = (
+                    slots.get(slot_id, slots[entry["time_slot_id"]])
+                    if cancelled
+                    else slots[slot_id]
+                )
+                # po prevodu muze novy cas chybet ve starem zvoneni rusene udalosti
+                if (
+                    not cancelled
+                    and not calendar_archive
+                    and slot["time_grid_id"] != version["time_grid_id"]
+                ):
                     from bod_core.domain.service import require
 
                     equivalent = [
@@ -449,6 +474,27 @@ def referenced_rows(
     return {row["id"]: dict(row) for row in rows}
 
 
+def referenced_people(
+    repo: DomainRepository, identities: set[UUID]
+) -> dict[UUID, dict[str, Any]]:
+    people = referenced_rows(repo, "people", identities)
+    # historicke zaznamy mohou odkazovat na sloucene osoby mimo projekci people
+    missing = identities - people.keys()
+    if missing and not (isinstance(repo, PlanningSnapshot) and repo.frozen):
+        persons = repo.table("persons")
+        query = select(
+            persons.c.id,
+            persons.c.display_name,
+            persons.c.first_name,
+            persons.c.last_name,
+            persons.c.record_code.label("username"),
+        ).where(persons.c.id.in_(missing))
+        people.update(
+            {row["id"]: dict(row) for row in repo.db.execute(query).mappings()}
+        )
+    return people
+
+
 def effective_occurrence_entry(
     repo: DomainRepository, occurrence: dict[str, Any]
 ) -> dict[str, Any]:
@@ -486,7 +532,10 @@ def retired_occurrence_lesson(
 
 
 def retired_occurrence_lessons(
-    repo: DomainRepository, retirements: list[dict[str, Any]]
+    repo: DomainRepository,
+    retirements: list[dict[str, Any]],
+    *,
+    cancelled_terms: dict[UUID, PreviousTerm] | None = None,
 ) -> dict[UUID, dict[str, Any]]:
     entries = {row["id"]: row for row in repo.rows("timetable_entries")}
     versions = {row["id"]: row for row in repo.rows("timetable_versions")}
@@ -504,7 +553,9 @@ def retired_occurrence_lessons(
             "valid_to": day + timedelta(days=1),
             "is_fully_replaced": False,
         }
-        for row in resolved_lessons(repo, [historical], include_cancelled=True):
+        for row in resolved_lessons(
+            repo, [historical], include_cancelled=True, cancelled_terms=cancelled_terms
+        ):
             if (row["timetable_entry_id"], row["lesson_occurrence_id"]) in identities:
                 result[row["lesson_occurrence_id"]] = row
     return result

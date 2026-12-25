@@ -1,12 +1,24 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "planner.overview": "Přehled",
+  "planner.inputs": "Podklady pro rozvrh",
+  "planner.inputsHint":
+    "Zkontrolujte podklady. Kolize a platnost rozvrhu ověříte před zveřejněním.",
+  "planner.complete.cycle": "Nastavit týdny výuky",
+  "planner.complete.groups": "Připravit skupiny",
+  "planner.complete.teaching": "Doplnit úvazky",
+  "planner.complete.setup": "Nastavit zvonění",
+  "planner.entered": "Vyplněno",
+  "planner.toComplete": "K doplnění",
+  "planner.unverified": "Nelze ověřit",
+  "planner.openInput": "Otevřít",
   "setup.recordsError": "Podklady pro přípravu výuky se nepodařilo načíst.",
   "setup.needGroups": "Nejprve připravte skupinu žáků",
   "setup.groupsHint":
     "Pro běžnou výuku stačí skupina celé třídy. Potom jí přiřadíte předmět a vyučujícího.",
   "setup.openGroups": "Připravit výukové skupiny",
-  "workspace.viewGeneration": "Jen zobrazená výuka",
+  "workspace.viewGeneration": "Podle výběru v rozvrhu",
   "workspace.planActions": "Správa plánů",
   "workspace.planLabel": "Plán výuky",
   "workspace.reviewWhole": "Kontrola celé varianty rozvrhu",
@@ -15,7 +27,7 @@ export const cs = {
   "workspace.diagnosticErrors": "Další nalezené chyby: {{count}}",
   "workspace.scope": "Třída nebo skupina",
   "workspace.allGroups": "Všechny skupiny",
-  "workspace.groupGeneration": "Jen skupina {{name}}",
+  "workspace.groupGeneration": "Podle skupiny {{name}}",
   "workspace.readyToPublish": "Kontrola dovoluje zveřejnění této varianty.",
   "workspace.optionalHint":
     "Souběhy výuky a úpravy školního kalendáře nastavte, pokud je škola potřebuje.",
@@ -95,6 +107,8 @@ export const cs = {
   "planner.step.review": "Kontrola a zveřejnění",
   "planner.step.changes": "Suplování",
   "planner.plan": "Plán výuky",
+  "planner.openPlans": "Neuzamčené plány",
+  "planner.lockedPlans": "Uzamčené plány",
   "planner.locked": "uzamčený",
   "planner.context": "Školní rok a plán výuky",
   "planner.draft": "Varianta rozvrhu",
@@ -146,12 +160,23 @@ export const cs = {
 } as const;
 
 export const en = {
+  "planner.overview": "Overview",
+  "planner.inputs": "Timetable preparation",
+  "planner.inputsHint": "Review the inputs here. Check conflicts and validity before publishing.",
+  "planner.complete.cycle": "Set up weeks",
+  "planner.complete.groups": "Set up groups",
+  "planner.complete.teaching": "Complete assignments",
+  "planner.complete.setup": "Set up bell times",
+  "planner.entered": "Provided",
+  "planner.toComplete": "Incomplete",
+  "planner.unverified": "Unverified",
+  "planner.openInput": "Open",
   "setup.recordsError": "Teaching preparation records could not be loaded.",
   "setup.needGroups": "Prepare a student group first",
   "setup.groupsHint":
     "For regular teaching, use a whole-class group. Then assign its subject and teacher.",
   "setup.openGroups": "Prepare teaching groups",
-  "workspace.viewGeneration": "Only displayed teaching",
+  "workspace.viewGeneration": "Timetable selection",
   "workspace.planActions": "Manage plans",
   "workspace.planLabel": "Teaching plan",
   "workspace.reviewWhole": "Checking the entire timetable version",
@@ -160,7 +185,7 @@ export const en = {
   "workspace.diagnosticErrors": "Other detected errors: {{count}}",
   "workspace.scope": "Class or group",
   "workspace.allGroups": "All groups",
-  "workspace.groupGeneration": "Only group {{name}}",
+  "workspace.groupGeneration": "By group {{name}}",
   "workspace.readyToPublish": "The check allows this version to be published.",
   "workspace.optionalHint":
     "Configure parallel teaching and calendar exceptions when the school needs them.",
@@ -241,6 +266,8 @@ export const en = {
   "planner.step.review": "Check and publish",
   "planner.step.changes": "Substitutions",
   "planner.plan": "Teaching plan",
+  "planner.openPlans": "Unlocked plans",
+  "planner.lockedPlans": "Locked plans",
   "planner.locked": "locked",
   "planner.context": "School year and teaching plan",
   "planner.draft": "Timetable version",

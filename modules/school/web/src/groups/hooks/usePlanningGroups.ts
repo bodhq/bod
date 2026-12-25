@@ -5,6 +5,7 @@ import {
   request,
   rowLabel,
   usePermissions,
+  useQueryValue,
   useRecordCatalog,
   useRecordData,
   useRecordScope,
@@ -15,11 +16,11 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { membershipPreview, useMembershipChange } from "../api";
-import { type GroupContext, groupMembers } from "../membership";
+import { type GroupContext, groupCategory, groupClassNames, groupMembers } from "../membership";
 import { useGroupStudents } from "./useGroupStudents";
 
 export function usePlanningGroups() {
-  const { t } = useTranslation("school");
+  const { t, i18n } = useTranslation("school");
   const data = useRecordData([
     "teaching_groups",
     "teaching_group_memberships",
@@ -32,7 +33,9 @@ export function usePlanningGroups() {
   const can = usePermissions();
   const { getResource } = useRecordCatalog();
   const refresh = useWorkspaceRefresh();
-  const [selectedId, setSelectedId] = useState("");
+  const [classId] = useQueryValue("groupClass");
+  const [selectedId, select] = useQueryValue("planningGroup");
+  const setSelectedId = (id: string) => select(id, { groupClass: "" });
   const [adding, setAdding] = useState(false);
   const [creationMethod, setCreationMethod] = useState("choose");
   const [review, setReview] = useState(false);
@@ -45,11 +48,23 @@ export function usePlanningGroups() {
   const [sourceGroup, setSourceGroup] = useState("");
   const groups = data
     .rows("teaching_groups")
-    .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
+    .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id)
+    .sort((a, b) =>
+      rowLabel(a).localeCompare(rowLabel(b), i18n.resolvedLanguage, { numeric: true }),
+    );
   const classes = data
     .rows("classes")
     .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
-  const selected = groups.find((row) => row.id === selectedId) ?? groups[0];
+  const sourceClass = classes.find((row) => row.id === classId);
+  const selected = classId
+    ? sourceClass &&
+      groups.find(
+        (row) =>
+          row.source_class_id === sourceClass.id && row.membership_mode === "class_enrollment",
+      )
+    : selectedId
+      ? groups.find((row) => row.id === selectedId)
+      : groups[0];
   const context: GroupContext = {
     groups: data.rows("teaching_groups"),
     memberships: data.rows("teaching_group_memberships"),
@@ -62,6 +77,27 @@ export function usePlanningGroups() {
       "class_enrollments",
     ].every(data.available),
   };
+  const classesFor = groupClassNames({ ...context, groups }, classes);
+  const directory = groups.map((group) => {
+    const name = rowLabel(group);
+    const classNames = classesFor(group.id);
+    return {
+      id: String(group.id),
+      category: groupCategory(group),
+      name,
+      source:
+        group.membership_mode === "class_enrollment"
+          ? t("groups.classGroup")
+          : classNames || t("groups.customGroup"),
+      label:
+        classNames && name !== classNames
+          ? t("groups.composition", { name, classes: classNames })
+          : name,
+      count: context.membershipAvailable
+        ? new Set(groupMembers(group.id, context).map((row) => row.student_id)).size
+        : undefined,
+    };
+  });
   const memberIds = selected
     ? [...new Set(groupMembers(selected.id, context).map((row) => String(row.student_id)))]
     : [];
@@ -155,6 +191,11 @@ export function usePlanningGroups() {
     scope,
     can,
     setSelectedId,
+    detailOpen: !!classId || !!selectedId,
+    missingGroup: !classId && !!selectedId && !selected,
+    directory,
+    sourceClass,
+    missingClass: !!classId && !sourceClass,
     adding,
     setAdding,
     creationMethod,

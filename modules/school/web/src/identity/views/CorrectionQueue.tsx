@@ -5,12 +5,13 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Pagination,
+  LoadMore,
   Panel,
   PanelHeader,
   PanelToolbar,
   RecordRow,
   Select,
+  usePagedRows,
   usePermissions,
   useTranslation,
 } from "@bod/core";
@@ -33,10 +34,13 @@ const statuses = [
 export function CorrectionQueue({ student }: { student?: string }) {
   const { t } = useTranslation("school");
   const can = usePermissions();
-  const [offset, page] = useState(0);
+
   const [filters, set] = useState<QueueFilter>({ status: student ? undefined : "submitted" });
   const [selected, open] = useState("");
-  const query = useQuery(records.queue({ ...filters, student_id: student }, offset));
+  const query = usePagedRows(
+    (offset) => records.queue({ ...filters, student_id: student }, offset),
+    20,
+  );
   const directory = useQuery({
     ...registryQueries.students(true),
     enabled: can("registry.manage") && !student && !!query.data?.length,
@@ -71,7 +75,6 @@ export function CorrectionQueue({ student }: { student?: string }) {
           label={t("correction.status")}
           value={filters.status ?? ""}
           onValueChange={(value) => {
-            page(0);
             set({ ...filters, status: statuses.find((s) => s === value) });
           }}
         >
@@ -86,7 +89,6 @@ export function CorrectionQueue({ student }: { student?: string }) {
           label={t("correction.field")}
           value={filters.field ?? ""}
           onValueChange={(value) => {
-            page(0);
             set({
               ...filters,
               field: value === "national_id" || value === "legal_name" ? value : undefined,
@@ -129,7 +131,7 @@ export function CorrectionQueue({ student }: { student?: string }) {
               ))}
             </ul>
           )}
-          <Pagination offset={offset} pageSize={20} count={query.data.length} onChange={page} />
+          <LoadMore {...query.continuation} />
         </>
       )}
     </Panel>

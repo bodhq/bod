@@ -207,9 +207,10 @@ export function OwnAttendance({
             pending={send.isPending}
             disabled={
               !canRequest ||
+              !student ||
+              (attendance.parent && attendance.children.isFetching) ||
               (!uncertain &&
-                (!student ||
-                  !!rangeError ||
+                (!!rangeError ||
                   !chosen.length ||
                   selected.length > lessonLimit ||
                   invalidSelection ||

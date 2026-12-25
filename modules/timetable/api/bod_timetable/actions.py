@@ -6,6 +6,7 @@ from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_school.bulk_enrollment import EnrollmentImpactRequest
 from pydantic import Field
 
+from .lesson_classes import ScheduleClass
 from .resources import RESOURCES
 from .schemas import (
     LessonChangesCreate,
@@ -76,11 +77,6 @@ class EnrollmentTeachingImpactRead(DomainRead):
     lessons: list[EnrollmentTeachingImpactItem]
 
 
-class ScheduleClass(DomainRead):
-    id: UUID
-    name: str
-
-
 class ScheduleLesson(DomainRead):
     timetable_entry_id: UUID
     lesson_occurrence_id: UUID | None
@@ -102,7 +98,9 @@ class ScheduleLesson(DomainRead):
     room_name: str | None
     change_type: Literal["modified", "cancelled"] | None
     original_teacher_id: UUID
+    original_teacher_name: str | None = None
     original_room_id: UUID | None
+    original_room_name: str | None = None
     original_starts_at: datetime
     original_ends_at: datetime
     unresolved_reasons: list[Literal["teacher_unavailable", "room_unavailable"]]

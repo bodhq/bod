@@ -1,21 +1,18 @@
-"""Resolve a release lock and prepare immutable module installations using ORAS/pip."""
+"""katalog vydani, vyber agend a prenos provoznich obrazu."""
 
-import filecmp
-import hashlib
 import json
-import os
 import re
-import shutil
 import subprocess
-import tarfile
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from bod_module_kit import select, validate
 
 from . import console
 from .artifacts import Artifacts, linux_platform
-from .images import SERVICE_IMAGES
+from .images import LEGACY_SERVICE_KEYS, SERVICE_IMAGES
+from .runtime import RuntimeBuilder
 
 
 def pinned(value: str) -> str:
@@ -24,36 +21,6 @@ def pinned(value: str) -> str:
     ):
         raise ValueError("Vydání musí používat OCI odkazy připnuté na digest.")
     return value
-
-
-def unpack(source: Path, destination: Path) -> None:
-    destination.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(source) as archive:
-        # artefakty obsahuji jen soubory a adresare, nikoli odkazy nebo zarizeni
-        for member in archive.getmembers():
-            if (
-                member.name.startswith("/")
-                or ".." in Path(member.name).parts
-                or not (member.isfile() or member.isdir())
-            ):
-                raise ValueError("Balíček obsahuje neplatnou cestu nebo odkaz.")
-        archive.extractall(destination, filter="data")
-    # filtr data neobnovuje prava adresaru z archivu; soukromy umask nesmi
-    # znemoznit pruchod a cteni obnovenych souboru uzivatelum kontejneru
-    for path in destination.rglob("*"):
-        if path.is_dir():
-            path.chmod(0o755)
-    destination.chmod(0o755)
-
-
-def check_frontend(folder: Path, identifier: str, version: str) -> None:
-    manifest = json.loads((folder / "mf-manifest.json").read_text())
-    if (
-        manifest.get("name") != identifier
-        or manifest.get("metaData", {}).get("buildInfo", {}).get("buildVersion")
-        != version
-    ):
-        raise ValueError(f"Frontend neodpovídá verzi balíčku: {identifier}")
 
 
 class Release:
@@ -67,7 +34,7 @@ class Release:
             raise ValueError("Offline vydání patří jiné architektuře.")
         self.modules = self.data["modules"]
         self.service_images = dict(self.data.get("services", SERVICE_IMAGES))
-        if set(self.service_images) != set(SERVICE_IMAGES):
+        if set(self.service_images) not in (set(SERVICE_IMAGES), LEGACY_SERVICE_KEYS):
             raise ValueError("Vydání musí obsahovat všechny provozní obrazy.")
         for image in self.service_images.values():
             pinned(image)
@@ -84,23 +51,26 @@ class Release:
         for record in self.modules.values():
             pinned(record["artifact"])
 
-    def selection(self, value: str) -> list[str]:
+    def module_name(self, name: str) -> str:
+        # starsi instalace mohou mit v manifestu puvodni nazvy sloucenych agend
+        if name in self.modules:
+            return name
         replacements = {
             "registry": "school",
             "incidents": "school",
             "activities": "assignments",
         }
+        return replacements.get(name, name)
+
+    def selection(self, value: str) -> list[str]:
         if value not in {"all", "none"}:
             value = ",".join(
-                replacements.get(part.strip(), part.strip())
-                if part.strip() not in self.modules
-                else part.strip()
-                for part in value.split(",")
+                self.module_name(part.strip()) for part in value.split(",")
             )
         return select(value, self.modules)
 
     def removal(
-        self, installed: list[str], names: list[str], *, cascade=False
+        self, installed: list[str], names: list[str], *, cascade: bool = False
     ) -> list[str]:
         """odvodime zavisle agendy a zachovame platnou sestavu."""
         removed = set(names)
@@ -128,18 +98,10 @@ class Release:
         return [name for name in installed if name not in removed]
 
     def check_upgrade(
-        self, previous: dict, names: list[str], *, allow_removal=False
+        self, previous: dict[str, Any], names: list[str], *, allow_removal: bool = False
     ) -> None:
         installed = previous["modules"]
-        replacements = {
-            "registry": "school",
-            "incidents": "school",
-            "activities": "assignments",
-        }
-        retained = {
-            replacements.get(name, name) if name not in self.modules else name
-            for name in installed
-        }
+        retained = {self.module_name(name) for name in installed}
         if not allow_removal and not retained.issubset(names):
             raise ValueError("Instalované moduly nelze touto operací odebrat.")
         before = {"core": previous["core_version"]} | {
@@ -164,28 +126,6 @@ class Release:
         # stejnou sestavu lze pripravovat opakovane i pri offline pridavani agend
         self.api_image = self.data["core"]["api"]
         self.service_images = dict(self.data.get("services", SERVICE_IMAGES))
-        lock = {
-            "format": 1,
-            "core_version": self.data["core"]["version"],
-            "core": self.data["core"],
-            "modules": {name: self.modules[name] for name in names},
-        }
-        identity = hashlib.sha256(json.dumps(lock, sort_keys=True).encode()).hexdigest()
-        target = root / "runtimes" / identity
-        target.parent.mkdir(parents=True, exist_ok=True)
-        artifacts = Artifacts(root / "cache" / "oras")
-        packages = root / "cache" / "packages"
-        layout = offline / "packages" if offline else None
-
-        def fetch(reference: str, *, platform: str | None = None) -> Path:
-            digest = reference.rpartition("@")[2].removeprefix("sha256:")
-            destination = (
-                packages / digest / (platform.replace("/", "-") if platform else "any")
-            )
-            if not destination.is_dir():
-                artifacts.pull(reference, destination, layout=layout, platform=platform)
-            return destination
-
         with console.step("images", "Příprava provozních obrazů"):
             if offline:
                 self.load_offline_images(offline)
@@ -198,125 +138,75 @@ class Release:
                     )
                     if present.returncode != 0:
                         console.run(["docker", "pull", image], check=True)
-        if (target / ".complete").is_file():
-            return target
-        with tempfile.TemporaryDirectory(prefix=".prepare-", dir=target.parent) as temp:
-            staging = Path(temp) / "runtime"
-            staging.mkdir()
-            with console.step("web", "Příprava webu"):
-                core = fetch(self.data["core"]["web"])
-                shutil.copyfile(core / "LICENSE", staging / "LICENSE")
-                unpack(core / "web.tar.gz", staging / "web/core")
-                check_frontend(
-                    staging / "web/core", "bod", self.data["core"]["version"]
-                )
-            wheels = staging / "wheels"
-            wheels.mkdir()
-            for name in names:
-                with console.step(f"module:{name}", f"Příprava agendy: {name}"):
-                    record = self.modules[name]
-                    package = fetch(record["artifact"], platform=self.platform)
-                    manifest = json.loads((package / "module.json").read_text())
-                    if (
-                        manifest["id"] != name
-                        or manifest["requires"] != record["requires"]
-                        or manifest.get("web", {}).get("enabled", True)
-                        != record.get("web", {}).get("enabled", True)
-                    ):
-                        raise ValueError(f"Manifest neodpovídá vydání: {name}")
-                    wheel_files = list(package.glob("*.whl"))
-                    own_wheels = list(
-                        package.glob(f"bod_{name}-{record['version']}-*.whl")
-                    )
-                    if len(own_wheels) != 1:
-                        raise ValueError(
-                            f"Balíček {name} neobsahuje svůj verzovaný wheel."
-                        )
-                    for wheel in wheel_files:
-                        target_wheel = wheels / wheel.name
-                        if target_wheel.exists() and not filecmp.cmp(
-                            target_wheel, wheel, shallow=False
-                        ):
-                            raise ValueError(f"Konfliktní sdílený wheel: {wheel.name}")
-                        shutil.copyfile(wheel, target_wheel)
-                    if manifest.get("web", {}).get("enabled", True):
-                        unpack(
-                            package / "web.tar.gz",
-                            staging / "web" / "modules" / name / record["version"],
-                        )
-                        check_frontend(
-                            staging / "web/modules" / name / record["version"],
-                            name,
-                            record["version"],
-                        )
-            (staging / "modules.json").write_text(json.dumps(lock, indent=2) + "\n")
-            (staging / "python").mkdir()
-            # runtime musi byt citelny i neprivilegovanymi uzivateli api a caddy
-            for path in [staging, *staging.rglob("*")]:
-                path.chmod(0o755 if path.is_dir() else 0o644)
-            command = [
-                "docker",
-                "run",
-                "--rm",
-                "--network",
-                "none",
-                "--user",
-                f"{os.getuid()}:{os.getgid()}",
-                "--mount",
-                f"type=bind,source={staging},target=/extensions",
-                "--env",
-                "PIP_NO_CACHE_DIR=1",
-                "--env",
-                "PIP_DISABLE_PIP_VERSION_CHECK=1",
-                "--env",
-                "PYTHONPATH=/extensions/python",
-                "--env",
-                "BOD_MODULES_FILE=/extensions/modules.json",
-                "--env",
-                "DATABASE_URL=sqlite://",
-                "--env",
-                "DEBUG=false",
-                "--entrypoint",
-                "sh",
-                self.api_image,
-                "-ec",
-                "umask 022; "
-                + (
-                    "python -m pip install --no-index --no-deps --no-compile "
-                    "--target /extensions/python "
-                    "/extensions/wheels/*.whl; "
-                    if names
-                    else ""
-                )
-                + "python -m pip check; python -c "
-                "'from server.main import app; from bod_core.modules import installed; "
-                "app.openapi(); print(installed)'",
-            ]
-            with console.step("runtime", "Ověření aplikace"):
-                console.run(command, check=True)
-            (staging / ".complete").touch(mode=0o644)
-            staging.rename(target)
-        return target
 
-    def load_offline_images(self, source: Path) -> None:
+        builder = RuntimeBuilder(root, self.platform, offline)
+        return builder.build(
+            self.api_image,
+            self.data["core"],
+            {name: self.modules[name] for name in names},
+        )
+
+    def restore_images(
+        self, saved: dict[str, str], bundle: Path | None
+    ) -> dict[str, str]:
+        origins = {"API_IMAGE": self.api_image, **self.service_images}
+        if bundle:
+            offline = Release(bundle / "release.json")
+            # agendy a web se obnovi ze zalohy, z exportu potrebujeme jen obrazy
+            if (
+                offline.data.get("platform") != self.platform
+                or offline.data["core"] != self.data["core"]
+                or offline.service_images != self.service_images
+            ):
+                raise ValueError("Offline vydání neodpovídá sestavě v záloze.")
+            offline.load_offline_images(bundle, saved=saved)
+            return {"API_IMAGE": offline.api_image, **offline.service_images}
+
+        restored = self.service_images | saved
+        for key, reference in origins.items():
+            if restored[key].startswith("sha256:"):
+                present = console.run(
+                    ["docker", "image", "inspect", restored[key]],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                if present.returncode != 0:
+                    restored[key] = reference
+        return restored
+
+    def load_offline_images(
+        self, source: Path, *, saved: dict[str, str] | None = None
+    ) -> None:
         archive = source / "images.tar"
         if not archive.is_file():
             raise ValueError("Offline vydání neobsahuje images.tar.")
         records = json.loads((source / "images.json").read_text())
-        expected = {self.api_image, *self.service_images.values()}
+        origins = {"API_IMAGE": self.api_image, **self.service_images}
+        if not isinstance(records, list):
+            raise ValueError("Offline vydání má neplatný seznam obrazů.")
         images = {}
         for record in records:
             if (
-                not re.fullmatch(r"sha256:[0-9a-f]{64}", record["id"])
+                not isinstance(record, dict)
+                or not all(
+                    isinstance(record.get(key), str)
+                    for key in ("id", "tag", "reference")
+                )
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", record["id"])
                 or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:/-]*", record["tag"])
                 or record["reference"] in images
             ):
                 raise ValueError("Offline vydání má neplatné odkazy na obrazy.")
             images[record["reference"]] = record["id"]
-        if set(images) != expected:
+        if set(images) != set(origins.values()):
             raise ValueError(
                 "Offline vydání neobsahuje přesně požadované provozní obrazy."
             )
+        if saved and any(
+            saved.get(key, reference) not in (reference, images[reference])
+            for key, reference in origins.items()
+        ):
+            raise ValueError("Obrazy offline vydání neodpovídají záloze.")
         missing = any(
             console.run(
                 ["docker", "image", "inspect", identity],
@@ -345,18 +235,30 @@ class Release:
         }
 
     def export(self, destination: Path, names: list[str], cache: Path) -> None:
-        """Export exact blobs and separately save the Docker runtime images."""
-        if destination.exists() and any(destination.iterdir()):
-            raise ValueError("Cíl offline vydání musí být prázdný.")
+        """preneseme presne vybrane balicky a zvlast ulozime obrazy Dockeru."""
         destination.mkdir(parents=True, exist_ok=True)
+        if any(destination.iterdir()):
+            raise ValueError("Cíl offline vydání musí být prázdný.")
+        # cil muze byt pripojeny disk. katalog zverejnime az po presunu vsech dat
+        with tempfile.TemporaryDirectory(dir=destination, prefix=".export-") as temp:
+            staging = Path(temp)
+            self._export_files(staging, names, cache)
+            for name in ("packages", "images.tar", "images.json", "release.json"):
+                (staging / name).rename(destination / name)
+
+    def _export_files(self, destination: Path, names: list[str], cache: Path) -> None:
         artifacts = Artifacts(cache)
-        artifacts.export(self.data["core"]["web"], destination / "packages", "core-web")
+        packages = destination / "packages"
+        packages.mkdir()
+        artifacts.export(self.data["core"]["web"], packages, "core-web")
         modules = {}
         for name in names:
             reference = artifacts.resolve(self.modules[name]["artifact"], self.platform)
-            artifacts.export(reference, destination / "packages", name)
+            artifacts.export(reference, packages, name)
             modules[name] = self.modules[name] | {"artifact": reference}
-        images = [self.data["core"]["api"], *self.service_images.values()]
+        # i starsi katalog bez services musi na jinem stroji pouzit stejne obrazy
+        services = self.data.get("services", SERVICE_IMAGES)
+        images = [self.data["core"]["api"], *services.values()]
         records = []
         saved = []
         for number, image in enumerate(images):
@@ -388,5 +290,7 @@ class Release:
             check=True,
         )
         (destination / "images.json").write_text(json.dumps(records, indent=2) + "\n")
-        data = dict(self.data, modules=modules, platform=self.platform)
+        data = dict(
+            self.data, services=services, modules=modules, platform=self.platform
+        )
         (destination / "release.json").write_text(json.dumps(data, indent=2) + "\n")

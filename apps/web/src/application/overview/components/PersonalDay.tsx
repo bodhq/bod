@@ -38,7 +38,7 @@ function PersonalDayContent({
   const { children, parent, student, setSelected, scheduleEnabled, attendanceEnabled } = model;
   return (
     <>
-      {parent && children && ChildPicker && children.data?.length !== 1 && (
+      {parent && children && ChildPicker && (!student || children.data?.length !== 1) && (
         <Panel className="overview-child">
           <PanelHeader
             title={t("child.title")}
@@ -46,7 +46,12 @@ function PersonalDayContent({
             actions={
               !children.isError &&
               (children.isPending || !!children.data?.length) && (
-                <ChildPicker compact query={children} value={student} onChange={setSelected} />
+                <ChildPicker
+                  compact
+                  query={children}
+                  value={model.childValue}
+                  onChange={setSelected}
+                />
               )
             }
           />

@@ -5,14 +5,14 @@ import {
   Button,
   CommandForm,
   DateText,
-  DateTimePicker,
+  DateTimeRangePicker,
   DetailList,
   Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
+  LoadMore,
   localInstant,
-  Pagination,
   Panel,
   PanelHeader,
   queryContent,
@@ -56,8 +56,8 @@ export function MyDelegationsButton() {
 export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
-  const [offset, setOffset] = useState(0);
-  const query = useDelegations(offset);
+
+  const query = useDelegations();
   const [editing, setEditing] = useState<DelegationRead | "new" | null>(null);
   const manage = !readOnly && can("classbook.manage");
   const content = (
@@ -131,13 +131,7 @@ export function DelegationsView({ readOnly = false }: { readOnly?: boolean }) {
           )
         }
       </AsyncList>
-      <Pagination
-        offset={offset}
-        pageSize={20}
-        count={query.data?.length ?? 0}
-        pending={query.isFetching}
-        onChange={setOffset}
-      />
+      <LoadMore {...query.continuation} />
       {editing && (
         <DelegationForm
           existing={editing === "new" ? undefined : editing}
@@ -256,7 +250,11 @@ function DelegationForm({ existing, onClose }: { existing?: DelegationRead; onCl
           >
             <option value="">{t("delegations.chooseClass")}</option>
             {choices.data.classes.map((row) => (
-              <option key={row.id} value={row.id}>
+              <option
+                data-category={years.get(row.school_year_id ?? "")}
+                key={row.id}
+                value={row.id}
+              >
                 {[row.name, years.get(row.school_year_id ?? "")].filter(Boolean).join(", ")}
               </option>
             ))}
@@ -277,18 +275,11 @@ function DelegationForm({ existing, onClose }: { existing?: DelegationRead; onCl
               </option>
             ))}
           </Select>
-          <div className="ui-form-grid">
-            <DateTimePicker
-              label={t("delegations.from")}
-              value={v.starts}
-              onChange={(starts) => set({ ...v, starts })}
-            />
-            <DateTimePicker
-              label={t("delegations.to")}
-              value={v.ends}
-              onChange={(ends) => set({ ...v, ends })}
-            />
-          </div>
+          <DateTimeRangePicker
+            required
+            value={{ from: v.starts, to: v.ends }}
+            onChange={({ from: starts, to: ends }) => set({ ...v, starts, ends })}
+          />
           <SwitchField
             id={`${id}-read`}
             label={t("delegations.read")}

@@ -43,7 +43,9 @@ export default function AccessView() {
 
       {activeSection === "roles" && canManageRoles && <RolesPanel model={model} />}
 
-      {activeSection === "audit" && canReadAudit && <AuditPanel model={model} />}
+      {activeSection === "audit" && canReadAudit && (
+        <AuditPanel key={JSON.stringify(model.auditScope)} model={model} />
+      )}
     </>
   );
 }
