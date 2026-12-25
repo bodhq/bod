@@ -21,6 +21,41 @@ export function useCommunityModules(
     const dependencyName = (key: string) => releases.get(key)?.[0]?.title ?? name(key);
     const unconfirmed = item.requires.filter((key) => !active.has(key));
     const permissions = Object.entries(item.permissions);
+    const previous = versions[versions.indexOf(item) + 1];
+    const changes = [];
+    if (previous) {
+      const before = new Map(Object.entries(previous.permissions));
+      const after = new Map(permissions);
+      const detail = ([code, label]: [string, string]) => t("permissionDetail", { label, code });
+      const differences = {
+        addedPermissions: permissions.filter(([code]) => !before.has(code)).map(detail),
+        removedPermissions: [...before].filter(([code]) => !after.has(code)).map(detail),
+        renamedPermissions: permissions.flatMap(([code, label]) => {
+          const old = before.get(code);
+          return old && old !== label ? [t("renamedPermission", { old, label, code })] : [];
+        }),
+        addedDependencies: item.requires.filter((id) => !previous.requires.includes(id)),
+        removedDependencies: previous.requires.filter((id) => !item.requires.includes(id)),
+      };
+      for (const [key, values] of Object.entries(differences)) {
+        if (values.length)
+          changes.push({
+            key,
+            label: t(key as keyof typeof differences),
+            value: values.join(", "),
+            fullWidth: true,
+          });
+      }
+      changes.unshift({
+        key: "comparison",
+        label: t("comparison"),
+        value: t(changes.length ? "comparedWith" : "unchanged", {
+          version: previous.version,
+          status: t(previous.status),
+        }),
+        fullWidth: true,
+      });
+    }
     return [
       {
         value: id,
@@ -68,6 +103,7 @@ export function useCommunityModules(
                 .map(([key, label]) => t("permissionDetail", { label, code: key }))
                 .join(", ") || t("noneDeclared"),
           },
+          ...changes,
         ],
       },
     ];

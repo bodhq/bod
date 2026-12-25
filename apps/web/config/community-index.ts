@@ -33,13 +33,29 @@ function checkHistory(current: CommunityIndex, next: CommunityIndex) {
 }
 
 const [source, option, ...extra] = process.argv.slice(2);
-if (extra.length || (option && option !== "--write") || source?.startsWith("--"))
-  throw new Error("Použití: pnpm catalog:check [soubor [--write]]");
+if (
+  extra.length ||
+  (option !== undefined && (!source || !["--write", "--preview"].includes(option))) ||
+  source?.startsWith("--")
+)
+  throw new Error("Použití: pnpm catalog:check [soubor [--preview|--write]]");
 const current = await read(destination);
 if (source) {
   const next = await read(resolve(source));
-  if (option === "--write") {
-    checkHistory(current, next);
+  if (option) checkHistory(current, next);
+  if (option === "--preview") {
+    const known = new Map(
+      current.releases.map((item) => [`${item.id}@${item.version}`, item.status]),
+    );
+    console.log(`Původní revize ${current.revision}, nová revize ${next.revision}.`);
+    for (const item of next.releases) {
+      const key = `${item.id}@${item.version}`;
+      if (known.get(key) !== item.status)
+        console.log(
+          `${key} (${item.publisher}) ${item.status === "listed" ? "zařazeno" : "staženo z nabídky"}`,
+        );
+    }
+  } else if (option === "--write") {
     await writeFile(destination, `${JSON.stringify(next, null, 2)}\n`);
   } else if (!isDeepStrictEqual(current, next))
     throw new Error("Revize katalogu se liší od zdroje.");

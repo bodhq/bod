@@ -147,11 +147,14 @@ konkrétního vydání systému.
 
 V kořeni bodu ověřte formát místního přehledu. Máte-li nový soubor
 `public.json`, ověřte před zápisem jeho původ a revizi. Následující příkazy
-postupně zkontrolují místní data, převezmou novou revizi a porovnají výsledek
-se zdrojem.
+postupně zkontrolují místní data, zobrazí změny bez zápisu, převezmou novou
+revizi a porovnají výsledek se zdrojem. Před použitím `--write` zkontrolujte
+v náhledu vydavatele, verze a stažení z nabídky. Náhled ověřuje stejná
+pravidla historie jako zápis. Totožnost vydavatele musíte ověřit zvlášť.
 
 ```sh
 pnpm catalog:check
+pnpm catalog:check /cesta/k/public.json --preview
 pnpm catalog:check /cesta/k/public.json --write
 pnpm catalog:check /cesta/k/public.json
 ```
@@ -171,6 +174,12 @@ stažených verzí. Shoda verzí jádra sama nedokládá funkčnost modulu.
 Školní katalog zobrazuje jen webové agendy. Závislost bez potvrzení
 může být na serveru dostupná bez webového rozhraní. Seznam oprávnění
 popisuje vlastní oprávnění modulu a neurčuje práva přihlášeného uživatele.
+
+Detail porovnává vlastní oprávnění a závislosti s nejbližší číselně nižší
+verzí v registru, i když byla stažena. Uvádí její stav a rozlišuje změnu
+názvu oprávnění od přidání nebo odebrání jeho kódu. Výchozí verze pro
+porovnání se může lišit od verze ve škole. Ani stejná deklarace nezaručuje
+stejný přístup k datům. Před schválením ověřte chování konkrétního balíčku.
 
 Po zařazení prvního vydání nahradí detail modulu plán se stejným ID.
 Přímé odkazy zůstávají platné. Stažení se projeví po převzetí nové revize
