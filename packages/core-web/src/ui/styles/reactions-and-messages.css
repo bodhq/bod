@@ -1,0 +1,311 @@
+@layer components {
+  /* i pri mensim pismu musi zustat misto pro vsechny reakce a tlacitko dalsich voleb */
+  .ui-popover[data-size="compact"]:not([data-context-open]):has(.ui-reaction-chooser) {
+    padding: var(--bod-space-3);
+    width: max-content;
+    min-width: min(18rem, var(--popup-width, calc(100vw - var(--bod-space-6))));
+  }
+  .ui-popover.ui-reaction-popover {
+    border-radius: calc(var(--radius) * 2);
+  }
+  .ui-popover.ui-reaction-popover:has(.ui-reaction-chooser[data-expanded="true"]) {
+    border-radius: var(--radius-popover);
+  }
+  .ui-reaction-chooser {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-reaction-popover[data-side="top"] .ui-reaction-chooser {
+    flex-direction: column-reverse;
+  }
+  .ui-action-menu.ui-reaction-picker {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline-end: calc(var(--bod-layout-touch) + var(--bod-space-half));
+    justify-content: space-between;
+    gap: var(--bod-space-half);
+  }
+  /* pri sirce 320 px maji prednost cele dotykove cile pred mezerami */
+  .ui-reaction-popover .ui-action-menu.ui-reaction-picker {
+    gap: 0;
+  }
+  .ui-reaction-chooser[data-expanded="true"] > .ui-reaction-picker {
+    margin-block-end: var(--bod-space-2);
+  }
+  .ui-reaction-popover[data-side="top"]
+    .ui-reaction-chooser[data-expanded="true"]
+    > .ui-reaction-picker {
+    margin-block: var(--bod-space-2) 0;
+  }
+  .ui-action-menu.ui-reaction-picker > .ui-navigation-button[data-size="icon"] {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    flex: none;
+    width: var(--bod-layout-touch);
+    min-height: var(--bod-layout-touch);
+    padding: 0;
+    border-radius: var(--radius-full);
+    color: var(--color-text-secondary);
+    background-color: var(--theme-surface-hover);
+  }
+  .ui-reaction-picker .ui-navigation-button[aria-expanded="true"] > svg {
+    transform: rotate(45deg);
+  }
+  .ui-reaction-library {
+    contain: inline-size;
+    min-width: 0;
+    height: var(--reaction-library-height, auto);
+    overflow: clip;
+    opacity: 1;
+  }
+  .ui-reaction-library[inert] {
+    height: 0;
+    opacity: 0;
+  }
+  .ui-reaction-popover .ui-reaction-library {
+    --reaction-library-height: clamp(9rem, calc(var(--popup-side-space, 100dvh) - 5rem), 22rem);
+  }
+  .ui-reaction-library > div {
+    height: var(--reaction-library-height, 100%);
+  }
+  .ui-action-menu[data-orientation="vertical"]:has(.ui-reaction-chooser[data-expanded="true"]) {
+    position: relative;
+    min-height: calc(var(--bod-layout-touch) + 10rem);
+    align-content: start;
+  }
+  .ui-action-menu[data-orientation="vertical"] .ui-reaction-library:not([inert]) {
+    position: absolute;
+    inset: var(--bod-layout-touch) 0 0;
+  }
+  .ui-emoji-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bod-space-2);
+    min-width: 0;
+    width: 100%;
+    height: min(24rem, calc(100dvh - 5rem));
+    padding: var(--bod-space-1);
+  }
+  .ui-reaction-library .ui-emoji-picker {
+    height: 100%;
+    border-block-start: 1px solid var(--theme-border-subtle);
+  }
+  .ui-reaction-popover[data-side="top"] .ui-emoji-picker {
+    border-block-start: 0;
+    border-block-end: 1px solid var(--theme-border-subtle);
+  }
+  .ui-emoji-viewport {
+    position: relative;
+    font-size: 1rem;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ui-emoji-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: max(var(--bod-layout-touch), 2rem);
+    height: max(var(--bod-layout-touch), 2rem);
+    padding: 0;
+    border: calc(var(--bod-space-1) / 2) solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent padding-box;
+    font-size: 1.35rem;
+    line-height: 1;
+    cursor: var(--cursor-link, pointer);
+  }
+  .ui-emoji-option[data-active] {
+    background-color: var(--theme-surface-hover);
+  }
+  .ui-emoji-option[aria-selected="true"] {
+    background-color: var(--selection-background);
+  }
+  .ui-emoji-option:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+  .ui-emoji-category {
+    overflow: hidden;
+    padding-block: var(--bod-space-2);
+    background: var(--color-surface-100);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-emoji-state {
+    display: block;
+    padding: var(--bod-space-4);
+    color: var(--color-text-secondary);
+  }
+  .ui-reaction-button {
+    --reaction-size: var(--bod-layout-touch);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--reaction-size);
+    min-height: var(--reaction-size);
+    max-width: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: var(--cursor-link, pointer);
+    touch-action: manipulation;
+    border-radius: var(--radius-full);
+  }
+  .ui-reaction-face {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4em;
+    min-height: 2.15em;
+    padding: 0.2em 0.65em;
+    border: 1px solid var(--theme-border-subtle);
+    border-radius: inherit;
+    background: var(--color-surface-200);
+    font-size: var(--bod-type-small);
+    transition:
+      color var(--bod-motion-fast),
+      background-color var(--bod-motion-fast),
+      border-color var(--bod-motion-fast);
+  }
+  .ui-reaction-button[data-counted="true"] > .ui-reaction-face {
+    scroll-margin-block: var(--bod-space-2);
+  }
+  .ui-reaction-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--bod-type-semibold);
+  }
+  .ui-reaction-emoji {
+    font-size: 1.2em;
+    line-height: 1.2;
+    transition: transform var(--bod-motion-fast) var(--bod-easing-settle);
+  }
+  .ui-reaction-button[data-counted="false"] > .ui-reaction-face {
+    min-height: var(--reaction-size);
+    min-width: var(--reaction-size);
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    font-size: var(--bod-type-body);
+  }
+  .ui-reaction-picker .ui-reaction-emoji {
+    font-size: min(1.5rem, var(--bod-space-8));
+  }
+  .ui-reaction-button[aria-pressed="true"] > .ui-reaction-face {
+    color: var(--selection-text);
+    border-color: var(--selection-border);
+    background: var(--selection-background);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-reaction-button[data-counted="true"]:hover:not(:disabled, [aria-pressed="true"])
+      > .ui-reaction-face {
+      background: var(--theme-surface-hover);
+      border-color: var(--theme-border-hover);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    :root:not([data-reduce-motion="true"])
+      .ui-reaction-button:hover:not(:disabled, [aria-disabled="true"])
+      .ui-reaction-emoji {
+      transform: translateY(-0.06em) scale(1.08);
+    }
+    :root:not([data-reduce-motion="true"])
+      :where(.ui-reaction-picker)
+      .ui-reaction-button:hover:not(:disabled, [aria-disabled="true"])
+      .ui-reaction-emoji {
+      transform: translateY(-0.1em) scale(1.23);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion="true"])
+      .ui-reaction-button:active:not(:disabled, [aria-disabled="true"])
+      .ui-reaction-emoji {
+      transform: scale(0.9);
+      transition-duration: var(--bod-motion-instant);
+    }
+  }
+  .ui-reaction-button:active:not(:disabled, [aria-disabled="true"]) > .ui-reaction-face {
+    border-color: var(--selection-border);
+  }
+  .ui-reaction-button[aria-busy="true"] > .ui-reaction-face {
+    cursor: var(--cursor-progress, progress);
+  }
+  .ui-reaction-button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+  .ui-reaction-picker :is(.ui-reaction-button, .ui-navigation-button):focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
+  }
+  .ui-reaction-button:disabled {
+    cursor: var(--cursor-arrow, default);
+  }
+  .ui-message-line {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+  .ui-message-line[data-own="true"] {
+    flex-direction: row-reverse;
+  }
+  .ui-message-bubble {
+    min-width: 0;
+    max-width: 100%;
+    width: fit-content;
+    color: var(--color-text-primary);
+    line-height: var(--leading-copy);
+    overflow-wrap: anywhere;
+  }
+  .ui-message-bubble[data-variant="bubble"] {
+    --bubble-corner: min(var(--radius-panel), var(--bod-space-2));
+    padding: var(--bod-space-2) 0.875em;
+    border-radius: var(--radius-panel);
+    background: var(--theme-surface-100);
+  }
+  .ui-message-bubble[data-variant="bubble"][data-own="true"] {
+    background: color-mix(in oklab, var(--color-brand-base) 16%, var(--theme-surface-200));
+  }
+  .ui-message-bubble[data-variant="emoji"] {
+    font-family: emoji, sans-serif;
+    font-size: var(--bod-type-page);
+    line-height: var(--leading-title);
+    text-wrap: balance;
+  }
+  .ui-message-bubble:is([data-emoji-count="2"], [data-emoji-count="3"]) {
+    font-size: calc(var(--bod-type-title) + var(--bod-type-body));
+  }
+  .ui-message-bubble[data-emoji-count="1"] {
+    font-size: calc(2 * var(--bod-type-title));
+  }
+  .ui-message-bubble[data-own="false"][data-joined-before] {
+    border-start-start-radius: var(--bubble-corner);
+  }
+  .ui-message-bubble[data-own="false"][data-joined-after] {
+    border-end-start-radius: var(--bubble-corner);
+  }
+  .ui-message-bubble[data-own="true"][data-joined-before] {
+    border-start-end-radius: var(--bubble-corner);
+  }
+  .ui-message-bubble[data-own="true"][data-joined-after] {
+    border-end-end-radius: var(--bubble-corner);
+  }
+  .ui-message-bubble:is([data-variant="plain"], [data-full-width]) {
+    width: 100%;
+  }
+  .ui-popover .nav-list .nav-label {
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
+}
