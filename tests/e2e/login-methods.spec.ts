@@ -175,13 +175,18 @@ test("returning to a protected tab detects a session closed in another tab", asy
     route.fulfill(signedIn ? { json: user } : anonymous),
   );
   await page.goto("/app/settings/appearance");
-  await expect(page.locator("main")).toBeVisible();
+  await expect(page.getByText("Barevný motiv", { exact: true })).toBeVisible();
   const other = await context.newPage();
   await other.bringToFront();
+  const expired = page.waitForResponse(
+    (response) => response.url().endsWith("/api/v1/auth/me") && response.status() === 401,
+  );
   signedIn = false;
+  await other.close();
   await page.bringToFront();
   // bezhlavy prohlizec muze ponechat obe stranky viditelne
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expired;
   await expect(page).toHaveURL(/\/login\?error=unauthorized$/);
   await expect(page.locator('input[name="username"]')).toBeVisible();
 });
