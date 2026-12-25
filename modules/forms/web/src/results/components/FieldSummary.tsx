@@ -28,6 +28,7 @@ export const fieldIcons = {
   boolean: ToggleRight,
 };
 
+// pro popis pole formulare, odpoved zobraz pres AnswerValue.
 export function FieldSummary({ field, compact = false }: { field: FormField; compact?: boolean }) {
   const { t } = useTranslation("forms");
   const Icon = fieldIcons[field.type];
@@ -53,6 +54,7 @@ export function FieldSummary({ field, compact = false }: { field: FormField; com
   );
 }
 
+// pro nahled otazky, pro vyplneni pouzij AnswerInput.
 export function QuestionPreview({ fields }: { fields: FormField[] }) {
   const { t } = useTranslation("forms");
   return (

@@ -1,12 +1,20 @@
 import type { MessageShape } from "@bod/core";
 
 export const cs = {
+  "review.relatedEvent": "Souvisí s nálezem",
+  "review.moreEvents": "Další související události hledejte níže. Zbývá dohledat {{count}}.",
+  "review.interruptionMonths":
+    "Přerušení studia pokrývá {{full}} celých měsíců. Při započtení i částí měsíců vychází {{touched}}. Údaj ve výkazu ověřte podle metodiky sběru.",
+  "review.checkField":
+    "Při změně oboru zkontrolujte kód nového oboru. Samotný kód formy studia nestačí.",
+  "review.checkForm":
+    "Při změně formy studia zkontrolujte kód nové formy. Samotný kód oboru nestačí.",
   "review.downloadTitle": "Stáhnout výkaz do zařízení?",
   "review.downloadHint":
     "XML obsahuje osobní údaje žáků včetně rodných čísel, pokud jsou vyplněná. Ověřte verzi výkazu a soubor uložte na místo přístupné jen oprávněným osobám.",
   "review.file": "Soubor",
   "review.manageAccess":
-    "Toto oprávnění umožňuje číst výkazové údaje žáků a stáhnout celý soubor XML včetně rodných čísel. Pro samotné odborné posouzení stačí právo posuzovat výkaz a pověření školy.",
+    "V původním režimu zahrnuje správa matriky i výkazy a stažení XML s rodnými čísly. V odděleném režimu správce přiděluje práva k výkazům zvlášť.",
   "review.expertAccess": "Odborník potřebuje také platné pověření pro konkrétní školu.",
   "review.studyChanged":
     "Událost se mezitím změnila. Vraťte se do průběhu studia a zkontrolujte aktuální záznam.",
@@ -37,12 +45,21 @@ export const cs = {
 } as const;
 
 export const en = {
+  "review.relatedEvent": "Related to this finding",
+  "review.moreEvents":
+    "Look further down the history for related events. Still to locate {{count}}.",
+  "review.interruptionMonths":
+    "The interruption covers {{full}} full months or {{touched}} months including partial months. Check the reported value against the collection guidelines.",
+  "review.checkField":
+    "Check the new field of study code. The study mode code alone does not identify a change of field.",
+  "review.checkForm":
+    "Check the new study mode code. The field of study code alone does not identify a change of mode.",
   "review.downloadTitle": "Download the report to this device?",
   "review.downloadHint":
     "The XML contains personal student data, including national IDs where provided. Check the version and store the file where only authorised people can access it.",
   "review.file": "File",
   "review.manageAccess":
-    "This permission allows reading student report data and downloading the full XML file including national IDs. Expert review alone requires review permission and a school assignment.",
+    "In legacy mode, registry management includes reports and XML downloads containing national IDs. In split mode, report permissions are granted separately.",
   "review.expertAccess": "The reviewer also needs a current assignment for the school.",
   "review.studyChanged":
     "The event has changed. Return to the study history and check the current record.",

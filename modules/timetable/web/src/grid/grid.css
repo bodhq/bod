@@ -14,57 +14,32 @@
     flex: 1;
     overflow: hidden;
   }
-  .timetable-desktop {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-  }
-  .timetable-mobile {
+  .timetable-day-view {
     display: flex;
     flex-direction: column;
     container: agenda / inline-size;
     flex: 1;
     min-inline-size: 0;
   }
-  .timetable-desktop,
-  .timetable-mobile {
-    background: var(--theme-surface-0);
-  }
-  .timetable-desktop {
-    padding: 0 var(--bod-space-3) var(--bod-space-1) var(--bod-space-1);
-  }
   .timetable-board[data-workspace] {
     overflow: visible;
   }
   .timetable-grid {
-    flex: 1;
-    width: 100%;
-    height: 100%;
     table-layout: fixed;
     border-collapse: separate;
-    border-spacing: 0 var(--bod-space-2);
-  }
-  .timetable-day-column {
-    width: 5.25rem;
-  }
-  .timetable-board[data-compact] .timetable-day-column {
-    width: 3rem;
   }
   .timetable-grid th {
     overflow-wrap: anywhere;
     padding: var(--bod-space-1);
-    background: var(--theme-surface-0);
     font-variant-numeric: tabular-nums;
     text-align: center;
   }
   .timetable-grid thead th {
+    background: var(--theme-surface-0);
     position: sticky;
     top: 0;
     z-index: 3;
     box-shadow: 0 calc(-1 * var(--bod-space-2)) var(--theme-surface-0);
-  }
-  .timetable-board[data-workspace] thead th {
-    top: calc(var(--module-topbar-height, 0px) + var(--schedule-bar, 0px));
   }
   .timetable-grid :where(thead) strong {
     display: block;
@@ -195,9 +170,6 @@
     :is(.timetable-lesson-subject strong, .timetable-shared-subject) {
     color: var(--selection-text);
   }
-  .timetable-board[data-workspace] :is(button.timetable-lesson-content, .timetable-empty) {
-    --control-scroll-start: calc(var(--schedule-bar, 0px) + 4.5rem);
-  }
 
   .timetable-cell-stack,
   .timetable-cell-lessons,
@@ -247,19 +219,22 @@
     text-align: left;
     color: var(--color-text-primary);
     font: inherit;
-    cursor: pointer;
+    cursor: var(--cursor-link, pointer);
     transition:
       background var(--bod-motion-fast),
-      box-shadow var(--bod-motion-fast),
       color var(--bod-motion-fast);
     overflow-wrap: anywhere;
   }
+  .timetable-lesson-content:active,
+  .timetable-lesson-content[aria-expanded="true"],
   .timetable-lesson-content:hover {
     background: var(--theme-surface-hover);
   }
-  .timetable-lesson-content:focus-visible {
+  /* vnitrni fokus zustane viditelny i na zaoblenem konci spojene vyuky */
+  .timetable-board :is(.timetable-lesson-content, .planner-place, .timetable-more):focus-visible {
+    border-radius: var(--radius-group);
     outline: var(--focus-ring-width) solid var(--color-ring);
-    outline-offset: -3px;
+    outline-offset: calc(-1 * var(--bod-space-1));
   }
   .timetable-lesson-context {
     display: flex;
@@ -312,7 +287,11 @@
   }
   .timetable-lesson[data-selected="true"] > .timetable-lesson-content {
     background: var(--selection-background);
-    box-shadow: inset 0 0 0 2px var(--color-primary-accessible);
+    color: var(--selection-text);
+  }
+  .timetable-lesson[data-selected="true"] .timetable-lesson-subject {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
   }
   .timetable-lesson[data-warning="true"] {
     background: color-mix(in oklch, var(--status-warning) 7%, var(--theme-surface-100));
@@ -355,11 +334,6 @@
       max-width: none;
     }
   }
-  .timetable-lesson-content:active,
-  .timetable-lesson-content[aria-expanded="true"] {
-    background: var(--theme-surface-hover);
-    box-shadow: inset 0 0 0 1px var(--theme-border-strong);
-  }
   .timetable-lesson[data-dimmed]
     .timetable-lesson-content:not(:hover, :focus-visible, [aria-expanded="true"]) {
     color: var(--color-text-secondary);
@@ -388,6 +362,30 @@
   }
   .timetable-grid .timetable-lesson-context {
     justify-content: center;
+    font-size: var(--bod-type-caption);
+    line-height: var(--leading-compact);
+    gap: var(--bod-space-1) var(--bod-space-2);
+  }
+  .timetable-grid .timetable-lesson-context > * {
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-compact);
+  }
+  .timetable-grid .timetable-context-room {
+    font-weight: var(--bod-type-semibold);
+    letter-spacing: var(--bod-tracking-heading);
+  }
+  .timetable-grid .timetable-lesson[data-status]:not([data-warning]) {
+    background: color-mix(in oklch, var(--status-info) 6%, transparent);
+  }
+  .timetable-grid .timetable-lesson[data-cancelled] .timetable-lesson-subject {
+    color: var(--color-text-secondary);
+  }
+  .timetable-grid .timetable-more[data-size] {
+    align-self: center;
+    font-size: var(--bod-type-caption);
+    padding-inline: var(--bod-space-1);
+    gap: var(--bod-space-1);
+    max-width: 100%;
   }
   .timetable-lesson-content[aria-hidden="true"] {
     pointer-events: none;
@@ -410,7 +408,16 @@
     justify-items: center;
   }
   .timetable-grid .timetable-lesson-subject strong {
-    font-size: calc(var(--bod-type-emphasis) * 1.2);
+    font-size: clamp(var(--bod-type-emphasis), 21cqi, calc(var(--bod-type-emphasis) * 1.3));
+  }
+  .timetable-grid .timetable-lesson-subject strong:not(.timetable-lesson-code),
+  .timetable-grid .timetable-shared-subject span:first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    font-size: var(--bod-type-body);
   }
   .timetable-grid .timetable-lesson-teacher {
     flex-basis: 100%;
@@ -450,11 +457,12 @@
   .timetable-agenda .timetable-shared-subject span:first-child {
     display: none;
   }
+  /* u soubehu ma kazda hodina vlastni cil, mistnost je vzdy napravo */
   .timetable-grid [data-split] .timetable-lesson-content {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) fit-content(50%);
-    grid-template-areas: "subject group" "teacher room";
-    padding: var(--bod-space-1) var(--bod-space-2);
+    grid-template-columns: minmax(0, 1fr) fit-content(52%);
+    grid-template-areas: "subject room" "teacher group";
+    padding: var(--bod-space-1) clamp(var(--bod-space-2), 9cqi, var(--bod-space-3));
     gap: 0 var(--bod-space-1);
     text-align: start;
   }
@@ -462,7 +470,7 @@
     grid-area: subject;
   }
   .timetable-grid [data-split] .timetable-lesson-subject strong {
-    font-size: var(--bod-type-emphasis);
+    font-size: var(--bod-type-body);
   }
   .timetable-grid [data-split] .timetable-lesson-context {
     display: contents;
@@ -477,88 +485,40 @@
   .timetable-grid [data-split] .timetable-context-group {
     grid-area: group;
     justify-self: end;
-    font-weight: var(--bod-type-semibold);
   }
   .timetable-grid [data-split] .timetable-lesson-status {
     grid-column: 1 / -1;
   }
-  @container lesson (max-width: 7.8rem) {
-    .timetable-grid [data-split] .timetable-lesson-content {
-      grid-template-areas: "subject group" "teacher teacher" "room room";
-    }
-    .timetable-grid [data-split] .timetable-context-room {
-      justify-self: start;
-    }
+  .timetable-grid [data-split] .timetable-lesson-content:not(:has(.timetable-context-group)) {
+    grid-template-areas: "subject room" "teacher teacher";
   }
-  .timetable-grid [data-shared] .timetable-lesson-content {
-    grid-template-columns: fit-content(35%) minmax(0, 1fr);
-    grid-template-areas: "group teacher" "group room";
-    gap: 0 var(--bod-space-2);
-    padding: var(--bod-space-1) var(--bod-space-2);
-    line-height: var(--leading-compact);
+  .timetable-grid [data-split] .timetable-lesson-content:not(:has(.timetable-lesson-teacher)) {
+    grid-template-areas: "subject room" "group group";
   }
-  .timetable-grid [data-shared] .timetable-context-room {
+  .timetable-grid
+    [data-split]
+    .timetable-lesson-content:not(:has(.timetable-lesson-teacher))
+    .timetable-context-group {
     justify-self: start;
   }
-  .timetable-grid [data-shared] .timetable-context-group {
+  .timetable-grid [data-shared] .timetable-cell-lessons .timetable-lesson-content {
+    grid-template-areas: "group room" "teacher teacher";
+  }
+  .timetable-grid [data-shared] .timetable-lesson-content:not(:has(.timetable-context-group)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "teacher" "room";
+    justify-items: center;
+    .timetable-context-room {
+      justify-self: center;
+    }
+  }
+  .timetable-grid [data-shared] .timetable-cell-lessons .timetable-context-group {
+    justify-self: start;
     color: var(--color-text-primary);
-    min-inline-size: 1.4em;
-    text-align: center;
-    align-self: center;
-    justify-content: center;
-    border-inline-end: 1px solid var(--theme-border-subtle);
-    padding-inline-end: var(--bod-space-2);
   }
-  .timetable-grid [data-shared] .timetable-lesson-context > * {
-    line-height: 1.3;
-  }
-  @container lesson (max-width: 7rem) {
-    .timetable-grid [data-shared] .timetable-lesson-content {
-      grid-template-columns: minmax(0, 1fr) fit-content(75%);
-      grid-template-areas: "group room" "teacher teacher";
-      gap: var(--bod-space-1);
-      padding-inline: var(--bod-space-1);
-    }
-    .timetable-grid [data-shared] .timetable-context-group {
-      justify-self: center;
-      min-inline-size: 0;
-      border: none;
-      padding: 0;
-    }
-    .timetable-grid [data-shared] .timetable-context-room {
-      justify-self: end;
-    }
-    .timetable-grid [data-shared] .timetable-lesson-teacher {
-      justify-self: center;
-    }
-  }
-  @container lesson (min-width: 9.5rem) {
-    .timetable-grid [data-shared] .timetable-cell-lessons[data-pair] {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .timetable-grid [data-shared] .timetable-cell-lessons[data-pair] .timetable-lesson-content {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "group" "teacher" "room";
-      row-gap: var(--bod-space-1);
-      justify-items: center;
-      padding: var(--bod-space-1) 0;
-      text-align: center;
-    }
-    .timetable-grid [data-shared] .timetable-cell-lessons[data-pair] .timetable-lesson-context > * {
-      justify-self: center;
-      border: 0;
-      padding: 0;
-    }
-    .timetable-grid
-      [data-shared]
-      .timetable-cell-lessons[data-pair]
-      .timetable-lesson
-      + .timetable-lesson::before {
-      inset: var(--bod-space-2) auto var(--bod-space-2) 0;
-      inline-size: 1px;
-      block-size: auto;
-    }
+  .timetable-grid [data-split] .ui-drag-handle {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
   .timetable-agenda {
     display: flex;
@@ -569,8 +529,12 @@
     flex: 1;
     gap: var(--bod-space-2);
   }
+  .timetable-board[data-workspace] .timetable-day-view {
+    margin-inline: var(--page-padding);
+  }
   .timetable-board[data-workspace] .timetable-agenda {
     gap: 0;
+    padding: var(--bod-space-3) 0;
   }
   .timetable-agenda > li {
     display: grid;
@@ -579,7 +543,16 @@
     flex: 1 0 auto;
     align-items: stretch;
   }
-  .timetable-agenda:not(:has(> li:nth-child(6))) > li:not([data-empty]) {
+  .timetable-board[data-workspace] .timetable-agenda > li {
+    flex-grow: 0;
+    grid-template-columns: clamp(6rem, 16cqi, 8rem) minmax(0, 1fr);
+  }
+  .timetable-board[data-workspace] .timetable-agenda > li:not([data-empty]) {
+    min-block-size: clamp(5rem, 10.5dvh, 6.5rem);
+  }
+  .timetable-board[data-compact]
+    .timetable-agenda:not(:has(> li:nth-child(6)))
+    > li:not([data-empty]) {
     flex-grow: 0;
     min-block-size: clamp(4.5rem, 11dvh, 6rem);
   }
@@ -623,7 +596,6 @@
     justify-content: center;
   }
   .timetable-agenda-time {
-    background: var(--theme-surface-0);
     font-variant-numeric: tabular-nums;
     display: flex;
     justify-content: center;
@@ -635,6 +607,14 @@
     padding: var(--bod-space-2) var(--bod-space-1);
     text-align: center;
     overflow-wrap: anywhere;
+  }
+  .timetable-board[data-workspace] .timetable-agenda .timetable-lesson-content {
+    --control-scroll-start: var(--schedule-bar, 0px);
+  }
+  .timetable-board[data-workspace] .timetable-agenda-time {
+    align-items: flex-start;
+    text-align: start;
+    padding-inline: 0 var(--bod-space-2);
   }
   .timetable-agenda-time strong {
     font-weight: var(--bod-type-semibold);
@@ -707,24 +687,52 @@
     grid-area: 1 / 2 / span 2;
   }
   @container agenda (min-width: 32rem) {
-    .timetable-agenda [data-pair] {
+    /* mezery oddeluji soubehy, prvni radek a sloupec nemaji vnejsi linku */
+    .timetable-agenda [data-split] .timetable-cell-lessons {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+      --split-rule: 1px;
+      gap: var(--split-rule);
+      overflow: clip;
     }
-    .timetable-agenda [data-pair] .timetable-lesson + .timetable-lesson::before {
-      inset: var(--bod-space-2) auto var(--bod-space-2) 0;
-      inline-size: 1px;
+    .timetable-agenda [data-split] .timetable-lesson {
+      position: relative;
+    }
+    .timetable-agenda [data-split] .timetable-lesson + .timetable-lesson::before {
+      inset: var(--bod-space-2) auto var(--bod-space-2) calc(-1 * var(--split-rule));
+      inline-size: var(--split-rule);
       block-size: auto;
+    }
+    .timetable-agenda [data-split] .timetable-lesson::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--split-rule)) var(--bod-space-3) auto;
+      block-size: var(--split-rule);
+      background: var(--theme-border-subtle);
+      pointer-events: none;
     }
     .timetable-agenda [data-shared] .timetable-cell-lessons {
       padding-block-end: var(--bod-space-2);
     }
   }
-  @container agenda (min-width: 48rem) {
+  @container agenda (min-width: 36rem) {
+    .timetable-agenda-time strong {
+      font-size: var(--bod-type-body);
+    }
+    .timetable-agenda-time-range {
+      font-size: var(--bod-type-small);
+      white-space: nowrap;
+    }
+    .timetable-agenda
+      :is(.timetable-lesson-name, .timetable-shared-subject, .timetable-lesson-subject strong) {
+      font-size: var(--bod-type-emphasis);
+    }
+  }
+  @container agenda (min-width: 44rem) {
     .timetable-agenda .timetable-cell-stack[data-shared],
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-content {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 62%);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 49%);
       align-items: center;
       gap: 0;
       padding: 0;
@@ -748,6 +756,11 @@
     }
     .timetable-agenda .timetable-cell-stack:not([data-split]) .timetable-lesson-teacher {
       grid-area: 1 / 2;
+    }
+    .timetable-agenda:not(:has(.timetable-lesson-teacher))
+      .timetable-cell-stack:not([data-split])
+      .timetable-context-group {
+      grid-column: 1 / 3;
     }
     .timetable-agenda:not(:has(.timetable-context-group))
       .timetable-cell-stack:not([data-split])
@@ -784,8 +797,8 @@
     color: var(--selection-text);
   }
   @container agenda (max-width: 32rem) {
-    .timetable-board[data-workspace] .timetable-agenda-time strong {
-      font-size: var(--bod-type-caption);
+    .timetable-board[data-workspace] .timetable-agenda > li {
+      grid-template-columns: 5rem minmax(0, 1fr);
     }
     .timetable-agenda-time-range time {
       display: block;
@@ -794,8 +807,9 @@
       display: none;
     }
   }
-  @container agenda (max-width: 19.5rem) {
-    .timetable-agenda > li {
+  @container agenda (max-width: 17rem) {
+    .timetable-agenda > li,
+    .timetable-board[data-workspace] .timetable-agenda > li {
       grid-template-columns: minmax(0, 1fr);
     }
     .timetable-agenda-time {
@@ -810,15 +824,24 @@
       display: inline;
     }
   }
-  .timetable-lesson-content[draggable="true"] {
-    cursor: grab;
+
+  .timetable-lesson-content[data-drag-source] {
+    cursor: var(--cursor-grab, grab);
+  }
+  @media (any-pointer: coarse) {
+    .timetable-agenda .timetable-lesson-content[data-drag-source] {
+      position: relative;
+      padding-inline-end: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    }
+    .timetable-agenda .timetable-lesson-content > .ui-drag-handle {
+      position: absolute;
+      inset-inline-end: 0;
+      inset-block: 0;
+    }
   }
   .timetable-lesson[data-dragging] .timetable-lesson-content {
     opacity: 0.6;
-    cursor: grabbing;
-  }
-  .timetable-board[data-compact] .timetable-grid {
-    border-spacing: 0 var(--bod-space-1);
+    cursor: var(--cursor-grabbing, grabbing);
   }
   .timetable-board[data-compact] .timetable-grid thead th {
     padding-inline: 0;
@@ -828,15 +851,118 @@
     margin-block-start: 0;
     letter-spacing: var(--bod-tracking-heading);
   }
-  .timetable-board[data-compact] .timetable-grid .timetable-shared-subject {
-    font-size: var(--bod-type-body);
-    padding-block: var(--bod-space-1) 0;
+}
+
+@layer components {
+  /* tyden vyplni dostupnou plochu, pri dlouhem zvoneni se posouva jen mrizka */
+  .timetable-board .timetable-week {
+    --day-axis: calc(2 * var(--bod-layout-touch) + var(--bod-space-2));
+    margin-inline: var(--page-padding);
+    display: block;
+    flex: none;
+    max-block-size: max(
+      16rem,
+      calc(
+        100dvh -
+        max(
+          var(--module-topbar-height, 0px),
+          calc(var(--module-bar-height, 0px) + var(--mobile-bar-height, 0px))
+        ) -
+        var(--schedule-bar, 0px) -
+        var(--bod-safe-bottom)
+      )
+    );
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline-start: var(--day-axis);
+    scroll-padding-block-start: calc(var(--week-heading, 0px) + var(--bod-space-1));
+    scroll-snap-type: x proximity;
+    isolation: isolate;
+    scrollbar-width: thin;
+    container: week / inline-size;
   }
-  .timetable-board[data-compact] .timetable-grid [data-shared] .timetable-lesson-content {
-    row-gap: 0;
-    padding-block: var(--bod-space-1);
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion="true"]) .timetable-board .timetable-week {
+      scroll-behavior: smooth;
+    }
   }
-  .timetable-board[data-compact] .timetable-grid [data-shared] .timetable-lesson-context > * {
-    line-height: var(--leading-title);
+  .timetable-board .timetable-grid {
+    /* stejny pomer stran bez ohledu na pocet hodin a dnu ve skole */
+    --visible-periods: min(var(--period-count), var(--week-capacity, 1));
+    --period-width: clamp(
+      6.25rem,
+      calc((100cqi - var(--day-axis)) / var(--visible-periods)),
+      8.25rem
+    );
+    --period-height: calc(var(--period-width) * 0.875);
+    width: calc(var(--day-axis) + var(--period-count) * var(--period-width));
+    margin-inline: auto;
+    height: auto;
+    border-spacing: 0 var(--bod-space-1);
+  }
+  @container week (width < 29rem) {
+    .timetable-board .timetable-grid {
+      --period-width: max(6.25rem, calc((100cqi - var(--day-axis)) / var(--visible-periods)));
+    }
+  }
+  .timetable-board .timetable-day-column {
+    width: var(--day-axis);
+  }
+  .timetable-board .timetable-grid th:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    background: var(--theme-surface-0);
+  }
+  .timetable-board .timetable-grid thead th:first-child {
+    z-index: 4;
+  }
+  .timetable-board .timetable-grid thead th {
+    block-size: 4.25rem;
+  }
+  .timetable-board .timetable-grid thead th:not(:first-child) {
+    scroll-snap-align: none start;
+  }
+  .timetable-board .timetable-grid tbody th {
+    z-index: 2;
+    height: var(--period-height);
+  }
+  .timetable-board
+    .timetable-grid
+    :is(th[data-tracking], th[data-tracking] > span, th[data-tracking] strong) {
+    color: var(--selection-text);
+  }
+  .timetable-board .timetable-grid th[data-tracking] {
+    box-shadow: inset 0 -2px var(--selection-border);
+  }
+  .timetable-board .timetable-grid tbody th[data-tracking] {
+    box-shadow: inset -2px 0 var(--selection-border);
+  }
+  .timetable-scroll-actions {
+    display: flex;
+    justify-content: center;
+  }
+  .timetable-scroll-actions [aria-disabled="true"] {
+    opacity: 0.35;
+  }
+  .timetable-board .timetable-grid td > .timetable-cell-content {
+    min-block-size: var(--period-height);
+  }
+  body:has(.ui-drag-preview) .timetable-board .timetable-week[data-drag-scroll] {
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+  }
+  .timetable-board .timetable-day-off > span {
+    display: block;
+    position: sticky;
+    inset-inline-start: var(--day-axis);
+    max-width: calc(100cqi - var(--day-axis));
+    overflow-wrap: anywhere;
+  }
+  .timetable-board .timetable-week :is(button, .timetable-empty) {
+    scroll-margin: 0;
+  }
+  .timetable-board .timetable-week:focus-visible {
+    outline-offset: calc(-1 * var(--focus-ring-width));
   }
 }

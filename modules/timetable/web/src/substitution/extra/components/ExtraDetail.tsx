@@ -32,6 +32,7 @@ import { usePlanningCommand } from "../../../workspace/hooks/usePlanningCommand"
 import { useTeachingChoices } from "../../../workspace/hooks/useTeachingChoices";
 import { extraApi, extraLimits } from "../api";
 
+// pro podrobnosti mimoradne hodiny, nezamenuj s pravidelnou vyukou.
 export function ExtraDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation("timetable");
   const can = usePermissions();

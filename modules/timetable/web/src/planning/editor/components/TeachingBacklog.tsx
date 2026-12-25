@@ -1,9 +1,11 @@
+import type { useLessonDrag } from "../hooks/useLessonDrag";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
   Checkbox,
   ChoiceGroup,
   clampPageOffset,
+  DragHandle,
   Input,
   MoreRows,
   NavigationButton,
@@ -12,6 +14,7 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
+import { X } from "lucide-react";
 import { useState } from "react";
 
 import { teacherSurname } from "../../../grid/names";
@@ -20,7 +23,8 @@ import { PlacementTerms } from "./PlacementTerms";
 
 type Model = ReturnType<typeof useTimetableStudio>;
 
-function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => void }) {
+type Props = { model: Model; onChoose: () => void; drag: ReturnType<typeof useLessonDrag> };
+function AssignmentChoices({ model, onChoose, drag }: Props) {
   const { t } = useTranslation("timetable");
   const { week, selected, subject, group, name } = model;
   const [offset, setOffset] = useState(0);
@@ -60,10 +64,10 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
     );
   }
   return (
-    <div className="ui-stack gap-3">
+    <div className="ui-stack" data-compact="true">
       {(model.search || model.visibleAssignments.length > pageSize) && (
         <Input
-          label={t("studio.search")}
+          aria-label={t("studio.search")}
           type="search"
           placeholder={t("studio.searchHint")}
           value={model.search}
@@ -77,6 +81,7 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
       <ChoiceGroup
         label={t("studio.backlogTitle")}
         layout="list"
+        onDragPointerDown={drag.startAssignment}
         value={String(selected?.id ?? "")}
         onChange={(id) => {
           model.setAssignmentId(id);
@@ -91,6 +96,7 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
           const teacher = name(assignment.teacher_id, "users", t("studio.teacher"));
           return {
             value: String(assignment.id),
+            icon: drag.startAssignment && <DragHandle />,
             label: t("studio.assignmentLabel", {
               subject: subject(assignment),
               group: group(assignment),
@@ -163,12 +169,13 @@ function AssignmentChoices({ model, onChoose }: { model: Model; onChoose: () => 
   );
 }
 
-export function TeachingBacklog({ model, onChoose }: { model: Model; onChoose: () => void }) {
+export function TeachingBacklog({ model, onChoose, drag }: Props) {
   const { t } = useTranslation("timetable");
   if (!model.week) return null;
   return (
-    <div className="ui-stack gap-3 planner-backlog">
+    <div className="ui-stack planner-backlog" data-compact="true">
       <PanelHeader
+        actionLayout="fixed"
         title={t(
           model.moving
             ? "studio.movingTitle"
@@ -178,7 +185,27 @@ export function TeachingBacklog({ model, onChoose }: { model: Model; onChoose: (
                 ? "studio.weekOverview"
                 : "studio.backlogTitle",
         )}
-        description={model.selected ? model.label(model.selected) : undefined}
+        actions={
+          model.selected &&
+          !model.moving && (
+            <NavigationButton
+              title={t("studio.clearSelection")}
+              aria-label={t("studio.clearSelection")}
+              onClick={model.clearSelection}
+            >
+              <X size={16} aria-hidden="true" />
+            </NavigationButton>
+          )
+        }
+        description={
+          model.selected
+            ? t("studio.assignmentLabel", {
+                subject: model.subject(model.selected),
+                group: model.group(model.selected),
+                teacher: model.name(model.selected.teacher_id, "users", t("studio.teacher")),
+              })
+            : undefined
+        }
       />
       {model.moving ? (
         <div className="ui-stack">
@@ -193,9 +220,13 @@ export function TeachingBacklog({ model, onChoose }: { model: Model; onChoose: (
           </NavigationButton>
         </div>
       ) : model.selected ? (
-        <PlacementTools model={model} />
+        <>
+          <ValueText>{t("studio.chooseSlot")}</ValueText>
+          <PlacementTools model={model} />
+        </>
       ) : (
         <AssignmentChoices
+          drag={drag}
           onChoose={onChoose}
           key={`${model.groupId}:${model.teacherId}:${model.week.id}`}
           model={model}

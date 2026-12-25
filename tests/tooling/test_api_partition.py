@@ -1,0 +1,146 @@
+"""Kontroly rozdělení testů a společného pokrytí bez spouštění školního API."""
+
+import json
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+from coverage import CoverageData
+
+from tests.api.support.coverage_report import combined_percent, selection_count
+from tests.api.support.partition import (
+    Selection,
+    fingerprint,
+    pytest_collection_modifyitems,
+    selection_id,
+)
+
+
+class ApiPartition(unittest.TestCase):
+    def test_parts_are_disjoint_and_complete_for_odd_collection_sizes(self):
+        names = ["case[b]", "z", "case[a]", "a", "m"]
+        selected = []
+        for part in ("even", "odd"):
+            items = [SimpleNamespace(nodeid=name) for name in names]
+            config = Mock()
+            config.option.api_selection = None
+            config.getoption.return_value = part
+            pytest_collection_modifyitems(config, items)
+            selected.extend(item.nodeid for item in items)
+        self.assertCountEqual(selected, names)
+
+    def test_combines_hit_lines_and_requires_both_reports(self):
+        with TemporaryDirectory() as work:
+            folder = Path(work).resolve()
+            source = folder / "example.py"
+            source.write_text("x = 1\ny = 2\nz = 3\n")
+            for part, lines in (("even", [1, 2]), ("odd", [2, 3])):
+                data = CoverageData(basename=str(folder / f"coverage.{part}"))
+                data.add_lines({str(source): lines})
+                data.write()
+                data.close()
+                if part == "even":
+                    with self.assertRaisesRegex(ValueError, "odd"):
+                        combined_percent(folder)
+            self.assertEqual(combined_percent(folder), 100)
+
+    def test_requires_exactly_one_run_of_each_selected_case(self):
+        names = [fingerprint(name) for name in ["case[a]", "case[b]", "other"]]
+        full = selection_id(names)
+        with TemporaryDirectory() as work:
+            folder = Path(work)
+
+            def write(part, cases, original=full):
+                (folder / f"selection.{part}.json").write_text(
+                    json.dumps({"part": part, "full": original, "cases": cases})
+                )
+
+            write("even", names[::2])
+            with self.assertRaisesRegex(ValueError, "odd"):
+                selection_count(folder)
+            write("odd", names[1::2])
+            self.assertEqual(selection_count(folder), 3)
+            write("odd", [names[0]])
+            with self.assertRaisesRegex(ValueError, "vícekrát"):
+                selection_count(folder)
+            write("odd", [fingerprint("replacement")])
+            with self.assertRaisesRegex(ValueError, "původnímu"):
+                selection_count(folder)
+            write("odd", names[1::2], selection_id(names[:2]))
+            with self.assertRaisesRegex(ValueError, "stejného"):
+                selection_count(folder)
+            write("odd", names[1::2])
+            write("even", [names[0]])
+            with self.assertRaisesRegex(ValueError, "původnímu"):
+                selection_count(folder)
+
+    def test_rejects_missing_worker_proof_and_missing_teardown(self):
+        session = SimpleNamespace(
+            config=SimpleNamespace(option=SimpleNamespace(collectonly=False))
+        )
+        with TemporaryDirectory() as work:
+            target = Path(work) / "selection.json"
+            proof = selection_id([fingerprint("case")])
+            for missing in ("worker", "teardown"):
+                with self.subTest(missing=missing):
+                    selection = Selection(target, "even")
+                    selection.pytest_testnodedown(
+                        SimpleNamespace(workeroutput={"api_selection": proof})
+                    )
+                    selection.pytest_runtest_logreport(
+                        SimpleNamespace(when="setup", nodeid="case")
+                    )
+                    if missing == "worker":
+                        selection.pytest_testnodedown(SimpleNamespace(workeroutput={}))
+                        selection.pytest_runtest_logreport(
+                            SimpleNamespace(when="teardown", nodeid="case")
+                        )
+                    with self.assertRaisesRegex(
+                        pytest.UsageError, "Procesy" if missing == "worker" else "úklid"
+                    ):
+                        selection.pytest_sessionfinish(session, 0)
+                    self.assertFalse(target.exists())
+
+    def test_worker_reports_include_parametrized_and_skipped_cases(self):
+        with TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "test_sample.py").write_text(
+                "import pytest\n"
+                "@pytest.mark.parametrize('name', ['first', 'second'])\n"
+                "def test_case(name): assert name\n"
+                "@pytest.mark.skip\n"
+                "def test_skipped(): pass\n"
+            )
+            for part in ("even", "odd"):
+                target = folder / f"selection.{part}.json"
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "pytest",
+                        "-q",
+                        "-n",
+                        "2",
+                        "-p",
+                        "tests.api.support.partition",
+                        f"--api-part={part}",
+                        f"--api-selection={target}",
+                    ],
+                    cwd=folder,
+                    env=dict(
+                        os.environ,
+                        PYTHONPATH=str(Path(__file__).resolve().parents[2]),
+                        PYTEST_ADDOPTS="",
+                    ),
+                    check=True,
+                    timeout=60,
+                    capture_output=True,
+                )
+                self.assertNotIn("test_sample", target.read_text())
+            self.assertEqual(selection_count(folder), 3)

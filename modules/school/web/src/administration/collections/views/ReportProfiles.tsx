@@ -18,6 +18,7 @@ import {
   Panel,
   PanelHeader,
   Select,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ import { useSchoolAdministrationActions } from "../../api";
 import { reporting, useReportingActions } from "../api";
 import { ProfileApproval } from "../components/ProfileApproval";
 import { ReportingRecords } from "../components/ReportingRecords";
+import { useReportAccess } from "../hooks/useReportAccess";
 
 type Props = {
   institution: InstitutionChoice;
@@ -34,6 +36,7 @@ type Props = {
   onClose: () => void;
 };
 
+// pro profily vykazu, pred upravou zohledni prava zapisu.
 export function ReportProfiles({
   institution,
   management,
@@ -112,23 +115,34 @@ export function ReportProfiles({
 
 function Preparation({ institution, profile, open }: Props & { profile: ReportProfileRead }) {
   const { t } = useTranslation("school");
-  const [tab, setTab] = useState<"approval" | "records" | "export">("approval");
+  const access = useReportAccess();
+  const can = usePermissions();
+  const approval =
+    access?.history ||
+    access?.approve ||
+    can("registry.profile.approve") ||
+    (can("registry.manage") && can("users.manage"));
+  const [tab, setTab] = useState<"approval" | "records" | "export">(
+    approval ? "approval" : "records",
+  );
   const [bundle, store] = useState<{ revision: string; lists: ImportedCodeList[] }>();
   const actions = useReportingActions();
   const versions = bundle && bundle.revision === profile.code_bundle_revision ? bundle.lists : [];
   return (
     <>
-      <ChoiceGroup
-        variant="filter"
-        label={t("report.profiles")}
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "approval", label: t("report.approval") },
-          { value: "records", label: t("report.records") },
-          { value: "export", label: t("report.prepare") },
-        ]}
-      />
+      {(approval || access?.write) && (
+        <ChoiceGroup
+          variant="filter"
+          label={t("report.profiles")}
+          value={tab}
+          onChange={setTab}
+          options={[
+            ...(approval ? [{ value: "approval" as const, label: t("report.approval") }] : []),
+            { value: "records", label: t("report.records") },
+            ...(access?.write ? [{ value: "export" as const, label: t("report.prepare") }] : []),
+          ]}
+        />
+      )}
       {tab === "records" ? (
         <ReportingRecords profile={profile} institution={institution.id} />
       ) : tab === "approval" ? (

@@ -3,20 +3,20 @@ import type { AssignmentRead } from "@bod/api-client";
 import {
   AsyncContent,
   Button,
-  ChoiceGroup,
+  ClearFiltersButton,
+  CreateButton,
   EmptyState,
-  Input,
-  NavigationButton,
   Panel,
   PanelHeader,
   queryContent,
-  Select,
   TextContent,
   usePageCommands,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 
 import { AssignmentBoardPlaceholder } from "../../workspace/views/AssignmentsLoadingView";
+import { AssignmentBoardFilters } from "../components/AssignmentBoardFilters";
 import { Deadline } from "../components/Deadline";
 import { useAssignmentBoard } from "../hooks/useAssignmentBoard";
 
@@ -34,101 +34,41 @@ export function AssignmentBoard({
       ? [{ id: "new-assignment", title: t("newAssignment"), run: onCreate }]
       : undefined,
   );
-  if (model.query.isSuccess && !model.query.data.length) {
-    return (
-      <Panel>
-        <EmptyState
-          title={t(model.canWrite ? "board.first" : "board.caughtUp")}
-          description={model.canWrite ? t("flow.draftHint") : undefined}
-          action={model.canWrite && <Button onClick={onCreate}>{t("newAssignment")}</Button>}
-        />
-      </Panel>
-    );
-  }
   return (
     <div className="ui-stack">
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={t("pageTitle")}
-          actions={model.canWrite && <Button onClick={onCreate}>{t("newAssignment")}</Button>}
+          actions={
+            model.canWrite && <CreateButton onClick={onCreate}>{t("newAssignment")}</CreateButton>
+          }
         />
-        <div className="ui-form-grid" data-layout="filters">
-          <Input
-            type="search"
-            aria-label={t("findRecord")}
-            placeholder={t("findRecord")}
-            value={model.search}
-            onChange={(event) => model.setSearch(event.target.value, {}, { replace: true })}
-          />
-          {model.teacher && (model.teachingGroups.length > 1 || model.groupId) && (
-            <Select
-              aria-label={t("group")}
-              searchable
-              value={model.groupId}
-              onValueChange={model.setGroupId}
-            >
-              <option value="">{t("board.allGroups")}</option>
-              {model.teachingGroups.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label || t("unknownGroup")}
-                </option>
-              ))}
-            </Select>
-          )}
-          {(model.subjects.length > 1 || model.subject) && (
-            <Select
-              aria-label={t("subject")}
-              value={model.subject}
-              onValueChange={model.setSubject}
-            >
-              <option value="">{t("board.allSubjects")}</option>
-              {model.subjects.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name || t("unknownSubject")}
-                </option>
-              ))}
-            </Select>
-          )}
-        </div>
-        <ChoiceGroup
-          variant="filter"
-          stretch={false}
-          label={t("filterLabel")}
-          value={model.filter}
-          onChange={model.setFilter}
-          options={[
-            { value: "all", label: t("all") },
-            { value: "upcoming", label: t("upcoming") },
-            { value: "past", label: t("past") },
-            ...(model.teacher
-              ? [{ value: "drafts", label: t("drafts") }]
-              : [
-                  { value: "todo", label: t("board.todo") },
-                  { value: "returned", label: t("board.state.returned") },
-                  { value: "reviewed", label: t("feedback") },
-                ]),
-          ]}
-        />
+        {(model.query.isPending || !!model.query.data?.length) && (
+          <AssignmentBoardFilters model={model.query.isPending ? undefined : model} />
+        )}
       </Panel>
       <AsyncContent state={queryContent(model.query)} onRetry={() => model.query.refetch()}>
         {(state) =>
           state.status === "loading" ? (
             <AssignmentBoardPlaceholder />
+          ) : !model.query.data?.length ? (
+            <EmptyState
+              title={t(model.canWrite ? "board.first" : "board.caughtUp")}
+              description={model.canWrite ? t("flow.draftHint") : undefined}
+            />
           ) : !model.visible.length ? (
             <Panel>
               <EmptyState
-                title={model.query.data?.length ? t("noMatches") : t("empty")}
+                title={t("noMatches")}
                 action={
-                  model.query.data?.length ? (
-                    <NavigationButton
-                      size="default"
-                      onClick={() =>
-                        model.setFilter("all", { search: "", subject: "", assignmentGroup: "" })
-                      }
-                    >
-                      {t("showAll")}
-                    </NavigationButton>
-                  ) : undefined
+                  <ClearFiltersButton
+                    onClick={() =>
+                      model.setFilter("all", { search: "", subject: "", assignmentGroup: "" })
+                    }
+                  >
+                    {t("showAll")}
+                  </ClearFiltersButton>
                 }
               />
             </Panel>
@@ -179,12 +119,14 @@ export function AssignmentBoard({
                                 <TextContent>{row.instructions}</TextContent>
                               </div>
                             )}
-                            {model.teacher && group.id === "history" && <p>{t(row.status)}</p>}
+                            {model.teacher && group.id === "history" && (
+                              <ValueText emphasis>{t(row.status)}</ValueText>
+                            )}
                             {!model.teacher &&
                               state &&
                               state !== "missing" &&
                               !(group.id === "returned" && state === "returned") && (
-                                <p className="assignment-byline">{t(`board.state.${state}`)}</p>
+                                <ValueText emphasis>{t(`board.state.${state}`)}</ValueText>
                               )}
                             {overdue && (
                               <p className="assignment-byline">

@@ -5,11 +5,14 @@ import type { OverviewWeek } from "../hooks/useWeek";
 
 import {
   AsyncList,
+  dateLabel,
   ErrorState,
   formatLocale,
+  NavigationButton,
   Panel,
   PanelHeader,
   Skeleton,
+  schoolDay,
   timeLabel,
   useTranslation,
   ValueText,
@@ -34,6 +37,7 @@ export interface DayLesson {
   source?: ScheduleLesson;
 }
 
+// pro hodiny jednoho dne, pro tydenni srovnani pouzij WeekChart.
 export function DaySchedule({
   title,
   day,
@@ -65,43 +69,37 @@ export function DaySchedule({
 }) {
   const { t, i18n } = useTranslation("overview");
   const lessons = state.status === "ready" ? state.data : [];
+  const phase = (lesson: DayLesson) => lessonPhase(lesson.starts, lesson.ends, now ?? null);
+  const isToday = now != null && day === schoolDay(new Date(now).toISOString());
+  const next =
+    !issue && now != null && isToday && !lessons.some((lesson) => phase(lesson) === "current")
+      ? lessons.find((lesson) => phase(lesson) === "upcoming")?.starts
+      : undefined;
+  const nextDate = week?.dates.find(
+    (date, index) => date > week.selected && (week.counts[index] ?? 0) > 0,
+  );
   const date =
-    day &&
-    new Intl.DateTimeFormat(formatLocale(i18n.language), {
-      timeZone: "UTC",
-      dateStyle: "full",
-    }).format(new Date(`${day}T12:00:00Z`));
+    day && !isToday
+      ? new Intl.DateTimeFormat(formatLocale(i18n.language), {
+          timeZone: "UTC",
+          dateStyle: "full",
+        }).format(new Date(`${day}T12:00:00Z`))
+      : undefined;
+  const caption = [context, date].filter(Boolean).join(", ");
+  const showHours = !issue && lessons.length > 0;
   return (
     <Panel className="ui-stack overview-day" data-compact>
       <PanelHeader
-        title={
-          issue ? (
-            title
-          ) : lessons.length ? (
-            <>
-              <span className="sr-only">{title} </span>
-              <SchoolHours lessons={lessons} />
-            </>
-          ) : state.status === "loading" ? (
-            <>
-              <span className="sr-only">{title}</span>
-              <Skeleton className="overview-hours-placeholder" />
-            </>
-          ) : state.status === "ready" ? (
-            <>
-              <SchoolHours lessons={lessons} />
-              {title}
-            </>
-          ) : (
-            title
-          )
-        }
+        title={title}
         description={
           state.status === "loading" ? (
-            <Skeleton variant="title" />
-          ) : (
-            [context, date].filter(Boolean).join(", ") || undefined
-          )
+            <Skeleton className="overview-hours-placeholder" />
+          ) : caption || showHours ? (
+            <span className="overview-day-caption">
+              {caption && <span>{caption}</span>}
+              {showHours && <SchoolHours lessons={lessons} />}
+            </span>
+          ) : undefined
         }
         actionLayout="inline"
         actions={actions}
@@ -113,19 +111,32 @@ export function DaySchedule({
         state.status === "ready" &&
         week?.counts.some(Boolean) && <WeekChart week={week} />
       )}
-      {issue ? <ErrorState title={t(`day.error.${issue}`)} onRetry={retry} /> : summary}
+      {issue ? <ErrorState title={t(`day.error.${issue}`)} onRetry={retry} /> : null}
       <AsyncList
         state={state}
         onRetry={retry}
         getKey={(lesson) => lesson.id}
-        className="ui-group-list overview-schedule"
+        className="ui-flat-list overview-schedule"
         label={title}
-        empty={issue ? null : <p className="overview-note">{t("day.empty")}</p>}
+        empty={
+          issue ? null : (
+            <div className="ui-stack">
+              <p className="overview-note">{t("day.empty")}</p>
+              {week && nextDate && (
+                <div className="page-actions">
+                  <NavigationButton size="default" onClick={() => week.jump(nextDate)}>
+                    {t("day.jump", { date: dateLabel(nextDate) })}
+                  </NavigationButton>
+                </div>
+              )}
+            </div>
+          )
+        }
       >
         {(item) => {
           if (item.status === "loading") return <PendingOverviewRow timed />;
           const lesson = item.data;
-          const current = lessonPhase(lesson.starts, lesson.ends, now ?? null) === "current";
+          const current = phase(lesson) === "current";
           return (
             <OverviewRow
               leading={
@@ -163,6 +174,7 @@ export function DaySchedule({
                     </span>
                   )}
                   {current && <ValueText tone="info">{t("day.current")}</ValueText>}
+                  {next === lesson.starts && <ValueText tone="info">{t("day.next")}</ValueText>}
                   {lesson.extra && <ValueText tone="info">{t("day.extra")}</ValueText>}
                   {lesson.changed && <ValueText tone="info">{t("day.changed")}</ValueText>}
                   {lesson.recordStatus && (
@@ -175,6 +187,7 @@ export function DaySchedule({
           );
         }}
       </AsyncList>
+      {!issue && summary}
     </Panel>
   );
 }

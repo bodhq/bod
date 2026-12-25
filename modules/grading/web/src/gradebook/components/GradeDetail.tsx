@@ -40,6 +40,7 @@ import { PolicyReview } from "../../policies/components/PolicyReview";
 import { Retakes } from "../../retakes/components/Retakes";
 import { useGradeActions, useGradeHistory } from "../api";
 import { GradeChangeForm } from "./GradeForms";
+// pro detail jednoho hodnoceni, pro souhrn pouzij GradeSummary.
 export function GradeDetail({
   grade,
   records,
@@ -108,7 +109,7 @@ export function GradeDetail({
               unmapped={grade.scale_values?.[grade.value] == null}
             />
             <DateText value={grade.graded_on} />
-            <ValueText>{t(grade.status)}</ValueText>
+            <ValueText emphasis>{t(grade.status)}</ValueText>
           </ValueGroup>
           <div className="page-actions">
             {editable && (

@@ -36,6 +36,7 @@ export const definition: ModuleDefinition = {
     can("school.identity.verify") ||
     can("school.manage") ||
     can("registry.manage") ||
+    can("registry.report.read") ||
     can("registry.profile.approve") ||
     can("incidents.manage") ||
     can("people.manage") ||

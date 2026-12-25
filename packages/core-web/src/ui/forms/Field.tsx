@@ -23,19 +23,22 @@ export function fieldDescription(
   );
 }
 
+// pro popisek a chybu jednoho vstupu, neobaluj jim dalsi pojmenovane pole.
 export function Field({
   id,
   label,
+  labelAction,
   description,
   error,
   fieldWidth = "full",
   className,
   children,
-}: FieldProps & { id: string; className?: string; children: ReactNode }) {
+}: FieldProps & { id: string; className?: string; labelAction?: ReactNode; children: ReactNode }) {
   return (
     <div className={cn("ui-field", className)} data-width={fieldWidth}>
       {label && <label htmlFor={id}>{label}</label>}
       {children}
+      {label && labelAction && <div className="ui-field-action">{labelAction}</div>}
       {description && (
         <p id={`${id}-description`} className="field-description">
           {description}

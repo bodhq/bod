@@ -13,6 +13,7 @@ export interface ViewOption {
   icon?: LucideIcon;
 }
 
+// pro hlavni pohledy agendy, pro podrizene adresy pouzij SubNavigation.
 export function ViewSwitcher({
   label,
   items,

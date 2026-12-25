@@ -9,6 +9,7 @@ type Verification = {
   setFactor: (value: string) => void;
 };
 
+// pro overeni identity, predavej jen dostupne metody.
 export function VerificationFields({
   model,
   mfa,

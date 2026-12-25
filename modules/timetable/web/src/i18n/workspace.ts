@@ -9,6 +9,11 @@ export const cs = {
   "planner.complete.groups": "Připravit skupiny",
   "planner.complete.teaching": "Doplnit úvazky",
   "planner.complete.setup": "Nastavit zvonění",
+  "planner.progress": "Hotové podklady: {{completed}} ze {{total}}",
+  "planner.weekCount": "Týdny v cyklu: {{total}}",
+  "planner.bellCount": "Zvonění s hodinami: {{total}}",
+  "planner.groupCount": "Skupiny ve školním roce: {{total}}",
+  "planner.loadCount": "Úvazky vyplněné pro všechny týdny: {{complete}} z {{total}}",
   "planner.entered": "Vyplněno",
   "planner.toComplete": "K doplnění",
   "planner.unverified": "Nelze ověřit",
@@ -72,13 +77,14 @@ export const cs = {
   "planner.category.teaching": "Úvazky",
   "planner.category.setup": "Zvonění",
   "planner.category.blocks": "Souběžná výuka",
-  "planner.category.calendar": "Kalendář",
+  "planner.category.calendar": "Kalendář a výjimky",
   "planner.category.versions": "Rozvrh",
   "planner.category.preferences": "Pravidla výuky",
-  "planner.category.review": "Zveřejnění",
+  "planner.beforePublish": "Před zveřejněním",
+  "planner.category.review": "Výsledek kontroly",
   "planner.incomplete": "Nejprve doplňte podklady pro rozvrh",
   "planner.incompleteHint":
-    "Pro sestavení potřebujete týdny výuky, skupiny, úvazky s počty hodin a zvonění. Otevřete chybějící podklad a doplňte jej.",
+    "Pro sestavení potřebujete týdny výuky, zvonění, skupiny a úvazky s počty hodin. Otevřete chybějící podklad a doplňte jej.",
   "planner.openTimetable": "Přejít k rozvrhu",
   "planner.beforeBlocks": "Nejprve připravte úvazky",
   "planner.beforeBlocksHint":
@@ -130,7 +136,6 @@ export const cs = {
   "planner.noDraft": "Zatím není co zveřejnit",
   "planner.noDraftHint":
     "Nejprve sestavte návrh rozvrhu. Před zveřejněním zkontrolujeme celý jeho obsah.",
-  "planner.subsection": "Podklady k času výuky",
   "planner.addPeriod": "Přidat vyučovací hodinu",
   "planner.lockedHint":
     "Tyto podklady už používá zveřejněný rozvrh. Pro změny vytvořte jeho kopii v části Sestavení rozvrhu.",
@@ -149,7 +154,7 @@ export const cs = {
   "planner.task.groups":
     "Běžné třídy i dělená a společná výuka. Složení skupin určuje překryvy žáků.",
   "planner.task.teaching": "Přiřaďte skupinám předměty, učitele a počty hodin pro každý týden.",
-  "planner.task.setup": "Začátky a konce hodin. Podle potřeby doplňte, kdy učitelé nemohou učit.",
+  "planner.task.setup": "Nastavte začátek a délku hodin i přestávky.",
   "planner.beforeTeaching": "Nejprve nastavte střídání týdnů",
   "planner.beforeTeachingHint":
     "Počty hodin se zadávají pro konkrétní týden. Stačí i jediný týden A, který se stále opakuje.",
@@ -167,6 +172,11 @@ export const en = {
   "planner.complete.groups": "Set up groups",
   "planner.complete.teaching": "Complete assignments",
   "planner.complete.setup": "Set up bell times",
+  "planner.progress": "Inputs ready: {{completed}} of {{total}}",
+  "planner.weekCount": "Weeks in cycle: {{total}}",
+  "planner.bellCount": "Bell schedules with periods: {{total}}",
+  "planner.groupCount": "Groups in school year: {{total}}",
+  "planner.loadCount": "Teaching loads complete for every week: {{complete}} of {{total}}",
   "planner.entered": "Provided",
   "planner.toComplete": "Incomplete",
   "planner.unverified": "Unverified",
@@ -231,13 +241,14 @@ export const en = {
   "planner.category.teaching": "Assignments",
   "planner.category.setup": "Bell schedule",
   "planner.category.blocks": "Parallel lessons",
-  "planner.category.calendar": "Calendar",
+  "planner.category.calendar": "Calendar and exceptions",
   "planner.category.versions": "Timetable",
   "planner.category.preferences": "Preferences",
-  "planner.category.review": "Publishing",
+  "planner.beforePublish": "Before publishing",
+  "planner.category.review": "Check results",
   "planner.incomplete": "Complete the timetable preparation first",
   "planner.incompleteHint":
-    "Building a timetable requires cycle weeks, groups, assignments with lesson counts and bell times. Open and complete the missing input.",
+    "Building a timetable requires cycle weeks, bell times, groups and assignments with lesson counts. Open and complete the missing input.",
   "planner.openTimetable": "Open the timetable",
   "planner.beforeBlocks": "Prepare teaching assignments first",
   "planner.beforeBlocksHint":
@@ -259,7 +270,7 @@ export const en = {
   "planner.step.cycle": "Week rotation",
   "planner.step.groups": "Classes and teaching groups",
   "planner.step.teaching": "Assignments and lesson counts",
-  "planner.step.setup": "Bell times and teacher availability",
+  "planner.step.setup": "Bell times",
   "planner.step.versions": "Build the timetable",
   "planner.step.preferences": "Teaching preferences",
   "planner.step.calendar": "Calendar and exceptions",
@@ -289,7 +300,6 @@ export const en = {
   "planner.noDraft": "There is no draft to publish yet",
   "planner.noDraftHint":
     "Build a timetable draft first. Its complete contents will be checked before publication.",
-  "planner.subsection": "Teaching time settings",
   "planner.addPeriod": "Add a teaching period",
   "planner.lockedHint":
     "These records are used by a published timetable. Create a copy under Build the timetable to make changes.",
@@ -308,7 +318,7 @@ export const en = {
   "planner.task.groups":
     "Whole classes, split lessons and combined groups. Group membership determines student overlaps.",
   "planner.task.teaching": "Assign subjects, teachers and lesson counts for each week.",
-  "planner.task.setup": "When lessons start and end, and when teachers cannot teach.",
+  "planner.task.setup": "Set lesson times and breaks.",
   "planner.beforeTeaching": "Set the week rotation first",
   "planner.beforeTeachingHint":
     "Lesson counts belong to a specific cycle week. A single repeating week A is enough.",

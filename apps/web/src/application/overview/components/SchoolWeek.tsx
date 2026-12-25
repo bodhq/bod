@@ -90,7 +90,7 @@ export function SchoolWeek() {
       )}
       {schedule.isSuccess && extra.isSuccess && review && can("timetable.substitute") && (
         <div>
-          <NavigationButton size="default" onClick={() => week.select(review)}>
+          <NavigationButton size="default" onClick={() => week.jump(review)}>
             {t("week.review", { date: dateLabel(review) })}
           </NavigationButton>
         </div>

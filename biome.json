@@ -69,6 +69,15 @@
   },
   "overrides": [
     {
+      "includes": [
+        "apps/web/src/**/*.{ts,tsx}",
+        "packages/core-web/src/**/*.{ts,tsx}",
+        "modules/*/web/src/**/*.{ts,tsx}",
+        "!apps/web/src/application/module-diagnostics.ts"
+      ],
+      "linter": { "rules": { "suspicious": { "noConsole": "error" } } }
+    },
+    {
       "includes": ["apps/web/src/application/module-library/community.json"],
       "formatter": { "enabled": false }
     },

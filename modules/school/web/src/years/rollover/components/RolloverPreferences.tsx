@@ -110,6 +110,7 @@ export function RolloverPreferences({ model: m }: { model: YearRolloverModel }) 
               </ValueText>
             </ValueGroup>
             <Input
+              type="search"
               label={t("rollover.findRules")}
               value={search}
               onChange={(event) => {

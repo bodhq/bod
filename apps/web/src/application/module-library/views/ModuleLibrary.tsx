@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   ChoiceGroup,
   DetailList,
@@ -13,6 +12,7 @@ import {
   PanelHeader,
   Select,
   SettingsBrowser,
+  ValueText,
 } from "@bod/core";
 import { Suspense } from "react";
 
@@ -67,6 +67,7 @@ export default function ModuleLibrary() {
         onChange={changeSection}
       />
       <PanelHeader
+        variant="page"
         title={t(section === "community" ? "community" : "installed")}
         description={
           section === "community"
@@ -102,8 +103,8 @@ export default function ModuleLibrary() {
             </Select>
           )}
           <div>
-            <Badge
-              kind="status"
+            <ValueText
+              emphasis
               tone={
                 current.status === "ready"
                   ? "success"
@@ -113,7 +114,7 @@ export default function ModuleLibrary() {
               }
             >
               {t(current.status)}
-            </Badge>
+            </ValueText>
           </div>
           {release && <p>{t(current.status === "withdrawn" ? "withdrawnHint" : "listedHint")}</p>}
           <DetailList items={current.details} />

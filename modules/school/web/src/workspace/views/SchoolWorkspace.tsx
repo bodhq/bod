@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import {
   EmptyState,
+  ErrorState,
   LoadingState,
   ModuleLayout,
   NavList,
@@ -19,6 +20,10 @@ import {
 } from "@bod/core";
 import { ClipboardCheck, List } from "lucide-react";
 
+import {
+  ReportAccessContext,
+  useReportAccessQuery,
+} from "../../administration/collections/hooks/useReportAccess";
 import { SchoolYearScope } from "../../years/components/SchoolYearScope";
 import {
   peopleSections,
@@ -31,6 +36,7 @@ import {
   schoolYearResources,
 } from "../school-navigation";
 
+// pro hlavni obsah skoly, jednotlive ulohy ponech v prislusne oblasti.
 export function SchoolWorkspace({
   renderResource,
   renderAdministration,
@@ -44,9 +50,13 @@ export function SchoolWorkspace({
   const pathname = usePathname();
   const router = useRouter();
   const params = useSearchParams();
-  const administration = schoolAdministrationSections.filter(
-    (section) => can(section.permission) && (section.id !== "approvals" || !can("registry.manage")),
-  );
+  const reports = useReportAccessQuery();
+  const access = reports.isSuccess ? reports.data : undefined;
+  const administration = schoolAdministrationSections.filter((section) => {
+    if (section.permission === "registry.report.read") return access?.read;
+    if (section.id === "approvals") return can(section.permission) && !access?.read;
+    return can(section.permission);
+  });
   const people = peopleSections.filter((section) => can(section.permission));
   const area = params.get("schoolArea");
   const requested = params.get("adminSection");
@@ -141,8 +151,21 @@ export function SchoolWorkspace({
       : [];
   });
 
+  const subNavigation = currentGroup && currentGroup.items.length > 1 && (
+    <SubNavigation
+      label={currentGroup.title}
+      items={currentGroup.items}
+      showTitle={resource?.id !== "teaching_groups" && resource?.id !== "group_divisions"}
+    />
+  );
+  const wantsReports =
+    area === "administration" &&
+    (requested === "collections" || requested === "codeLists" || requested === "approvals");
+  const denied = wantsReports && requested !== section?.id;
+  const waitingForReports = wantsReports || (!hasEvidence && !people.length && !resource);
   return (
     <ModuleLayout
+      contentKey={currentGroup?.id}
       title={t("navigation.title")}
       navigation={
         navigation.length > 1 ? (
@@ -151,10 +174,27 @@ export function SchoolWorkspace({
       }
     >
       <div className="ui-stack min-w-0">
-        {currentGroup && <SubNavigation label={currentGroup.title} items={currentGroup.items} />}
-        {section ? (
+        {subNavigation}
+        {reports.isError && <ErrorState error={reports.error} onRetry={reports.refetch} />}
+        {waitingForReports && reports.isLoading ? (
+          <LoadingState />
+        ) : waitingForReports && reports.isError ? null : denied || (!section && !resource) ? (
+          <Panel>
+            <EmptyState
+              title={core("records.noAccess")}
+              description={core("records.noAccessHint")}
+            />
+          </Panel>
+        ) : section ? (
           renderAdministration ? (
-            renderAdministration(section.id, () => router.push(hrefForSection("profile")))
+            <ReportAccessContext.Provider
+              value={access}
+              key={
+                section.permission === "registry.report.read" ? JSON.stringify(access) : section.id
+              }
+            >
+              {renderAdministration(section.id, () => router.push(hrefForSection("profile")))}
+            </ReportAccessContext.Provider>
           ) : (
             <Panel>
               <LoadingState />
@@ -162,14 +202,7 @@ export function SchoolWorkspace({
           )
         ) : resource ? (
           <ResourceContent key={resource.id} resource={resource} renderResource={renderResource} />
-        ) : (
-          <Panel>
-            <EmptyState
-              title={core("records.noAccess")}
-              description={core("records.noAccessHint")}
-            />
-          </Panel>
-        )}
+        ) : null}
       </div>
     </ModuleLayout>
   );

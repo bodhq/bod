@@ -173,6 +173,7 @@ export function ReservationSchedule({
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={title}
         actions={
           can("reservations.use") && (

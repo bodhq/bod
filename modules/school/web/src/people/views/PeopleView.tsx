@@ -94,6 +94,7 @@ export function PeopleView() {
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={t("people.title")}
         description={t("people.intro")}
         actions={
@@ -314,7 +315,7 @@ function RoleBatch({
         value={role}
         onChange={choose}
       />
-      {query.isFetching ? (
+      {query.isLoading ? (
         <LoadingState layout="inline" />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />

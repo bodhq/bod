@@ -5,10 +5,11 @@ ARG BUILD_BASE=rockylinux:8-minimal@sha256:860ad920951eb014f5d6edb12187df5d201ad
 FROM ghcr.io/oras-project/oras:v1.4.0@sha256:5fabb4e523de1781443c227fca62782a51aeacd044413c07f54dc64935d7f013 AS oras
 FROM ghcr.io/astral-sh/uv:0.11.0@sha256:e49fde5daf002023f0a2e2643861ce9ca8a8da5b73d0e6db83ef82ff99969baf AS uv
 
-# pri exportu v CI potrebuje hotovy spravce jen klienta Dockeru
+# spravce pri exportu pouziva Docker, pri aktivaci take Compose
 FROM docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d AS docker-client
 FROM ${BUILD_BASE} AS exporter
 COPY --from=docker-client /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-client /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 ENV HOME=/tmp
 ENTRYPOINT ["/usr/local/bin/bod"]
 
@@ -34,7 +35,10 @@ RUN pip install --no-cache-dir /module-kit
 # katalog se meni s kazdym vydanim, proto ho kopirujeme az za nastroji
 FROM toolchain AS build
 WORKDIR /build
-COPY deploy/ ./deploy/
+# do balicku patri jen kod a sablony, nikoli stav lokalni instalace
+COPY deploy/__init__.py deploy/__main__.py deploy/VERSION ./deploy/
+COPY deploy/compose.yml deploy/Caddyfile deploy/install.sh ./deploy/
+COPY deploy/manager/*.py ./deploy/manager/
 COPY --from=oras /bin/oras ./oras
 COPY dist/release.json ./deploy/release.json
 COPY deploy/licenses/ORAS.txt ./ORAS-LICENSE.txt
@@ -44,11 +48,7 @@ ARG BOD_LIBC=gnu
 ARG TARGETARCH
 RUN <<'SH'
 set -eu
-case "$BOD_LIBC" in
-    gnu)  name="bod-linux-$TARGETARCH" ;;
-    musl) name="bod-linux-$TARGETARCH-musl" ;;
-    *) echo "Neznámá varianta správce: $BOD_LIBC" >&2; exit 1 ;;
-esac
+name=$(python -m deploy.manager.platforms "$TARGETARCH" "$BOD_LIBC")
 if [ -n "${BOD_VERSION:-}" ]; then
     printf '%s\n' "$BOD_VERSION" > deploy/VERSION
 fi
@@ -80,6 +80,8 @@ COPY --from=build /output/ ./
 RUN --network=none <<'SH'
 set -eu
 set -- bod-linux-*.sha256
+[ "$#" -eq 1 ]
+sha256sum -c "$1"
 binary="./${1%.sha256}"
 actual=$("$binary" --version)
 expected=$(cat version.txt)

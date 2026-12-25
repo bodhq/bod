@@ -50,6 +50,7 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
     <section className="ui-stack">
       <Panel className="ui-stack room-details-summary">
         <PanelHeader
+          variant="page"
           level="h2"
           title={rowLabel(selected)}
           description={model.locationFor(selected) ?? t("directory.unplaced")}
@@ -117,7 +118,7 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
           <ValueText>{String(selected.code)}</ValueText>
           <ValueText>{typeName(selected.room_type_code)}</ValueText>
           <ValueText>{t("room.capacity", { count: Number(selected.capacity) })}</ValueText>
-          <ValueText tone={selected.is_active === false ? "neutral" : "success"}>
+          <ValueText emphasis tone={selected.is_active === false ? "neutral" : "success"}>
             {t(selected.is_active === false ? "room.inactive" : "room.active")}
           </ValueText>
         </ValueGroup>

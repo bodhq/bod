@@ -123,6 +123,7 @@ export function PersonDetails({
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={
           <ProfilePreview name={name} username={account?.username} avatarUrl={account?.avatarUrl} />
         }

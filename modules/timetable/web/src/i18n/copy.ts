@@ -39,9 +39,10 @@ export const cs = {
   "copy.weekStarting": "Týden od {{value0}}",
   "copy.loadingTheBellSchedule": "Načítám zvonění…",
   "copy.theSchoolDay": "Průběh vyučovacího dne",
-  "copy.lessonsAndBreaksInOrderThisBell":
-    "Hodiny a přestávky v pořadí, v jakém za sebou následují. Toto zvonění se použije v návrhu rozvrhu.",
   "copy.finishCreatingTheDay": "Dokončit vytvoření dne",
+  "copy.daySummary": "{{from}}–{{to}}, počet hodin: {{count}}",
+  "copy.singlePeriodHint":
+    "Zadejte začátek a konec každé hodiny zvlášť. Hodí se pro nepravidelné zvonění.",
   "copy.prepareTheWholeDay": "Připravit celý den",
   "copy.addOnePeriod": "Přidat jednu hodinu ",
   "copy.theBellScheduleIsNotSetUp": "Zvonění zatím není nastavené",
@@ -85,7 +86,7 @@ export const cs = {
   "copy.consecutiveWeeks": "Týdnů za sebou",
   "copy.repetitionPreview": "Náhled opakování ",
   "copy.theFirstMondayOfEachWeekSet":
-    "{{value0}}, první pondělí každého týdne. Výjimky a prázdniny nastavíte v Kalendáři.",
+    "{{value0}} podle data začátku týdne. Bez výjimek z kalendáře.",
   "copy.twelveWeekPreview": "Náhled dvanácti týdnů",
   "copy.arrangeTheRepeatingSequenceAndChooseThe":
     "Poskládejte opakování a zvolte počáteční pondělí pro náhled. ",
@@ -104,8 +105,6 @@ export const cs = {
   "copy.fixStepOrder": "Opravit pořadí kroků ",
   "copy.readFromLeftToRightTheCycle":
     "Čtěte zleva doprava. Za posledním krokem se cyklus vrací na začátek.",
-  "copy.everyWeek": "Každý týden ",
-  "copy.alternate": "Střídat ",
   "copy.addAnotherStep": "Přidat další krok ",
   "copy.firstMondayOfTheCycle": "První pondělí cyklu",
   "copy.completeSequence": "Celé opakování: ",
@@ -349,9 +348,9 @@ export const en = {
   "copy.weekStarting": "Week starting {{value0}}",
   "copy.loadingTheBellSchedule": "Loading the bell schedule…",
   "copy.theSchoolDay": "The school day",
-  "copy.lessonsAndBreaksInOrderThisBell":
-    "Lessons and breaks in order. This bell schedule is used in the timetable draft.",
   "copy.finishCreatingTheDay": "Finish creating the day",
+  "copy.daySummary": "{{from}}–{{to}}, periods: {{count}}",
+  "copy.singlePeriodHint": "Set each start and end time individually for an irregular schedule.",
   "copy.prepareTheWholeDay": "Prepare the whole day",
   "copy.addOnePeriod": "Add one period ",
   "copy.theBellScheduleIsNotSetUp": "The bell schedule is not set up yet",
@@ -395,7 +394,7 @@ export const en = {
   "copy.consecutiveWeeks": "Consecutive weeks",
   "copy.repetitionPreview": "Repetition preview ",
   "copy.theFirstMondayOfEachWeekSet":
-    "{{value0}}, the first Monday of each week. Set holidays and exceptions in the Calendar.",
+    "{{value0}} by week start date. Calendar exceptions are excluded.",
   "copy.twelveWeekPreview": "Twelve-week preview",
   "copy.arrangeTheRepeatingSequenceAndChooseThe":
     "Arrange the repeating sequence and choose the first Monday to preview it. ",
@@ -414,8 +413,6 @@ export const en = {
   "copy.fixStepOrder": "Fix step order ",
   "copy.readFromLeftToRightTheCycle":
     "Read from left to right. The cycle returns to the start after the last step.",
-  "copy.everyWeek": "Every week ",
-  "copy.alternate": "Alternate ",
   "copy.addAnotherStep": "Add another step ",
   "copy.firstMondayOfTheCycle": "First Monday of the cycle",
   "copy.completeSequence": "Complete sequence: ",

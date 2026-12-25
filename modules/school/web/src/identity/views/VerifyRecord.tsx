@@ -42,6 +42,7 @@ type Props = {
   item?: CorrectionRead;
   close: () => void;
 };
+// pro kontrolu konkretniho zaznamu, seznam oprav ponech v CorrectionQueue.
 export function VerifyRecord(props: Props) {
   const { t } = useTranslation("school");
   const query = useQuery(records.school(props.student, props.field));

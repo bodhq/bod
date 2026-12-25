@@ -1,8 +1,10 @@
 import type { Row } from "@bod/core";
 
 import {
+  clampPageOffset,
   collectPages,
   listRows,
+  PAGE_SIZE,
   removeRow,
   request,
   resourcePath,
@@ -58,6 +60,18 @@ export function useTeachingBlocks(planId: string) {
       group: label(assignment.group_id, "teaching_groups"),
       teacher: label(assignment.teacher_id, "users"),
     });
+  const [search, setSearch] = useState("");
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const term = search.trim().toLocaleLowerCase();
+  const matches = editor
+    ? plan.assignments.filter(
+        (assignment) =>
+          (!selectedOnly || editor.members.includes(String(assignment.id))) &&
+          (!term || assignmentLabel(assignment).toLocaleLowerCase().includes(term)),
+      )
+    : [];
+  const pageOffset = clampPageOffset(offset, matches.length, PAGE_SIZE);
   const open = useMutation({
     mutationFn: async (block?: Row) => {
       const before = await cycleApi.readCycle({ path: { plan_id: planId } });
@@ -86,6 +100,9 @@ export function useTeachingBlocks(planId: string) {
     },
     onSuccess: (draft) => {
       save.reset();
+      setOffset(0);
+      setSearch("");
+      setSelectedOnly(false);
       setEditor(draft);
     },
   });
@@ -126,6 +143,24 @@ export function useTeachingBlocks(planId: string) {
     planning,
     records,
     assignmentLabel,
+    search,
+    filterSearch: (value: string) => {
+      setOffset(0);
+      setSearch(value);
+    },
+    selectedOnly,
+    filterSelection: (value: boolean) => {
+      setOffset(0);
+      setSelectedOnly(value);
+      setSearch("");
+    },
+    visibleAssignments: matches.slice(0, pageOffset + PAGE_SIZE),
+    continuation: {
+      offset: pageOffset,
+      pageSize: PAGE_SIZE,
+      total: matches.length,
+      onChange: setOffset,
+    },
     open,
     editor,
     setEditor,

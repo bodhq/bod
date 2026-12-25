@@ -1,8 +1,9 @@
 import {
   ActionDropdown,
   Button,
+  ClearFiltersButton,
+  CreateButton,
   Dialog,
-  DialogActions,
   Distribution,
   EmptyState,
   ErrorState,
@@ -18,6 +19,7 @@ import {
   rowLabel,
   Select,
   StepProgress,
+  TaskPage,
   useQueryValue,
   useTranslation,
   ValueGroup,
@@ -107,13 +109,14 @@ export function RoomStudio() {
         <>
           <Panel className="ui-stack room-search">
             <PanelHeader
+              variant="page"
               title={t("directory.overview")}
               actions={
                 <div className="page-actions">
                   {!!types.length && !!rooms.length && (
-                    <Button variant="secondary" onClick={() => setEditor({})}>
+                    <CreateButton variant="secondary" onClick={() => setEditor({})}>
                       {t("overview.create")}
-                    </Button>
+                    </CreateButton>
                   )}
                   {!!rooms.length && (
                     <Button onClick={() => setTool("availability")}>
@@ -220,9 +223,9 @@ export function RoomStudio() {
                 title={t("overview.noMatch")}
                 description={t("overview.noMatchHint")}
                 action={
-                  <NavigationButton size="default" onClick={studio.clearFilters}>
+                  <ClearFiltersButton onClick={studio.clearFilters}>
                     {t("finder.clear")}
-                  </NavigationButton>
+                  </ClearFiltersButton>
                 }
               />
             )}
@@ -238,9 +241,9 @@ export function RoomStudio() {
                 title={t(types.length ? "setup.firstRoom" : "setup.firstType")}
                 description={t(types.length ? "setup.roomHint" : "setup.typeHint")}
                 action={
-                  <Button onClick={() => (types.length ? setEditor({}) : setTypeOpen({}))}>
+                  <CreateButton onClick={() => (types.length ? setEditor({}) : setTypeOpen({}))}>
                     {t(types.length ? "overview.create" : "setup.createType")}
-                  </Button>
+                  </CreateButton>
                 }
               />
             </Panel>
@@ -277,24 +280,21 @@ export function RoomStudio() {
           />
         </div>
       </Dialog>
-      <Dialog
+      <TaskPage
         open={typesOpen}
         title={t("types.title")}
         description={t("types.description")}
         onClose={() => setTypesOpen(false)}
-        showCancel
       >
         <RoomTypes model={studio} />
-        <DialogActions>
-          <div className="form-actions">
-            <Button onClick={() => setTypeOpen({})}>{t("types.create")}</Button>
-          </div>
-        </DialogActions>
-      </Dialog>
+        <div className="form-actions">
+          <CreateButton onClick={() => setTypeOpen({})}>{t("types.create")}</CreateButton>
+        </div>
+      </TaskPage>
       {editor?.row && pendingRoom ? (
-        <Dialog open title={t("room.edit")} onClose={() => setEditor(null)} showCancel>
+        <TaskPage open title={t("room.edit")} onClose={() => setEditor(null)}>
           {pendingRoom}
-        </Dialog>
+        </TaskPage>
       ) : (
         editor && (
           <RoomEditor

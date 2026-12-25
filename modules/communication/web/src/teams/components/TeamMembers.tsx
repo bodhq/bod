@@ -76,6 +76,7 @@ export function TeamMembers({ team }: { team: TeamRead }) {
   return (
     <Panel surface="plain" padded={false} className="ui-stack">
       <PanelHeader
+        variant="page"
         title={team.name}
         icon={team.avatar_url && <Avatar name={team.name} src={team.avatar_url} />}
         eyebrow={t("teamMemberTotal", { count: members.length })}

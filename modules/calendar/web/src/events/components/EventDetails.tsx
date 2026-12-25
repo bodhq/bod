@@ -85,6 +85,7 @@ function EventWorkspace({
     <div className="ui-stack">
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={event.title}
           description={<EventTime event={event} />}
           actions={

@@ -17,6 +17,7 @@ function impactLabel(impact: AgendaImpact) {
   return impact.blocking ? "substitute.related" : "substitute.reviewRelated";
 }
 
+// pro dopady zmeny hodiny, pred potvrzenim zachovej viditelne konflikty.
 export function LessonImpacts({ impacts }: { impacts: AgendaImpact[] }) {
   const { t } = useTranslation("timetable");
   const messages = new Map(

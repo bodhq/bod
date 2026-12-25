@@ -94,6 +94,7 @@ export function ActivityDetail({
     <div className="ui-stack">
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={activity.title}
           description={[
             group_name,

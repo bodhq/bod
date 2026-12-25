@@ -32,6 +32,7 @@ type Props = { onClose: () => void; children?: ReactNode; countdown?: number } &
   | { student: StudentLiveRead; host?: never }
 );
 
+// pro spolecnou projekci aktivity, osobni ovladani nech mimo projekci.
 export function Projection({ host, student, onClose, children, countdown = 0 }: Props) {
   const { t } = useTranslation("assignments");
   const session = student ?? host.session;
@@ -208,7 +209,7 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
                 style={{ animationDuration: `${duration}s` }}
               />
             </svg>
-            <strong key={remaining}>
+            <strong key={remaining <= 5 ? remaining : "time"}>
               {t("game.time", {
                 minutes: Math.floor(remaining / 60),
                 seconds: String(remaining % 60).padStart(2, "0"),

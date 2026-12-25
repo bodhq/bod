@@ -24,12 +24,14 @@ function CalendarDay({ day, modifiers, ...props }: DayButtonProps) {
   );
 }
 
+// pro vyber dne v mesici, pro prehled udalosti pouzij AgendaMonth.
 export function Calendar({
   month,
   onMonthChange,
   minDate,
   maxDate,
   hideDays = false,
+  selectWeek = false,
   ...props
 }: DayPickerProps & {
   month: Date;
@@ -37,6 +39,7 @@ export function Calendar({
   minDate?: Date;
   maxDate?: Date;
   hideDays?: boolean;
+  selectWeek?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const language = getLanguage(i18n.language);
@@ -47,7 +50,7 @@ export function Calendar({
   const move = (offset: number) =>
     onMonthChange(new Date(month.getFullYear(), month.getMonth() + offset, 1));
   return (
-    <div className="ui-calendar">
+    <div className="ui-calendar" data-select-week={selectWeek || undefined}>
       <div className="ui-calendar-navigation">
         <NavigationButton
           aria-label={t("date.previousMonth")}
@@ -123,7 +126,8 @@ export function Calendar({
           startMonth={minDate}
           endMonth={maxDate}
           hideNavigation
-          showOutsideDays={false}
+          fixedWeeks={props.fixedWeeks ?? true}
+          showOutsideDays={props.showOutsideDays ?? true}
           components={{ DayButton: CalendarDay }}
           classNames={{
             root: "ui-calendar-grid",

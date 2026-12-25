@@ -23,6 +23,7 @@ interface SelectionProps {
 
 const size = 12;
 
+// pro vice polozek s prehledem vyberu, pro jednu hodnotu pouzij Select.
 export function SelectionPicker({
   label,
   value,

@@ -1,9 +1,10 @@
 // biome-ignore-all lint/a11y/noRedundantRoles: responzivni CSS meni display; explicitni role zachovavaji tabulku pro ctecky
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, type Ref, useCallback, useRef } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { Skeleton } from "../feedback/Skeleton";
 import { contextSurface } from "../overlays/context-menu";
+import { useContainerMatch } from "./hooks/useContainerMatch";
 
 export interface DataTableColumn<T> {
   key: string;
@@ -12,6 +13,8 @@ export interface DataTableColumn<T> {
   render: (row: T) => ReactNode;
 }
 
+// pro porovnani zaznamu. u vyberu patri do prvniho sloupce pouze text a ikony,
+// cely radek otevira detail. pro samostatne akce v bunkach vynech selection.
 export function DataTable<T extends object>({
   label,
   columns,
@@ -19,6 +22,8 @@ export function DataTable<T extends object>({
   getKey,
   actions,
   rowDetail,
+  selection,
+  bodyRef,
   compact = false,
   pending = false,
 }: {
@@ -28,12 +33,32 @@ export function DataTable<T extends object>({
   getKey: (row: T) => string;
   actions?: (row: T) => ReactNode;
   rowDetail?: (row: T) => ReactNode;
+  selection?: { value: string; onChange: (id: string) => void; label: (row: T) => string };
+  bodyRef?: Ref<HTMLTableSectionElement>;
   compact?: boolean;
   pending?: boolean;
 }) {
   const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  const hasActions = !!actions;
+  const count = columns.length + Number(hasActions);
+  const selectable = !!selection;
+  const minimumWidth = useCallback(
+    (rem: number) => {
+      if (selectable && count === 2) return 14 * rem;
+      return Math.min(52, Math.max(25, count * 11 + (hasActions ? 3 : 0))) * rem;
+    },
+    [count, selectable, hasActions],
+  );
+  const wide = useContainerMatch(ref, minimumWidth, "viewport");
   return (
-    <div className="ui-data-table" data-compact={compact || undefined}>
+    <div
+      ref={ref}
+      className="ui-data-table"
+      data-compact={compact || undefined}
+      data-stacked={!wide || undefined}
+      data-selectable={!!selection || undefined}
+    >
       <table className="ui-table" role="table" aria-busy={pending}>
         <caption className="sr-only">{label}</caption>
         <thead role="rowgroup">
@@ -55,14 +80,18 @@ export function DataTable<T extends object>({
             )}
           </tr>
         </thead>
-        <tbody role="rowgroup">
+        <tbody role="rowgroup" ref={bodyRef}>
           {(pending ? Array<null>(3).fill(null) : rows).map((row, index) => {
             const detail = row !== null && rowDetail?.(row);
+            const key = row !== null ? getKey(row) : `pending:${index}`;
+            const selected = row !== null && selection?.value === key;
             return (
-              <Fragment key={row !== null ? getKey(row) : `pending:${index}`}>
+              <Fragment key={key}>
                 <tr
                   role="row"
                   aria-hidden={row === null || undefined}
+                  data-even={index % 2 === 1 || undefined}
+                  data-selected={selected || undefined}
                   {...(row !== null && actions ? contextSurface : {})}
                 >
                   {columns.map((column, columnIndex) => {
@@ -78,7 +107,22 @@ export function DataTable<T extends object>({
                           {column.label}
                         </span>
                         <div className="ui-data-table-value">
-                          {row !== null ? column.render(row) : <Skeleton />}
+                          {row === null ? (
+                            <Skeleton />
+                          ) : columnIndex === 0 && selection ? (
+                            <button
+                              type="button"
+                              className="ui-record-target"
+                              data-pane-trigger
+                              aria-pressed={selected}
+                              aria-label={selection.label(row)}
+                              onClick={() => selection.onChange(key)}
+                            >
+                              {column.render(row)}
+                            </button>
+                          ) : (
+                            column.render(row)
+                          )}
                         </div>
                       </Cell>
                     );
@@ -90,7 +134,7 @@ export function DataTable<T extends object>({
                   )}
                 </tr>
                 {detail && (
-                  <tr role="row">
+                  <tr role="row" data-detail="">
                     <td
                       role="cell"
                       className="ui-data-table-detail"

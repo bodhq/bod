@@ -29,6 +29,7 @@ import { Evidence, ReviewIssues } from "./Review";
 
 type StudentScope = ClassificationScope & { student_id: string };
 
+// pro predchozi rozhodnuti, aktualni otevrene nalezy patri do ReviewIssues.
 export function DecisionHistory({
   scope,
   staff = false,

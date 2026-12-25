@@ -60,7 +60,11 @@ export function CalendarImpacts({ onDirtyChange }: { onDirtyChange?: (dirty: boo
   const start = clampPageOffset(offset, rows.length, impactLimits.events);
   return (
     <Panel className="ui-stack">
-      <PanelHeader title={t("eventImpact.title")} description={t("eventImpact.hint")} />
+      <PanelHeader
+        variant="page"
+        title={t("eventImpact.title")}
+        description={t("eventImpact.hint")}
+      />
       <DateRangePicker
         label={t("eventImpact.period")}
         value={period}

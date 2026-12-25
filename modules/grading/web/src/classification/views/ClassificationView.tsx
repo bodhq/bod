@@ -1,5 +1,4 @@
 import type { ClassificationScope } from "@bod/api-client";
-import type { ReactNode } from "react";
 
 import {
   addDays,
@@ -10,7 +9,6 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  ModuleLayout,
   NavigationButton,
   Panel,
   PanelHeader,
@@ -30,7 +28,7 @@ import { classificationQueries } from "../api";
 import { Closure, ClosureDetail } from "../components/Closure";
 import { DecisionEditor, DecisionHistory } from "../components/Decisions";
 
-export function ClassificationView({ navigation }: { navigation: ReactNode }) {
+export function ClassificationView() {
   const { t } = useTranslation("grading");
   const can = usePermissions();
   const { query } = useGradebook(can("grading.manage") || can("grading.write"));
@@ -49,9 +47,13 @@ export function ClassificationView({ navigation }: { navigation: ReactNode }) {
     period_to: period.to ? addDays(period.to, 1) : "",
   };
   return (
-    <ModuleLayout title={t("pageTitle")} navigation={navigation}>
+    <>
       <Panel className="ui-stack">
-        <PanelHeader title={t("classification")} description={t("classificationHint")} />
+        <PanelHeader
+          variant="page"
+          title={t("classification")}
+          description={t("classificationHint")}
+        />
         <div className="grading-scope" data-teacher={model.teacher}>
           <BookCourse
             busy={locked}
@@ -88,7 +90,7 @@ export function ClassificationView({ navigation }: { navigation: ReactNode }) {
           <EmptyState title={t("chooseClassificationScope")} />
         </Panel>
       )}
-    </ModuleLayout>
+    </>
   );
 }
 

@@ -23,6 +23,8 @@ import {
   usePermissions,
   useQueryValue,
   useTranslation,
+  ValueGroup,
+  ValueText,
   ViewSwitcher,
 } from "@bod/core";
 import { ArrowLeft, ChartBar, ChevronRight, ClipboardList, Settings, Users } from "lucide-react";
@@ -100,6 +102,7 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
       <div className="ui-stack">
         <Panel className="ui-stack">
           <PanelHeader
+            variant="page"
             title={form.title}
             actions={
               <NavigationButton size="default" onClick={onClose}>
@@ -182,16 +185,16 @@ export function FormDetail({ form, onClose }: { form: FormVersionRead; onClose: 
     <div className="ui-stack">
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={form.title}
           description={
-            <span className="form-document-meta">
-              <span>
-                {t(form.status)}, {t("version", { number: form.number })}
-              </span>
-              <span>
+            <ValueGroup>
+              <ValueText emphasis>{t(form.status)}</ValueText>
+              <ValueText>{t("version", { number: form.number })}</ValueText>
+              <ValueText kind="date">
                 {t("due")} <DateText value={form.due_at} includeTime />
-              </span>
-            </span>
+              </ValueText>
+            </ValueGroup>
           }
           actions={
             <div className="page-actions">

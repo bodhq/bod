@@ -1,41 +1,10 @@
 import type { ComponentPropsWithoutRef } from "react";
 
-import {
-  BookOpen,
-  CalendarDays,
-  CalendarRange,
-  CheckCircle2,
-  Circle,
-  CircleAlert,
-  Clock3,
-  DoorOpen,
-  Hash,
-  Info,
-  LockKeyhole,
-  ShieldCheck,
-  Tag,
-  TriangleAlert,
-  UserRound,
-  UsersRound,
-} from "lucide-react";
+import { CheckCircle2, Circle, CircleAlert, Info, TriangleAlert } from "lucide-react";
 
 import { cn } from "../../utils";
 import { Tooltip } from "../overlays/Tooltip";
-
-const kindIcons = {
-  date: CalendarDays,
-  time: Clock3,
-  week: CalendarRange,
-  group: UsersRound,
-  room: DoorOpen,
-  person: UserRound,
-  role: ShieldCheck,
-  count: Hash,
-  subject: BookOpen,
-  code: Hash,
-  locked: LockKeyhole,
-  label: Tag,
-};
+import { kindIcons } from "../value-icons";
 
 const statusIcons = {
   neutral: Circle,
@@ -47,6 +16,9 @@ const statusIcons = {
 
 export type BadgeKind = keyof typeof kindIcons | "status";
 
+// pro doplnkovou vlastnost objektu, napr. roli nebo omezeni pristupu.
+// cas, misto, osobu a stav urcujici dalsi krok vypis pres ValueText.
+// v jednom radku nemichej stitky s beznymi hodnotami. v tabulce pouzij text.
 export function Badge({
   title,
   tone = "neutral",
@@ -80,6 +52,7 @@ export function Badge({
   );
 }
 
+// pro souvisejici stitky jednoho objektu, pro bezne hodnoty pouzij ValueGroup.
 export function BadgeGroup({ className, ...props }: ComponentPropsWithoutRef<"span">) {
   return <span {...props} className={cn("ui-badge-group", className)} />;
 }

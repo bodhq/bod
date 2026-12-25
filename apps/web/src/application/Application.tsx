@@ -12,7 +12,6 @@ import {
   PasswordResetView,
   ProfileView,
   RecoveryPage,
-  SchoolConfigurationProvider,
   SecurityView,
   SystemView,
   useAuthUser,
@@ -36,9 +35,7 @@ function Protected() {
   if (codes) return <MfaRecoveryView codes={codes} />;
   return (
     <ModuleProvider>
-      <SchoolConfigurationProvider>
-        <AgendaRoutes onEnrollment={setCodes} />
-      </SchoolConfigurationProvider>
+      <AgendaRoutes onEnrollment={setCodes} />
     </ModuleProvider>
   );
 }
@@ -56,10 +53,7 @@ function AgendaRoutes({ onEnrollment }: { onEnrollment: (codes: string[]) => voi
       <Route element={<AccountPage />}>
         <Route path={accountPaths.profile} element={<ProfileView />} />
         <Route path={accountPaths.appearance} element={<AppearanceView />} />
-        <Route
-          path={`${accountPaths.security}/mfa`}
-          element={<MfaView onEnrollment={onEnrollment} />}
-        />
+        <Route path={accountPaths.mfa} element={<MfaView onEnrollment={onEnrollment} />} />
         <Route path={authPaths.security} element={<SecurityView />} />
         <Route path={accountPaths.access} element={<AccessView />} />
         <Route path={accountPaths.system} element={<SystemView library={<ModuleLibrary />} />} />

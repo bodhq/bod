@@ -15,6 +15,7 @@ import { activeAccountChoices } from "../api";
 
 export type AccountChoice = { id: string; name: string; username: string };
 
+// pro hledani aktivnich uctu, pro evidovane osoby pouzij vyber agendy.
 export function ActiveAccountSearch({
   label,
   action,

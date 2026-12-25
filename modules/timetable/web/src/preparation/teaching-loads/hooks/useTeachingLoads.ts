@@ -49,14 +49,11 @@ export function useTeachingLoads({ planId }: { planId: string }) {
     planning.rows("users").find((row) => row.id === id)
       ? rowLabel(planning.rows("users").find((row) => row.id === id) ?? {})
       : (teacherNames?.[String(id)] ?? `${t("loads.teacher")} ${shortId(id)}`);
+  const loadByWeek = new Map(
+    data.loads.map((load) => [`${load.teaching_assignment_id}:${load.cycle_week_id}`, load]),
+  );
   const incomplete = (row: Row) =>
-    !weeks.length ||
-    weeks.some(
-      (week) =>
-        !data.loads.some(
-          (load) => load.teaching_assignment_id === row.id && load.cycle_week_id === week.id,
-        ),
-    );
+    !weeks.length || weeks.some((week) => !loadByWeek.has(`${row.id}:${week.id}`));
   const compare = (a: string, b: string) =>
     a.localeCompare(b, i18n.resolvedLanguage, { numeric: true });
   const groupContext = {
@@ -78,11 +75,9 @@ export function useTeachingLoads({ planId }: { planId: string }) {
   function groupLabel(row: Row) {
     const name = rowLabel(row);
     const classes = classesFor(row.id);
-    const year = scope?.interval.label;
-    if (!year) return name;
-    return classes && classes !== name
-      ? t("loads.context", { name, classes, year })
-      : t("loads.yearGroup", { name, year });
+    return classes && classes !== name && !name.startsWith(`${classes} `)
+      ? t("loads.context", { name, classes })
+      : name;
   }
   const group =
     !focused && groupContext.groups.some((row) => row.id === requestedGroup) ? requestedGroup : "";
@@ -92,9 +87,8 @@ export function useTeachingLoads({ planId }: { planId: string }) {
   const groupOptions = groupContext.groups
     .map((row) => ({ id: String(row.id), label: groupLabel(row), category: groupCategory(row) }))
     .sort((a, b) => compare(a.label, b.label));
-  const rows = assignments
+  const matching = assignments
     .filter((row) => !focused || row.id === focused)
-    .filter((row) => !incompleteOnly || incomplete(row))
     .filter((row) => !teacher || row.teacher_id === teacher)
     .filter((row) => !group || scopeGroups.has(String(row.group_id)))
     .filter((row) =>
@@ -112,7 +106,8 @@ export function useTeachingLoads({ planId }: { planId: string }) {
         compare(teacherName(a.teacher_id), teacherName(b.teacher_id)),
     );
 
-  const missing = rows.filter(incomplete).length;
+  const incompleteRows = matching.filter(incomplete);
+  const rows = incompleteOnly ? incompleteRows : matching;
   const resource = getResource("teaching_assignments");
   const teachers = planning
     .rows("users")
@@ -214,7 +209,7 @@ export function useTeachingLoads({ planId }: { planId: string }) {
       setTeacher("");
       setSearch("");
       setIncompleteOnly(false);
-      setFocused("", { loadGroup: "" });
+      setFocused("", { loadGroup: "", planningGroup: "", groupClass: "" });
     },
     missingGroup: !!requestedGroup && !focused && !group,
     groupsAvailable,
@@ -265,7 +260,10 @@ export function useTeachingLoads({ planId }: { planId: string }) {
     label,
     teacherName,
     rows,
-    missing,
+    missing: incompleteRows.length,
+    matchingCount: matching.length,
+    loadByWeek,
+    initialTeacher: teacherOptions[teacher] ? teacher : undefined,
     fields,
     equipmentControl,
   };

@@ -71,6 +71,7 @@ export function SubmissionDetail({
     <div className="ui-stack">
       <Panel>
         <PanelHeader
+          variant="page"
           title={studentName || t("board.studentWork")}
           description={assignmentTitle}
           actions={

@@ -2,6 +2,7 @@ import type { ActivityCatalogItem, StudentActivityRead } from "@bod/api-client";
 
 import {
   Button,
+  ClearFiltersButton,
   clampPageOffset,
   EmptyState,
   Input,
@@ -14,6 +15,7 @@ import {
 
 import { Deadline } from "../../workflow/components/Deadline";
 
+// pro vyber aktivit, tvorbu otevri v ActivityBuilder.
 export function ActivityLibrary({
   rows,
   onOpen,
@@ -56,9 +58,9 @@ export function ActivityLibrary({
         <EmptyState
           title={t("activity.empty")}
           action={
-            <Button variant="secondary" onClick={() => setQuery("", { activityPage: "" })}>
+            <ClearFiltersButton onClick={() => setQuery("", { activityPage: "" })}>
               {t("board.allActivities")}
-            </Button>
+            </ClearFiltersButton>
           }
         />
       ) : (

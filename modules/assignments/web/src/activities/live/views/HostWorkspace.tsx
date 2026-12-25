@@ -18,6 +18,7 @@ import {
   usePermissions,
   useQueryValue,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -71,7 +72,7 @@ export function HostWorkspace() {
   if (id) return <LiveHost key={id} id={id} onClose={() => select("")} />;
   return (
     <Panel className="ui-stack">
-      <PanelHeader title={t("host.title")} />
+      <PanelHeader variant="page" title={t("host.title")} />
       {choices.length > 1 && (
         <ChoiceGroup
           variant="filter"
@@ -159,7 +160,7 @@ export function HostWorkspace() {
                   }
                 >
                   <div className="assignment-facts">
-                    <span>{t(`activity.live.${row.status}`)}</span>
+                    <ValueText emphasis>{t(`activity.live.${row.status}`)}</ValueText>
                     <DateText value={row.created_at} includeTime />
                   </div>
                 </RecordRow>

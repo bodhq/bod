@@ -20,7 +20,10 @@ export const cs = {
   clearMark: "Vymazat zápis pro {{name}}",
   gradeUnavailable: "Toto hodnocení není dostupné",
   backToBook: "Zpět k hodnocení",
-  quickKeys: "Na tlačítku + zadejte 1 až 5. Enter uloží koncept.",
+  quickKeys:
+    "Na tlačítku + vyberte žáka šipkami nahoru a dolů. Zadejte 1 až 5 a potvrďte koncept klávesou Enter.",
+  dayProgress: "Se známkou nebo konceptem: {{done}} z {{total}}",
+  gradeNext: "Ohodnotit: {{name}}",
   rosterCount: "Žáci ({{count}})",
   noGradesForFilter: "Výběru neodpovídá žádné hodnocení.",
   noTeaching: "Pro tento den nemáte přiřazenou výuku. Zkuste jiné datum.",
@@ -120,7 +123,10 @@ export const en = {
   clearMark: "Clear entry for {{name}}",
   gradeUnavailable: "This grade is unavailable",
   backToBook: "Back to grades",
-  quickKeys: "On the + button, type 1 to 5. Enter saves a draft.",
+  quickKeys:
+    "On the + button, use the up and down arrows to select a student. Type 1 to 5 and press Enter to save a draft.",
+  dayProgress: "Graded or drafted: {{done}} of {{total}}",
+  gradeNext: "Grade {{name}}",
   rosterCount: "Students ({{count}})",
   noGradesForFilter: "No grades match this selection.",
   noTeaching: "No teaching assignment on this date. Try another date.",

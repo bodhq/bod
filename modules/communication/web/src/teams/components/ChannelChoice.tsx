@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 
 import { useChannelDirectory, useChannels, useTeams } from "../api";
 
+// pro vyber kanalu, pro vyber osob pouzij PeoplePicker.
 export function ChannelChoice({
   groupIds,
   subjectId,

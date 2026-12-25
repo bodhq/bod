@@ -8,6 +8,7 @@ export type Course = Pick<
 > & { school_year_name?: string };
 export const courseKey = (course: Course) => [course.group_id, course.subject_id].join(":");
 
+// pro volbu predmetu v aktualnim rozsahu, pro popis pouzij BookCourse.
 export function CoursePicker({
   courses,
   group,

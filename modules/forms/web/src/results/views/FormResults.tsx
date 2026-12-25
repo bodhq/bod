@@ -55,7 +55,7 @@ export function FormResults({ form }: { form: FormVersionRead }) {
         return (
           <section className="form-result" key={field.id}>
             <div className="form-result-heading">
-              <h3>{field.label}</h3>
+              <h3 className="ui-item-title">{field.label}</h3>
               <span>{t("library.count", { count: stats.total })}</span>
               {field.type === "multiple_choice" && <span>{t("library.multiHint")}</span>}
             </div>

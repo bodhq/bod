@@ -11,6 +11,7 @@ type FormFeedbackProps = {
   saved?: boolean;
 };
 
+// pro vysledek celeho formulare, chybu konkretni hodnoty uved u pole.
 export function FormFeedback({ id, hint, error, fallback, status, saved }: FormFeedbackProps) {
   const { t } = useTranslation();
   const message = typeof error === "string" ? error : errorDetail(error);

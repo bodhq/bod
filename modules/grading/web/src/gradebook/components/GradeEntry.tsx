@@ -25,6 +25,7 @@ import {
 import { BlockedGrade } from "../../policies/components/GradeExceptions";
 import { useGradeActions } from "../api";
 
+// pro zadani hodnoceni, pro cteni pouzij GradeDetail.
 export function GradeEntry({
   group,
   subject,

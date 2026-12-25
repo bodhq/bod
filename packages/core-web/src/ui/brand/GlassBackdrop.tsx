@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { motionReduced } from "../motion";
 
+// pro pozadi vstupni obrazovky, nepridavej dalsi vrstvu pod jednotlive panely.
 export function GlassBackdrop({ className }: { className: string }) {
   const ref = useRef<HTMLDivElement>(null);
 

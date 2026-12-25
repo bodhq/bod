@@ -2,8 +2,7 @@ import type { AbsenceExcuseRequestsRead } from "@bod/api-client/types.gen";
 import type { ReactNode } from "react";
 
 import {
-  Badge,
-  DateBadge,
+  DateText,
   dateLabel,
   i18n as moduleI18n,
   RecordRow,
@@ -16,6 +15,7 @@ import {
 
 import { ExcuseRequestStatus } from "./ExcuseStatus";
 
+// pro jednu zadost v seznamu, pri cekani pouzij ExcuseRequestLoading.
 export function ExcuseRequestRow({
   request,
   studentName,
@@ -48,9 +48,9 @@ export function ExcuseRequestRow({
       }
       metadata={
         <>
-          <DateBadge value={request.created_at} label={moduleI18n.t("classbook:copy.submitted")} />
+          <DateText value={request.created_at} label={moduleI18n.t("classbook:copy.submitted")} />
           <ExcuseRequestStatus status={request.status} />
-          {showStudent && <Badge kind="person">{studentName}</Badge>}
+          {showStudent && <ValueText kind="person">{studentName}</ValueText>}
         </>
       }
       details={
@@ -104,15 +104,16 @@ function ExcuseRequestFrame({
   );
 }
 
+// pri prvnim nacteni zadosti, prazdny seznam odlis samostatne.
 export function ExcuseRequestLoading({ reasonAsTitle = false }: { reasonAsTitle?: boolean }) {
   return (
     <ExcuseRequestFrame
       heading={<Skeleton />}
       metadata={
         <>
-          <Skeleton variant="badge" />
-          <Skeleton variant="badge" />
-          <Skeleton variant="badge" />
+          <Skeleton variant="value" />
+          <Skeleton variant="value" />
+          <Skeleton variant="value" />
         </>
       }
       reason={reasonAsTitle ? undefined : <Skeleton />}

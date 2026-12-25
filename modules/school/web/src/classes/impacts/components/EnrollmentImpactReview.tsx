@@ -20,6 +20,7 @@ interface ImpactResult {
   total: number;
 }
 
+// pro kontrolu dopadu zmeny zarazeni, seznam zaku ponech dostupny.
 export function EnrollmentImpactReview<T extends ImpactResult>({
   request,
   preview,

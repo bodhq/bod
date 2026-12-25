@@ -5,8 +5,8 @@ import { useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { RowActions } from "../../ui/actions/RowActions";
-import { Badge } from "../../ui/feedback/Badge";
 import { RecordRow } from "../../ui/layout/RecordRow";
+import { ValueText } from "../../ui/layout/ValueText";
 import { LoginPolicyDialog } from "./LoginPolicyDialog";
 
 export function RoleRow({
@@ -28,10 +28,10 @@ export function RoleRow({
         title={role.name}
         metadata={
           <>
-            <Badge kind="role">{role.code}</Badge>
-            <Badge kind="count">
+            <ValueText kind="role">{role.code}</ValueText>
+            <ValueText kind="count">
               {t("access.permissionCount", { count: role.permission_codes?.length ?? 0 })}
-            </Badge>
+            </ValueText>
           </>
         }
         actions={

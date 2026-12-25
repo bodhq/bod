@@ -1,7 +1,6 @@
 import type { ReadGrantRead } from "@bod/api-client";
 
 import {
-  Badge,
   Button,
   Dialog,
   EmptyState,
@@ -14,6 +13,7 @@ import {
   usePermissions,
   useTranslation,
   useWorkspaceRefresh,
+  ValueText,
 } from "@bod/core";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -23,6 +23,7 @@ import { GrantDetails } from "../components/GrantDetails";
 import { GrantForm } from "../components/GrantForm";
 import { grantState, useGrantWindow } from "../hooks/useGrantWindow";
 
+// pro vstup do prehledu opravneni ke cteni, upravu res v GrantForm.
 export function ReadGrantsButton() {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
@@ -111,14 +112,14 @@ function ReadGrants({
                   key={row.id}
                   title={row.group_name || row.group_id}
                   metadata={
-                    <Badge
-                      kind="status"
+                    <ValueText
+                      emphasis
                       tone={
                         state === "current" ? "success" : state === "planned" ? "info" : "neutral"
                       }
                     >
                       {t(`access.${state}`)}
-                    </Badge>
+                    </ValueText>
                   }
                   actions={
                     manage &&

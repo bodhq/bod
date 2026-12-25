@@ -8,6 +8,7 @@ export interface SwitchProps
   onChange: (checked: boolean) => void;
 }
 
+// pro okamzitou zmenu nastaveni s pristupnym nazvem, pro souhlas ve formulari pouzij Checkbox.
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
   ({ className, checked, onChange, disabled, tabIndex = 0, ...props }, ref) => (
     <button
@@ -30,6 +31,7 @@ Switch.displayName = "Switch";
 
 export { Switch };
 
+// pro ihned ucinnou zmenu nastaveni, pro souhlas ve formulari pouzij Checkbox.
 export function SwitchField({
   id: suppliedId,
   label,

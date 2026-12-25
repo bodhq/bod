@@ -31,6 +31,7 @@ export function readClock(time: string): Clock {
   return { hour: hour || "08", minute: minute || "00" };
 }
 
+// pro vstupy hodin a minut uvnitr vyberu casu, samostatne pouzij TimePicker.
 export function ClockInputs({
   clock,
   onChange,
@@ -94,6 +95,7 @@ export function ClockInputs({
   );
 }
 
+// pro skupinu casovych poli, pro vyber dne pouzij Calendar.
 export function ClockFields({
   clock,
   error,

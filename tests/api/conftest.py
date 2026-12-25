@@ -1,8 +1,11 @@
 """Isolated database fixtures; never connect to DATABASE_URL from the application."""
 
 import os
+import shutil
+from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -19,6 +22,7 @@ from bod_core.access.services import AccessService
 from bod_core.auth.dependencies import get_login_attempt_limiter
 from bod_core.auth.models import AuthSession
 from bod_core.config import settings
+from bod_core.migrations import migrate as migrate_current
 from bod_core.security import (
     DUMMY_PASSWORD_HASH,
     get_password_hash,
@@ -27,12 +31,13 @@ from bod_core.security import (
 from bod_core.users.models import User
 from fastapi.testclient import TestClient
 from server import main
-from server.compat.migrations import migrate
+from server.compat.migrations import migrate as migrate_legacy
+from server.database import convert_legacy
 from sqlalchemy import event
-from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlmodel import Session, SQLModel, create_engine
 
 from tests.api.support.http import HEADERS
+from tests.api.support.postgres import postgres_database
 from tests.api.support.sqlite import sqlite_support
 
 
@@ -48,6 +53,8 @@ def normalize_utc(session, flush_context, instances):
 def isolated_media(monkeypatch, tmp_path):
     # i zalozeni bezneho testovaciho uctu muze zapsat profilovy obrazek
     monkeypatch.setattr(settings, "media_root", tmp_path / "media")
+    # testy pristupu k mediim nesmi odesilat data skeneru z mistniho .env
+    monkeypatch.setattr(settings, "clamav_host", None)
 
 
 @pytest.fixture
@@ -71,38 +78,63 @@ class ValidationLimiter:
         return False
 
 
+def seed_sqlite(path: Path) -> None:
+    template = create_engine(f"sqlite:///{path}")
+    try:
+        with pytest.MonkeyPatch.context() as patch, sqlite_support(template, patch):
+            SQLModel.metadata.create_all(template)
+            with Session(template) as db:
+                AccessService(AccessRepository(db)).seed_catalog()
+                db.commit()
+    finally:
+        template.dispose()
+
+
+@pytest.fixture(scope="session")
+def sqlite_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One closed, seeded database per worker. No test connects to this file."""
+    path = tmp_path_factory.mktemp("sqlite-template") / "empty.sqlite3"
+    seed_sqlite(path)
+    return path
+
+
 @pytest.fixture
-def engine(tmp_path, monkeypatch, request, isolated_limiter):
-    postgres_url = os.environ.get("TEST_POSTGRES_URL")
+def sqlite_copy(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> Callable[[str], Path]:
+    # Kazde spojeni jednoho testu vidi jeho commity. Jiny test zacina s cistou kopii.
+    def prepare(filename: str) -> Path:
+        path = tmp_path / filename
+        if os.getenv("BOD_TEST_SQLITE_TEMPLATE") == "false":
+            seed_sqlite(path)
+        else:
+            shutil.copyfile(request.getfixturevalue("sqlite_template"), path)
+        return path
+
+    return prepare
+
+
+@pytest.fixture
+def engine(monkeypatch, request, isolated_limiter, sqlite_copy):
+    schema_mode = getattr(request, "param", "legacy")
+    postgres_url = (
+        None if schema_mode == "sqlite" else os.environ.get("TEST_POSTGRES_URL")
+    )
     if request.node.get_closest_marker("postgres") and not postgres_url:
         pytest.skip("Set TEST_POSTGRES_URL to an isolated PostgreSQL test server.")
-    schema = "bod_api_test_" + uuid4().hex
+    stack = ExitStack()
+    request.addfinalizer(stack.close)
     if postgres_url:
-        control = create_engine(postgres_url, connect_args={"connect_timeout": 5})
-        with control.begin() as connection:
-            connection.execute(CreateSchema(schema))
-        current = create_engine(
-            postgres_url,
-            connect_args={
-                "connect_timeout": 5,
-                "options": f"-c search_path={schema} "
-                "-c statement_timeout=30000 -c lock_timeout=15000",
-            },
-            execution_options={"schema_translate_map": {None: schema}},
-        )
-
-        def cleanup_database():
-            current.dispose()
-            with control.begin() as connection:
-                connection.execute(DropSchema(schema, cascade=True))
-            control.dispose()
-
-        # uklid registrujeme pred migraci i pro pripad jejiho selhani
-        request.addfinalizer(cleanup_database)
-        migrate(current)
+        current = stack.enter_context(postgres_database(postgres_url))
+        # historicke scenare konci pred prevodem na modulove migrace
+        if schema_mode in ("legacy", "upgrade"):
+            migrate_legacy(current)
+        if schema_mode in ("fresh", "upgrade"):
+            migrate_current(current, legacy_upgrade=convert_legacy)
     else:
+        path = sqlite_copy("api.sqlite3")
         current = create_engine(
-            f"sqlite:///{tmp_path / 'api.sqlite3'}",
+            f"sqlite:///{path}",
             connect_args={"check_same_thread": False},
         )
 
@@ -120,20 +152,18 @@ def engine(tmp_path, monkeypatch, request, isolated_limiter):
                 ),
             )
 
-        stack = ExitStack()
-        request.addfinalizer(stack.close)
         stack.callback(current.dispose)
         stack.enter_context(sqlite_support(current, monkeypatch, all_models=True))
         event.listen(Session, "before_flush", normalize_utc)
         stack.callback(event.remove, Session, "before_flush", normalize_utc)
-        SQLModel.metadata.create_all(current)
     monkeypatch.setattr(database, "engine", current)
     monkeypatch.setattr(main, "engine", current)
     monkeypatch.setattr(main, "init_db", lambda: None)
     monkeypatch.setattr(settings, "cookie_secure", False)
-    with Session(current) as db:
-        AccessService(AccessRepository(db)).seed_catalog()
-        db.commit()
+    if postgres_url:
+        with Session(current) as db:
+            AccessService(AccessRepository(db)).seed_catalog()
+            db.commit()
     try:
         yield current
     finally:

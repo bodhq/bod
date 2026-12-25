@@ -35,6 +35,7 @@ export function FormPreview({ fields }: { fields: FormField[] }) {
   );
 }
 
+// pro skupinu otazek, jednotlivou odpoved obslouzi AnswerInput.
 export function AnswerFields({
   sheet,
   serverField,
@@ -107,6 +108,7 @@ export function AnswerFields({
   );
 }
 
+// pro vyplneni jedne odpovedi podle typu otazky, pro cteni pouzij AnswerValue.
 export function AnswerInput({
   field,
   value,

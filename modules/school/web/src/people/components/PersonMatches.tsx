@@ -47,6 +47,7 @@ export function usePersonMatches(
   };
 }
 
+// pro mozne shody osob, vyzaduj kontrolu pred spojenim.
 export function PersonMatches({
   model,
   open,

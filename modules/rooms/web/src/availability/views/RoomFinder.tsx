@@ -76,6 +76,7 @@ export function RoomFinder({
         <div className="ui-stack">
           <Panel className="ui-stack">
             <PanelHeader
+              variant="page"
               title={t(scope ? "finder.results" : "finder.title")}
               description={
                 scope

@@ -9,7 +9,13 @@ import { LoadingState } from "../../ui/feedback/LoadingState";
 import { systemQueries } from "../api";
 import { useSchoolConfiguration } from "../runtime";
 
-export function SchoolConfigurationProvider({ children }: { children: ReactNode }) {
+export function SchoolConfigurationProvider({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback?: ReactNode;
+}) {
   const canRead = usePermissions()("profile.self.read");
   const query = useQuery({ ...systemQueries.configuration(), enabled: canRead });
   const current = useSchoolConfiguration((state) => state.value);
@@ -20,7 +26,6 @@ export function SchoolConfigurationProvider({ children }: { children: ReactNode 
   }, [canRead, query.data]);
   if (!canRead) return children;
   if (query.error) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
-  if (!query.data || current?.revision !== query.data.revision)
-    return <LoadingState layout="detail" />;
+  if (!query.data || current?.revision !== query.data.revision) return fallback ?? <LoadingState />;
   return children;
 }

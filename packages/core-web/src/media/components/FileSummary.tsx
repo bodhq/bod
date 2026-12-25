@@ -32,6 +32,7 @@ function fileIcon(type: string, format?: string) {
   return FileText;
 }
 
+// pro nazev a vlastnosti souboru, pro obsah pouzij AttachmentPreview.
 export function FileSummary({
   type,
   size,

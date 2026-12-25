@@ -39,6 +39,7 @@ function presetMinutes(interval: BookingWindow | null) {
   return durations.includes(minutes) ? minutes : null;
 }
 
+// pro upravu rezervace, pred ulozenim zachovej kontrolu dostupnosti.
 export function BookingEditor({
   initialResource = "",
   initialDay = "",

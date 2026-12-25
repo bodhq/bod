@@ -1,3 +1,5 @@
+import type { OverviewModel } from "../hooks/useOverview";
+
 import { DateText, queryContent, rowLabel, useTranslation } from "@bod/core";
 
 import { useSchoolTasks } from "../hooks/useSchoolTasks";
@@ -5,9 +7,9 @@ import { JournalPanel } from "./JournalPanel";
 import { OverviewLink } from "./OverviewList";
 import { TaskPanel } from "./TaskPanel";
 
-export function SchoolTasks() {
+export function SchoolTasks({ display }: { display: OverviewModel }) {
   const { t } = useTranslation("overview");
-  const { lessonsEnabled, draftsEnabled, lessons, drafts, openVersions } = useSchoolTasks();
+  const { lessonsEnabled, draftsEnabled, lessons, drafts, openVersions } = useSchoolTasks(display);
   return (
     <>
       {lessonsEnabled && <JournalPanel lessons={lessons} />}

@@ -51,7 +51,7 @@ export function SchoolView() {
             <div className="ui-stack">
               <PlanningGroups filters={filters} />
               <Panel as="details">
-                <DisclosureSummary tabIndex={0} className="cursor-pointer text-sm font-medium">
+                <DisclosureSummary tabIndex={0} className="text-sm font-medium">
                   {moduleI18n.t("school:copy.manageGroupMembershipsAndRules")}
                 </DisclosureSummary>
                 <div className="mt-4">

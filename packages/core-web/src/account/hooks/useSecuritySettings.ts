@@ -10,6 +10,7 @@ import {
   useRevokeSession,
   useSessions,
 } from "../../auth/hooks/useSessions";
+import { loginDestination } from "../../auth/routes";
 import { useAuthStore } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { messageError, useTranslation } from "../../i18n/runtime";
@@ -17,7 +18,7 @@ import { useRouter } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 
-export function useSecuritySettings() {
+export function useSecuritySettings(showDevices: boolean) {
   const { t } = useTranslation();
   const router = useRouter();
   function deviceName(agent: string | null) {
@@ -78,13 +79,13 @@ export function useSecuritySettings() {
       setConfirmPassword("");
       setPasswordError(null);
       toast.success(t("security.passwordChanged"));
-      if (firstPassword) router.replace("/app");
+      if (firstPassword && user) router.replace(loginDestination(user));
     },
     onError: (error: Error, _variables, version) => {
       if (version === useAuthStore.getState().sessionVersion) setPasswordError(error);
     },
   });
-  const sessionQuery = useSessions();
+  const sessionQuery = useSessions(showDevices);
   const { data: sessions, isLoading, isError, error, refetch: refetchSessions } = sessionQuery;
   const revokeMutation = useRevokeSession();
   const revokeMultipleMutation = useRevokeMultipleSessions();

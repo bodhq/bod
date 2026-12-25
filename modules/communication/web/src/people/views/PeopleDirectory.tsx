@@ -2,6 +2,7 @@ import type { ConversationView } from "@bod/api-client";
 
 import {
   Avatar,
+  ClearFiltersButton,
   EmptyState,
   ErrorState,
   Input,
@@ -22,12 +23,15 @@ import { PersonCard } from "../components/PersonCard";
 import { useDirectConversation } from "../hooks/useDirectConversation";
 import { usePeopleAccounts } from "../hooks/usePeopleAccounts";
 
+// pro prochazeni osob, pro vyber prijemcu pouzij PeoplePicker.
 export function PeopleDirectory({
   search,
   onSearch,
   listed,
+  onClear,
 }: {
   listed?: ConversationView[];
+  onClear?: () => void;
   search: string;
   onSearch?: (value: string) => void;
 }) {
@@ -118,7 +122,24 @@ export function PeopleDirectory({
   ) : people.isError ? (
     <ErrorState error={people.error} onRetry={people.refetch} />
   ) : !matches.length ? (
-    <EmptyState title={t(onSearch ? "people.empty" : "chat.noPeopleOrChats")} />
+    <EmptyState
+      title={t(onSearch ? "people.empty" : "chat.noPeopleOrChats")}
+      action={
+        search.trim() &&
+        (onSearch || onClear) && (
+          <ClearFiltersButton
+            onClick={() => {
+              if (onSearch) {
+                onSearch("");
+                setLimit(20);
+              } else onClear?.();
+            }}
+          >
+            {t("clearSearch")}
+          </ClearFiltersButton>
+        )
+      }
+    />
   ) : (
     <>
       {contacts.length > 0 && (

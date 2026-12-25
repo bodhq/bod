@@ -21,6 +21,6 @@
     "@types/react-dom": "^19"
   },
   "scripts": {
-    "build": "BOD_MODULE=assignments pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=assignments corepack pnpm --filter @bod/web build"
   }
 }

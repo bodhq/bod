@@ -3,6 +3,7 @@ import {
   CancelButton,
   ChoiceGroup,
   DatePicker,
+  DisclosureSummary,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -12,9 +13,9 @@ import {
   PanelHeader,
   RecordDialog,
   RecordRow,
-  usePermissions,
   useTranslation,
 } from "@bod/core";
+import { CalendarDays, CalendarSync } from "lucide-react";
 
 import { cyclePhases } from "../cycle";
 import { type CycleSequenceOptions, useCycleSequence } from "../hooks/useCycleSequence";
@@ -22,16 +23,13 @@ import { CyclePhaseTrack } from "./CyclePhaseTrack";
 import { CyclePreview } from "./CyclePreview";
 
 export function CycleSequenceEditor(props: CycleSequenceOptions) {
-  const { plan, steps, onSaved } = props;
+  const { steps, onSaved } = props;
   const { t } = useTranslation("timetable");
   const studio = useCycleSequence(props);
   const weeks = studio.weeks;
-  const can = usePermissions();
-  const groups = can(studio.getResource("teaching_groups").permission);
   const {
     getResource,
     draft,
-    setDraft,
     anchor,
     setAnchor,
     editor,
@@ -49,6 +47,35 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
   if (studio.query.isPending) return <LoadingState>{t("priority.loading")}</LoadingState>;
   if (studio.query.isError)
     return <ErrorState error={studio.query.error} onRetry={studio.query.refetch} />;
+  const startDate = (
+    <>
+      <div className="flex flex-wrap items-end gap-4">
+        <DatePicker
+          label={moduleI18n.t("timetable:copy.firstMondayOfTheCycle")}
+          required
+          fieldWidth="standard"
+          value={anchor}
+          disabled={locked || save.isPending || studio.prepare.isPending}
+          onChange={(value) => {
+            setAnchor(value);
+            setSaved(false);
+          }}
+        />
+        {phases.length > 0 && (
+          <p className="pb-2 text-sm text-(--color-muted-foreground)">
+            {t("cycle.duration", {
+              count: phases.reduce((sum, phase) => sum + phase.duration, 0),
+            })}
+          </p>
+        )}
+      </div>
+      {anchor && monday(anchor) !== anchor && (
+        <p role="alert" className="text-sm text-(--color-warning)">
+          {moduleI18n.t("timetable:copy.chooseAMondayTheSelectedDateIs")}
+        </p>
+      )}
+    </>
+  );
   if (studio.quickStart && !locked)
     return (
       <Panel className="ui-stack">
@@ -58,13 +85,28 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
           value={studio.pattern}
           onChange={studio.setPattern}
           disabled={studio.prepare.isPending}
-          layout="list"
+          layout="methods"
           options={[
-            { value: "weekly", label: t("cycle.weekly") },
-            { value: "alternating", label: t("cycle.alternating") },
+            {
+              value: "weekly",
+              label: t("cycle.weekly"),
+              icon: <CalendarDays size={20} aria-hidden="true" />,
+              description: t("cycle.weeklyHint"),
+            },
+            {
+              value: "alternating",
+              label: t("cycle.alternating"),
+              icon: <CalendarSync size={20} aria-hidden="true" />,
+              description: t("cycle.alternatingHint"),
+            },
           ]}
         />
-        <Button isLoading={studio.prepare.isPending} onClick={() => studio.prepare.mutate()}>
+        {startDate}
+        <Button
+          disabled={!anchor || monday(anchor) !== anchor}
+          isLoading={studio.prepare.isPending}
+          onClick={() => studio.prepare.mutate()}
+        >
           {t("cycle.prepare")}
         </Button>
         {studio.prepare.isError && (
@@ -78,48 +120,55 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
     );
   return (
     <section className="ui-stack" aria-label={moduleI18n.t("timetable:copy.weekCycleDesigner")}>
-      <Panel className="ui-stack">
-        <PanelHeader
-          title={moduleI18n.t("timetable:copy.repeatingWeeks")}
-          description={moduleI18n.t("timetable:copy.aWeekTypeIsOneTimetablePattern")}
-          actions={
-            !locked && (
-              <Button variant="secondary" disabled={save.isPending} onClick={() => setEditor({})}>
-                {moduleI18n.t("timetable:copy.newWeekType")}
-              </Button>
-            )
-          }
-        />
-        <ul className="ui-plain-list">
-          {weeks.map((week) => (
-            <RecordRow
-              key={String(week.id)}
-              title={t("loads.week", { code: String(week.code) })}
-              actions={
-                !locked && (
-                  <Button variant="secondary" size="sm" onClick={() => setEditor({ row: week })}>
-                    {moduleI18n.t("timetable:copy.editType")}
-                  </Button>
-                )
-              }
-            >
-              {week.name && week.name !== t("loads.week", { code: String(week.code) }) ? (
-                <p>{String(week.name)}</p>
-              ) : null}
-            </RecordRow>
-          ))}
-        </ul>
-        {!weeks.length && (
-          <EmptyState title={moduleI18n.t("timetable:copy.startWithOneWeekType")}>
-            {moduleI18n.t("timetable:copy.nameItAForExampleAddAnother")}
-          </EmptyState>
-        )}
-        {locked && (
-          <p className="text-sm text-(--color-muted-foreground)">
-            {moduleI18n.t("timetable:copy.thePlanIsLockedTheCycleIs")}
-          </p>
-        )}
-      </Panel>
+      <details open={!weeks.length}>
+        <DisclosureSummary>
+          {weeks.length
+            ? t("cycle.types", { codes: weeks.map((week) => week.code).join(", ") })
+            : t("copy.repeatingWeeks")}
+        </DisclosureSummary>
+        <Panel className="ui-stack">
+          <PanelHeader
+            title={moduleI18n.t("timetable:copy.repeatingWeeks")}
+            description={moduleI18n.t("timetable:copy.aWeekTypeIsOneTimetablePattern")}
+            actions={
+              !locked && (
+                <Button variant="secondary" disabled={save.isPending} onClick={() => setEditor({})}>
+                  {moduleI18n.t("timetable:copy.newWeekType")}
+                </Button>
+              )
+            }
+          />
+          <ul className="ui-plain-list">
+            {weeks.map((week) => (
+              <RecordRow
+                key={String(week.id)}
+                title={t("loads.week", { code: String(week.code) })}
+                actions={
+                  !locked && (
+                    <Button variant="secondary" size="sm" onClick={() => setEditor({ row: week })}>
+                      {moduleI18n.t("timetable:copy.editType")}
+                    </Button>
+                  )
+                }
+              >
+                {week.name && week.name !== t("loads.week", { code: String(week.code) }) ? (
+                  <p>{String(week.name)}</p>
+                ) : null}
+              </RecordRow>
+            ))}
+          </ul>
+          {!weeks.length && (
+            <EmptyState title={moduleI18n.t("timetable:copy.startWithOneWeekType")}>
+              {moduleI18n.t("timetable:copy.nameItAForExampleAddAnother")}
+            </EmptyState>
+          )}
+          {locked && (
+            <p className="text-sm text-(--color-muted-foreground)">
+              {moduleI18n.t("timetable:copy.thePlanIsLockedTheCycleIs")}
+            </p>
+          )}
+        </Panel>
+      </details>
       {weeks.length > 0 && (
         <div className="grid items-start gap-(--section-gap) xl:grid-cols-[minmax(0,1fr)_280px]">
           <Panel className="ui-stack min-w-0">
@@ -136,47 +185,36 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
               </div>
             )}
             <PanelHeader
-              level="h3"
               title={t("cycle.sequenceTitle")}
-              description={moduleI18n.t("timetable:copy.readFromLeftToRightTheCycle")}
+              description={
+                studio.preset === "custom" ? t("copy.readFromLeftToRightTheCycle") : undefined
+              }
             />
-            {!locked && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  disabled={save.isPending}
-                  onClick={() =>
-                    change([
-                      { key: crypto.randomUUID(), weekId: String(weeks[0]?.id), duration: 1 },
-                    ])
-                  }
-                >
-                  {moduleI18n.t("timetable:copy.everyWeek")}
-                  {String(weeks[0]?.code)}
-                </Button>
-                {weeks.length > 1 && (
-                  <Button
-                    variant="secondary"
-                    disabled={save.isPending}
-                    onClick={() =>
-                      change(
-                        weeks.slice(0, 2).map((week) => ({
-                          key: crypto.randomUUID(),
-                          weekId: String(week.id),
-                          duration: 1,
-                        })),
-                      )
-                    }
-                  >
-                    {moduleI18n.t("timetable:copy.alternate")}
-                    {String(weeks[0]?.code)} {" / "}
-                    {String(weeks[1]?.code)}
-                  </Button>
-                )}
-              </div>
-            )}
-            <CyclePhaseTrack model={studio} />
-            {!locked && (
+            <ChoiceGroup
+              variant="filter"
+              layout="wrap"
+              label={t("cycle.sequenceTitle")}
+              disabled={locked || studio.pending}
+              value={studio.preset}
+              onChange={studio.choosePreset}
+              options={[
+                { value: "weekly", label: t("cycle.same", { code: String(weeks[0]?.code) }) },
+                ...(weeks.length > 1
+                  ? [
+                      {
+                        value: "alternating",
+                        label: t("cycle.rotate", {
+                          first: String(weeks[0]?.code),
+                          second: String(weeks[1]?.code),
+                        }),
+                      },
+                    ]
+                  : []),
+                { value: "custom", label: t("cycle.custom") },
+              ]}
+            />
+            {studio.preset === "custom" && <CyclePhaseTrack model={studio} />}
+            {!locked && studio.preset === "custom" && (
               <Button
                 variant="secondary"
                 className="self-start"
@@ -191,29 +229,7 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
                 {moduleI18n.t("timetable:copy.addAnotherStep")}
               </Button>
             )}
-            <div className="flex flex-wrap items-end gap-4">
-              <DatePicker
-                label={moduleI18n.t("timetable:copy.firstMondayOfTheCycle")}
-                required
-                fieldWidth="standard"
-                value={anchor}
-                disabled={locked || save.isPending}
-                onChange={(value) => {
-                  setAnchor(value);
-                  setSaved(false);
-                }}
-              />
-              <p className="pb-2 text-sm text-(--color-muted-foreground)">
-                {t("cycle.duration", {
-                  count: phases.reduce((sum, phase) => sum + phase.duration, 0),
-                })}
-              </p>
-            </div>
-            {anchor && monday(anchor) !== anchor && (
-              <p role="alert" className="text-sm text-(--color-warning)">
-                {moduleI18n.t("timetable:copy.chooseAMondayTheSelectedDateIs")}
-              </p>
-            )}
+            {startDate}
             {!locked && (
               <p className="text-sm text-(--color-muted-foreground)">{t("cycle.calendarHint")}</p>
             )}
@@ -225,20 +241,11 @@ export function CycleSequenceEditor(props: CycleSequenceOptions) {
                   onClick={() => (!dirty && onSaved ? onSaved() : save.mutate())}
                 >
                   {onSaved
-                    ? groups
-                      ? t(dirty ? "cycle.saveAndContinue" : "cycle.continueGroups")
-                      : t(dirty ? "cycle.saveToLoads" : "cycle.continueLoads")
+                    ? t(dirty ? "cycle.saveAndContinue" : "cycle.continueSetup")
                     : t("cycle.save")}
                 </Button>
                 {dirty && (
-                  <CancelButton
-                    dirty
-                    disabled={save.isPending}
-                    onClick={() => {
-                      setDraft(null);
-                      setAnchor(String(plan.cycle_anchor_monday ?? ""));
-                    }}
-                  >
+                  <CancelButton dirty disabled={save.isPending} onClick={studio.resetSequence}>
                     {moduleI18n.t("timetable:copy.discardChanges")}
                   </CancelButton>
                 )}

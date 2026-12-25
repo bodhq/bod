@@ -11,14 +11,13 @@ import { useAuthUser } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
-import { BadgeGroup } from "../../ui/feedback/Badge";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { Checkbox } from "../../ui/forms/Checkbox";
 import { FormActions } from "../../ui/forms/FormActions";
-import { ValueText } from "../../ui/layout/ValueText";
+import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { accountRoleQuery } from "../api";
@@ -115,10 +114,10 @@ function RoleEditor({ account, model, onClose, revision }: Props & { revision?: 
           if (dirty && rolesQuery.isSuccess && !save.isPending) save.mutate();
         }}
       >
-        <BadgeGroup>
+        <ValueGroup>
           <ValueText>{account.display_name || account.username}</ValueText>
           <ValueText>{t("access.selectedRoles", { count: selected.length })}</ValueText>
-        </BadgeGroup>
+        </ValueGroup>
         <AsyncList
           state={queryContent(rolesQuery, () => codes)}
           label={t("access.roles")}

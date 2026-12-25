@@ -7,11 +7,13 @@ import { substitutionLessonKey } from "../model";
 
 export function BlockCorrection({
   missing,
+  consecutive,
   selectedCount,
   disabled,
   onAdd,
 }: {
   missing: ScheduleLesson[];
+  consecutive: boolean;
   selectedCount: number;
   disabled: boolean;
   onAdd: () => void;
@@ -19,7 +21,7 @@ export function BlockCorrection({
   const { t } = useTranslation("timetable");
   return (
     <div className="ui-stack" data-compact="true">
-      <p>{t("substitute.blockHint")}</p>
+      {!consecutive && <p>{t("substitute.blockHint")}</p>}
       {missing.length > 0 && (
         <>
           <strong>{t("substitute.outsideSelection")}</strong>

@@ -1,16 +1,18 @@
 import type { usePlanningGroups } from "../hooks/usePlanningGroups";
 
 import {
+  ChoiceGroup,
+  ClearFiltersButton,
   EmptyState,
   Input,
   MoreRows,
   PAGE_SIZE,
-  SelectionButton,
+  PaneItem,
   textMatcher,
   useTranslation,
-  ValueText,
+  ValueGroup,
 } from "@bod/core";
-import { ChevronRight } from "lucide-react";
+import { School, UsersRound } from "lucide-react";
 import { useRef, useState } from "react";
 
 export function GroupDirectory({
@@ -24,48 +26,70 @@ export function GroupDirectory({
 }) {
   const { t } = useTranslation("school");
   const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("all");
   const [offset, setOffset] = useState(0);
   const list = useRef<HTMLUListElement>(null);
   const matches = textMatcher(search, "words");
-  const visible = entries.filter((item) => matches([item.name, item.source].join(" ")));
+  const visible = entries.filter(
+    (item) =>
+      (kind === "all" || item.wholeClass === (kind === "class")) &&
+      matches([item.name, item.source].join(" ")),
+  );
   return (
     <>
       <Input
         type="search"
         data-pane-focus
-        label={t("groups.find")}
+        aria-label={t("groups.find")}
+        placeholder={t("groups.find")}
         value={search}
         onChange={(event) => {
           setSearch(event.target.value);
           setOffset(0);
         }}
       />
+      <ChoiceGroup
+        variant="filter"
+        stretch
+        layout="wrap"
+        label={t("groups.kind")}
+        value={kind}
+        onChange={(value) => {
+          setKind(value);
+          setOffset(0);
+        }}
+        options={[
+          { value: "all", label: t("groups.any") },
+          { value: "class", label: t("groups.classes") },
+          { value: "custom", label: t("groups.custom") },
+        ]}
+      />
       {visible.length ? (
         <>
           <ul ref={list} className="ui-plain-list ui-selection-list" aria-label={t("groups.all")}>
-            {visible.slice(0, offset + PAGE_SIZE).map((item) => (
-              <li key={item.id}>
-                <SelectionButton
-                  variant="list"
-                  data-pane-trigger
+            {visible.slice(0, offset + PAGE_SIZE).map((item) => {
+              const Icon = item.wholeClass ? School : UsersRound;
+              return (
+                <PaneItem
+                  key={item.id}
+                  title={item.name}
+                  leading={<Icon size={16} aria-hidden="true" />}
                   selected={selected === item.id}
-                  onClick={() => onSelect(item.id)}
+                  onSelect={() => onSelect(item.id)}
                 >
-                  <span className="ui-stack flex-1 text-left" data-compact="true">
-                    <strong>{item.name}</strong>
-                    <ValueText>
-                      {[
-                        item.source,
-                        item.count === undefined
-                          ? t("groups.unknown")
-                          : t("groups.studentsCount", { count: item.count }),
-                      ].join(", ")}
-                    </ValueText>
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </SelectionButton>
-              </li>
-            ))}
+                  <ValueGroup>
+                    {!item.wholeClass &&
+                      item.label !== item.name &&
+                      !item.name.startsWith(`${item.source} `) && <span>{item.source}</span>}
+                    <span>
+                      {item.count === undefined
+                        ? t("groups.unknown")
+                        : t("groups.studentsCount", { count: item.count })}
+                    </span>
+                  </ValueGroup>
+                </PaneItem>
+              );
+            })}
           </ul>
           <MoreRows
             listRef={list}
@@ -76,7 +100,22 @@ export function GroupDirectory({
           />
         </>
       ) : (
-        <EmptyState title={t("groups.noResults")} />
+        <EmptyState
+          title={t("groups.noResults")}
+          action={
+            (search || kind !== "all") && (
+              <ClearFiltersButton
+                onClick={() => {
+                  setSearch("");
+                  setKind("all");
+                  setOffset(0);
+                }}
+              >
+                {t("selection.clearFilters")}
+              </ClearFiltersButton>
+            )
+          }
+        />
       )}
     </>
   );

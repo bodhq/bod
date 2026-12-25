@@ -147,6 +147,7 @@ function AccessEditor({
   return (
     <Panel surface="plain" padded={false} className="ui-stack">
       <PanelHeader
+        variant="page"
         title={[teamName, channel.name].join(" / ")}
         actions={
           audience.length > 0 && (

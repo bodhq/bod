@@ -31,6 +31,7 @@ interface Person {
   joinedAt?: string;
 }
 
+// pro shrnuti osoby, pro vyber prijemcu pouzij PeoplePicker.
 export function PersonCard({
   person,
   trigger = "preview",

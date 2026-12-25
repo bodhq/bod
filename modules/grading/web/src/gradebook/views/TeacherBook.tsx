@@ -2,8 +2,11 @@ import type { GradeRead } from "@bod/api-client";
 
 import {
   ChoiceGroup,
+  ClearFiltersButton,
+  CreateButton,
   DataTable,
   DatePicker,
+  DateText,
   dateLabel,
   EmptyState,
   ErrorState,
@@ -17,6 +20,7 @@ import {
   usePermissions,
   useQueryValue,
   useTranslation,
+  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { Plus } from "lucide-react";
@@ -71,15 +75,9 @@ export function TeacherBook({
   const enabled = canWrite && model.ready;
   const busy = canWrite && !!entry;
   const dates = model.dates;
-  const graded = new Set(
-    model.courseGrades
-      .filter((g) => g.graded_on === day && g.status !== "withdrawn")
-      .map((g) => g.student_id),
-  );
+  const firstUngraded = model.ungraded[0];
   const eligible = (id: string) => enabled && model.members.has(id);
-  const index = entry ? rows.indexOf(entry.student) : -1;
-  const next =
-    index >= 0 ? rows.slice(index + 1).find((id) => eligible(id) && !graded.has(id)) : undefined;
+  const next = entry && enabled ? model.nextUngraded(entry.student) : undefined;
   function openEntry(student: string, initialMark = "") {
     if (busy || !eligible(student)) return;
     model.pinCourse();
@@ -124,6 +122,7 @@ export function TeacherBook({
   return (
     <Panel className="grading-teacher">
       <PanelHeader
+        variant="page"
         title={t("gradebook")}
         description={!canWrite && can("grading.manage") ? t("manageGradesOnly") : undefined}
         actionLayout="inline"
@@ -139,14 +138,12 @@ export function TeacherBook({
                 {t("singleMark")}
               </NavigationButton>
             )}
-            <NavigationButton
-              size="default"
+            <CreateButton
               disabled={busy || (teacher && !choice)}
               onClick={() => setCreate("shared")}
             >
-              <Plus aria-hidden="true" />
               {t("newAssessment")}
-            </NavigationButton>
+            </CreateButton>
           </>
         }
       />
@@ -188,9 +185,9 @@ export function TeacherBook({
           ]}
         />
         {model.student ? (
-          <NavigationButton size="default" disabled={busy} onClick={model.clearStudent}>
+          <ClearFiltersButton disabled={busy} onClick={model.clearStudent}>
             {t("resetStudents")}
-          </NavigationButton>
+          </ClearFiltersButton>
         ) : (
           enabled && <span className="grading-caption">{t("quickKeys")}</span>
         )}
@@ -207,14 +204,38 @@ export function TeacherBook({
           }
           action={
             model.search ? (
-              <NavigationButton size="default" onClick={() => model.setSearch("")}>
+              <ClearFiltersButton onClick={() => model.setSearch("")}>
                 {t("resetStudents")}
-              </NavigationButton>
+              </ClearFiltersButton>
             ) : undefined
           }
         />
       ) : (
         <>
+          {enabled && model.rosterSize > 0 && (
+            <div className="grading-toolbar">
+              <ValueGroup>
+                <ValueText kind="date">
+                  <DateText value={day} />
+                </ValueText>
+                <ValueText>
+                  {t("dayProgress", {
+                    done: model.rosterSize - model.ungraded.length,
+                    total: model.rosterSize,
+                  })}
+                </ValueText>
+              </ValueGroup>
+              {firstUngraded && (
+                <NavigationButton
+                  size="default"
+                  disabled={busy}
+                  onClick={() => openEntry(firstUngraded)}
+                >
+                  {t("gradeNext", { name: studentLabel(firstUngraded) })}
+                </NavigationButton>
+              )}
+            </div>
+          )}
           {teacher && !choice && <p role="status">{t("historicalTeaching")}</p>}
           <section
             aria-label={t("gradebook")}
@@ -281,11 +302,25 @@ export function TeacherBook({
                           title={t("newGradeForStudent", { name: studentLabel(row.id) })}
                           onKeyDown={(event) => {
                             if (
-                              /^[1-5]$/.test(event.key) &&
-                              !event.altKey &&
-                              !event.ctrlKey &&
-                              !event.metaKey
-                            ) {
+                              event.altKey ||
+                              event.ctrlKey ||
+                              event.metaKey ||
+                              event.nativeEvent.isComposing
+                            )
+                              return;
+                            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                              const buttons = book.current?.querySelectorAll<HTMLButtonElement>(
+                                "button[data-student]:enabled",
+                              );
+                              if (!buttons) return;
+                              const current = Array.from(buttons).indexOf(event.currentTarget);
+                              const target =
+                                buttons[current + (event.key === "ArrowDown" ? 1 : -1)];
+                              if (target) {
+                                event.preventDefault();
+                                target.focus();
+                              }
+                            } else if (/^[1-5]$/.test(event.key)) {
                               event.preventDefault();
                               openEntry(row.id, event.key);
                             }

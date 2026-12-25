@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 
+// pro uzivatelskou volbu motivu, nevytvarej prepinace pro jednotlive agendy.
 export function ThemeChoice() {
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();

@@ -12,6 +12,7 @@ import {
 import { AttendanceDuration, AttendanceHours } from "../../attendance/components/AttendanceHours";
 import { ExcuseDecisionStatus } from "./ExcuseStatus";
 
+// pro jednotlive omlouvane hodiny, souhrn uved pres ExcuseSummary.
 export function ExcuseHourList({
   items,
   status,

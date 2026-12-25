@@ -21,6 +21,7 @@ export function validCodeListCode(code: string) {
   return /^[a-zA-Z0-9_-]{1,100}$/.test(code);
 }
 
+// pro platnost zaznamu, otevreny konec nenahrazuj dnesnim datem.
 export function ValidityPeriod({
   version,
 }: {
@@ -35,6 +36,7 @@ export function ValidityPeriod({
   );
 }
 
+// pro hledani v ciselniku, ukladej kod a zobraz jeho vyznam.
 export function CodeListSearch({
   initialCode = "",
   onChange,

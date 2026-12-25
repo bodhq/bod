@@ -18,15 +18,18 @@ import {
 import { useState } from "react";
 
 import { useSchoolAdministrationActions } from "../../api";
+import { useReportAccess } from "../hooks/useReportAccess";
 import { CodeListSearch, ValidityPeriod, validCodeListCode } from "./CodeListSearch";
 
 export function CodeLists() {
   const { t } = useTranslation("school");
+  const access = useReportAccess();
   const [code, setCode] = useState("");
   const [form, setForm] = useState(false);
   const [detail, setDetail] = useState<CodeListRead | null>(null);
   const [offset, setOffset] = useState(0);
-  if (form) return <CodeListForm initialCode={code} onClose={() => setForm(false)} />;
+  if (access?.write && form)
+    return <CodeListForm initialCode={code} onClose={() => setForm(false)} />;
   const rows = detail?.entries ?? [];
   const start = clampPageOffset(offset, rows.length, 30);
   return (
@@ -46,9 +49,11 @@ export function CodeLists() {
               {t("admin.back")}
             </NavigationButton>
           ) : (
-            <NavigationButton size="default" onClick={() => setForm(true)}>
-              {t("admin.addCodeList")}
-            </NavigationButton>
+            access?.write && (
+              <NavigationButton size="default" onClick={() => setForm(true)}>
+                {t("admin.addCodeList")}
+              </NavigationButton>
+            )
           )
         }
       />

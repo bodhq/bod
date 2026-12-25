@@ -197,3 +197,27 @@ Na [Discordu](https://discord.gg/EVzeUAKp7c) uveďte operační systém,
 verze nástrojů a příkaz, u kterého jste se zastavili. Před sdílením chybové
 zprávy odstraňte hesla, přístupové adresy, tokeny a údaje o osobách.
 Soubor `.env` nesdílejte.
+
+## Přehled příkazů z kořene
+
+Příkazy v tabulce spouštějte pomocí `pnpm`, například `pnpm check:api`.
+Přesné argumenty určuje kořenový `package.json`. Při chybě složeného příkazu
+se následující kroky za `&&` nespustí. Pro diagnostiku zopakujte jen neúspěšný
+krok se stejnou konfigurací. Kontroly v CI mají [vlastní výběr sad](releases.md).
+
+| Příkaz | Vstupy, výsledek a vliv na prostředí |
+| --- | --- |
+| `hooks:install`, `dev:setup` | První nastaví místní Git na `.githooks`. Druhý navíc synchronizuje uzamčené prostředí uv a generuje klienta. Hooky kontrolují zprávu commitu a rozsah před odesláním přes `scripts/commit_conventions.py`. |
+| `python:path` | Vypíše cestu k Pythonu ve workspace pro nastavení editoru. |
+| `db:dev`, `db:seed` | Docker Compose načte `.env` a čeká na vývojové služby. Seed zapisuje do nakonfigurované databáze. Používejte pouze samostatnou cvičnou databázi. |
+| `dev`, `web:dev`, `api:dev` | První sestaví agendy a spustí web, API a server agend současně. Druhý spouští samotný Vite. Třetí spouští Uvicorn s migracemi a automatickým restartem na portu 8000. |
+| `modules:build:dev`, `modules:build`, `modules:dev` | První dvě varianty sestaví vývojové nebo produkční soubory agend. Poslední poskytuje již sestavený obsah na lokálním portu 8080. |
+| `api:openapi`, `check:api` | První přepíše verzované schéma podle Pythonu. Druhý pouze porovná definice a vrátí chybu při odchylce. |
+| `gen:client`, `gen:api` | Obnoví klienta z uloženého schématu. Druhá varianta předtím spustí také export OpenAPI. |
+| `lint`, `format`, `typecheck` | Kontrola pravidel, zápis formátování do souborů, případně vygenerování klienta a kontrola typů. Formátování mění pracovní strom. |
+| `test`, `test:e2e` | První obnoví klienta a spustí jednotkové sady. Druhý spustí samostatné scénáře v prohlížeči. Požadavky na služby a fiktivní data uvádí [testování](testing.md). |
+| `test:deployment`, `test:load` | Zkouška instalace v dočasných projektech Dockeru a samostatný zátěžový scénář. Obojí spouštějte na izolovaném stroji s dostatkem místa. |
+| `build:web`, `build:api`, `build` | Sestavení webu, místního obrazu Dockeru `bod-api:local` nebo kontrola smlouvy API s vygenerováním klienta a sestavením webu. Obraz API se při souhrnném sestavení nevytváří. |
+| `catalog:check` | Node ověří místní přehled komunitních modulů. Do školní instalace nic nepřidává. |
+| `check` | Ověří schéma, vytvoří klienta, zkontroluje pravidla a typy, spustí jednotkové sady a sestaví web. Prohlížeč, integrace a vydání mají samostatné kontroly. |
+| `docs:dev`, `docs:build`, `docs:preview` | Vývojový server příruček, statická sestava Astro a její místní náhled. Samostatný `scripts/docs` vytváří maturitní práci v kontejneru TeX Live. |

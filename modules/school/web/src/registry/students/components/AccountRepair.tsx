@@ -68,6 +68,7 @@ function TargetPicker({
   return (
     <>
       <Input
+        type="search"
         label={t("registry.search")}
         value={search}
         onChange={(event) => {

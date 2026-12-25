@@ -24,6 +24,7 @@ export function usePolicyCheck() {
   });
 }
 
+// pro vysledek pravidel hodnoceni, upravy patri do PolicyForm.
 export function PolicyResult({ check }: { check: ReturnType<typeof usePolicyCheck> }) {
   const { t } = useTranslation("grading");
   if (check.isPending) return <LoadingState layout="inline" />;
@@ -62,6 +63,7 @@ export function PolicyResult({ check }: { check: ReturnType<typeof usePolicyChec
 
 type RecordToCheck = Pick<GradeRead, "group_id" | "subject_id" | "graded_on" | "weight" | "scale">;
 
+// pro kontrolu pravidel pred potvrzenim, chyby zobraz u dotcene volby.
 export function PolicyReview({ record }: { record: RecordToCheck }) {
   const { t } = useTranslation("grading");
   const groups = useRecordOptions("teaching_groups");

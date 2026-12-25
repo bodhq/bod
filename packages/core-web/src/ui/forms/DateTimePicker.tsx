@@ -19,10 +19,12 @@ interface PickerProps extends FieldProps {
   disabled?: boolean;
 }
 
+// pro jeden termin vcetne casu, pro samotne datum pouzij DatePicker.
 export function DateTimePicker(props: PickerProps) {
   return <ClockPicker {...props} timeOnly={false} />;
 }
 
+// pro cas bez data, pro cely termin pouzij DateTimePicker.
 export function TimePicker(props: PickerProps) {
   return <ClockPicker {...props} timeOnly />;
 }

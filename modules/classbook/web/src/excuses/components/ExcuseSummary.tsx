@@ -18,6 +18,7 @@ import { schoolRole } from "@bod/school";
 
 import { ExcuseRequestStatus } from "./ExcuseStatus";
 
+// pro souhrn omluvenky, pro rozpis pouzij ExcuseHourList.
 export function ExcuseSummary({
   request,
   children,

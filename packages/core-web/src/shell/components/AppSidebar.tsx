@@ -44,6 +44,17 @@ export const AppSidebar = memo(function AppSidebar({
       aria-label={t("nav.sidebar")}
     >
       <div className="sidebar-brand">
+        <Link
+          href={authPaths.home}
+          className="sidebar-home"
+          aria-label={t("nav.home")}
+          aria-hidden={collapsed || undefined}
+          inert={collapsed || undefined}
+          tabIndex={collapsed ? -1 : undefined}
+          onClick={onNavigate}
+        >
+          <Logo className="sidebar-mark" />
+        </Link>
         {!mobile && (
           <Tooltip label={toggleLabel} side="right">
             <NavigationButton
@@ -58,17 +69,6 @@ export const AppSidebar = memo(function AppSidebar({
             </NavigationButton>
           </Tooltip>
         )}
-        <Link
-          href={authPaths.home}
-          className="sidebar-home"
-          aria-label={t("nav.home")}
-          aria-hidden={collapsed || undefined}
-          inert={collapsed || undefined}
-          tabIndex={collapsed ? -1 : undefined}
-          onClick={onNavigate}
-        >
-          <Logo className="sidebar-mark" />
-        </Link>
         {mobile && (
           <NavigationButton onClick={onNavigate} aria-label={t("nav.close")}>
             <X size={17} />

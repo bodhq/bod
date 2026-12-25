@@ -147,6 +147,7 @@ export function useSchoolSetup(enabled: boolean) {
   );
   return {
     steps: definitions,
+    needsFirstYear: has("school_years") && !pending && !error && !year,
     sizes: has("class_enrollments")
       ? classes
           .map((item) => ({

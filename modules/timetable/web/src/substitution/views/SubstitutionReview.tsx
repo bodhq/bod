@@ -5,9 +5,8 @@ import type {
 } from "@bod/api-client/types.gen";
 
 import {
-  Badge,
   Button,
-  DateBadge,
+  DateText,
   Dialog,
   ErrorState,
   FormActions,
@@ -17,6 +16,7 @@ import {
   useDiscardChanges,
   useTranslation,
   useWorkspaceRefresh,
+  ValueText,
   workspaceKey,
 } from "@bod/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ import { BlockCorrection } from "../lessons/components/BlockCorrection";
 import { DirectChangeSummary } from "../lessons/components/DirectChangeSummary";
 import { SubstitutionBlockers } from "../lessons/components/SubstitutionBlockers";
 import { SubstitutionFindings } from "../lessons/components/SubstitutionFindings";
-import { incompleteBlocks } from "../lessons/model";
+import { incompleteBlocks, remainingBlock } from "../lessons/model";
 import { blockingReasons } from "../reasons";
 import { requestLimits } from "../requests/api";
 import { requestPreviewChanges, requestPreviewMatches } from "../requests/comparison";
@@ -99,6 +99,11 @@ export function SubstitutionReview({
     !request && onEdit && preview.isSuccess && !preview.data.can_apply
       ? incompleteBlocks(preview.data, lessons, changes)
       : null;
+  const remaining =
+    !request && onEdit && preview.isSuccess && !preview.data.can_apply && !missing
+      ? remainingBlock(preview.data, lessons, changes)
+      : null;
+  const additional = missing ?? remaining;
   const impacts = preview.data?.agenda_impacts ?? [];
   const blocked =
     preview.isSuccess && (!preview.data.can_apply || blockingReasons(preview.data).length > 0);
@@ -184,19 +189,20 @@ export function SubstitutionReview({
             hasBlockCorrection={!!missing}
           />
         )}
-        {missing && (
+        {additional && (
           <BlockCorrection
-            missing={missing}
+            missing={additional}
+            consecutive={!!remaining}
             selectedCount={changes.length}
             disabled={busy || expired || stale || preview.fetchStatus !== "idle"}
-            onAdd={() => edit.mutate(missing)}
+            onAdd={() => edit.mutate(additional)}
           />
         )}
         {request && (
           <div className="ui-stack">
             <div className="page-actions">
-              <Badge
-                kind="status"
+              <ValueText
+                emphasis
                 tone={
                   request.status === "proposed"
                     ? "warning"
@@ -206,8 +212,8 @@ export function SubstitutionReview({
                 }
               >
                 {t(`substitute.${request.status}`)}
-              </Badge>
-              <DateBadge value={request.created_at} />
+              </ValueText>
+              <DateText value={request.created_at} />
             </div>
             {request.decision_note && <p>{request.decision_note}</p>}
           </div>

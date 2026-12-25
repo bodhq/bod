@@ -5,10 +5,12 @@ import contextvars
 import json
 import os
 import re
+import select
 import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC, datetime
@@ -36,6 +38,12 @@ def clean(value: object, secrets: Iterable[str] = ()) -> str:
         if secret:
             text = text.replace(secret, "[redacted]")
     text = re.sub(r"(://[^\s:/]+:)[^\s@]+@", r"\1[redacted]@", text)
+    # hodnoty hlavicek mohou obsahovat mezery i vice cookies
+    text = re.sub(
+        r"(?im)(\b(?:authorization|cookie|set-cookie)[ \t]*[:=])[^\r\n]*",
+        r"\1 [redacted]",
+        text,
+    )
     return re.sub(
         r"(?i)((?:password|token|secret|authorization)\s*[:=]\s*)[^\s,;]+",
         r"\1[redacted]",
@@ -67,7 +75,9 @@ class Console:
         self.started = False
         self.log: str | None = None
         self.summary: str | None = None
-        self.color = sys.stderr.isatty() and "NO_COLOR" not in os.environ
+        self.color = (
+            sys.stderr.isatty() and "NO_COLOR" not in os.environ and not os.getenv("CI")
+        )
 
     def __enter__(self) -> "Console":
         self.token = _active.set(self)
@@ -97,14 +107,25 @@ class Console:
                 "verify": "ověření zálohy",
                 "export": "offline vydání",
             }.get(self.command, self.command)
-            print(f"\nbod: {title}\n", flush=True)
+            print(f"bod {title}", file=sys.stderr, flush=True)
 
-    def line(self, message: str, *, state: str = "") -> None:
-        marker = {"running": "[...]", "ok": "[OK]", "error": "[CHYBA]"}.get(state, "")
-        if self.color and state:
-            color = {"running": "36", "ok": "32", "error": "31"}[state]
-            marker = f"\033[{color}m{marker}\033[0m"
-        print(f"  {marker} {clean(message, self.secrets)}", file=sys.stderr, flush=True)
+    def line(
+        self, message: str, *, state: str = "", duration: int | None = None
+    ) -> None:
+        text = clean(message, self.secrets)
+        if state:
+            marker, color = {
+                "running": ("Probíhá", "36"),
+                "ok": ("Hotovo", "32"),
+                "error": ("Selhalo", "31"),
+                "interrupted": ("Přerušeno", "33"),
+            }[state]
+            if self.color:
+                marker = f"\033[{color}m{marker}\033[0m"
+            text = f"{text}  {marker}"
+        if duration is not None:
+            text += f"  {duration} ms"
+        print(f"  {text}", file=sys.stderr, flush=True)
 
     @contextlib.contextmanager
     def step(self, identifier: str, label: str) -> Iterator[None]:
@@ -112,22 +133,23 @@ class Console:
         started = time.monotonic()
         record: dict[str, str | float] = {
             "id": identifier,
-            "label": label,
+            "label": clean(label, self.secrets),
             "status": "running",
         }
         self.steps.append(record)
         self.line(label, state="running")
+        state = "ok"
         try:
             yield
-        except BaseException:
-            record["status"] = "error"
-            self.line(label, state="error")
+        except BaseException as error:
+            state = "interrupted" if isinstance(error, KeyboardInterrupt) else "error"
             raise
-        else:
-            record["status"] = "ok"
-            self.line(label, state="ok")
         finally:
-            record["seconds"] = round(time.monotonic() - started, 2)
+            elapsed = time.monotonic() - started
+            # puvodni stavy a sekundy zustavaji soucasti rozhrani JSON
+            record["status"] = "ok" if state == "ok" else "error"
+            record["seconds"] = round(elapsed, 2)
+            self.line(label, state=state, duration=round(elapsed * 1000))
 
     def notice(self, message: str) -> None:
         safe = clean(message, self.secrets)
@@ -189,8 +211,11 @@ class Console:
         self.start()
         self.error = {"code": code, "message": clean(message, self.secrets)}
         if recovery:
-            self.error["recovery_command"] = recovery
-        self.line(self.error["message"], state="error")
+            self.error["recovery_command"] = clean(recovery, self.secrets)
+        state = "interrupted" if code == "interrupted" else "error"
+        if self.steps and self.steps[-1]["status"] == "error":
+            state = ""
+        self.line(self.error["message"], state=state)
         if recovery:
             self.line(f"Další krok: {recovery}")
 
@@ -219,8 +244,8 @@ class Console:
                 )
             )
         else:
-            if (self.steps or self.summary) and exit_code == 0:
-                self.line(self.summary or "Hotovo.", state="ok")
+            if self.summary and exit_code == 0:
+                self.line(self.summary)
             if self.log and (exit_code or self.verbose):
                 self.line(f"Diagnostika: {self.log}")
 
@@ -286,39 +311,108 @@ def step(identifier: str, label: str) -> Iterator[None]:
         yield
 
 
+def tool_name(command: object) -> str:
+    if isinstance(command, (list, tuple)) and command and isinstance(command[0], str):
+        name = Path(command[0]).name
+        if name == "docker":
+            return (
+                "Docker Compose"
+                if len(command) > 1 and command[1] == "compose"
+                else "Docker"
+            )
+        if name == "oras":
+            return "ORAS"
+    return "Externí nástroj"
+
+
+def tool_failure(
+    error: subprocess.CalledProcessError | subprocess.TimeoutExpired,
+) -> str:
+    name = tool_name(error.cmd)
+    if isinstance(error, subprocess.TimeoutExpired):
+        return f"{name} překročil časový limit {error.timeout} s."
+    if error.returncode < 0:
+        return f"{name} ukončil signál {-error.returncode}."
+    return f"{name} skončil s návratovým kódem {error.returncode}."
+
+
+class ToolStream:
+    # pracujeme po blocich i pri dlouhem vystupu bez koncu radku
+    def __init__(self) -> None:
+        self.warnings = 0
+        self.stop = threading.Event()
+        self.truncated = False
+
+    def read(self, descriptor: int) -> None:
+        poller = select.poll()
+        poller.register(descriptor, select.POLLIN)
+        tail = b""
+        while not self.stop.is_set():
+            if not poller.poll(100):
+                continue
+            chunk = os.read(descriptor, 16384)
+            data = tail + chunk
+            # posledni slovo muze pokracovat v dalsim bloku
+            self.warnings += sum(
+                len(tail) <= match.end() and (not chunk or match.end() < len(data))
+                for match in re.finditer(rb"(?i)\bwarn(?:ing)?\b", data)
+            )
+            if not chunk:
+                return
+            tail = data[-8:]
+        self.truncated = True
+
+    @contextlib.contextmanager
+    def pipe(self) -> Iterator[int]:
+        reader, writer = os.pipe()
+        try:
+            thread = threading.Thread(target=self.read, args=(reader,), daemon=True)
+            try:
+                thread.start()
+                yield writer
+            finally:
+                os.close(writer)
+                if thread.is_alive():
+                    # potomek nastroje mohl zdedit otevrene potrubi
+                    thread.join(timeout=1)
+                    self.stop.set()
+                    thread.join()
+        finally:
+            os.close(reader)
+
+
 def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
     console = current()
-    if console is None or kwargs.get("capture_output"):
+    if console is None:
         return subprocess.run(command, **kwargs)
-    # explicitni proudy mohou obsahovat binarni zalohu; nikdy je neprepisujeme
-    captured = []
-    for stream in ("stdout", "stderr"):
-        if stream not in kwargs:
-            kwargs[stream] = subprocess.PIPE
-            captured.append(stream)
+    started = time.monotonic()
+    name = tool_name(command)
+    streams = []
     try:
-        completed = subprocess.run(command, **kwargs)
-    except subprocess.CalledProcessError as error:
-        if console.verbose:
-            for stream in captured:
-                value = getattr(error, "output" if stream == "stdout" else stream, None)
-                if value:
-                    console.line(decode(value)[-16000:])
-        raise
+        with contextlib.ExitStack() as stack:
+            # nespojovat proudy ani neprepisovat zalohu ci strojova data
+            if not kwargs.get("capture_output"):
+                for key in ("stdout", "stderr"):
+                    if key not in kwargs:
+                        stream = ToolStream()
+                        kwargs[key] = stack.enter_context(stream.pipe())
+                        streams.append(stream)
+            completed = subprocess.run(command, **kwargs)
+    finally:
+        warnings = sum(stream.warnings for stream in streams)
+        if warnings:
+            console.line(f"{name} hlásí varování ({warnings}).")
+        if any(stream.truncated for stream in streams):
+            console.line(f"{name}  Čtení výstupu bylo zkráceno.")
     if console.verbose:
-        for stream in captured:
-            value = getattr(completed, stream, None)
-            if value:
-                console.line(decode(value)[-16000:])
+        elapsed = round((time.monotonic() - started) * 1000)
+        if completed.returncode:
+            console.line(
+                f"{name}  Návratový kód {completed.returncode}", duration=elapsed
+            )
+        else:
+            console.line(name, state="ok", duration=elapsed)
     return completed
-
-
-def decode(value: object) -> str:
-    return (
-        value.decode("utf-8", errors="replace")
-        if isinstance(value, bytes)
-        else str(value)
-    )
 
 
 def recovery(root: Path, command: str = "status") -> str:

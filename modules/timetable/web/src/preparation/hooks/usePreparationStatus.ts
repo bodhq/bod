@@ -20,7 +20,6 @@ export function usePreparationStatus(planId: string, plansLoading: boolean) {
   const ids = [
     "teaching_cycle_weeks",
     "teaching_cycle_steps",
-    "teaching_groups",
     "teaching_assignments",
     "teaching_assignment_weeks",
     "time_grids",
@@ -45,37 +44,42 @@ export function usePreparationStatus(planId: string, plansLoading: boolean) {
     !!planId && collections.every((id) => queries[ids.indexOf(id)]?.isSuccess);
   const weeks = rows("teaching_cycle_weeks").filter((row) => row.teaching_plan_id === planId);
   const assignments = rows("teaching_assignments").filter((row) => row.teaching_plan_id === planId);
+  const groups = planning
+    .rows("teaching_groups")
+    .filter((row) => !scope || row.school_year_id === scope.defaults.school_year_id);
+  const gridsWithSlots = new Set(rows("time_slots").map((slot) => slot.time_grid_id));
+  const configuredGrids = rows("time_grids").filter((grid) => gridsWithSlots.has(grid.id));
+  const loads = new Set(
+    rows("teaching_assignment_weeks").map((load) =>
+      JSON.stringify([load.teaching_assignment_id, load.cycle_week_id]),
+    ),
+  );
+  const complete = weeks.length
+    ? assignments.filter((assignment) =>
+        weeks.every((week) => loads.has(JSON.stringify([assignment.id, week.id]))),
+      ).length
+    : 0;
   const ready: Record<string, boolean | undefined> = {
     plans: !!planId,
     cycle: known(["teaching_cycle_weeks", "teaching_cycle_steps"])
       ? !!weeks.length &&
         rows("teaching_cycle_steps").some((row) => row.teaching_plan_id === planId)
       : undefined,
-    groups: planning.available("teaching_groups")
-      ? planning
-          .rows("teaching_groups")
-          .some((row) => !scope || row.school_year_id === scope.defaults.school_year_id)
-      : undefined,
+    groups: planning.available("teaching_groups") ? groups.length > 0 : undefined,
     teaching: known(["teaching_assignments", "teaching_assignment_weeks", "teaching_cycle_weeks"])
-      ? !!assignments.length &&
-        !!weeks.length &&
-        assignments.every((assignment) =>
-          weeks.every((week) =>
-            rows("teaching_assignment_weeks").some(
-              (load) =>
-                load.teaching_assignment_id === assignment.id && load.cycle_week_id === week.id,
-            ),
-          ),
-        )
+      ? assignments.length > 0 && complete === assignments.length
       : undefined,
-    setup: known(["time_grids", "time_slots"])
-      ? rows("time_grids").some((grid) =>
-          rows("time_slots").some((slot) => slot.time_grid_id === grid.id),
-        )
-      : undefined,
+    setup: known(["time_grids", "time_slots"]) ? configuredGrids.length > 0 : undefined,
+  };
+  const details = {
+    cycle: t("planner.weekCount", { total: weeks.length }),
+    setup: t("planner.bellCount", { total: configuredGrids.length }),
+    groups: t("planner.groupCount", { total: groups.length }),
+    teaching: t("planner.loadCount", { complete, total: assignments.length }),
   };
   return {
     ready,
+    details,
     canOpenGroups: can(getResource("teaching_groups").permission),
     loading: plansLoading || planning.loading || queries.some((query) => query.isLoading),
     error:

@@ -23,6 +23,7 @@ import { AttendanceDecision } from "./AttendanceDecision";
 import { AttendanceDuration, AttendanceHours } from "./AttendanceHours";
 import { AttendanceReminders } from "./AttendanceReminders";
 
+// pro dochazku jednoho zaka, rozsah omez na vybrane obdobi.
 export function StudentAttendance({ model }: { model: ReviewModel }) {
   const { t } = useTranslation("classbook");
   const can = usePermissions();
@@ -35,7 +36,7 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
   const pending = records.some((row) => row.can_decide && row.excuse_state === "pending");
   const name = active?.name ?? records[0]?.student_name ?? t("review.student");
   return (
-    <section className="ui-stack review-detail" data-compact="true">
+    <section className="ui-stack" data-compact="true">
       <div className="ui-master-detail-compact">
         <NavigationButton
           data-pane-focus
@@ -88,7 +89,9 @@ export function StudentAttendance({ model }: { model: ReviewModel }) {
             <>
               <div className="attendance-hour-info">
                 <ValueGroup>
-                  <ValueText tone={state.tone}>{t(state.key)}</ValueText>
+                  <ValueText emphasis tone={state.tone}>
+                    {t(state.key)}
+                  </ValueText>
                   {active?.groups !== row.group_name && <ValueText>{row.group_name}</ValueText>}
                   {row.late_minutes == null && row.missed_minutes == null && (
                     <ValueText>{valueLabels[row.status]}</ValueText>

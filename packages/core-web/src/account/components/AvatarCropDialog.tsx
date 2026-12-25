@@ -15,6 +15,7 @@ import { cropAvatar } from "../crop-avatar";
 
 const Cropper = lazy(() => import("react-easy-crop"));
 
+// pro orez noveho obrazku, pro nahled ulozeneho pouzij Avatar.
 export function AvatarCropDialog({
   file,
   onSave,

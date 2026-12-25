@@ -35,6 +35,7 @@ const Code = lazy(async () => {
   }
 });
 
+// pro strojove cteni hodnoty, nabidni i pristupnou alternativu bez kamery.
 export function QrCode(props: Props) {
   return (
     <Suspense fallback={<LoadingState layout="inline" />}>

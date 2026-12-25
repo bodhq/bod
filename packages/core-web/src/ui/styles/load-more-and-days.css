@@ -1,0 +1,104 @@
+@layer components {
+  .ui-load-more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--bod-space-2);
+    font-size: var(--bod-type-caption);
+    color: var(--color-text-secondary);
+  }
+  .ui-load-more > :empty {
+    display: none;
+  }
+  .ui-load-more .ui-navigation-button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ui-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--bod-space-2);
+    font-size: var(--bod-type-caption);
+  }
+  .ui-pagination > div {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    gap: var(--bod-space-2);
+  }
+  .ui-pagination .ui-navigation-button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@layer components {
+  .day-selector {
+    container: day-selector / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: var(--bod-space-3);
+  }
+  .day-strip.ui-choice-group {
+    --choice-padding: var(--bod-space-1) 0;
+    gap: clamp(
+      calc(var(--bod-space-1) / 2),
+      (100% - 7 * var(--bod-layout-touch)) /
+      6,
+      var(--nav-gap)
+    );
+  }
+  .day-choice-label {
+    display: grid;
+    gap: var(--bod-space-1);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .day-choice-label > :first-child {
+    text-transform: capitalize;
+  }
+  .day-choice-label > :first-child:not(:only-child) {
+    color: var(--color-text-secondary);
+  }
+  .day-navigator {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--bod-space-1);
+    min-inline-size: 0;
+  }
+  .day-navigator > button:last-child > svg {
+    display: none;
+  }
+  @container day-selector (width < 11rem) or (19rem <= width < 23rem) {
+    .day-navigator > button:last-child {
+      inline-size: var(--bod-layout-touch);
+      justify-self: center;
+      padding-inline: 0;
+    }
+    .day-navigator > button:last-child > svg {
+      display: block;
+    }
+    .day-navigator > button:last-child > span {
+      display: none;
+    }
+  }
+  @container day-selector (width < 19rem) {
+    .day-navigator {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .day-navigator > .ui-field {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    .day-navigator > button:last-child {
+      grid-area: 2 / 2;
+    }
+  }
+}

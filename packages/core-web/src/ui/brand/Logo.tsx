@@ -4,6 +4,7 @@ import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../.
 import { cn } from "../../utils";
 import { Tooltip } from "../overlays/Tooltip";
 
+// pro znacku aplikace, zachovej pomer stran a neorezavej ji zaoblenim.
 export function Logo({
   className,
   inline = false,

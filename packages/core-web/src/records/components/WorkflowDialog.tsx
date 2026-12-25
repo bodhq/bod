@@ -6,6 +6,7 @@ import { request } from "../api";
 import { useWorkspaceRefresh } from "../hooks/useWorkspaceRefresh";
 import { RecordDialog } from "./RecordDialog";
 
+// pro ohraniceny krok postupu, rozsahlou tvorbu nech na strance.
 export function WorkflowDialog({
   workflow,
   row = {},
@@ -45,6 +46,7 @@ export function WorkflowDialog({
     }));
   return (
     <RecordDialog
+      operation="action"
       title={workflow.title}
       description={workflow.description}
       fields={[...pathFields, ...workflow.fields]}

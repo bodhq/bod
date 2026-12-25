@@ -9,10 +9,16 @@ function notify() {
 }
 
 export function registerDialog(dialog: HTMLDialogElement) {
+  // pri potvrzeni pozastav predchozi modalni okno bez ztraty rozepsaneho formulare
+  const previous = Array.from(dialogs).at(-1);
+  if (previous?.matches(":modal") && !previous.contains(dialog)) previous.close();
   dialogs.add(dialog);
   notify();
   return () => {
+    const active = Array.from(dialogs).at(-1) === dialog;
     dialogs.delete(dialog);
+    const resume = Array.from(dialogs).at(-1);
+    if (active && resume?.isConnected && !resume.open && !resume.inert) resume.showModal();
     notify();
   };
 }

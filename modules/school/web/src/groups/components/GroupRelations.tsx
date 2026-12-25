@@ -3,6 +3,7 @@ import type { usePlanningGroups } from "../hooks/usePlanningGroups";
 import {
   Checkbox,
   ChoiceGroup,
+  DataTable,
   DetailSection,
   EmptyState,
   Input,
@@ -10,20 +11,20 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
-  RecordRow,
   rowLabel,
   Select,
   textMatcher,
   useTranslation,
   ValueText,
 } from "@bod/core";
-import { ArrowRight, Columns2, Users } from "lucide-react";
+import { ArrowRight, Columns2, ListChecks, Users } from "lucide-react";
 import { useState } from "react";
 
-import { GroupCandidatesButton } from "../inspection/components/CandidateRoster";
+import { CandidateRoster } from "../inspection/components/CandidateRoster";
 import { DivisionCompleteness } from "../inspection/components/DivisionCompleteness";
 import { sharedStudents } from "../membership";
 import { EditMembership } from "./EditMembership";
+import { StudentIdentifier } from "./StudentIdentifier";
 
 type Model = Pick<
   ReturnType<typeof usePlanningGroups>,
@@ -46,10 +47,12 @@ export function GroupRelations({
   return (
     <Panel className="ui-stack" data-compact="true">
       <PanelHeader
-        title={entry?.label ?? rowLabel(selected)}
+        title={entry?.name ?? rowLabel(selected)}
         description={
           context.membershipAvailable
-            ? t("groups.membersPeriod", { year: scope?.interval.label ?? "" })
+            ? [entry?.source, t("groups.membersPeriod", { year: scope?.interval.label ?? "" })]
+                .filter(Boolean)
+                .join(", ")
             : t("relations.unverified")
         }
         actions={
@@ -61,46 +64,53 @@ export function GroupRelations({
           )
         }
       />
-      {!!selected.division_id && <DivisionCompleteness division={String(selected.division_id)} />}
-      <ChoiceGroup
-        variant="filter"
-        layout="wrap"
-        stretch={false}
-        label={t("groups.detail")}
-        value={view}
-        onChange={setView}
-        options={[
-          {
-            value: "members",
-            label: context.membershipAvailable
-              ? t("roster.count", { count: memberIds.length })
-              : t("groups.students"),
-            icon: <Users size={16} aria-hidden="true" />,
-          },
-          {
-            value: "compare",
-            label: t("groups.compare"),
-            icon: <Columns2 size={16} aria-hidden="true" />,
-          },
-        ]}
-      />
-      {view === "members" ? (
-        <>
-          <div className="page-actions">
-            {selected.membership_mode === "explicit" &&
-              students.allowed &&
-              context.membershipAvailable && (
-                <EditMembership
-                  group={id}
-                  name={rowLabel(selected)}
-                  context={context}
-                  students={students}
-                />
-              )}
-            <GroupCandidatesButton group={selected} />
-          </div>
-          {context.membershipAvailable && <GroupStudents students={students} ids={memberIds} />}
-        </>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ChoiceGroup
+          variant="filter"
+          layout="wrap"
+          stretch={false}
+          label={t("groups.detail")}
+          value={view}
+          onChange={setView}
+          options={[
+            {
+              value: "members",
+              label: context.membershipAvailable
+                ? t("roster.count", { count: memberIds.length })
+                : t("groups.students"),
+              icon: <Users size={16} aria-hidden="true" />,
+            },
+            {
+              value: "compare",
+              label: t("groups.compare"),
+              icon: <Columns2 size={16} aria-hidden="true" />,
+            },
+            {
+              value: "review",
+              label: t("groups.review"),
+              icon: <ListChecks size={16} aria-hidden="true" />,
+            },
+          ]}
+        />
+        {view === "members" &&
+          selected.membership_mode === "explicit" &&
+          students.allowed &&
+          context.membershipAvailable && (
+            <EditMembership
+              group={id}
+              name={rowLabel(selected)}
+              context={context}
+              students={students}
+            />
+          )}
+      </div>
+      {!!selected.division_id && (
+        <DivisionCompleteness division={String(selected.division_id)} summary={view !== "review"} />
+      )}
+      {view === "review" ? (
+        <CandidateRoster group={selected} />
+      ) : view === "members" ? (
+        context.membershipAvailable && <GroupStudents students={students} ids={memberIds} />
       ) : context.membershipAvailable ? (
         <GroupComparison model={model} id={id} />
       ) : (
@@ -169,23 +179,45 @@ function GroupStudents({ students, ids }: { students: Model["students"]; ids: st
     return <LoadingState>{t("copy.loadingGroupMembership")}</LoadingState>;
   const matches = textMatcher(term, "words");
   const rows = ids
-    .map((id) => ({ id, name: students.roster.get(id)?.name ?? t("selection.unavailable") }))
-    .filter((row) => matches(row.name))
+    .map((id) => {
+      const student = students.roster.get(id);
+      return {
+        id,
+        name: student?.name ?? t("selection.unavailable"),
+        identifier: student?.identifier,
+      };
+    })
+    .filter((row) => matches([row.name, row.identifier].join(" ")))
     .sort((a, b) => a.name.localeCompare(b.name, i18n.resolvedLanguage));
   return (
     <>
       <Input
         type="search"
-        label={t("selection.search")}
+        aria-label={t("selection.search")}
+        placeholder={t("selection.studentSearch")}
         value={term}
         onChange={(event) => setTerm(event.target.value)}
       />
       {rows.length ? (
-        <ul className="ui-plain-list">
-          {rows.map((row) => (
-            <RecordRow key={row.id} title={row.name} />
-          ))}
-        </ul>
+        <DataTable
+          label={t("groups.students")}
+          rows={rows}
+          getKey={(row) => row.id}
+          columns={[
+            { key: "name", label: t("selection.student"), render: (row) => row.name },
+            ...(rows.some((row) => row.identifier)
+              ? [
+                  {
+                    key: "identifier",
+                    label: t("selection.identifier"),
+                    render: (row: (typeof rows)[number]) => (
+                      <StudentIdentifier value={row.identifier} />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
       ) : (
         <EmptyState title={t("groups.noMembersMatch")} />
       )}

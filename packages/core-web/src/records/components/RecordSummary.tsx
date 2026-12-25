@@ -7,6 +7,7 @@ import { recordLabel } from "../format";
 import { RecordValueContent } from "./RecordValueContent";
 
 // identita zaznamu a jeho podrobnosti bez technickych popisku
+// pro strucne shrnuti jednoho zaznamu, pro upravu pouzij formular.
 export function RecordSummary({
   resource,
   row,
@@ -42,7 +43,7 @@ export function RecordSummary({
               label={format(status, row.status, row)}
               value={resource.getValue?.(status, row)}
               tone={status.optionTones?.[String(row.status)]}
-              supplemental
+              emphasis
             />
           ) : undefined
         }

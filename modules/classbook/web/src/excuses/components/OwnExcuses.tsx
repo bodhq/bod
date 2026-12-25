@@ -49,6 +49,7 @@ export function OwnExcuses() {
     <section className="ui-stack">
       <Panel as="div" className="ui-stack">
         <PanelHeader
+          variant="page"
           title={t("excuses.title")}
           description={t("excuses.historyDescription")}
           actions={

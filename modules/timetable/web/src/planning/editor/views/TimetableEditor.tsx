@@ -15,16 +15,31 @@ import {
   Panel,
   request,
   resourcePath,
+  rowLabel,
+  Skeleton,
   useQueryValue,
   useTranslation,
   ValueText,
   WorkflowDialog,
+  WorkspaceHeader,
 } from "@bod/core";
-import { ArrowLeftRight, ClipboardCheck, Ellipsis, Maximize2, Minimize2, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ClipboardCheck,
+  Ellipsis,
+  Maximize2,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+} from "lucide-react";
 import { useRef, useState } from "react";
 
+import { TimetableGrid } from "../../../grid/components/TimetableGrid";
+import { TimetableLesson } from "../../../grid/components/TimetableLesson";
 import { useTimetableLayout } from "../../../grid/hooks/useTimetableLayout";
 import { weekdays } from "../../../grid/names";
+import { loadingPeriods } from "../../../grid/schedule-periods";
 import { TimetableGuide } from "../../../workspace/components/TimetableGuide";
 import { TimetableAnalysis } from "../../analysis/views/TimetableAnalysis";
 import { TimetableGeneration } from "../../generation/views/TimetableGeneration";
@@ -34,6 +49,7 @@ import { PublicationChecks } from "../../versions/components/PublicationChecks";
 import { PublishDialog } from "../../versions/components/PublishDialog";
 import { TimetableVersionDialog } from "../../versions/components/TimetableVersionDialog";
 import { VersionComparison } from "../../versions/components/VersionComparison";
+import { canvasGrid } from "../canvas-grid";
 import { EditorProgress } from "../components/EditorProgress";
 import { EditorScope } from "../components/EditorScope";
 import { PlacementDialog } from "../components/PlacementDialog";
@@ -43,22 +59,16 @@ import { PlacementReview } from "../components/PlacementReview";
 import { PlanningLunch } from "../components/PlanningLunch";
 import { TeachingBacklog } from "../components/TeachingBacklog";
 import { TimetableCanvas } from "../components/TimetableCanvas";
+import { useCanvasFullscreen } from "../hooks/useCanvasFullscreen";
+import { useLessonDrag } from "../hooks/useLessonDrag";
 import { useLessonSwap } from "../hooks/useLessonSwap";
 import { useTimetableStudio } from "../hooks/useTimetableStudio";
 
-function EditorWorkbench({
-  periodCount,
-  pane,
-  children,
-}: {
-  periodCount: number;
-  pane: "calendar" | "work";
-  children: ReactNode;
-}) {
-  const { containerRef, fitsWeek } = useTimetableLayout(periodCount, "workbench");
+function EditorWorkbench({ pane, children }: { pane: "calendar" | "work"; children: ReactNode }) {
+  const { containerRef, fitsSidebar } = useTimetableLayout();
   return (
     <div ref={containerRef} className="planner-assembly">
-      <div className="planner-workbench" data-pane={fitsWeek ? undefined : pane}>
+      <div className="planner-workbench" data-pane={fitsSidebar ? undefined : pane}>
         {children}
       </div>
     </div>
@@ -88,28 +98,29 @@ export function TimetableEditor({
   // editor se pri zmene varianty vytvori znovu, navrat plati jen pro tuto variantu
   const [analysisPosition, rememberPosition] = useState<AnalysisPosition>();
   const [requestedWorkspace, setWorkspace] = useQueryValue("workspace", "manual");
-  const [pane, setPane] = useState<"calendar" | "work">("calendar");
-  const calendar = useRef<HTMLDivElement>(null);
-  const showCalendar = () => {
-    const mobile = !calendar.current?.offsetWidth;
-    setPane("calendar");
-    if (mobile)
-      requestAnimationFrame(() =>
-        calendar.current
-          ?.querySelector<HTMLElement>(
-            ".timetable-day-picker input:checked, .planner-place, .timetable-lesson-content",
-          )
-          ?.focus(),
-      );
-  };
-  const [canvasFocus, setCanvasFocus] = useQueryValue("canvasFocus");
-  const focused = canvasFocus === "true";
-  const focusLabel = t(focused ? "studio.restoreWorkspace" : "studio.expandWorkspace");
   const workspace = ["manual", "generate", "history", "compare", "analysis"].includes(
     requestedWorkspace,
   )
     ? requestedWorkspace
     : "manual";
+  const screen = useCanvasFullscreen(mode === "edit" && workspace === "manual");
+  const { pane, setPane } = screen;
+  const calendar = useRef<HTMLDivElement>(null);
+  const paneSwitch = useRef<HTMLDivElement>(null);
+  const showCalendar = () => {
+    const mobile = !calendar.current?.offsetWidth;
+    setPane("calendar");
+    if (mobile)
+      requestAnimationFrame(() => {
+        paneSwitch.current?.scrollIntoView({ block: "start" });
+        calendar.current
+          ?.querySelector<HTMLElement>(
+            ".timetable-day-picker input:checked, .planner-place, .timetable-lesson-content",
+          )
+          ?.focus();
+      });
+  };
+  const panelLabel = t(screen.panel ? "studio.hidePanel" : "studio.showPanel");
   const analyzing = mode === "edit" && workspace === "analysis";
   const generating = mode === "edit" && workspace === "generate";
   const history = mode === "edit" && workspace === "history";
@@ -120,6 +131,15 @@ export function TimetableEditor({
     diagnosticsEnabled: mode === "review",
   });
   const swap = useLessonSwap(studio, mode === "edit" && workspace === "manual");
+  const drag = useLessonDrag(
+    studio,
+    mode === "edit" && workspace === "manual" && !swap.active,
+    () => {
+      setPane("calendar");
+      requestAnimationFrame(() => paneSwitch.current?.scrollIntoView({ block: "start" }));
+    },
+    () => setPane("work"),
+  );
   const {
     data,
     version,
@@ -145,7 +165,46 @@ export function TimetableEditor({
     context,
     label,
   } = studio;
-  if (data.loading) return <LoadingState layout="canvas">{t("studio.loading")}</LoadingState>;
+  if (data.loading) {
+    if (mode !== "edit" || workspace !== "manual")
+      return <LoadingState>{t("studio.loading")}</LoadingState>;
+    const grid = canvasGrid(studio.days, slots, moduleI18n.resolvedLanguage);
+    return (
+      <LoadingState
+        placeholder={
+          <div className="planner-editor" data-workspace="manual">
+            <EditorWorkbench pane={pane}>
+              <Panel
+                className="planner-side ui-context-pane ui-stack"
+                data-compact="true"
+                data-sticky
+                padded={false}
+              >
+                <Skeleton variant="title" />
+                <Skeleton variant="control" />
+                <div className="planner-side-content ui-stack gap-3">
+                  <Skeleton variant="title" />
+                  <Skeleton count={3} />
+                </div>
+              </Panel>
+              <div className="planner-canvas-pane">
+                <TimetableGrid
+                  compact
+                  pending
+                  label={t("studio.canvas")}
+                  days={grid.days}
+                  periods={slots.length ? grid.periods : loadingPeriods}
+                  renderCell={() => <TimetableLesson pending title="" />}
+                />
+              </div>
+            </EditorWorkbench>
+          </div>
+        }
+      >
+        {t("studio.loading")}
+      </LoadingState>
+    );
+  }
   if (data.error) return <ErrorState error={data.error} onRetry={data.retry} />;
   const workflow = workflows.find((row) => row.id === workflowId);
   const cloneAction = workflows.find((row) => row.id === "clone");
@@ -198,7 +257,49 @@ export function TimetableEditor({
     onEdit?.();
   };
   return (
-    <section className="planner-editor" data-workspace={mode === "edit" ? workspace : "review"}>
+    <section
+      className="planner-editor"
+      data-workspace={mode === "edit" ? workspace : "review"}
+      data-fullscreen-workspace={screen.active || undefined}
+      data-canvas-only={(screen.active && !screen.panel) || undefined}
+    >
+      {screen.active && (
+        <WorkspaceHeader
+          leading={
+            <NavigationButton
+              title={panelLabel}
+              aria-label={panelLabel}
+              aria-expanded={screen.panel}
+              onClick={screen.togglePanel}
+            >
+              {screen.panel ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+            </NavigationButton>
+          }
+          title={
+            <span className="planner-screen-title">
+              {[
+                groupId && studio.name(groupId, "teaching_groups", t("studio.group")),
+                teacherId && studio.name(teacherId, "users", t("studio.teacher")),
+                !groupId && !teacherId && t("workspace.allGroups"),
+                weeks.length > 1 && week && t("loads.week", { code: week.code }),
+                rowLabel(version),
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            </span>
+          }
+          actions={
+            <NavigationButton
+              ref={screen.close}
+              title={t("studio.restoreWorkspace")}
+              aria-label={t("studio.restoreWorkspace")}
+              onClick={screen.exit}
+            >
+              <Minimize2 size={18} />
+            </NavigationButton>
+          }
+        />
+      )}
       {planning.errors.length > 0 && (
         <ErrorState
           title={moduleI18n.t("timetable:copy.somePlanningDataCouldNotBeLoaded")}
@@ -254,13 +355,24 @@ export function TimetableEditor({
         />
       ) : (
         <EditorWorkbench
-          periodCount={slots.length}
-          pane={studio.visibleAssignments.length || swap.active ? pane : "calendar"}
+          pane={
+            screen.active && !screen.panel
+              ? "calendar"
+              : studio.visibleAssignments.length || swap.active
+                ? pane
+                : "calendar"
+          }
         >
-          <Panel className="planner-side ui-stack gap-3" padded={false}>
+          <Panel
+            className="planner-side ui-context-pane ui-stack"
+            data-compact="true"
+            data-sticky
+            padded={false}
+            inert={screen.active && !screen.panel}
+          >
             <EditorScope model={studio} />
             {(studio.visibleAssignments.length > 0 || swap.active) && (
-              <div className="planner-pane-switch">
+              <div className="planner-pane-switch" ref={paneSwitch}>
                 <ChoiceGroup
                   variant="filter"
                   label={t("studio.canvas")}
@@ -309,7 +421,7 @@ export function TimetableEditor({
                     </NavigationButton>
                   </div>
                 ) : (
-                  <TeachingBacklog model={studio} onChoose={showCalendar} />
+                  <TeachingBacklog drag={drag} model={studio} onChoose={showCalendar} />
                 ))}
               <TimetableGuide />
             </div>
@@ -333,6 +445,7 @@ export function TimetableEditor({
               />
             ) : (
               <TimetableCanvas
+                drag={drag}
                 editing={studio}
                 model={studio}
                 swap={swap}
@@ -405,16 +518,20 @@ export function TimetableEditor({
                             <span className="planner-tool-label">{t("commands.swap")}</span>
                           </NavigationButton>
                         )}
-                        <NavigationButton
-                          size="default"
-                          aria-label={focusLabel}
-                          title={focusLabel}
-                          aria-pressed={focused}
-                          onClick={() => setCanvasFocus(focused ? "" : "true")}
-                        >
-                          {focused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-                          <span className="planner-focus-label">{focusLabel}</span>
-                        </NavigationButton>
+                        {!screen.active && (
+                          <NavigationButton
+                            ref={screen.trigger}
+                            size="default"
+                            aria-label={t("studio.expandWorkspace")}
+                            title={t("studio.expandWorkspace")}
+                            onClick={screen.enter}
+                          >
+                            <Maximize2 size={18} />
+                            <span className="planner-focus-label">
+                              {t("studio.expandWorkspace")}
+                            </span>
+                          </NavigationButton>
+                        )}
                         {!writable && canClone && cloneAction && (
                           <Button onClick={() => setWorkflowId("clone")}>
                             {cloneAction.title}

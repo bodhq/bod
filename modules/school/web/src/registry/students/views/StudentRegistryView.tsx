@@ -192,6 +192,7 @@ export function StudentRegistryView() {
       <div className="ui-stack">
         <Panel>
           <PanelHeader
+            variant="page"
             title={[selected.first_name, selected.last_name].join(" ")}
             description={
               selected.record_code ? <PersonCode code={selected.record_code} /> : undefined
@@ -372,6 +373,7 @@ export function StudentRegistryView() {
     <div className="ui-stack">
       <Panel>
         <PanelHeader
+          variant="page"
           title={t("registry.title")}
           description={t("registry.hint")}
           actions={

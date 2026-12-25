@@ -3,25 +3,16 @@ import type { ScopeModel } from "../entities";
 
 import {
   Checkbox,
-  ChoiceGroup,
-  DatePicker,
   Input,
   NavigationButton,
   today,
   usePageCommands,
   useTranslation,
 } from "@bod/core";
-import {
-  CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
-  Highlighter,
-  Search,
-  Settings2,
-  X,
-} from "lucide-react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Highlighter, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { ScheduleBar } from "./ScheduleBar";
 import { SchedulePicker } from "./SchedulePicker";
 
 type Highlight = { term: string; changes: boolean };
@@ -68,11 +59,9 @@ export function ScheduleToolbar({
   const picker = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const jump = () => onDate(today());
-  const navigate = (step: number) => onShift(step * (daily && !regular ? 1 : 7));
+  const navigate = (step: number) => onShift(step * (daily ? 1 : 7));
   const openPicker = () => picker.current?.querySelector("button")?.click();
   const active = !!(filter.term.trim() || filter.changes);
-  const before = t(daily && !regular ? "board.prevDay" : "board.earlier"),
-    after = t(daily && !regular ? "board.nextDay" : "board.later");
   usePageCommands([
     { id: "schedule-today", title: t("board.jump"), icon: CalendarCheck, run: jump },
     ...(entity
@@ -107,7 +96,7 @@ export function ScheduleToolbar({
       if (
         !(target instanceof HTMLElement) ||
         target.closest(
-          "input,textarea,select,[contenteditable=true],[role=combobox],[role=textbox]",
+          "input:not([type=radio]),textarea,select,[contenteditable=true],[role=combobox],[role=textbox]",
         )
       )
         return;
@@ -128,84 +117,26 @@ export function ScheduleToolbar({
   const reset = () => onFilter({ term: "", changes: false });
   return (
     <>
-      <div className="schedule-tools" data-day-only={!mode || undefined}>
-        <div className="schedule-period" data-week={!daily || regular || undefined}>
-          <NavigationButton
-            aria-label={before}
-            title={before}
-            aria-keyshortcuts="PageUp"
-            onClick={() => navigate(-1)}
-          >
-            <ChevronLeft size={18} />
-          </NavigationButton>
-          <DatePicker
-            selection={daily && !regular ? "day" : "week"}
-            required
-            value={date}
-            onChange={onDate}
-          />
-          <NavigationButton
-            aria-label={after}
-            title={after}
-            aria-keyshortcuts="PageDown"
-            onClick={() => navigate(1)}
-          >
-            <ChevronRight size={18} />
-          </NavigationButton>
-          <NavigationButton
-            size="default"
-            aria-label={t("board.jump")}
-            title={t("board.jump")}
-            aria-keyshortcuts="Alt+T"
-            onClick={jump}
-          >
-            <CalendarCheck className="schedule-today-icon" size={18} />
-            <span className="schedule-today-label">{t("copy.today")}</span>
-          </NavigationButton>
-        </div>
+      <ScheduleBar
+        date={date}
+        daily={daily}
+        regular={regular}
+        mode={mode}
+        changes={changes}
+        printAction={printAction}
+        active={active}
+        expanded={expanded}
+        onDate={onDate}
+        navigate={navigate}
+        onExpand={(name) => setExpanded(expanded === name ? null : name)}
+        onVariant={(value) => {
+          onVariant(value);
+          setExpanded(null);
+        }}
+      >
         {child}
         {entity && <SchedulePicker model={entity} button={picker} />}
-        <div className="schedule-modes">
-          <ChoiceGroup
-            variant="filter"
-            stretch={false}
-            label={t("board.variant")}
-            value={regular ? "regular" : "actual"}
-            options={[
-              { value: "actual", label: t("board.actual") },
-              { value: "regular", label: t("board.regular") },
-            ]}
-            onChange={(value) => {
-              onVariant(value === "regular");
-              setExpanded(null);
-            }}
-          />
-          {mode}
-          <div className="schedule-icons">
-            {changes}
-            {printAction}
-            {!regular && (
-              <NavigationButton
-                aria-label={t("board.filter")}
-                title={t("board.filter")}
-                aria-pressed={active}
-                aria-expanded={expanded === "search"}
-                onClick={() => setExpanded(expanded === "search" ? null : "search")}
-              >
-                <Highlighter size={17} />
-              </NavigationButton>
-            )}
-            <NavigationButton
-              aria-label={t("board.tools")}
-              title={t("board.tools")}
-              aria-expanded={expanded === "tools"}
-              onClick={() => setExpanded(expanded === "tools" ? null : "tools")}
-            >
-              <Settings2 size={18} />
-            </NavigationButton>
-          </div>
-        </div>
-      </div>
+      </ScheduleBar>
       {expanded === "tools" && (
         <div className="schedule-tools-extra">
           {actions}

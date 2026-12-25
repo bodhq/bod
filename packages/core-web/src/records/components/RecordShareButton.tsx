@@ -24,6 +24,7 @@ export interface RecordSourceChoiceProps {
   onChange: (record: RecordSourceOption | null) => void;
 }
 
+// pro sdileni odkazu na zaznam, pristupova prava se tim nemeni.
 export function RecordShareButton(props: RecordShareProps) {
   const Share = useExtension("records.share");
   return Share ? <Share {...props} /> : null;

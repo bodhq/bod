@@ -9,6 +9,7 @@ export function useLiveClock(deadline: string | null) {
     let timer: number;
     function tick() {
       clearTimeout(timer);
+      if (document.hidden) return;
       const current = Date.now();
       setNow(current);
       if (end > current) timer = window.setTimeout(tick, (end - current) % 1000 || 1000);

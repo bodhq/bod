@@ -2,10 +2,10 @@ import type { Row } from "@bod/core";
 import type { ReactNode } from "react";
 
 import {
+  ActionList,
   AsyncList,
   Button,
   DetailSection,
-  Dialog,
   EmptyState,
   ErrorState,
   FormActions,
@@ -20,10 +20,12 @@ import {
   resourcePath,
   Skeleton,
   StepProgress,
+  TaskPage,
   TimePicker,
   useTranslation as useModuleTranslation,
   useRemoveRecord,
 } from "@bod/core";
+import { Clock, ListPlus } from "lucide-react";
 import { useState } from "react";
 
 import { clockMinutes, clockTime } from "../../../grid/bell-schedule";
@@ -47,7 +49,7 @@ function BellPeriod({ slot, next, children }: { slot: Row; next?: Row; children?
 }
 
 export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?: boolean }) {
-  useModuleTranslation("timetable");
+  const { t } = useModuleTranslation("timetable");
   const [review, setReview] = useState(false);
   const removeRecord = useRemoveRecord();
   const {
@@ -85,29 +87,36 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
     <section className="ui-stack">
       <Panel as="div" className="ui-stack">
         <PanelHeader
-          title={moduleI18n.t("timetable:copy.theSchoolDay")}
-          description={moduleI18n.t("timetable:copy.lessonsAndBreaksInOrderThisBell")}
+          variant="page"
+          title={t("copy.theSchoolDay")}
+          description={
+            slots.length
+              ? t("copy.daySummary", {
+                  count: slots.length,
+                  from: String(slots[0]?.start_time).slice(0, 5),
+                  to: String(slots.at(-1)?.end_time).slice(0, 5),
+                })
+              : undefined
+          }
           actions={
-            !readOnly && (
-              <>
-                {query.isSuccess && (!slots.length || started) && (
-                  <Button
-                    onClick={() => {
-                      setReview(started);
-                      setBuilding(true);
-                      create.reset();
-                    }}
-                  >
-                    {started
-                      ? moduleI18n.t("timetable:copy.finishCreatingTheDay")
-                      : moduleI18n.t("timetable:copy.prepareTheWholeDay")}
-                  </Button>
-                )}
-                <Button variant="secondary" disabled={started || !query.isSuccess} onClick={add}>
-                  {moduleI18n.t("timetable:copy.addOnePeriod")}
-                </Button>
-              </>
-            )
+            !readOnly &&
+            query.isSuccess &&
+            !!slots.length &&
+            (started ? (
+              <Button
+                onClick={() => {
+                  setReview(true);
+                  setBuilding(true);
+                  create.reset();
+                }}
+              >
+                {t("copy.finishCreatingTheDay")}
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={add}>
+                {t("copy.addOnePeriod")}
+              </Button>
+            ))
           }
         />
         <AsyncList
@@ -118,9 +127,34 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
           loadingCount={6}
           getKey={(slot) => String(slot.id)}
           empty={
-            <EmptyState title={moduleI18n.t("timetable:copy.theBellScheduleIsNotSetUp")}>
-              {moduleI18n.t("timetable:copy.chooseTheStartTimeNumberOfPeriods")}
-            </EmptyState>
+            readOnly ? (
+              <EmptyState title={t("copy.theBellScheduleIsNotSetUp")} />
+            ) : (
+              <ActionList
+                label={t("copy.theSchoolDay")}
+                options={[
+                  {
+                    value: "day",
+                    icon: <Clock size={20} aria-hidden="true" />,
+                    label: t("copy.prepareTheWholeDay"),
+                    description: t("copy.chooseTheStartTimeNumberOfPeriods"),
+                  },
+                  {
+                    value: "period",
+                    icon: <ListPlus size={20} aria-hidden="true" />,
+                    label: t("copy.addOnePeriod"),
+                    description: t("copy.singlePeriodHint"),
+                    disabled: started,
+                  },
+                ]}
+                onSelect={(value) => {
+                  if (value === "period") return add();
+                  setReview(started);
+                  setBuilding(true);
+                  create.reset();
+                }}
+              />
+            )
           }
         >
           {(value) => {
@@ -167,8 +201,9 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
           }}
         </AsyncList>
       </Panel>
-      <Dialog
+      <TaskPage
         open={building}
+        contentKey={review ? "review" : "edit"}
         title={moduleI18n.t("timetable:copy.prepareAWholeSchoolDay")}
         description={moduleI18n.t("timetable:copy.setTheUsualDailyScheduleCheckThe")}
         onClose={closeBuild}
@@ -269,7 +304,7 @@ export function BellSchedule({ grid, readOnly = false }: { grid: Row; readOnly?:
             }
           />
         </div>
-      </Dialog>
+      </TaskPage>
       {editor && (
         <RecordDialog
           title={

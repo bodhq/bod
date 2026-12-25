@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { OverviewModel } from "../hooks/useOverview";
 
 import { ButtonLink, NavigationLink, SectionLink, useTranslation } from "@bod/core";
 
@@ -10,7 +11,13 @@ import { DaySchedule } from "./DaySchedule";
 import { JournalPanel } from "./JournalPanel";
 import { SignedProgress } from "./SignedProgress";
 
-export function TeacherDay({ side }: { side?: ReactNode }) {
+export function TeacherDay({
+  side,
+  display,
+}: {
+  side?: ReactNode;
+  display: Pick<OverviewModel, "day" | "records">;
+}) {
   const { t } = useTranslation("overview");
   const { classbook, timetable } = useOverviewApis();
   const {
@@ -32,7 +39,7 @@ export function TeacherDay({ side }: { side?: ReactNode }) {
     scheduleDay,
     scheduleTitle,
     week,
-  } = useTeacherDay();
+  } = useTeacherDay(display.day);
   const journalHref = classbook?.journalHref;
   const canWrite = can("classbook.write");
   const journalActions =
@@ -103,38 +110,42 @@ export function TeacherDay({ side }: { side?: ReactNode }) {
   return (
     <OverviewColumns
       main={
-        <DaySchedule
-          title={scheduleTitle}
-          day={scheduleDay}
-          week={week}
-          now={now}
-          state={state}
-          issue={issue}
-          timetable={timetable}
-          schedule={schedule}
-          retry={retryContent}
-          summary={
-            scheduleDay === day && lessons.isSuccess && state.status === "ready" && total ? (
-              <SignedProgress signed={completed} total={total} />
-            ) : undefined
-          }
-          actions={
-            timetableEnabled ? (
-              <SectionLink prepareOnTouch={state.status === "ready"} href={timetableHref}>
-                {t("day.timetable")}
-              </SectionLink>
-            ) : (
-              <SectionLink href="/app/classbook?view=lessons">{t("tasks.journal")}</SectionLink>
-            )
-          }
-        />
+        display.day && (
+          <DaySchedule
+            title={scheduleTitle}
+            day={scheduleDay}
+            week={week}
+            now={now}
+            state={state}
+            issue={issue}
+            timetable={timetable}
+            schedule={schedule}
+            retry={retryContent}
+            summary={
+              scheduleDay === day && lessons.isSuccess && state.status === "ready" && total ? (
+                <SignedProgress period="day" signed={completed} total={total} />
+              ) : undefined
+            }
+            actions={
+              timetableEnabled ? (
+                <SectionLink prepareOnTouch={state.status === "ready"} href={timetableHref}>
+                  {t("day.timetable")}
+                </SectionLink>
+              ) : (
+                <SectionLink href="/app/classbook?view=lessons">{t("tasks.journal")}</SectionLink>
+              )
+            }
+          />
+        )
       }
       side={
         <>
           {side}
-          {journalActions && lessons.isSuccess && records.length > 0 && (
-            <JournalPanel lessons={lessons} records={records} />
-          )}
+          {display.records &&
+            journalActions &&
+            (!display.day || (lessons.isSuccess && records.length > 0)) && (
+              <JournalPanel lessons={lessons} records={records} />
+            )}
         </>
       }
     />

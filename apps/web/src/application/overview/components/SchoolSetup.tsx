@@ -26,7 +26,7 @@ export function SchoolSummary({ model }: { model: Model }) {
   });
   if (!model.steps.length || (!model.pending && !model.error && !model.year)) return null;
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel className="overview-summary">
       <PanelHeader
         title={t("school.title")}
         description={

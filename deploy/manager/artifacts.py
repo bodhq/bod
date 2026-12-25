@@ -5,7 +5,6 @@ spravce vybira konkretni artefakty podle otisku ve vydani.
 """
 
 import os
-import platform
 import re
 import shutil
 import subprocess
@@ -16,18 +15,6 @@ from pathlib import Path
 from . import DEPLOY_ROOT, console
 
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
-
-
-def linux_platform() -> str:
-    architecture = {
-        "x86_64": "amd64",
-        "amd64": "amd64",
-        "aarch64": "arm64",
-        "arm64": "arm64",
-    }.get(platform.machine().lower())
-    if architecture is None:
-        raise ValueError("Podporované architektury jsou amd64 a arm64.")
-    return f"linux/{architecture}"
 
 
 def oras_binary() -> str:

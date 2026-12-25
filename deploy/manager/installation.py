@@ -11,7 +11,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tarfile
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +18,7 @@ from typing import Any
 
 from . import DEPLOY_ROOT, console
 from .backup import BACKUP, Backup
+from .compose import ComposeProject, validate_limits
 from .files import (
     TEMPLATES,
     checksum,
@@ -97,6 +97,7 @@ def prepare(root: Path, bundle: Path) -> None:
 class Installation:
     def __init__(self, root: Path) -> None:
         self.root = root.resolve()
+        self.pending_update = self.root / ".pending-update"
         self.config = self.root / "config.env"
         self.images = self.root / "images.env"
 
@@ -105,14 +106,12 @@ class Installation:
         state: dict[str, Any] = json.loads((runtime / "modules.json").read_text())
         return state
 
+    def restore_command(self, backup: str) -> str:
+        return console.recovery(self.root, f"restore {shlex.quote(backup)}")
+
     def recovery_command(self) -> str | None:
-        pending = self.root / ".pending-update"
-        if pending.is_file():
-            backup = pending.read_text().strip()
-            return (
-                f"bod --root {shlex.quote(str(self.root))} "
-                f"restore {shlex.quote(backup)}"
-            )
+        if self.pending_update.is_file():
+            return self.restore_command(self.pending_update.read_text().strip())
         return None
 
     def compose(
@@ -125,39 +124,13 @@ class Installation:
         display: bool = False,
         **kwargs: Any,
     ) -> subprocess.CompletedProcess[Any]:
-        # promenne vyvojoveho prostredi nesmeji prepsat konfiguraci skoly
-        env = dict(os.environ)
-        env.pop("COOKIE_SECURE", None)
-        for path in (config or self.config, images or self.images):
-            values = read_env(path)
-            if reporter := console.current():
-                reporter.secrets.update(
-                    value
-                    for key, value in values.items()
-                    if any(
-                        token in key
-                        for token in ("PASSWORD", "SECRET", "TOKEN", "URL", "KEY")
-                    )
-                    and len(value) > 3
-                )
-            for key in values:
-                env.pop(key, None)
-        command = [
-            "docker",
-            "compose",
-            "--project-directory",
-            str(self.root),
-            "--env-file",
-            str(config or self.config),
-            "--env-file",
-            str(images or self.images),
-            "-f",
-            str(definition or self.root / "compose.yml"),
-        ]
-        command += ["-p", project or read_env(config or self.config)["BOD_PROJECT"]]
-        kwargs.setdefault("timeout", 300)
-        runner = subprocess.run if display else console.run
-        return runner(command + list(args), env=env, check=True, **kwargs)
+        target = ComposeProject(
+            root=self.root,
+            config=config or self.config,
+            images=images or self.images,
+            definition=definition or self.root / "compose.yml",
+        )
+        return target.run(*args, project=project, display=display, **kwargs)
 
     @contextlib.contextmanager
     def lock(self) -> Iterator[None]:
@@ -275,70 +248,27 @@ class Installation:
     def backup(
         self, destination: Path, *, resume: bool = True, offline: bool = False
     ) -> Path:
-        destination = destination.resolve()
-        runtime = Path(read_env(self.images)["BOD_RUNTIME"]).resolve()
-        if destination.is_relative_to(runtime):
-            raise ValueError("Zálohu ukládej mimo aktivní runtime aplikace.")
-        if offline:
-            # zaloha pouziva dosavadni obraz i pri prechodu na jinou verzi jadra
-            image = read_env(self.images)["API_IMAGE"]
-            if console.run(
-                ["docker", "image", "inspect", image], capture_output=True
-            ).returncode:
-                raise ValueError(
-                    "Pro zálohu médií chybí obraz stávajícího API. "
-                    "Před aktualizací jej obnov z původního vydání."
-                )
-        destination.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if any(destination.iterdir()):
-            raise ValueError("Cílový adresář zálohy musí být prázdný.")
-        os.chmod(destination, 0o700)
+        with self._snapshot(destination, resume=resume, offline=offline) as folder:
+            return folder
+
+    @contextlib.contextmanager
+    def _snapshot(
+        self, destination: Path, *, resume: bool, offline: bool
+    ) -> Iterator[Path]:
+        backup = Backup(destination.resolve())
+        runtime = backup.prepare(self, offline=offline)
         running = self.running()
         complete = False
         try:
-            # zastavime i restartujici sluzby, aby behem zalohy nevznikaly dalsi zapisy
             self.compose("stop", *APP)
-            for name in ("config.env", "images.env", "release.json"):
-                shutil.copyfile(self.root / name, destination / name)
-            templates = runtime_files(self.root)
-            for path in templates:
-                shutil.copyfile(path, destination / path.name)
-            with (destination / "database.dump").open("wb") as output:
-                self.compose(
-                    "exec",
-                    "-T",
-                    "db",
-                    "sh",
-                    "-c",
-                    'exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc',
-                    stdout=output,
-                )
-            with (destination / "media.tar.gz").open("wb") as output:
-                self.compose(
-                    "run",
-                    *(["--pull", "never"] if offline else []),
-                    "--rm",
-                    "--no-deps",
-                    "-T",
-                    "--entrypoint",
-                    "tar",
-                    "api",
-                    "-C",
-                    "/var/lib/bod/media",
-                    "-czf",
-                    "-",
-                    ".",
-                    stdout=output,
-                )
-            with tarfile.open(destination / "runtime.tar.gz", "w:gz") as archive:
-                archive.add(runtime, arcname=".")
-            Backup(destination).seal()
+            backup.capture(self, runtime, offline=offline)
+            console.field("backup", str(backup.folder), "Záloha")
+            yield backup.folder
             complete = True
         finally:
+            # pri chybe pred predanim zalohy aktualizaci stale plati puvodni sestava
             if running and (resume or not complete):
                 self.compose("start", *running)
-        console.field("backup", str(destination), "Záloha")
-        return destination
 
     def validate_backup(self, source: Path) -> tuple[dict[str, str], bool]:
         return Backup(source).validate()
@@ -348,7 +278,7 @@ class Installation:
         candidate = RestoreCandidate.prepare(self.root, source, bundle)
         candidate.restore_data(self)
         self._switch_to(candidate)
-        (self.root / ".pending-update").unlink(missing_ok=True)
+        self.pending_update.unlink(missing_ok=True)
         sync_directory(self.root)
         console.outcome("Obnova dokončena. Původní datové svazky zůstaly zachované.")
 
@@ -395,10 +325,9 @@ class Installation:
             try:
                 self.compose("stop", "db", "redis", project=previous["BOD_PROJECT"])
             except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-                print(
+                console.notice(
                     "Obnova je dokončená. Původní databázový projekt "
-                    "ještě ručně zastav.",
-                    file=sys.stderr,
+                    "ještě ručně zastav."
                 )
 
     def activate(
@@ -421,13 +350,25 @@ class Installation:
             raise ValueError(
                 "Runtime není kompletně připravený. Instalace se nezměnila."
             )
+        # pri prvni instalaci vytvori config.env az install
+        if updating or self.config.exists():
+            validate_limits(read_env(self.config))
+        templates = runtime_files(DEPLOY_ROOT)
+        # starsi balicek vyzaduje odpovidajici sablonu
+        if "CLAMAV_IMAGE" not in release.service_images and any(
+            path.name == "compose.yml" and "${CLAMAV_IMAGE:" in path.read_text()
+            for path in templates
+        ):
+            raise ValueError(
+                "Balíček neobsahuje obraz ClamAV vyžadovaný touto verzí správce. "
+                "Použij správce odpovídajícího vydání. Instalace se nezměnila."
+            )
         self.ensure_identity_key()
         refs = {
             "API_IMAGE": release.api_image,
             "BOD_RUNTIME": str(runtime),
             **release.service_images,
         }
-        templates = runtime_files(DEPLOY_ROOT)
         same_templates = all(
             (self.root / path.name).is_file()
             and (self.root / path.name).read_bytes() == path.read_bytes()
@@ -450,18 +391,15 @@ class Installation:
             return False
         backup = None
         if updating:
-            with console.step("backup", "Záloha před změnou"):
-                backup = self.backup(
-                    self.root
-                    / "backups"
-                    / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ"),
-                    resume=False,
-                    offline=offline,
-                )
+            destination = (
+                self.root / "backups" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+            )
+            with (
+                console.step("backup", "Záloha před změnou"),
+                self._snapshot(destination, resume=False, offline=offline) as backup,
+            ):
+                write_file(self.pending_update, str(backup).encode())
         try:
-            if updating:
-                write_file(self.root / ".pending-update", str(backup).encode())
-                self.compose("stop", *APP)
             write_env(self.images, refs)
             write_file(
                 self.root / "release.json", json.dumps(release.data, indent=2).encode()
@@ -473,15 +411,14 @@ class Installation:
                     self.start_services(offline=offline)
             else:
                 self.install(domain, proxy, offline)
-        except BaseException:
+        except Exception:
             if backup:
                 raise ValueError(
                     "Aktualizace selhala. Data mohou mít nové schéma. "
-                    f"Obnov zálohu příkazem bod --root {shlex.quote(str(self.root))} "
-                    f"restore {shlex.quote(str(backup))}."
+                    f"Obnov zálohu příkazem {self.restore_command(str(backup))}."
                 ) from None
             raise
-        (self.root / ".pending-update").unlink(missing_ok=True)
+        self.pending_update.unlink(missing_ok=True)
         sync_directory(self.root)
         console.outcome(
             "Aktualizace je dokončená." if updating else "Instalace je připravená."

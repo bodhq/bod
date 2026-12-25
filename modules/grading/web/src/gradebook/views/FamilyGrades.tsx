@@ -11,6 +11,8 @@ import {
   ErrorState,
   LoadingState,
   MasterDetail,
+  NavigationButton,
+  PaneItem,
   Panel,
   PanelHeader,
   personIdFor,
@@ -22,7 +24,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { ChildPicker, resolveChild, useChildren } from "@bod/school";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 
 import { useGradeAverage } from "../../assessments/components/GradeAverage";
 import {
@@ -92,11 +94,11 @@ function SubjectResults({ report, back }: { report: Report; back: () => void }) 
   const excluded = (g: GradeRead) => published && average.isSuccess && !counted.has(g.id);
   return (
     <Panel>
-      <div className="grading-return">
-        <Button variant="secondary" onClick={back}>
-          <ChevronLeft aria-hidden="true" />
+      <div className="ui-master-detail-compact">
+        <NavigationButton size="default" data-pane-focus onClick={back}>
+          <ArrowLeft size={16} aria-hidden="true" />
           {t("allSubjects")}
-        </Button>
+        </NavigationButton>
       </div>
       <PanelHeader title={report.name} description={report.period} />
       {published && (
@@ -203,7 +205,7 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
   const reset = { subject: "", term: "" };
   const navigation = (
     <Panel>
-      <PanelHeader title={parent ? t("pageTitle") : t("myGrades")} />
+      <PanelHeader variant="page" title={parent ? t("pageTitle") : t("myGrades")} />
       {parent && (
         <ChildPicker
           value={activeStudent ?? student}
@@ -232,29 +234,26 @@ export function FamilyGrades({ grades }: { grades: GradeRead[] }) {
           {t("clearPeriod")}
         </Button>
       )}
-      <div className="grading-subjects">
+      <ul className="ui-plain-list ui-selection-list" aria-label={t("allSubjects")}>
         {rows.map((row) => (
-          <SelectionButton
-            variant="row"
+          <PaneItem
             key={row.id}
-            contentClassName="grading-subject"
+            title={row.name}
             selected={report === row}
-            onClick={() => setSubject(row.latest.subject_id, { term: row.id })}
+            onSelect={() => setSubject(row.latest.subject_id, { term: row.id })}
+            trailing={
+              <Tooltip label={t("lastGrade")}>
+                <strong className="grading-result-value">
+                  <span className="sr-only">{t("lastGrade")} </span>
+                  {row.latest.value}
+                </strong>
+              </Tooltip>
+            }
           >
-            <span className="grading-copy">
-              <strong>{row.name}</strong>
-              <small>{row.period}</small>
-            </span>
-            <Tooltip label={t("lastGrade")}>
-              <strong>
-                <span className="sr-only">{t("lastGrade")} </span>
-                {row.latest.value}
-              </strong>
-            </Tooltip>
-            <ChevronRight size={16} aria-hidden="true" />
-          </SelectionButton>
+            <span>{row.period}</span>
+          </PaneItem>
         ))}
-      </div>
+      </ul>
       {!report && activeStudent && (
         <EmptyState
           title={t("empty")}

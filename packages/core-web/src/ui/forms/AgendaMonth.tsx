@@ -38,10 +38,14 @@ export function daysInPeriod(start: string, end: string, range: { from: string; 
   return days;
 }
 
+// pro mesic s udalostmi, pro zadani data do formulare pouzij DatePicker.
+// externalPicker vyzaduje v liste vyber dne i mesice ovladatelny klavesnici.
+// na uzke obrazovce tato lista nahrazuje celou mrizku.
 export function AgendaMonth({
   month,
   day,
   entries,
+  externalPicker = false,
   onMonth,
   onDay,
   children,
@@ -49,6 +53,7 @@ export function AgendaMonth({
   month: string;
   day: string;
   entries: readonly string[];
+  externalPicker?: boolean;
   onMonth: (first: string) => void;
   onDay: (day: string) => void;
   children: ReactNode;
@@ -57,11 +62,13 @@ export function AgendaMonth({
   const counts = new Map<string, number>();
   for (const date of entries) counts.set(date, (counts.get(date) ?? 0) + 1);
   return (
-    <div className="ui-agenda-month">
+    <div className="ui-agenda-month" data-external-picker={externalPicker || undefined}>
       <div className="ui-agenda-panes">
-        <div className="ui-stack">
+        <div className="ui-stack" data-grid-only={(externalPicker && !day) || undefined}>
           <div className="ui-agenda-grid">
             <Calendar
+              fixedWeeks={false}
+              showOutsideDays={false}
               mode="single"
               month={calendarDate(month) ?? new Date()}
               onMonthChange={(date) => onMonth(calendarValue(date))}
@@ -80,14 +87,16 @@ export function AgendaMonth({
               }}
             />
           </div>
-          <div className="ui-agenda-compact">
-            <DatePicker
-              aria-label={t("date.label")}
-              value={day}
-              emptyMonth={month}
-              onChange={onDay}
-            />
-          </div>
+          {!externalPicker && (
+            <div className="ui-agenda-compact">
+              <DatePicker
+                aria-label={t("date.label")}
+                value={day}
+                emptyMonth={month}
+                onChange={onDay}
+              />
+            </div>
+          )}
           {day && (
             <NavigationButton
               size="default"

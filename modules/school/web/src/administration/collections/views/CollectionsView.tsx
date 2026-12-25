@@ -1,7 +1,6 @@
 import type { CodeListRead, CollectionRead, InstitutionChoice } from "@bod/api-client";
 
 import {
-  Badge,
   CommandForm,
   DatePicker,
   DateText,
@@ -16,21 +15,25 @@ import {
   RecordRow,
   usePagedRows,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useState } from "react";
 
 import { administrationQueries, useSchoolAdministrationActions } from "../../api";
 import { CodeListSearch, ValidityPeriod } from "../components/CodeListSearch";
 import { CollectionDetail, collectionStatusKey } from "../components/CollectionDetail";
+import { useReportAccess } from "../hooks/useReportAccess";
 import { ReportProfiles } from "./ReportProfiles";
 
+// pro vyber sberu, pred zmenou zachovej rozsah skoly.
 export function CollectionsView({ institution }: { institution: InstitutionChoice }) {
   const { t } = useTranslation("school");
+  const access = useReportAccess();
   const query = usePagedRows((offset) => administrationQueries.collections(institution.id, offset));
   const [detail, setDetail] = useState<CollectionRead | null>(null);
   const [creating, setCreating] = useState(false);
   const [profiles, showProfiles] = useState(false);
-  if (creating)
+  if (access?.write && creating)
     return <CollectionForm institution={institution.id} onClose={() => setCreating(false)} />;
   if (detail) return <CollectionDetail collection={detail} onClose={() => setDetail(null)} />;
   if (profiles)
@@ -48,9 +51,11 @@ export function CollectionsView({ institution }: { institution: InstitutionChoic
         description={t("admin.collectionsHint")}
         actions={
           <>
-            <NavigationButton size="default" onClick={() => setCreating(true)}>
-              {t("admin.addCollection")}
-            </NavigationButton>
+            {access?.write && (
+              <NavigationButton size="default" onClick={() => setCreating(true)}>
+                {t("admin.addCollection")}
+              </NavigationButton>
+            )}
             <NavigationButton size="default" onClick={() => showProfiles(true)}>
               {t("report.profiles")}
             </NavigationButton>
@@ -71,7 +76,8 @@ export function CollectionsView({ institution }: { institution: InstitutionChoic
               title={row.collection_code}
               open={{ label: t("admin.openCollection"), onClick: () => setDetail(row) }}
               metadata={
-                <Badge
+                <ValueText
+                  emphasis
                   tone={
                     row.status === "invalid"
                       ? "warning"
@@ -81,7 +87,7 @@ export function CollectionsView({ institution }: { institution: InstitutionChoic
                   }
                 >
                   {t(collectionStatusKey(row))}
-                </Badge>
+                </ValueText>
               }
             >
               <DateText value={row.reference_date} />
@@ -153,7 +159,9 @@ function CollectionForm({ institution, onClose }: { institution: string; onClose
                 title={caption(row)}
                 metadata={
                   values.day && !validOn(row, values.day) ? (
-                    <Badge tone="warning">{t("admin.outOfRange")}</Badge>
+                    <ValueText emphasis tone="warning">
+                      {t("admin.outOfRange")}
+                    </ValueText>
                   ) : undefined
                 }
                 actions={
@@ -197,9 +205,13 @@ function CollectionForm({ institution, onClose }: { institution: string; onClose
               title={caption(row)}
               metadata={
                 outside ? (
-                  <Badge tone="warning">{t("admin.outOfRange")}</Badge>
+                  <ValueText emphasis tone="warning">
+                    {t("admin.outOfRange")}
+                  </ValueText>
                 ) : selected ? (
-                  <Badge tone="success">{t("admin.versionSelected")}</Badge>
+                  <ValueText emphasis tone="success">
+                    {t("admin.versionSelected")}
+                  </ValueText>
                 ) : undefined
               }
               actions={

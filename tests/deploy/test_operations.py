@@ -8,16 +8,19 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from deploy.manager import installation as bod
 from deploy.manager.images import SERVICE_IMAGES
+from deploy.manager.operations import lifecycle
 
 
 class Operations(unittest.TestCase):
     def setUp(self):
+        self.enterContext(redirect_stdout(io.StringIO()))
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
@@ -90,15 +93,64 @@ class Operations(unittest.TestCase):
                     "POSTGRES_PASSWORD": "other",
                     "COMPOSE_PROJECT_NAME": "unrelated-school",
                     "COOKIE_SECURE": "false",
+                    "SESSION_IDLE_DAYS": "888",
+                    "LOGIN_MAX_FAILURES": "999",
+                    "SMTP_HOST": "other.invalid",
+                    "OIDC_ISSUER": "other.invalid",
+                    "PUSH_ENABLED": "true",
+                    "REQUIRE_PRIVILEGED_MFA": "true",
+                    "DOCKER_CONTEXT": "school",
                 },
             ),
             patch.object(bod.subprocess, "run") as run,
         ):
             self.school.compose("ps")
         self.assertNotIn("POSTGRES_PASSWORD", run.call_args.kwargs["env"])
-        self.assertNotIn("COOKIE_SECURE", run.call_args.kwargs["env"])
+        env = run.call_args.kwargs["env"]
+        for key in (
+            "COOKIE_SECURE",
+            "SESSION_IDLE_DAYS",
+            "LOGIN_MAX_FAILURES",
+            "SMTP_HOST",
+            "OIDC_ISSUER",
+            "PUSH_ENABLED",
+            "REQUIRE_PRIVILEGED_MFA",
+        ):
+            self.assertNotIn(key, env)
+        self.assertEqual(env["DOCKER_CONTEXT"], "school")
         command = run.call_args.args[0]
         self.assertEqual(command[command.index("-p") + 1], "bod-original")
+
+    def test_invalid_login_limit_does_not_stop_existing_school(self):
+        for value in ("", "00", "-1", "invalid"):
+            with self.subTest(value=value):
+                bod.write_env(self.school.config, {"LOGIN_MAX_FAILURES": value})
+                with (
+                    patch.object(self.school, "compose") as compose,
+                    self.assertRaisesRegex(ValueError, "LOGIN_MAX_FAILURES"),
+                ):
+                    self.school.activate(self.release, self.runtime, updating=True)
+                compose.assert_not_called()
+
+    def test_restart_checks_limits_before_stopping(self):
+        bod.write_env(self.school.config, {"SESSION_IDLE_DAYS": "invalid"})
+        with (
+            patch.object(self.school, "compose") as compose,
+            self.assertRaisesRegex(ValueError, "SESSION_IDLE_DAYS"),
+        ):
+            lifecycle(self.school, "restart", [])
+        compose.assert_not_called()
+
+    def test_missing_scanner_fails_before_changing_school(self):
+        self.release.service_images.pop("CLAMAV_IMAGE")
+        with (
+            patch.object(self.school, "ensure_identity_key") as key,
+            patch.object(self.school, "compose") as compose,
+            self.assertRaisesRegex(ValueError, "ClamAV"),
+        ):
+            self.school.activate(self.release, self.runtime, updating=True)
+        key.assert_not_called()
+        compose.assert_not_called()
 
     def test_concurrent_maintenance_is_rejected(self):
         with self.school.lock(), self.assertRaises(ValueError), self.school.lock():
@@ -114,6 +166,23 @@ class Operations(unittest.TestCase):
                 self.school.backup(self.root / "backup", resume=False)
         self.assertEqual(call.call_args.args, ("start", "api"))
         self.assertFalse((self.root / "backup/.complete").exists())
+
+    def test_age_check_uses_snapshot_time_and_preserves_legacy_restore(self):
+        folder = self.backup()
+        backup = bod.Backup(folder)
+        self.assertTrue(backup.validate()[1])
+        with self.assertRaisesRegex(ValueError, "čas pořízení"):
+            backup.validate(max_age_hours=1)
+        backup.seal(10000)
+        with patch("deploy.manager.backup.time.time", return_value=13600):
+            self.assertTrue(backup.validate(max_age_hours=1)[1])
+        for now in (9999, 13601):
+            with (
+                self.subTest(now=now),
+                patch("deploy.manager.backup.time.time", return_value=now),
+                self.assertRaises(ValueError),
+            ):
+                backup.validate(max_age_hours=1)
 
     def test_incomplete_backup_never_touches_docker(self):
         folder = self.backup()
@@ -166,17 +235,91 @@ class Operations(unittest.TestCase):
             all("down" not in args and "--volumes" not in args for args, _ in calls)
         )
 
+    @staticmethod
+    def snapshot_streams(*args, **kwargs):
+        if args[0] == "exec":
+            kwargs["stdout"].write(b"PGDMP")
+        elif args[0] == "run":
+            with tarfile.open(fileobj=kwargs["stdout"], mode="w:gz"):
+                pass
+
+    def test_empty_dump_does_not_seal_backup(self):
+        folder = self.root / "backup"
+        with (
+            patch.object(self.school, "running", return_value=["caddy"]),
+            patch.object(self.school, "compose") as compose,
+            self.assertRaisesRegex(ValueError, "database.dump"),
+        ):
+            self.school.backup(folder)
+        self.assertFalse((folder / ".complete").exists())
+        compose.assert_called_with("start", "caddy")
+
+    def test_marker_write_failure_resumes_before_any_image_change(self):
+        with (
+            patch.object(self.school, "running", return_value=["api"]),
+            patch.object(
+                self.school, "compose", side_effect=self.snapshot_streams
+            ) as compose,
+            patch.object(bod, "write_file", side_effect=OSError("disk full")) as write,
+            self.assertRaises(OSError),
+        ):
+            self.school.activate(self.release, self.runtime, updating=True)
+        self.assertEqual(write.call_args.args[0], self.school.pending_update)
+        backup = Path(write.call_args.args[1].decode())
+        self.assertTrue(self.school.validate_backup(backup)[1])
+        self.assertIsNone(self.school.recovery_command())
+        self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:old")
+        compose.assert_called_with("start", "api")
+
+    def test_interrupt_after_switch_keeps_recovery_without_restart(self):
+        with (
+            patch.object(self.school, "running", return_value=["api"]),
+            patch.object(
+                self.school, "compose", side_effect=self.snapshot_streams
+            ) as compose,
+            patch.object(self.school, "start_services", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.school.activate(self.release, self.runtime, updating=True)
+        backup = Path(self.school.pending_update.read_text())
+        self.assertTrue(self.school.validate_backup(backup)[1])
+        self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:new")
+        self.assertNotIn("start", [call.args[0] for call in compose.call_args_list])
+
+    def test_link_cannot_substitute_empty_legacy_marker(self):
+        folder = self.backup()
+        empty = self.root / "empty"
+        empty.touch()
+        (folder / ".complete").unlink()
+        (folder / ".complete").symlink_to(empty)
+        with (
+            patch.object(self.school, "compose") as compose,
+            self.assertRaises(ValueError),
+        ):
+            self.school.restore(folder)
+        compose.assert_not_called()
+
+    def test_legacy_marker_never_claims_verified_checksums(self):
+        folder = self.backup()
+        (folder / ".complete").write_bytes(b"")
+        config, verified = self.school.validate_backup(folder)
+        self.assertFalse(verified)
+        self.assertEqual(config["BOD_PROJECT"], "bod-original")
+
     def test_failed_update_keeps_new_image_selection_and_backup(self):
         with (
+            patch.object(self.school, "running", return_value=["api"]),
+            patch.object(self.school, "compose", side_effect=self.snapshot_streams),
             patch.object(
-                self.school, "backup", return_value=self.root / "backup"
-            ) as backup,
-            patch.object(self.school, "compose") as call,
+                self.school,
+                "start_services",
+                side_effect=subprocess.CalledProcessError(1, "docker"),
+            ),
+            self.assertRaisesRegex(ValueError, "Aktualizace selhala"),
         ):
-            call.side_effect = [None, subprocess.CalledProcessError(1, "docker")]
-            with self.assertRaisesRegex(ValueError, "Aktualizace selhala"):
-                self.school.activate(self.release, self.runtime, updating=True)
-        backup.assert_called_once()
+            self.school.activate(self.release, self.runtime, updating=True)
+        backup = Path(self.school.pending_update.read_text())
+        self.assertTrue(self.school.validate_backup(backup)[1])
         self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:new")
         self.assertIn("restore", self.school.recovery_command())
         with (
@@ -270,6 +413,36 @@ class Operations(unittest.TestCase):
         call.assert_not_called()
         self.assertFalse(self.school.config.exists())
 
+    def test_first_activation_creates_missing_configuration(self):
+        school = bod.Installation(self.root / "empty")
+        school.root.mkdir()
+        with patch.object(school, "compose") as compose:
+            school.activate(
+                self.release,
+                self.runtime,
+                updating=False,
+                domain="localhost",
+                proxy=True,
+                offline=True,
+            )
+        config = bod.read_env(school.config)
+        self.assertTrue(config["CREDENTIAL_ENCRYPTION_KEY"])
+        self.assertEqual(config["BOD_BIND"], "127.0.0.1")
+        self.assertTrue((school.root / ".initialized").is_file())
+        self.assertEqual(
+            [call.args[0] for call in compose.call_args_list], ["up", "exec"]
+        )
+
+    def test_update_requires_existing_configuration_before_switch(self):
+        self.school.config.unlink()
+        with (
+            patch.object(self.school, "compose") as compose,
+            self.assertRaises(FileNotFoundError),
+        ):
+            self.school.activate(self.release, self.runtime, updating=True)
+        compose.assert_not_called()
+        self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:old")
+
     def test_offline_install_starts_loaded_images_and_never_pulls(self):
         with patch.object(self.school, "compose") as compose:
             self.school.install("school.example", False, offline=True)
@@ -287,23 +460,27 @@ class Operations(unittest.TestCase):
         run.assert_not_called()
 
     def test_offline_update_backs_up_before_switch_and_never_pulls(self):
-        events = []
         with (
             patch.object(
-                self.school,
-                "backup",
-                side_effect=lambda _, **kwargs: events.append("backup"),
-            ),
+                bod.console, "run", return_value=SimpleNamespace(returncode=0)
+            ) as inspect,
+            patch.object(self.school, "running", return_value=["api"]),
             patch.object(
-                self.school, "compose", side_effect=lambda *args: events.append(args)
-            ),
+                self.school, "compose", side_effect=self.snapshot_streams
+            ) as compose,
         ):
             self.school.activate(
                 self.release, self.runtime, updating=True, offline=True
             )
-        self.assertEqual(events[0], "backup")
-        self.assertEqual(events[1], ("stop", *bod.APP))
-        update = events[2]
+        inspect.assert_called_once_with(
+            ["docker", "image", "inspect", "api:old"], capture_output=True
+        )
+        calls = [call.args for call in compose.call_args_list]
+        self.assertEqual([args[0] for args in calls], ["stop", "exec", "run", "up"])
+        self.assertEqual(calls[0], ("stop", *bod.APP))
+        self.assertEqual(calls[2][1:3], ("--pull", "never"))
+        self.assertIsNone(self.school.recovery_command())
+        update = calls[-1]
         self.assertEqual(update[0], "up")
         self.assertEqual(update[update.index("--pull") + 1], "never")
         self.assertEqual(bod.read_env(self.school.images)["API_IMAGE"], "api:new")

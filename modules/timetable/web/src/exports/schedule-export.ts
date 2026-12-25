@@ -36,6 +36,8 @@ export function scheduleCalendar<T extends BoardLesson>(
     const id = lessonKey(lesson);
     if (seen.has(id)) return [];
     seen.add(id);
+    const cancelled = isCancelled(lesson);
+    const room = cancelled ? null : lessonRoom(lesson);
     return [
       "BEGIN:VEVENT",
       `UID:${encodeURIComponent(id)}@bod.local`,
@@ -44,8 +46,8 @@ export function scheduleCalendar<T extends BoardLesson>(
       `DTEND:${calendarTime(lesson.ends_at)}`,
       `SUMMARY:${escapeCalendar(lesson.subject_name)}`,
       `DESCRIPTION:${escapeCalendar(description(lesson))}`,
-      `LOCATION:${escapeCalendar(lessonRoom(lesson) ?? "")}`,
-      `STATUS:${isCancelled(lesson) ? "CANCELLED" : "CONFIRMED"}`,
+      ...(room ? [`LOCATION:${escapeCalendar(room)}`] : []),
+      `STATUS:${cancelled ? "CANCELLED" : "CONFIRMED"}`,
       "END:VEVENT",
     ];
   });

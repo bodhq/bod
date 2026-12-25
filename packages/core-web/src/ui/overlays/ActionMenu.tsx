@@ -11,6 +11,7 @@ import { NavigationButton } from "../navigation/NavigationButton";
 import { tabStops } from "./focus";
 import { Popover } from "./Popover";
 
+// pro vedlejsi akce jednoho spoustece, castou akci nech viditelnou.
 export function ActionDropdown({
   children,
   ...props
@@ -29,6 +30,7 @@ export function ActionDropdown({
   );
 }
 
+// pro kopirovani hodnoty z nabidky, pro jine operace pouzij MenuAction.
 export function CopyMenuAction({
   label,
   text,
@@ -94,6 +96,7 @@ function ContextItems({
   );
 }
 
+// pro seznam prikazu, pro vyber hodnoty pouzij Select.
 export function ActionMenu({
   children,
   label,
@@ -141,6 +144,7 @@ export function ActionMenu({
   );
 }
 
+// pro jeden prikaz v nabidce, mimo nabidku pouzij NavigationButton nebo Button.
 export function MenuAction({
   tone = "default",
   className,

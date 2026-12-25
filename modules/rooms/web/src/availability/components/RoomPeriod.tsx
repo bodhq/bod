@@ -35,6 +35,7 @@ export function roomInterval(v: Period) {
   return { starts_at, ends_at };
 }
 
+// pro casovy interval hledani volne mistnosti, pro ulozeni rezervace pouzij formular.
 export function RoomPeriod({
   value: v,
   onChange: set,

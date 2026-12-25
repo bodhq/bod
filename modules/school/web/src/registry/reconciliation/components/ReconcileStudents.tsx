@@ -2,12 +2,11 @@ import type { Preview, SchoolContext, StudentAccount } from "@bod/api-client";
 
 import {
   Button,
-  Dialog,
-  DialogActions,
   ErrorState,
   FormActions,
   RecordRow,
   StepProgress,
+  TaskPage,
   Textarea,
   useDiscardChanges,
   usePermissions,
@@ -68,9 +67,8 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
     confirm.reset();
   };
   return (
-    <Dialog
+    <TaskPage
       open
-      size="wide"
       title={t("registry.import")}
       onClose={close}
       busy={pending}
@@ -80,9 +78,9 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
         {confirm.isSuccess ? (
           <>
             <p role="status">{t("registry.done", { count: confirm.data.students.length })}</p>
-            <DialogActions>
+            <div className="form-actions">
               <Button onClick={onClose}>{t("registry.close")}</Button>
-            </DialogActions>
+            </div>
           </>
         ) : (
           <>
@@ -106,7 +104,7 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
                           accounts.find((a) => a.account_id === row.account_id)?.username
                         }
                       >
-                        <ValueText tone={row.status === "ready" ? "success" : "warning"}>
+                        <ValueText emphasis tone={row.status === "ready" ? "success" : "warning"}>
                           {t(`registry.${row.status}`)}
                         </ValueText>
                         {snapshot.context && (
@@ -195,6 +193,6 @@ export function ReconcileStudents({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
-    </Dialog>
+    </TaskPage>
   );
 }

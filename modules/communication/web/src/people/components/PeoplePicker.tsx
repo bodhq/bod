@@ -34,6 +34,7 @@ interface SelectionProps {
   initialQuery?: string;
 }
 
+// pro pozvani do konverzace, stavajici cleny nezarazuj znovu.
 export function InvitePicker({ exclude, ...props }: SelectionProps & { exclude: string[] }) {
   const people = useRecipientDirectory("communication");
   const excluded = new Set(exclude);
@@ -50,6 +51,7 @@ export function InvitePicker({ exclude, ...props }: SelectionProps & { exclude: 
   );
 }
 
+// pro vyber osob, pro cely kanal pouzij ChannelChoice.
 export function PeoplePicker({
   people,
   value,

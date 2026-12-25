@@ -2,7 +2,6 @@ import type { AssignmentWeekPlacement } from "@bod/api-client/types.gen";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
-  Badge,
   DateText,
   DetailHeader,
   DetailList,
@@ -148,6 +147,7 @@ export function PlacementReview({
     return <PlacementConflict model={model} revision={initial.revision} onClose={onClose} />;
   return (
     <Dialog
+      dismissOnBackdrop={false}
       open
       title={t(swapCount ? "swap.review" : "commands.previewTitle")}
       description={
@@ -225,12 +225,9 @@ export function PlacementReview({
                     metadata={
                       <>
                         {change.kind !== "changed" && (
-                          <Badge
-                            kind="status"
-                            tone={change.kind === "removed" ? "warning" : "info"}
-                          >
+                          <ValueText emphasis tone={change.kind === "removed" ? "warning" : "info"}>
                             {t(`review.change.${change.kind}`)}
-                          </Badge>
+                          </ValueText>
                         )}
                         {assignment && (
                           <ValueText>
@@ -238,14 +235,14 @@ export function PlacementReview({
                           </ValueText>
                         )}
                         {model.weeks.length > 1 && (
-                          <Badge kind="week">
+                          <ValueText kind="week">
                             {t("loads.week", {
                               code: String(
                                 model.weeks.find((week) => week.id === row.cycle_week_id)?.code ??
                                   "?",
                               ),
                             })}
-                          </Badge>
+                          </ValueText>
                         )}
                       </>
                     }
@@ -328,9 +325,9 @@ export function PlacementReview({
                           {},
                       )}
                       metadata={
-                        <Badge kind="week">
+                        <ValueText kind="week">
                           {model.weeks.find((row) => row.id === scope.cycle_week_id)?.code}
-                        </Badge>
+                        </ValueText>
                       }
                     >
                       <DetailList

@@ -1,10 +1,10 @@
 import type { ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
-  Badge,
   Button,
   Checkbox,
   ChoiceGroup,
+  ClearFiltersButton,
   EmptyState,
   MoreRows,
   NavigationButton,
@@ -12,7 +12,9 @@ import {
   schoolTimeZone,
   timeLabel,
   useTranslation,
+  ValueText,
 } from "@bod/core";
+import { DoorOpen, UserRound } from "lucide-react";
 
 import { lessonChangeLimit } from "../../api";
 import { useLessonList } from "../hooks/useLessonList";
@@ -48,8 +50,10 @@ export function SubstitutionLessons({
   const { selection, chosen, lists, mode, changeFilter, hidden, days, matching, continuation } =
     useLessonList(lessons, search, selected, clearSearch);
   return (
-    <div className="ui-stack">
+    <div className="ui-stack" data-compact="true">
       <ChoiceGroup
+        stretch={false}
+        layout="wrap"
         variant="filter"
         label={t("substitute.filter")}
         value={mode}
@@ -102,15 +106,14 @@ export function SubstitutionLessons({
           )}
           action={
             mode !== "all" || search ? (
-              <NavigationButton
-                size="default"
+              <ClearFiltersButton
                 onClick={() => {
                   changeFilter("all");
                   clearSearch();
                 }}
               >
                 {t("substitute.filter.all", { count: lessons.length })}
-              </NavigationButton>
+              </ClearFiltersButton>
             ) : undefined
           }
         />
@@ -124,15 +127,35 @@ export function SubstitutionLessons({
               <ul className="ui-plain-list">
                 {rows.map((lesson) => {
                   const id = substitutionLessonKey(lesson);
+                  const unresolved = needsSubstitution(lesson) ? lesson.unresolved_reasons : [];
+                  const changes = (["teacher", "room"] as const)
+                    .map((replace) => ({
+                      replace,
+                      label: t(`substitute.${replace}`),
+                      needed: unresolved.includes(
+                        replace === "teacher" ? "teacher_unavailable" : "room_unavailable",
+                      ),
+                      icon: replace === "teacher" ? UserRound : DoorOpen,
+                    }))
+                    .sort((a, b) => Number(b.needed) - Number(a.needed));
                   return (
                     <RecordRow
                       key={id}
                       title={
                         <Checkbox
-                          label={t("analysis.source", {
-                            subject: lesson.subject_name,
-                            group: lesson.group_name,
-                          })}
+                          label={
+                            <span className="flex flex-wrap items-center gap-x-3">
+                              <span>
+                                {timeLabel(lesson.starts_at)}–{timeLabel(lesson.ends_at)}
+                              </span>
+                              <strong>
+                                {t("analysis.source", {
+                                  subject: lesson.subject_name,
+                                  group: lesson.group_name,
+                                })}
+                              </strong>
+                            </span>
+                          }
                           aria-label={t("commands.lessonChoice", {
                             subject: lesson.subject_name,
                             group: lesson.group_name,
@@ -154,8 +177,8 @@ export function SubstitutionLessons({
                       }
                       metadata={
                         lesson.change_type ? (
-                          <Badge
-                            kind="status"
+                          <ValueText
+                            emphasis
                             tone={lesson.change_type === "cancelled" ? "neutral" : "info"}
                           >
                             {t(
@@ -163,42 +186,47 @@ export function SubstitutionLessons({
                                 ? "detail.cancelled"
                                 : "detail.modified",
                             )}
-                          </Badge>
+                          </ValueText>
                         ) : undefined
                       }
                       actions={
                         lesson.change_type !== "cancelled" ? (
                           <div className="page-actions">
-                            {(["teacher", "room"] as const).map((replace) => (
-                              <Button
+                            {changes.map(({ replace, label, needed, icon: Icon }) => (
+                              <NavigationButton
                                 key={replace}
-                                variant="secondary"
+                                size={needed || !unresolved.length ? "default" : "icon"}
+                                aria-label={label}
+                                aria-description={[
+                                  lesson.subject_name,
+                                  lesson.group_name,
+                                  timeLabel(lesson.starts_at),
+                                ].join(", ")}
+                                title={label}
                                 disabled={pending}
                                 onClick={() => onRecommend(lesson, replace)}
                               >
-                                {t(`substitute.${replace}`)}
-                              </Button>
+                                <Icon size={16} aria-hidden="true" />
+                                {(needed || !unresolved.length) && label}
+                              </NavigationButton>
                             ))}
                           </div>
                         ) : undefined
                       }
                     >
-                      <p>
-                        {timeLabel(lesson.starts_at)}
-                        {"–"}
-                        {timeLabel(lesson.ends_at)}
-                      </p>
-                      <p>
-                        {lesson.teacher_name}
-                        {", "}
-                        {lesson.room_code ?? lesson.room_name ?? t("studio.noRoom")}
-                      </p>
-                      {needsSubstitution(lesson) &&
-                        lesson.unresolved_reasons.map((reason) => (
-                          <p key={reason}>
-                            <strong>{t(`analysis.${reason}`)}</strong>
-                          </p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>
+                          {[
+                            lesson.teacher_name,
+                            lesson.room_code ?? lesson.room_name ?? t("studio.noRoom"),
+                          ].join(", ")}
+                        </span>
+                        {unresolved.map((reason) => (
+                          <ValueText emphasis key={reason} tone="warning">
+                            {t(`substitute.${reason}`)}
+                          </ValueText>
                         ))}
+                      </div>
                     </RecordRow>
                   );
                 })}

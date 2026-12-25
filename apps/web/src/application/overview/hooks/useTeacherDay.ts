@@ -20,14 +20,14 @@ type TeacherPage = ReturnType<typeof import("@bod/classbook").buildJournalDay>["
   extra?: ExtraPublicRead;
 };
 
-export function useTeacherDay() {
+export function useTeacherDay(showDay: boolean) {
   const { classbook, timetable } = useOverviewApis();
   const user = useAuthUser();
   const can = usePermissions();
   const { day, now } = useSchoolDay();
   const from = `${day.slice(0, 7)}-01`;
   const to = addDays(day, 8);
-  const timetableEnabled = !!timetable && can("timetable.read");
+  const timetableEnabled = showDay && !!timetable && can("timetable.read");
   const journalEnabled = !!classbook && can("classbook.read");
   const teacher = personIdFor(user) ?? "";
   const { planned, extras, sources } = useDaySchedule(day, timetableEnabled, { teacher });

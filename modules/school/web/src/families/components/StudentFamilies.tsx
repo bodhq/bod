@@ -31,6 +31,7 @@ import { familyAccessQueries } from "../access/api";
 import { FamilyAccessView } from "../access/views/AccessView";
 import { useStudentFamilies } from "../hooks/useStudentFamilies";
 
+// pro vazby zaka na rodinu, pro prepnuti ditete pouzij ChildPicker.
 export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
   const { t } = useTranslation("school");
   const model = useStudentFamilies(studentId);
@@ -102,6 +103,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
       />
       {!studentId && !model.focused && !reviewOnly && (
         <Input
+          type="search"
           label={t("families.search")}
           fieldWidth="standard"
           value={model.search}
@@ -262,6 +264,7 @@ export function StudentFamilies({ studentId }: { studentId?: string } = {}) {
             {selected.recordCode && <PersonCode code={selected.recordCode} />}
             <ValueText>{t("families.selected", { count: model.selectedIds.length })}</ValueText>
             <Input
+              type="search"
               label={t("families.parentSearch")}
               value={model.parentSearch}
               onChange={(event) => model.setParentSearch(event.target.value)}

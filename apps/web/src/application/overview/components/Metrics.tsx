@@ -2,6 +2,7 @@ import { formatLocale, useTranslation } from "@bod/core";
 
 export type Metric = { label: string; value: number };
 
+// pro souhrnne ukazatele prehledu, jednotlive zaznamy patri do OverviewList.
 export function Metrics({ items }: { items: Metric[] }) {
   const { i18n } = useTranslation("overview");
   const numbers = new Intl.NumberFormat(formatLocale(i18n.language));

@@ -6,15 +6,19 @@ import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 
 type DayOption = { value: string; label: string; weekday: string; date?: string };
 
+// pro primy vyber blizkeho dne, pro cely mesic pouzij Calendar.
 export function DayStrip({
   label,
   value,
   days,
+  stretch = false,
   onChange,
 }: {
   label: string;
   value: string;
   days: readonly DayOption[];
+  // pro samostatny radek bez dalsich ovladacu
+  stretch?: boolean;
   onChange: (day: string) => void;
 }) {
   const { i18n } = useTranslation();
@@ -26,6 +30,7 @@ export function DayStrip({
   return (
     <ChoiceGroup
       variant="filter"
+      stretch={stretch}
       className="day-strip"
       label={label}
       value={value}

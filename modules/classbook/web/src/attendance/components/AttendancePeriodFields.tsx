@@ -8,6 +8,7 @@ type AttendanceScope = Pick<
   "parent" | "children" | "childValue" | "setStudent" | "period" | "rangeError" | "setPeriod"
 >;
 
+// pro obdobi dochazky, nezamenuj s terminem omluvy.
 export function AttendancePeriodFields({
   attendance,
   disabled = false,

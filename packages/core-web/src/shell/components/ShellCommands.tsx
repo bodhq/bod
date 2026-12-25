@@ -46,6 +46,7 @@ export function PageMenu() {
   );
 }
 
+// pro otevreni rychle navigace, pro hledani v datech pouzij pole agendy.
 export function CommandTrigger({
   compact = false,
   mobile = false,

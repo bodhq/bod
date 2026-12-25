@@ -7,16 +7,16 @@ import {
   Input,
   MasterDetail,
   NavigationButton,
+  PaneItem,
   Panel,
   PanelHeader,
   Select,
-  SelectionButton,
   Skeleton,
   useTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { ChevronRight, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useId, useState } from "react";
 
 import { DeadlinePoliciesButton } from "../../policies/components/DeadlinePolicies";
@@ -56,6 +56,7 @@ export function AttendanceReviewView() {
     <Panel className="ui-stack attendance-review" data-detail={detail}>
       <div className="ui-stack review-toolbar" data-compact="true">
         <PanelHeader
+          variant="page"
           title={t("review.title")}
           description={
             query.isSuccess && !rangeError
@@ -164,48 +165,39 @@ export function AttendanceReviewView() {
           <MasterDetail
             active={detail}
             navigation={
-              <ul className="ui-selection-list review-students" aria-label={t("review.students")}>
+              <ul className="ui-plain-list ui-selection-list" aria-label={t("review.students")}>
                 {students.map((row) => {
                   const first = row.records[0];
                   return (
-                    <li key={row.id}>
-                      <SelectionButton
-                        variant="list"
-                        data-pane-trigger
-                        data-pane-focus={row.id === active?.id || undefined}
-                        selected={row.id === active?.id}
-                        onClick={() => openStudent(row.id)}
-                        disabled={locked}
-                      >
-                        <span className="ui-stack review-student">
-                          <span className="review-student-title">
-                            <strong>{row.name}</strong>
-                            <span className="attendance-hint">{row.groups}</span>
-                          </span>
-                          <ValueGroup>
-                            {reviewStates.map((state) => {
-                              const count = row.records.filter(
-                                (record) => record.excuse_state === state,
-                              ).length;
-                              return count ? (
-                                <ValueText key={state} tone={reviewStatus[state].tone}>
-                                  {t(reviewStatus[state].key)}: {count}
-                                </ValueText>
-                              ) : null;
-                            })}
-                            <span className="attendance-hint">
-                              {t(
-                                filter === "unresolved"
-                                  ? "review.oldest"
-                                  : "review.firstVisibleAbsence",
-                              )}{" "}
-                              {dateLabel(first.starts_at)}
-                            </span>
-                          </ValueGroup>
+                    <PaneItem
+                      key={row.id}
+                      title={row.name}
+                      selected={row.id === active?.id}
+                      onSelect={() => openStudent(row.id)}
+                      disabled={locked}
+                    >
+                      <span className="attendance-hint">{row.groups}</span>
+                      <ValueGroup>
+                        {reviewStates.map((state) => {
+                          const count = row.records.filter(
+                            (record) => record.excuse_state === state,
+                          ).length;
+                          return count ? (
+                            <ValueText key={state} tone={reviewStatus[state].tone}>
+                              {t(reviewStatus[state].key)}: {count}
+                            </ValueText>
+                          ) : null;
+                        })}
+                        <span className="attendance-hint">
+                          {t(
+                            filter === "unresolved"
+                              ? "review.oldest"
+                              : "review.firstVisibleAbsence",
+                          )}{" "}
+                          {dateLabel(first.starts_at)}
                         </span>
-                        <ChevronRight size={16} aria-hidden="true" />
-                      </SelectionButton>
-                    </li>
+                      </ValueGroup>
+                    </PaneItem>
                   );
                 })}
               </ul>

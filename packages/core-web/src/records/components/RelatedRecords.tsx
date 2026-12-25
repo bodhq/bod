@@ -31,6 +31,7 @@ export interface RelatedSection {
 }
 
 // A relationship has one entry point: open its parent, then work with its children.
+// pro vazby aktualniho zaznamu, pro vyber nove vazby pouzij RecordPicker.
 export function RelatedRecords({
   resourceId,
   sections,
@@ -68,6 +69,7 @@ export function RelatedRecords({
   if (!selection || !accessible)
     return (
       <ResourceManager
+        headerVariant="section"
         resource={resource}
         bound={bound}
         readOnly={readOnly}
@@ -157,6 +159,7 @@ export function RelatedRecords({
         />
       ) : (
         <ResourceManager
+          headerVariant="section"
           key={section.id}
           resource={child}
           bound={childBound}

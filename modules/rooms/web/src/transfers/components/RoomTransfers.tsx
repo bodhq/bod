@@ -95,6 +95,7 @@ export function RoomTransfers({
       aria-label={moduleI18n.t("rooms:copy.visualTransferEditor")}
     >
       <PanelHeader
+        variant="page"
         title={model?.name ?? moduleI18n.t("rooms:copy.roomTransfers")}
         actions={
           model && !locked ? (

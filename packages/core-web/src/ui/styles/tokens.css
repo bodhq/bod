@@ -154,14 +154,14 @@
     --bod-motion-fast: 140ms;
     --bod-motion-control: 180ms;
     --bod-motion-surface: 220ms;
-    --bod-motion-sidebar: 290ms;
+    --bod-motion-sidebar: 320ms;
     --bod-motion-spatial: 320ms;
     --bod-easing-enter: cubic-bezier(0.22, 1, 0.36, 1);
     --bod-easing-exit: cubic-bezier(0.4, 0, 1, 1);
     --bod-easing-settle: cubic-bezier(0.2, 0.9, 0.3, 1.06);
     --bod-easing-press: cubic-bezier(0.2, 0.9, 0.3, 1.15);
-    --bod-easing-sidebar: cubic-bezier(0.32, 0.06, 0.18, 1);
-    --bod-easing-glide: cubic-bezier(0.25, 0.1, 0.2, 1);
+    --bod-easing-sidebar: cubic-bezier(0.26, 0.04, 0.18, 1);
+    --bod-easing-glide: cubic-bezier(0.24, 0.12, 0.18, 1);
     --layer-sticky: 20;
     --layer-popup: 50;
     --layer-tooltip: 60;
@@ -260,7 +260,13 @@
     --surface-context: color-mix(in srgb, var(--theme-surface-100) 62%, var(--theme-surface-0));
     --surface-row-hover: color-mix(in srgb, var(--theme-surface-hover) 55%, transparent);
     --surface-outline: inset 0 0 0 1px var(--theme-border-transparent);
-    --surface-navigation-active: var(--theme-surface-200);
+    --surface-toolbar: var(--theme-surface-0);
+    --surface-navigation-active: color-mix(
+      in srgb,
+      var(--color-brand-base) 17%,
+      var(--theme-surface-100)
+    );
+    --surface-navigation-edge: color-mix(in srgb, var(--color-brand-accessible) 13%, transparent);
     --surface-instrument: var(--bod-dark-canvas);
     --ink-instrument: var(--bod-dark-text);
     --type-group-label: 0.75rem;
@@ -271,7 +277,11 @@
       var(--theme-border-hover)
     );
     --divider-row: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
-    --context-inset: min(var(--bod-space-4), var(--section-gap));
+    --context-pane-width: clamp(18rem, 31cqi, 22rem);
+    --control-inset-min: 0px;
+    --surface-inset-min: 0px;
+    --menu-inset: var(--bod-space-1);
+    --context-inset: max(var(--surface-inset-min), min(var(--bod-space-4), var(--section-gap)));
     --surface-floating: var(--surface-elevated);
     --filter-floating: none;
     --surface-disabled: var(--theme-surface-200);
@@ -366,7 +376,11 @@
     --theme-overlay: rgb(0 0 0 / 65%);
     --theme-shadow: transparent;
     --surface-navigation: var(--theme-surface-100);
-    --surface-navigation-active: var(--theme-surface-300);
+    --surface-navigation-active: color-mix(
+      in srgb,
+      var(--color-brand-base) 12%,
+      var(--theme-surface-100)
+    );
     --shadow-panel: none;
     --shadow-overlay: none;
     --color-brand-accessible: var(--color-brand-base);
@@ -416,19 +430,36 @@
   :root[data-corners="round"] {
     --radius: var(--bod-shape-round);
     --radius-control: calc(max(var(--bod-layout-touch), var(--control-height)) / 2);
+    /* text a ikony maji zustat mimo oblouk i pri zmene hustoty a velikosti pisma */
+    --control-inset-min: clamp(
+      var(--bod-space-4),
+      var(--radius-control) *
+      0.75,
+      var(--bod-space-5)
+    );
+    --surface-inset-min: clamp(
+      var(--bod-space-4),
+      var(--radius-control) -
+      var(--bod-space-1),
+      var(--bod-space-5)
+    );
+    --menu-inset: var(--bod-space-2);
     /* soustredne plochy pricitaji k polomeru i sirku okraje */
     --radius-track: calc(var(--radius-control) + var(--bod-space-1));
-    --radius-menu: calc(var(--radius-track) + 1px);
+    --radius-menu: calc(var(--radius-control) + var(--menu-inset) + 1px);
     --radius-group: var(--radius-track);
     --radius-context: calc(var(--radius-control) + var(--context-inset));
     --radius-context-group: calc(var(--radius-group) + var(--context-inset));
     --radius-overlay: calc(var(--bod-layout-touch) / 2 + var(--bod-space-2) + 1px);
     --radius-overlay-control: calc(var(--radius-control) + var(--bod-space-2) + 1px);
-    --radius-popover: calc(var(--radius-control) + var(--bod-space-3) + 1px);
+    --radius-popover: calc(var(--radius-control) + var(--surface-inset-min) + 1px);
   }
   @media (max-width: 767px) {
     :root {
-      --context-inset: var(--bod-space-3);
+      --context-inset: max(var(--surface-inset-min), var(--bod-space-3));
+    }
+    :root[data-corners="round"] {
+      --surface-inset-min: var(--bod-space-4);
     }
   }
   /* webkit muze v prekryvne vrstve propustit ostry text i pri podpore filtru */
@@ -439,10 +470,12 @@
       :root:not([data-high-contrast="true"]) {
         --surface-floating: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
         --filter-floating: blur(16px);
+        --surface-toolbar: color-mix(in srgb, var(--theme-surface-0) 84%, transparent);
       }
     }
   }
   :root[data-high-contrast="true"] {
+    --surface-navigation-edge: var(--theme-border-strong);
     --navigation-edge: var(--theme-border-strong);
     --color-text-secondary: var(--color-text-primary);
     --theme-border-subtle: var(--theme-border-strong);
@@ -473,10 +506,6 @@
   select,
   textarea {
     -webkit-tap-highlight-color: transparent;
-  }
-  button:not(:disabled),
-  [role="button"] {
-    cursor: pointer;
   }
   input[type="checkbox"] {
     accent-color: var(--color-brand-accessible);

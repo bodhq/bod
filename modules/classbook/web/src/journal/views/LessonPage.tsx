@@ -1,7 +1,6 @@
 import type { ClassbookEntriesRead, ScheduleLesson } from "@bod/api-client/types.gen";
 
 import {
-  Badge,
   Button,
   CancelButton,
   DateText,
@@ -10,6 +9,7 @@ import {
   Link,
   LoadingState,
   NavigationButton,
+  NavigationLink,
   Panel,
   PanelHeader,
   RecordAttachments,
@@ -17,13 +17,13 @@ import {
   ResourceManager,
   SaveBar,
   SaveStatus,
+  schoolDay,
   Textarea,
   useConfirm,
   useTranslation as useModuleTranslation,
   ValueGroup,
   ValueText,
 } from "@bod/core";
-import { Clock3, MapPin } from "lucide-react";
 
 import { AttendanceRoster } from "../../attendance/components/AttendanceRoster";
 import { updateLesson } from "../api";
@@ -82,6 +82,10 @@ export function LessonPage({
     attendance,
   } = useLessonPage({ entry, lesson, onDirtyChange });
   const confirm = useConfirm();
+  const gradebook =
+    own && group && subject && starts && can("grading.write") && lesson?.change_type !== "cancelled"
+      ? `/app/grading?${new URLSearchParams({ group, subject, entryDay: schoolDay(starts) })}`
+      : undefined;
   const teacherName = names.users?.[teacher ?? ""];
   const canDiscard =
     own &&
@@ -134,18 +138,28 @@ export function LessonPage({
   return (
     <Panel as="article" className="lesson-sheet">
       <PanelHeader
+        variant="page"
         title={[subjectName, groupName].join(", ")}
+        actions={
+          gradebook &&
+          (busy ? (
+            <NavigationButton size="default" disabled>
+              {t("journal.gradebook")}
+            </NavigationButton>
+          ) : (
+            <NavigationLink href={gradebook}>{t("journal.gradebook")}</NavigationLink>
+          ))
+        }
         description={
           <ValueGroup>
-            <ValueText icon={<Clock3 size={15} />}>
+            <ValueText kind="time">
               {hour(starts)}–{hour(ends)}
             </ValueText>
-            {room && (
-              <ValueText icon={<MapPin size={15} />}>
-                {names.rooms?.[room] ?? t("copy.room")}
-              </ValueText>
+            {room && <ValueText kind="room">{names.rooms?.[room] ?? t("copy.room")}</ValueText>}
+            {!own && teacherName && (
+              <ValueText kind="person">{t("journal.taughtBy", { name: teacherName })}</ValueText>
             )}
-            <Badge kind="status" tone={signed ? "success" : "neutral"}>
+            <ValueText emphasis tone={signed ? "success" : "neutral"}>
               {status}
               {signed && current.signed_at && (
                 <>
@@ -153,10 +167,7 @@ export function LessonPage({
                   <DateText value={current.signed_at} label={status} />
                 </>
               )}
-            </Badge>
-            {!own && teacherName && (
-              <ValueText>{t("journal.taughtBy", { name: teacherName })}</ValueText>
-            )}
+            </ValueText>
           </ValueGroup>
         }
       />
@@ -392,6 +403,7 @@ export function LessonPage({
           <div className="mt-4 space-y-4">
             {adminOpen && (
               <ResourceManager
+                headerVariant="section"
                 resource={getResource("classbook_participants")}
                 bound={{ classbook_entry_id: current.id }}
                 createLabel={t("copy.addLessonParticipant")}

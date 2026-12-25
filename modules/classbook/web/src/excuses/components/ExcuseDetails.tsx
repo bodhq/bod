@@ -5,6 +5,7 @@ import { classbookQueries } from "../../workspace/queries";
 import { ExcuseHourList } from "./ExcuseHourList";
 import { ExcuseSummary } from "./ExcuseSummary";
 
+// pro obsah omluvenky, stav zadosti zobraz pres ExcuseRequestStatus.
 export function ExcuseDetails({ id }: { id: string }) {
   const { t } = useTranslation("classbook");
   const query = useQuery(classbookQueries.excuseDetail(id));

@@ -10,8 +10,9 @@ from typing import Any
 from bod_module_kit import select, validate
 
 from . import console
-from .artifacts import Artifacts, linux_platform
+from .artifacts import Artifacts
 from .images import LEGACY_SERVICE_KEYS, SERVICE_IMAGES
+from .platforms import host_architecture
 from .runtime import RuntimeBuilder
 
 
@@ -29,7 +30,7 @@ class Release:
         self.data = json.loads(path.read_text())
         if self.data.get("format") != 1:
             raise ValueError("Nepodporovaný formát vydání.")
-        self.platform = linux_platform()
+        self.platform = f"linux/{host_architecture()}"
         if self.data.get("platform", self.platform) != self.platform:
             raise ValueError("Offline vydání patří jiné architektuře.")
         self.modules = self.data["modules"]
@@ -50,6 +51,10 @@ class Release:
                 raise ValueError("Vydání vyžaduje stabilní verze ve formátu X.Y.Z.")
         for record in self.modules.values():
             pinned(record["artifact"])
+
+    def web_enabled(self, name: str) -> bool:
+        # stejne jako pri priprave balicku je web ve vychozim stavu zapnuty
+        return self.modules[name].get("web", {}).get("enabled", True) is not False
 
     def module_name(self, name: str) -> str:
         # starsi instalace mohou mit v manifestu puvodni nazvy sloucenych agend

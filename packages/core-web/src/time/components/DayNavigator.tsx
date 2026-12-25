@@ -1,54 +1,71 @@
-import { useMemo } from "react";
+import { CalendarCheck, ChevronLeft, ChevronRight } from "lucide-react";
 
-import { formatLocale } from "../../i18n/languages";
 import { useTranslation } from "../../i18n/runtime";
 import { DatePicker } from "../../ui/forms/DatePicker";
-import { addDays, monday } from "../school";
-import { DayStrip } from "./DayStrip";
+import { NavigationButton } from "../../ui/navigation/NavigationButton";
+import { addDays, today } from "../school";
 
+// pro okamzitou zmenu dne nebo tydne v prehledu. pro formular pouzij DatePicker.
+// zkratky uvadej jen tam, kde je registruje nadrazena obrazovka.
 export function DayNavigator({
   value,
   onChange,
-  compact = false,
-  week = false,
+  selection = "day",
+  onStep,
+  shortcuts = false,
 }: {
   value: string;
   onChange: (day: string) => void;
-  compact?: boolean;
-  week?: boolean;
+  selection?: "day" | "week";
+  onStep?: (direction: -1 | 1) => void;
+  shortcuts?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
-  const locale = formatLocale(i18n.language);
-  const start = week ? monday(value) : undefined;
-  const days = useMemo(() => {
-    if (!start) return [];
-    const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-    const label = new Intl.DateTimeFormat(locale, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-    });
-    return Array.from({ length: 7 }, (_, index) => {
-      const day = addDays(start, index);
-      const date = new Date(day);
-      return { value: day, date: day, weekday: weekday.format(date), label: label.format(date) };
-    });
-  }, [start, locale]);
+  const { t } = useTranslation();
+  const daily = selection === "day";
+  const before = t(daily ? "time.previousDay" : "time.previousWeek");
+  const after = t(daily ? "time.nextDay" : "time.nextWeek");
+  const step = (direction: -1 | 1) => {
+    if (onStep) onStep(direction);
+    else onChange(addDays(value, direction * (daily ? 1 : 7)));
+  };
   return (
     <div className="day-selector">
-      <div className="day-navigator" data-compact={compact}>
+      <div className="day-navigator">
+        <NavigationButton
+          aria-label={before}
+          title={before}
+          aria-keyshortcuts={shortcuts ? "PageUp" : undefined}
+          onClick={() => step(-1)}
+        >
+          <ChevronLeft size={18} aria-hidden="true" />
+        </NavigationButton>
         <DatePicker
+          selection={selection}
+          showWeekday={daily}
+          navigation
           required
-          selection={week ? "week" : "day"}
-          label={compact ? undefined : t(week ? "date.week" : "time.day")}
-          aria-label={t(week ? "date.week" : "time.day")}
-          fieldWidth="standard"
           value={value}
           onChange={onChange}
         />
+        <NavigationButton
+          aria-label={after}
+          title={after}
+          aria-keyshortcuts={shortcuts ? "PageDown" : undefined}
+          onClick={() => step(1)}
+        >
+          <ChevronRight size={18} aria-hidden="true" />
+        </NavigationButton>
+        <NavigationButton
+          size="default"
+          title={t("time.today")}
+          aria-label={t("time.today")}
+          aria-keyshortcuts={shortcuts ? "Alt+T" : undefined}
+          onClick={() => onChange(today())}
+        >
+          <CalendarCheck size={18} aria-hidden="true" />
+          <span>{t("time.today")}</span>
+        </NavigationButton>
       </div>
-      {week && <DayStrip label={t("time.weekDay")} value={value} onChange={onChange} days={days} />}
     </div>
   );
 }

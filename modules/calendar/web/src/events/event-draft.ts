@@ -20,11 +20,11 @@ export function eventDraft(event?: EventRead, initialDay = "") {
       : initialDay
         ? `${addDays(initialDay, 1)}T00:00`
         : "",
-    all_day: event?.all_day ?? !!initialDay,
+    all_day: event?.all_day ?? (initialDay ? true : schema.all_day.parse(undefined)),
     location: event?.location ?? "",
     target_group_ids: event?.target_group_ids ?? [],
     status: event?.status ?? "active",
-    publish: true,
+    publish: schema.publish.parse(undefined),
   };
 }
 export type EventDraft = ReturnType<typeof eventDraft>;

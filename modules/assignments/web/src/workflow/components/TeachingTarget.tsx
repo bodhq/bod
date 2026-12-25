@@ -53,6 +53,7 @@ export function useTeachingTarget(initial?: { group_id: string; subject_id: stri
   };
 }
 
+// pro vyber cilove vyuky, respektuj aktivni skolni rok.
 export function TeachingTargetPicker({ target }: { target: ReturnType<typeof useTeachingTarget> }) {
   const { t } = useTranslation("assignments");
   const can = usePermissions();

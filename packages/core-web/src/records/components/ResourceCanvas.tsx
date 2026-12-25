@@ -10,6 +10,7 @@ import { rowLabel } from "../format";
 import { RecordValueContent } from "./RecordValueContent";
 
 // seznam i placeholdery pouzivaji stejnou strukturu a definici poli
+// pro pracovni plochu zdroje, nevkladej druhou spravu stejneho zaznamu.
 export function ResourceCanvas({
   resource,
   rows,
@@ -97,7 +98,7 @@ export function ResourceCanvas({
                     label={format(statusField, row.status, row)}
                     value={resource.getValue?.(statusField, row)}
                     tone={statusField.optionTones?.[String(row.status)]}
-                    supplemental
+                    emphasis
                   />
                 )}
               </div>
@@ -114,7 +115,7 @@ export function ResourceCanvas({
                           reference={!!field.reference}
                         />
                       ) : (
-                        <Skeleton variant="badge" />
+                        <Skeleton variant="value" />
                       )}
                     </dd>
                   </div>

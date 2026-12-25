@@ -51,6 +51,7 @@ export function AcademicTools({
     <div className="ui-stack">
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={t("academic.title")}
           actions={
             <NavigationButton size="default" onClick={onClose}>

@@ -6,7 +6,6 @@ import type {
 } from "@bod/api-client";
 
 import {
-  Badge,
   ChoiceGroup,
   CommandForm,
   DateText,
@@ -19,14 +18,15 @@ import {
   PanelHeader,
   RecordRow,
   TextContent,
-  useAuthUser,
   usePermissions,
   useTranslation,
+  ValueText,
 } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { reporting, useReportingActions } from "../api";
+import { useReportAccess } from "../hooks/useReportAccess";
 import { ExpertAssignments } from "./ExpertAssignments";
 
 type Props = { institution: InstitutionChoice; profile: ReportProfileRead };
@@ -34,40 +34,36 @@ type Role = ConfirmProfile["role"];
 
 export function ProfileApproval({ institution, profile }: Props) {
   const { t } = useTranslation("school");
-  const user = useAuthUser();
+  const access = useReportAccess();
   const can = usePermissions();
   const manager = can("registry.manage");
   const expert = can("registry.profile.approve");
-  const list = useQuery(reporting.confirmations(profile.id, institution.id));
-  // u samostatneho odbornika uz api omezilo vyber skol na aktivni prideleni
-  const assignments = useQuery({
-    ...reporting.experts(institution.id),
-    enabled: manager && expert,
-  });
+  const assignments = useQuery({ ...reporting.schools(true), enabled: expert });
   const assigned =
-    expert &&
-    (!manager ||
-      (assignments.isSuccess &&
-        assignments.data.some((row) => row.user_id === user?.id && row.active)));
+    expert && assignments.isSuccess && assignments.data.some((row) => row.id === institution.id);
+  const showHistory = access?.history || assigned;
+  const list = useQuery({
+    ...reporting.confirmations(profile.id, institution.id),
+    enabled: showHistory,
+  });
   return (
     <Panel className="ui-stack">
       <PanelHeader title={t("report.approval")} description={t("report.approvalHint")} />
-      {list.isError ? (
+      {showHistory && list.isError ? (
         <ErrorState error={list.error} onRetry={list.refetch} />
-      ) : list.isPending ? (
+      ) : showHistory && list.isPending ? (
         <LoadingState />
       ) : (
         <ApprovalOverview
           key={profile.revision}
           institution={institution}
           profile={profile}
-          rows={list.data}
-          manager={manager}
+          rows={showHistory ? list.data : undefined}
+          approve={!!access?.approve}
           assigned={assigned}
         />
       )}
-      {manager &&
-        expert &&
+      {expert &&
         (assignments.isError ? (
           <ErrorState error={assignments.error} onRetry={assignments.refetch} />
         ) : assignments.isPending ? (
@@ -84,17 +80,17 @@ function ApprovalOverview({
   institution,
   profile,
   rows,
-  manager,
+  approve,
   assigned,
 }: Props & {
-  rows: ProfileConfirmationRead[];
-  manager: boolean;
+  rows?: ProfileConfirmationRead[];
+  approve: boolean;
   assigned: boolean;
 }) {
   const { t } = useTranslation("school");
   const [editing, edit] = useState<Role>();
   const current = new Map<Role, ProfileConfirmationRead>();
-  for (const row of rows) {
+  for (const row of rows ?? []) {
     if (row.profile_revision !== profile.revision) continue;
     const previous = current.get(row.role);
     if (
@@ -104,22 +100,25 @@ function ApprovalOverview({
     )
       current.set(row.role, row);
   }
-  const history = rows.filter((row) => current.get(row.role) !== row);
+  const history = (rows ?? []).filter((row) => current.get(row.role) !== row);
   const title = (role: Role) => t(role === "school" ? "report.school" : "report.expert");
-  const allowed = (role: Role) => (role === "school" ? manager : assigned);
+  const allowed = (role: Role) => (role === "school" ? approve : assigned);
   return (
     <>
       <ul className="ui-plain-list">
         {(["school", "expert"] as const).map((role) => {
+          if (!rows && !allowed(role)) return null;
           const row = current.get(role);
           return (
             <RecordRow
               key={role}
               title={title(role)}
               metadata={
-                <Badge tone={row ? "success" : "warning"}>
-                  {t(row ? "report.recorded" : "report.missing")}
-                </Badge>
+                rows && (
+                  <ValueText emphasis tone={row ? "success" : "warning"}>
+                    {t(row ? "report.recorded" : "report.missing")}
+                  </ValueText>
+                )
               }
               actions={
                 allowed(role) && (
@@ -149,11 +148,11 @@ function ApprovalOverview({
                 key={row.id}
                 title={title(row.role)}
                 metadata={
-                  <Badge>
+                  <ValueText>
                     {t(
                       row.profile_revision === profile.revision ? "report.replaced" : "report.old",
                     )}
-                  </Badge>
+                  </ValueText>
                 }
               >
                 <ConfirmationDetails row={row} />

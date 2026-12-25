@@ -1,6 +1,9 @@
-import { useAuthUser, usePermissions } from "@bod/core";
+import { navigationTitle, useAuthUser, usePermissions, useTranslation } from "@bod/core";
 
 import { useModules } from "../../catalog";
+import { useOverviewPreferences } from "./useOverviewPreferences";
+
+export type OverviewModel = ReturnType<typeof useOverview>;
 
 export function useOverview() {
   const modules = useModules();
@@ -19,20 +22,77 @@ export function useOverview() {
   const deadlines =
     can("profile.self.read") &&
     ((has("forms") && can("forms.respond")) || (has("assignments") && can("assignments.submit")));
+  const { t } = useTranslation("overview");
+  const preferences = useOverviewPreferences(user?.id, user?.active_role);
+  const { hidden, pins } = preferences.values;
+  const school = !teacher && !personal;
+  const hasSchoolRecords = school && has("school") && (can("school.manage") || can("roles.manage"));
+  const schoolStats = hasSchoolRecords && can("school.manage");
+  const available = [
+    {
+      id: "day",
+      label: t("day.title"),
+      enabled: personal ? schedule : teacher && (schedule || journal),
+    },
+    { id: "attendance", label: t("attendance.title"), enabled: personal && journal },
+    {
+      id: "records",
+      label: t("tasks.records"),
+      enabled:
+        journal &&
+        (teacher
+          ? ["classbook.write", "classbook.manage", "attendance.mark"].some(can)
+          : school && can("classbook.manage")),
+    },
+    { id: "deadlines", label: t("work.title"), enabled: deadlines },
+    { id: "excuses", label: t("excuses.title"), enabled: !personal && excuses },
+    { id: "week", label: t("week.title"), enabled: schoolWeek },
+    {
+      id: "drafts",
+      label: t("tasks.drafts"),
+      enabled: school && has("timetable") && can("timetable.edit"),
+    },
+    { id: "summary", label: t("school.title"), enabled: schoolStats },
+    { id: "sizes", label: t("school.classSizes"), enabled: schoolStats },
+  ].filter((item) => item.enabled);
+  const visible = (id: string) => available.some((item) => item.id === id) && !hidden.includes(id);
+  const links = modules
+    .filter((module) => module.canAccess(can, role))
+    .map((module) => ({
+      ...module.navigation,
+      id: module.id,
+      title: navigationTitle(module.navigation, personal),
+    }));
+  const pinned = pins.flatMap((id) => links.filter((item) => item.id === id));
+  const split =
+    available.some(
+      ({ id }) => ["week", "day", "drafts"].includes(id) || (!teacher && id === "records"),
+    ) &&
+    (hasSchoolRecords ||
+      available.some(
+        ({ id }) =>
+          ["attendance", "excuses", "deadlines", "sizes"].includes(id) ||
+          (teacher && id === "records"),
+      ));
   return {
+    split,
+    preferences,
+    available,
+    links,
+    pinned,
     personal,
     teacher,
     parent: role === "parent",
-    schedule,
-    schoolWeek,
-    journal,
-    deadlines,
-    canDecide: !personal && excuses,
-    hasSchoolRecords:
-      !personal && !teacher && has("school") && (can("school.manage") || can("roles.manage")),
-    hasSchoolTasks:
-      !personal &&
-      !teacher &&
-      ((journal && can("classbook.manage")) || (has("timetable") && can("timetable.edit"))),
+    day: visible("day"),
+    attendance: visible("attendance"),
+    records: visible("records"),
+    schoolWeek: visible("week"),
+    deadlines: visible("deadlines"),
+    canDecide: visible("excuses"),
+    drafts: visible("drafts"),
+    summary: visible("summary"),
+    sizes: visible("sizes"),
+    hasSchoolRecords,
+    hasSchoolTasks: school && (visible("records") || visible("drafts")),
   };
 }

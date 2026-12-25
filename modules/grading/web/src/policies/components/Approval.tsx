@@ -26,6 +26,7 @@ import { formatWeight, standardScale } from "../../assessments/components/GradeW
 import { ReviewIssues } from "../../classification/components/Review";
 import { policyFields, policyQueries, usePolicyActions } from "../api";
 
+// pro podminky pravidel hodnoceni, vysledek zobraz pres PolicyResult.
 export function PolicyTerms({ policy }: { policy: Pick<ApprovedPolicyRead, "snapshot"> }) {
   const { t } = useTranslation("grading");
   const fields = policyFields(policy);

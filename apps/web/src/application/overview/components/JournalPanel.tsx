@@ -9,6 +9,7 @@ import { TaskPanel } from "./TaskPanel";
 
 type Lessons = ReturnType<typeof useSchoolTasks>["lessons"];
 
+// pro prehled tridnice, zapis otevri v prislusne hodine.
 export function JournalPanel({
   lessons,
   records = lessons.data ?? [],
@@ -32,6 +33,7 @@ export function JournalPanel({
         lessons.isSuccess &&
         records.length > 0 && (
           <SignedProgress
+            period="month"
             signed={records.filter((entry) => entry.status === "signed").length}
             total={records.length}
           />

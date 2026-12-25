@@ -22,6 +22,7 @@ export function LoginPolicyDialog({ role, onClose }: { role: RoleRead; onClose: 
   const { status } = verification;
   return (
     <Dialog
+      dismissOnBackdrop={false}
       open
       title={t("methods.policyTitle", { name: role.name })}
       description={t("methods.policyHint")}

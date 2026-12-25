@@ -2,7 +2,6 @@ import type { Row } from "@bod/core";
 import type { useTimetableStudio } from "../hooks/useTimetableStudio";
 
 import {
-  Badge,
   Dialog,
   DisclosureSummary,
   ErrorState,
@@ -250,9 +249,9 @@ export function PlacementDialog({
         )}
         {!context.membershipAvailable && (
           <div className="ui-stack" role="status">
-            <Badge kind="status" tone="warning">
+            <ValueText emphasis tone="warning">
               {t("placement.unverified")}
-            </Badge>
+            </ValueText>
             <p className="text-sm text-(--color-muted-foreground)">
               {t("placement.unverifiedHint")}
             </p>
@@ -260,9 +259,9 @@ export function PlacementDialog({
         )}
         {issues.length > 0 && (
           <div role="alert" className="ui-stack">
-            <Badge kind="status" tone="danger">
+            <ValueText emphasis tone="danger">
               {t("placement.conflicts")}
-            </Badge>
+            </ValueText>
             <PlacementIssues issues={issues} />
             <p className="mt-2 text-xs">{t("placement.conflictHint")}</p>
           </div>

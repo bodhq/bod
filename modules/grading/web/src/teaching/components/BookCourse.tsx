@@ -4,6 +4,7 @@ import { Select, useTranslation } from "@bod/core";
 
 import { CoursePicker } from "./CoursePicker";
 
+// pro predmet v klasifikaci, pro jeho vyber pouzij CoursePicker.
 export function BookCourse({
   model,
   busy = false,

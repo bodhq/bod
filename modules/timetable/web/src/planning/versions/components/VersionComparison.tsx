@@ -1,7 +1,6 @@
 import type { EntityDifference } from "@bod/api-client/types.gen";
 
 import {
-  Badge,
   Button,
   DetailList,
   Dialog,
@@ -247,8 +246,8 @@ export function VersionComparison({
                               key={`${row.entity_type}:${row.root_id ?? row.before_id ?? row.after_id ?? index}:${JSON.stringify(row.fields)}`}
                               title={entryTime(row, row.before ? "before" : "after") || title(row)}
                               metadata={
-                                <Badge
-                                  kind="status"
+                                <ValueText
+                                  emphasis
                                   tone={
                                     row.kind === "added"
                                       ? "success"
@@ -258,7 +257,7 @@ export function VersionComparison({
                                   }
                                 >
                                   {t(`compare.${row.kind}`)}
-                                </Badge>
+                                </ValueText>
                               }
                             >
                               <DetailList

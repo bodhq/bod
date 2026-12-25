@@ -11,7 +11,7 @@ import { AccountNavigation } from "./AccountNavigation";
 const titles = {
   [accountPaths.profile]: "nav.profile",
   [accountPaths.security]: "security.title",
-  [`${accountPaths.security}/mfa`]: "identity.mfa",
+  [accountPaths.mfa]: "identity.mfa",
   [accountPaths.appearance]: "appearance.title",
   [accountPaths.system]: "system.title",
   [accountPaths.access]: "access.title",
@@ -21,14 +21,19 @@ export function AccountPage() {
   const { t } = useTranslation();
   const path = usePathname();
   const params = useSearchParams();
-  const section = path === accountPaths.access ? params.get("section") : null;
+  const section =
+    path === accountPaths.system ? params.get("systemSection") : params.get("section");
+  const contentKey = section ? `${path}:${section}` : path;
   return (
     <ModuleLayout
       title={t(titles[path as keyof typeof titles] ?? "nav.settings")}
-      contentKey={section ? `${path}:${section}` : path}
+      contentKey={contentKey}
       navigation={<AccountNavigation />}
     >
-      <Suspense key={path} fallback={<LoadingState />}>
+      <Suspense
+        key={path === accountPaths.profile || path === accountPaths.security ? contentKey : path}
+        fallback={<LoadingState />}
+      >
         <Outlet />
       </Suspense>
     </ModuleLayout>

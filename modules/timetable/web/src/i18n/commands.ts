@@ -32,7 +32,7 @@ export const cs = {
   "commands.reloadHint":
     "Neuložené změny tohoto formuláře se zahodí. Již uložené záznamy zůstanou zachované.",
   "commands.noTeaching": "V tomto týdnu se neučí",
-  "commands.loadHint": "Nula potvrzuje týden bez výuky. Prázdné pole znamená nezadanou dotaci.",
+  "commands.loadHint": "Bez výuky zadejte 0. Prázdné pole znamená chybějící hodiny.",
   "commands.invalidLoad": "Zadejte celé nezáporné číslo.",
   "commands.addRule": "Přidat pravidlo",
   "commands.rules": "Pravidel: {{count}}",
@@ -110,8 +110,7 @@ export const en = {
   "commands.reloadTitle": "Load current inputs?",
   "commands.reloadHint": "Unsaved changes in this form will be discarded. Saved records remain.",
   "commands.noTeaching": "No teaching in this cycle week",
-  "commands.loadHint":
-    "Zero confirms a week without teaching. An empty field means the workload is not specified.",
+  "commands.loadHint": "Enter 0 for no lessons. A blank field means hours are missing.",
   "commands.invalidLoad": "Enter a non-negative whole number.",
   "commands.addRule": "Add rule",
   "commands.rules": "Rules: {{count}}",

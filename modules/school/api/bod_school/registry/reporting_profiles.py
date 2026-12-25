@@ -13,6 +13,14 @@ from pydantic import Field, field_validator
 from .report_profile import EDITABLE_FIELDS, PROFILE_ID, decrypt
 
 
+class ReportAccessRead(DomainRead):
+    read: bool
+    write: bool
+    approve: bool
+    export: bool
+    history: bool
+
+
 class ReportProfileRead(DomainRead):
     id: str
     version: str

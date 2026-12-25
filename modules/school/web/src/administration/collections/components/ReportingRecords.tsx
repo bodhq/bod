@@ -12,6 +12,7 @@ import {
   DatePicker,
   DateRangePicker,
   DateText,
+  DetailList,
   EmptyState,
   ErrorState,
   Input,
@@ -20,8 +21,8 @@ import {
   NavigationButton,
   Panel,
   PanelHeader,
+  RecordRow,
   Select,
-  SelectionButton,
   usePagedRows,
   usePermissions,
   useTranslation,
@@ -33,6 +34,7 @@ import { reportIssueKey } from "../../../i18n/report-issues";
 import { RevealValue } from "../../../identity/components/RevealValue";
 import { registryQueries } from "../../../registry/api";
 import { reporting, useReportingActions } from "../api";
+import { useReportAccess } from "../hooks/useReportAccess";
 import { PersonalIdField, validPersonalId } from "./PersonalIdField";
 
 type Props = { profile: ReportProfileRead; institution: string };
@@ -48,45 +50,64 @@ export function studentName(row: RegistryStudentRead) {
 
 export function ReportingRecords({ profile, institution }: Props) {
   const { t } = useTranslation("school");
+  const access = useReportAccess();
 
   const [student, choose] = useState("");
   const [editing, edit] = useState("");
-  const students = useQuery(registryQueries.students(true));
+  const can = usePermissions();
+  const directory = can("registry.manage");
+  const students = useQuery({ ...registryQueries.students(true), enabled: directory });
   const list = usePagedRows(
     (offset) => reporting.records(profile.id, institution, offset, student),
     50,
   );
-  if (students.isError) return <ErrorState error={students.error} onRetry={students.refetch} />;
-  if (students.isPending) return <LoadingState />;
-  const props = { profile, institution, students: students.data, student, close: () => edit("") };
-  if (editing === "new") return <RecordEditor {...props} />;
-  if (editing) return <Correction {...props} id={editing} />;
+  if (directory && students.isError)
+    return <ErrorState error={students.error} onRetry={students.refetch} />;
+  if (directory && students.isPending) return <LoadingState />;
+  const props = {
+    profile,
+    institution,
+    students: directory ? (students.data ?? []) : [],
+    student,
+    close: () => edit(""),
+  };
+  if (directory && access?.write && editing === "new") return <RecordEditor {...props} />;
+  if (editing) {
+    if (access?.write) return <Correction {...props} id={editing} />;
+    const row = list.data?.find((item) => item.id === editing);
+    if (row) return <RecordDetails row={row} close={props.close} />;
+  }
   return (
     <Panel className="ui-stack">
       <PanelHeader
         title={t("report.records")}
-        description={t("report.recordsHint")}
+        description={t(access?.write ? "report.recordsHint" : "report.readHint")}
         actions={
-          <NavigationButton size="default" onClick={() => edit("new")}>
-            {t("report.add")}
-          </NavigationButton>
+          directory &&
+          access?.write && (
+            <NavigationButton size="default" onClick={() => edit("new")}>
+              {t("report.add")}
+            </NavigationButton>
+          )
         }
       />
-      <Select
-        searchable
-        label={t("report.student")}
-        value={student}
-        onValueChange={(value) => {
-          choose(value);
-        }}
-      >
-        <option value="">{t("report.all")}</option>
-        {students.data.map((row) => (
-          <option key={row.id} value={row.id}>
-            {studentName(row)}
-          </option>
-        ))}
-      </Select>
+      {directory && (
+        <Select
+          searchable
+          label={t("report.student")}
+          value={student}
+          onValueChange={(value) => {
+            choose(value);
+          }}
+        >
+          <option value="">{t("report.all")}</option>
+          {students.data?.map((row) => (
+            <option key={row.id} value={row.id}>
+              {studentName(row)}
+            </option>
+          ))}
+        </Select>
+      )}
       {list.isError ? (
         <ErrorState error={list.error} onRetry={list.refetch} />
       ) : list.isPending ? (
@@ -94,23 +115,67 @@ export function ReportingRecords({ profile, institution }: Props) {
       ) : !list.data.length ? (
         <EmptyState title={t("report.noRecords")} />
       ) : (
-        <ul className="ui-plain-list ui-selection-list">
+        <ul className="ui-plain-list">
           {list.data.map((row) => (
-            <li key={row.id}>
-              <SelectionButton variant="list" selected={false} onClick={() => edit(row.id)}>
-                <span className="ui-stack">
-                  <strong>{row.student_name}</strong>
-                  <small>
-                    {t("report.summary", { part: row.school_part, version: row.version })}{" "}
-                    <DateText value={row.effective_from} />
-                  </small>
-                </span>
-              </SelectionButton>
-            </li>
+            <RecordRow
+              key={row.id}
+              title={row.student_name}
+              open={{
+                label: t(access?.write ? "review.record" : "report.view"),
+                onClick: () => edit(row.id),
+              }}
+            >
+              {t("report.summary", { part: row.school_part, version: row.version })}{" "}
+              <DateText value={row.effective_from} />
+            </RecordRow>
           ))}
         </ul>
       )}
       <LoadMore {...list.continuation} />
+    </Panel>
+  );
+}
+
+function useRecordLabels() {
+  const { t } = useTranslation("school");
+  return new Map(
+    Object.entries({
+      RODC: t("identity.field"),
+      DAT_NAROZ: t("identity.birth"),
+      POHLAVI: t("identity.sex"),
+      TRIDA: t("identity.class"),
+      STPR: t("identity.country"),
+      OBOR: t("identity.program"),
+      ROCNIK: t("identity.grade"),
+      STITEK: t("identity.visa"),
+      ZAHDAT: t("identity.from"),
+      UKONDAT: t("identity.until"),
+    }),
+  );
+}
+
+function RecordDetails({ row, close }: { row: ReportingRecordRead; close: () => void }) {
+  const { t } = useTranslation("school");
+  const labels = useRecordLabels();
+  const items = Object.entries(row.attributes ?? {}).flatMap(([key, value]) =>
+    key === "RODC" || !value ? [] : [{ key, label: labels.get(key) ?? key, value }],
+  );
+  return (
+    <Panel className="ui-stack">
+      <PanelHeader
+        title={row.student_name}
+        actions={
+          <NavigationButton size="default" onClick={close}>
+            {t("admin.back")}
+          </NavigationButton>
+        }
+      />
+      <DetailList
+        items={[
+          { key: "source", label: t("report.source"), value: row.source_reference },
+          ...items,
+        ]}
+      />
     </Panel>
   );
 }
@@ -212,20 +277,7 @@ function RecordEditor({
   const [query, search] = useState(() =>
     fields.some((field) => field.name === targetField) ? (targetField ?? "") : "",
   );
-  const labels = new Map(
-    Object.entries({
-      RODC: t("identity.field"),
-      DAT_NAROZ: t("identity.birth"),
-      POHLAVI: t("identity.sex"),
-      TRIDA: t("identity.class"),
-      STPR: t("identity.country"),
-      OBOR: t("identity.program"),
-      ROCNIK: t("identity.grade"),
-      STITEK: t("identity.visa"),
-      ZAHDAT: t("identity.from"),
-      UKONDAT: t("identity.until"),
-    }),
-  );
+  const labels = useRecordLabels();
   const visibleFields = fields.filter((field) =>
     [labels.get(String(field.name)), field.name, field.code_list]
       .join(" ")

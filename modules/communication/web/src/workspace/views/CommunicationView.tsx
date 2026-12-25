@@ -2,6 +2,7 @@ import type { ConversationView } from "@bod/api-client";
 
 import {
   Button,
+  CreateButton,
   EmptyState,
   ErrorState,
   MasterDetail,
@@ -126,16 +127,39 @@ function CommunicationWorkspace() {
     !!selected && selected !== "new" && selected !== "new-channel",
   );
   const conversation = detail.data;
+  if (pane === "teams" && teamId === "new" && !(searchScope && !conversation))
+    return (
+      <WorkspaceDocument>
+        <TeamForm
+          onClose={() => openTeam("")}
+          onCreated={(team) =>
+            setTeam(team.id, { conversation: "new-channel", message: "", thread: "" })
+          }
+        />
+      </WorkspaceDocument>
+    );
+  if (
+    pane === "teams" &&
+    !selected &&
+    !searchScope &&
+    !teamId &&
+    !teamSection &&
+    directory.teams.isSuccess &&
+    !directory.teams.data.length
+  )
+    return (
+      <WorkspaceDocument>
+        <EmptyState
+          title={t("noTeams")}
+          action={<CreateButton onClick={() => openTeam("new")}>{t("newTeam")}</CreateButton>}
+        />
+      </WorkspaceDocument>
+    );
   return (
     <MasterDetail
       variant="workspace"
       fill
-      active={
-        saved ||
-        !!selected ||
-        !!searchScope ||
-        (pane === "teams" && (teamId === "new" || !!teamSection))
-      }
+      active={saved || !!selected || !!searchScope || (pane === "teams" && !!teamSection)}
       navigation={
         pane === "teams" ? (
           <TeamSidebar
@@ -186,15 +210,6 @@ function CommunicationWorkspace() {
           onClose={() => setSearchScope("")}
           onOpen={openMessage}
         />
-      ) : pane === "teams" && teamId === "new" ? (
-        <WorkspaceDocument>
-          <TeamForm
-            onClose={() => openTeam("")}
-            onCreated={(team) =>
-              setTeam(team.id, { conversation: "new-channel", message: "", thread: "" })
-            }
-          />
-        </WorkspaceDocument>
       ) : pane === "teams" && selected === "new-channel" && teamId ? (
         <WorkspaceDocument>
           <ChannelForm

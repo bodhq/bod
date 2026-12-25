@@ -69,7 +69,7 @@ def execute(args: Namespace, school: Installation, output: console.Console) -> i
         output.fail(
             "Operace byla přerušena.",
             code="interrupted",
-            recovery=console.recovery(school.root),
+            recovery=recovery_hint(school),
         )
         return 130
     except EOFError:
@@ -79,16 +79,20 @@ def execute(args: Namespace, school: Installation, output: console.Console) -> i
         )
     except ValueError as error:
         output.fail(str(error), code="invalid_request", recovery=recovery_hint(school))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        output.fail(
+            console.tool_failure(error),
+            code="operation_failed",
+            recovery=recovery_hint(school),
+        )
     except (
         OSError,
         KeyError,
-        subprocess.CalledProcessError,
-        subprocess.TimeoutExpired,
         tarfile.TarError,
         urllib.error.URLError,
     ):
         output.fail(
-            "Operace selhala. Podrobnosti zobrazíte pomocí --verbose.",
+            "Operaci se nepodařilo dokončit.",
             code="operation_failed",
             recovery=recovery_hint(school),
         )
@@ -131,7 +135,7 @@ def run_command(args: Namespace, school: Installation) -> None:
             with console.step("environment", "Ověření prostředí"):
                 doctor(school.root)
         case "verify":
-            operations.verify_backup(school, args.source)
+            operations.verify_backup(args.source, args.max_age_hours)
         case "export":
             deployment = Deployment.open(school, catalog=args.release)
             deployment.export(args.destination, args.modules)

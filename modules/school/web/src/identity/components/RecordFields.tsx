@@ -1,7 +1,7 @@
 import type { CorrectionRead, FieldRead, IdentityValueWritable } from "@bod/api-client";
 import type { Field } from "../api";
 
-import { ChoiceGroup, DateText, Input, useTranslation } from "@bod/core";
+import { ChoiceGroup, DateText, Input, useTranslation, ValueText } from "@bod/core";
 
 import {
   PersonalIdField,
@@ -16,6 +16,7 @@ export function complete(value: IdentityValueWritable) {
   const input = value.value?.trim() ?? "";
   return value.kind === "legal_name" ? /^[^\d\p{Cc}]{1,300}$/u.test(input) : validPersonalId(input);
 }
+// pro upravu jednoho udaje podle typu, pro citlive hodnoty respektuj opravneni.
 export function ValueEditor({
   field,
   value,
@@ -60,6 +61,7 @@ export function ValueEditor({
   );
 }
 
+// pro strucne shrnuti jednoho zaznamu, pro upravu pouzij formular.
 export function RecordSummary({ record }: { record: FieldRead }) {
   const { t } = useTranslation("school");
   return (
@@ -96,12 +98,13 @@ export function RecordSummary({ record }: { record: FieldRead }) {
     </div>
   );
 }
+// pro shrnuti zadosti, hodnoty puvodniho zaznamu zobraz oddelene.
 export function RequestSummary({ item }: { item: CorrectionRead }) {
   const { t } = useTranslation("school");
   return (
     <>
       <p>
-        {t(`correction.status.${item.status}`)}
+        <ValueText emphasis>{t(`correction.status.${item.status}`)}</ValueText>
         {item.reason && item.reason !== item.status && (
           <span> {t(`correction.reason.${item.reason}`)}</span>
         )}
@@ -120,6 +123,7 @@ export function RequestSummary({ item }: { item: CorrectionRead }) {
 export function isOpen(item: CorrectionRead) {
   return item.status === "submitted" || item.status === "needs_information";
 }
+// pri selhani prikazu, zachovej rozepsana data k oprave.
 export function CommandError({ error }: { error: unknown }) {
   const { t } = useTranslation("school");
   if (!error) return null;

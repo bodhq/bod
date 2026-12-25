@@ -39,6 +39,7 @@ export function useAssessmentKind() {
   };
 }
 
+// pro upravu hodnoceni, pro nahled pouzij GradeDetail.
 export function AssessmentForm({
   assessment,
   initial,

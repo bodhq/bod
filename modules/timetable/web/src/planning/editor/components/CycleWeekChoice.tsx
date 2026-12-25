@@ -2,6 +2,7 @@ import type { VersionOverview } from "@bod/api-client/types.gen";
 
 import { ChoiceGroup, Select, useTranslation } from "@bod/core";
 
+// pro volbu tydne cyklu, nezamenuj s kalendarnim tydnem.
 export function CycleWeekChoice({
   weeks,
   value,

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -85,6 +86,12 @@ class RuntimeBuilder:
                 path.chmod(0o755 if path.is_dir() else 0o644)
             with console.step("runtime", "Ověření aplikace"):
                 install_wheels(staging, api_image, has_modules=bool(modules))
+            # Docker Desktop muze po prejmenovani pripojeneho adresare na macOS
+            # stale hledat soubory pod puvodni cestou. publikujeme nove inody.
+            if sys.platform == "darwin":
+                staging = shutil.copytree(
+                    staging, Path(temp) / "verified", symlinks=True
+                )
             (staging / ".complete").touch(mode=0o644)
             staging.rename(target)
         return target

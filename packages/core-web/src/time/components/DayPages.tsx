@@ -7,6 +7,7 @@ import { clampPageOffset } from "../../ui/navigation/Pagination";
 import { schoolDay } from "../school";
 
 // jedna stranka vzdy obsahuje cele dny ve skolnim casovem pasmu
+// pro listovani obsahem po dnech, pro prosty vypis pouzij DateText.
 export function DayPages<T>({
   items,
   instant,

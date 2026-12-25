@@ -6,8 +6,6 @@ import {
   DateRangePicker,
   DateText,
   DetailList,
-  Dialog,
-  DialogActions,
   EmptyState,
   ErrorState,
   FormActions,
@@ -16,6 +14,7 @@ import {
   Select,
   SelectionPicker,
   StepProgress,
+  TaskPage,
   useDiscardChanges,
   useTranslation,
   ValueGroup,
@@ -25,7 +24,8 @@ import {
 import { gradeCategory } from "../../groups/grade-category";
 import { useBulkEnrollment } from "../hooks/useBulkEnrollment";
 import { EnrollmentReview } from "./EnrollmentReview";
-export function EnrollmentDialog({
+// pro upravu zarazeni zaka, dopady zkontroluj pred potvrzenim.
+export function EnrollmentPage({
   onClose,
   ...context
 }: EnrollmentContext & { onClose: () => void }) {
@@ -35,9 +35,8 @@ export function EnrollmentDialog({
   const source = m.classes.data?.find((row) => row.id === m.sourceId);
   const reviewing = !!m.snapshot;
   return (
-    <Dialog
+    <TaskPage
       open
-      size="wide"
       title={t(
         m.sourceId
           ? "enrollment.transfer"
@@ -144,9 +143,9 @@ export function EnrollmentDialog({
               ]}
             />
             <p>{t("enrollment.afterTransfer")}</p>
-            <DialogActions>
+            <div className="form-actions">
               <Button onClick={onClose}>{t("enrollment.finish")}</Button>
-            </DialogActions>
+            </div>
           </>
         ) : reviewing ? (
           <>
@@ -224,6 +223,6 @@ export function EnrollmentDialog({
           </>
         )}
       </div>
-    </Dialog>
+    </TaskPage>
   );
 }

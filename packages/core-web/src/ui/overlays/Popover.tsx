@@ -16,6 +16,7 @@ interface TriggerProps {
   "aria-controls": string;
 }
 
+// pro kratky obsah u spoustece, pro potvrzeni se zachycenim fokusu pouzij Dialog.
 export function Popover({
   label,
   trigger,
@@ -126,6 +127,8 @@ export function Popover({
         ref={panel}
         id={id}
         popover="auto"
+        data-present={present ? "" : undefined}
+        inert={!open && !!present}
         data-context-menu={contextual && trigger ? "" : undefined}
         data-context-fallback={contextual && !trigger ? "" : undefined}
         data-size={size}

@@ -118,6 +118,7 @@ type RecordFilesProps = AttachmentSource & {
   expected?: boolean;
 };
 
+// pro prilohy ulozeneho zaznamu, nove soubory patri do AttachmentQueue.
 export function RecordAttachments(props: RecordFilesProps) {
   const can = usePermissions();
   if (!can("profile.self.read")) return null;
@@ -222,6 +223,7 @@ export function AttachmentButton(
   );
 }
 
+// pro samostatne prohlizeni prilohy, pro kratky popis staci FileSummary.
 export function AttachmentDialog({
   onClose,
   ...source

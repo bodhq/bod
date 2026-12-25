@@ -1060,15 +1060,16 @@
   gap: 0;
   overflow: hidden;
 }
-.communication-thread-layout[data-split="true"] > .communication-context-panel {
-  transition: none;
+.communication-thread-layout[data-split="true"] {
+  transition: grid-template-columns var(--bod-motion-sidebar) var(--bod-easing-sidebar);
 }
 .communication-thread-layout[data-thread="true"][data-split="true"] {
-  grid-template-columns: minmax(0, 1fr) clamp(20rem, 32%, 24rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, clamp(20rem, 32%, 24rem));
 }
-.communication-thread-layout[data-split="true"] .communication-context-content {
-  width: 100%;
-  border-inline-start: 1px solid var(--theme-border-subtle);
+.communication-thread-layout[data-split="true"]
+  > .communication-context-panel
+  > .communication-context-content {
+  width: clamp(20rem, 32cqi, 24rem);
 }
 .communication-thread-layout[data-thread="true"] > .communication-context-panel {
   visibility: visible;

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+// pro nazev a vysvetleni jedne volby, chybu pole predej do Field.
 export function ControlCopy({
   label,
   description,

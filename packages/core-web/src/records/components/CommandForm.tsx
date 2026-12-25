@@ -10,11 +10,13 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { toast } from "../../ui/feedback/toast";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { TaskPage } from "../../ui/layout/TaskPage";
 import { StepProgress } from "../../ui/navigation/StepProgress";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { useFormState } from "./FormNavigation";
 
+// pro upravu s validaci a ochranou rozepsanych dat, nevnoruj do dalsiho formulare.
 export function CommandForm({
   title,
   values,
@@ -196,13 +198,20 @@ export function CommandForm({
       />
     </form>
   );
+  if (presentation === "dialog" && steps && steps.length > 1) {
+    return (
+      <TaskPage title={title} onClose={close} busy={blocked} contentKey={step}>
+        {content}
+      </TaskPage>
+    );
+  }
   return presentation === "dialog" ? (
-    <Dialog open title={title} onClose={close} busy={blocked}>
+    <Dialog open title={title} onClose={close} busy={blocked} dismissOnBackdrop>
       {content}
     </Dialog>
   ) : (
     <Panel>
-      <PanelHeader title={title} />
+      <PanelHeader variant="page" title={title} />
       {content}
     </Panel>
   );

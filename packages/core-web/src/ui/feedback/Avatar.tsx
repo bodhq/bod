@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 
+// pro vizualni identitu osoby, jmeno zobraz i textem.
 export function Avatar({
   src,
   name,

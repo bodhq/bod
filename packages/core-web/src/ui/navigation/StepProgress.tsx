@@ -4,6 +4,8 @@ import { type CSSProperties, useId } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { NavigationButton } from "./NavigationButton";
 
+// pro usporadane faze ulohy, pro rovnocenne cile pouzij SubNavigation. ovladace kroku nezdvojuj
+// dalsi radou filtru.
 export function StepProgress({
   steps,
   current,

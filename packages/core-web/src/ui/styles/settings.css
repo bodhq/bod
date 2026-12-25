@@ -1,0 +1,129 @@
+@layer components {
+  .ui-settings-browser {
+    container: settings-browser / inline-size;
+  }
+  .ui-settings-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--section-gap);
+    align-items: start;
+  }
+  @container settings-browser (width < 44rem) {
+    .ui-settings-heading,
+    .ui-settings-split > .ui-choice-group {
+      display: none;
+    }
+  }
+  @container settings-browser (width >= 44rem) {
+    .ui-settings-split {
+      grid-template-columns: minmax(13rem, 0.7fr) minmax(0, 1.8fr);
+    }
+    .ui-settings-split > .ui-field {
+      display: none;
+    }
+    .ui-settings-split > .ui-stack {
+      align-self: stretch;
+      border-inline-start: 1px solid var(--theme-border-subtle);
+      padding-inline-start: var(--section-gap);
+    }
+  }
+  .ui-setting-list {
+    container: settings / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+  .ui-setting-list > * {
+    min-width: 0;
+    padding-block: var(--bod-space-3);
+  }
+  .ui-setting-list
+    > :where(.switch-field:not(:has(.field-description)), :has(> .switch-field:only-child)) {
+    padding-block: var(--bod-space-1);
+  }
+  .ui-setting-list > :first-child {
+    padding-block-start: 0;
+  }
+  .ui-setting-list > :last-child {
+    padding-block-end: 0;
+  }
+  .ui-setting-list > * + * {
+    border-block-start: 1px solid var(--divider-row);
+  }
+  .ui-setting-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--field-gap);
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+  .ui-setting-row .ui-choice-group[data-layout="wrap"] {
+    padding: var(--bod-space-1);
+    background: var(--theme-surface-0);
+    border-radius: var(--radius-track);
+    --choice-surface: transparent;
+    --selection-background: var(--theme-surface-100);
+    --selection-border: var(--theme-border-transparent);
+    --selection-text: var(--color-text-primary);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  @container settings (width < 30rem) {
+    .ui-setting-row .ui-choice-group[data-layout="grid"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container settings (width < 15rem) {
+    .ui-setting-row .ui-choice-group[data-layout="grid"] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container settings (width < 24rem) {
+    .ui-setting-row .ui-choice-group[data-layout="wrap"] .ui-choice > span {
+      flex-direction: column;
+      --choice-padding: var(--bod-space-2) var(--bod-space-1);
+    }
+    .ui-setting-row .ui-choice-group[data-layout="wrap"] .ui-choice > span:has(> svg) {
+      justify-content: flex-start;
+    }
+    .ui-setting-row .ui-choice-group[data-layout="wrap"]:has(> :nth-child(4)) {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container settings (width < 19rem) {
+    .ui-setting-row .ui-choice-group[data-layout="wrap"]:not(:has(svg)) {
+      grid-auto-flow: row;
+    }
+  }
+  .ui-setting-row > :first-child > p:first-child {
+    font-size: var(--bod-type-navigation);
+    font-weight: var(--bod-type-semibold);
+  }
+  .ui-setting-row .field-description {
+    margin-block-start: var(--bod-space-1);
+  }
+  @container settings (min-width: 42rem) {
+    .ui-setting-row {
+      grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.8fr);
+      gap: var(--section-gap);
+    }
+  }
+  .ui-setting-list .switch-field {
+    min-block-size: var(--bod-layout-touch);
+    gap: var(--bod-space-3);
+    overflow-wrap: anywhere;
+  }
+  .ui-setting-list .switch-field > div {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .ui-setting-list .switch-field label:only-child {
+    display: flex;
+    align-items: center;
+    flex: 1;
+  }
+}

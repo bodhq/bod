@@ -86,8 +86,7 @@ export const cs = {
   "placement.currentRoomNotSuitable": "{{name}}: současná učebna nevyhovuje podmínkám úvazku",
   "placement.loadingSuitableRooms": "Ověřuji vhodné učebny na serveru…",
   "placement.serverRoomHint": "Učebny podle typu a kapacity. Obsazenost ověří náhled změny.",
-  "placement.noSuitableRooms":
-    "Pro tento úvazek server nenašel vhodnou učebnu. Zkontrolujte typy a kapacity učeben nebo členství skupiny.",
+  "placement.noSuitableRooms": "Chybí vhodná učebna. Ověřte typ, kapacitu a členy skupiny.",
   "placement.addInWeek": "Umístit hodinu v týdnu {{code}}",
   "placement.editInWeek": "Upravit hodinu v týdnu {{code}}",
   "placement.reviewPeers":
@@ -135,8 +134,10 @@ export const cs = {
   "assembly.navigation": "Práce s návrhem rozvrhu",
   "assembly.manual": "Ruční sestavení",
   "assembly.manualHint": "Vyberte výuku a potom místo v rozvrhu.",
-  "studio.expandWorkspace": "Zvětšit plátno",
-  "studio.restoreWorkspace": "Zpět k sestavení",
+  "studio.showPanel": "Zobrazit výuku a filtry",
+  "studio.hidePanel": "Skrýt výuku a filtry",
+  "studio.expandWorkspace": "Celá obrazovka",
+  "studio.restoreWorkspace": "Ukončit celou obrazovku",
   "studio.startHint":
     "Sestavte rozvrh automaticky, nebo přes Vybrat výuku zvolte předmět pro ruční umístění. Kliknutím na existující hodinu otevřete její detail.",
   "studio.manual": "Otevřít ruční sestavení",
@@ -179,6 +180,8 @@ export const cs = {
   "studio.chooseRoomLater": "Zvolím při umístění",
   "studio.roomOption": "{{name}}, kapacita {{capacity}}",
   "studio.timeGuide": "Časové vodítko na plátně",
+  "studio.chooseSlot": "Vyberte čas v rozvrhu nebo si nechte navrhnout umístění.",
+  "studio.anyTime": "Kdykoli",
   "studio.noGuide": "Bez vodítka",
   "studio.morning": "Ráno, první 3 hodiny",
   "studio.afternoon": "Později, od 5. hodiny",
@@ -352,8 +355,7 @@ export const en = {
   "placement.loadingSuitableRooms": "Checking suitable rooms on the server…",
   "placement.serverRoomHint":
     "Rooms matching the type and capacity. The change preview checks availability.",
-  "placement.noSuitableRooms":
-    "The server found no suitable room for this assignment. Check room types, capacities and group membership.",
+  "placement.noSuitableRooms": "No suitable room. Check room type, capacity and group members.",
   "placement.addInWeek": "Place a lesson in week {{code}}",
   "placement.editInWeek": "Edit a lesson in week {{code}}",
   "placement.reviewPeers": "Other linked assignments with missing or exceeded targets ({{count}}).",
@@ -399,8 +401,10 @@ export const en = {
   "assembly.navigation": "Timetable draft workspace",
   "assembly.manual": "Manual planning",
   "assembly.manualHint": "Select teaching, then a position in the timetable.",
-  "studio.expandWorkspace": "Expand canvas",
-  "studio.restoreWorkspace": "Back to planning",
+  "studio.showPanel": "Show lessons and filters",
+  "studio.hidePanel": "Hide lessons and filters",
+  "studio.expandWorkspace": "Full screen",
+  "studio.restoreWorkspace": "Exit full screen",
   "studio.startHint":
     "Generate the timetable automatically, or use Choose assignment to place teaching manually. Select an existing lesson to open its details.",
   "studio.manual": "Open manual planning",
@@ -443,6 +447,8 @@ export const en = {
   "studio.chooseRoomLater": "Choose when placing",
   "studio.roomOption": "{{name}}, capacity {{capacity}}",
   "studio.timeGuide": "Time guide on the canvas",
+  "studio.chooseSlot": "Choose a time in the timetable or request a suggestion.",
+  "studio.anyTime": "Any time",
   "studio.noGuide": "No guide",
   "studio.morning": "Morning, first 3 periods",
   "studio.afternoon": "Later, from period 5",

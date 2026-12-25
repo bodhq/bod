@@ -79,7 +79,11 @@ export function useStudentSelection({
       descending: previous.field === field && !previous.descending,
     }));
   const selectedOutside = selected.filter((id) => !rows.some((row) => row.id === id)).length;
+  const advancedCount = (["specializationId", "groupId", "enrollment", "status"] as const).filter(
+    (key) => filters[key] !== initial[key],
+  ).length;
   return {
+    advancedCount,
     resetFilters: () => setFilters(initial),
     filters,
     setFilters,

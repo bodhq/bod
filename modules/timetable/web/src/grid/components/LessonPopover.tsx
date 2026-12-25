@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { NavigationButton, PanelHeader, Popover, useTranslation } from "@bod/core";
 import { X } from "lucide-react";
 
+// pro kratky nahled hodiny u bunky, delsi upravu otevri v editoru.
 export function LessonPopover({
   title,
   trigger,

@@ -4,6 +4,7 @@ import {
   AsyncContent,
   Button,
   ChoiceGroup,
+  ClearFiltersButton,
   EmptyState,
   ErrorState,
   Input,
@@ -65,6 +66,10 @@ export function ConversationDirectory({
     return () => window.clearTimeout(timer);
   }, [input, search]);
   const [filter, setFilter] = useQueryValue("inbox");
+  function clearSearch() {
+    setInput("");
+    setSearch("");
+  }
   const unreadOnly = filter === "unread";
   const drafts = filter === "drafts";
   const list = useConversations(drafts ? "" : search, unreadOnly);
@@ -191,8 +196,7 @@ export function ConversationDirectory({
           value={drafts ? "drafts" : unreadOnly ? "unread" : "all"}
           onChange={(value) => {
             if (drafts || value === "drafts") {
-              setInput("");
-              setSearch("");
+              clearSearch();
             }
             setFilter(value === "all" ? "" : value);
           }}
@@ -204,7 +208,12 @@ export function ConversationDirectory({
         />
         <div ref={container} className="communication-conversations">
           {drafts ? (
-            <DraftList selected={selected} search={search} onResume={onResume} />
+            <DraftList
+              onClear={clearSearch}
+              selected={selected}
+              search={search}
+              onResume={onResume}
+            />
           ) : (
             <>
               {!search && !(notices.isError && list.isError) && (
@@ -222,15 +231,25 @@ export function ConversationDirectory({
                       <EmptyState
                         title={t(search.trim() ? "noMatches" : "chat.caughtUp")}
                         action={
-                          <Button variant="secondary" onClick={() => setFilter("")}>
+                          <ClearFiltersButton
+                            onClick={() => {
+                              clearSearch();
+                              setFilter("");
+                            }}
+                          >
                             {t("chat.showAll")}
-                          </Button>
+                          </ClearFiltersButton>
                         }
                       />
                     ) : search.trim() ? null : (
                       <EmptyState
                         title={t("startConversation")}
-                        action={<Button onClick={onCreate}>{t("chat.friends")}</Button>}
+                        action={
+                          <Button onClick={onCreate}>
+                            <SquarePen aria-hidden="true" />
+                            {t("chat.friends")}
+                          </Button>
+                        }
                       />
                     )
                   ) : (
@@ -262,7 +281,12 @@ export function ConversationDirectory({
               </AsyncContent>
               {list.continuation && <LoadMore {...list.continuation} />}
               {!unreadOnly && !!search.trim() && (
-                <PeopleDirectory key={search} search={search} listed={list.data} />
+                <PeopleDirectory
+                  onClear={clearSearch}
+                  key={search}
+                  search={search}
+                  listed={list.data}
+                />
               )}
             </>
           )}

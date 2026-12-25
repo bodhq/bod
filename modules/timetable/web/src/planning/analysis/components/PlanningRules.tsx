@@ -2,6 +2,7 @@ import { DisclosureSummary, useTranslation } from "@bod/core";
 
 import { cs as analysisCs } from "../../../i18n/planning/analysis";
 
+// pro pravidla planu, jednotliva poruseni zobraz pres PlanningIssues.
 export function PlanningRules({
   checked = [],
   unsupported = [],

@@ -16,7 +16,7 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      - run: python3 -m unittest discover -s tests/tooling -v
+      - run: python3 scripts/checks.py unit --suite metadata
       - run: python3 -m scripts.ci metadata
         env:
           BOD_BRANCH: ${{ github.head_ref }}

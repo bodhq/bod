@@ -94,6 +94,10 @@ přehled v **Tvorbě rozvrhu**.
 1. Předem ověřte, že příjemce má v aktivní roli `timetable.read`.
    Pověření rozšiřuje výběr skupin v rozvrhu a šablonách. Práva k úpravám,
    historii a mimořádné výuce se posuzují samostatně.
+   Po odvolání pověření může příjemce dál vidět výuku, ke které má
+   přístup ze své role. Například suplující s právem `timetable.substitute`
+   má přístup k rozvrhu přes API i bez pověření. Pro otevření týdenního
+   přehledu na webu potřebuje `timetable.read`.
 2. Zvolte **Přidat pověření**. Pro výběr aktivního účtu potřebujete také
    `users.manage`. Vyhledejte člověka podle jména nebo přihlašovacího jména
    a zvolte **Vybrat účet**.
@@ -213,9 +217,9 @@ hodnocení, pokud mají přístup k úkolu i známce.
 
 | Oblast | Co správce může | Co vyžaduje další oprávnění |
 | --- | --- | --- |
-| Kalendář | S `calendar.manage` spravuje termíny a přihlašování. | Vytvoření, úprava a zveřejnění hlavní události vyžadují `calendar.write`. |
-| Známky | S `grading.manage` spravuje společná zadání. | K zápisu, opravě, zveřejnění nebo stažení jednotlivé známky potřebuje také `grading.write`. |
-| Třídnice | S `classbook.manage` může upravit koncept zápisu. | V deníku podepisuje vlastní hodinu vyučující s `classbook.write`. Pro opravu podepsaného zápisu je potřeba také `classbook.correct`. |
+| Kalendář | S `calendar.manage` spravuje jednotlivé termíny, série a přihlašování. | Vytvoření a úprava hlavní události, náhled příjemců a zveřejnění vyžadují `calendar.write`. |
+| Známky | S `grading.manage` spravuje společná zadání. | K zápisu, opravě, zveřejnění nebo stažení jednotlivé známky potřebuje také `grading.write`. Samotné právo zápisu platí jen pro vlastní výuku. |
+| Třídnice | S `classbook.manage` může upravit koncept zápisu. | V deníku podepisuje vlastní hodinu vyučující s `classbook.write`. U podpisu se zaznamená účet podepisujícího. Pro opravu podepsaného zápisu je potřeba také `classbook.correct`. |
 
 Při nastavování vlastní role ověřte, které úkony má daný člověk vykonávat.
 Oprávnění k zápisu přidejte jen tam, kde je pro ně potřebuje.

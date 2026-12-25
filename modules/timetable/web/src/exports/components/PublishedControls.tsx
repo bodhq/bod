@@ -9,6 +9,7 @@ import {
   useTranslation,
 } from "@bod/core";
 
+// pro ovladani zverejneneho rozvrhu, neaplikuj na rozpracovany navrh.
 export function PublishedControls({
   model,
   settings = false,

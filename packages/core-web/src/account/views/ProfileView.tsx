@@ -1,4 +1,4 @@
-import { Camera, Trash2 } from "lucide-react";
+import { Camera, Languages, Trash2, UserRound } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useRoleLabel } from "../../auth/roles";
@@ -18,11 +18,13 @@ import { Input } from "../../ui/forms/Input";
 import { Section } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
 import { SettingRow } from "../../ui/layout/Settings";
+import { SubNavigation } from "../../ui/navigation/SubNavigation";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { AvatarCropDialog } from "../components/AvatarCropDialog";
 import { ContactVerification } from "../components/ContactVerification";
 import { useLanguageSettings } from "../hooks/useLanguageSettings";
 import { useProfileSettings } from "../hooks/useProfileSettings";
+import { useSettingsNavigation } from "../hooks/useSettingsNavigation";
 
 export default function ProfileView() {
   const { t } = useTranslation();
@@ -38,181 +40,197 @@ export default function ProfileView() {
     .join(" ");
   useUnsavedChanges(model.dirty);
   const { user, values, saveProfile, uploadAvatar, deleteAvatar, switchRole, setField } = model;
+  const { active, items } = useSettingsNavigation([
+    { id: "details", title: t("profile.information"), icon: UserRound },
+    {
+      id: "preferences",
+      title: t(user?.roles && user.roles.length > 1 ? "profile.languageAndRole" : "language.label"),
+      icon: Languages,
+    },
+  ]);
   return (
     <>
-      <Panel className="profile-photo">
-        <ProfileCard
-          name={accountDisplayName(user) || t("nav.profile")}
-          username={user?.username}
-          avatarUrl={user?.avatar_url}
-          detail={roleLabel(user?.active_role)}
-        >
-          {user?.created_at && (
-            <p className="panel-description">
-              {t("account.memberSince")} <DateText value={user.created_at} />
-            </p>
-          )}
-        </ProfileCard>
-        <div className="page-actions">
-          <Button
-            variant="secondary"
-            isLoading={uploadAvatar.isPending}
-            disabled={deleteAvatar.isPending || uploadAvatar.isPending}
-            onClick={() => fileInput.current?.click()}
-          >
-            <Camera className="size-4" aria-hidden="true" />
-            {t("profile.changePhoto")}
-          </Button>
-          <input
-            ref={fileInput}
-            hidden
-            aria-label={t("profile.photo")}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            disabled={uploadAvatar.isPending || deleteAvatar.isPending}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (!file) return;
-              if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
-              if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
-                return toast.error(t("profile.photoTypeError"));
-              setPhotoFile(file);
-            }}
-          />
-          {user?.avatar_kind === "uploaded" && (
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label={t("profile.removePhoto")}
-              tone="danger"
-              onClick={() => deleteAvatar.mutate()}
-              disabled={deleteAvatar.isPending || uploadAvatar.isPending}
+      <SubNavigation label={t("nav.profile")} items={items} />
+      {active === "details" ? (
+        <>
+          <Panel className="profile-photo">
+            <ProfileCard
+              name={accountDisplayName(user) || t("nav.profile")}
+              username={user?.username}
+              avatarUrl={user?.avatar_url}
+              detail={roleLabel(user?.active_role)}
             >
-              <Trash2 className="size-4" />
-            </Button>
-          )}
-        </div>
-      </Panel>
+              {user?.created_at && (
+                <p className="panel-description">
+                  {t("account.memberSince")} <DateText value={user.created_at} />
+                </p>
+              )}
+            </ProfileCard>
+            <div className="page-actions">
+              <Button
+                variant="secondary"
+                isLoading={uploadAvatar.isPending}
+                disabled={deleteAvatar.isPending || uploadAvatar.isPending}
+                onClick={() => fileInput.current?.click()}
+              >
+                <Camera className="size-4" aria-hidden="true" />
+                {t("profile.changePhoto")}
+              </Button>
+              <input
+                ref={fileInput}
+                hidden
+                aria-label={t("profile.photo")}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={uploadAvatar.isPending || deleteAvatar.isPending}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (!file) return;
+                  if (file.size > 5 * 1024 * 1024) return toast.error(t("profile.photoSizeError"));
+                  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
+                    return toast.error(t("profile.photoTypeError"));
+                  setPhotoFile(file);
+                }}
+              />
+              {user?.avatar_kind === "uploaded" && (
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label={t("profile.removePhoto")}
+                  tone="danger"
+                  onClick={() => deleteAvatar.mutate()}
+                  disabled={deleteAvatar.isPending || uploadAvatar.isPending}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              )}
+            </div>
+          </Panel>
 
-      <Section title={t("profile.information")} description={t("profile.description")}>
-        {schoolName && (
-          <SettingRow title={t("profile.schoolName")}>
-            <p>{schoolName}</p>
-          </SettingRow>
-        )}
-        <form
-          className="ui-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            saveProfile.mutate();
-          }}
-        >
-          <fieldset disabled={saveProfile.isPending} className="ui-form-grid">
-            <Input
-              label={t("profile.firstName")}
-              autoComplete="given-name"
-              readOnly={sources ? !sources.editable_fields.includes("first_name") : false}
-              value={values.first_name ?? ""}
-              onChange={(event) => setField("first_name", event.target.value)}
-            />
-            <Input
-              label={t("profile.lastName")}
-              autoComplete="family-name"
-              readOnly={sources ? !sources.editable_fields.includes("last_name") : false}
-              value={values.last_name ?? ""}
-              onChange={(event) => setField("last_name", event.target.value)}
-            />
-            <Input
-              className="ui-field-wide"
-              label={t("profile.displayName")}
-              autoComplete="nickname"
-              readOnly={sources ? !sources.editable_fields.includes("display_name") : false}
-              value={values.display_name ?? ""}
-              onChange={(event) => setField("display_name", event.target.value)}
-            />
-            <Input
-              label={t("profile.email")}
-              type="email"
-              description={
-                sources && user?.email && values.email === user.email
-                  ? t(
-                      sources.login_email_verified
-                        ? "profile.verifiedAddress"
-                        : "profile.unverifiedAddress",
-                    )
-                  : undefined
-              }
-              autoComplete="email"
-              readOnly={sources ? !sources.editable_fields.includes("email") : false}
-              value={values.email ?? ""}
-              onChange={(event) => setField("email", event.target.value)}
-            />
-            <Input
-              label={t("profile.phone")}
-              type="tel"
-              autoComplete="tel"
-              readOnly={sources ? !sources.editable_fields.includes("phone") : false}
-              value={values.phone ?? ""}
-              onChange={(event) => setField("phone", event.target.value)}
-            />
-          </fieldset>
-          {(!sources || sources.editable_fields.length > 0) && (
-            <FormActions
-              dirty={model.dirty}
-              pending={saveProfile.isPending}
-              submitLabel={t("common.saveChanges")}
-              status={
-                <SaveStatus
+          <Section title={t("profile.information")} description={t("profile.description")}>
+            {schoolName && (
+              <SettingRow title={t("profile.schoolName")}>
+                <p>{schoolName}</p>
+              </SettingRow>
+            )}
+            <form
+              className="ui-stack"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveProfile.mutate();
+              }}
+            >
+              <fieldset disabled={saveProfile.isPending} className="ui-form-grid">
+                <Input
+                  label={t("profile.firstName")}
+                  autoComplete="given-name"
+                  readOnly={sources ? !sources.editable_fields.includes("first_name") : false}
+                  value={values.first_name ?? ""}
+                  onChange={(event) => setField("first_name", event.target.value)}
+                />
+                <Input
+                  label={t("profile.lastName")}
+                  autoComplete="family-name"
+                  readOnly={sources ? !sources.editable_fields.includes("last_name") : false}
+                  value={values.last_name ?? ""}
+                  onChange={(event) => setField("last_name", event.target.value)}
+                />
+                <Input
+                  className="ui-field-wide"
+                  label={t("profile.displayName")}
+                  autoComplete="nickname"
+                  readOnly={sources ? !sources.editable_fields.includes("display_name") : false}
+                  value={values.display_name ?? ""}
+                  onChange={(event) => setField("display_name", event.target.value)}
+                />
+                <Input
+                  label={t("profile.email")}
+                  type="email"
+                  description={
+                    sources && user?.email && values.email === user.email
+                      ? t(
+                          sources.login_email_verified
+                            ? "profile.verifiedAddress"
+                            : "profile.unverifiedAddress",
+                        )
+                      : undefined
+                  }
+                  autoComplete="email"
+                  readOnly={sources ? !sources.editable_fields.includes("email") : false}
+                  value={values.email ?? ""}
+                  onChange={(event) => setField("email", event.target.value)}
+                />
+                <Input
+                  label={t("profile.phone")}
+                  type="tel"
+                  autoComplete="tel"
+                  readOnly={sources ? !sources.editable_fields.includes("phone") : false}
+                  value={values.phone ?? ""}
+                  onChange={(event) => setField("phone", event.target.value)}
+                />
+              </fieldset>
+              {(!sources || sources.editable_fields.length > 0) && (
+                <FormActions
                   dirty={model.dirty}
                   pending={saveProfile.isPending}
-                  saved={saveProfile.isSuccess}
-                  error={saveProfile.error}
+                  submitLabel={t("common.saveChanges")}
+                  status={
+                    <SaveStatus
+                      dirty={model.dirty}
+                      pending={saveProfile.isPending}
+                      saved={saveProfile.isSuccess}
+                      error={saveProfile.error}
+                    />
+                  }
                 />
-              }
-            />
-          )}
-        </form>
-      </Section>
+              )}
+            </form>
+          </Section>
 
-      {user?.roles && user.roles.length > 1 && (
-        <Section title={t("profile.activeRole")} description={t("profile.roleDescription")}>
-          <ChoiceGroup
-            label={t("profile.activeRole")}
-            value={user.active_role ?? ""}
-            disabled={switchRole.isPending}
-            options={user.roles.map((role) => ({ value: role, label: roleLabel(role) }))}
-            onChange={(role) => {
-              if (role === user.active_role) return;
-              confirm({
-                title: t("profile.changeRoleTitle"),
-                description: t("profile.changeRoleDescription"),
-                confirmLabel: t("profile.changeRole"),
-                onConfirm: () => switchRole.mutateAsync(role),
-              });
-            }}
-          />
-        </Section>
+          <ContactVerification />
+        </>
+      ) : (
+        <>
+          {user?.roles && user.roles.length > 1 && (
+            <Section title={t("profile.activeRole")} description={t("profile.roleDescription")}>
+              <ChoiceGroup
+                label={t("profile.activeRole")}
+                value={user.active_role ?? ""}
+                disabled={switchRole.isPending}
+                options={user.roles.map((role) => ({ value: role, label: roleLabel(role) }))}
+                onChange={(role) => {
+                  if (role === user.active_role) return;
+                  confirm({
+                    title: t("profile.changeRoleTitle"),
+                    description: t("profile.changeRoleDescription"),
+                    confirmLabel: t("profile.changeRole"),
+                    onConfirm: () => switchRole.mutateAsync(role),
+                  });
+                }}
+              />
+            </Section>
+          )}
+          <Section title={t("language.label")} description={t("language.description")}>
+            <LanguageChoice
+              disabled={language.isPending}
+              onChange={(locale) => language.mutate(locale)}
+            />
+            <FormFeedback
+              status={
+                language.isPending
+                  ? t("language.saving")
+                  : language.isSuccess
+                    ? t("language.saved")
+                    : undefined
+              }
+              saved={language.isSuccess}
+              error={language.error}
+              fallback={t("language.saveError")}
+            />
+          </Section>
+        </>
       )}
-      <Section title={t("language.label")} description={t("language.description")}>
-        <LanguageChoice
-          disabled={language.isPending}
-          onChange={(locale) => language.mutate(locale)}
-        />
-        <FormFeedback
-          status={
-            language.isPending
-              ? t("language.saving")
-              : language.isSuccess
-                ? t("language.saved")
-                : undefined
-          }
-          saved={language.isSuccess}
-          error={language.error}
-          fallback={t("language.saveError")}
-        />
-      </Section>
-      <ContactVerification />
 
       {photoFile && (
         <AvatarCropDialog

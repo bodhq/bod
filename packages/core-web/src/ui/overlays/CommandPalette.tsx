@@ -16,6 +16,7 @@ export interface CommandGroup {
   items: PageCommand[];
 }
 
+// pro hledani registrovanych cilu a prikazu, pro vyber hodnoty pouzij Select.
 export function CommandPalette({
   groups,
   pending,

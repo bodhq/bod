@@ -65,6 +65,7 @@ function conflictKey(code: string) {
   }
 }
 
+// pro vydani uctu vybranym osobam, pred potvrzenim zkontroluj rozsah.
 export function IssueAccounts({
   recipients,
   reactivate = false,
@@ -311,6 +312,7 @@ export function IssueAccounts({
   );
 }
 
+// pro pozvanku k uctu, nezamenuj ji za aktivni prihlaseni.
 export function Invitation({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation("school");
   const query = useQuery(registryQueries.invitation(id));

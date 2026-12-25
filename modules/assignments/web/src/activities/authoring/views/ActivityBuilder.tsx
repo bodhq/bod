@@ -38,6 +38,7 @@ const newQuestion = (source?: QuestionDraft): QuestionDraft => ({
 });
 const optionsOf = (values: string[]) => values.map((value) => value.trim());
 
+// pro tvorbu aktivity, spusteni ponech v samostatnem kroku.
 export function ActivityBuilder({
   previous,
   onClose,

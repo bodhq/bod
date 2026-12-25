@@ -27,6 +27,7 @@ import {
 import { useOutbox } from "../../messages/components/Outbox";
 import { eventLabel } from "../../references/event-label";
 
+// pro kratky nahled vlakna, plny text otevri v konverzaci.
 export function ConversationPreview({
   conversation,
   channel = false,
@@ -62,6 +63,7 @@ export function ConversationPreview({
   return text ? <small>{text}</small> : null;
 }
 
+// pro cas u konverzace, zachovej lokalni format.
 export function ConversationTime({ conversation }: { conversation: ConversationView }) {
   const activity = conversation.last_activity_at ?? conversation.last_message?.created_at;
   return activity ? (
@@ -73,6 +75,7 @@ export function ConversationTime({ conversation }: { conversation: ConversationV
   ) : null;
 }
 
+// pro jednu konverzaci v seznamu, pro nalezenou zpravu pouzij MessageResult.
 export function ConversationRow({
   conversation,
   onOpen,

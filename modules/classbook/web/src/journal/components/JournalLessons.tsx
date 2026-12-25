@@ -33,7 +33,7 @@ export function JournalLessons({ model }: { model: ReturnType<typeof useLessonJo
         <span className="journal-lesson-label">
           <span className="journal-lesson-metadata">
             <ValueText>{period}</ValueText>
-            <ValueText tone={page.entry?.status === "signed" ? "success" : "neutral"}>
+            <ValueText emphasis tone={page.entry?.status === "signed" ? "success" : "neutral"}>
               {status}
             </ValueText>
           </span>

@@ -23,10 +23,12 @@ interface DateTimeRangeProps extends RangeProps {
   endForStart?: (start: string) => string;
 }
 
+// pro dvojici casu bez data, pro jeden cas pouzij TimePicker.
 export function TimeRangePicker(props: RangeProps) {
   return <ClockRangePicker {...props} timeOnly />;
 }
 
+// pro interval vcetne dat a casu, celodennimu rozsahu staci DateRangePicker.
 export function DateTimeRangePicker(props: DateTimeRangeProps) {
   return <ClockRangePicker {...props} />;
 }

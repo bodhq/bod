@@ -2,6 +2,7 @@ import type { ChannelRead, ConversationView, MessageView } from "@bod/api-client
 
 import {
   NavigationButton,
+  playMotion,
   SettingsList,
   SwitchField,
   useContainerMatch,
@@ -92,6 +93,18 @@ export function ConversationDetail({
   const previousMode = useRef(mode);
   useLayoutEffect(() => {
     const focused = document.activeElement;
+    // pri zmene sekce uvnitr otevreneho panelu zustane jeho sirka na miste
+    const motion =
+      mode && previousMode.current && previousMode.current !== mode && contextPanel.current
+        ? playMotion(
+            contextPanel.current,
+            [
+              { opacity: 0.65, translate: "0.5rem 0" },
+              { opacity: 1, translate: "none" },
+            ],
+            "control",
+          )
+        : undefined;
     if (mode && mode !== previousMode.current) {
       if (
         focused instanceof HTMLElement &&
@@ -112,6 +125,7 @@ export function ConversationDetail({
       }
     }
     previousMode.current = mode;
+    return () => motion?.cancel();
   }, [mode]);
   const closePanel = useCallback(() => {
     if (split) session.panelClosed = true;
@@ -200,7 +214,8 @@ export function ConversationDetail({
                 ? t("channelThread", { name: channel.name })
                 : t("relatedReplies")
           }
-          className="communication-context-panel"
+          className="communication-context-panel ui-context-pane"
+          data-docked="end"
           aria-hidden={!mode || undefined}
           inert={!mode || undefined}
         >

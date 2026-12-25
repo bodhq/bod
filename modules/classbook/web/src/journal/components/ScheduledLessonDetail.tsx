@@ -1,10 +1,8 @@
 import type { LessonStudent } from "@bod/api-client/types.gen";
 
 import {
-  Badge,
   Button,
   ButtonLink,
-  DateBadge,
   DateText,
   DetailList,
   DetailSection,
@@ -191,8 +189,8 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
         status={
           recorded && (
             <>
-              <Badge
-                kind="status"
+              <ValueText
+                emphasis
                 tone={recorded.status === "signed" ? "success" : "neutral"}
                 title={
                   recorded.signed_at
@@ -205,9 +203,9 @@ export function ScheduledLessonDetail({ lesson, student, schedule, targets }: Le
                 {recorded.status === "signed"
                   ? moduleI18n.t("classbook:copy.signedRecord")
                   : moduleI18n.t("classbook:copy.draftRecord")}
-              </Badge>
+              </ValueText>
               {recorded.signed_at && (
-                <DateBadge
+                <DateText
                   value={recorded.signed_at}
                   label={moduleI18n.t("classbook:copy.signed2")}
                 />

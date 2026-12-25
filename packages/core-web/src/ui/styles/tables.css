@@ -1,65 +1,124 @@
 @layer components {
+  /* pruh patri zaznamu, vlozeny detail poradi neposouva */
+  :root[data-row-guides="striped"] {
+    --row-guide: color-mix(in srgb, var(--color-text-primary) 5%, var(--theme-surface-100));
+  }
+  :where(.record-list, .ui-group-list, .ui-plain-list)
+    > :nth-child(even of .record-list-item, .ui-record-row) {
+    background-color: var(--row-guide, transparent);
+    &:last-child {
+      border-end-start-radius: var(--radius-group);
+      border-end-end-radius: var(--radius-group);
+    }
+  }
+  :where(.ui-plain-list, .ui-selection-list)
+    > :nth-child(even of li:has(> .ui-selection)):not(:has(> [aria-pressed="true"])) {
+    background-color: var(--row-guide, transparent);
+    border-radius: var(--radius-group);
+  }
   .ui-data-table {
-    container-type: inline-size;
-    min-width: 0;
-    background-color: var(--theme-surface-100);
+    container: data-table / inline-size;
+    min-inline-size: 0;
+    background: var(--theme-surface-100);
     border-radius: var(--radius-group);
     box-shadow: var(--surface-outline);
   }
-  .ui-data-table table {
+  .ui-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
     table-layout: fixed;
-  }
-  .ui-data-table :where(th, td) {
-    vertical-align: middle;
-    overflow-wrap: anywhere;
-    padding: var(--context-inset) var(--section-gap);
+    font-size: var(--bod-type-control);
     line-height: var(--leading-control);
+    text-align: start;
+    --table-inset: clamp(var(--bod-space-3), 2cqi, var(--section-gap));
+  }
+  .ui-table :where(th, td) {
+    padding: var(--bod-space-3) var(--table-inset);
+    vertical-align: middle;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  /* misto pro oblouk potrebuji jen krajni bunky */
+  .ui-table tr > :is(th, td):first-child {
+    padding-inline-start: max(var(--table-inset), var(--control-inset-min));
+  }
+  .ui-table tr > :is(th, td):last-child {
+    padding-inline-end: max(var(--table-inset), var(--control-inset-min));
+  }
+  .ui-table thead th {
+    background-color: var(--surface-context);
+    border-block-end: 1px solid var(--divider-section);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-semibold);
+    vertical-align: bottom;
+  }
+  .ui-table thead th:first-child {
+    border-start-start-radius: var(--radius-group);
+  }
+  .ui-table thead th:last-child {
+    border-start-end-radius: var(--radius-group);
+  }
+  .ui-table tbody th {
+    font-weight: var(--bod-type-semibold);
+    color: var(--color-text-primary);
+  }
+  .ui-table tbody tr:where(:not(:last-child)) > :is(th, td) {
+    border-block-end: 1px solid var(--divider-row);
+  }
+  .ui-table tbody tr:last-child > :first-child {
+    border-end-start-radius: var(--radius-group);
+  }
+  .ui-table tbody tr:last-child > :last-child {
+    border-end-end-radius: var(--radius-group);
+  }
+  .ui-table tbody tr {
+    --table-row: transparent;
+  }
+  .ui-table tbody tr[data-even] {
+    --table-row: var(--row-guide, transparent);
+  }
+  .ui-table tbody tr[data-detail] {
+    --table-row: var(--surface-context);
+  }
+  @media (hover: hover) {
+    .ui-table tbody tr:where(:not([data-detail], [aria-hidden], [data-selected])):hover {
+      --table-row: var(--surface-row-hover);
+    }
+  }
+  .ui-table tbody tr:where(:not([data-selected], [data-detail])):has(:focus-visible) {
+    --table-row: var(--surface-row-hover);
+  }
+  .ui-table tbody tr[data-selected] {
+    --table-row: var(--selection-background);
+    color: var(--selection-text);
+  }
+  .ui-table tbody tr > :where(th, td) {
+    background-color: var(--table-row, transparent);
   }
   .ui-data-table-value {
     min-width: 0;
     white-space: pre-wrap;
   }
-  .ui-data-table [data-numeric] .ui-data-table-value {
+  .ui-table [data-numeric] {
+    text-align: end;
     font-variant-numeric: tabular-nums;
+  }
+  .ui-table [data-numeric] .ui-data-table-value {
     font-weight: var(--bod-type-medium);
   }
-  .ui-data-table thead th {
-    padding-block: var(--bod-space-3);
-    vertical-align: bottom;
-    letter-spacing: var(--tracking-label);
+  .ui-table:has(thead th:nth-child(6)) {
+    --table-inset: clamp(var(--bod-space-2), 1cqi, var(--context-inset));
   }
-  @media (hover: hover) {
-    .ui-data-table tbody tr:not(:has(.ui-data-table-detail)):hover {
-      background-color: var(--surface-row-hover);
-    }
+  .ui-table thead tr:has(th:nth-child(6)):not(:has(.ui-data-table-actions)) th:first-child {
+    width: 20%;
   }
-  .ui-data-table tbody tr:focus-within {
-    background-color: var(--surface-row-hover);
+  .ui-data-table[data-compact] .ui-table {
+    --table-inset: var(--bod-space-3);
   }
-  .ui-data-table tbody th {
-    color: var(--color-text-primary);
-    font-size: var(--bod-type-control);
-    font-weight: var(--bod-type-semibold);
-  }
-  @container (width > 52rem) {
-    .ui-data-table [data-numeric] {
-      text-align: end;
-    }
-    .ui-data-table table:has(thead th:nth-child(6)) :where(th, td) {
-      padding-inline: clamp(var(--bod-space-2), 1cqi, var(--context-inset));
-    }
-    .ui-data-table thead tr:has(th:nth-child(6)):not(:has(.ui-data-table-actions)) th:first-child {
-      width: 20%;
-    }
-    .ui-data-table[data-compact="true"] :where(th, td) {
-      padding: var(--bod-space-1) var(--bod-space-3);
-    }
-    .ui-data-table[data-compact="true"] thead th {
-      padding-block: var(--bod-space-3);
-    }
-  }
-  .ui-data-table tr:has(.ui-data-table-detail) {
-    background: var(--theme-surface-200);
+  .ui-data-table[data-compact] tbody :where(th, td) {
+    padding-block: var(--bod-space-2);
   }
   .ui-data-table-detail {
     grid-column: 1 / -1;
@@ -67,47 +126,87 @@
   .ui-data-table-actions {
     width: 12rem;
   }
-  .ui-data-table tbody tr:last-child > :first-child {
-    border-end-start-radius: var(--radius-group);
-  }
-  .ui-data-table tbody tr:last-child > :last-child {
-    border-end-end-radius: var(--radius-group);
-  }
   .ui-data-table-label {
     display: none;
   }
   .ui-data-table-empty {
     color: var(--color-text-secondary);
   }
-  @container (max-width: 52rem) {
-    .ui-data-table table,
-    .ui-data-table tbody {
+  .ui-data-table[data-selectable] {
+    .ui-table tbody tr {
+      position: relative;
+    }
+    .ui-table thead th[data-numeric] {
+      width: 34%;
+    }
+    .ui-table tbody th {
+      height: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    }
+    .ui-record-target {
+      display: flex;
+      align-items: center;
+      gap: var(--bod-space-2);
+      width: 100%;
+      color: inherit;
+      overflow-wrap: anywhere;
+    }
+    .ui-record-target svg {
+      flex-shrink: 0;
+      color: var(--color-text-secondary);
+    }
+    .ui-record-target[aria-pressed="true"],
+    .ui-record-target[aria-pressed="true"] svg {
+      color: var(--selection-text);
+    }
+    .ui-record-target::after {
+      inset: 0;
+      border-radius: var(--radius-group);
+      outline-offset: calc(-1 * var(--focus-ring-width));
+    }
+  }
+  /* na uzke plose zachovame stejny radek i jeho akce a precteme popisky u hodnot */
+  .ui-data-table[data-stacked] {
+    .ui-table,
+    tbody {
       display: block;
     }
-    .ui-data-table thead {
+    thead {
       position: absolute;
       width: 1px;
       height: 1px;
       overflow: hidden;
       clip-path: inset(50%);
     }
-    .ui-data-table tbody tr {
+    tbody tr {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--bod-space-3) var(--bod-space-4);
       padding: var(--context-inset);
+      background-color: var(--table-row, transparent);
     }
-    .ui-data-table[data-compact="true"] tbody tr {
-      padding: var(--bod-space-3) var(--bod-space-2);
+    tbody tr:first-child {
+      border-start-start-radius: var(--radius-group);
+      border-start-end-radius: var(--radius-group);
     }
-    .ui-data-table tbody :where(th, td) {
+    tbody tr:last-child {
+      border-end-end-radius: var(--radius-group);
+      border-end-start-radius: var(--radius-group);
+    }
+    tbody tr:not(:last-child) {
+      border-block-end: 1px solid var(--divider-row);
+    }
+    .ui-table tbody tr > :is(th, td) {
       display: block;
       padding: 0;
       width: auto;
+      height: auto;
       min-width: 0;
+      border: 0;
+      text-align: start;
+      background: transparent;
     }
-    .ui-data-table tbody th,
-    .ui-data-table tbody .ui-data-table-actions {
+    tbody th,
+    tbody .ui-data-table-actions {
       grid-column: 1 / -1;
     }
     .ui-data-table-label {
@@ -117,21 +216,17 @@
       font-weight: var(--bod-type-medium);
       margin-bottom: var(--bod-space-1);
     }
-    .ui-data-table tbody tr:last-child {
-      border-end-end-radius: var(--radius-group);
-      border-end-start-radius: var(--radius-group);
-    }
-    .ui-data-table tbody .ui-data-table-actions:empty,
-    .ui-data-table tbody th .ui-data-table-label {
+    tbody .ui-data-table-actions:empty,
+    tbody th .ui-data-table-label {
       display: none;
     }
   }
-  @container (max-width: 24rem) {
-    .ui-data-table tbody tr {
+  @container data-table (max-width: 24rem) {
+    .ui-data-table[data-stacked] tbody tr {
       grid-template-columns: minmax(0, 1fr);
       row-gap: var(--bod-space-2);
     }
-    .ui-data-table tbody td[data-numeric] {
+    .ui-data-table[data-stacked] .ui-table tbody tr > td[data-numeric] {
       display: grid;
       grid-template-columns: minmax(0, 1fr) fit-content(48%);
       align-items: baseline;
@@ -144,9 +239,6 @@
       text-align: end;
     }
   }
-}
-
-@layer components {
   .ui-data-table-prose {
     display: -webkit-box;
     -webkit-box-orient: vertical;

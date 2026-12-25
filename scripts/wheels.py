@@ -1,25 +1,22 @@
 """Build a module wheelhouse from the shared lock for the production runtime."""
 
 import os
-import subprocess
 import tomllib
 from pathlib import Path
 
 from deploy.manager.images import PYTHON_IMAGE
+from scripts.build import capture, command
 
 
 def export(*arguments: str) -> str:
-    return subprocess.check_output(
-        [
-            "uv",
-            "export",
-            "--frozen",
-            "--no-dev",
-            "--no-emit-workspace",
-            "--no-header",
-            *arguments,
-        ],
-        text=True,
+    return capture(
+        "uv",
+        "export",
+        "--frozen",
+        "--no-dev",
+        "--no-emit-workspace",
+        "--no-header",
+        *arguments,
     )
 
 
@@ -37,33 +34,30 @@ def bundle(name: str, target: Path, architecture: str) -> None:
     (target / "requirements.txt").write_text(requirements)
     if not requirements.strip():
         return
-    subprocess.run(
-        [
-            "docker",
-            "run",
-            "--rm",
-            "--platform",
-            f"linux/{architecture}",
-            "--user",
-            f"{os.getuid()}:{os.getgid()}",
-            "--mount",
-            f"type=bind,source={target},target=/wheels",
-            "--env",
-            "PIP_NO_CACHE_DIR=1",
-            "--env",
-            "PIP_DISABLE_PIP_VERSION_CHECK=1",
-            PYTHON_IMAGE,
-            "python",
-            "-m",
-            "pip",
-            "download",
-            "--only-binary=:all:",
-            "--require-hashes",
-            "--no-deps",
-            "--dest",
-            "/wheels",
-            "--requirement",
-            "/wheels/requirements.txt",
-        ],
-        check=True,
+    command(
+        "docker",
+        "run",
+        "--rm",
+        "--platform",
+        f"linux/{architecture}",
+        "--user",
+        f"{os.getuid()}:{os.getgid()}",
+        "--mount",
+        f"type=bind,source={target},target=/wheels",
+        "--env",
+        "PIP_NO_CACHE_DIR=1",
+        "--env",
+        "PIP_DISABLE_PIP_VERSION_CHECK=1",
+        PYTHON_IMAGE,
+        "python",
+        "-m",
+        "pip",
+        "download",
+        "--only-binary=:all:",
+        "--require-hashes",
+        "--no-deps",
+        "--dest",
+        "/wheels",
+        "--requirement",
+        "/wheels/requirements.txt",
     )

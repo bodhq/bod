@@ -22,6 +22,6 @@
     "tailwindcss": "^4"
   },
   "scripts": {
-    "build": "BOD_MODULE=timetable pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=timetable corepack pnpm --filter @bod/web build"
   }
 }

@@ -1,6 +1,7 @@
 import type { EventRead } from "@bod/api-client";
 
 import { DateText, schoolDay, timeLabel, useTranslation } from "@bod/core";
+// pro termin udalosti vcetne celodennich udalosti, pro upravu pouzij casova pole.
 export function EventTime({ event }: { event: EventRead }) {
   const { t } = useTranslation("calendar");
   const start = schoolDay(event.starts_at);

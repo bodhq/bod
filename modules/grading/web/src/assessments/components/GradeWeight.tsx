@@ -38,10 +38,12 @@ export function useGradeLabel() {
   };
 }
 
+// jako doprovod vahy, presnou hodnotu uved pres GradeWeightValue.
 export function GradeWeightIcon({ unmapped }: { unmapped?: boolean }) {
   return <Weight aria-hidden="true">{unmapped && <path d="M2 2l20 20" />}</Weight>;
 }
 
+// pro vypis vahy v textu, samotna ikona hodnotu nenahradi.
 export function GradeWeightValue({
   weight,
   unmapped,
@@ -65,6 +67,7 @@ export function GradeWeightValue({
   );
 }
 
+// pro vahu hodnoceni, nezamenuj se samotnou znamkou.
 export function GradeWeight({
   label,
   value,

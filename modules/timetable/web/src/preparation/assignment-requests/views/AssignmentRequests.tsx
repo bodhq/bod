@@ -37,6 +37,7 @@ const actionKeys = {
   reject: "assignmentRequests.reject",
   withdraw: "assignmentRequests.withdraw",
 } as const;
+// pro vstup do zadosti o vyuku, zachovej navrat do planu.
 export function AssignmentRequestsButton() {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
@@ -58,6 +59,7 @@ export function AssignmentRequestsButton() {
     </>
   );
 }
+// pro zadosti k vyuce v planu, odlis je od suplovani.
 export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
   const { t } = useTranslation("timetable");
   const can = usePermissions();
@@ -130,7 +132,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
           <Button onClick={() => setCreate(true)}>{t("assignmentRequests.create")}</Button>
         )}
       </div>
-      {query.isPending || query.isFetching ? (
+      {query.isPending ? (
         <LoadingState />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
@@ -175,6 +177,7 @@ export function AssignmentRequests({ onClose }: { onClose?: () => void }) {
             >
               {summary(row)}
               <ValueText
+                emphasis
                 tone={
                   row.status === "approved"
                     ? "success"

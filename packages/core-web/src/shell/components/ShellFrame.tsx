@@ -6,11 +6,13 @@ import { cs } from "../../i18n";
 import { Logo } from "../../ui/brand/Logo";
 import { ProfilePreview } from "../../ui/feedback/ProfilePreview";
 import { Skeleton } from "../../ui/feedback/Skeleton";
+import { TaskOutlet } from "../../ui/layout/TaskPage";
 import { WorkspaceLoading } from "../../ui/layout/WorkspaceLoading";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { contextFallback } from "../../ui/overlays/context-menu";
 import { Tooltip } from "../../ui/overlays/Tooltip";
 
+// pro vnejsi ram aplikace, v agende pouzij ModuleLayout.
 export function ShellFrame({
   sidebar,
   header,
@@ -41,7 +43,7 @@ export function ShellFrame({
       <div className="app-shell-content">
         {header}
         <main id="main-content" tabIndex={-1} className="app-main">
-          {children}
+          {placeholder ? children : <TaskOutlet>{children}</TaskOutlet>}
         </main>
       </div>
       {after}
@@ -49,6 +51,7 @@ export function ShellFrame({
   );
 }
 
+// pri prvnim nacteni navigace, pri obnove zachovej odkazy.
 export function SidebarNavigationPlaceholder() {
   return (
     <div className="nav-list sidebar-placeholder" aria-hidden="true" inert>
@@ -64,6 +67,7 @@ export function SidebarNavigationPlaceholder() {
   );
 }
 
+// na uzke obrazovce pro pristup k nabidce, odkazy agendy ponech v jejim zahlavi.
 export function MobileBar({
   menu,
   title,
@@ -88,6 +92,7 @@ export function MobileBar({
   );
 }
 
+// pro spodni cast navigace, akce agendy ponech u obsahu.
 export function SidebarFooter({ children }: { children: ReactNode }) {
   return (
     <div className="sidebar-bottom">
@@ -96,6 +101,7 @@ export function SidebarFooter({ children }: { children: ReactNode }) {
   );
 }
 
+// pri cekani na ucet, pro odhlaseny stav pouzij prihlaseni.
 export function AccountPlaceholder() {
   return (
     <span className="nav-link sidebar-account" inert>
@@ -104,6 +110,7 @@ export function AccountPlaceholder() {
   );
 }
 
+// pri nacitani oznameni, prazdny seznam zobraz samostatne.
 export function SidebarNotificationPlaceholder() {
   return (
     <span className="nav-link sidebar-notifications" aria-hidden="true" inert>

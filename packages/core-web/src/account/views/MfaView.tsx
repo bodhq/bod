@@ -1,6 +1,7 @@
 import { AuthFrame } from "../../auth/components/AuthFrame";
 import { FactorInput } from "../../auth/components/CodeInput";
 import { authPaths } from "../../auth/routes";
+import { useAuthUser } from "../../auth/store";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useTranslation } from "../../i18n/runtime";
 import { useRouter } from "../../routing";
@@ -17,6 +18,7 @@ import { useMfaSettings } from "../hooks/useMfaSettings";
 
 export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => void }) {
   const { t } = useTranslation();
+  const required = useAuthUser()?.mfa_setup_required;
   const model = useMfaSettings(onEnrollment);
   const { status, enabled, action, enrollment, recovery, save } = model;
   const disabling = enabled && action === "disable";
@@ -35,14 +37,16 @@ export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => v
       ? "identity.enabled"
       : enrollment
         ? "identity.pairingHint"
-        : "identity.startHint";
+        : required
+          ? "identity.requiredHint"
+          : "identity.startHint";
   return (
     <Section
       title={t(recovery ? "identity.codes" : "identity.mfa")}
       description={model.canManage && (status.data || recovery) ? t(description) : undefined}
     >
       {!model.canManage ? (
-        <ErrorState message={t("errors.AUTH_FORBIDDEN")} />
+        <ErrorState message={t(required ? "identity.requiredHelp" : "errors.AUTH_FORBIDDEN")} />
       ) : recovery ? (
         <RecoveryCodes codes={recovery} relogin={false} onFinish={model.finish} />
       ) : status.isPending ? (

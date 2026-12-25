@@ -1,6 +1,13 @@
 import type { AgendaImpact, LessonChangesCreate, ScheduleLesson } from "@bod/api-client";
 
-import { Badge, DateText, RecordRow, timeLabel, useRecordCatalog, useTranslation } from "@bod/core";
+import {
+  DateText,
+  RecordRow,
+  timeLabel,
+  useRecordCatalog,
+  useTranslation,
+  ValueText,
+} from "@bod/core";
 
 import { periodTime } from "../../../grid/periods";
 import { usePlanningData } from "../../../workspace/hooks/usePlanningData";
@@ -46,14 +53,26 @@ export function DirectChangeSummary({
             t("substitute.lesson"),
         );
         const group = lesson?.group_name ?? recordName("teaching_groups", lesson?.group_id);
+        const fields = getResource("lesson_changes").fields.filter(
+          (field) =>
+            field.name !== "lesson_occurrence_id" &&
+            field.name !== "change_type" &&
+            field.name !== "room_changed" &&
+            (change[field.name as keyof LessonChangesCreate] != null ||
+              (field.name === "replacement_room_id" && change.room_changed)),
+        );
         return (
           <RecordRow
             key={change.lesson_occurrence_id}
             title={group ? t("analysis.source", { subject, group }) : subject}
             metadata={
-              <Badge kind="status" tone={change.change_type === "cancelled" ? "warning" : "info"}>
-                {t(change.change_type === "cancelled" ? "detail.cancelled" : "detail.modified")}
-              </Badge>
+              <ValueText emphasis tone={change.change_type === "cancelled" ? "warning" : "info"}>
+                {t(
+                  change.change_type === "cancelled"
+                    ? "substitute.proposedCancellation"
+                    : "substitute.proposedChange",
+                )}
+              </ValueText>
             }
           >
             {lesson && (
@@ -73,17 +92,9 @@ export function DirectChangeSummary({
             <LessonImpacts
               impacts={impacts.filter((item) => item.occurrence_id === change.lesson_occurrence_id)}
             />
-            <ul>
-              {getResource("lesson_changes")
-                .fields.filter(
-                  (field) =>
-                    field.name !== "lesson_occurrence_id" &&
-                    field.name !== "change_type" &&
-                    field.name !== "room_changed" &&
-                    (change[field.name as keyof LessonChangesCreate] != null ||
-                      (field.name === "replacement_room_id" && change.room_changed)),
-                )
-                .map((field) => {
+            {fields.length > 0 && (
+              <ul>
+                {fields.map((field) => {
                   const value = change[field.name as keyof LessonChangesCreate];
                   const target = planning
                     .rows(
@@ -121,7 +132,8 @@ export function DirectChangeSummary({
                     </li>
                   );
                 })}
-            </ul>
+              </ul>
+            )}
           </RecordRow>
         );
       })}

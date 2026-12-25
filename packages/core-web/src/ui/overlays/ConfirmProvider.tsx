@@ -18,6 +18,7 @@ interface Confirmation {
   onCancel?: () => void;
 }
 const ConfirmContext = createContext<((options: Confirmation) => void) | null>(null);
+// pro sdilene potvrzovani v koreni aplikace, nevytvarej instanci pro kazdou akci.
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [request, setRequest] = useState<Confirmation | null>(null);
@@ -45,6 +46,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       <Dialog
         open={!!request}
+        dismissOnBackdrop
         onClose={close}
         title={request?.title ?? t("common.confirmation")}
         description={request?.description}

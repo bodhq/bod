@@ -12,7 +12,7 @@
     container: journal / inline-size;
   }
   .journal-workbench {
-    --split-columns: clamp(22rem, 32cqi, 24rem) minmax(0, 1fr);
+    --split-columns: var(--context-pane-width) minmax(0, 1fr);
   }
   .journal-context {
     align-content: start;
@@ -37,10 +37,16 @@
     flex: 1;
   }
   .journal-desktop,
-  .journal-day,
   .journal-tools[data-open="false"],
   .journal-filters[data-open="false"] {
     display: none;
+  }
+  @container journal (width < 48rem) {
+    .journal-workbench .journal-context {
+      position: static;
+      max-block-size: none;
+      overflow: visible;
+    }
   }
   @container journal (min-width: 34rem) and (width < 48rem) {
     .journal-tools {
@@ -51,15 +57,15 @@
     .journal-context {
       gap: var(--bod-space-4);
     }
-    .journal-desktop,
-    .journal-day {
+    .journal-desktop {
       display: block;
     }
     .journal-tools[data-open],
     .journal-filters[data-open] {
       display: grid;
     }
-    .journal-mobile {
+    .journal-mobile,
+    .journal-quick-select > .journal-mobile {
       display: none;
     }
   }
@@ -99,16 +105,6 @@
 }
 
 @layer components {
-  @container student (width < 30rem) {
-    .attendance-details > .attendance-statuses {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @container student (width < 14rem) {
-    .attendance-details > .attendance-statuses {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
   .lesson-sheet,
   .lesson-form,
   .lesson-fields,
@@ -186,7 +182,6 @@
     font-size: var(--bod-type-small);
   }
   .attendance-person {
-    container: student / inline-size;
     border-block-end: 1px solid var(--color-border);
     scroll-margin-block: var(--bod-space-4) 9rem;
   }
@@ -202,7 +197,7 @@
     flex-wrap: wrap;
     min-inline-size: 0;
     align-items: center;
-    column-gap: var(--bod-space-2);
+    gap: var(--bod-space-1) var(--bod-space-2);
   }
   .attendance-identity > :is(.checkbox-field, .attendance-name) {
     flex: 1 1 6rem;
@@ -217,7 +212,13 @@
     font-size: var(--bod-type-small);
     margin-inline-start: auto;
   }
+  .attendance-details > .ui-field {
+    flex: 1 1 8rem;
+  }
   .attendance-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     gap: var(--bod-space-3);
     padding-block: var(--bod-space-2) var(--bod-space-4);
     overflow-wrap: anywhere;
@@ -302,37 +303,6 @@
   }
   .attendance-review {
     container: review / inline-size;
-  }
-  .review-students {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-  .review-student {
-    flex: 1;
-    text-align: start;
-    overflow-wrap: anywhere;
-  }
-  .review-student-title {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--bod-space-2);
-    align-items: baseline;
-  }
-  .review-student-title > strong {
-    font-size: var(--bod-type-control);
-  }
-  @container review (width > 56rem) {
-    .review-detail {
-      border-inline-start: 1px solid var(--color-border);
-      padding-inline-start: var(--section-gap);
-    }
-    .review-students {
-      max-block-size: max(22rem, 55dvh);
-      overflow-y: auto;
-      padding: var(--bod-space-1);
-      scrollbar-gutter: stable;
-    }
   }
   @container review (width <= 56rem) {
     .attendance-review[data-detail="true"] > .review-toolbar {

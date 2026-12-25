@@ -10,7 +10,7 @@ import { OwnAttendance } from "@modules/classbook/attendance/components/OwnAtten
 import { ExcuseInbox } from "@modules/classbook/excuses/components/ExcuseInbox";
 import { LessonPage } from "@modules/classbook/journal/views/LessonPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { getMyAttendance } from "../../../../modules/classbook/web/src/attendance/api";
@@ -21,7 +21,7 @@ import {
   updateLesson,
 } from "../../../../modules/classbook/web/src/journal/api";
 import { getResource, resources, workflows } from "../../fixtures/catalog";
-import { chooseOption, render } from "../../render";
+import { chooseOption, openActions, render } from "../../render";
 
 vi.mock("@core/ui/overlays/ConfirmProvider", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@core/routing", async (importOriginal) => ({
@@ -121,7 +121,13 @@ it("loads a parent's linked child and selects children by name", async () => {
   expect(screen.queryByLabelText(/Identifikátor/)).toBeNull();
 });
 
-it("saves attendance for the lesson roster without entering student identifiers", async () => {
+it.each([
+  { markAbsent: true, expected: "absent" },
+  { markAbsent: false, expected: "present" },
+])("saves an unrecorded student as $expected when saving the lesson", async ({
+  markAbsent,
+  expected,
+}) => {
   useAuthStore.setState({
     user: {
       id: "teacher",
@@ -156,7 +162,15 @@ it("saves attendance for the lesson roster without entering student identifiers"
     }),
   );
   render(<LessonPage entry={entry} names={{}} onDirtyChange={vi.fn()} />, { wrapper });
-  fireEvent.click(await screen.findByRole("radio", { name: "Chybí: Anna Nováková" }));
+  const checkbox = await screen.findByRole("checkbox", { name: "Chybí: Anna Nováková" });
+  expect(body).toBeUndefined();
+  fireEvent.change(screen.getByLabelText("Probraná látka"), { target: { value: "Zlomky" } });
+  const hint = /Zkontrolujte předvyplněnou přítomnost/;
+  expect(screen.getByText(hint)).toBeVisible();
+  if (markAbsent) {
+    fireEvent.click(checkbox);
+    expect(screen.queryByText(hint)).toBeNull();
+  }
   expect(screen.queryByLabelText("Interní poznámka: Anna Nováková")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Uložit zápis" }));
   await waitFor(() => expect(body).toBeDefined());
@@ -164,7 +178,7 @@ it("saves attendance for the lesson roster without entering student identifiers"
     records: [
       {
         student_id: "anna",
-        status: "absent",
+        status: expected,
         late_minutes: null,
         missed_minutes: null,
         note: null,
@@ -233,9 +247,15 @@ it.each([
     }),
   );
   render(<LessonPage entry={entry} names={{}} onDirtyChange={vi.fn()} />, { wrapper });
-  fireEvent.click(await screen.findByRole("radio", { name: "Pozdě: Anna Nováková" }));
+  const openDetail = async (name: string) => {
+    const menu = openActions(
+      await screen.findByRole("button", { name: "Podrobnosti: Anna Nováková" }),
+    );
+    fireEvent.click(within(menu).getByRole("button", { name, hidden: true }));
+  };
+  await openDetail("Pozdní příchod");
   fireEvent.change(screen.getByLabelText("Zpoždění: Anna Nováková"), { target: { value: "7" } });
-  fireEvent.click(screen.getByRole("button", { name: "Podrobnosti: Anna Nováková" }));
+  await openDetail("Poznámka");
   fireEvent.change(screen.getByLabelText("Interní poznámka: Anna Nováková"), {
     target: { value: "Příjezd autobusem" },
   });
@@ -246,6 +266,7 @@ it.each([
   if (failFirst) {
     await screen.findByText("Docházku se nepodařilo uložit.");
     expect(calls).toEqual(["lesson", "attendance"]);
+    await openDetail("Pozdní příchod");
     expect(screen.getByLabelText("Zpoždění: Anna Nováková")).toHaveValue(7);
     fireEvent.click(screen.getByRole("button", { name: "Uložit a podepsat" }));
   }

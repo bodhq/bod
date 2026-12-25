@@ -2,11 +2,9 @@ import type { Row } from "@bod/core";
 
 import {
   addDays,
-  Button,
   ChoiceGroup,
   DataTable,
   DatePicker,
-  Dialog,
   EmptyState,
   ErrorState,
   Input,
@@ -26,23 +24,7 @@ import { useEffect, useState } from "react";
 
 import { groupInspectionQueries } from "../api";
 
-export function GroupCandidatesButton({ group }: { group: Row }) {
-  const { t } = useTranslation("school");
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        {t("inspection.candidates")}
-      </Button>
-      {open && (
-        <Dialog open size="wide" title={rowLabel(group)} onClose={() => setOpen(false)} showCancel>
-          <CandidateRoster group={group} />
-        </Dialog>
-      )}
-    </>
-  );
-}
-function CandidateRoster({ group }: { group: Row }) {
+export function CandidateRoster({ group }: { group: Row }) {
   const { t } = useTranslation("school");
   const scope = useRecordScope();
   const { getResource } = useRecordCatalog();
@@ -105,6 +87,7 @@ function CandidateRoster({ group }: { group: Row }) {
               }}
             />
             <Input
+              type="search"
               label={t("inspection.search")}
               value={search}
               maxLength={100}

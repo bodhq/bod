@@ -1,4 +1,4 @@
-import type { appearanceDefaults } from "./preferences";
+import type { appearanceDefaults } from "./schema";
 
 // stejne atributy pred spustenim aplikace i po zmene nastaveni v uctu
 export function applyAppearance(appearance: Partial<typeof appearanceDefaults>) {
@@ -10,6 +10,7 @@ export function applyAppearance(appearance: Partial<typeof appearanceDefaults>) 
     "data-density": appearance.density,
     "data-content-width": appearance.contentWidth,
     "data-font": appearance.fontFamily,
+    "data-cursor": appearance.cursor,
     "data-corners": appearance.corners,
     "data-row-guides": appearance.stripedRows === true ? "striped" : "plain",
     "data-reduce-motion": appearance.reduceMotion === true,

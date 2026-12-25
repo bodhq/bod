@@ -26,6 +26,7 @@ function scrollParent(element: HTMLElement) {
   return null;
 }
 
+// pro dalsi davku ze serveru ve stejnem seznamu, pro mistni data pouzij MoreRows.
 export function LoadMore({
   hasMore,
   loaded,
@@ -112,6 +113,7 @@ export function LoadMore({
   );
 }
 
+// pro odkryti dalsich mistnich radku, pro dotaz na server pouzij LoadMore.
 export function MoreRows({
   offset,
   total,

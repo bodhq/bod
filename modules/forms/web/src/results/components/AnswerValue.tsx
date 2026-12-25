@@ -4,6 +4,7 @@ import { dateLabel, formatLocale, StoredAttachments, TextContent, useTranslation
 
 import { blank } from "../../responses/answers";
 
+// pro zobrazeni odpovedi, pro zadani pouzij AnswerInput.
 export function AnswerValue({ field, value }: { field: FormField; value: unknown }) {
   const { t, i18n } = useTranslation("forms");
   if (blank(value)) return t("notAnswered");

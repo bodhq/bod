@@ -4,7 +4,8 @@ import type { useChannelDirectory } from "../api";
 import {
   ActionDropdown,
   Avatar,
-  Button,
+  ClearFiltersButton,
+  CreateButton,
   EmptyState,
   ErrorState,
   Input,
@@ -115,11 +116,11 @@ export function TeamSidebar({
               title={t(term ? "noMatches" : "noTeams")}
               action={
                 term ? (
-                  <NavigationButton size="default" onClick={() => search("")}>
+                  <ClearFiltersButton onClick={() => search("")}>
                     {t("clearSearch")}
-                  </NavigationButton>
+                  </ClearFiltersButton>
                 ) : (
-                  <Button onClick={() => navigate("new")}>{t("newTeam")}</Button>
+                  <CreateButton onClick={() => navigate("new")}>{t("newTeam")}</CreateButton>
                 )
               }
             />

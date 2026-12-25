@@ -1,5 +1,7 @@
 import type { FrontendModule, MessageReference, ModuleExtensions, PluginCatalog } from "@bod/core";
 
+import { warnModule } from "./module-diagnostics";
+
 // kazdy jednohodnotovy vstup ma v aktualni distribuci jednoho poskytovatele
 const owners = {
   "access.account-actions": "school",
@@ -58,7 +60,7 @@ export function collectModuleExtensions(
   for (const { id, extensionVersion, extensions: contributions } of modules) {
     // puvodni balicky pouzivaly prvni kontrakt bez cisla verze
     if (extensionVersion !== undefined && extensionVersion !== 1) {
-      console.warn("unsupported_extension_version", { id, extensionVersion });
+      warnModule({ code: "unsupported_extension_version", id, extensionVersion });
       continue;
     }
     for (const [key, value] of Object.entries(contributions ?? {})) {
@@ -82,14 +84,14 @@ export function collectModuleExtensions(
       } else {
         providers.set(key, [id]);
         if (validContribution(id, key, value)) extensions[key] = value;
-        else console.warn("invalid_module_extension", { id, key });
+        else warnModule({ code: "invalid_module_extension", id, key });
       }
     }
   }
   // nejednoznacny klic vynechame, ostatni rozsireni zustanou dostupna
   for (const [extension, owners] of providers) {
     if (owners.length > 1) {
-      console.warn("duplicate_module_extension", { extension, providers: owners.sort() });
+      warnModule({ code: "duplicate_module_extension", extension, providers: owners });
     }
   }
   extensions["access.audit-titles"] = auditTitles;

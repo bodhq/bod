@@ -11,6 +11,7 @@ type SummaryProps = {
   roomName?: (id: string) => string;
 };
 
+// pro strucny prehled pravidla, upravy ponech ve formulari.
 export function RuleSummary(props: SummaryProps) {
   const format = useRuleSummary();
   return format(props);

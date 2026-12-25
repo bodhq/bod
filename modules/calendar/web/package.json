@@ -20,6 +20,6 @@
     "@types/react-dom": "^19"
   },
   "scripts": {
-    "build": "BOD_MODULE=calendar pnpm --filter @bod/web build"
+    "build": "BOD_MODULE=calendar corepack pnpm --filter @bod/web build"
   }
 }

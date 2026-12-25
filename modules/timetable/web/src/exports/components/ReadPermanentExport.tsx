@@ -53,6 +53,7 @@ function ReadDialog({ name, className, onClose, ...selection }: Props & { onClos
   );
   return (
     <Dialog
+      dismissOnBackdrop
       open
       size="wide"
       title={t("permanent.open")}

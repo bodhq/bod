@@ -18,21 +18,23 @@ import { alphabeticalGroupCounts } from "../group-roster";
 
 export function useAutomaticGroupBuilder({
   open,
+  initialClassId = "",
   classes,
   context,
   onCreated,
 }: {
   open: boolean;
+  initialClassId?: string;
   classes: Row[];
   context: GroupContext;
   onCreated: (id: string) => void;
 }) {
-  useModuleTranslation("school");
+  const { t } = useModuleTranslation("school");
   const { getResource, getWorkflow } = useRecordCatalog();
   const refresh = useWorkspaceRefresh();
   const scope = useRecordScope();
   const [source, setSource] = useState("");
-  const [classId, setClassId] = useState("");
+  const [classId, setClassId] = useState(initialClassId);
   const [method, setMethod] = useState("alphabetical");
   const [divisionName, setDivisionName] = useState("");
   const [count, setCount] = useState(2);
@@ -72,11 +74,13 @@ export function useAutomaticGroupBuilder({
       });
   const groupKey = (position: number) =>
     String(effectiveGroups[position]?.id ?? `target-position-${position + 1}`);
+  const defaultName = (index: number) =>
+    t("automatic.defaultName", {
+      name: classroom ? rowLabel(classroom) : t("copy.class"),
+      number: index + 1,
+    });
   const groupName = (index: number) =>
-    existing
-      ? rowLabel(effectiveGroups[index] ?? {})
-      : names[index]?.trim() ||
-        `${classroom ? rowLabel(classroom) : moduleI18n.t("school:copy.class")}, skupina ${index + 1}`;
+    existing ? rowLabel(effectiveGroups[index] ?? {}) : names[index]?.trim() || defaultName(index);
   const enrollments = context.enrollments.filter(
     (row) =>
       row.class_id === classroom?.id &&
@@ -107,6 +111,8 @@ export function useAutomaticGroupBuilder({
     ["specialization", "study_field"].includes(selectedMethod) &&
     specializationIds.some((id) => !id || groupIndex(id) < 0 || groupIndex(id) >= groupCount);
   const earliest = String(existing?.effective_from ?? scope?.interval.start ?? "");
+  const uniqueNames =
+    new Set(Array.from({ length: groupCount }, (_, index) => groupName(index))).size === groupCount;
   const valid =
     !!scope &&
     !!classroom &&
@@ -118,7 +124,7 @@ export function useAutomaticGroupBuilder({
     groupCount <= enrollments.length &&
     !uncovered &&
     (!affected.length || confirmRecompute) &&
-    new Set(Array.from({ length: groupCount }, (_, index) => groupName(index))).size === groupCount;
+    uniqueNames;
   const generate = useMutation({
     mutationFn: async () => {
       if (!valid || !scope || !classroom)
@@ -186,7 +192,7 @@ export function useAutomaticGroupBuilder({
   });
   const reset = () => {
     setSource("");
-    setClassId("");
+    setClassId(initialClassId);
     setMethod("alphabetical");
     setDivisionName("");
     setCount(2);
@@ -204,7 +210,7 @@ export function useAutomaticGroupBuilder({
   return {
     dirty:
       !!source ||
-      !!classId ||
+      classId !== initialClassId ||
       method !== "alphabetical" ||
       !!divisionName ||
       count !== 2 ||
@@ -222,6 +228,9 @@ export function useAutomaticGroupBuilder({
     setDivisionName,
     count,
     setCount,
+    names,
+    defaultName,
+    uniqueNames,
     setNames,
     setMapping,
     day,
@@ -233,7 +242,9 @@ export function useAutomaticGroupBuilder({
     prepared,
     createdGroups,
     queries,
-    divisions,
+    divisions: divisions.filter(
+      (row) => row.method !== "manual" && classes.some((item) => item.id === row.class_id),
+    ),
     existing,
     classroom,
     selectedMethod,

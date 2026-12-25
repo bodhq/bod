@@ -1,8 +1,20 @@
 import { ProgressMeter, useTranslation } from "@bod/core";
 
-export function SignedProgress({ signed, total }: { signed: number; total: number }) {
+// pro pocet podpisu vuci celku, nezamenuj s poctem precteni.
+export function SignedProgress({
+  signed,
+  total,
+  period,
+}: {
+  signed: number;
+  total: number;
+  period: "day" | "month";
+}) {
   const { t } = useTranslation("overview");
-  const label = t("day.signedCount", { count: signed, total });
+  const label = t(period === "day" ? "day.signedCount" : "tasks.signedCount", {
+    count: signed,
+    total,
+  });
   return (
     <div className="overview-progress">
       <span className="overview-note">{label}</span>

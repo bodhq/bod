@@ -36,6 +36,7 @@ export function useMediaSelection() {
   };
 }
 
+// pro dosud neodeslane soubory, ulozene zobraz pres StoredAttachments.
 export function AttachmentQueue({
   files,
   onChange,
@@ -66,6 +67,7 @@ export function AttachmentQueue({
   );
 }
 
+// pro pridani souboru, omezeni typu a poctu predej podle agendy.
 export function AttachmentPicker({
   files,
   onChange,

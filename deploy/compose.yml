@@ -103,6 +103,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Set ALLOWED_ORIGINS to the public HTTPS origin}
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?Missing identity encryption key}
+      BOD_REGISTRY_REPORT_ACCESS: ${BOD_REGISTRY_REPORT_ACCESS:-legacy}
       REQUIRE_PRIVILEGED_MFA: ${REQUIRE_PRIVILEGED_MFA:-false}
 
       # skolni instalace muze bezet i bez odesilani upozorneni
@@ -119,6 +120,13 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
 
+      # bez hodnoty v config.env pouzije server vlastni vychozi limity
+      SESSION_IDLE_DAYS:
+      SESSION_REFRESH_THRESHOLD_DAYS:
+      SESSION_ACTIVITY_INTERVAL_SECONDS:
+      LOGIN_MAX_FAILURES:
+      LOGIN_IP_MAX_FAILURES:
+      LOGIN_LOCK_MINUTES:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DEBUG: "false"
       MEDIA_ROOT: /var/lib/bod/media

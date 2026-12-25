@@ -24,6 +24,7 @@ import { formLimits, rejectedField } from "../../library/field-contract";
 import { QuestionPreview } from "../../results/components/FieldSummary";
 import { QuestionEditor, question } from "../components/QuestionEditor";
 import { completeQuestion, prepareFields } from "../question-rules";
+// pro navrh formulare, odpovedi sbirej v samostatnem pohledu.
 export function FormBuilder({
   previous,
   editing = false,

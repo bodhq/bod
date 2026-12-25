@@ -1,6 +1,8 @@
 import { QrCode, useTranslation } from "@bod/core";
+import { memo } from "react";
 
-export function LiveInvite({
+// pro pozvanku hostitele. vedle QR vzdy ponech i dostupny kod kola.
+export const LiveInvite = memo(function LiveInvite({
   id,
   code,
   title,
@@ -38,4 +40,4 @@ export function LiveInvite({
       </div>
     </div>
   );
-}
+});

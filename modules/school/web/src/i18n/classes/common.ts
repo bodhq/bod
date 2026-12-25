@@ -56,6 +56,7 @@ export const cs = {
   "classes.empty": "Zatím nemáte žádné třídy",
   "classes.emptyHint":
     "Tlačítkem Nová třída založíte první třídu. Potom vyberete její žáky najednou.",
+  "classes.clearSearch": "Vymazat hledání",
   "classes.noMatch": "Žádná odpovídající třída",
   "classes.back": "Zpět na třídy",
   "classes.edit": "Upravit třídu",
@@ -125,6 +126,7 @@ export const en = {
   "classes.empty": "No classes yet",
   "classes.emptyHint":
     "Use New class to create your first class. Then select its students in bulk.",
+  "classes.clearSearch": "Clear search",
   "classes.noMatch": "No matching classes",
   "classes.back": "Back to classes",
   "classes.edit": "Edit class",

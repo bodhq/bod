@@ -36,6 +36,7 @@ export function StudentActivity({
   ) : (
     <Panel>
       <PanelHeader
+        variant="page"
         title={activity.title}
         actions={
           <NavigationButton size="default" onClick={onClose}>
@@ -101,6 +102,7 @@ function ActivityAttempts({
   return (
     <Panel className="ui-stack">
       <PanelHeader
+        variant="page"
         title={activity.title}
         actions={
           <NavigationButton size="default" onClick={onClose}>

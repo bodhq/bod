@@ -6,9 +6,9 @@ import {
   DatePicker,
   dateLabel,
   ErrorState,
-  LoadingState,
   i18n as moduleI18n,
   monday,
+  monthRange,
   NavigationButton,
   Panel,
   PanelHeader,
@@ -16,17 +16,19 @@ import {
   ReferenceScopeProvider,
   request,
   resourcePath,
+  Skeleton,
   Tooltip,
   today,
   useTranslation as useModuleTranslation,
   WorkflowDialog,
 } from "@bod/core";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cycleWeek } from "../../cycles/cycle";
 import { useAcademicCalendar } from "../hooks/useAcademicCalendar";
 
 export function AcademicCalendar({ plan }: { plan: Row }) {
-  useModuleTranslation("timetable");
+  const { t } = useModuleTranslation();
   const {
     getResource,
     refresh,
@@ -45,12 +47,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
     setGenerating,
     calendarAction,
   } = useAcademicCalendar({ plan });
-  if (queries.some((query) => query.isPending))
-    return (
-      <LoadingState layout="canvas">
-        {moduleI18n.t("timetable:copy.loadingTheTeachingCalendar")}
-      </LoadingState>
-    );
+  const pending = queries.some((query) => query.isPending);
   if (queries.some((query) => query.isError))
     return (
       <ErrorState
@@ -87,6 +84,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
     <section className="ui-stack" aria-label={moduleI18n.t("timetable:copy.schoolYearCalendar")}>
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={moduleI18n.t("timetable:copy.teachingCalendar")}
           description={
             !locked &&
@@ -98,16 +96,36 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
           }
           actions={
             <>
-              <DatePicker
-                aria-label={moduleI18n.t("timetable:copy.displayedMonth")}
-                selection="month"
-                required
-                fieldWidth="short"
-                value={`${month}-01`}
-                onChange={(value) => setMonth(value.slice(0, 7))}
-              />
+              <div className="visual-calendar-month">
+                <NavigationButton
+                  title={t("date.previousMonth")}
+                  aria-label={t("date.previousMonth")}
+                  onClick={() => setMonth(addDays(start, -1).slice(0, 7))}
+                >
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </NavigationButton>
+                <DatePicker
+                  aria-label={moduleI18n.t("timetable:copy.displayedMonth")}
+                  selection="month"
+                  required
+                  fieldWidth="short"
+                  value={`${month}-01`}
+                  onChange={(value) => setMonth(value.slice(0, 7))}
+                />
+                <NavigationButton
+                  title={t("date.nextMonth")}
+                  aria-label={t("date.nextMonth")}
+                  onClick={() => setMonth(addDays(monthRange(start).to, 1).slice(0, 7))}
+                >
+                  <ChevronRight size={18} aria-hidden="true" />
+                </NavigationButton>
+              </div>
               {!locked && calendarAction && (
-                <Button disabled={!phases.length} onClick={() => setGenerating(true)}>
+                <Button
+                  variant="secondary"
+                  disabled={pending || !phases.length}
+                  onClick={() => setGenerating(true)}
+                >
                   {weekDates.length
                     ? moduleI18n.t("timetable:copy.recalculateWeeksFromTheCycle")
                     : moduleI18n.t("timetable:copy.createWeeksFromTheCycle")}
@@ -119,6 +137,7 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
 
         <section
           className="visual-calendar"
+          aria-busy={pending}
           aria-label={moduleI18n.t("timetable:copy.daysOfTheMonth")}
         >
           <div className="visual-calendar-row visual-calendar-labels" aria-hidden="true">
@@ -127,7 +146,28 @@ export function AcademicCalendar({ plan }: { plan: Row }) {
               <span key={day}>{day}</span>
             ))}
           </div>
+          {pending && (
+            <span className="sr-only" role="status">
+              {moduleI18n.t("timetable:copy.loadingTheTeachingCalendar")}
+            </span>
+          )}
           {mondays.map((start) => {
+            if (pending)
+              return (
+                <div className="visual-calendar-row" key={start} aria-hidden="true">
+                  <div className="visual-calendar-week">
+                    <Skeleton />
+                    <Skeleton />
+                  </div>
+                  {weekdayLabels.map((label, index) => (
+                    <div className="visual-calendar-day" key={addDays(start, index)}>
+                      <span className="visual-calendar-weekday">{label}</span>
+                      <strong>{Number(addDays(start, index).slice(8))}</strong>
+                      <Skeleton grouped />
+                    </div>
+                  ))}
+                </div>
+              );
             const row = weekDates.find((week) => week.week_starts_on === start);
             const weekCode = code(weekId(start));
             const status = row?.is_override

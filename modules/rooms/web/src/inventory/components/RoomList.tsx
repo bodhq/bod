@@ -132,6 +132,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
                 {result && (
                   <div className="room-slot">
                     <ValueText
+                      emphasis
                       tone={
                         result.status === "available"
                           ? "success"
@@ -165,6 +166,7 @@ function FloorDirectory({ floor, model }: { floor: Floor; model: Model }) {
   );
 }
 
+// pro seznam mistnosti ve vybrane budove, pro budovy pouzij BuildingSelector.
 export function RoomList({ model }: { model: Model }) {
   const { t } = useTranslation("rooms");
   return (

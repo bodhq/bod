@@ -13,6 +13,7 @@ export interface RowAction {
   isLoading?: boolean;
 }
 
+// pro vedlejsi operace jednoho radku, hlavni akci ponech primo viditelnou.
 export function RowActions({
   label,
   primary,
@@ -58,6 +59,7 @@ export function RowActions({
   );
 }
 
+// pro polozky existujici nabidky radku, nevkladej dalsi RowActions.
 export function RowActionItems({
   primary,
   actions,

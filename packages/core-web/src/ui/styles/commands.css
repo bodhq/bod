@@ -114,7 +114,7 @@
     }
   }
   .ui-command-item {
-    cursor: pointer;
+    cursor: var(--cursor-link, pointer);
     min-height: var(--bod-layout-touch);
     font-size: var(--bod-type-navigation);
     font-weight: var(--bod-type-medium);
@@ -158,7 +158,7 @@
   }
   .ui-tooltip {
     max-width: min(22rem, var(--available-width));
-    padding: var(--bod-space-2) var(--bod-space-3);
+    padding: var(--bod-space-2) max(var(--bod-space-3), var(--control-inset-min));
     background: var(--color-text-primary);
     color: var(--theme-surface-100);
     font-size: var(--bod-type-small);

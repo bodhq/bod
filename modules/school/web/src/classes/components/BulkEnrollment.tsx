@@ -1,8 +1,9 @@
-import { Button, Dialog, usePermissions, useTranslation } from "@bod/core";
+import { ActionList, Button, Dialog, usePermissions, useTranslation } from "@bod/core";
+import { School, Split } from "lucide-react";
 import { useState } from "react";
 
 import { ClassAllocation } from "../allocation/views/ClassAllocation";
-import { EnrollmentDialog } from "./EnrollmentDialog";
+import { EnrollmentPage } from "./EnrollmentPage";
 
 export function BulkEnrollment() {
   const { t } = useTranslation("school");
@@ -16,25 +17,27 @@ export function BulkEnrollment() {
       </Button>
       {method === "choose" && (
         <Dialog open title={t("allocation.choose")} onClose={() => setMethod(null)} showCancel>
-          <div className="ui-stack">
-            <Button
-              variant="secondary"
-              description={t("allocation.existingHint")}
-              onClick={() => setMethod("existing")}
-            >
-              {t("allocation.existing")}
-            </Button>
-            <Button
-              variant="secondary"
-              description={t("allocation.newHint")}
-              onClick={() => setMethod("new")}
-            >
-              {t("allocation.new")}
-            </Button>
-          </div>
+          <ActionList
+            label={t("allocation.choose")}
+            onSelect={(value) => setMethod(value)}
+            options={[
+              {
+                value: "existing",
+                icon: <School size={20} aria-hidden="true" />,
+                label: t("allocation.existing"),
+                description: t("allocation.existingHint"),
+              },
+              {
+                value: "new",
+                icon: <Split size={20} aria-hidden="true" />,
+                label: t("allocation.new"),
+                description: t("allocation.newHint"),
+              },
+            ]}
+          />
         </Dialog>
       )}
-      {method === "existing" && <EnrollmentDialog onClose={() => setMethod(null)} />}
+      {method === "existing" && <EnrollmentPage onClose={() => setMethod(null)} />}
       {method === "new" && <ClassAllocation onClose={() => setMethod(null)} />}
     </>
   );

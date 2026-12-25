@@ -2,7 +2,6 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  ModuleLayout,
   NavigationButton,
   Panel,
   usePermissions,
@@ -10,7 +9,7 @@ import {
   useReferenceNames,
   useTranslation,
 } from "@bod/core";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { AssignmentSourceContext } from "../../assignment-links/components/AssignmentSourceContext";
 import { GradeDetail } from "../components/GradeDetail";
@@ -18,14 +17,13 @@ import { useGradebook } from "../hooks/useGradebook";
 import { FamilyGrades } from "./FamilyGrades";
 import { TeacherBook } from "./TeacherBook";
 
-export function GradebookView({ navigation }: { navigation?: ReactNode }) {
+export function GradebookView() {
   const { t } = useTranslation("grading");
   const can = usePermissions();
   const staff = can("grading.write") || can("grading.manage");
   const { query } = useGradebook();
   const [search, setSearch] = useState("");
   const [selected, select] = useQueryValue("grade");
-  const [tools] = useQueryValue("gradeTools");
   const names = useReferenceNames(["users", "subjects", "teaching_groups"]);
   const grades = [...(query.data ?? [])].sort(
     (a, b) => b.graded_on.localeCompare(a.graded_on) || b.created_at.localeCompare(a.created_at),
@@ -35,7 +33,7 @@ export function GradebookView({ navigation }: { navigation?: ReactNode }) {
     select("", { gradeTools: "" });
   }
   return (
-    <ModuleLayout title={t("pageTitle")} navigation={navigation} contentKey={selected + tools}>
+    <>
       <AssignmentSourceContext grade={current} />
       {query.isError ? (
         <ErrorState error={query.error} onRetry={query.refetch} />
@@ -79,6 +77,6 @@ export function GradebookView({ navigation }: { navigation?: ReactNode }) {
       ) : (
         <FamilyGrades grades={grades} />
       )}
-    </ModuleLayout>
+    </>
   );
 }

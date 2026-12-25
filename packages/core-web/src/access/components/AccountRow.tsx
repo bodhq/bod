@@ -8,7 +8,7 @@ import { useAuthUser } from "../../auth/store";
 import { useTranslation } from "../../i18n/runtime";
 import { useExtension } from "../../modules/extensions";
 import { RowActions } from "../../ui/actions/RowActions";
-import { Badge } from "../../ui/feedback/Badge";
+import { Badge, BadgeGroup } from "../../ui/feedback/Badge";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { AccountPreview } from "./AccountPreview";
@@ -45,9 +45,10 @@ export function AccountRow({
     account.display_name ||
     [account.first_name, account.last_name].filter(Boolean).join(" ") ||
     account.username;
-  const roles = account.roles
-    ?.map((code) => rolesQuery.data?.find((role) => role.code === code)?.name ?? roleLabel(code))
-    .join(", ");
+  const roles = account.roles?.map((code) => ({
+    code,
+    name: rolesQuery.data?.find((role) => role.code === code)?.name ?? roleLabel(code),
+  }));
   return (
     <>
       <RecordRow
@@ -140,13 +141,17 @@ export function AccountRow({
           <AccountPreview
             account={account}
             name={name}
-            roles={roles}
+            roles={roles?.map((role) => role.name).join(", ")}
             onRoles={canManageRoles || canAssignRoles ? () => onRoles(account) : undefined}
             busy={busy}
           />
-          <div className="page-actions">
-            {roles ? (
-              <span className="panel-description">{roles}</span>
+          <BadgeGroup>
+            {roles?.length ? (
+              roles.map(({ code, name }) => (
+                <Badge key={code} kind="role">
+                  {name}
+                </Badge>
+              ))
             ) : (
               <Badge kind="status" tone="warning">
                 {t("access.noRole")}
@@ -162,7 +167,7 @@ export function AccountRow({
                 {t("access.passwordRequired")}
               </Badge>
             )}
-          </div>
+          </BadgeGroup>
         </div>
       </RecordRow>
       {open && <RecoverAccessDialog account={account} onClose={() => setOpen(false)} />}

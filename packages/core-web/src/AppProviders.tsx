@@ -5,12 +5,12 @@ import { ThemeProvider } from "next-themes";
 import { QueryProvider } from "./api/QueryProvider";
 import { AppearanceProvider } from "./appearance/components/AppearanceProvider";
 import { LanguageProvider } from "./i18n/components/LanguageProvider";
-import { useTouchFocus } from "./ui/hooks/useTouchFocus";
+import { usePointerFocus } from "./ui/hooks/usePointerFocus";
 import { ConfirmProvider } from "./ui/overlays/ConfirmProvider";
 import { TooltipProvider } from "./ui/overlays/Tooltip";
 
 export function AppProviders({ children }: { children: ReactNode }) {
-  useTouchFocus();
+  usePointerFocus();
   return (
     <LanguageProvider>
       <QueryProvider>

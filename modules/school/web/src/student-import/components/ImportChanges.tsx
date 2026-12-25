@@ -6,6 +6,7 @@ import { useState } from "react";
 import { importPageSize } from "../api";
 import { isImportField } from "../model";
 
+// pro nahled dopadu importu, nepotvrzuj automaticky pri otevreni.
 export function ImportChanges({ plan }: { plan: ImportPreview }) {
   const { t } = useTranslation("school");
   const [offset, setOffset] = useState(0);

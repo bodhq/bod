@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { OverviewModel } from "../hooks/useOverview";
 
 import { EmptyState, ErrorState, Panel, PanelHeader, useTranslation } from "@bod/core";
 
@@ -10,31 +11,48 @@ import { PersonalSchedule } from "./PersonalSchedule";
 
 type SchoolApi = typeof import("@bod/school");
 
-export function PersonalDay({ side }: { side?: ReactNode }) {
+export function PersonalDay({ side, display }: { side?: ReactNode; display: OverviewModel }) {
   const { school } = useOverviewApis();
   return school ? (
-    <SchoolPersonalDay school={school} side={side} />
+    <SchoolPersonalDay school={school} side={side} display={display} />
   ) : (
-    <PersonalDayContent side={side} />
+    <PersonalDayContent side={side} display={display} />
   );
 }
 
-function SchoolPersonalDay({ school, side }: { school: SchoolApi; side?: ReactNode }) {
+function SchoolPersonalDay({
+  school,
+  side,
+  display,
+}: {
+  school: SchoolApi;
+  side?: ReactNode;
+  display: OverviewModel;
+}) {
   const selection = school.useChildren();
-  return <PersonalDayContent selection={selection} ChildPicker={school.ChildPicker} side={side} />;
+  return (
+    <PersonalDayContent
+      selection={selection}
+      ChildPicker={school.ChildPicker}
+      side={side}
+      display={display}
+    />
+  );
 }
 
 function PersonalDayContent({
+  display,
   selection = null,
   ChildPicker,
   side,
 }: {
+  display: OverviewModel;
   selection?: ReturnType<SchoolApi["useChildren"]> | null;
   ChildPicker?: SchoolApi["ChildPicker"];
   side?: ReactNode;
 }) {
   const { t } = useTranslation("overview");
-  const model = usePersonalDay(selection);
+  const model = usePersonalDay(selection, display);
   const { children, parent, student, setSelected, scheduleEnabled, attendanceEnabled } = model;
   return (
     <>

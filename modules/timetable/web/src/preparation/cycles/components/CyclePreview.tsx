@@ -38,7 +38,7 @@ export function CyclePreview({ model }: { model: Model }) {
               <span className="text-xs text-(--color-muted-foreground)">
                 {dateLabel(item.date)}
               </span>
-              <strong className="mt-2 text-2xl">{code(item.weekId ?? "")}</strong>
+              <strong className="text-lg">{code(item.weekId ?? "")}</strong>
             </div>
           ))}
         </section>

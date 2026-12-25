@@ -4,6 +4,7 @@ import { version } from "../../apps/web/package.json";
 
 const security = "/app/settings/security";
 const methods = "/api/v1/auth/methods";
+const anonymous = { status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } };
 const user = {
   id: "teacher",
   username: "test.teacher",
@@ -59,7 +60,11 @@ for (const mfa of [true, false]) {
     );
     await page.setViewportSize({ width: 320, height: 700 });
     await page.goto(security);
+    await page.getByRole("button", { name: /Zabezpečení a relace Přihlašování/ }).click();
+    await page.getByText("Historie přihlášení", { exact: true }).click();
     await expect(page.getByText("Nový prohlížeč")).toBeVisible();
+    await page.getByRole("button", { name: /Zabezpečení a relace Historie přihlášení/ }).click();
+    await page.getByText("Přihlašování", { exact: true }).click();
     await page.getByRole("button", { name: "Přidat přístupový klíč" }).click();
     const dialog = page.getByRole("dialog");
     const factor = dialog.getByLabel("Ověřovací nebo záložní kód");
@@ -80,9 +85,7 @@ for (const mfa of [true, false]) {
 test("login offers only configured alternatives and allows returning to password", async ({
   page,
 }) => {
-  await page.route("**/api/v1/auth/me", (route) =>
-    route.fulfill({ status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } }),
-  );
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill(anonymous));
   await page.goto("/login");
   await expect(page.getByText("Přihlásit se přístupovým klíčem")).toBeVisible();
   await expect(page.locator("input[name=username]")).toHaveAttribute(
@@ -161,3 +164,28 @@ for (const section of ["roles", "accounts"]) {
     }
   });
 }
+
+test("returning to a protected tab detects a session closed in another tab", async ({
+  page,
+  context,
+}) => {
+  let signedIn = true;
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill(signedIn ? { json: user } : anonymous),
+  );
+  await page.goto("/app/settings/appearance");
+  await expect(page.getByText("Barevný motiv", { exact: true })).toBeVisible();
+  const other = await context.newPage();
+  await other.bringToFront();
+  const expired = page.waitForResponse(
+    (response) => response.url().endsWith("/api/v1/auth/me") && response.status() === 401,
+  );
+  signedIn = false;
+  await other.close();
+  await page.bringToFront();
+  // bezhlavy prohlizec muze ponechat obe stranky viditelne
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expired;
+  await expect(page).toHaveURL(/\/login\?error=unauthorized$/);
+  await expect(page.locator('input[name="username"]')).toBeVisible();
+});

@@ -59,9 +59,9 @@ export async function previewFields(profile_id: string, body: GuidanceRequest) {
 }
 
 export const reporting = {
-  schools: () =>
+  schools: (assignedOnly = false) =>
     queryOptions({
-      queryKey: [scope, "report-institutions"],
+      queryKey: [scope, "report-institutions", assignedOnly],
       gcTime: 0,
       queryFn: ({ signal }) =>
         collectPages(
@@ -70,7 +70,7 @@ export const reporting = {
               await institutionChoicesApiV1RegistryReportProfilesInstitutionsGet({
                 client: apiClient,
                 signal,
-                query: { offset, limit },
+                query: { offset, limit, assigned_only: assignedOnly },
               }),
             ),
           signal,

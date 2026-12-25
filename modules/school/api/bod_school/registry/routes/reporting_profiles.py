@@ -43,6 +43,7 @@ from ..reporting_profiles import (
     InstitutionChoice,
     PrivateRecordCommand,
     ProfileConfirmationRead,
+    ReportAccessRead,
     ReportingRecordCreate,
     ReportingRecordRead,
     ReportProfileRead,
@@ -52,6 +53,18 @@ from ..reporting_profiles import (
 )
 
 router = domain_router("/registry/report-profiles", "registry reporting profiles")
+
+
+@router.get("/access", response_model=ReportAccessRead)
+def report_access(actor: CurrentContextDep) -> ReportAccessRead:
+    # prehled slouzi jen pro navigaci, kazda operace znovu overuje sve pravo
+    return ReportAccessRead(
+        read=ReportPermission.READ.allowed(actor),
+        write=ReportPermission.WRITE.allowed(actor),
+        approve=ReportPermission.APPROVE.allowed(actor),
+        export=ReportPermission.EXPORT.allowed(actor),
+        history=ReportPermission.HISTORY.allowed(actor),
+    )
 
 
 @router.get("", response_model=list[ReportProfileRead])
@@ -715,10 +728,13 @@ def field_guidance(
 def institution_choices(
     actor: CurrentContextDep,
     session: SessionDep,
+    assigned_only: bool = False,
     offset: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> object:
-    permission = profile_permission(actor)
+    permission = (
+        "registry.profile.approve" if assigned_only else profile_permission(actor)
+    )
     current = service(
         session, "registry_expert_assignments", RegistryExpertAssignment, permission
     )

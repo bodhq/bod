@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from deploy.manager.images import INSTALLER_IMAGES
+from deploy.manager.platforms import ARCHITECTURES, installer_name
+from deploy.manager.self_update import version_number
 from scripts.commit_conventions import validate_message
 
 
@@ -43,12 +45,22 @@ class ChangeSet:
             return cls(None, modules)
         try:
             diff = subprocess.check_output(
-                ["git", "diff", "--no-renames", "--name-only", base, "HEAD", "--"],
+                [
+                    "git",
+                    "diff",
+                    "--no-renames",
+                    "--name-only",
+                    "-z",
+                    base,
+                    "HEAD",
+                    "--",
+                ],
                 text=True,
             )
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, UnicodeDecodeError):
             return cls(None, modules)
-        return cls(tuple(diff.splitlines()), modules)
+        # oddeleni nulou zachova diakritiku i nazvy se zalomenim radku
+        return cls(tuple(path for path in diff.split("\0") if path), modules)
 
     def touches(self, *prefixes: str) -> bool:
         return self.files is None or any(
@@ -71,8 +83,8 @@ class ChangeSet:
     def tooling_changed(self) -> bool:
         return self.touches(
             "scripts/run",
-            "scripts/checks.py",
             "scripts/ci.py",
+            "scripts/build.py",
             "scripts/packages.py",
             "scripts/wheels.py",
             "LICENSE",
@@ -81,23 +93,17 @@ class ChangeSet:
         )
 
     def api_changed(self) -> bool:
-        if self.touches(
+        return self.touches(
             ".python-version",
             "uv.lock",
             "pyproject.toml",
-            "deploy/",
             "scripts/demo_school.py",
             "scripts/extract_registry_ss026_codes.py",
-            "scripts/commit_conventions.py",
-        ):
-            return True
-        return self.touches(
             "apps/api/",
             "packages/core-api/",
             "packages/module-kit/",
+            "tests/__init__.py",
             "tests/api/",
-            "tests/deploy/",
-            "tests/tooling/",
             *self.manifests,
             *(f"modules/{name}/api/" for name in self.modules),
         )
@@ -150,46 +156,93 @@ class ChangeSet:
             "scripts/lint/",
             "tests/web/",
             "tests/e2e/",
-            *self.manifests,
             *(f"modules/{name}/web/" for name in self.modules),
         )
 
     def packages(self, shared: bool) -> list[str]:
-        if shared or self.touches("uv.lock", "packages/module-kit/", "pyproject.toml"):
+        # metadata kontroluji verzi jadra a wheels odvozuje vyjimky ze zavislosti API
+        if shared or self.touches(
+            "uv.lock",
+            "packages/module-kit/",
+            "pyproject.toml",
+            "apps/api/pyproject.toml",
+            "packages/core-api/pyproject.toml",
+            "deploy/manager/__init__.py",
+            "deploy/manager/images.py",
+            "deploy/manager/platforms.py",
+            "deploy/manager/files.py",
+            "deploy/manager/artifacts.py",
+            "deploy/manager/console.py",
+            "deploy/__init__.py",
+        ):
             return ["core-web", *self.modules]
         return [name for name in self.modules if self.touches(f"modules/{name}/")]
 
     def jobs(self, release: bool) -> dict[str, object]:
         tooling = self.tooling_changed()
+        # spoustec a katalog cte kontrola API i webu, ne sestaveni balicku
+        checks = self.touches(
+            "scripts/checks.py", "scripts/checks.json", "scripts/check_reports.py"
+        )
         removed = self.removed_module()
+        # u izolovane zmeny nastroju nebo instalace nespoustime databazove sluzby
+        api_tests = release or tooling or checks or removed or self.api_changed()
+        deploy_tests = api_tests or self.touches("deploy/", "tests/deploy/")
+        tooling_tests = api_tests or self.touches(
+            "tests/tooling/",
+            "scripts/commit_conventions.py",
+            "deploy/manager/self_update.py",
+            "deploy/manager/console.py",
+            "deploy/manager/files.py",
+            "deploy/__init__.py",
+            "deploy/manager/__init__.py",
+            "deploy/manager/images.py",
+            "deploy/manager/platforms.py",
+        )
         node = tooling or self.node_changed()
-        shared = node or removed or self.web_shared_changed()
+        # seznam agend urcuje sdilene balicky hostitele i ostatnich agend
+        shared = (
+            node
+            or removed
+            or self.web_shared_changed()
+            or self.touches(*self.manifests)
+        )
         packages = self.packages(shared)
         return {
-            "api": tooling or removed or self.api_changed(),
+            "api": api_tests or deploy_tests or tooling_tests,
+            "api_tests": api_tests,
+            "deploy_tests": deploy_tests,
+            "tooling_tests": tooling_tests,
             "api_image": tooling or removed or self.api_image_changed(),
+            "installer_check": release
+            or tooling
+            or self.touches(
+                "deploy/", ".dockerignore", "packages/module-kit/", "scripts/checks.py"
+            ),
             "docs": node or self.docs_changed(),
-            "web": shared or self.web_changed(),
+            "web": shared or checks or self.web_changed(),
             "release": release,
             "build_packages": bool(packages),
+            "release_notes": bool(packages)
+            or self.touches("scripts/release-modules.jq"),
             **build_matrices(packages, release),
         }
 
 
 def build_matrices(packages: list[str], release: bool) -> dict[str, object]:
     runners = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
-    architectures = list(runners) if release else ["amd64"]
+    architectures = ARCHITECTURES if release else ("amd64",)
     images = [{"arch": arch, "runner": runners[arch]} for arch in architectures]
     # stejne kombinace pro sestaveni spravce a overeni jeho offline exportu
     installers = [
         {
             "arch": arch,
-            "runner": runner,
+            "runner": runners[arch],
             "libc": libc,
             "base": base,
-            "binary": f"bod-linux-{arch}" + ("" if libc == "gnu" else f"-{libc}"),
+            "binary": installer_name(arch, libc),
         }
-        for arch, runner in runners.items()
+        for arch in ARCHITECTURES
         for libc, base in INSTALLER_IMAGES.items()
     ]
     # staticky web jadra je spolecny, balicky agend mohou obsahovat nativni knihovny
@@ -224,17 +277,72 @@ def write_outputs(values: dict[str, object]) -> None:
 
 def scope() -> None:
     release = os.environ.get("BOD_RELEASE") == "true"
-    if (
-        release
-        and os.environ.get("BOD_VERSION", "")
-        != Path("deploy/VERSION").read_text().strip()
-    ):
-        raise SystemExit("Release tag must match deploy/VERSION")
     changes = ChangeSet.from_git(None if release else os.environ.get("BOD_BASE"))
+    if release or changes.touches("deploy/VERSION"):
+        version = Path("deploy/VERSION").read_text().strip()
+        try:
+            version_number(version)
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+        if release and os.environ.get("BOD_VERSION") != version:
+            raise SystemExit("Značka vydání neodpovídá deploy/VERSION.")
     write_outputs(changes.jobs(release))
 
 
+# pro kazdy vystup vyberu jsou povinne vsechny odpovidajici ulohy
+CHECKS = {
+    "api": ("api",),
+    "api_tests": ("api", "api-part", "api-tests", "integration"),
+    "deploy_tests": ("api",),
+    "tooling_tests": ("api",),
+    "web": ("web", "browser"),
+    "docs": ("docs",),
+}
+VALIDATION = {"build_packages": "validate-packages", "api_image": "validate-image"}
+STAGED = {"build-packages", "build-api-image"}
+
+
+def gate() -> None:
+    needs = json.loads(os.environ["BOD_NEEDS"])
+    if not isinstance(needs, dict) or not all(
+        isinstance(v, dict) for v in needs.values()
+    ):
+        raise SystemExit("Chybí výsledky kontrol CI.")
+    results = {job: data.get("result") for job, data in needs.items()}
+    if results.get("changes") != "success":
+        raise SystemExit("Výběr kontrol CI nebyl úspěšný.")
+    outputs = needs["changes"].get("outputs")
+    flags = {*CHECKS, *VALIDATION, "release"}
+    if not isinstance(outputs, dict) or any(
+        outputs.get(key) not in ("true", "false") for key in flags
+    ):
+        raise SystemExit("Výběr kontrol CI je neúplný.")
+
+    release = outputs["release"] == "true"
+    if release and any(outputs[key] != "true" for key in flags):
+        raise SystemExit("Pro vydání je nutný úplný výběr kontrol.")
+    required = {
+        job for key, jobs in CHECKS.items() if outputs[key] == "true" for job in jobs
+    }
+    if release:
+        required.update(STAGED)
+    else:
+        required.update(
+            job for key, job in VALIDATION.items() if outputs[key] == "true"
+        )
+
+    failed = {
+        job for job, result in results.items() if result not in ("success", "skipped")
+    }
+    failed.update(job for job in required if results.get(job) != "success")
+    if failed:
+        raise SystemExit(
+            "Neúspěšné nebo chybějící kontroly CI: " + ", ".join(sorted(failed))
+        )
+
+
 if __name__ == "__main__":
+    commands = {"metadata": metadata, "scope": scope, "gate": gate}
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("metadata", "scope"))
-    {"metadata": metadata, "scope": scope}[parser.parse_args().command]()
+    parser.add_argument("command", choices=commands)
+    commands[parser.parse_args().command]()

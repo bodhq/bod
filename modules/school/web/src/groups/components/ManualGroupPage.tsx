@@ -4,7 +4,6 @@ import {
   addDays,
   Button,
   DateRangePicker,
-  Dialog,
   DisclosureSummary,
   dateLabel,
   ErrorState,
@@ -14,14 +13,16 @@ import {
   PanelHeader,
   rowLabel,
   Select,
-  StepProgress,
+  TaskPage,
   useDiscardChanges,
   useTranslation,
+  useUnsavedChanges,
   ValueGroup,
   ValueText,
 } from "@bod/core";
 
 import { groupCategory, groupMembers } from "../membership";
+import { StudentIdentifier } from "./StudentIdentifier";
 import { StudentSelectionTable } from "./StudentSelectionTable";
 
 type Model = Pick<
@@ -52,7 +53,7 @@ type Model = Pick<
   | "students"
   | "setReview"
 >;
-export function ManualGroupDialog({ model }: { model: Model }) {
+export function ManualGroupPage({ model }: { model: Model }) {
   const { t } = useTranslation("school");
   const {
     adding,
@@ -87,6 +88,7 @@ export function ManualGroupDialog({ model }: { model: Model }) {
     !!sourceGroup ||
     from !== (scope?.interval.start ?? "") ||
     to !== (scope?.interval.end ?? "");
+  useUnsavedChanges(adding && creationMethod === "manual" && (dirty || save.isPending));
   const close = useDiscardChanges(dirty, save.isPending, () => setAdding(false));
   const reviewContext = membershipContext;
   const overlaps = groups.flatMap((group) => {
@@ -96,18 +98,14 @@ export function ManualGroupDialog({ model }: { model: Model }) {
     return shared.length ? [{ group, count: shared.length }] : [];
   });
   return (
-    <Dialog
+    <TaskPage
+      busy={save.isPending}
+      contentKey={review ? "review" : "edit"}
       open={adding && creationMethod === "manual"}
       onClose={close}
       title={t(review ? "manual.reviewTitle" : "manual.title")}
-      description={t("manual.description")}
-      size="workspace"
     >
-      <div className="ui-stack">
-        <StepProgress
-          steps={[t("manual.selectStep"), t("manual.reviewStep")]}
-          current={review ? 1 : 0}
-        />
+      <div className="ui-stack" data-compact="true">
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label={t("manual.name")}
@@ -125,7 +123,9 @@ export function ManualGroupDialog({ model }: { model: Model }) {
             description={
               !to && validPeriod
                 ? t("manual.openEndHint", { date: dateLabel(addDays(reviewContext.to, -1)) })
-                : t("manual.periodHint")
+                : review
+                  ? t("manual.periodHint")
+                  : undefined
             }
             value={{ from, to: to ? addDays(to, -1) : "" }}
             disabled={!!created || save.isPending}
@@ -192,8 +192,9 @@ export function ManualGroupDialog({ model }: { model: Model }) {
             <p className="text-sm">{t("manual.reviewDescription", { name })}</p>
             <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">
               {chosen.map((id) => (
-                <p key={id} className="text-sm">
+                <p key={id} className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere">
                   {students.roster.get(id)?.name ?? t("selection.unavailable")}
+                  <StudentIdentifier value={students.roster.get(id)?.identifier} />
                 </p>
               ))}
             </div>
@@ -249,6 +250,6 @@ export function ManualGroupDialog({ model }: { model: Model }) {
           }
         />
       </div>
-    </Dialog>
+    </TaskPage>
   );
 }

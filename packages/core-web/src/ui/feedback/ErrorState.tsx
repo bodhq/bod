@@ -16,6 +16,7 @@ export interface ErrorStateProps extends Omit<React.HTMLAttributes<HTMLDivElemen
   onRetry?: () => unknown;
 }
 
+// pro opakovani neuspesneho pozadavku, pro prvni odeslani pouzij Button.
 export function RetryButton({
   onRetry,
   secondary = false,
@@ -44,6 +45,7 @@ export function errorDetail(error: unknown) {
     : undefined;
 }
 
+// pro chybu cele oblasti s moznosti opakovani, chybu vstupu dej do Field.
 export function ErrorState({
   title,
   error,

@@ -83,3 +83,20 @@ def test_media_upload_rejects_mismatched_or_unsafe_content(
     api, data, content_type, status
 ):
     assert upload(api, data=data, content_type=content_type).status_code == status
+
+
+def test_upload_requires_configured_scanner_even_for_plain_text(api, monkeypatch):
+    from unittest.mock import patch
+
+    from bod_core.config import settings
+
+    monkeypatch.setattr(settings, "clamav_host", "scanner.invalid")
+    with patch(
+        "bod_core.media.antivirus.socket.create_connection", side_effect=TimeoutError
+    ) as connect:
+        response = upload(api)
+    connect.assert_called_once_with(
+        ("scanner.invalid", settings.clamav_port), timeout=3
+    )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "MEDIA_SCAN_UNAVAILABLE"

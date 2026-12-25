@@ -3,7 +3,9 @@ import type { Row } from "@bod/core";
 import {
   ActionDropdown,
   Button,
+  ClearFiltersButton,
   ContentColumns,
+  CreateButton,
   contextSurface,
   EmptyState,
   ErrorState,
@@ -26,7 +28,7 @@ import {
   useTranslation,
   useWorkspaceRefresh,
 } from "@bod/core";
-import { Building2, Ellipsis, Layers, Plus, Users } from "lucide-react";
+import { Building2, Ellipsis, Layers, Users } from "lucide-react";
 import { useState } from "react";
 
 import { useSchoolSpaces } from "../hooks/useSchoolSpaces";
@@ -116,14 +118,14 @@ export function BuildingDirectory() {
     );
   }
   const addBuilding = (
-    <Button onClick={() => setEditor({ kind: "buildings" })}>
-      <Plus aria-hidden="true" />
+    <CreateButton onClick={() => setEditor({ kind: "buildings" })}>
       {t("copy.newBuilding")}
-    </Button>
+    </CreateButton>
   );
   return (
     <div className="ui-stack">
       <Panel>
+        <PanelHeader variant="page" title={t("copy.buildings")} actions={addBuilding} />
         {campus.length ? (
           <PanelToolbar>
             <Input
@@ -134,18 +136,17 @@ export function BuildingDirectory() {
               value={search}
               onChange={(event) => writeSearch(event.target.value, {}, { replace: true })}
             />
-            {addBuilding}
           </PanelToolbar>
         ) : (
-          <EmptyState title={t("campus.start")} action={addBuilding} />
+          <EmptyState title={t("campus.start")} />
         )}
         {campus.length > 0 && buildings.length === 0 && (
           <EmptyState
             title={t("campus.noMatch")}
             action={
-              <NavigationButton size="default" onClick={() => writeSearch("")}>
+              <ClearFiltersButton onClick={() => writeSearch("")}>
                 {t("finder.clear")}
-              </NavigationButton>
+              </ClearFiltersButton>
             }
           />
         )}

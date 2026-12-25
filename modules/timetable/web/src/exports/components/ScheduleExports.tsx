@@ -8,13 +8,14 @@ import {
   ErrorState,
   schoolTimeZone,
   useAuthUser,
+  usePermissions,
   useTranslation,
 } from "@bod/core";
 import { schoolRole } from "@bod/school";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { type BoardLesson, lessonRoom } from "../../schedule/board-lesson";
+import { type BoardLesson, isCancelled, lessonRoom } from "../../schedule/board-lesson";
 import { exportApi } from "../api";
 import { scheduleCalendar } from "../schedule-export";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
@@ -22,26 +23,32 @@ import { CalendarSubscriptions } from "./CalendarSubscriptions";
 export function ScheduleExports({
   overview,
   lessons,
-  pending,
+  incomplete,
   title,
   from,
   studentId = "",
 }: {
   overview: boolean;
   lessons: BoardLesson[];
-  pending: boolean;
+  incomplete: boolean;
   title: string;
   from: string;
   studentId?: string;
 }) {
   const { t, i18n } = useTranslation("timetable");
   const [open, setOpen] = useState(false);
-  const personal = schoolRole(useAuthUser()) !== null;
+  const user = useAuthUser();
+  const can = usePermissions();
+  const role = schoolRole(user);
+  const personal = !!role && can("timetable.read");
+  const child = role === "parent" ? studentId : "";
+  const selectionReady = !incomplete && lessons.length > 0;
+  const selectedCalendar = overview || !personal || (!!studentId && !child);
   const calendar = useMutation({
     mutationFn: async () =>
       downloadText(
         "bod-timetable-personal.ics",
-        await exportApi.calendar(from, addDays(from, 7), studentId),
+        await exportApi.calendar(from, addDays(from, 7), child),
         "text/calendar;charset=utf-8",
       ),
     retry: false,
@@ -69,22 +76,27 @@ export function ScheduleExports({
     lesson.subject_name,
     lesson.group_name,
     lesson.teacher_name,
-    lessonRoom(lesson) ?? "",
+    isCancelled(lesson) ? "" : (lessonRoom(lesson) ?? ""),
     t(
-      "id" in lesson
-        ? "extra.title"
-        : lesson.change_type === "cancelled"
-          ? "export.cancelled"
+      isCancelled(lesson)
+        ? "export.cancelled"
+        : "id" in lesson
+          ? "extra.title"
           : lesson.change_type !== null && lesson.change_type !== undefined
             ? "export.modified"
             : "export.scheduled",
     ),
   ]);
+  const personalDownload = (
+    <Button variant="secondary" isLoading={calendar.isPending} onClick={() => calendar.mutate()}>
+      {t(selectedCalendar ? "export.personalCalendar" : "export.calendar")}
+    </Button>
+  );
   return (
     <>
       <Button
         variant="secondary"
-        disabled={pending || !lessons.length}
+        disabled={!personal && !selectionReady}
         onClick={() => {
           setOpen(true);
         }}
@@ -95,26 +107,29 @@ export function ScheduleExports({
         <Dialog
           open
           title={t("export.title")}
-          description={t("export.hint")}
+          description={t(
+            selectionReady ? "export.hint" : incomplete ? "export.incomplete" : "export.empty",
+          )}
           onClose={() => setOpen(false)}
           showCancel
         >
           <div className="ui-stack">
             <p>{title}</p>
-            <div className="page-actions">
-              <Button
-                variant="secondary"
-                onClick={() => downloadCsv("bod-timetable.csv", headings, rows)}
-              >
-                {t("export.csv")}
-              </Button>
-              <Button
-                variant="secondary"
-                isLoading={!overview && calendar.isPending}
-                onClick={() =>
-                  personal && !overview
-                    ? calendar.mutate()
-                    : downloadText(
+            {(selectionReady || !selectedCalendar) && (
+              <div className="page-actions">
+                {selectionReady && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => downloadCsv("bod-timetable.csv", headings, rows)}
+                  >
+                    {t("export.csv")}
+                  </Button>
+                )}
+                {selectionReady && selectedCalendar && (
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      downloadText(
                         "bod-timetable-selected.ics",
                         scheduleCalendar(
                           sorted,
@@ -123,27 +138,21 @@ export function ScheduleExports({
                         ),
                         "text/calendar;charset=utf-8",
                       )
-                }
-              >
-                {t(overview ? "export.selectedCalendar" : "export.calendar")}
-              </Button>
-            </div>
-            {!overview && calendar.isError && <ErrorState error={calendar.error} />}
-            {personal && (
-              <DetailSection title={t(overview ? "export.personal" : "export.subscription")}>
-                {overview && (
-                  <>
-                    <Button
-                      variant="secondary"
-                      isLoading={calendar.isPending}
-                      onClick={() => calendar.mutate()}
-                    >
-                      {t("export.personalCalendar")}
-                    </Button>
-                    {calendar.isError && <ErrorState error={calendar.error} />}
-                  </>
+                    }
+                  >
+                    {t("export.selectedCalendar")}
+                  </Button>
                 )}
-                <CalendarSubscriptions studentId={studentId} key={studentId} />
+                {personal && !selectedCalendar && personalDownload}
+              </div>
+            )}
+            {personal && (
+              <DetailSection
+                title={t(selectedCalendar ? "export.personal" : "export.subscription")}
+              >
+                {selectedCalendar && personalDownload}
+                {calendar.isError && <ErrorState error={calendar.error} />}
+                {user?.active_role && <CalendarSubscriptions studentId={child} />}
               </DetailSection>
             )}
           </div>

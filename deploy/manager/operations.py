@@ -6,15 +6,20 @@ from argparse import Namespace
 from pathlib import Path
 
 from . import console
+from .backup import Backup
+from .compose import validate_limits
 from .files import TEMPLATES, read_env
 from .installation import Installation
 from .release import Release
+from .service_logs import SERVICES as SERVICE_NAMES
 
-SERVICES = ("api", "caddy", "db", "redis", "clamav")
+SERVICES = tuple(SERVICE_NAMES)
 
 
-def verify_backup(school: Installation, source: Path) -> None:
-    _, verified = school.validate_backup(source)
+def verify_backup(source: Path, max_age_hours: int | None = None) -> None:
+    if max_age_hours is not None and max_age_hours < 1:
+        raise ValueError("Stáří zálohy zadej v celých kladných hodinách.")
+    _, verified = Backup(source).validate(max_age_hours=max_age_hours)
     console.field("backup", str(source), "Záloha")
     console.field("checksums_verified", verified)
     console.outcome(
@@ -31,6 +36,8 @@ def logs(school: Installation, args: Namespace) -> None:
         raise ValueError("Příkaz logs vrací proud logů. Použij ho bez --json.")
     school.compose(
         "logs",
+        "--no-color",
+        "--no-log-prefix",
         "--tail",
         str(args.tail),
         *(["--follow"] if args.follow else []),
@@ -102,6 +109,7 @@ def lifecycle(installation: Installation, command: str, services: list[str]) -> 
     with console.step(command, titles[command]):
         if command != "stop":
             require_recovered(installation)
+            validate_limits(read_env(installation.config))
         if command in {"stop", "restart"}:
             installation.compose("stop", *services)
         if command != "stop":

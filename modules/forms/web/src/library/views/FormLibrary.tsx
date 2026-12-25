@@ -3,22 +3,23 @@ import type { FormVersionRead } from "@bod/api-client";
 import {
   AsyncContent,
   Button,
-  ChoiceGroup,
+  ClearFiltersButton,
+  CreateButton,
   DateText,
   EmptyState,
-  Input,
   NavigationButton,
   Panel,
   PanelHeader,
-  PanelToolbar,
   queryContent,
   usePageCommands,
   useTranslation,
+  ValueText,
 } from "@bod/core";
-import { ArrowRight, CalendarClock, Eye, Plus } from "lucide-react";
+import { ArrowRight, Eye } from "lucide-react";
 
 import { FieldSummary } from "../../results/components/FieldSummary";
 import { FormLibraryPlaceholder } from "../../workspace/views/FormsLoadingView";
+import { FormLibraryFilters } from "../components/FormLibraryFilters";
 import { useFormLibrary } from "../hooks/useFormLibrary";
 
 export function FormLibrary({
@@ -29,64 +30,38 @@ export function FormLibrary({
   onCreate: () => void;
 }) {
   const { t } = useTranslation("forms");
-  const { canWrite, query, search, setSearch, filter, setFilter, rows } = useFormLibrary();
+  const model = useFormLibrary();
+  const { canWrite, query, setFilter, rows } = model;
   usePageCommands(canWrite ? [{ id: "new-form", title: t("newForm"), run: onCreate }] : undefined);
   return (
     <div className="ui-stack">
       <Panel className="ui-stack">
         <PanelHeader
+          variant="page"
           title={t("pageTitle")}
-          actions={
-            canWrite && (
-              <Button onClick={onCreate}>
-                <Plus aria-hidden="true" />
-                {t("newForm")}
-              </Button>
-            )
-          }
+          actions={canWrite && <CreateButton onClick={onCreate}>{t("newForm")}</CreateButton>}
         />
-        <PanelToolbar>
-          <Input
-            type="search"
-            aria-label={t("findRecord")}
-            placeholder={t("findRecord")}
-            fieldWidth="standard"
-            value={search}
-            onChange={(event) => setSearch(event.target.value, {}, { replace: true })}
-          />
-          <ChoiceGroup
-            variant="filter"
-            layout="wrap"
-            stretch={false}
-            label={t("filterLabel")}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "inbox", label: t("library.toAnswer") },
-              { value: "answered", label: t("library.answered") },
-              ...(canWrite ? [{ value: "managed", label: t("library.managed") }] : []),
-              { value: "all", label: t("all") },
-            ]}
-          />
-        </PanelToolbar>
+        {(model.query.isPending || !!model.query.data?.length) && (
+          <FormLibraryFilters model={model.query.isPending ? undefined : model} />
+        )}
       </Panel>
       <AsyncContent state={queryContent(query)} onRetry={() => query.refetch()}>
         {(state) =>
           state.status === "loading" ? (
             <FormLibraryPlaceholder />
+          ) : !query.data?.length ? (
+            <EmptyState
+              title={t(canWrite ? "library.first" : "library.none")}
+              description={canWrite ? t("library.draftHint") : undefined}
+            />
           ) : !rows.length ? (
             <Panel>
               <EmptyState
-                title={query.data?.length ? t("noMatches") : t("empty")}
+                title={t("noMatches")}
                 action={
-                  query.data?.length ? (
-                    <NavigationButton
-                      size="default"
-                      onClick={() => setFilter("all", { search: "" })}
-                    >
-                      {t("showAll")}
-                    </NavigationButton>
-                  ) : undefined
+                  <ClearFiltersButton onClick={() => setFilter("all", { search: "" })}>
+                    {t("showAll")}
+                  </ClearFiltersButton>
                 }
               />
             </Panel>
@@ -97,10 +72,12 @@ export function FormLibrary({
                   <header className="form-document-heading">
                     <div className="form-document-meta">
                       {row.can_manage && (
-                        <span
-                          data-live={
-                            (row.status === "published" && Date.parse(row.due_at) > Date.now()) ||
-                            undefined
+                        <ValueText
+                          emphasis
+                          tone={
+                            row.status === "published" && Date.parse(row.due_at) > Date.now()
+                              ? "success"
+                              : undefined
                           }
                         >
                           {t(
@@ -110,19 +87,18 @@ export function FormLibrary({
                                 : "library.ended"
                               : row.status,
                           )}
-                        </span>
+                        </ValueText>
                       )}
                       {row.can_manage && row.number > 1 && (
                         <span>{t("version", { number: row.number })}</span>
                       )}
                       {row.author_name && <span>{row.author_name}</span>}
                     </div>
-                    <h3>{row.title}</h3>
-                    <div className="form-date">
-                      <CalendarClock size={16} aria-hidden="true" />
+                    <h3 className="ui-item-title">{row.title}</h3>
+                    <ValueText kind="date" className="form-date">
                       <span className="sr-only">{t("due")}</span>
                       <DateText value={row.due_at} includeTime />
-                    </div>
+                    </ValueText>
                   </header>
                   <ul
                     className="form-snippet"

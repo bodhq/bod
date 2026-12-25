@@ -11,6 +11,7 @@ interface Lesson {
   subject_name: string;
 }
 
+// pro vypis hodin dochazky, pro delku pouzij AttendanceDuration.
 export function AttendanceHours<T extends Lesson>({
   items,
   selected,
@@ -88,6 +89,7 @@ export function AttendanceHours<T extends Lesson>({
   );
 }
 
+// pro delku absence, pocet hodin zobraz pres AttendanceHours.
 export function AttendanceDuration({
   late,
   missed,

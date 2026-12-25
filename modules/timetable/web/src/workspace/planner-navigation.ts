@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 
-export const defaultPlannerStep = "cycle";
+export const defaultPlannerStep = "prepare";
 export const phases = [
   {
     id: "prepare",
@@ -21,7 +21,7 @@ export const phases = [
     },
     titleKey: "planner.phase.prepare",
     icon: ClipboardList,
-    ids: ["prepare", "plans", "cycle", "groups", "teaching", "setup", "blocks", "calendar"],
+    ids: ["prepare", "plans", "cycle", "calendar", "setup", "groups", "teaching", "blocks"],
   },
   {
     id: "versions",
@@ -30,7 +30,7 @@ export const phases = [
     },
     titleKey: "planner.phase.versions",
     icon: Layers,
-    ids: ["versions", "preferences"],
+    ids: ["preferences", "versions"],
   },
   {
     id: "review",
@@ -42,7 +42,24 @@ export const phases = [
     ids: ["review"],
   },
 ] as const;
-export function plannerPhase(step: string) {
+export function reviewWorkspace(step: string, workspace?: string | null) {
+  return step === "versions" && (workspace === "analysis" || workspace === "compare")
+    ? workspace
+    : undefined;
+}
+
+// pri navratu do pripravy prevezmi vyber z aktivni obrazovky
+export function preparationGroup(step: string, params: URLSearchParams) {
+  if (step === "versions") {
+    const group = params.get("group");
+    return group && group !== "all" ? group : "";
+  }
+  if (step === "teaching") return params.get("loadGroup") ?? "";
+  return params.get("planningGroup") ?? "";
+}
+
+export function plannerPhase(step: string, workspace?: string | null) {
+  if (reviewWorkspace(step, workspace)) step = "review";
   return phases.findIndex((phase) => (phase.ids as readonly string[]).includes(step));
 }
 

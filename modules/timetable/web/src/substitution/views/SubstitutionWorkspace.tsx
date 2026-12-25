@@ -1,9 +1,8 @@
 import type { ChangeRequestRead } from "@bod/api-client/types.gen";
 
 import {
-  Badge,
-  DateBadge,
   DateRangePicker,
+  DateText,
   EmptyState,
   ErrorState,
   Input,
@@ -16,6 +15,7 @@ import {
   SubNavigation,
   useTranslation,
   useUnsavedChanges,
+  ValueText,
 } from "@bod/core";
 import { useEffect, useState } from "react";
 
@@ -60,19 +60,20 @@ export function SubstitutionWorkspace({
   const lessons = m.hydrated,
     selected = lessons.filter((row) => m.selected.includes(substitutionLessonKey(row)));
   return (
-    <div className="ui-stack">
-      <SubNavigation
-        label={t(personal ? "requests.title" : "navigation.changes")}
-        description={personal ? undefined : t("daily.description")}
-        items={dailySections
-          .filter((item) => availableTimetableItem(item, m.can, m.ownRequests))
-          .map((item) => ({
-            title: t(item.titleKey),
-            icon: item.icon,
-            href: `/app/timetable?view=changes&changesTab=${item.id}&changesFrom=${encodeURIComponent(m.period.from)}&changesTo=${encodeURIComponent(m.period.to)}`,
-            isActive: () => item.id === m.section,
-          }))}
-      />
+    <div className="ui-stack" data-compact="true">
+      <Panel>
+        <SubNavigation
+          label={t(personal ? "requests.title" : "navigation.changes")}
+          items={dailySections
+            .filter((item) => availableTimetableItem(item, m.can, m.ownRequests))
+            .map((item) => ({
+              title: t(item.titleKey),
+              icon: item.icon,
+              href: `/app/timetable?view=changes&changesTab=${item.id}&changesFrom=${encodeURIComponent(m.period.from)}&changesTo=${encodeURIComponent(m.period.to)}`,
+              isActive: () => item.id === m.section,
+            }))}
+        />
+      </Panel>
       {m.section === "extra" && <ExtraWorkspace />}
       {m.section === "nextYear" && <AssignmentRequests />}
       {m.section === "calendar" && <CalendarImpacts onDirtyChange={setImpactDirty} />}
@@ -88,7 +89,7 @@ export function SubstitutionWorkspace({
           </Panel>
         ))}
       {m.section === "lessons" && m.can("timetable.substitute") && (
-        <Panel className="ui-stack">
+        <div className="ui-stack" data-compact="true">
           {returnToAbsence && m.can("timetable.read") && (
             <div className="page-actions">
               <NavigationButton size="default" onClick={returnToAbsence}>
@@ -136,7 +137,7 @@ export function SubstitutionWorkspace({
               pending={m.recommendations.isPending}
             />
           )}
-        </Panel>
+        </div>
       )}
       <SubstitutionCandidates model={m} onEdit={(lesson) => m.setEditing({ lessons: [lesson] })} />
       {m.section === "requests" && m.ownRequests && !m.can("timetable.substitute") && (
@@ -164,8 +165,8 @@ export function SubstitutionWorkspace({
                     title={row.reason}
                     metadata={
                       <>
-                        <Badge
-                          kind="status"
+                        <ValueText
+                          emphasis
                           tone={
                             row.status === "proposed"
                               ? "warning"
@@ -175,8 +176,8 @@ export function SubstitutionWorkspace({
                           }
                         >
                           {t(`substitute.${row.status}`)}
-                        </Badge>
-                        <DateBadge value={row.created_at} />
+                        </ValueText>
+                        <DateText value={row.created_at} />
                       </>
                     }
                     actions={

@@ -20,6 +20,7 @@ const knownIssues = [
   "grading_policy_scope_overlap",
 ] as const;
 
+// pro nalezy kontroly, historii rozhodnuti zobraz samostatne.
 export function ReviewIssues({
   issues,
   names,
