@@ -280,3 +280,161 @@ def test_transfer_v1_checks_codes_slots_and_stable_sources(registry):
         ).status_code
         == 422
     )
+
+
+@pytest.mark.parametrize(
+    "backend", ["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)]
+)
+def test_individual_event_is_unique_and_keeps_source_after_correction(
+    registry, backend
+):
+    client = registry["clerk"]
+    scope = dict(
+        student_id=registry["student"]["id"],
+        institution_id=registry["institution"]["id"],
+    )
+    event = dict(
+        event_type="form_changed",
+        effective_on="2026-09-10",
+        source_reference="transfer-1",
+        form_code="22",
+        reason_code="1",
+    )
+    payload = command(**scope, **event)
+    requests = [payload, payload | command()]
+    if backend == "postgres":
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(lambda p: client.post(BASE, json=p), requests))
+    else:
+        responses = [client.post(BASE, json=p) for p in requests]
+    assert sorted(r.status_code for r in responses) == [201, 409]
+    winner = next(i for i, r in enumerate(responses) if r.status_code == 201)
+    original = responses[winner].json()
+    assert client.post(BASE, json=requests[winner]).json() == original
+    assert (
+        responses[1 - winner].json()["error"]["reason"]
+        == "registry_study_import_conflict"
+    )
+    for patch in (
+        {"source_reference": "another"},
+        {"effective_on": "2026-09-11", "source_reference": " transfer-1 "},
+    ):
+        assert client.post(BASE, json=payload | command() | patch).status_code == 409
+    # Another event type on the same day is independently valid.
+    other = command(
+        **scope,
+        event_type="field_changed",
+        effective_on=event["effective_on"],
+        field_code="7941K81",
+        source_reference="transfer-2",
+    )
+    assert client.post(BASE, json=other).status_code == 201
+    assert (
+        client.post(BASE, json=other | command(source_reference=None)).status_code
+        == 409
+    )
+    correction = command(
+        **scope,
+        event_type="form_changed",
+        effective_on="2026-09-11",
+        form_code="10",
+        corrects_event_id=original["id"],
+        expected_corrected_revision=original["revision"],
+        correction_reason="Test",
+    )
+    assert (
+        client.post(BASE, json=correction | dict(source_reference="other")).status_code
+        == 422
+    )
+    changed = client.post(BASE, json=correction)
+    assert changed.status_code == 201, changed.text
+    assert changed.json()["source_reference"] == "transfer-1"
+    assert (
+        client.post(
+            BASE, json=payload | command(source_reference="new-source")
+        ).status_code
+        == 409
+    )
+    restored = client.post(
+        BASE,
+        json=correction
+        | command(
+            effective_on=event["effective_on"],
+            corrects_event_id=changed.json()["id"],
+            expected_corrected_revision=changed.json()["revision"],
+        ),
+    )
+    assert restored.status_code == 201, restored.text
+    assert restored.json()["source_reference"] == "transfer-1"
+    assert len(client.get(BASE, params=scope).json()) == 3
+
+
+def test_transfer_correction_without_reference_retains_original_source(registry):
+    client = registry["clerk"]
+    scope = dict(
+        student_id=registry["student"]["id"],
+        institution_id=registry["institution"]["id"],
+    )
+    event = dict(
+        event_type="form_changed",
+        effective_on="2026-09-10",
+        source_reference="source-42",
+        form_code="22",
+        reason_code="1",
+    )
+    transfer = dict(version=1, **scope, events=[event])
+    preview = client.post(BASE + "/import-preview", json=transfer).json()
+    saved = client.post(
+        BASE + "/import", json=transfer | command(expected_revision=preview["revision"])
+    )
+    assert saved.status_code == 200
+    orig = next(
+        row
+        for row in client.get(BASE, params=scope).json()
+        if row["event_type"] == "form_changed"
+    )
+    updated = client.post(
+        BASE,
+        json=command(
+            **scope,
+            event_type="form_changed",
+            effective_on="2026-09-10",
+            form_code="10",
+            reason_code="1",
+            corrects_event_id=orig["id"],
+            expected_corrected_revision=orig["revision"],
+            correction_reason="Test",
+        ),
+    )
+    assert updated.status_code == 201
+    assert updated.json()["source_reference"] == event["source_reference"]
+    assert (
+        client.post(BASE + "/import-preview", json=transfer).json()["rows"][0]["status"]
+        == "conflict"
+    )
+    transfer["events"][0]["form_code"] = "10"
+    row = client.post(BASE + "/import-preview", json=transfer).json()["rows"][0]
+    assert row["status"] == "existing" and row["event_id"] == updated.json()["id"]
+
+
+def test_correction_inherits_source_across_legacy_gap():
+    from bod_school.registry.study_events import StudyEventCreate, checked_source
+
+    first, second = uuid4(), uuid4()
+    history = [
+        dict(id=first, source_reference="legacy", corrects_event_id=None),
+        dict(id=second, source_reference=None, corrects_event_id=first),
+    ]
+    correction = StudyEventCreate.model_validate(
+        command(
+            student_id=uuid4(),
+            institution_id=uuid4(),
+            event_type="form_changed",
+            effective_on="2026-09-10",
+            corrects_event_id=second,
+            expected_corrected_revision="a" * 64,
+            correction_reason="Test",
+        )
+    )
+    assert checked_source(correction, history) == "legacy"
+    assert history[1]["source_reference"] is None

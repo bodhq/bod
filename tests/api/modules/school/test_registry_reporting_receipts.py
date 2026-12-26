@@ -126,7 +126,13 @@ def test_study_changes_only_supply_the_declared_code(registry):
     path = "/api/v1/" + PROFILE + "/records/guidance-preview"
     clerk = registry["clerk"]
 
-    def change(kind, **codes):
+    def change(kind, previous=None, **codes):
+        if previous:
+            codes.update(
+                corrects_event_id=previous["id"],
+                expected_corrected_revision=previous["revision"],
+                correction_reason="Test",
+            )
         return post(
             clerk,
             "registry/study-events",
@@ -150,13 +156,13 @@ def test_study_changes_only_supply_the_declared_code(registry):
             )
         return fields
 
-    change("field_changed", form_code="20")
+    field = change("field_changed", form_code="20")
     verify("7941K401", "10")
-    change("form_changed", field_code="12345678")
+    form = change("form_changed", field_code="12345678")
     verify("7941K401", "10")
-    first = change("field_changed", field_code="7941K81", form_code="30")
+    first = change("field_changed", field, field_code="7941K81", form_code="30")
     verify("7941K81", "10")
-    second = change("form_changed", form_code="20", field_code="12345678")
+    second = change("form_changed", form, form_code="20", field_code="12345678")
     fields = verify("7941K81", "20")
     assert fields["OBOR"]["source_id"] == first["id"]
     assert fields["FST"]["source_id"] == second["id"]

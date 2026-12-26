@@ -11,7 +11,7 @@ from fastapi import Depends, Query, Request
 from sqlalchemy import select
 
 from ..models import RegistryStudyEvent
-from ..study_events import StudyEventCreate, StudyEventRead, view
+from ..study_events import StudyEventCreate, StudyEventRead, checked_source, view
 from ..study_import import (
     ConfirmImport,
     ConfirmTransfer,
@@ -37,8 +37,6 @@ def create_event(
         def apply() -> dict[str, Any]:
             current.repo.one("registry_students", id=payload.student_id)
             current.repo.one("registry_institutions", id=payload.institution_id)
-            source = (payload.source_reference or "").strip()
-            original_source = ""
             correcting = payload.corrects_event_id is not None
             require(
                 correcting == (payload.expected_corrected_revision is not None)
@@ -65,22 +63,14 @@ def create_event(
                         "stale_revision",
                         "Událost již byla opravena. Načtěte poslední verzi.",
                     )
-                original_source = previous["source_reference"] or ""
-            if original_source.startswith("import-v1:"):
-                require(
-                    not source or source == original_source,
-                    "Zdroj importu nelze změnit.",
-                    reason="registry_import_source_reserved",
-                )
-                source = original_source
-            else:
-                require(
-                    not source.startswith("import-v1:"),
-                    "Identifikátor je vyhrazen pro dávkový import.",
-                    reason="registry_import_source_reserved",
-                )
+            # The school write lock serializes this check with batch imports.
+            history = current.repo.rows(
+                "registry_study_events",
+                student_id=payload.student_id,
+                institution_id=payload.institution_id,
+            )
             entity = RegistryStudyEvent(
-                source_reference=source or None,
+                source_reference=checked_source(payload, history),
                 **payload.model_dump(
                     exclude={
                         "command_id",

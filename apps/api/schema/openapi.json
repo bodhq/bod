@@ -46575,6 +46575,7 @@
                 "type": "null"
               }
             ],
+            "description": "St\u00e1l\u00e1 reference v r\u00e1mci \u017e\u00e1ka a za\u0159\u00edzen\u00ed. P\u0159i oprav\u011b ji lze vynechat, nelze ji zm\u011bnit.",
             "title": "Source Reference"
           },
           "student_id": {
