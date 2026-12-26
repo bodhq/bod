@@ -13,7 +13,7 @@ from bod_core.domain.schemas import DomainInput, DomainRead
 from bod_core.domain.service import DomainService, authorize, instant
 from bod_core.domain.workflows import record_revision
 from bod_core.exceptions import AppException
-from bod_core.modules import batch_hook_results
+from bod_core.modules import batch_hook_results, role_scopes
 from bod_core.operations.schemas import RevisionCommand
 from bod_core.operations.service import digest, reject
 from bod_core.users.models import User, utcnow
@@ -236,9 +236,25 @@ def calculate(
                 existing_account=existing is not None,
             )
         )
+    # A pending invitation activates the roles already assigned to the account.
+    # A custom role's school context can change without altering its permissions.
+    assigned = current.access.repo.roles_for_users(
+        [row.account_id for row in rows if row.account_id is not None]
+    )
+    requested = {code for item in payload.people for code in item.role_codes}
+    requested.update(code for codes in assigned.values() for code in codes)
+    role_codes = requested & known
+    contexts = [
+        adapter.get_scopes(repo.db, role_codes)
+        if hasattr(adapter, "get_scopes")
+        else {code: adapter.get_scope(repo.db, code) for code in role_codes}
+        for adapter in role_scopes()
+    ]
     revision = digest(
         {
             "request": payload.model_dump(mode="json"),
+            "assigned_roles": assigned,
+            "role_contexts": contexts,
             "persons": sorted(people.values(), key=digest),
             "accounts": sorted(accounts, key=digest),
             "invitations": sorted(

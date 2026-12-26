@@ -261,3 +261,46 @@ def test_two_administrators_cannot_overwrite_revocation(admin, backend):
             != old["revision"]
         )
         assert set(other.get(AUTH + "me").json()["permissions"]) == new
+
+
+@pytest.mark.postgres
+def test_simultaneous_role_updates_have_one_winner(admin):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    issued = issue(admin, username="concurrent.admin", roles=["admin"])
+    with TestClient(app, headers=HEADERS) as other:
+        sign_in(other, issued)
+        complete_password(other, issued)
+        clients = [admin, other]
+        original = [
+            next(r for r in c.get(ROLES).json() if r["code"] == "admin")
+            for c in clients
+        ]
+        assert original[0] == original[1]
+        barrier = Barrier(2)
+
+        def submit(index):
+            old = original[index]
+            removed = ["accounts.issue", "people.manage"][index]
+            assert removed in old["permission_codes"]
+            barrier.wait(timeout=10)
+            return clients[index].put(
+                ROLES + "/admin",
+                json=dict(
+                    name=old["name"],
+                    expected_revision=old["revision"],
+                    permission_codes=sorted(set(old["permission_codes"]) - {removed}),
+                ),
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = list(pool.map(submit, [0, 1]))
+        assert sorted(r.status_code for r in responses) == [200, 409]
+        winner = next(r.json() for r in responses if r.status_code == 200)
+        conflict = next(r.json()["error"] for r in responses if r.status_code == 409)
+        assert conflict["reason"] == "stale_revision"
+        assert conflict["context"]["current_revision"] == winner["revision"]
+        for client in clients:
+            current = next(r for r in client.get(ROLES).json() if r["code"] == "admin")
+            assert current == winner

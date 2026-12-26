@@ -1,6 +1,6 @@
 """School-specific role semantics are an extension of core access management."""
 
-from sqlmodel import Session, col
+from sqlmodel import Session, col, select
 
 from .models import RoleSchoolScope
 
@@ -12,6 +12,19 @@ def get_scope(session: Session, code: str) -> str | None:
         return code
     scope = session.get(RoleSchoolScope, code, populate_existing=True)
     return scope.school_role_code if scope else None
+
+
+def get_scopes(session: Session, codes: set[str]) -> dict[str, str]:
+    contexts = {code: code for code in codes & CONTEXTS}
+    custom = codes - CONTEXTS
+    if custom:
+        for code, context in session.exec(
+            select(RoleSchoolScope.role_code, RoleSchoolScope.school_role_code).where(
+                col(RoleSchoolScope.role_code).in_(custom)
+            )
+        ):
+            contexts[code] = context
+    return contexts
 
 
 def set_scope(session: Session, code: str, context: str | None) -> None:

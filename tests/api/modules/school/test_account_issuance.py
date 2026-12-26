@@ -696,3 +696,77 @@ def test_delayed_handoff_cannot_activate_at_expiry(
         ).status_code
         == 401
     )
+
+
+def test_issue_rechecks_role_context_and_pending_account_grants(api, clerk, engine):
+    from bod_core.access.models import UserRole
+
+    role = dict(code="custom_pupil", name="Test", school_role_code="student")
+    created = post(api, "admin/roles", role)
+    imported, _ = preview_and_import(
+        clerk,
+        dict(
+            mode="records",
+            source="scope",
+            records=[
+                dict(
+                    external_id=str(i),
+                    role="student",
+                    first_name="Demo",
+                    last_name=f"Test {i}",
+                )
+                for i in range(2)
+            ],
+        ),
+    )
+    people = [
+        dict(
+            person_id=row["person_id"], username=f"scope-{i}", role_codes=[role["code"]]
+        )
+        for i, row in enumerate(imported["records"])
+    ]
+    url = "/api/v1/accounts/issue"
+
+    def preview(selected):
+        plan = api.post(url + "-preview", json={"people": selected}).json()
+        assert plan["confirmation_available"]
+        return dict(
+            people=selected, expected_revision=plan["revision"], command_id=str(uuid4())
+        )
+
+    def stale(command):
+        denied = api.post(url, json=command)
+        assert denied.status_code == 409, denied.text
+        assert denied.json()["error"]["reason"] == "stale_account_preview"
+        with Session(engine) as db:
+            assert not db.scalars(select(User).where(User.username == "scope-1")).all()
+
+    initial = preview(people)
+    updated = api.put(
+        "/api/v1/admin/roles/" + role["code"],
+        json=dict(
+            name="Test",
+            school_role_code="teacher",
+            expected_revision=created["revision"],
+        ),
+    )
+    assert updated.status_code == 200, updated.text
+    stale(initial)
+    updated = api.put(
+        "/api/v1/admin/roles/" + role["code"],
+        json=dict(
+            name="Test",
+            school_role_code="student",
+            expected_revision=updated.json()["revision"],
+        ),
+    )
+    assert updated.status_code == 200
+    issued = api.post(url, json=preview(people[:1])).json()["people"][0]
+    again = preview(people)
+    with Session(engine) as db:
+        db.add(UserRole(user_id=UUID(issued["account_id"]), role_code="student"))
+        db.commit()
+    stale(again)
+    with Session(engine) as db:
+        (token,) = db.scalars(select(IdentityToken)).all()
+        assert str(token.id) == issued["invitation_id"] and token.revoked_at is None
