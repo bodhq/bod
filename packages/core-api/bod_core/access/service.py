@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
+from bod_core.audit.privacy import ACCOUNT_FIELDS
 from bod_core.auth.models import AuthSession
 from bod_core.config import settings
 from bod_core.modules import permission_available
@@ -240,7 +241,6 @@ class AccessService:
     def update_profile(self, actor: AccessContext, payload: ProfilePatch) -> UserRead:
         actor = self.manage(actor, "profile.self.update")
         user = self.repo.user(actor.user.id, lock=True)
-        before = self.present_user(user).model_dump(mode="json")
         for field, value in payload.model_dump(exclude_unset=True).items():
             setattr(user, field, value)
         user.updated_at = utcnow()
@@ -249,8 +249,6 @@ class AccessService:
             "profile.updated",
             "users",
             str(user.id),
-            before=before,
-            after=self.present_user(user).model_dump(mode="json"),
         )
         self.repo.commit()
         return self.present_user(user)
@@ -304,7 +302,7 @@ class AccessService:
                 "user.created",
                 "users",
                 str(user.id),
-                after=public.model_dump(mode="json"),
+                after=public.model_dump(mode="json", include=set(ACCOUNT_FIELDS)),
                 operation="created",
             )
             issued.append(IssuedAccount(user=public, temporary_password=password))
@@ -329,7 +327,9 @@ class AccessService:
     ) -> UserRead:
         actor = self.manage(actor, "users.manage")
         user = self.repo.user(user_id, lock=True)
-        before = self.present_user(user).model_dump(mode="json")
+        before = self.present_user(user).model_dump(
+            mode="json", include=set(ACCOUNT_FIELDS)
+        )
         fields = payload.model_dump(exclude_unset=True)
         if user.activation_pending and (
             fields.get("is_active") is True
@@ -367,7 +367,9 @@ class AccessService:
             "users",
             str(user_id),
             before=before,
-            after=self.present_user(user).model_dump(mode="json"),
+            after=self.present_user(user).model_dump(
+                mode="json", include=set(ACCOUNT_FIELDS)
+            ),
         )
         self.repo.commit()
         return self.present_user(user)
@@ -396,7 +398,9 @@ class AccessService:
         self.protect_last_admin(user, set(), False)
         if user.id == actor.user.id:
             raise AccessError("conflict", "Vlastní účet nemaž v aktuálním přihlášení.")
-        before = self.present_user(user).model_dump(mode="json")
+        before = self.present_user(user).model_dump(
+            mode="json", include=set(ACCOUNT_FIELDS)
+        )
         avatar_key = (
             self.avatar_storage.key_from_url(user.id, user.avatar_url)
             if user.avatar_url is not None
@@ -534,7 +538,7 @@ class AccessService:
             "admin.bootstrapped",
             "users",
             str(user.id),
-            after=public.model_dump(mode="json"),
+            after=public.model_dump(mode="json", include=set(ACCOUNT_FIELDS)),
             operation="created",
         )
         self.repo.commit()

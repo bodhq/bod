@@ -236,3 +236,57 @@ def test_substitution_recommendations_respect_scope_and_do_not_change_schedule(
     )
     assert replacement.post(url, json=payload | {"replace": "room"}).status_code == 403
     assert api.get("/api/v1/timetable/lesson-changes").json() == []
+
+
+def test_extra_lesson_link_audits_reference_only(
+    api, teacher, lesson_setup, engine, monkeypatch
+):
+    from bod_classbook.routes import absence_notices
+    from bod_core.audit.models import AuditEvent
+    from sqlmodel import Session, select
+
+    monkeypatch.setattr(
+        absence_notices, "utcnow", lambda: datetime(2026, 10, 1, tzinfo=UTC)
+    )
+    base = "/api/v1/timetable/extra-lesson-requests"
+    payload = proposal(lesson_setup, teacher)
+    context = api.post(base, json=payload).json()
+    identifier = context["request"]["id"]
+    published = api.post(
+        f"{base}/{identifier}/decision",
+        json=dict(
+            command_id=str(uuid4()),
+            expected_revision=context["revision"],
+            decision="publish",
+        ),
+    )
+    assert published.status_code == 200
+    lesson = post(
+        api,
+        "classbook/lessons",
+        dict(
+            group_id=payload["group_id"],
+            subject_id=payload["subject_id"],
+            actual_teacher_id=payload["teacher_id"],
+            starts_at=payload["starts_at"],
+            ends_at=payload["ends_at"],
+            topic="Test",
+        ),
+    )
+    linked = teacher.post(
+        f"/api/v1/classbook/lessons/{lesson['id']}/link-extra-lesson",
+        json=dict(
+            command_id=str(uuid4()),
+            expected_updated_at=lesson["updated_at"],
+            extra_lesson_id=identifier,
+            correction_reason="synthetic-link",
+        ),
+    )
+    assert linked.status_code == 200, linked.text
+    with Session(engine) as db:
+        event = db.exec(
+            select(AuditEvent).where(
+                AuditEvent.event_code == "classbook.extra_lesson_linked"
+            )
+        ).one()
+        assert event.after_data == {"extra_lesson_id": identifier}

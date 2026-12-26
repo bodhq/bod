@@ -87,7 +87,7 @@ def test_attendance_batch_is_atomic(api, teacher, student):
     assert teacher.put(path, json={"records": records[:1]}).status_code == 200
 
 
-def test_stale_edits_and_signed_corrections(api, teacher, student):
+def test_stale_edits_and_signed_corrections(api, teacher, student, engine):
     _, lesson = make_lesson(api, teacher, student)
     path = f"/api/v1/classbook/lessons/{lesson['id']}"
     payload = {"topic": "Nové téma", "expected_updated_at": lesson["updated_at"]}
@@ -108,6 +108,15 @@ def test_stale_edits_and_signed_corrections(api, teacher, student):
         ).status_code
         == 200
     )
+
+    from bod_core.audit.models import AuditEvent
+    from sqlmodel import Session, select
+
+    with Session(engine) as db:
+        event = db.exec(
+            select(AuditEvent).where(AuditEvent.event_code == "classbook.corrected")
+        ).one()
+        assert event.before_data is event.after_data is None
 
 
 def test_period_filter_and_pagination_apply_to_visible_lessons(api, teacher, student):

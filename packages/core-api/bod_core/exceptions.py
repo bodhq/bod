@@ -1,6 +1,8 @@
 import logging
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, cast
+from uuid import uuid4
 
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
@@ -224,16 +226,32 @@ async def validation_exception_handler(
     )
 
 
+def server_failure(request: Request, response: JSONResponse) -> JSONResponse:
+    # Log server-owned identifiers only. Never copy client input or exceptions.
+    request_id = uuid4().hex
+    operation = getattr(request.scope.get("route"), "name", "unmatched")
+    logger.error(
+        "%s service=api operation=%s status=%d request_id=%s",
+        datetime.now(UTC).isoformat(),
+        operation,
+        response.status_code,
+        request_id,
+    )
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
 async def database_exception_handler(
     request: Request,
     exc: Exception,
 ) -> JSONResponse:
-    logger.error("Database is unavailable")
-
-    return error_response(
-        status.HTTP_503_SERVICE_UNAVAILABLE,
-        ErrorCode.DATABASE_UNAVAILABLE,
-        "The service is temporarily unavailable.",
+    return server_failure(
+        request,
+        error_response(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            ErrorCode.DATABASE_UNAVAILABLE,
+            "The service is temporarily unavailable.",
+        ),
     )
 
 
@@ -241,10 +259,11 @@ async def unexpected_exception_handler(
     request: Request,
     exc: Exception,
 ) -> JSONResponse:
-    logger.error("Unhandled API exception")
-
-    return error_response(
-        status.HTTP_500_INTERNAL_SERVER_ERROR,
-        ErrorCode.INTERNAL_SERVER_ERROR,
-        "An unexpected error occurred.",
+    return server_failure(
+        request,
+        error_response(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            ErrorCode.INTERNAL_SERVER_ERROR,
+            "An unexpected error occurred.",
+        ),
     )

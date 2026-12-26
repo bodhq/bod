@@ -32,7 +32,11 @@ PROTECTED_HISTORY = (
 )
 
 
-PROTECTED_EVENTS = ("registry.account_repaired", "registry.person_identity_linked")
+PROTECTED_EVENTS = (
+    "registry.account_repaired",
+    "registry.person_identity_linked",
+    "privacy.audit_batch",
+)
 
 
 def audit_retention_preview(

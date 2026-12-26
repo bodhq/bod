@@ -194,7 +194,6 @@ class ClassbookDomainService(DomainService):
                         "classbook.corrected",
                         "classbook_entries",
                         str(old["id"]),
-                        after={"reason": data["correction_reason"]},
                     )
                 for key in (
                     "lesson_occurrence_id",
