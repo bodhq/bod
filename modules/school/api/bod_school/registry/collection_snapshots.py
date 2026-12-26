@@ -10,6 +10,7 @@ from bod_core.operations.schemas import IdempotentCommand
 from pydantic import Field, field_validator
 
 from .report_profile import ReportIssue, decrypt
+from .supplements import SupplementInput, SupplementType
 
 
 class CollectionSupport(DomainRead):
@@ -37,10 +38,21 @@ class SnapshotPreview(DomainRead):
 
 
 class CreateSnapshot(IdempotentCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"supplements"})
+    supplements: SupplementInput | None = None
     expected_source_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class SupplementExport(DomainRead):
+    version: SupplementType
+    filename: str
+    sha256: str
+    reported_external_outcome: Literal["passed", "failed", "inconclusive"] | None = None
+    reported_external_evidence_id: UUID | None = None
+
+
 class SnapshotRead(DomainRead):
+    supplementary_exports: list[SupplementExport] = Field(default_factory=list)
     id: UUID
     collection_id: UUID
     number: int
@@ -102,6 +114,9 @@ def snapshot_view(
     repo: DomainRepository, row: dict[str, Any], *, include_evidence: bool = False
 ) -> dict[str, Any]:
     payload = decrypt(row["encrypted_payload"])
+    exports = payload.pop("supplementary_exports", {})
+    # Even evidence readers cannot download these files without EXPORT.
+    payload.pop("supplements", None)
     if include_evidence:
         # starsi snimky mohou obsahovat historii i za jine casti skoly
         relevant = {
@@ -120,24 +135,70 @@ def snapshot_view(
                 if event["student_id"] in relevant
             ]
     passed = not any(issue["severity"] == "error" for issue in row["issues"])
-    results = sorted(
-        [
-            item
-            for item in repo.rows(
-                "registry_external_test_results", collection_id=row["collection_id"]
-            )
-            if item["file_sha256"] == row["export_sha256"]
-        ],
-        key=lambda item: (item["tested_at"], str(item["id"])),
+    revision = record_revision(row)
+    results = (
+        repo.rows(
+            "registry_external_test_results",
+            collection_id=row["collection_id"],
+            file_sha256=row["export_sha256"],
+        )
+        if row["export_sha256"]
+        else []
     )
-    reported = results[-1] if results else None
+    # Historical results carried no revision. Only show them if the digest
+    # identifies one snapshot in this collection.
+    unique_legacy_match = (
+        any(item["snapshot_revision"] is None for item in results)
+        and len(
+            repo.rows(
+                "registry_collection_snapshots",
+                collection_id=row["collection_id"],
+                export_sha256=row["export_sha256"],
+            )
+        )
+        == 1
+    )
+    reported = max(
+        (
+            item
+            for item in results
+            if item["snapshot_revision"] == revision
+            or (unique_legacy_match and item["snapshot_revision"] is None)
+        ),
+        key=lambda item: (item["tested_at"], str(item["id"])),
+        default=None,
+    )
+    metadata = []
+    for version, item in exports.items():
+        outcome = max(
+            repo.rows(
+                "registry_external_test_results",
+                collection_id=row["collection_id"],
+                snapshot_revision=revision,
+                file_sha256=item["sha256"],
+            ),
+            key=lambda r: (r["tested_at"], str(r["id"])),
+            default=None,
+        )
+        metadata.append(
+            {
+                "version": version,
+                "filename": item["filename"],
+                "sha256": item["sha256"],
+                "reported_external_outcome": outcome["reported_outcome"]
+                if outcome
+                else None,
+                "reported_external_evidence_id": outcome["id"] if outcome else None,
+            }
+        )
     receipt = max(
         repo.rows("registry_ministry_receipts", snapshot_id=row["id"]),
         key=lambda r: (r["recorded_at"], r["id"]),
         default=None,
     )
     return row | {
-        "revision": record_revision(row),
+        "revision": revision,
+        "supplementary_exports": metadata,
         "local_validation_passed": passed,
         "export_available": row["encrypted_export"] is not None and passed,
         "record_count": len(payload["records"]),

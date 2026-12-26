@@ -6638,6 +6638,22 @@
         "title": "BlockWrite",
         "type": "object"
       },
+      "Body_preview_snapshot_api_v1_registry_collections__collection_id__snapshot_preview_post": {
+        "properties": {
+          "supplements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "Body_preview_snapshot_api_v1_registry_collections__collection_id__snapshot_preview_post",
+        "type": "object"
+      },
       "BuildingFloorLayoutRead": {
         "properties": {
           "building_id": {
@@ -12721,6 +12737,61 @@
         "title": "ConfirmFamilyLinks",
         "type": "object"
       },
+      "ConfirmImport": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/SourceEvent"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "institution_id": {
+            "format": "uuid",
+            "title": "Institution Id",
+            "type": "string"
+          },
+          "source": {
+            "pattern": "^[a-zA-Z0-9._-]{1,64}$",
+            "title": "Source",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "version",
+          "student_id",
+          "institution_id",
+          "source",
+          "events"
+        ],
+        "title": "ConfirmImport",
+        "type": "object"
+      },
       "ConfirmInput": {
         "additionalProperties": false,
         "properties": {
@@ -12827,6 +12898,16 @@
             ],
             "title": "Role",
             "type": "string"
+          },
+          "supplementary_files": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementaryFiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -13052,6 +13133,55 @@
           "expected_preview_revision"
         ],
         "title": "ConfirmSeriesChange",
+        "type": "object"
+      },
+      "ConfirmTransfer": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TransferEvent"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "institution_id": {
+            "format": "uuid",
+            "title": "Institution Id",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "version",
+          "student_id",
+          "institution_id",
+          "events"
+        ],
+        "title": "ConfirmTransfer",
         "type": "object"
       },
       "ConfirmWorkloads": {
@@ -14595,6 +14725,16 @@
             "pattern": "^[0-9a-f]{64}$",
             "title": "Expected Source Revision",
             "type": "string"
+          },
+          "supplements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -19649,6 +19789,18 @@
             ],
             "title": "Source Id"
           },
+          "study_evidence": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study Evidence"
+          },
           "study_warnings": {
             "description": "Upozorn\u011bn\u00ed ze studijn\u00ed historie. Sama o sob\u011b neblokuj\u00ed export.",
             "items": {
@@ -23559,6 +23711,37 @@
         "title": "ImportParentRow",
         "type": "object"
       },
+      "ImportPlan": {
+        "properties": {
+          "code_bundle_revision": {
+            "title": "Code Bundle Revision",
+            "type": "string"
+          },
+          "confirmation_available": {
+            "title": "Confirmation Available",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "revision",
+          "confirmation_available",
+          "code_bundle_revision"
+        ],
+        "title": "ImportPlan",
+        "type": "object"
+      },
       "ImportPreview": {
         "properties": {
           "can_confirm": {
@@ -23857,6 +24040,57 @@
           "limit"
         ],
         "title": "ImportResultPage",
+        "type": "object"
+      },
+      "ImportRow": {
+        "properties": {
+          "codes": {
+            "additionalProperties": {
+              "enum": [
+                "missing",
+                "unknown",
+                "valid"
+              ],
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "object"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "existing",
+              "duplicate",
+              "conflict",
+              "invalid",
+              "created"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "status",
+          "codes"
+        ],
+        "title": "ImportRow",
         "type": "object"
       },
       "ImportRowIssue": {
@@ -32947,6 +33181,16 @@
             "description": "P\u016fvodn\u00ed bajty exportu v base64; otisk odpov\u00edd\u00e1 skute\u010dn\u00e9mu souboru.",
             "title": "Content Base64"
           },
+          "file_type": {
+            "default": "SS.026",
+            "enum": [
+              "SS.026",
+              "SSa.026",
+              "PO.026"
+            ],
+            "title": "File Type",
+            "type": "string"
+          },
           "xml": {
             "anyOf": [
               {
@@ -33240,6 +33484,16 @@
             ],
             "title": "Role",
             "type": "string"
+          },
+          "supplementary_files": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementaryFiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "system_verified_expertise": {
             "const": false,
@@ -37783,6 +38037,14 @@
             "title": "Structure Url",
             "type": "string"
           },
+          "supplementary_layouts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Supplementary Layouts",
+            "type": "array"
+          },
           "version": {
             "title": "Version",
             "type": "string"
@@ -37814,6 +38076,7 @@
           "code_bundle_revision",
           "coverage",
           "additional_files_supported",
+          "supplementary_layouts",
           "official_xsd_available",
           "xml_encoding",
           "external_validation_automatic",
@@ -40099,6 +40362,10 @@
             "type": "array",
             "uniqueItems": true
           },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
           "school_role_code": {
             "anyOf": [
               {
@@ -40117,6 +40384,7 @@
         },
         "required": [
           "name",
+          "revision",
           "code"
         ],
         "title": "RoleRead",
@@ -40155,6 +40423,11 @@
             ],
             "title": "Description"
           },
+          "expected_revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -40192,7 +40465,8 @@
           }
         },
         "required": [
-          "name"
+          "name",
+          "expected_revision"
         ],
         "title": "RoleWrite",
         "type": "object"
@@ -45403,6 +45677,78 @@
         "title": "SourceDescription",
         "type": "object"
       },
+      "SourceEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_on": {
+            "format": "date",
+            "title": "Effective On",
+            "type": "string"
+          },
+          "event_type": {
+            "enum": [
+              "started",
+              "transfer_in",
+              "transfer_out",
+              "interrupted",
+              "resumed",
+              "field_changed",
+              "form_changed",
+              "ended"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "field_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Code"
+          },
+          "form_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Code"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "source_id": {
+            "pattern": "^[a-zA-Z0-9._:-]{1,128}$",
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "effective_on",
+          "source_id"
+        ],
+        "title": "SourceEvent",
+        "type": "object"
+      },
       "SpecializationsCreate": {
         "additionalProperties": false,
         "properties": {
@@ -46496,6 +46842,86 @@
         "title": "StudyFieldsRead",
         "type": "object"
       },
+      "StudyImport": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/SourceEvent"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "institution_id": {
+            "format": "uuid",
+            "title": "Institution Id",
+            "type": "string"
+          },
+          "source": {
+            "pattern": "^[a-zA-Z0-9._-]{1,64}$",
+            "title": "Source",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "student_id",
+          "institution_id",
+          "source",
+          "events"
+        ],
+        "title": "StudyImport",
+        "type": "object"
+      },
+      "StudyTransfer": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TransferEvent"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "institution_id": {
+            "format": "uuid",
+            "title": "Institution Id",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "student_id",
+          "institution_id",
+          "events"
+        ],
+        "title": "StudyTransfer",
+        "type": "object"
+      },
       "SubjectChoice": {
         "properties": {
           "code": {
@@ -47558,6 +47984,157 @@
           "unavailability"
         ],
         "title": "SubstitutionWorkSummary",
+        "type": "object"
+      },
+      "SupplementDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "description": "Od\u016fvodn\u011bn\u00ed \u0161koly bez osobn\u00edch \u00fadaj\u016f \u017e\u00e1k\u016f.",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "required",
+          "reason"
+        ],
+        "title": "SupplementDecision",
+        "type": "object"
+      },
+      "SupplementExport": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "reported_external_evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported External Evidence Id"
+          },
+          "reported_external_outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "passed",
+                  "failed",
+                  "inconclusive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported External Outcome"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "version": {
+            "enum": [
+              "SSa.026",
+              "PO.026"
+            ],
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "filename",
+          "sha256"
+        ],
+        "title": "SupplementExport",
+        "type": "object"
+      },
+      "SupplementInput": {
+        "additionalProperties": false,
+        "properties": {
+          "po_026": {
+            "items": {
+              "$ref": "#/components/schemas/SupplementRow"
+            },
+            "maxItems": 10000,
+            "title": "Po 026",
+            "type": "array"
+          },
+          "ssa_026": {
+            "items": {
+              "$ref": "#/components/schemas/SupplementRow"
+            },
+            "maxItems": 10000,
+            "title": "Ssa 026",
+            "type": "array"
+          }
+        },
+        "title": "SupplementInput",
+        "type": "object"
+      },
+      "SupplementRow": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "title": "Attributes",
+            "type": "object"
+          },
+          "record_id": {
+            "description": "ID aktu\u00e1ln\u00ed verze v\u00fdkazov\u00e9 v\u011bty SS.026.",
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "attributes"
+        ],
+        "title": "SupplementRow",
+        "type": "object"
+      },
+      "SupplementaryFiles": {
+        "additionalProperties": false,
+        "properties": {
+          "po_026": {
+            "$ref": "#/components/schemas/SupplementDecision",
+            "description": "PO.026"
+          },
+          "ssa_026": {
+            "$ref": "#/components/schemas/SupplementDecision",
+            "description": "SSa.026"
+          }
+        },
+        "required": [
+          "ssa_026",
+          "po_026"
+        ],
+        "title": "SupplementaryFiles",
         "type": "object"
       },
       "SystemPostRead": {
@@ -51012,6 +51589,16 @@
             "title": "File Sha256",
             "type": "string"
           },
+          "file_type": {
+            "default": "SS.026",
+            "enum": [
+              "SS.026",
+              "SSa.026",
+              "PO.026"
+            ],
+            "title": "File Type",
+            "type": "string"
+          },
           "reported_outcome": {
             "enum": [
               "passed",
@@ -51020,6 +51607,19 @@
             ],
             "title": "Reported Outcome",
             "type": "string"
+          },
+          "snapshot_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Revize konkr\u00e9tn\u00edho sn\u00edmku. Nutn\u00e1 p\u0159i v\u00edce shodn\u00fdch exportech.",
+            "title": "Snapshot Revision"
           },
           "tested_at": {
             "format": "date-time",
@@ -51044,6 +51644,17 @@
             "format": "uuid",
             "title": "Collection Id",
             "type": "string"
+          },
+          "collection_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Revision"
           },
           "evidence_reference": {
             "title": "Evidence Reference",
@@ -51082,6 +51693,17 @@
             "default": false,
             "title": "Sent To Portal By System",
             "type": "boolean"
+          },
+          "snapshot_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Revision"
           },
           "system_verified": {
             "const": false,
@@ -53085,6 +53707,79 @@
           "token"
         ],
         "title": "TokenInput",
+        "type": "object"
+      },
+      "TransferEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_on": {
+            "format": "date",
+            "title": "Effective On",
+            "type": "string"
+          },
+          "event_type": {
+            "enum": [
+              "started",
+              "transfer_in",
+              "transfer_out",
+              "interrupted",
+              "resumed",
+              "field_changed",
+              "form_changed",
+              "ended"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "field_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Code"
+          },
+          "form_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Code"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "source_reference": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Source Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "effective_on",
+          "source_reference"
+        ],
+        "title": "TransferEvent",
         "type": "object"
       },
       "TransferTimeRead": {
@@ -55296,6 +55991,13 @@
           "student_count": {
             "title": "Student Count",
             "type": "integer"
+          },
+          "supplementary_exports": {
+            "items": {
+              "$ref": "#/components/schemas/SupplementExport"
+            },
+            "title": "Supplementary Exports",
+            "type": "array"
           },
           "system_verified_external_outcome": {
             "const": false,
@@ -121912,6 +122614,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_snapshot_api_v1_registry_collections__collection_id__snapshot_preview_post"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -122579,6 +123290,21 @@
             "schema": {
               "format": "uuid",
               "title": "Snapshot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file_type",
+            "required": false,
+            "schema": {
+              "default": "SS.026",
+              "enum": [
+                "SS.026",
+                "SSa.026",
+                "PO.026"
+              ],
+              "title": "File Type",
               "type": "string"
             }
           },
@@ -130856,6 +131582,364 @@
           }
         },
         "summary": "Create Event",
+        "tags": [
+          "registry study events"
+        ]
+      }
+    },
+    "/api/v1/registry/study-events/import": {
+      "post": {
+        "operationId": "confirm_import_api_v1_registry_study_events_import_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmImport"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfirmTransfer"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Confirm Import",
+        "tags": [
+          "registry study events"
+        ]
+      }
+    },
+    "/api/v1/registry/study-events/import-preview": {
+      "post": {
+        "operationId": "preview_import_api_v1_registry_study_events_import_preview_post",
+        "parameters": [
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f mus\u00ed p\u016fvod pat\u0159it do ALLOWED_ORIGINS. Bez Origin je nutn\u00e9 X-Requested-With: bod.",
+              "title": "Origin"
+            }
+          },
+          {
+            "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "U m\u011bn\u00edc\u00edch po\u017eadavk\u016f bez Origin mus\u00ed m\u00edt hodnotu bod.",
+              "examples": [
+                "bod"
+              ],
+              "title": "X-Requested-With"
+            }
+          },
+          {
+            "description": "SSR: skip validates without extending DB or cookie expiry.",
+            "in": "header",
+            "name": "X-Session-Refresh",
+            "required": false,
+            "schema": {
+              "default": "allow",
+              "description": "SSR: skip validates without extending DB or cookie expiry.",
+              "enum": [
+                "allow",
+                "skip"
+              ],
+              "title": "X-Session-Refresh",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+            "in": "cookie",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Nepr\u016fhledn\u00fd session token vydan\u00fd p\u0159ihl\u00e1\u0161en\u00edm; nejde o JWT.",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StudyImport"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StudyTransfer"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Preview Import",
         "tags": [
           "registry study events"
         ]

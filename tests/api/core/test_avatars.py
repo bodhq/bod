@@ -24,7 +24,12 @@ from server.main import app
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
-from tests.api.factories.accounts import complete_password, issue, sign_in
+from tests.api.factories.accounts import (
+    complete_password,
+    issue,
+    role_revision,
+    sign_in,
+)
 from tests.api.support.http import HEADERS
 
 
@@ -256,6 +261,7 @@ def test_avatar_requires_password_change_and_active_permission(admin):
             admin.put(
                 "/api/v1/admin/roles/student",
                 json={
+                    "expected_revision": role_revision(admin, "student"),
                     "name": "Žák",
                     "permission_codes": ["profile.self.read"],
                 },

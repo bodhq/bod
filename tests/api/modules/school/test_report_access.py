@@ -89,3 +89,45 @@ def test_split_report_download_requires_export_and_audits_actor(
             "sha256": saved["export_sha256"],
             "filename": saved["filename"],
         }
+
+
+@pytest.mark.parametrize("mode", list(report_access.ReportAccess))
+def test_open_report_loses_approval_without_losing_history(
+    registry, clients, monkeypatch, mode, api
+):
+    from tests.api.factories.accounts import role_revision
+    from tests.api.factories.reporting import command
+
+    record(registry)
+    confirm(registry)
+    saved = snapshot(registry)
+    monkeypatch.setattr(report_access, "MODE", mode)
+    role = "report_approver"
+    rights = [
+        "registry.report.history",
+        "registry.report.export",
+        "registry.report.read",
+    ]
+    tab = clients(role, set(rights) | {"registry.report.approve"})
+    base = "/api/v1/registry/collections/" + registry["collection"]["id"]
+    plan = tab.post(base + "/snapshot-preview")
+    assert plan.status_code == 200
+    url = "/api/v1/admin/roles/" + role
+    denied = api.put(
+        url,
+        json=dict(
+            name="Reviewer",
+            permission_codes=rights,
+            expected_revision=role_revision(api, role),
+        ),
+    )
+    assert denied.status_code == 200, denied.text
+    assert (
+        tab.post(
+            base + "/snapshots",
+            json=command(expected_source_revision=plan.json()["source_revision"]),
+        ).status_code
+        == 403
+    )
+    assert tab.get(base + "/snapshots").status_code == 200
+    assert tab.get(base + "/snapshots/" + saved["id"] + "/export").status_code == 200

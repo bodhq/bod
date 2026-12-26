@@ -170,7 +170,8 @@ def test_registry_student_name_link_and_study_event_correction(api, student, tea
     changed = create(api, event_url, **correction)
     assert changed["corrects_event_id"] == original["id"]
     duplicate = api.post(event_url, json={"command_id": str(uuid4()), **correction})
-    assert duplicate.status_code == 422
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["reason"] == "stale_revision"
     current = api.get(event_url, params={"student_id": record["id"]})
     assert [row["id"] for row in current.json()] == [changed["id"]]
     events = api.get(

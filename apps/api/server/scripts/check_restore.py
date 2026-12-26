@@ -17,6 +17,8 @@ from sqlalchemy import func, inspect, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, SQLModel
 
+from server.audit_receipts import verify_register
+
 # ke kazde vazbe zahrneme i primarni klic, do vystupu jde jen souhrn za tabulku
 LINKS = {
     "audit_events": (
@@ -65,12 +67,31 @@ LINKS = {
 
 def link_fingerprints(db: Session) -> dict[str, str]:
     result = {}
-    for name, fields in LINKS.items():
+    # Include the entire history and encrypted report payload, not just row counts.
+    links = dict(LINKS)
+    for name in SQLModel.metadata.tables:
+        if name.startswith(("registry_", "calendar_", "timetable_")) or name in {
+            "lesson_changes",
+            "lesson_occurrences",
+            "timetable_versions",
+            "classbook_entries",
+            "class_enrollments",
+            "teaching_group_memberships",
+            "media_files",
+            "media_links",
+            "messages",
+        }:
+            links[name] = "*"
+    for name, fields in links.items():
         table = SQLModel.metadata.tables.get(name)
         if table is None:
             continue
         keys = list(table.primary_key.columns)
-        query = select(*keys, *(table.c[key] for key in fields.split())).order_by(*keys)
+        query = (
+            select(table)
+            if fields == "*"
+            else select(*keys, *(table.c[key] for key in fields.split()))
+        ).order_by(*keys)
         summary = hashlib.sha256()
         for row in db.execute(query.execution_options(yield_per=500)):
             summary.update(digest(tuple(row)).encode("ascii"))
@@ -174,12 +195,26 @@ def main() -> None:
         description="Porovná databázi a soubory v odstavené instalaci bez zápisu."
     )
     parser.add_argument("--compare", type=Path, help="Původní výstup ve formátu JSON.")
+    parser.add_argument(
+        "--required-receipts",
+        type=Path,
+        help="Nezávislý registr otisků dokončených údržeb auditu (pole JSON).",
+    )
     args = parser.parse_args()
     started = utcnow()
     try:
         with Session(engine) as db:
             report = inventory(db)
-    except SQLAlchemyError:
+            if "inventory" in report:
+                try:
+                    verify_register(
+                        db, settings.audit_receipts_file or args.required_receipts
+                    )
+                    if settings.audit_receipts_file and args.required_receipts:
+                        verify_register(db, args.required_receipts)
+                except ValueError:
+                    report.update(ok=False, reason="audit_maintenance_missing")
+    except (SQLAlchemyError, OSError, ValueError):
         report = {"ok": False, "reason": "database_check_failed"}
     if args.compare and "inventory" in report:
         try:

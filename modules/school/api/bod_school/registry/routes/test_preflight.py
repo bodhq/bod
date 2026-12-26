@@ -18,7 +18,8 @@ from sqlalchemy import select
 
 from ..models import RegistryCollectionPreparation, RegistryExternalTestResult
 from ..report_access import ReportPermission
-from ..report_profile import PROFILE_ID, REFERENCE_DATE, ReportIssue
+from ..report_profile import PROFILE_ID, REFERENCE_DATE, ReportIssue, decrypt
+from ..supplements import LAYOUTS
 from ..test_preflight import (
     PreflightInput,
     PreflightRead,
@@ -73,8 +74,15 @@ def preflight(
             institution = current.repo.one(
                 "registry_institutions", id=collection["institution_id"]
             )
+            layout = LAYOUTS.get(payload.file_type)
+            organization = current.repo.one(
+                "registry_organizations", id=institution["organization_id"]
+            )
             result = validate_xml(
-                content, expected_school=(institution["izo"], collection["school_part"])
+                content,
+                expected_school=(institution["izo"], collection["school_part"]),
+                layout=layout,
+                expected_red_izo=organization["red_izo"],
             )
             if (
                 collection["reference_date"] != REFERENCE_DATE
@@ -104,6 +112,11 @@ def preflight(
                     if key != "sent_to_portal"
                 },
             )
+        require(
+            payload.file_type == "SS.026",
+            "Sběr nepodporuje přílohy.",
+            reason="registry_profile_unsupported",
+        )
         issue: Literal["xml_malformed", "xml_dtd_forbidden"] | None = None
         if b"<!DOCTYPE" in content.upper() or b"<!ENTITY" in content.upper():
             issue = "xml_dtd_forbidden"
@@ -152,23 +165,76 @@ def record_test_result(
             )
             if record_revision(collection) != payload.collection_revision:
                 reject("stale_revision", "Podklad sběru se změnil.")
-            if collection.get("profile_id") is not None:
+            snapshot_revision = None
+            if payload.file_type != "SS.026":
                 require(
-                    any(
-                        row["export_sha256"] == payload.file_sha256
+                    collection.get("profile_id") == PROFILE_ID
+                    and payload.snapshot_revision is not None,
+                    "Pro přílohu zvolte konkrétní snímek.",
+                    reason="registry_external_test_snapshot_required",
+                )
+                selected = next(
+                    (
+                        row
                         for row in current.repo.rows(
                             "registry_collection_snapshots", collection_id=collection_id
                         )
+                        if record_revision(row) == payload.snapshot_revision
                     ),
+                    None,
+                )
+                if selected is None:
+                    reject("stale_revision", "Snímek neodpovídá revizi.")
+                assert selected is not None
+                files = decrypt(selected["encrypted_payload"]).get(
+                    "supplementary_exports", {}
+                )
+                require(
+                    files.get(payload.file_type, {}).get("sha256")
+                    == payload.file_sha256,
+                    "Otisk neodpovídá zvolené příloze.",
+                    reason="registry_external_test_export_mismatch",
+                )
+                snapshot_revision = payload.snapshot_revision
+            elif collection.get("profile_id") is not None:
+                matches = current.repo.rows(
+                    "registry_collection_snapshots",
+                    collection_id=collection_id,
+                    export_sha256=payload.file_sha256,
+                )
+                require(
+                    bool(matches),
                     "Výsledek musí odkazovat na přesný export uloženého snímku.",
                     reason="registry_external_test_export_mismatch",
                     context={"path": ["file_sha256"]},
+                )
+                if payload.snapshot_revision is None:
+                    require(
+                        len(matches) == 1,
+                        "Více snímků má stejný soubor. Zvolte konkrétní revizi snímku.",
+                        reason="registry_external_test_snapshot_required",
+                        context={"path": ["snapshot_revision"]},
+                    )
+                    snapshot_revision = record_revision(matches[0])
+                elif not any(
+                    record_revision(row) == payload.snapshot_revision for row in matches
+                ):
+                    reject("stale_revision", "Revize snímku neodpovídá exportu.")
+                else:
+                    snapshot_revision = payload.snapshot_revision
+            else:
+                require(
+                    payload.snapshot_revision is None,
+                    "Sběr nemá snímky výkazového profilu.",
+                    reason="registry_external_test_snapshot_unsupported",
                 )
             require(
                 payload.tested_at.tzinfo is not None and payload.tested_at <= utcnow(),
                 "Čas testu musí být v minulosti a obsahovat časové pásmo.",
             )
             entity = RegistryExternalTestResult(
+                collection_revision=payload.collection_revision,
+                snapshot_revision=snapshot_revision,
                 collection_id=collection_id,
                 file_sha256=payload.file_sha256,
                 reported_outcome=payload.reported_outcome,
@@ -179,15 +245,20 @@ def record_test_result(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "registry.external_test_result_recorded", entity)
-            return TestResultRead.model_validate(entity).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo,
             fresh,
             payload,
             "registry.external_test_result_record",
             collection_id,
             apply,
+        )
+        return current.repo.one(
+            "registry_external_test_results",
+            id=UUID(result["id"]),
+            collection_id=collection_id,
         )
 
     return current.transaction(actor, permission, action)

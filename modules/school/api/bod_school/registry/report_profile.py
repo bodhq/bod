@@ -125,10 +125,12 @@ def bundle_revision() -> str:
 
 
 def definition() -> dict[str, Any]:
+    from .supplements import definitions
+
     return {
         "id": PROFILE_ID,
         "version": PROFILE_VERSION,
-        "local_rules_version": 1,
+        "local_rules_version": 3,
         "reference_date": REFERENCE_DATE.isoformat(),
         "window_start": WINDOW_START.isoformat(),
         "fields": [asdict(field) for field in FIELDS],
@@ -139,8 +141,9 @@ def definition() -> dict[str, Any]:
         "code_source_url": code_bundle()["source_url"],
         "code_source_sha256": code_bundle()["source_sha256"],
         "code_bundle_revision": bundle_revision(),
-        "coverage": "primary_ss_026_single_concurrent_study_track",
-        "additional_files_supported": False,
+        "coverage": "ss_026_with_supplements_single_concurrent_study_track",
+        "additional_files_supported": True,
+        "supplementary_layouts": definitions(),
         "official_xsd_available": False,
         "xml_encoding": "windows-1250",
         "external_validation_automatic": False,
@@ -182,7 +185,12 @@ def code_indexes() -> dict[str, dict[str, dict[str, str]]]:
     }
 
 
-def validate_record(attributes: dict[str, str | None]) -> list[ReportIssue]:
+def validate_record(
+    attributes: dict[str, str | None],
+    *,
+    fields: tuple[ReportField, ...] = FIELDS,
+    extra_codes: dict[str, frozenset[str]] | None = None,
+) -> list[ReportIssue]:
     issues = []
 
     def issue(
@@ -201,10 +209,11 @@ def validate_record(attributes: dict[str, str | None]) -> list[ReportIssue]:
             )
         )
 
-    for key in attributes.keys() - {field.name for field in FIELDS}:
+    available = {field.name for field in fields}
+    for key in attributes.keys() - available:
         issue("registry_field_unknown", key)
     record_kind = attributes.get("KOD_VETY")
-    for field in FIELDS:
+    for field in fields:
         value = attributes.get(field.name)
         if value is None or value == "":
             if field.required and not field.allow_blank:
@@ -227,13 +236,17 @@ def validate_record(attributes: dict[str, str | None]) -> list[ReportIssue]:
         if field.type == "date" and parse_date(value) is None:
             issue("registry_date_invalid", field.name)
         if field.code_list:
-            item = code_indexes()[field.code_list].get(value)
+            known_code = (
+                value in extra_codes[field.code_list]
+                if extra_codes and field.code_list in extra_codes
+                else value in code_indexes()[field.code_list]
+            )
             foreign = (
                 field.name == "OKRESB"
                 and value.startswith("999")
                 and value[3:] in code_indexes()["RAST"]
             )
-            if item is None and not foreign:
+            if not known_code and not foreign:
                 issue("registry_code_invalid", field.name, code_list=field.code_list)
     national_id = attributes.get("RODC") or ""
     if national_id and not re.fullmatch(
@@ -273,7 +286,11 @@ def validate_record(attributes: dict[str, str | None]) -> list[ReportIssue]:
         issue("registry_first_year_repeat_invalid", "PRIZN_ST")
     if attributes.get("KSTPR") == "3" and attributes.get("STPR") != "203":
         issue("registry_citizenship_mismatch", "STPR")
-    if attributes.get("KSTPR") == "D" and not attributes.get("STITEK"):
+    if (
+        "STITEK" in available
+        and attributes.get("KSTPR") == "D"
+        and not attributes.get("STITEK")
+    ):
         issue("registry_visa_required", "STITEK")
     if attributes.get("STITEK") and not re.fullmatch(
         r"[0-9]{9}", attributes["STITEK"] or ""
@@ -316,7 +333,8 @@ def validate_record(attributes: dict[str, str | None]) -> list[ReportIssue]:
     if record_kind in {"3", "4", "9"} and not termination:
         issue("registry_termination_required", "UKONDAT")
     if record_kind == "4":
-        for name in ("KOD_ZK", "KOD_OPAK", "VYSLCELK", "ZKDAT", "SERIE_V", "CTISK_V"):
+        required = {"KOD_ZK", "KOD_OPAK", "VYSLCELK", "ZKDAT", "SERIE_V", "CTISK_V"}
+        for name in sorted(required & available):
             if not attributes.get(name):
                 issue("registry_graduation_field_required", name)
     if attributes.get("KOD_ZMEN") not in {None, "", "0"} and not parse_date(
@@ -331,9 +349,14 @@ def validate_record(attributes: dict[str, str | None]) -> list[ReportIssue]:
 
 
 def serialize_xml(
-    header: dict[str, Any], records: list[dict[str, Any]], created_at: datetime
+    header: dict[str, Any],
+    records: list[dict[str, Any]],
+    created_at: datetime,
+    *,
+    fields: tuple[ReportField, ...] = FIELDS,
+    version: str = PROFILE_VERSION,
 ) -> bytes:
-    root = XmlWriter.Element("Vykaz", {"verze": PROFILE_VERSION})
+    root = XmlWriter.Element("Vykaz", {"verze": version})
     for key, value in [
         ("Vygen", "bod"),
         ("autor", header["contact_name"]),
@@ -350,7 +373,7 @@ def serialize_xml(
         XmlWriter.SubElement(root, key).text = value
     for record in records:
         element = XmlWriter.SubElement(root, "veta")
-        for field in FIELDS:
+        for field in fields:
             value = record["attributes"].get(field.name)
             parsed = parse_date(value) if field.type == "date" else None
             XmlWriter.SubElement(element, field.name).text = (

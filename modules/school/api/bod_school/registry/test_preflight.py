@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 from uuid import UUID
 
 from bod_core.domain.schemas import DomainInput, DomainRead
@@ -7,9 +7,11 @@ from bod_core.operations.schemas import IdempotentCommand
 from pydantic import Field, model_validator
 
 from .report_profile import ReportIssue
+from .supplements import FileType
 
 
 class PreflightInput(DomainInput):
+    file_type: FileType = "SS.026"
     xml: str | None = Field(
         default=None,
         min_length=1,
@@ -52,6 +54,18 @@ class PreflightRead(DomainRead):
 
 
 class TestResultCreate(IdempotentCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset(
+        {"snapshot_revision", "file_type"}
+    )
+    legacy_default_field_sets: ClassVar[tuple[frozenset[str], ...]] = (
+        frozenset({"file_type"}),
+    )
+    file_type: FileType = "SS.026"
+    snapshot_revision: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Revize konkrétního snímku. Nutná při více shodných exportech.",
+    )
     file_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     collection_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     reported_outcome: Literal["passed", "failed", "inconclusive"]
@@ -60,6 +74,8 @@ class TestResultCreate(IdempotentCommand):
 
 
 class TestResultRead(DomainRead):
+    collection_revision: str | None = None
+    snapshot_revision: str | None = None
     id: UUID
     collection_id: UUID
     file_sha256: str

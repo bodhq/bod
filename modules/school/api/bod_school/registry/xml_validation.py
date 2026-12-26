@@ -13,11 +13,17 @@ from .report_profile import (
     file_sha256,
     validate_record,
 )
+from .supplements import FileLayout, validate_supplement
 
 
 def validate_xml(
-    content: bytes, *, expected_school: tuple[str, str | None] | None = None
+    content: bytes,
+    *,
+    expected_school: tuple[str, str | None] | None = None,
+    layout: FileLayout | None = None,
+    expected_red_izo: str | None = None,
 ) -> dict[str, Any]:
+    fields = layout.fields if layout else FIELDS
     issues: list[ReportIssue] = []
     malformed = False
     try:
@@ -31,7 +37,9 @@ def validate_xml(
         issues.append(ReportIssue(code="xml_malformed"))
         malformed = True
     if not malformed:
-        if root.tag != "Vykaz" or root.attrib != {"verze": PROFILE_VERSION}:
+        if root.tag != "Vykaz" or root.attrib != {
+            "verze": layout.version if layout else PROFILE_VERSION
+        }:
             issues.append(
                 ReportIssue(code="registry_xml_profile_mismatch", field="verze")
             )
@@ -65,7 +73,7 @@ def validate_xml(
         records = root.findall("veta")
         if not records:
             issues.append(ReportIssue(code="registry_collection_empty"))
-        definitions = {field.name: field for field in FIELDS}
+        definitions = {field.name: field for field in fields}
         seen: set[str] = set()
         for index, record in enumerate(records):
             if record.attrib:
@@ -104,7 +112,7 @@ def validate_xml(
                             )
                         )
                 attributes[field.tag] = value
-            for definition in FIELDS:
+            for definition in fields:
                 if definition.required and definition.name not in attributes:
                     issues.append(
                         ReportIssue(
@@ -144,12 +152,31 @@ def validate_xml(
                 + (attributes.get("IZO") or "")
                 + "_"
                 + (attributes.get("CAST") or "")
+                + (layout.suffix if layout else "")
             )
             if header.get("soubor") != expected_name:
                 issues.append(
                     ReportIssue(code="registry_xml_filename_mismatch", field="soubor")
                 )
-            for issue in validate_record(attributes):
+            if (
+                layout
+                and layout.version == "PO.026"
+                and expected_red_izo is not None
+                and attributes.get("RED_IZO") != expected_red_izo
+            ):
+                issues.append(
+                    ReportIssue(
+                        code="registry_xml_collection_mismatch",
+                        field="RED_IZO",
+                        path=["records", str(index), "RED_IZO"],
+                    )
+                )
+            checks = (
+                validate_supplement(layout, attributes)
+                if layout
+                else validate_record(attributes)
+            )
+            for issue in checks:
                 issues.append(
                     issue.model_copy(
                         update={"path": ["records", str(index), *issue.path]}

@@ -214,7 +214,6 @@ def link_actual_lesson(
                 str(entry_id),
                 after={
                     "lesson_occurrence_id": str(payload.lesson_occurrence_id),
-                    "correction_reason": payload.correction_reason,
                 },
             )
             return {"id": str(entity.id)}
@@ -313,7 +312,6 @@ def link_extra_lesson(
                 str(entry_id),
                 after={
                     "extra_lesson_id": str(payload.extra_lesson_id),
-                    "correction_reason": payload.correction_reason,
                 },
             )
             return {"id": str(entity.id)}

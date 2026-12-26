@@ -640,3 +640,24 @@ def identity_records(connection: Connection) -> None:
 
 
 UPGRADES += (identity_records,)
+
+
+def registry_scope_and_result_revisions(connection: Connection) -> None:
+    # Preserve old attestations. Never infer separate decisions or a snapshot
+    # revision from historical evidence that only recorded a file digest.
+    connection.execute(
+        text("""
+        ALTER TABLE registry_profile_confirmations
+        ADD COLUMN IF NOT EXISTS supplementary_files jsonb
+    """)
+    )
+    connection.execute(
+        text("""
+        ALTER TABLE registry_external_test_results
+        ADD COLUMN IF NOT EXISTS collection_revision varchar(64),
+        ADD COLUMN IF NOT EXISTS snapshot_revision varchar(64)
+    """)
+    )
+
+
+UPGRADES += (registry_scope_and_result_revisions,)

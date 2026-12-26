@@ -29,6 +29,27 @@ def test_manual_external_evidence_is_tied_to_exact_file_and_stays_manual(registr
         "/api/v1/" + path + "/external-test-results", json=body
     )
     assert denied.status_code == 422, denied.text
+    other = post(
+        registry["clerk"],
+        "registry/collections",
+        command(
+            institution_id=registry["institution"]["id"],
+            collection_code="M8",
+            reference_date="2026-09-30",
+            profile_id=registry["profile"]["id"],
+            school_part="02",
+            code_list_version_ids=[row["id"] for row in registry["codes"]],
+        ),
+    )
+    swapped = registry["clerk"].post(
+        "/api/v1/registry/collections/" + other["id"] + "/external-test-results",
+        json=body
+        | command(
+            file_sha256=saved["export_sha256"], collection_revision=other["revision"]
+        ),
+    )
+    assert swapped.status_code == 422
+    assert swapped.json()["error"]["reason"] == "registry_external_test_export_mismatch"
     result = post(
         registry["clerk"],
         path + "/external-test-results",
@@ -139,3 +160,58 @@ def test_study_changes_only_supply_the_declared_code(registry):
     fields = verify("7941K81", "20")
     assert fields["OBOR"]["source_id"] == first["id"]
     assert fields["FST"]["source_id"] == second["id"]
+
+
+def test_identical_xml_requires_exact_snapshot_revision(registry, monkeypatch, engine):
+    from bod_core.audit.models import AuditEvent
+    from bod_core.operations.models import CommandRecord
+    from bod_school.registry.routes import collection_snapshots
+    from sqlalchemy import select
+    from sqlmodel import Session
+
+    clerk = registry["clerk"]
+    record(registry)
+    confirm(registry)
+    moment = datetime.now(UTC)
+    monkeypatch.setattr(collection_snapshots, "utcnow", lambda: moment)
+    first, second = snapshot(registry), snapshot(registry)
+    assert first["export_sha256"] == second["export_sha256"]
+    assert first["revision"] != second["revision"]
+    url = "/api/v1/registry/collections/" + registry["collection"]["id"]
+    endpoint = url + "/external-test-results"
+    body = command(
+        file_sha256=first["export_sha256"],
+        collection_revision=registry["collection"]["revision"],
+        reported_outcome="passed",
+        evidence_reference="test-evidence",
+        tested_at=moment.isoformat(),
+    )
+    missing = clerk.post(endpoint, json=body)
+    assert missing.status_code == 422
+    assert (
+        missing.json()["error"]["reason"] == "registry_external_test_snapshot_required"
+    )
+    wrong = clerk.post(endpoint, json=body | dict(snapshot_revision="0" * 64))
+    assert (
+        wrong.status_code == 409 and wrong.json()["error"]["reason"] == "stale_revision"
+    )
+    assert clerk.get(endpoint).json() == []
+    payload = body | dict(snapshot_revision=first["revision"])
+    saved = clerk.post(endpoint, json=payload)
+    assert saved.status_code == 201, saved.text
+    result = saved.json()
+    assert result["snapshot_revision"] == first["revision"]
+    assert result["collection_revision"] == body["collection_revision"]
+    assert clerk.post(endpoint, json=payload).json() == result
+    assert len(clerk.get(endpoint).json()) == 1
+    for snapshot_data, expected in [(first, result["id"]), (second, None)]:
+        read = clerk.get(url + "/snapshots/" + snapshot_data["id"]).json()
+        assert read["reported_external_evidence_id"] == expected
+        assert not read["system_verified_external_outcome"]
+    with Session(engine) as db:
+        for response in db.scalars(select(CommandRecord.response)):
+            assert body["evidence_reference"] not in str(response)
+        for event in db.scalars(select(AuditEvent)):
+            assert body["evidence_reference"] not in str(
+                (event.before_data, event.after_data)
+            )

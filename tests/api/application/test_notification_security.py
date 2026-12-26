@@ -24,6 +24,7 @@ def test_push_device_secrets_are_hidden_and_owner_can_revoke(
     other = clients("student")
     base = "/api/v1/notifications/push-devices"
     payload, _ = subscription()
+    payload["label"] = "synthetic-device"
     registered = student.post(base, json=payload)
     assert registered.status_code == 201, registered.text
     result = registered.json()
@@ -48,6 +49,15 @@ def test_push_device_secrets_are_hidden_and_owner_can_revoke(
     assert student.post(url, json=command).json() == revoked.json()
     with Session(engine) as db:
         assert db.get(PushDevice, UUID(result["id"])).encrypted_payload is None
+        from bod_core.audit.models import AuditEvent
+        from sqlmodel import select
+
+        event = db.exec(
+            select(AuditEvent).where(
+                AuditEvent.event_code == "notifications.push_device_registered"
+            )
+        ).one()
+        assert event.after_data == {"revoked": False}
     renewed = student.post(base, json=payload | {"command_id": str(uuid4())})
     assert renewed.status_code == 201
     assert renewed.json()["id"] == result["id"]

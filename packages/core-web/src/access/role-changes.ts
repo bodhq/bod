@@ -9,12 +9,7 @@ export function permissionChanges(before: string[], after: string[]) {
   };
 }
 
-// stary katalog revizi nevraci. nikdy ji neodvozujeme z aktualnich dat pri ukladani.
-export function roleRevision(role: RoleRead) {
-  return "revision" in role && typeof role.revision === "string" ? role.revision : undefined;
-}
-
-export function roleChanged(original: RoleRead, current?: RoleRead) {
+export function roleChanged(original: RoleRead, current?: Omit<RoleRead, "revision">) {
   if (!current || current.code !== original.code) return true;
   const { added, removed } = permissionChanges(
     original.permission_codes ?? [],

@@ -9,6 +9,7 @@ from sqlalchemy.sql import Executable
 from sqlmodel import Session, SQLModel, col, select
 
 from bod_core.audit.models import AuditEvent
+from bod_core.audit.privacy import project
 from bod_core.auth.models import AuthSession
 from bod_core.exceptions import AppException, ErrorCode
 from bod_core.users.models import User
@@ -247,7 +248,7 @@ class AccessRepository:
             ) from error
 
     def role(self, code: str) -> Role:
-        role = self.db.get(Role, code)
+        role = self.db.get(Role, code, populate_existing=True)
         if role is None:
             raise AccessError("not_found", "Role nebyla nalezena.")
         return role
@@ -282,8 +283,8 @@ class AccessRepository:
             event_code=event,
             entity_type=entity_type,
             entity_id=entity_id,
-            before_data=before,
-            after_data=after,
+            before_data=project(event, before),
+            after_data=project(event, after),
         )
         self.db.add(record)
         from bod_core.modules import run_hooks

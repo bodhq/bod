@@ -67,18 +67,29 @@ def permission(actor: AccessContext) -> str:
     )
 
 
-def validate_answers(questions: list[dict[str, Any]], answers: dict[str, str]) -> None:
-    lookup = {question["id"]: question for question in questions}
+def evaluate_answer(kind: str, question: dict[str, Any], answer: str) -> bool | None:
+    """V1 selects the exact option from the published version. Polls have no key."""
+    require(
+        answer in question["options"],
+        "Odpověď nepatří mezi možnosti.",
+        reason="activity_answer_invalid",
+    )
+    return answer == question["correct_option"] if kind == "quiz" else None
+
+
+def evaluate_answers(
+    version: dict[str, Any], answers: dict[str, str]
+) -> dict[str, bool | None]:
+    lookup = {question["id"]: question for question in version["questions"]}
     require(
         set(answers) <= set(lookup),
         "Odpověď obsahuje neznámou otázku.",
         reason="activity_unknown_question",
     )
-    require(
-        all(answer in lookup[key]["options"] for key, answer in answers.items()),
-        "Odpověď nepatří mezi možnosti.",
-        reason="activity_answer_invalid",
-    )
+    return {
+        key: evaluate_answer(version["kind"], lookup[key], answer)
+        for key, answer in answers.items()
+    }
 
 
 def student_access(

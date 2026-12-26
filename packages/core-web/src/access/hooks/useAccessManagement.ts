@@ -37,7 +37,7 @@ import { useSearchParams } from "../../routing";
 import { toast } from "../../ui/feedback/toast";
 import { parseAccountBatch } from "../account-batch";
 import { getAccount, getAuditPage } from "../api";
-import { permissionChanges, roleChanged, roleRevision } from "../role-changes";
+import { permissionChanges, roleChanged } from "../role-changes";
 import { accountIdentityQuery } from "./useAccountIdentity";
 
 const isCurrentSession = (version: number | undefined) =>
@@ -306,11 +306,11 @@ export function useAccessManagement() {
         const version = useAuthStore.getState().sessionVersion;
         const latest = await rolesQuery.refetch({ throwOnError: true });
         const current = latest.data?.find((role) => role.code === original.code);
-        const revision = roleRevision(original);
+        const revision = original.revision;
         if (
           !isCurrentSession(version) ||
           !current ||
-          revision !== roleRevision(current) ||
+          revision !== current.revision ||
           roleChanged(original, current)
         ) {
           throw new Error(t("access.roleConflict"));
@@ -319,7 +319,7 @@ export function useAccessManagement() {
           client: apiClient,
           path: { code: original.code },
           body: {
-            ...(revision ? { expected_revision: revision } : {}),
+            expected_revision: revision,
             name: roleName.trim(),
             description: roleDescription.trim() || null,
             permission_codes: rolePermissions,
@@ -394,7 +394,7 @@ export function useAccessManagement() {
     !!original &&
     rolesQuery.isSuccess &&
     (!currentRole ||
-      roleRevision(original) !== roleRevision(currentRole) ||
+      original.revision !== currentRole.revision ||
       roleChanged(original, currentRole));
   const changes = permissionChanges(original?.permission_codes ?? [], rolePermissions);
   const reapplyPermissions =

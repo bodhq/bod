@@ -12,6 +12,8 @@ from server.scripts import seed
 from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
+from tests.api.factories.accounts import role_revision
+
 
 def test_active_roles_apply_to_canonical_schedule(school_admin):
     response = school_admin.post(
@@ -27,6 +29,7 @@ def test_active_roles_apply_to_canonical_schedule(school_admin):
         school_admin.put(
             "/api/v1/admin/roles/parent",
             json={
+                "expected_revision": role_revision(school_admin, "parent"),
                 "name": "Rodič",
                 "permission_codes": ["profile.self.read"],
             },

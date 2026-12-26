@@ -243,6 +243,7 @@ def prepare_users(stack, origin, password, count, modules):
             admin.put(
                 f"/api/v1/admin/roles/{role['code']}",
                 json={
+                    "expected_revision": role["revision"],
                     "name": role["name"],
                     "description": role["description"],
                     "permission_codes": sorted(

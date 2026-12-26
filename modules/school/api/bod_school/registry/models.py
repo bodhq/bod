@@ -250,6 +250,8 @@ class RegistryExternalTestResult(SQLModel, table=True):
     )
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     collection_id: UUID
+    collection_revision: str | None = Field(default=None, max_length=64)
+    snapshot_revision: str | None = Field(default=None, max_length=64)
     file_sha256: str = Field(max_length=64)
     reported_outcome: str
     evidence_reference: str = Field(max_length=1000)
@@ -428,6 +430,9 @@ class RegistryProfileConfirmation(SQLModel, table=True):
     profile_revision: str
     role: str
     primary_file_only_applicable: bool | None = None
+    supplementary_files: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSONB(none_as_null=True), nullable=True)
+    )
     evidence_reference: str
     confirmed_by: UUID
     confirmed_at: datetime = Field(

@@ -9,7 +9,7 @@ from bod_core.users.models import User
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
-from tests.api.factories.accounts import create_user, login
+from tests.api.factories.accounts import create_user, login, role_revision
 
 
 def test_login_creates_hashed_database_session(
@@ -351,7 +351,11 @@ def test_own_sessions_are_available_before_and_after_password_change_without_rol
         assert (
             admin.put(
                 "/api/v1/admin/roles/student",
-                json={"name": "Žák", "permission_codes": []},
+                json={
+                    "expected_revision": role_revision(admin, "student"),
+                    "name": "Žák",
+                    "permission_codes": [],
+                },
             ).status_code
             == 200
         )

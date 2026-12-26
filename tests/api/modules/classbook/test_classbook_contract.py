@@ -9,6 +9,7 @@ from bod_core.users.models import User
 from bod_school.models import RoleSchoolScope
 from sqlmodel import Session, select
 
+from tests.api.factories.accounts import role_revision
 from tests.api.factories.classbook import mark
 from tests.api.factories.timetable import setup_plan
 from tests.api.support.http import post
@@ -290,7 +291,11 @@ def test_attendance_only_teacher_reads_own_lessons_without_internal_notes(
     else:
         response = api.put(
             "/api/v1/admin/roles/teacher",
-            json={"name": "Docházka", "permission_codes": ["attendance.mark"]},
+            json={
+                "expected_revision": role_revision(api, "teacher"),
+                "name": "Docházka",
+                "permission_codes": ["attendance.mark"],
+            },
         )
         assert response.status_code == 200, response.text
     response = reader.get(

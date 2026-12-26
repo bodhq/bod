@@ -46,6 +46,8 @@ def study_warnings(
     record: dict[str, Any],
     attributes: dict[str, str | None],
     previous: dict[str, str | None] | None = None,
+    *,
+    evidence: dict[str, Any] | None = None,
 ) -> list[ReportIssue]:
     # metodicke kontroly jsou pouze podkladem pro pracovnika matriky
     warnings: dict[tuple[str, str], ReportIssue] = {}
@@ -67,23 +69,62 @@ def study_warnings(
 
     state: dict[str, Any] | None = None
     opening: dict[str, Any] | None = None
-    interrupted: date | None = None
+    interrupted: dict[str, Any] | None = None
+    boundary_event: dict[str, Any] | None = None
+    episodes: list[dict[str, Any]] = []
+    change_ids: dict[str, str] = {}
     periods: list[tuple[date, date]] = []
     changes: set[str] = set()
 
-    def close_interruption(stop: date) -> None:
-        if interrupted is None or stop <= interrupted:
+    def close_interruption(stop: date, closing: dict[str, Any] | None = None) -> None:
+        if interrupted is None or stop <= interrupted["effective_on"]:
             return
-        first = interrupted
+        first = interrupted["effective_on"]
+        complete, started = interruption_months([(first, stop)])
+        episodes.append(
+            dict(
+                start_event_id=str(interrupted["id"]),
+                end_event_id=str(closing["id"]) if closing else None,
+                first_day=first.isoformat(),
+                stop_exclusive=stop.isoformat(),
+                full_months=complete,
+                touched_months=started,
+            )
+        )
+        if started > 24:
+            warn(
+                "registry_study_interruption_limit_review",
+                "PRERUS",
+                interrupted,
+                limit_months=24,
+            )
+        if (
+            closing
+            and closing["event_type"] in DEPARTURES
+            and start <= closing["effective_on"] <= end
+        ):
+            warn(
+                "registry_study_departure_during_interruption_review",
+                "PRIZN_ST",
+                closing,
+                interruption_id=str(interrupted["id"]),
+            )
         if periods and periods[-1][1] == first:
             first = periods.pop()[0]
         periods.append((first, stop))
 
     for event in history:
         day = event["effective_on"]
-        if day > end:
-            break
         kind = event["event_type"]
+        if day > end:
+            # The next day's return can close this episode without changing
+            # the state or number of days in the current record.
+            if day == end + timedelta(days=1) and day <= REFERENCE_DATE:
+                if kind in CHANGES:
+                    continue
+                if kind == "resumed" or kind in DEPARTURES:
+                    boundary_event = event
+            break
         in_record = day >= start
         if kind in CHANGES:
             if not in_record:
@@ -93,6 +134,7 @@ def study_warnings(
                 warn("registry_study_change_code_unverified", field, event)
             if day == start:
                 changes.add(field)
+                change_ids[field] = str(event["id"])
                 if attributes.get("KOD_ZMEN") != "1":
                     warn("registry_study_change_kind_review", "KOD_ZMEN", event)
                 if parse_date(attributes.get("ZMENDAT")) != day:
@@ -118,11 +160,16 @@ def study_warnings(
 
         if kind in ADMISSIONS:
             periods.clear()
+            episodes.clear()
+            if day <= start:
+                warnings.pop(
+                    ("registry_study_interruption_limit_review", "PRERUS"), None
+                )
             interrupted = None
         elif kind == "interrupted":
-            interrupted = interrupted or day
+            interrupted = interrupted or event
         elif kind == "resumed" or kind in DEPARTURES:
-            close_interruption(day)
+            close_interruption(day, event)
             interrupted = None
         state = event
         if day <= start:
@@ -164,15 +211,32 @@ def study_warnings(
         elif attributes.get("KOD_UKON") != reason:
             warn("registry_study_termination_reason_mismatch", "KOD_UKON", state)
 
-    close_interruption(end + timedelta(days=1))
+    # PRERUS reflects completed episodes. The interval still in progress
+    # at the end of the record counts only towards the single-episode limit.
+    _, completed = interruption_months(periods)
+    close_interruption(end + timedelta(days=1), boundary_event)
+    full, touched = interruption_months(periods)
+    if evidence is not None:
+        evidence.update(
+            episodes=episodes,
+            full_months=full,
+            touched_months=touched,
+            completed_touched_months=completed,
+            changes=change_ids,
+        )
     months = attributes.get("PRERUS") or ""
-    if months.isascii() and months.isdecimal() and len(months) <= 2:
-        full, touched = interruption_months(periods)
-        if not full <= int(months) <= touched or full != touched:
-            warn(
-                "registry_study_interruption_months_review",
-                "PRERUS",
-                full_months=full,
-                touched_months=touched,
-            )
+    if (
+        months.isascii()
+        and months.isdecimal()
+        and len(months) <= 2
+        and int(months) != completed
+    ):
+        warn(
+            "registry_study_interruption_months_review",
+            "PRERUS",
+            episodes=episodes,
+            full_months=full,
+            touched_months=touched,
+            completed_touched_months=completed,
+        )
     return list(warnings.values())
