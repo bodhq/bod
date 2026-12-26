@@ -55,6 +55,7 @@ from ..methods import (
     LoginTicket,
     account_stamp,
     available,
+    device_approved,
     digest,
     eligible,
     grant,
@@ -324,6 +325,13 @@ def approve_device(
     service.repo.audit(fresh, "identity.device_approved", "users", str(fresh.user.id))
     service.repo.commit()
     remember("approved", approval, ttl=90, key=data["target"])
+
+
+@router.post("/device/status", response_model=bool)
+def device_status(payload: LoginTicket, request: Request) -> bool:
+    """Zjistí stav potvrzení bez vydání přihlašovacího oprávnění."""
+    throttle("device-status", ip(request), 150, ttl=5)
+    return device_approved(payload.ticket)
 
 
 @router.post("/device/verify", response_model=LoginGrant)

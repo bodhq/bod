@@ -73,12 +73,19 @@ def test_device_requires_approval_and_single_use(client, db):
         BASE + "/device/request", json={"username": user.username}
     ).json()
     verify = {"ticket": request["ticket"]}
+    status = BASE + "/device/status"
+    assert client.post(status, json=verify).json() is False
+    assert client.post(status, json={"ticket": request["code"]}).status_code == 422
     assert client.post(BASE + "/device/verify", json=verify).status_code == 401
     approval = {"code": request["code"], "password": PASSWORD}
     assert client.post(BASE + "/device/approve", json=approval).status_code == 204
     assert client.post(BASE + "/device/approve", json=approval).status_code == 401
     client.cookies.clear()
+    assert client.post(status, json={"ticket": "a" * 43}).json() is False
+    assert client.post(status, json=verify).json() is True
+    assert client.post(status, json=verify).json() is True
     response = client.post(BASE + "/device/verify", json=verify)
+    assert client.post(status, json=verify).json() is False
     assert response.status_code == 200
     assert client.post(BASE + "/device/verify", json=verify).status_code == 401
     finish = {"ticket": response.json()["ticket"]}
