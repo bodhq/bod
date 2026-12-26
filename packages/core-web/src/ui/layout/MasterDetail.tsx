@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { useLayoutEffect, useRef } from "react";
 
-import { playMotion } from "../motion";
+import { playContentMotion } from "../motion";
 import { Page } from "./Page";
 import { PanelContent, PanelHeader } from "./Panel";
 import { observeViewport } from "./viewport";
@@ -43,15 +43,7 @@ export function MasterDetail({
           next.scrollIntoView({ block: "start", behavior: "instant" });
       }
       if (!active || !newDetail) return;
-      const motion = playMotion(
-        next,
-        [
-          { translate: "0.75rem 0", opacity: 0.75 },
-          { translate: "none", opacity: 1 },
-        ],
-        "surface",
-      );
-      return () => motion?.cancel();
+      return playContentMotion(next, 1, "surface");
     }
     if (!changed) return;
     const fallback = next.querySelector<HTMLElement>("[data-pane-focus]");
@@ -61,15 +53,7 @@ export function MasterDetail({
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "nearest", behavior: "instant" });
     }
-    const motion = playMotion(
-      next,
-      [
-        { translate: active ? "12px" : "-12px", opacity: 0.84 },
-        { translate: "0", opacity: 1 },
-      ],
-      "surface",
-    );
-    return () => motion?.cancel();
+    return playContentMotion(next, active ? 1 : -1, "surface");
   }, [active, detailKey]);
   useLayoutEffect(() => {
     const element = ref.current;

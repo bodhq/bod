@@ -22,3 +22,23 @@ export function playMotion(
   const easing = style.getPropertyValue(`--bod-easing-${curve}`).trim();
   return element.animate(frames, { duration, easing });
 }
+
+// pri zmene agendy se neposouva rolovaci plocha ani pevne ovladace
+export function playContentMotion(
+  element: HTMLElement,
+  direction: -1 | 0 | 1 = 0,
+  timing: "control" | "surface" = "control",
+) {
+  const offset = timing === "surface" ? 10 : 6;
+  const motion = playMotion(
+    element,
+    direction
+      ? [
+          { opacity: 0.84, translate: `${direction * offset}px 0` },
+          { opacity: 1, translate: "none" },
+        ]
+      : [{ opacity: 0.86 }, { opacity: 1 }],
+    timing,
+  );
+  return () => motion?.cancel();
+}

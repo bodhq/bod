@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -11,7 +10,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { useTranslation } from "../../i18n/runtime";
-import { NavigationButton } from "../navigation/NavigationButton";
+import { BackButton } from "../navigation/BackButton";
 import { Page, PageHeader } from "./Page";
 import { Panel } from "./Panel";
 import { resetPageScroll } from "./page-scroll";
@@ -85,10 +84,7 @@ function ActiveTask({ title, description, busy, onClose, contentKey, children }:
   const content = (
     <Page ref={page} tabIndex={-1} role="region" aria-label={title}>
       <div>
-        <NavigationButton size="default" disabled={busy} onClick={onClose}>
-          <ArrowLeft size={18} aria-hidden="true" />
-          {t("common.returnToPage")}
-        </NavigationButton>
+        <BackButton label={t("common.returnToPage")} disabled={busy} onClick={onClose} />
       </div>
       <PageHeader title={title} description={description} showBreadcrumbs={false} />
       <Panel className="ui-stack">{children}</Panel>

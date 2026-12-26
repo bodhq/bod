@@ -83,7 +83,7 @@ export function PanelHeader({
   eyebrow?: ReactNode;
   actions?: ReactNode;
   level?: "h1" | "h2" | "h3";
-  variant?: "page" | "section";
+  variant?: "page" | "section" | "intro";
   icon?: ReactNode;
   context?: ReactNode;
   actionLayout?: "wrap" | "inline" | "fixed";

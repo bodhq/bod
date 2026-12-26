@@ -73,9 +73,10 @@
     translate: 0 -50%;
     color: var(--color-text-secondary);
     pointer-events: none;
+    transition: color var(--bod-motion-fast);
   }
   .ui-search-control:focus-within > svg {
-    color: var(--color-text-primary);
+    color: var(--color-brand-accessible);
   }
   .ui-search-control > input {
     padding-inline-start: max(var(--bod-space-10), var(--control-inset-min) + var(--bod-space-6));
@@ -95,7 +96,7 @@
   }
   .ui-control::placeholder {
     color: var(--color-text-secondary);
-    opacity: 0.8;
+    opacity: 1;
   }
 
   .ui-slider-row {
@@ -142,7 +143,7 @@
     }
   }
   .ui-control:focus-visible {
-    background: var(--theme-surface-100);
+    background: color-mix(in srgb, var(--color-brand-base) 4%, var(--color-input-face));
     border-color: transparent;
     outline-color: var(--color-ring);
     outline-offset: -1px;
@@ -239,8 +240,16 @@
     background: var(--color-text-secondary);
     transform: translateX(var(--switch-offset));
     transition:
-      transform var(--bod-motion-control) var(--bod-easing-settle),
+      transform var(--bod-motion-surface) var(--bod-easing-press),
+      scale var(--bod-motion-control) var(--bod-easing-settle),
       background-color var(--bod-motion-fast);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion="true"]) .ui-switch:enabled:active > span {
+      scale: 1.18 0.94;
+      transition-duration:
+        var(--bod-motion-surface), var(--bod-motion-instant), var(--bod-motion-fast);
+    }
   }
   .ui-switch[aria-checked="true"] {
     --switch-face: var(--color-primary);

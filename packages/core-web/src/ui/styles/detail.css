@@ -64,6 +64,23 @@
   .ui-detail-list[data-layout="pairs"] {
     gap: var(--bod-space-4);
   }
+  .ui-detail-list[data-layout="metrics"] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: var(--bod-space-3);
+  }
+  .ui-detail-list[data-layout="metrics"]:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  @container detail (width < 30rem) {
+    .ui-detail-list[data-layout="metrics"]:has(> :nth-child(4):last-child) > div {
+      grid-column: span 2;
+    }
+  }
+  @container detail (width < 15rem) {
+    .ui-detail-list[data-layout="metrics"]:has(> :nth-child(4):last-child) > div {
+      grid-column: 1 / -1;
+    }
+  }
   .ui-detail-list dt {
     font-size: var(--bod-type-small);
     color: var(--color-text-secondary);
@@ -77,6 +94,14 @@
     line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  .ui-detail-list[data-layout="metrics"] dd {
+    grid-row: 1;
+    font-size: clamp(var(--bod-type-section), 5.5cqi, var(--bod-type-page));
+    letter-spacing: var(--bod-tracking-heading);
+    font-weight: var(--bod-type-bold);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-title);
   }
   .ui-detail-list[data-layout="pairs"]:has(.ui-navigation-button) dd {
     display: flex;

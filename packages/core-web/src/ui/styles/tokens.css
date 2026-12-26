@@ -16,7 +16,7 @@
     --bod-light-muted: #f0f0f0;
     --bod-light-subtle: #e4e4e4;
     --bod-light-hover: #eaeaea;
-    --bod-light-input: #fafafa;
+    --bod-light-input: #ffffff;
     --bod-light-text: #202020;
     --bod-light-text-muted: #5c5c5c;
     --bod-light-border: #d8d8d8;
@@ -32,7 +32,7 @@
     --bod-dark-muted: #262626;
     --bod-dark-subtle: #343434;
     --bod-dark-hover: #303030;
-    --bod-dark-input: #202020;
+    --bod-dark-input: #1c1c1c;
     --bod-dark-text: #f5f5f5;
     --bod-dark-text-muted: #b3b3b3;
     --bod-dark-border: #3a3a3a;
@@ -145,11 +145,11 @@
     --leading-compact: 1.35;
     --leading-control: 1.4;
     --leading-copy: 1.5;
-    --tracking-title: -0.035em;
+    --tracking-title: -0.025em;
     --tracking-label: -0.0125em;
     --icon-control: 1.125rem;
-    --bod-tracking-heading: -0.025em;
-    --bod-tracking-display: -0.055em;
+    --bod-tracking-heading: -0.018em;
+    --bod-tracking-display: -0.04em;
     --bod-motion-instant: 85ms;
     --bod-motion-fast: 140ms;
     --bod-motion-control: 180ms;
@@ -167,8 +167,8 @@
     --layer-tooltip: 60;
     --layer-feedback: 100;
     --layer-skip: 110;
-    --bod-action-edge-mix: 70%;
-    --bod-action-depth: 0.1875em;
+    --bod-action-edge-mix: 78%;
+    --bod-action-depth: 0.125em;
     --bod-action-lift: 0.0625em;
     --bod-chartreuse-50: var(--bod-brand-paper);
     --bod-chartreuse-100: oklch(0.96 0.08 125);
@@ -287,7 +287,7 @@
     --surface-disabled: var(--theme-surface-200);
     --opacity-disabled: 0.55;
     --shadow-switch: 0 0.0625em 0.1875em rgb(0 0 0 / 24%);
-    --shadow-panel: 0 1px 2px var(--theme-shadow);
+    --shadow-panel: 0 2px 6px -2px var(--theme-shadow);
     --shadow-overlay: 0 2px 6px rgb(0 0 0 / 4%), 0 12px 36px rgb(0 0 0 / 10%);
     --color-brand-base: var(--bod-brand-lime);
     --color-brand-text: var(--bod-brand-on-lime);
@@ -479,6 +479,7 @@
     --navigation-edge: var(--theme-border-strong);
     --color-text-secondary: var(--color-text-primary);
     --theme-border-subtle: var(--theme-border-strong);
+    --surface-outline: inset 0 0 0 1px var(--theme-border-strong);
   }
   * {
     box-sizing: border-box;

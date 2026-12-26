@@ -13,7 +13,7 @@ import {
 } from "react";
 
 import { cn } from "../../utils";
-import { playMotion } from "../motion";
+import { playContentMotion } from "../motion";
 import { CommandNavigation } from "../navigation/commands";
 import { PageBreadcrumbs } from "../navigation/PageBreadcrumbs";
 import { Panel, PanelHeader, PanelToolbar } from "./Panel";
@@ -85,16 +85,7 @@ export function ModuleLayout({
     // smer prechodu urcuje poradi sousednich zalozek
     const direction =
       before.nextElementSibling === current ? 1 : current.nextElementSibling === before ? -1 : 0;
-    const motion = playMotion(
-      content.current,
-      [
-        { opacity: 0.78, translate: `${direction * 6}px 0` },
-        { opacity: 1, translate: "none" },
-      ],
-      "control",
-      "enter",
-    );
-    return () => motion?.cancel();
+    return playContentMotion(content.current, direction);
   }, [contentKey]);
   useLayoutEffect(() => {
     const header = topbar.current;

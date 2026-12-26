@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } 
 
 import { useAppearanceStore } from "../../appearance/preferences";
 import { resetPageScroll } from "../../ui/layout/page-scroll";
+import { playContentMotion } from "../../ui/motion";
 
 const phone = "(width < 768px)";
 const narrow = "(width < 1024px)";
@@ -57,6 +58,7 @@ export function useShellLayout(pathname: string) {
     close();
     const main = document.getElementById("main-content");
     resetPageScroll(main);
+    if (main) return playContentMotion(main);
   }, [pathname, close]);
 
   return { screen, collapsed, drawer, open, close, toggle };

@@ -38,6 +38,7 @@ export const Checkbox = forwardRef<
       >
         <path
           className="ui-checkbox-tick"
+          pathLength={1}
           d={variant === "exclude" ? "M6 6l12 12M18 6 6 18" : "m6 12 4 4 8-8"}
         />
         <path className="ui-checkbox-mixed" d="M6 12h12" />

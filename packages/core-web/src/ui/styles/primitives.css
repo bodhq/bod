@@ -281,14 +281,110 @@
     }
   }
 
+  .ui-panel.ui-brand-header {
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-2);
+    align-items: center;
+    padding-block: var(--bod-space-2) var(--section-gap);
+    border-block-end: 1px solid var(--divider-section);
+  }
+  .ui-panel.ui-brand-header[data-compact="true"] {
+    padding-block: var(--bod-space-2);
+  }
+  .ui-brand-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--bod-space-2);
+    min-width: 0;
+  }
+  .ui-brand-header[data-compact="false"] > .ui-brand-intro {
+    gap: clamp(var(--bod-space-2), 1.5cqi, var(--bod-space-4));
+  }
+  .ui-brand-intro > .panel-header:is([data-variant="page"], [data-variant="intro"]) :is(h1, h2) {
+    letter-spacing: var(--tracking-title);
+  }
+  .ui-brand-header[data-compact="false"]
+    .ui-brand-intro
+    > .panel-header[data-variant="page"]
+    :is(h1, h2) {
+    font-size: clamp(var(--bod-type-title), 4cqi, 2.5rem);
+    line-height: var(--leading-title);
+  }
+  :where(.ui-brand-intro) > .page-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
   .ui-glass-band {
     pointer-events: none;
-    aspect-ratio: 8 / 3;
+    position: absolute;
+    z-index: -1;
     --glass-face: url("/brand/glass-band-light.webp");
-    background: var(--glass-face) center / 100% 100% no-repeat;
+  }
+  .ui-glass-band:not(.ui-brand-header > *),
+  .ui-brand-header > .ui-glass-band::before {
+    background: var(--glass-face) center / cover no-repeat;
+  }
+  .ui-glass-band:not([data-projection]) {
+    inset: 0;
+    opacity: 0.42;
+    mask-image:
+      linear-gradient(90deg, transparent, #0002 28%, black 70%, transparent),
+      linear-gradient(transparent, black 30% 70%, transparent);
+    mask-composite: intersect;
+  }
+  /* maska zustava na miste, pohybuje se jen kresba uvnitr zahlavi */
+  .ui-brand-header > .ui-glass-band {
+    overflow: clip;
+    opacity: 0.5;
+  }
+  .ui-brand-header > .ui-glass-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-reduce-motion="true"]) .ui-brand-header {
+      --brand-lift: scale(1.045) translateX(-1%);
+      & > .ui-glass-band::before {
+        transition: transform var(--bod-motion-spatial) var(--bod-easing-glide);
+      }
+      &:has(:focus-visible) > .ui-glass-band::before {
+        transform: var(--brand-lift);
+      }
+      @media (hover: hover) {
+        &:has(:is(button:enabled, a[href], input:enabled):hover) > .ui-glass-band::before {
+          transform: var(--brand-lift);
+        }
+      }
+      &:has(:is(button:enabled, a[href], input:enabled):active) > .ui-glass-band::before {
+        transform: scale(1.02);
+        transition-duration: var(--bod-motion-instant);
+      }
+    }
+  }
+  .ui-glass-band[data-projection] {
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    aspect-ratio: 8 / 3;
+    translate: -50% -50%;
+    opacity: 0.6;
+    mask-image: linear-gradient(90deg, transparent, black 30% 70%, transparent);
   }
   :root:is(.dark, [data-theme="dark"]) .ui-glass-band {
     --glass-face: url("/brand/glass-band-dark.webp");
+  }
+
+  :root[data-high-contrast="true"] .ui-glass-band {
+    display: none;
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .ui-glass-band {
+      display: none;
+    }
   }
 
   .ui-logo-inline {
