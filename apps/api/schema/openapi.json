@@ -12907,7 +12907,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Povinn\u00e9 pro \u0161kolu, nep\u0159\u00edpustn\u00e9 pro experta. U obou soubor\u016f uve\u010fte rozhodnut\u00ed a d\u016fvod. PO.026 vy\u017eaduje i SSa.026."
           }
         },
         "required": [

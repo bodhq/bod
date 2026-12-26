@@ -82,7 +82,13 @@ class SupplementaryFiles(DomainInput):
 
 class ConfirmProfile(IdempotentCommand):
     legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"supplementary_files"})
-    supplementary_files: SupplementaryFiles | None = None
+    supplementary_files: SupplementaryFiles | None = Field(
+        default=None,
+        description=(
+            "Povinné pro školu, nepřípustné pro experta. U obou souborů uveďte "
+            "rozhodnutí a důvod. PO.026 vyžaduje i SSa.026."
+        ),
+    )
     institution_id: UUID
     expected_profile_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     role: Literal["school", "expert"]

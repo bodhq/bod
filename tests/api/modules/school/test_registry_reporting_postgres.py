@@ -233,5 +233,12 @@ def test_upgrade_preserves_unbound_evidence_without_guessing(registry, engine):
         r["supplementary_files"] is None for r in decisions
     )
     assert export(registry, saved).content == original
+    blocked = preview(registry)
+    assert not blocked["export_available"]
+    assert "registry_supplementary_scope_required" in {
+        i["code"] for i in blocked["issues"]
+    }
+    confirm(registry)
+    assert preview(registry)["export_available"]
     read = clerk.get("/api/v1/" + path + "/snapshots/" + saved["id"]).json()
     assert read["reported_external_evidence_id"] == result["id"]

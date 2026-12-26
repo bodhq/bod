@@ -21,7 +21,7 @@ def test_expert_permission_and_primary_only_scope_are_required(registry, clients
     record(registry)
     expert = confirm(registry, applicable=False)
     assert expert["system_verified_expertise"] is False
-    assert "registry_supplementary_files_unsupported" in {
+    assert "registry_supplement_scope_mismatch" in {
         item["code"] for item in preview(registry)["issues"]
     }
     body = command(
@@ -112,7 +112,6 @@ def test_school_records_each_supplement_and_preserves_its_evidence(registry, eng
     from tests.api.factories.reporting import snapshot
 
     record(registry)
-    confirm(registry)
     path = "/api/v1/" + PROFILE + "/confirmations"
     clerk = registry["clerk"]
     common = dict(
@@ -125,6 +124,15 @@ def test_school_records_each_supplement_and_preserves_its_evidence(registry, eng
         for key in ["ssa_026", "po_026"]
     }
     legacy = command(**common, role="school", primary_file_only_applicable=True)
+    for applicable in (True, False):
+        missing = clerk.post(
+            path, json=legacy | {"primary_file_only_applicable": applicable}
+        )
+        assert missing.status_code == 422
+        assert (
+            missing.json()["error"]["reason"] == "registry_supplementary_scope_required"
+        )
+    confirm(registry)
     incomplete = dict(ssa_026=decision["ssa_026"])
     for invalid in [
         incomplete,
@@ -157,6 +165,12 @@ def test_school_records_each_supplement_and_preserves_its_evidence(registry, eng
                 supplementary_files=needed,
             ),
         )
+        if key == "po_026":
+            assert result.status_code == 422
+            assert (
+                result.json()["error"]["reason"] == "registry_supplement_link_missing"
+            )
+            continue
         assert result.status_code == 201, result.text
         assert result.json()["supplementary_files"] == needed
         blocked = preview(registry)

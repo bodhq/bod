@@ -239,15 +239,11 @@ def calculate_snapshot(
                 ReportIssue(code="registry_profile_confirmation_required", field=role)
             )
     scope = confirmations.get("school", {}).get("supplementary_files")
-    if (
-        "school" in confirmations
-        and not confirmations["school"]["primary_file_only_applicable"]
-        and not scope
-    ):
+    # Keep historical snapshots readable without treating old aggregate
+    # attestations as evidence for either file in a new export.
+    if "school" in confirmations and not scope:
         issues.append(
-            ReportIssue(
-                code="registry_supplementary_files_unsupported", field="coverage"
-            )
+            ReportIssue(code="registry_supplementary_scope_required", field="coverage")
         )
     versions, code_issues = official_versions(repo, collection["code_list_version_ids"])
     issues.extend(code_issues)

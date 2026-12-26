@@ -45,7 +45,15 @@ def confirm(registry, *, applicable=True):
     post(
         registry["clerk"],
         PROFILE + "/confirmations",
-        command(**common, role="school", primary_file_only_applicable=applicable),
+        command(
+            **common,
+            role="school",
+            primary_file_only_applicable=applicable,
+            supplementary_files={
+                "ssa_026": dict(required=not applicable, reason="synthetic A"),
+                "po_026": dict(required=False, reason="synthetic B"),
+            },
+        ),
     )
     return post(
         registry["expert"], PROFILE + "/confirmations", command(**common, role="expert")

@@ -80,7 +80,12 @@ Zkouška na PostgreSQL vyžaduje samostatnou testovací databázi.
 
 1. Načtěte `GET /api/v1/registry/report-profiles` a použijte novou revizi
    profilu `cz_ss_026`. Škola v `supplementary_files` rozhodne o obou souborech.
-   Profil musí potvrdit i přidělený expert.
+   Pro `ssa_026` i `po_026` vždy uveďte `required` a neprázdný `reason`.
+   Pokud škola požaduje PO.026, musí požadovat i SSa.026. Pouze při obou
+   záporných odpovědích nastavte `primary_file_only_applicable` na `true`.
+   Staré souhrnné potvrzení před dalším exportem obnovte s novým `command_id`.
+   Dřívější snímky zůstávají čitelné. Přidělený expert potvrzuje profil
+   bez rozhodnutí o přílohách.
 2. V cestách pod `/api/v1/registry/collections/{collection_id}` odešlete
    `POST /snapshot-preview` s objektem `supplements`. Pole `ssa_026` a `po_026`
    obsahují seznamy objektů s `record_id` aktuální verze věty SS.026
