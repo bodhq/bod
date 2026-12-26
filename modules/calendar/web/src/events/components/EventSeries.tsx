@@ -73,7 +73,7 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
               actions={
                 editable &&
                 item.data.status === "active" && (
-                  <div className="page-actions">
+                  <>
                     <Button
                       variant="secondary"
                       onClick={() => setForm({ id: item.data.id, cancel: false })}
@@ -87,7 +87,7 @@ export function EventSeries({ event, editable }: { event: EventRead; editable: b
                     >
                       {t("events.cancelSeries")}
                     </Button>
-                  </div>
+                  </>
                 )
               }
             >

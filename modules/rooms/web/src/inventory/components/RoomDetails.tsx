@@ -55,7 +55,7 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
           title={rowLabel(selected)}
           description={model.locationFor(selected) ?? t("directory.unplaced")}
           actions={
-            <div className="page-actions">
+            <>
               <Button
                 variant="secondary"
                 onClick={() =>
@@ -111,7 +111,7 @@ export function RoomDetails({ model, fromSearch }: { model: Model; fromSearch: b
                   },
                 ]}
               />
-            </div>
+            </>
           }
         />
         <ValueGroup>

@@ -62,7 +62,7 @@ export function BuildingLinks({
                   </>
                 }
                 actions={
-                  <div className="page-actions">
+                  <>
                     {link && (
                       <Button
                         variant="secondary"
@@ -81,7 +81,7 @@ export function BuildingLinks({
                     >
                       {t("plan.editLink")}
                     </Button>
-                  </div>
+                  </>
                 }
               />
             );

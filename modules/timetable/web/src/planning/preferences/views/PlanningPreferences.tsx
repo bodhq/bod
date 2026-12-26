@@ -61,7 +61,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
                 : "priority.visual.preferenceHint",
           )}
           actions={
-            <div className="page-actions">
+            <>
               <ValueText>
                 {t("priority.visual.activeCount", {
                   count: rows.filter((row) => Number(row.weight) > 0).length,
@@ -72,7 +72,7 @@ export function PlanningPreferences({ version }: { version: Row }) {
                   {t("priority.installDefaults")}
                 </Button>
               )}
-            </div>
+            </>
           }
         />
         <div className="ui-form-grid" data-layout="filters">

@@ -1,3 +1,4 @@
+import type { Row } from "@bod/core";
 import type { ReactNode } from "react";
 
 import {
@@ -86,6 +87,17 @@ export function PlannerWorkspace({
     resource,
     bound,
   } = usePlannerWorkspace({ onDirtyChange });
+  const selectCreatedVersion = (created: Row) =>
+    setPlanId(String(created.teaching_plan_id), {
+      version: String(created.id),
+      step: "versions",
+      workspace: "manual",
+      generationRun: "",
+      loadAssignment: "",
+      tab: "",
+      placement: "",
+      canvasFocus: "",
+    });
   const drafts = useTeachingLoadDrafts(activePlanId);
   const report = reviewWorkspace(step, workspace);
   const go = (value: string, assignmentId?: string) => {
@@ -346,7 +358,21 @@ export function PlannerWorkspace({
                 onPrepare={go}
               />
             ))}
-          {step === "prepare" && plan && <StartTimetable planId={activePlanId} onPrepare={go} />}
+          {step === "prepare" && plan && (
+            <StartTimetable
+              planId={activePlanId}
+              onPrepare={go}
+              locked={!!plan.frozen_at}
+              published={
+                versions.isSuccess &&
+                availableVersions.length === 1 &&
+                version?.status === "published"
+                  ? version
+                  : undefined
+              }
+              onCopied={selectCreatedVersion}
+            />
+          )}
           {step === "blocks" && plan && (
             <CommonTeachingBlocks
               key={activePlanId}
@@ -375,15 +401,7 @@ export function PlannerWorkspace({
                     onReview={() => go("review")}
                     onEdit={() => go("versions")}
                     onPrepare={go}
-                    onSelectVersion={(created) =>
-                      setPlanId(String(created.teaching_plan_id), {
-                        version: String(created.id),
-                        step: "versions",
-                        workspace: "manual",
-                        generationRun: "",
-                        loadAssignment: "",
-                      })
-                    }
+                    onSelectVersion={selectCreatedVersion}
                   />
                 ) : resourceId === "timetable_preferences" && version ? (
                   <PlanningPreferences version={version} />
@@ -443,6 +461,7 @@ export function PlannerWorkspace({
               </ReferenceScopeProvider>
             )}
           {needsPlan &&
+            step !== "prepare" &&
             !!plan?.frozen_at &&
             !["timetable_entries", "teaching_assignments"].includes(resourceId) && (
               <Panel>

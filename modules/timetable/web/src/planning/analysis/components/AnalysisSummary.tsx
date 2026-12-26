@@ -7,6 +7,7 @@ import {
   NavigationButton,
   ProgressMeter,
   useTranslation,
+  ValueGroup,
   ValueText,
 } from "@bod/core";
 import { ArrowRight } from "lucide-react";
@@ -26,24 +27,12 @@ export function AnalysisSummary({
   const { t } = useTranslation("timetable");
   const byCode = new Map(metrics.map((item) => [item.code, item]));
   const value = (metric?: TimetableMetric) =>
-    !metric ? (
-      t("analysis.unknown")
+    metric ? (
+      <ValueGroup>
+        <MetricValue metric={metric} format={format} />
+      </ValueGroup>
     ) : (
-      <span>
-        {format(metric)}
-        {metric.status !== "verified" && (
-          <>
-            {" "}
-            <ValueText tone="warning">
-              {t(
-                metric.status === "not_evaluated"
-                  ? "analysis.not_evaluated"
-                  : "analysis.incompleteMetric",
-              )}
-            </ValueText>
-          </>
-        )}
-      </span>
+      t("analysis.unknown")
     );
   const groups = (["student", "teacher"] as const).filter((kind) =>
     metrics.some((metric) => metric.code.startsWith(`${kind}_`)),
@@ -58,15 +47,8 @@ export function AnalysisSummary({
         value: (
           <div className="flex items-center flex-wrap gap-2">
             {value(metric)}
-            {metric.sources?.some((source) => !!source.entry_ids?.length) && (
-              <NavigationButton
-                size="default"
-                aria-label={t("analysis.openSources")}
-                onClick={() => onSources(metric)}
-              >
-                {t("analysis.openSources")}
-                <ArrowRight size={16} />
-              </NavigationButton>
+            {metricHasSources(metric) && (
+              <MetricSourcesButton metric={metric} onSources={onSources} />
             )}
           </div>
         ),
@@ -93,35 +75,42 @@ export function AnalysisSummary({
               },
               {
                 key: "gaps",
+                numeric: true,
                 label: t("analysis.gaps"),
                 render: ({ kind }) => value(byCode.get(`${kind}_gap_periods`)),
               },
               {
                 key: "days",
+                numeric: true,
                 label: t("board.daysWithGaps"),
                 render: ({ kind }) => value(byCode.get(`${kind}_days_with_gaps`)),
               },
               {
                 key: "span",
+                numeric: true,
                 label: t("board.longest"),
                 render: ({ kind }) => value(byCode.get(`${kind}_max_day_span`)),
               },
             ]}
-            actions={({ kind }) =>
-              model.entity === "room" ||
-              (model.entity !== "school" && model.metricEntity !== kind) ? null : (
-                <NavigationButton
-                  size="default"
-                  onClick={() => {
-                    model.setAudience(kind);
-                    model.setMetricView(
-                      (byCode.get(`${kind}_gap_periods`)?.value ?? 0) > 0 ? "gaps" : "day_span",
-                    );
-                  }}
-                >
-                  {t("board.details")}
-                </NavigationButton>
-              )
+            actions={
+              model.entity === "room"
+                ? undefined
+                : ({ kind }) =>
+                    model.entity !== "school" && model.metricEntity !== kind ? null : (
+                      <NavigationButton
+                        size="default"
+                        onClick={() => {
+                          model.setAudience(kind);
+                          model.setMetricView(
+                            (byCode.get(`${kind}_gap_periods`)?.value ?? 0) > 0
+                              ? "gaps"
+                              : "day_span",
+                          );
+                        }}
+                      >
+                        {t("board.details")}
+                      </NavigationButton>
+                    )
             }
           />
           <p className="text-sm">{t("analysis.summaryHint")}</p>
@@ -129,6 +118,50 @@ export function AnalysisSummary({
       )}
       {totals.length > 0 && <DetailList items={totals} />}
     </>
+  );
+}
+
+export function MetricValue({
+  metric,
+  format,
+}: {
+  metric: TimetableMetric;
+  format: (metric: TimetableMetric) => string;
+}) {
+  const { t } = useTranslation("timetable");
+  return (
+    <>
+      <ValueText>{format(metric)}</ValueText>
+      {metric.status !== "verified" && (
+        <ValueText tone="warning">
+          {t(
+            metric.status === "not_evaluated"
+              ? "analysis.not_evaluated"
+              : "analysis.incompleteMetric",
+          )}
+        </ValueText>
+      )}
+    </>
+  );
+}
+
+export function metricHasSources(metric: TimetableMetric) {
+  return metric.sources?.some((source) => !!source.entry_ids?.length) ?? false;
+}
+
+export function MetricSourcesButton({
+  metric,
+  onSources,
+}: {
+  metric: TimetableMetric;
+  onSources: (metric: TimetableMetric) => void;
+}) {
+  const { t } = useTranslation("timetable");
+  return (
+    <NavigationButton size="default" onClick={() => onSources(metric)}>
+      {t("analysis.openSources")}
+      <ArrowRight size={16} aria-hidden="true" />
+    </NavigationButton>
   );
 }
 

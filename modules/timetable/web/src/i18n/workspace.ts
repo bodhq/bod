@@ -137,8 +137,10 @@ export const cs = {
   "planner.noDraftHint":
     "Nejprve sestavte návrh rozvrhu. Před zveřejněním zkontrolujeme celý jeho obsah.",
   "planner.addPeriod": "Přidat vyučovací hodinu",
+  "planner.frozenInputs":
+    "Rozvrh „{{name}}“ je zveřejněný. Úpravy provádějte v kopii. Původní rozvrh zůstane beze změny.",
   "planner.lockedHint":
-    "Tyto podklady už používá zveřejněný rozvrh. Pro změny vytvořte jeho kopii v části Sestavení rozvrhu.",
+    "Tyto podklady používá zveřejněný rozvrh. V části Sestavení rozvrhu vyberte rozvrh, který chcete upravit, a vytvořte jeho kopii.",
   "planner.optional": "Doplňující nastavení",
   "planner.optionalHint":
     "Upravte podle potřeby školy. Tyto obrazovky nemusíte procházet při každé změně rozvrhu.",
@@ -301,8 +303,10 @@ export const en = {
   "planner.noDraftHint":
     "Build a timetable draft first. Its complete contents will be checked before publication.",
   "planner.addPeriod": "Add a teaching period",
+  "planner.frozenInputs":
+    "“{{name}}” is published. Make changes in a copy to keep the original timetable unchanged.",
   "planner.lockedHint":
-    "These records are used by a published timetable. Create a copy under Build the timetable to make changes.",
+    "A published timetable uses these inputs. Under Build the timetable, select the timetable you want to change and create a copy.",
   "planner.optional": "Additional settings",
   "planner.optionalHint":
     "Adjust these to your school. You do not need to visit them for every timetable change.",
