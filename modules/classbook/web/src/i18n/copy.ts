@@ -89,6 +89,8 @@ export const cs = {
   "copy.lessonNote": "Poznámka k hodině",
   "copy.optionalNote": "Nepovinná poznámka…",
   "copy.reasonForCorrection": "Důvod opravy",
+  "copy.reasonAudit":
+    "Důvod se ukládá i do protokolu změn. Popište opravu bez jmen, kontaktů a zdravotních údajů.",
   "copy.saveCorrection": "Uložit opravu",
   "copy.saveRecord": "Uložit zápis",
   "copy.saveAndSign": "Uložit a podepsat ",
@@ -347,6 +349,8 @@ export const en = {
   "copy.lessonNote": "Lesson note",
   "copy.optionalNote": "Optional note…",
   "copy.reasonForCorrection": "Reason for correction",
+  "copy.reasonAudit":
+    "The reason is also stored in the audit log. Describe the correction without names, contact details or health information.",
   "copy.saveCorrection": "Save correction",
   "copy.saveRecord": "Save record",
   "copy.saveAndSign": "Save and sign ",

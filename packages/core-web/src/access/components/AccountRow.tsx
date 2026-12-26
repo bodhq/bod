@@ -53,7 +53,7 @@ export function AccountRow({
     <>
       <RecordRow
         actions={
-          <div className="page-actions">
+          <>
             {Actions && <Actions account={account} />}
             <RowActions
               label={name}
@@ -134,7 +134,7 @@ export function AccountRow({
                 },
               ]}
             />
-          </div>
+          </>
         }
       >
         <div className="ui-identity-row">

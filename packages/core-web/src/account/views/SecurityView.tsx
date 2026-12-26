@@ -25,9 +25,9 @@ export default function SecurityView() {
   const { t } = useTranslation();
   const user = useAuthUser();
   const firstPassword = !!user?.must_change_password;
-  const { status, canRead, canManage } = useMfaStatus(firstPassword);
+  const { status, canRead, canManage, canEnroll, required } = useMfaStatus(firstPassword);
   const { active, items } = useSettingsNavigation([
-    ...(!firstPassword && canRead
+    ...(!firstPassword && (canRead || required)
       ? [{ id: "methods", title: t("security.signIn"), icon: ShieldCheck }]
       : []),
     { id: "password", title: t("auth.password"), icon: KeyRound },
@@ -67,7 +67,7 @@ export default function SecurityView() {
           icon={<ShieldCheck aria-hidden="true" />}
           title={t("identity.mfa")}
           description={t(
-            user?.mfa_setup_required ? "identity.requiredHint" : "identity.description",
+            required && !status.data?.enabled ? "identity.requiredHint" : "identity.description",
           )}
         >
           {status.isPending ? (
@@ -77,7 +77,7 @@ export default function SecurityView() {
           ) : (
             <div className="account-mfa-status">
               <p>{t(status.data.enabled ? "identity.enabled" : "identity.disabled")}</p>
-              {canManage && (
+              {(canEnroll || canManage) && (
                 <NavigationLink href={authPaths.mfa}>
                   {t(status.data.enabled ? "identity.manage" : "identity.enable")}
                 </NavigationLink>
