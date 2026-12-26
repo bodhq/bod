@@ -19,7 +19,7 @@ import {
 } from "@bod/core";
 
 import { lessonPhase } from "../day";
-import { OverviewRow, PendingOverviewRow } from "./OverviewList";
+import { ScheduleRow } from "./OverviewList";
 import { SchoolHours } from "./SchoolHours";
 import { WeekChart, WeekPlaceholder } from "./WeekChart";
 
@@ -134,11 +134,14 @@ export function DaySchedule({
         }
       >
         {(item) => {
-          if (item.status === "loading") return <PendingOverviewRow timed />;
+          if (item.status === "loading")
+            return (
+              <ScheduleRow leading={<Skeleton />} title={<Skeleton />} detail={<Skeleton />} />
+            );
           const lesson = item.data;
           const current = phase(lesson) === "current";
           return (
-            <OverviewRow
+            <ScheduleRow
               leading={
                 <>
                   <time dateTime={lesson.starts}>{timeLabel(lesson.starts)}</time>

@@ -2,18 +2,18 @@ import type { ActivityCatalogItem, StudentActivityRead } from "@bod/api-client";
 
 import {
   Button,
-  ClearFiltersButton,
   clampPageOffset,
-  EmptyState,
   Input,
   MoreRows,
+  NoResults,
   pageIndex,
   textMatcher,
   useQueryValue,
   useTranslation,
 } from "@bod/core";
+import { useRef, useState } from "react";
 
-import { Deadline } from "../../workflow/components/Deadline";
+import { AssignmentRow } from "../../workflow/components/AssignmentRow";
 
 // pro vyber aktivit, tvorbu otevri v ActivityBuilder.
 export function ActivityLibrary({
@@ -25,6 +25,8 @@ export function ActivityLibrary({
   onOpen: (id: string) => void;
   teacher?: boolean;
 }) {
+  const [keepSearch, setKeepSearch] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("assignments");
   const [query, setQuery] = useQueryValue("activitySearch");
   const [page, setPage] = useQueryValue("activityPage");
@@ -44,9 +46,10 @@ export function ActivityLibrary({
   const start = clampPageOffset(pageIndex(page) * 30, visible.length, 30);
   const items = visible.slice(0, start + 30);
   return (
-    <div className="assignment-lane">
-      {(rows.length > 4 || query) && (
+    <div className="ui-stack assignment-lane">
+      {(rows.length > 4 || query || keepSearch) && (
         <Input
+          ref={searchRef}
           type="search"
           aria-label={t("board.findActivity")}
           placeholder={t("board.findActivity")}
@@ -55,50 +58,36 @@ export function ActivityLibrary({
         />
       )}
       {items.length === 0 ? (
-        <EmptyState
-          title={t("activity.empty")}
-          action={
-            <ClearFiltersButton onClick={() => setQuery("", { activityPage: "" })}>
-              {t("board.allActivities")}
-            </ClearFiltersButton>
-          }
+        <NoResults
+          searchRef={searchRef}
+          title={t("author.noMatches")}
+          onClear={() => {
+            setKeepSearch(true);
+            setQuery("", { activityPage: "" });
+          }}
+          clearLabel={t("board.allActivities")}
         />
       ) : (
-        <ul className="assignment-cards">
+        <ul className="ui-group-list">
           {items.map((row) => (
-            <li className="assignment-card" key={row.id}>
-              <Deadline due={row.due_at} />
-              <div className="assignment-copy">
-                <p className="assignment-byline">
-                  {[
-                    t(row.kind === "quiz" ? "board.quiz" : "board.poll"),
-                    row.delivery_mode === "live" ? t("activity.live") : null,
-                    "archived_at" in row && row.archived_at
-                      ? t("author.archived")
-                      : teacher
-                        ? t(row.status)
-                        : Date.parse(row.due_at) < now
-                          ? t("past")
-                          : null,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                </p>
-                <h4>{row.title}</h4>
-                <div className="assignment-facts">
-                  {"questions" in row ? (
-                    <span>{t("board.activityQuestions", { count: row.questions.length })}</span>
-                  ) : (
-                    <span>{[row.group_name, row.subject_name].filter(Boolean).join(", ")}</span>
-                  )}
-                  {"group_name" in row ? (
-                    <span>{t("author.version", { number: row.number })}</span>
-                  ) : (
-                    <span>{t("activity.attemptLimit", { count: row.max_attempts })}</span>
-                  )}
-                </div>
-              </div>
-              <div className="page-actions">
+            <AssignmentRow
+              key={row.id}
+              due={row.due_at}
+              title={row.title}
+              byline={[
+                t(row.kind === "quiz" ? "board.quiz" : "board.poll"),
+                row.delivery_mode === "live" ? t("activity.live") : null,
+                "archived_at" in row && row.archived_at
+                  ? t("author.archived")
+                  : teacher
+                    ? t(row.status)
+                    : Date.parse(row.due_at) < now
+                      ? t("past")
+                      : null,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              actions={
                 <Button variant="secondary" onClick={() => onOpen(row.id)}>
                   {t(
                     teacher &&
@@ -109,8 +98,21 @@ export function ActivityLibrary({
                       : "open",
                   )}
                 </Button>
+              }
+            >
+              <div className="assignment-facts">
+                {"questions" in row ? (
+                  <span>{t("board.activityQuestions", { count: row.questions.length })}</span>
+                ) : (
+                  <span>{[row.group_name, row.subject_name].filter(Boolean).join(", ")}</span>
+                )}
+                {"group_name" in row ? (
+                  <span>{t("author.version", { number: row.number })}</span>
+                ) : (
+                  <span>{t("activity.attemptLimit", { count: row.max_attempts })}</span>
+                )}
               </div>
-            </li>
+            </AssignmentRow>
           ))}
         </ul>
       )}

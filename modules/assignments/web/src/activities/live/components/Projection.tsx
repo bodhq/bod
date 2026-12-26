@@ -1,7 +1,15 @@
 import type { LiveProgress, StudentLiveRead } from "@bod/api-client";
 import type { ReactNode } from "react";
 
-import { ErrorState, LoadingState, Logo, NavigationButton, useTranslation } from "@bod/core";
+import {
+  BackButton,
+  ErrorState,
+  LoadingState,
+  Logo,
+  NavigationButton,
+  ProgressMeter,
+  useTranslation,
+} from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -92,6 +100,12 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
   const table = (host || expanded || done) && (reveal || done) ? shared?.leaderboard : null;
   const board = !!table?.length && boardRound === round;
   const count = host ?? (expanded ? shared : undefined);
+  const participation =
+    count &&
+    t("activity.participation", {
+      answers: count.response_count,
+      participants: count.participant_count,
+    });
   const scene = invite
     ? "invite"
     : countdown
@@ -118,9 +132,7 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
         <GlassStack />
       </div>
       <div className="live-toolbar">
-        <NavigationButton aria-label={t("back")} onClick={onClose}>
-          <ArrowLeft />
-        </NavigationButton>
+        <BackButton iconOnly label={t("back")} onClick={onClose} />
         <span className="live-label">
           <Logo className="live-brand" aria-hidden="true" />
           {invite ? t("activity.live") : (host?.title ?? t("activity.live"))}
@@ -179,18 +191,13 @@ export function Projection({ host, student, onClose, children, countdown = 0 }: 
           <span>
             <Users aria-hidden="true" />
             <span className="live-participation">
-              {t("activity.participation", {
-                answers: count.response_count,
-                participants: count.participant_count,
-              })}
-              {phase === "open" && count.participant_count > 0 && (
-                <span aria-hidden="true" className="live-progress">
-                  <span
-                    style={{
-                      transform: `scaleX(${Math.min(1, count.response_count / count.participant_count)})`,
-                    }}
-                  />
-                </span>
+              {participation}
+              {phase === "open" && count.participant_count > 0 && participation && (
+                <ProgressMeter
+                  label={participation}
+                  value={count.response_count}
+                  max={count.participant_count}
+                />
               )}
             </span>
           </span>

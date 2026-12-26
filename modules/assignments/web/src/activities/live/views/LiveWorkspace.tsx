@@ -3,7 +3,9 @@ import type { JoinReceipt } from "@bod/api-client";
 import {
   CommandForm,
   EmptyState,
+  GlassBand,
   Input,
+  Logo,
   Panel,
   usePermissions,
   useQueryValue,
@@ -13,7 +15,6 @@ import { useState } from "react";
 
 import { useActivityActions } from "../../api";
 import { LiveStudent } from "../components/LiveStudent";
-import { JoinVisual } from "../components/Orbit";
 
 export function LiveWorkspace() {
   const { t } = useTranslation("assignments");
@@ -28,47 +29,44 @@ export function LiveWorkspace() {
         <EmptyState title={t("activity.respondRequired")} />
       </Panel>
     );
-  if (id)
-    return (
-      <LiveStudent
-        key={id}
-        id={id}
-        joined={joined === id}
-        onJoined={() => setJoined(id)}
-        onClose={() => select("")}
-      />
-    );
+  if (id && joined === id) return <LiveStudent key={id} id={id} onClose={() => select("")} />;
   return (
     <div className="live-join">
-      <JoinVisual />
+      <GlassBand />
       <CommandForm
+        key={id}
         recoverable
         title={t("game.join")}
         submitLabel={t("activity.join")}
-        values={code}
-        onClose={() => {
-          setCode("");
-        }}
-        disabled={!/^[A-Za-z0-9_-]{8,16}$/.test(code.trim())}
-        onSubmit={() => actions.joinByCode({ code: code.trim() })}
+        values={id || code}
+        onClose={() => (id ? select("") : setCode(""))}
+        disabled={!id && !/^[A-Za-z0-9_-]{8,16}$/.test(code.trim())}
+        onSubmit={() => (id ? actions.join(id) : actions.joinByCode({ code: code.trim() }))}
         onSaved={(result) => {
+          if (id) return setJoined(id);
           const session = result as JoinReceipt;
           setJoined(session.session_id);
+          setCode("");
           select(session.session_id);
         }}
       >
-        <p>{t("activity.joinHint")}</p>
-        <Input
-          required
-          label={t("activity.joinCode")}
-          maxLength={16}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-        />
+        {id ? (
+          <p>{t("activity.joinLinkHint")}</p>
+        ) : (
+          <Input
+            description={t("activity.joinHint")}
+            required
+            label={t("activity.joinCode")}
+            maxLength={16}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+          />
+        )}
       </CommandForm>
+      <Logo className="live-join-logo" aria-hidden="true" />
     </div>
   );
 }

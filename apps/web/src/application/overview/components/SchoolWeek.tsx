@@ -121,14 +121,15 @@ export function SchoolWeekContent({
       </div>
       <Metrics
         items={[
-          { label: t("week.lessons"), value: active.length },
+          { key: "lessons", label: t("week.lessons"), value: active.length },
           {
+            key: "modified",
             label: t("week.modified"),
             value: active.filter((item) => "change_type" in item && item.change_type === "modified")
               .length,
           },
-          { label: t("week.cancelled"), value: selected.length - active.length },
-          { label: t("week.unresolved"), value: unresolved.length },
+          { key: "cancelled", label: t("week.cancelled"), value: selected.length - active.length },
+          { key: "unresolved", label: t("week.unresolved"), value: unresolved.length },
         ]}
       />
       {substitute && unresolved.length > 0 && (

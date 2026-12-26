@@ -13,25 +13,17 @@ import {
 
 import "../../styles.css";
 import { AssignmentBoardFilters } from "../../workflow/components/AssignmentBoardFilters";
+import { AssignmentRow } from "../../workflow/components/AssignmentRow";
 import { useAssignmentNavigation } from "../hooks/useAssignmentNavigation";
 
 // zachovej stejne sloupce terminu, zadani a akci jako v nactenem seznamu.
 export function AssignmentBoardPlaceholder() {
   return (
-    <Panel className="assignment-lane" aria-hidden="true">
+    <Panel className="ui-stack assignment-lane" data-skeleton-group="" aria-hidden="true">
       <Skeleton variant="title" />
-      <ul className="assignment-cards">
+      <ul className="ui-group-list">
         {["first", "second", "third"].map((key) => (
-          <li key={key} className="assignment-card">
-            <Skeleton count={2} />
-            <div className="assignment-copy">
-              <Skeleton />
-              <Skeleton variant="title" />
-            </div>
-            <div className="page-actions">
-              <Skeleton variant="control" />
-            </div>
-          </li>
+          <AssignmentRow key={key} pending />
         ))}
       </ul>
     </Panel>

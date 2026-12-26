@@ -3,9 +3,9 @@ import type { AssignmentRead } from "@bod/api-client";
 import {
   AsyncContent,
   Button,
-  ClearFiltersButton,
   CreateButton,
   EmptyState,
+  NoResults,
   Panel,
   PanelHeader,
   queryContent,
@@ -14,10 +14,11 @@ import {
   useTranslation,
   ValueText,
 } from "@bod/core";
+import { useRef } from "react";
 
 import { AssignmentBoardPlaceholder } from "../../workspace/views/AssignmentsLoadingView";
 import { AssignmentBoardFilters } from "../components/AssignmentBoardFilters";
-import { Deadline } from "../components/Deadline";
+import { AssignmentRow } from "../components/AssignmentRow";
 import { useAssignmentBoard } from "../hooks/useAssignmentBoard";
 
 export function AssignmentBoard({
@@ -27,6 +28,7 @@ export function AssignmentBoard({
   onOpen: (assignment: AssignmentRead, progress?: boolean, submission?: string) => void;
   onCreate: () => void;
 }) {
+  const searchRef = useRef<HTMLInputElement>(null);
   const { t } = useTranslation("assignments");
   const model = useAssignmentBoard();
   usePageCommands(
@@ -45,7 +47,10 @@ export function AssignmentBoard({
           }
         />
         {(model.query.isPending || !!model.query.data?.length) && (
-          <AssignmentBoardFilters model={model.query.isPending ? undefined : model} />
+          <AssignmentBoardFilters
+            searchRef={searchRef}
+            model={model.query.isPending ? undefined : model}
+          />
         )}
       </Panel>
       <AsyncContent state={queryContent(model.query)} onRetry={() => model.query.refetch()}>
@@ -59,23 +64,19 @@ export function AssignmentBoard({
             />
           ) : !model.visible.length ? (
             <Panel>
-              <EmptyState
+              <NoResults
+                searchRef={searchRef}
                 title={t("noMatches")}
-                action={
-                  <ClearFiltersButton
-                    onClick={() =>
-                      model.setFilter("all", { search: "", subject: "", assignmentGroup: "" })
-                    }
-                  >
-                    {t("showAll")}
-                  </ClearFiltersButton>
+                onClear={() =>
+                  model.setFilter("all", { search: "", subject: "", assignmentGroup: "" })
                 }
+                clearLabel={t("showAll")}
               />
             </Panel>
           ) : (
             <div className="ui-stack">
               {model.groups.map((group) => (
-                <Panel key={group.id} className="assignment-lane">
+                <Panel key={group.id} className="ui-stack assignment-lane">
                   <PanelHeader
                     level="h3"
                     title={t("board.progressCount", {
@@ -83,7 +84,7 @@ export function AssignmentBoard({
                       count: group.rows.length,
                     })}
                   />
-                  <ul className="assignment-cards">
+                  <ul className="ui-group-list">
                     {group.rows.map((row) => {
                       const latest = row.own_submissions?.[0];
                       const feedback =
@@ -101,75 +102,79 @@ export function AssignmentBoard({
                       const overdue = !model.teacher && (pending || group.id === "locked") && late;
                       const state = row.own_workflow_state;
                       return (
-                        <li key={row.id} className="assignment-card">
-                          <Deadline due={row.due_at} overdue={overdue} />
-                          <div className="assignment-copy">
-                            <p className="assignment-byline">
-                              {[row.subject_name, model.teacher ? row.group_name : row.author_name]
-                                .filter(Boolean)
-                                .join(", ")}
-                            </p>
-                            <h4>{row.title}</h4>
-                            {feedback?.feedback && (pending || group.id === "submitted") ? (
-                              <div className="assignment-excerpt" inert>
-                                {feedback.feedback}
-                              </div>
-                            ) : (
-                              <div className="assignment-excerpt" inert>
-                                <TextContent>{row.instructions}</TextContent>
-                              </div>
-                            )}
-                            {model.teacher && group.id === "history" && (
-                              <ValueText emphasis>{t(row.status)}</ValueText>
-                            )}
-                            {!model.teacher &&
-                              state &&
-                              state !== "missing" &&
-                              !(group.id === "returned" && state === "returned") && (
-                                <ValueText emphasis>{t(`board.state.${state}`)}</ValueText>
+                        <AssignmentRow
+                          key={row.id}
+                          due={row.due_at}
+                          overdue={overdue}
+                          title={row.title}
+                          byline={[
+                            row.subject_name,
+                            model.teacher ? row.group_name : row.author_name,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                          actions={
+                            <>
+                              {review && (
+                                <Button variant="secondary" onClick={() => onOpen(row)}>
+                                  {t("instructions")}
+                                </Button>
                               )}
-                            {overdue && (
-                              <p className="assignment-byline">
-                                {t(row.allow_late ? "board.lateAllowed" : "board.deadlinePassed")}
-                              </p>
-                            )}
-                          </div>
-                          <div className="page-actions">
-                            {review && (
-                              <Button variant="secondary" onClick={() => onOpen(row)}>
-                                {t("instructions")}
-                              </Button>
-                            )}
-                            {feedback && (
+                              {feedback && (
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => onOpen(row, false, feedback.id)}
+                                >
+                                  {t("board.openFeedback")}
+                                </Button>
+                              )}
                               <Button
-                                variant="secondary"
-                                onClick={() => onOpen(row, false, feedback.id)}
+                                variant={pending ? "primary" : "secondary"}
+                                onClick={() => onOpen(row, review)}
                               >
-                                {t("board.openFeedback")}
+                                {t(
+                                  review
+                                    ? "board.toReview"
+                                    : group.id === "preparing" && model.canWrite
+                                      ? "board.openDraft"
+                                      : state === "draft" && pending
+                                        ? "board.resume"
+                                        : group.id === "returned"
+                                          ? "board.revise"
+                                          : pending
+                                            ? "board.work"
+                                            : group.id === "submitted"
+                                              ? "instructions"
+                                              : "open",
+                                )}
                               </Button>
+                            </>
+                          }
+                        >
+                          {feedback?.feedback && (pending || group.id === "submitted") ? (
+                            <div className="assignment-excerpt" inert>
+                              {feedback.feedback}
+                            </div>
+                          ) : (
+                            <div className="assignment-excerpt" inert>
+                              <TextContent>{row.instructions}</TextContent>
+                            </div>
+                          )}
+                          {model.teacher && group.id === "history" && (
+                            <ValueText emphasis>{t(row.status)}</ValueText>
+                          )}
+                          {!model.teacher &&
+                            state &&
+                            state !== "missing" &&
+                            !(group.id === "returned" && state === "returned") && (
+                              <ValueText emphasis>{t(`board.state.${state}`)}</ValueText>
                             )}
-                            <Button
-                              variant={pending ? "primary" : "secondary"}
-                              onClick={() => onOpen(row, review)}
-                            >
-                              {t(
-                                review
-                                  ? "board.toReview"
-                                  : group.id === "preparing" && model.canWrite
-                                    ? "board.openDraft"
-                                    : state === "draft" && pending
-                                      ? "board.resume"
-                                      : group.id === "returned"
-                                        ? "board.revise"
-                                        : pending
-                                          ? "board.work"
-                                          : group.id === "submitted"
-                                            ? "instructions"
-                                            : "open",
-                              )}
-                            </Button>
-                          </div>
-                        </li>
+                          {overdue && (
+                            <p className="assignment-byline">
+                              {t(row.allow_late ? "board.lateAllowed" : "board.deadlinePassed")}
+                            </p>
+                          )}
+                        </AssignmentRow>
                       );
                     })}
                   </ul>
