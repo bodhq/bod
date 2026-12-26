@@ -12882,6 +12882,16 @@
             ],
             "title": "Role",
             "type": "string"
+          },
+          "supplementary_files": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementaryFiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -33439,6 +33449,16 @@
             "title": "Role",
             "type": "string"
           },
+          "supplementary_files": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementaryFiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "system_verified_expertise": {
             "const": false,
             "default": false,
@@ -47921,6 +47941,47 @@
         "title": "SubstitutionWorkSummary",
         "type": "object"
       },
+      "SupplementDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "description": "Od\u016fvodn\u011bn\u00ed \u0161koly bez osobn\u00edch \u00fadaj\u016f \u017e\u00e1k\u016f.",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "required",
+          "reason"
+        ],
+        "title": "SupplementDecision",
+        "type": "object"
+      },
+      "SupplementaryFiles": {
+        "additionalProperties": false,
+        "properties": {
+          "po_026": {
+            "$ref": "#/components/schemas/SupplementDecision",
+            "description": "PO.026"
+          },
+          "ssa_026": {
+            "$ref": "#/components/schemas/SupplementDecision",
+            "description": "SSa.026"
+          }
+        },
+        "required": [
+          "ssa_026",
+          "po_026"
+        ],
+        "title": "SupplementaryFiles",
+        "type": "object"
+      },
       "SystemPostRead": {
         "properties": {
           "conversation_id": {
@@ -51382,6 +51443,19 @@
             "title": "Reported Outcome",
             "type": "string"
           },
+          "snapshot_revision": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Revize konkr\u00e9tn\u00edho sn\u00edmku. Nutn\u00e1 p\u0159i v\u00edce shodn\u00fdch exportech.",
+            "title": "Snapshot Revision"
+          },
           "tested_at": {
             "format": "date-time",
             "title": "Tested At",
@@ -51405,6 +51479,17 @@
             "format": "uuid",
             "title": "Collection Id",
             "type": "string"
+          },
+          "collection_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Revision"
           },
           "evidence_reference": {
             "title": "Evidence Reference",
@@ -51443,6 +51528,17 @@
             "default": false,
             "title": "Sent To Portal By System",
             "type": "boolean"
+          },
+          "snapshot_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Revision"
           },
           "system_verified": {
             "const": false,

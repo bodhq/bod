@@ -172,3 +172,66 @@ def test_receipt_upgrade_and_two_files(registry, engine):
         ).status_code
         == 422
     )
+
+
+@pytest.mark.postgres
+@pytest.mark.parametrize("engine", ["fresh"], indirect=True)
+def test_upgrade_preserves_unbound_evidence_without_guessing(registry, engine):
+    from datetime import UTC, datetime
+
+    from bod_core.migrations import migrate
+    from bod_school.migrations import UPGRADES
+
+    from tests.api.factories.reporting import PROFILE
+
+    clerk = registry["clerk"]
+    record(registry)
+    confirm(registry)
+    saved = snapshot(registry)
+    path = "registry/collections/" + registry["collection"]["id"]
+    original = export(registry, saved).content
+    result = post(
+        clerk,
+        path + "/external-test-results",
+        command(
+            collection_revision=registry["collection"]["revision"],
+            file_sha256=saved["export_sha256"],
+            reported_outcome="passed",
+            tested_at=datetime.now(UTC).isoformat(),
+            evidence_reference="test",
+        ),
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE registry_external_test_results "
+                "DROP COLUMN snapshot_revision, DROP COLUMN collection_revision"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE registry_profile_confirmations "
+                "DROP COLUMN supplementary_files"
+            )
+        )
+        conn.execute(text("UPDATE bod_modules SET revision=33 WHERE module='school'"))
+    migrate(engine)
+    migrate(engine)
+    with engine.begin() as conn:
+        assert (
+            conn.scalar(text("SELECT revision FROM bod_modules WHERE module='school'"))
+            == len(UPGRADES) + 1
+        )
+    history = clerk.get("/api/v1/" + path + "/external-test-results").json()
+    assert len(history) == 1 and history[0]["id"] == result["id"]
+    assert history[0]["collection_revision"] is history[0]["snapshot_revision"] is None
+    decisions = clerk.get(
+        "/api/v1/" + PROFILE + "/confirmations",
+        params=dict(institution_id=registry["institution"]["id"]),
+    ).json()
+    assert len(decisions) == 2 and all(
+        r["supplementary_files"] is None for r in decisions
+    )
+    assert export(registry, saved).content == original
+    read = clerk.get("/api/v1/" + path + "/snapshots/" + saved["id"]).json()
+    assert read["reported_external_evidence_id"] == result["id"]

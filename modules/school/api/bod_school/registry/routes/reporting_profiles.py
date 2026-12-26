@@ -231,7 +231,34 @@ def confirm_profile(
                 "samostatného základního souboru.",
                 reason="registry_profile_scope_confirmation_required",
             )
+            scope = payload.supplementary_files
+            if scope is not None:
+                require(
+                    payload.role == "school"
+                    and payload.primary_file_only_applicable
+                    == (not (scope.ssa_026.required or scope.po_026.required)),
+                    "Rozhodnutí o přílohách musí odpovídat potvrzení školy.",
+                    reason="registry_supplementary_scope_conflict",
+                )
+            elif payload.role == "school" and payload.primary_file_only_applicable:
+                # A legacy aggregate confirmation must not override a school's
+                # explicit per-file decision for this profile revision.
+                require(
+                    not any(
+                        item["supplementary_files"] is not None
+                        for item in current.repo.rows(
+                            "registry_profile_confirmations",
+                            institution_id=payload.institution_id,
+                            profile_id=profile_id,
+                            profile_revision=profile_revision(),
+                            role="school",
+                        )
+                    ),
+                    "Potvrďte samostatně rozsah obou příloh.",
+                    reason="registry_supplementary_scope_required",
+                )
             entity = RegistryProfileConfirmation(
+                supplementary_files=scope.model_dump() if scope else None,
                 institution_id=payload.institution_id,
                 profile_id=profile_id,
                 profile_revision=profile_revision(),
@@ -258,11 +285,9 @@ def confirm_profile(
                     },
                 ),
             )
-            return ProfileConfirmationRead.model_validate(entity).model_dump(
-                mode="json"
-            )
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo,
             fresh,
             payload,
@@ -270,6 +295,7 @@ def confirm_profile(
             profile_id,
             apply,
         )
+        return current.repo.one("registry_profile_confirmations", id=UUID(result["id"]))
 
     return current.transaction(actor, permission, action)
 

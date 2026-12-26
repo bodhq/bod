@@ -120,24 +120,46 @@ def snapshot_view(
                 if event["student_id"] in relevant
             ]
     passed = not any(issue["severity"] == "error" for issue in row["issues"])
-    results = sorted(
-        [
-            item
-            for item in repo.rows(
-                "registry_external_test_results", collection_id=row["collection_id"]
-            )
-            if item["file_sha256"] == row["export_sha256"]
-        ],
-        key=lambda item: (item["tested_at"], str(item["id"])),
+    revision = record_revision(row)
+    results = (
+        repo.rows(
+            "registry_external_test_results",
+            collection_id=row["collection_id"],
+            file_sha256=row["export_sha256"],
+        )
+        if row["export_sha256"]
+        else []
     )
-    reported = results[-1] if results else None
+    # Historical results carried no revision. Only show them if the digest
+    # identifies one snapshot in this collection.
+    unique_legacy_match = (
+        any(item["snapshot_revision"] is None for item in results)
+        and len(
+            repo.rows(
+                "registry_collection_snapshots",
+                collection_id=row["collection_id"],
+                export_sha256=row["export_sha256"],
+            )
+        )
+        == 1
+    )
+    reported = max(
+        (
+            item
+            for item in results
+            if item["snapshot_revision"] == revision
+            or (unique_legacy_match and item["snapshot_revision"] is None)
+        ),
+        key=lambda item: (item["tested_at"], str(item["id"])),
+        default=None,
+    )
     receipt = max(
         repo.rows("registry_ministry_receipts", snapshot_id=row["id"]),
         key=lambda r: (r["recorded_at"], r["id"]),
         default=None,
     )
     return row | {
-        "revision": record_revision(row),
+        "revision": revision,
         "local_validation_passed": passed,
         "export_available": row["encrypted_export"] is not None and passed,
         "record_count": len(payload["records"]),

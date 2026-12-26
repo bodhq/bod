@@ -152,23 +152,46 @@ def record_test_result(
             )
             if record_revision(collection) != payload.collection_revision:
                 reject("stale_revision", "Podklad sběru se změnil.")
+            snapshot_revision = None
             if collection.get("profile_id") is not None:
+                matches = current.repo.rows(
+                    "registry_collection_snapshots",
+                    collection_id=collection_id,
+                    export_sha256=payload.file_sha256,
+                )
                 require(
-                    any(
-                        row["export_sha256"] == payload.file_sha256
-                        for row in current.repo.rows(
-                            "registry_collection_snapshots", collection_id=collection_id
-                        )
-                    ),
+                    bool(matches),
                     "Výsledek musí odkazovat na přesný export uloženého snímku.",
                     reason="registry_external_test_export_mismatch",
                     context={"path": ["file_sha256"]},
+                )
+                if payload.snapshot_revision is None:
+                    require(
+                        len(matches) == 1,
+                        "Více snímků má stejný soubor. Zvolte konkrétní revizi snímku.",
+                        reason="registry_external_test_snapshot_required",
+                        context={"path": ["snapshot_revision"]},
+                    )
+                    snapshot_revision = record_revision(matches[0])
+                elif not any(
+                    record_revision(row) == payload.snapshot_revision for row in matches
+                ):
+                    reject("stale_revision", "Revize snímku neodpovídá exportu.")
+                else:
+                    snapshot_revision = payload.snapshot_revision
+            else:
+                require(
+                    payload.snapshot_revision is None,
+                    "Sběr nemá snímky výkazového profilu.",
+                    reason="registry_external_test_snapshot_unsupported",
                 )
             require(
                 payload.tested_at.tzinfo is not None and payload.tested_at <= utcnow(),
                 "Čas testu musí být v minulosti a obsahovat časové pásmo.",
             )
             entity = RegistryExternalTestResult(
+                collection_revision=payload.collection_revision,
+                snapshot_revision=snapshot_revision,
                 collection_id=collection_id,
                 file_sha256=payload.file_sha256,
                 reported_outcome=payload.reported_outcome,
@@ -179,15 +202,20 @@ def record_test_result(
             current.repo.add(entity)
             current.repo.flush()
             audit(current, fresh, "registry.external_test_result_recorded", entity)
-            return TestResultRead.model_validate(entity).model_dump(mode="json")
+            return {"id": str(entity.id)}
 
-        return execute(
+        result = execute(
             current.repo,
             fresh,
             payload,
             "registry.external_test_result_record",
             collection_id,
             apply,
+        )
+        return current.repo.one(
+            "registry_external_test_results",
+            id=UUID(result["id"]),
+            collection_id=collection_id,
         )
 
     return current.transaction(actor, permission, action)

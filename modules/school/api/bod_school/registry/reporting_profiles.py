@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 from uuid import UUID
 
 from bod_core.access.service import AccessContext
@@ -65,7 +65,23 @@ class ImportedCodeList(DomainRead):
     verified_official: Literal[True] = True
 
 
+class SupplementDecision(DomainInput):
+    required: bool = Field(strict=True)
+    reason: str = Field(
+        min_length=1,
+        max_length=500,
+        description="Odůvodnění školy bez osobních údajů žáků.",
+    )
+
+
+class SupplementaryFiles(DomainInput):
+    ssa_026: SupplementDecision = Field(description="SSa.026")
+    po_026: SupplementDecision = Field(description="PO.026")
+
+
 class ConfirmProfile(IdempotentCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"supplementary_files"})
+    supplementary_files: SupplementaryFiles | None = None
     institution_id: UUID
     expected_profile_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     role: Literal["school", "expert"]
@@ -74,6 +90,7 @@ class ConfirmProfile(IdempotentCommand):
 
 
 class ProfileConfirmationRead(DomainRead):
+    supplementary_files: SupplementaryFiles | None = None
     id: UUID
     institution_id: UUID
     profile_id: str

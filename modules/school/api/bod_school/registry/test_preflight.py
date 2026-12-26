@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 from uuid import UUID
 
 from bod_core.domain.schemas import DomainInput, DomainRead
@@ -52,6 +52,12 @@ class PreflightRead(DomainRead):
 
 
 class TestResultCreate(IdempotentCommand):
+    legacy_default_fields: ClassVar[frozenset[str]] = frozenset({"snapshot_revision"})
+    snapshot_revision: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Revize konkrétního snímku. Nutná při více shodných exportech.",
+    )
     file_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     collection_revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     reported_outcome: Literal["passed", "failed", "inconclusive"]
@@ -60,6 +66,8 @@ class TestResultCreate(IdempotentCommand):
 
 
 class TestResultRead(DomainRead):
+    collection_revision: str | None = None
+    snapshot_revision: str | None = None
     id: UUID
     collection_id: UUID
     file_sha256: str
