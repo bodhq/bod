@@ -401,6 +401,13 @@ def test_interruption_evidence_matches_guidance_snapshot_and_xml(registry):
         if item["record_id"] == paused_record["id"]
     )
     assert during["episodes"] == [episode]
+    assert during["completed_touched_months"] == 0
+    assert trace["completed_touched_months"] == 1
+    assert [
+        issue["record_id"]
+        for issue in plan["issues"]
+        if issue["code"] == "registry_study_interruption_months_review"
+    ] == [paused_record["id"]]
     assert (
         next(
             item["study_evidence"]

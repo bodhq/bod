@@ -211,6 +211,9 @@ def study_warnings(
         elif attributes.get("KOD_UKON") != reason:
             warn("registry_study_termination_reason_mismatch", "KOD_UKON", state)
 
+    # PRERUS reflects completed episodes. The interval still in progress
+    # at the end of the record counts only towards the single-episode limit.
+    _, completed = interruption_months(periods)
     close_interruption(end + timedelta(days=1), boundary_event)
     full, touched = interruption_months(periods)
     if evidence is not None:
@@ -218,6 +221,7 @@ def study_warnings(
             episodes=episodes,
             full_months=full,
             touched_months=touched,
+            completed_touched_months=completed,
             changes=change_ids,
         )
     months = attributes.get("PRERUS") or ""
@@ -225,7 +229,7 @@ def study_warnings(
         months.isascii()
         and months.isdecimal()
         and len(months) <= 2
-        and (not full <= int(months) <= touched or full != touched)
+        and int(months) != completed
     ):
         warn(
             "registry_study_interruption_months_review",
@@ -233,5 +237,6 @@ def study_warnings(
             episodes=episodes,
             full_months=full,
             touched_months=touched,
+            completed_touched_months=completed,
         )
     return list(warnings.values())
