@@ -13109,6 +13109,55 @@
         "title": "ConfirmSeriesChange",
         "type": "object"
       },
+      "ConfirmTransfer": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "format": "uuid",
+            "title": "Command Id",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TransferEvent"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "expected_revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "institution_id": {
+            "format": "uuid",
+            "title": "Institution Id",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "version",
+          "student_id",
+          "institution_id",
+          "events"
+        ],
+        "title": "ConfirmTransfer",
+        "type": "object"
+      },
       "ConfirmWorkloads": {
         "additionalProperties": false,
         "properties": {
@@ -45628,9 +45677,9 @@
           }
         },
         "required": [
-          "source_id",
           "event_type",
-          "effective_on"
+          "effective_on",
+          "source_id"
         ],
         "title": "SourceEvent",
         "type": "object"
@@ -46769,6 +46818,43 @@
           "events"
         ],
         "title": "StudyImport",
+        "type": "object"
+      },
+      "StudyTransfer": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TransferEvent"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          },
+          "institution_id": {
+            "format": "uuid",
+            "title": "Institution Id",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "student_id",
+          "institution_id",
+          "events"
+        ],
+        "title": "StudyTransfer",
         "type": "object"
       },
       "SubjectChoice": {
@@ -53360,6 +53446,79 @@
           "token"
         ],
         "title": "TokenInput",
+        "type": "object"
+      },
+      "TransferEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_on": {
+            "format": "date",
+            "title": "Effective On",
+            "type": "string"
+          },
+          "event_type": {
+            "enum": [
+              "started",
+              "transfer_in",
+              "transfer_out",
+              "interrupted",
+              "resumed",
+              "field_changed",
+              "form_changed",
+              "ended"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "field_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Code"
+          },
+          "form_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Code"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "source_reference": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Source Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "effective_on",
+          "source_reference"
+        ],
+        "title": "TransferEvent",
         "type": "object"
       },
       "TransferTimeRead": {
@@ -131077,7 +131236,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmImport"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfirmImport"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ConfirmTransfer"
+                  }
+                ],
+                "title": "Payload"
               }
             }
           },
@@ -131248,7 +131415,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StudyImport"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StudyImport"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StudyTransfer"
+                  }
+                ],
+                "title": "Payload"
               }
             }
           },
