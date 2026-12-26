@@ -1,0 +1,391 @@
+@layer components {
+  .ui-date-range-popup {
+    container: date-picker / inline-size;
+    width: 22rem;
+    max-height: min(
+      var(--available-height),
+      calc(
+        100dvh -
+        max(var(--bod-safe-top), var(--popup-inset)) -
+        max(var(--bod-safe-bottom), var(--popup-inset))
+      )
+    );
+    padding: var(--menu-inset);
+    overflow: clip;
+  }
+  .ui-date-range-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--bod-space-1);
+    min-height: 0;
+    overflow: auto;
+    scroll-padding-block: var(--bod-space-2);
+    overscroll-behavior: contain;
+  }
+  .ui-date-range-control .ui-select-value {
+    flex: 1;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+  }
+  /* u dlouhych terminu s casem zustanou viditelne oba konce */
+  .ui-date-range-control:not([data-range]) .ui-select-value {
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .ui-date-range-control[data-range] {
+    container: date-range / inline-size;
+  }
+  .ui-date-range-control[data-range] .ui-select-value > :last-child {
+    display: none;
+  }
+  @container date-range (width < 16rem) {
+    .ui-date-range-control[data-range] > svg:first-child {
+      display: none;
+    }
+  }
+  @container date-range (width < 13rem) {
+    .ui-date-range-control[data-range] .ui-select-value > :first-child {
+      display: none;
+    }
+    .ui-date-range-control[data-range] .ui-select-value > :last-child {
+      display: inline;
+      font-size: var(--bod-type-small);
+    }
+  }
+  @container date-range (width < 11rem) {
+    .ui-date-range-control[data-range] .ui-select-value {
+      text-align: center;
+    }
+    .ui-date-range-control[data-range] > svg:last-child {
+      display: none;
+    }
+  }
+  @container date-range (width < 8rem) {
+    .day-navigator .ui-date-range-control[data-range] .ui-select-value {
+      white-space: normal;
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+  }
+  .ui-date-range-control > svg {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+  }
+  .ui-date-range-heading,
+  .ui-date-range-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--bod-space-1);
+    padding-inline: var(--bod-space-2);
+  }
+  .ui-date-range-heading {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    justify-content: space-between;
+    padding-top: 0;
+    padding-inline-start: max(var(--bod-space-4), var(--surface-inset-min));
+    font-weight: var(--bod-type-semibold);
+  }
+  .ui-date-range-hint {
+    padding: var(--bod-space-1) max(var(--bod-space-3), var(--surface-inset-min)) var(--bod-space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    line-height: var(--leading-copy);
+  }
+  .ui-date-range-presets {
+    padding-bottom: var(--bod-space-2);
+  }
+  .ui-date-range-presets .ui-navigation-button[data-size="default"] {
+    padding-inline: var(--bod-space-3);
+    min-block-size: var(--bod-layout-touch);
+  }
+  .ui-date-range-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--bod-space-2);
+    flex-shrink: 0;
+    padding: 0;
+  }
+  .ui-date-range-footer .ui-button {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  .ui-date-range-footer > .ui-navigation-button:last-child:not(:only-child) {
+    margin-inline-start: auto;
+  }
+  .ui-clock-context {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-inline: var(--bod-space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    gap: var(--bod-space-1);
+  }
+  .ui-clock {
+    display: grid;
+    flex-shrink: 0;
+    gap: var(--bod-space-2);
+    padding: var(--bod-space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-clock-inputs {
+    display: grid;
+    grid-template-columns: minmax(0, 5rem) auto minmax(0, 5rem);
+    align-items: center;
+    justify-content: center;
+    gap: var(--bod-space-2);
+    font-weight: var(--bod-type-semibold);
+    font-size: var(--bod-type-section);
+  }
+  .ui-clock-inputs > span::before {
+    content: ":";
+  }
+  .ui-clock-inputs .ui-control {
+    font-size: inherit;
+    font-weight: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .ui-clock-range {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+    gap: var(--bod-space-3);
+    padding: var(--bod-space-2);
+  }
+  .ui-clock-range fieldset {
+    min-width: 0;
+  }
+  .ui-clock-range legend {
+    margin-bottom: var(--bod-space-1);
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-medium);
+  }
+  .ui-clock-range .ui-clock-inputs {
+    gap: var(--bod-space-1);
+    font-size: var(--bod-type-control);
+  }
+  .ui-clock-range .ui-control {
+    padding-inline: var(--bod-space-1);
+  }
+  .ui-clock-range ~ .field-error {
+    padding: 0 var(--bod-space-3) var(--bod-space-2);
+  }
+  .ui-clock .ui-choice-group[data-layout="grid"] {
+    --choice-padding: var(--bod-space-1);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .ui-date-range-popup .ui-calendar {
+    padding-inline: 0;
+  }
+  .ui-calendar-navigation {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.8fr) auto;
+    align-items: center;
+    gap: var(--bod-space-1);
+    padding-block: var(--bod-space-2);
+  }
+  .ui-calendar-navigation .ui-field {
+    min-width: 0;
+  }
+  /* mesic a rok sdileji radek. u kratkeho radku uvolni misto sipky */
+  @container date-picker (width < 23rem) {
+    .ui-calendar-navigation {
+      grid-template-columns: auto minmax(0, 1fr) 5.75rem auto;
+    }
+    .ui-calendar-navigation .ui-select-control {
+      padding-inline: var(--bod-space-3);
+      gap: var(--bod-space-1);
+      font-size: var(--bod-type-small);
+    }
+  }
+  @container date-picker (width < 20rem) {
+    .ui-calendar-navigation {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    }
+    .ui-calendar-navigation > button {
+      grid-row: 2;
+      width: 100%;
+      background: var(--theme-surface-200);
+    }
+    .ui-calendar-navigation > button:last-child {
+      grid-column: 2;
+    }
+  }
+  @container date-picker (width < 15rem) {
+    .ui-calendar-navigation .ui-select-value {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 24rem) {
+    .ui-date-range-control {
+      padding-inline: max(var(--bod-space-2), var(--control-inset-min));
+      gap: var(--bod-space-1);
+    }
+  }
+  .ui-calendar-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-calendar-weekday {
+    height: var(--bod-space-8);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+    font-weight: var(--bod-type-medium);
+    text-align: center;
+  }
+  .ui-calendar-cell {
+    width: calc(100% / 7);
+    padding: 0;
+    text-align: center;
+  }
+  .ui-calendar-cell .ui-calendar-day {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--bod-layout-touch);
+    padding: 0;
+    border: calc(var(--bod-space-1) / 2) solid transparent;
+    background-clip: padding-box;
+    font-size: var(--bod-type-control);
+  }
+  @container date-picker (width < 15rem) {
+    .ui-calendar-cell .ui-calendar-day,
+    .ui-calendar-weekday {
+      font-size: var(--bod-type-small);
+    }
+  }
+  .ui-calendar-outside:not(.ui-calendar-selected, .ui-calendar-range-middle) .ui-calendar-day {
+    color: var(--color-text-secondary);
+    font-weight: var(--bod-type-regular);
+  }
+  .ui-date-range-popup[data-immediate] .ui-calendar {
+    padding-bottom: var(--bod-space-2);
+  }
+  .ui-calendar[data-select-week] .ui-calendar-cell:first-child {
+    border-start-start-radius: var(--radius-control);
+    border-end-start-radius: var(--radius-control);
+  }
+  .ui-calendar[data-select-week] .ui-calendar-cell:last-child {
+    border-start-end-radius: var(--radius-control);
+    border-end-end-radius: var(--radius-control);
+  }
+  .ui-calendar[data-select-week] .ui-calendar-range-middle .ui-calendar-day {
+    color: var(--selection-text);
+    background-color: transparent;
+  }
+  .ui-calendar[data-select-week] .ui-calendar-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .ui-calendar[data-select-week]
+    tr:has(.ui-calendar-day:focus-visible)
+    .ui-calendar-cell:not(.ui-calendar-range-middle) {
+    background: var(--theme-surface-hover);
+  }
+  @media (hover: hover) {
+    .ui-calendar[data-select-week]
+      tr:has(.ui-calendar-day:enabled:hover)
+      .ui-calendar-cell:not(.ui-calendar-range-middle) {
+      background: var(--theme-surface-hover);
+    }
+  }
+  /* pas mezi obema kraji pokracuje az ke stredu krajniho dne */
+  .ui-calendar:not([data-select-week]) .ui-calendar-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .ui-calendar-range-middle {
+    background: var(--selection-background);
+  }
+  .ui-calendar-range-start:not(.ui-calendar-range-end, :last-child):has(
+    + :is(.ui-calendar-range-middle, .ui-calendar-range-end)
+  ) {
+    background: linear-gradient(to right, transparent 50%, var(--selection-background) 50%);
+  }
+  .ui-calendar-range-end:not(.ui-calendar-range-start, :first-child) {
+    background: linear-gradient(to left, transparent 50%, var(--selection-background) 50%);
+  }
+  .ui-calendar-range-middle:first-child {
+    border-start-start-radius: var(--radius-control);
+    border-end-start-radius: var(--radius-control);
+  }
+  .ui-calendar-range-middle:last-child {
+    border-start-end-radius: var(--radius-control);
+    border-end-end-radius: var(--radius-control);
+  }
+  .ui-calendar-range-middle.ui-calendar-selected .ui-calendar-day {
+    background-color: transparent;
+  }
+  .ui-calendar-selected .ui-calendar-day {
+    background-color: var(--selection-background);
+    color: var(--selection-text);
+  }
+  :is(.ui-calendar-range-start, .ui-calendar-range-end) .ui-calendar-day {
+    background-color: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+  .ui-calendar-today .ui-calendar-day {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .ui-agenda-month {
+    container: agenda-month / inline-size;
+    min-width: 0;
+  }
+  .ui-agenda-panes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--bod-space-5);
+  }
+  .ui-agenda-panes > * {
+    min-width: 0;
+  }
+  .ui-agenda-month[data-external-picker] .ui-agenda-grid .ui-calendar-navigation,
+  .ui-agenda-compact {
+    display: none;
+  }
+  @container agenda-month (min-width: 53rem) {
+    .ui-agenda-panes {
+      grid-template-columns: 22rem minmax(0, 1fr);
+    }
+    .ui-agenda-panes > :last-child {
+      padding-inline-start: var(--bod-space-5);
+    }
+  }
+  @container agenda-month (max-width: 19.5rem) {
+    .ui-agenda-panes > [data-grid-only],
+    .ui-agenda-grid {
+      display: none;
+    }
+    .ui-agenda-compact {
+      display: block;
+    }
+  }
+  .ui-calendar-marked .ui-calendar-day {
+    position: relative;
+  }
+  .ui-calendar-marked .ui-calendar-day::after {
+    content: "";
+    position: absolute;
+    bottom: var(--bod-space-1);
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    inline-size: 0.32em;
+    block-size: 0.32em;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .ui-calendar-disabled .ui-calendar-day {
+    opacity: 0.4;
+  }
+}

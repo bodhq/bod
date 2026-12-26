@@ -1,6 +1,6 @@
-export function viewportInsets(style: CSSStyleDeclaration, minimum: number) {
+export function viewportInsets(style: CSSStyleDeclaration | undefined, minimum: number) {
   const edge = (side: string) =>
-    Math.max(minimum, Number.parseFloat(style.getPropertyValue(`--bod-safe-${side}`)) || 0);
+    Math.max(minimum, Number.parseFloat(style?.getPropertyValue(`--bod-safe-${side}`) ?? "") || 0);
   return { top: edge("top"), right: edge("right"), bottom: edge("bottom"), left: edge("left") };
 }
 
@@ -38,9 +38,18 @@ export function observeBarHeight(target: HTMLElement, bar: Element, property: `-
       target.style.setProperty(property, height);
   };
   measure();
-  const observer = new ResizeObserver(measure);
+  // zmena vysky listy meni i rozmery sledovaneho obsahu ve stejnem snimku
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      measure();
+    });
+  });
   observer.observe(bar, { box: "border-box" });
   return () => {
+    cancelAnimationFrame(frame);
     observer.disconnect();
     target.style.removeProperty(property);
   };

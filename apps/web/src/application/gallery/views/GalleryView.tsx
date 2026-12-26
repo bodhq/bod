@@ -1,0 +1,293 @@
+import {
+  AccentChoice,
+  Button,
+  ChoiceGroup,
+  Dialog,
+  FormGrid,
+  Input,
+  NavigationButton,
+  Panel,
+  PanelHeader,
+  PanelToolbar,
+  Select,
+  Stack,
+  SubNavigation,
+  SupportingText,
+  SwitchField,
+  useTranslation,
+} from "@bod/core";
+import {
+  Layers,
+  Menu,
+  RotateCcw,
+  Settings2,
+  SlidersHorizontal,
+  TableProperties,
+} from "lucide-react";
+import { useState } from "react";
+import { useMatch } from "react-router";
+
+import "../../i18n/gallery";
+import { FieldExamples } from "../components/FieldExamples";
+import { GalleryClock } from "../components/GalleryClock";
+import { GalleryMasthead } from "../components/GalleryMasthead";
+import { RecordExamples } from "../components/RecordExamples";
+import { StepExamples } from "../components/StepExamples";
+import "../gallery.css";
+import { usePreviewAppearance } from "../hooks/usePreviewAppearance";
+
+const base = "/app/dev/ui";
+export default function GalleryView() {
+  const { t } = useTranslation("gallery");
+  const section = useMatch(`${base}/:section`)?.params.section;
+  const [preview, setPreview, reset] = usePreviewAppearance();
+  const [settingsOpen, setSettingsOpen] = useState(
+    () => window.matchMedia("(min-width: 58rem)").matches,
+  );
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState("week");
+  const [group, setGroup] = useState("A");
+  const [states, setStates] = useState(false);
+  const [query, setQuery] = useState("");
+  const [groupName, setGroupName] = useState("");
+  const [name, setName] = useState("");
+  const choices = [
+    { value: "week", label: t("week") },
+    { value: "day", label: t("day") },
+  ];
+  const settings = {
+    density: ["compact", "standard", "relaxed"],
+    corners: ["subtle", "soft", "round"],
+  } as const;
+  const selection = (
+    <Select searchable label={t("group")} value={group} onValueChange={setGroup}>
+      {["A", "B", "C"].map((item) => (
+        <option key={item} value={item}>
+          {item}
+        </option>
+      ))}
+    </Select>
+  );
+  const show = <Button onClick={() => setOpen(true)}>{t("preview")}</Button>;
+  return (
+    <main className="gallery">
+      <GalleryMasthead
+        dark={preview.theme === "dark"}
+        onToggle={() =>
+          setPreview({ ...preview, theme: preview.theme === "dark" ? "light" : "dark" })
+        }
+      />
+      <div className="gallery-bar">
+        <div className="gallery-sections">
+          <SubNavigation
+            label={t("section")}
+            showTitle={false}
+            items={[
+              {
+                title: t("controls"),
+                href: base,
+                icon: SlidersHorizontal,
+                isActive: (path) => path === base || path === `${base}/`,
+              },
+              { title: t("surfaces"), href: `${base}/surfaces`, icon: Layers },
+              { title: t("records"), href: `${base}/records`, icon: TableProperties },
+              { title: t("navigation"), href: `${base}/navigation`, icon: Menu },
+            ]}
+          />
+        </div>
+        <NavigationButton
+          size="default"
+          disclosure
+          aria-expanded={settingsOpen}
+          aria-controls="gallery-settings"
+          onClick={() => setSettingsOpen(!settingsOpen)}
+        >
+          <Settings2 aria-hidden="true" />
+          {t("customize")}
+        </NavigationButton>
+      </div>
+      <div className="gallery-workspace" data-settings={settingsOpen}>
+        <aside id="gallery-settings" hidden={!settingsOpen}>
+          <Panel surface="plain" stack>
+            <PanelHeader
+              title={t("appearance")}
+              actionLayout="fixed"
+              actions={
+                <NavigationButton aria-label={t("reset")} title={t("reset")} onClick={reset}>
+                  <RotateCcw aria-hidden="true" />
+                </NavigationButton>
+              }
+            />
+            <Stack spacing="compact">
+              <AccentChoice
+                showLabel
+                value={preview.accent}
+                onChange={(accent) => setPreview({ ...preview, accent })}
+              />
+              {(["density", "corners"] as const).map((key) => (
+                <Select
+                  key={key}
+                  label={t(key)}
+                  value={preview[key]}
+                  onValueChange={(value) => setPreview({ ...preview, [key]: value })}
+                >
+                  {settings[key].map((option) => (
+                    <option key={option} value={option}>
+                      {t(option)}
+                    </option>
+                  ))}
+                </Select>
+              ))}
+              <SwitchField
+                label={t("motion")}
+                checked={preview.motion}
+                onChange={(motion) => setPreview({ ...preview, motion })}
+              />
+            </Stack>
+            <SupportingText>{t("note")}</SupportingText>
+          </Panel>
+        </aside>
+        <Stack className="gallery-specimens">
+          {section === "records" ? (
+            <RecordExamples
+              navigationHref={`${base}/navigation`}
+              openGroup={(id) => {
+                setGroup(id);
+                setOpen(true);
+              }}
+            />
+          ) : section === "surfaces" ? (
+            <>
+              <Panel surface="card" stack>
+                <PanelHeader title={t("long")} description={t("groupHint")} actions={show} />
+                <GalleryClock />
+                {selection}
+              </Panel>
+              <Panel stack>
+                <PanelHeader title={t("long")} description={t("groupHint")} />
+                <PanelToolbar>
+                  <Button variant="secondary" onClick={() => setOpen(true)}>
+                    {t("preview")}
+                  </Button>
+                </PanelToolbar>
+              </Panel>
+            </>
+          ) : section === "navigation" ? (
+            <>
+              <StepExamples />
+              <Panel stack>
+                <PanelHeader title={t("filters")} />
+                <ChoiceGroup
+                  label={t("layout")}
+                  options={choices}
+                  variant="filter"
+                  value={view}
+                  onChange={setView}
+                />
+                <Select
+                  variant="navigation"
+                  aria-label={t("layout")}
+                  value={view}
+                  onValueChange={setView}
+                >
+                  {choices.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </Select>
+              </Panel>
+              <Panel stack>
+                <PanelHeader title={t("layout")} />
+                <ChoiceGroup
+                  label={t("layout")}
+                  options={choices}
+                  value={view}
+                  onChange={setView}
+                />
+              </Panel>
+            </>
+          ) : (
+            <>
+              <Panel stack>
+                <PanelHeader
+                  title={t("fields")}
+                  actions={
+                    <SwitchField label={t("states")} checked={states} onChange={setStates} />
+                  }
+                  actionLayout="inline"
+                />
+                <FormGrid>
+                  <Input
+                    label={t("name")}
+                    placeholder={t("sampleName")}
+                    autoComplete="off"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <Input
+                    type="search"
+                    label={t("search")}
+                    placeholder={t("sampleSearch")}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  {selection}
+                  <Select label={t("layout")} value={view} onValueChange={setView}>
+                    {choices.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </Select>
+                  {states && <Input label={t("disabled")} disabled placeholder={t("disabled")} />}
+                  {states && (
+                    <Input
+                      label={t("groupName")}
+                      value={groupName}
+                      error={groupName.trim() ? undefined : t("invalid")}
+                      onChange={(event) => setGroupName(event.target.value)}
+                    />
+                  )}
+                </FormGrid>
+              </Panel>
+              <Panel stack>
+                <PanelHeader title={t("actions")} />
+                <PanelToolbar>
+                  {show}
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setName("");
+                      setGroupName("");
+                      setQuery("");
+                      setGroup("A");
+                      setView("week");
+                    }}
+                  >
+                    {t("clear")}
+                  </Button>
+                  {states && <Button disabled>{t("disabled")}</Button>}
+                  {states && <Button isLoading>{t("pending")}</Button>}
+                </PanelToolbar>
+              </Panel>
+              <FieldExamples />
+            </>
+          )}
+        </Stack>
+      </div>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("long")}
+        showCancel
+        description={t("groupHint")}
+      >
+        <Stack>
+          {selection}
+          <Button onClick={() => setOpen(false)}>{t("back")}</Button>
+        </Stack>
+      </Dialog>
+    </main>
+  );
+}

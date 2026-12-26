@@ -21,9 +21,9 @@ export function PendingSchoolSummary() {
       <PanelHeader title={t("school.title")} description={<Skeleton variant="value" />} />
       <DetailList
         layout="metrics"
-        items={["enrolled", "classes", "teachers", "rooms"].map((key) => ({
+        items={(["enrolled", "classes", "teachers", "rooms"] as const).map((key) => ({
           key,
-          label: <Skeleton variant="value" />,
+          label: t(`school.${key}`),
           value: <Skeleton variant="title" />,
         }))}
       />

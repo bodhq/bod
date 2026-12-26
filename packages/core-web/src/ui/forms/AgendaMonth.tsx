@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { addDays, dateLabel, isSchoolDate, schoolDay, schoolInstant } from "../../time/school";
+import { Stack } from "../layout/Flow";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
 import { DatePicker } from "./DatePicker";
@@ -107,7 +108,7 @@ export function AgendaMonth({
             </NavigationButton>
           )}
         </div>
-        <div className="ui-stack">{children}</div>
+        <Stack>{children}</Stack>
       </div>
     </div>
   );

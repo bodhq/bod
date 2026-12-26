@@ -1,0 +1,22 @@
+@layer components {
+  /* pruh patri zaznamu, vlozeny detail poradi neposouva */
+  :root[data-row-guides="striped"] {
+    --row-guide: color-mix(in srgb, var(--color-text-primary) 5%, var(--theme-surface-100));
+  }
+  :where(.record-list, .ui-group-list, .ui-plain-list, .ui-flat-list)
+    > :nth-child(even of .record-list-item, .ui-record-row) {
+    background-color: var(--row-guide, transparent);
+    &:last-child {
+      border-end-start-radius: var(--radius-group);
+      border-end-end-radius: var(--radius-group);
+    }
+  }
+  .ui-flat-list > .ui-record-row {
+    border-radius: var(--radius-control);
+  }
+  :where(.ui-plain-list, .ui-selection-list)
+    > :nth-child(even of li:has(> .ui-selection)):not(:has(> [aria-pressed="true"])) {
+    background-color: var(--row-guide, transparent);
+    border-radius: var(--radius-group);
+  }
+}

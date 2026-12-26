@@ -43,7 +43,7 @@
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     :root:not([data-reduce-motion="true"]) {
       .nav-list[data-orientation="horizontal"],
-      .ui-choice-group:is([data-layout="scroll"], [data-layout="wrap"]) {
+      .ui-choice-group[data-segmented] {
         isolation: isolate;
       }
       /* po dojezdu prevezme vyber podklad i obrys bez dalsiho prolinani */
@@ -51,13 +51,24 @@
           [aria-current="page"],
           [aria-pressed="true"]
         ),
-      .ui-choice-group:is([data-layout="scroll"], [data-layout="wrap"])
-        > .ui-choice
-        > input:checked
-        + span,
-      .nav-list:has([data-moving-selection]) .nav-link,
-      .ui-choice-group:has([data-moving-selection]) > .ui-choice > span {
+      .ui-choice-group[data-segmented] > .ui-choice > input:checked + span,
+      .nav-list:has([data-moving-selection]) .nav-link {
         transition-property: color;
+      }
+      /* plocha volby lezi pod pohyblivym vyberem, popisek nad nim */
+      .ui-choice-group:has(> .ui-choice > [data-moving-selection]) > .ui-choice > span {
+        transition-property: color;
+        position: relative;
+        background: transparent;
+        &::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: -2;
+          border-radius: inherit;
+          background: var(--choice-surface, var(--theme-surface-100));
+          pointer-events: none;
+        }
       }
       .nav-list .nav-link[data-moving-selection],
       .ui-choice > input + [data-moving-selection] {
@@ -182,8 +193,8 @@
   }
   .ui-popover,
   .ui-select-popup {
-    --popup-travel: var(--bod-space-2);
-    --popup-scale: 0.975;
+    --popup-travel: var(--popup-gap);
+    --popup-scale: 0.985;
     --popup-direction: -1;
     --popup-edge: top;
     --overlay-offset: translateY(calc(var(--popup-direction) * var(--popup-travel)))

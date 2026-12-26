@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import { motionReduced } from "../motion";
 import { revealItem } from "./reveal";
+import { observeScrollEdges } from "./scroll-edges";
 
 type SelectionOffset = { left: number; right: number };
 
@@ -14,7 +15,7 @@ function moveSelection(
   if (!from || !to || from === to || !container.contains(from)) return;
   if (
     !container.matches(
-      '.nav-list[data-orientation="horizontal"], .ui-choice-group:is([data-layout="scroll"], [data-layout="wrap"])',
+      '.nav-list[data-orientation="horizontal"], .ui-choice-group[data-segmented]',
     ) ||
     motionReduced() ||
     window.matchMedia("(forced-colors: active)").matches
@@ -63,6 +64,9 @@ export function useActiveNavigation<T extends HTMLElement = HTMLElement>(
   reveal: "tabs" | "nearest" | "vertical" | "selection" | "none" = "tabs",
 ) {
   const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    if (reveal === "vertical") return observeScrollEdges(ref.current);
+  }, [reveal]);
   const previous = useRef<HTMLElement | null>(null);
   const offset = useRef<SelectionOffset | undefined>(undefined);
   useLayoutEffect(() => {
@@ -74,7 +78,7 @@ export function useActiveNavigation<T extends HTMLElement = HTMLElement>(
     const interrupted = offset.current;
     previous.current = selected;
     offset.current = undefined;
-    if (!selected && reveal !== "tabs") return;
+    if (!selected && reveal !== "tabs" && reveal !== "vertical") return;
     if (reveal === "selection") {
       const stop = moveSelection(container, last, selected, interrupted);
       return () => {
@@ -92,7 +96,7 @@ export function useActiveNavigation<T extends HTMLElement = HTMLElement>(
     };
     // viditelnou volbu nech pod kurzorem i pri rychlem prepinani
     const show = () => {
-      const focused = reveal === "tabs" ? container.querySelector(":focus-visible") : null;
+      const focused = container.querySelector(":focus-visible");
       const target = focused ?? selected;
       revealItem(container, target, reveal === "vertical" ? "vertical" : "horizontal");
     };
@@ -105,11 +109,22 @@ export function useActiveNavigation<T extends HTMLElement = HTMLElement>(
     const showFocused = () => {
       if (container.querySelector(":focus-visible")) show();
     };
-    if (tabs) {
-      container.addEventListener("focusin", showFocused);
-      container.addEventListener("scroll", updateEdges, { passive: true });
-    }
-    const observer = new ResizeObserver(refresh);
+    container.addEventListener("focusin", showFocused);
+    if (tabs) container.addEventListener("scroll", updateEdges, { passive: true });
+    // pri sbalovani panelu se meni sirka kazdy snimek. svisly seznam
+    // potrebuje novou polohu jen pri zmene vysky nebo rozbaleni skupiny.
+    const heights = new WeakMap<Element, number>();
+    const observer = new ResizeObserver((entries) => {
+      if (reveal === "vertical") {
+        let changed = false;
+        for (const { target, contentRect } of entries) {
+          if (heights.get(target) !== contentRect.height) changed = true;
+          heights.set(target, contentRect.height);
+        }
+        if (!changed) return;
+      }
+      refresh();
+    });
     observer.observe(container);
     if (selected) observer.observe(selected);
     if (collapsed) observer.observe(collapsed);

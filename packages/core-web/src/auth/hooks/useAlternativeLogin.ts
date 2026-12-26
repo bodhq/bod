@@ -9,7 +9,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { forgetSchool, methodsApi, schoolCallback } from "../methods-api";
 import { replaceAuthUser } from "../session";
 import { useAuthStore } from "../store";
-import { resetRules, validSecondFactor } from "../validations";
+import { resetRules, usernameMessages, validSecondFactor } from "../validations";
 
 type Step =
   | "password"
@@ -23,7 +23,7 @@ type Step =
   | "factor"
   | "restart";
 
-function initialStep(hash: string, search: string): Step {
+export function initialLoginStep(hash: string, search: string) {
   if (hash.startsWith("#email-login=")) return "link";
   const params = new URLSearchParams(search);
   if (params.has("state")) return params.has("code") ? "school" : "restart";
@@ -35,9 +35,10 @@ export function useAlternativeLogin() {
   const client = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
-  const [step, setStep] = useState<Step>(() => initialStep(location.hash, location.search));
+  const [step, setStep] = useState<Step>(() => initialLoginStep(location.hash, location.search));
   const [callback] = useState(() => (step === "school" ? schoolCallback(location.search) : null));
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("email-login"));
+  const [attempted, setAttempted] = useState(false);
   const [value, setValue] = useState("");
   const [device, setDevice] = useState<DeviceCode>();
   const [ticket, setTicket] = useState("");
@@ -109,14 +110,22 @@ export function useAlternativeLogin() {
       setStep("restart");
     },
   });
-  const valid =
-    step === "email"
-      ? resetRules.email(value)
-      : step === "device"
-        ? zDeviceRequest.shape.username.safeParse(value.trim().toLowerCase()).success
-        : step === "factor"
-          ? validSecondFactor(value.trim())
-          : true;
+  const names = usernameMessages(zDeviceRequest.shape.username);
+  const emailError = t("identity.invalidEmail");
+  const factorError = t("identity.factorInvalid");
+  const fieldErrors =
+    step === "device" ? Object.values(names) : [step === "email" ? emailError : factorError];
+
+  function validationError() {
+    if (step === "email" && !resetRules.email(value)) return emailError;
+    if (step === "factor" && !validSecondFactor(value.trim())) return factorError;
+    if (step !== "device") return;
+    if (!value.trim()) return names.required;
+    const parsed = zDeviceRequest.shape.username.safeParse(value.trim().toLowerCase());
+    if (!parsed.success)
+      return parsed.error.issues[0]?.code === "invalid_format" ? names.format : names.length;
+  }
+  const invalid = validationError();
   const error = action.error;
   const message = !error
     ? undefined
@@ -132,10 +141,16 @@ export function useAlternativeLogin() {
     value,
     setValue,
     device,
-    valid,
+    fieldErrors,
+    fieldError: attempted ? invalid : undefined,
+    validate() {
+      setAttempted(Boolean(invalid));
+      return !invalid;
+    },
     action,
     message,
     show(next: Step) {
+      setAttempted(false);
       action.reset();
       setValue("");
       setTicket("");

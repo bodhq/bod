@@ -8,6 +8,7 @@ import { useAuthUser } from "../../auth/store";
 import { i18n as moduleI18n, useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Select } from "../../ui/forms/Select";
+import { SupportingText } from "../../ui/layout/Flow";
 import { useRecordCatalog } from "../catalog";
 import { rowLabel } from "../format";
 import { referenceRows } from "../hooks/useRecordOptions";
@@ -123,18 +124,16 @@ export function ReferenceField({
         </p>
       )}
       {!query.isLoading && !query.isError && !rows.length && (
-        <p className="text-sm text-(--color-muted-foreground)">
+        <SupportingText>
           {source
             ? moduleI18n.t("core:copy.theResourceIsEmptyCreateTheRequired", {
                 value0: source.title,
               })
             : moduleI18n.t("core:copy.thereAreNoAccountsOnThisPage")}
-        </p>
+        </SupportingText>
       )}
       {rows.length > 0 && choices.length === 0 && (
-        <p className="text-sm text-(--color-muted-foreground)">
-          {moduleI18n.t("core:copy.thereAreNoRecordsForTheSelected")}
-        </p>
+        <SupportingText>{moduleI18n.t("core:copy.thereAreNoRecordsForTheSelected")}</SupportingText>
       )}
     </div>
   );

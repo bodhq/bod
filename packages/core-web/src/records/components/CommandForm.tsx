@@ -17,6 +17,7 @@ import { Dialog } from "../../ui/overlays/Dialog";
 import { useFormState } from "./FormNavigation";
 
 // pro upravu s validaci a ochranou rozepsanych dat, nevnoruj do dalsiho formulare.
+// inline pouzij uvnitr pojmenovaneho oddilu s vlastnim nadpisem.
 export function CommandForm({
   title,
   values,
@@ -45,7 +46,7 @@ export function CommandForm({
   submitLabel?: string;
   submitTone?: ButtonProps["tone"];
   disabled?: boolean;
-  presentation?: "dialog" | "page";
+  presentation?: "dialog" | "page" | "inline";
   recoverable?: boolean;
   hasPendingChanges?: boolean;
   busy?: boolean;
@@ -102,6 +103,7 @@ export function CommandForm({
   const content = (
     <form
       id={formId}
+      aria-label={presentation === "inline" ? title : undefined}
       className="ui-stack"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -198,6 +200,7 @@ export function CommandForm({
       />
     </form>
   );
+  if (presentation === "inline") return content;
   if (presentation === "dialog" && steps && steps.length > 1) {
     return (
       <TaskPage title={title} onClose={close} busy={blocked} contentKey={step}>

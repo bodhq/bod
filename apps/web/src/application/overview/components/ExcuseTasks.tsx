@@ -1,25 +1,38 @@
-import { DateText, NavigationLink, queryContent, useTranslation } from "@bod/core";
+import { DateText, NavigationLink, useTranslation } from "@bod/core";
 
 import { useExcuseTasks } from "../hooks/useExcuseTasks";
 import { OverviewRow } from "./OverviewList";
 import { TaskPanel } from "./TaskPanel";
 
-export function ExcuseTasks({ hideEmpty = false }: { hideEmpty?: boolean }) {
+type ExcuseModel = ReturnType<typeof useExcuseTasks>;
+
+export function ExcuseTasks({ collapsible = false }: { collapsible?: boolean }) {
+  const model = useExcuseTasks();
+  return <ExcusePanel {...model} collapsible={collapsible} />;
+}
+
+export function ExcusePanel({
+  state,
+  retry,
+  collapsible,
+}: {
+  state: ExcuseModel["state"];
+  retry: () => unknown;
+  collapsible: boolean;
+}) {
   const { t } = useTranslation("overview");
-  const { query, requests } = useExcuseTasks();
-  if (hideEmpty && query.isSuccess && !requests.length) return null;
+  const count = state.status === "ready" ? state.data.length : undefined;
   return (
     <TaskPanel
-      title={t("excuses.title")}
-      description={
-        query.isSuccess && requests.length
-          ? t("excuses.count", { count: requests.length })
-          : undefined
+      collapsible={collapsible}
+      title={
+        collapsible && count !== undefined ? t("attendance.pending", { count }) : t("excuses.title")
       }
+      description={!collapsible && count ? t("excuses.count", { count }) : undefined}
       href="/app/classbook?view=decide"
       linkLabel={t("excuses.all")}
-      state={queryContent(query, () => requests)}
-      retry={query.refetch}
+      state={state}
+      retry={retry}
       empty={t("excuses.empty")}
       getKey={(item) => item.id}
     >
@@ -38,6 +51,7 @@ export function ExcuseTasks({ hideEmpty = false }: { hideEmpty?: boolean }) {
           }
           action={
             <NavigationLink
+              aria-label={t("excuses.review", { name: item.student_name })}
               href={`/app/classbook?view=decide&request=${encodeURIComponent(item.id)}`}
             >
               {t("excuses.open")}

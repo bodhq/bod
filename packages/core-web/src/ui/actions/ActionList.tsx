@@ -1,9 +1,9 @@
 import type { PointerEvent, ReactNode } from "react";
 
-import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 
 import { MethodContent } from "../forms/MethodContent";
+import { ForwardIndicator } from "../navigation/ForwardIndicator";
 import { DragHandle } from "./DragHandle";
 
 // pro souvisejici akce nad jednim objektem, pro cile stranek pouzij NavList.
@@ -49,12 +49,7 @@ export function ActionList<T extends string>({
                 description={option.description}
                 descriptionId={descriptionId}
                 indicator={
-                  !option.disabled &&
-                  (onDragPointerDown ? (
-                    <DragHandle />
-                  ) : (
-                    <ChevronRight size={16} aria-hidden="true" />
-                  ))
+                  !option.disabled && (onDragPointerDown ? <DragHandle /> : <ForwardIndicator />)
                 }
               />
             </span>

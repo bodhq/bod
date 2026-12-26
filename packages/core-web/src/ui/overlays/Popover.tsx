@@ -4,9 +4,11 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 
 import { cn } from "../../utils";
 import { PanelContent } from "../layout/Panel";
-import { observeViewport, viewportInsets } from "../layout/viewport";
+import { observeViewport } from "../layout/viewport";
+import { revealItem } from "../navigation/reveal";
 import { contextAnchor, type MenuContext, releaseContext } from "./context-menu";
 import { firstControl } from "./focus";
+import { popupGeometry } from "./popup-geometry";
 import { useOverlayPresence } from "./useOverlayPresence";
 
 interface TriggerProps {
@@ -60,10 +62,8 @@ export function Popover({
     }
     popup.toggleAttribute("data-context-open", !!point);
     const viewport = window.visualViewport;
-    const style = getComputedStyle(popup);
-    const gap = point ? 0 : Number.parseFloat(style.getPropertyValue("--bod-space-2")) || 8;
-    const inset = Number.parseFloat(style.getPropertyValue("--bod-space-3")) || 12;
-    const edge = viewportInsets(style, inset);
+    const { collisionPadding: edge, sideOffset } = popupGeometry(getComputedStyle(popup));
+    const gap = point ? 0 : sideOffset;
     const x0 = viewport?.offsetLeft ?? 0;
     const y0 = viewport?.offsetTop ?? 0;
     const top = y0 + edge.top;
@@ -71,10 +71,12 @@ export function Popover({
     const start = x0 + edge.left;
     const right = x0 + (viewport?.width ?? innerWidth) - edge.right;
     popup.style.setProperty("--popup-width", `${Math.max(0, right - start)}px`);
-    popup.style.setProperty("--popup-available", `${Math.max(0, bottom - top)}px`);
+
     const below = bottom - anchor.bottom - gap;
     const above = anchor.top - top - gap;
-    popup.style.setProperty("--popup-side-space", `${Math.max(0, above, below)}px`);
+    // delsi seznam roluje na volne strane, aby nezakryl spoustec
+    const available = Math.max(0, Math.min(bottom - top, Math.max(above, below)));
+    popup.style.setProperty("--popup-available", `${available}px`);
     const width = popup.offsetWidth;
     const height = popup.offsetHeight;
     const toLeft = point ? anchor.left + width > right : align === "end";
@@ -87,13 +89,20 @@ export function Popover({
     const x = Math.max(start, Math.min(left, right - width));
     const upwards = (preferMoreSpace || below < height) && above > below;
     // po zarovnani k okraji zustane pocatek pohybu u spoustece
-    const origin = Math.max(0, Math.min(width, anchor.left + anchor.width / 2 - x));
-    popup.style.setProperty("--transform-origin", `${origin}px ${upwards ? "bottom" : "top"}`);
+    const center = anchor.left + anchor.width / 2 - x;
+    const origin =
+      point || x !== left || align === "center"
+        ? Math.max(0, Math.min(width, center))
+        : toLeft
+          ? width
+          : 0;
+    const edgeY = upwards ? `calc(100% + ${gap}px)` : `-${gap}px`;
+    popup.style.setProperty("--transform-origin", `${origin}px ${edgeY}`);
     popup.dataset.side = upwards ? "top" : "bottom";
     const y = upwards ? anchor.top - height - gap : anchor.bottom + gap;
     popup.style.left = `${x}px`;
     // pri rozbalovani nahoru zustane spodni hrana na miste i mezi snimky
-    const fromBottom = preferMoreSpace && upwards && above >= height && anchor.top - gap <= bottom;
+    const fromBottom = upwards && above >= height && anchor.top - gap <= bottom;
     popup.style.bottom = fromBottom ? `calc(100% - ${anchor.top - gap}px)` : "auto";
     popup.style.top = fromBottom ? "auto" : `${Math.max(top, Math.min(y, bottom - height))}px`;
   }, [align, button, preferMoreSpace]);
@@ -103,7 +112,9 @@ export function Popover({
     const update = () => setContext(contextAnchor(popup)?.context ?? {});
     position();
     popup.setAttribute("data-positioned", "true");
-    firstControl(popup)?.focus({ preventScroll: true });
+    const initial = firstControl(popup);
+    initial?.focus({ preventScroll: true });
+    revealItem(popup, initial ?? null, "vertical");
     popup.addEventListener("contextanchorchange", update);
     const observer = new ResizeObserver(position);
     observer.observe(panel.current);

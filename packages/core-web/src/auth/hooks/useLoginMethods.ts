@@ -2,16 +2,21 @@ import { useQuery } from "@tanstack/react-query";
 
 import { methodsApi } from "../methods-api";
 
-export function useLoginMethods() {
-  const { data } = useQuery({
+export function useLoginMethods(enabled = true) {
+  const { data, isPending, isPaused } = useQuery({
+    enabled,
     queryKey: ["auth", "methods"],
     queryFn: ({ signal }) => methodsApi.methods(signal),
     retry: false,
   });
   const primary = !!data && data.origin === window.location.origin;
+  const supported = window.isSecureContext && !!window.PublicKeyCredential;
+  const loading = isPending && !isPaused;
   return {
+    loading,
+    loadingPasskey: loading && supported,
     available: !!data,
-    passkey: primary && window.isSecureContext && !!window.PublicKeyCredential,
+    passkey: primary && supported,
     school: primary && data.school,
     email: primary && data.email,
   };

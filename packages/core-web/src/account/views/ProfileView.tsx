@@ -15,6 +15,7 @@ import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { FormFeedback } from "../../ui/forms/FormFeedback";
 import { Input } from "../../ui/forms/Input";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { Section } from "../../ui/layout/Page";
 import { Panel } from "../../ui/layout/Panel";
 import { SettingRow } from "../../ui/layout/Settings";
@@ -50,7 +51,7 @@ export default function ProfileView() {
   ]);
   return (
     <>
-      <SubNavigation label={t("nav.profile")} items={items} />
+      <SubNavigation showTitle={false} label={t("nav.profile")} items={items} />
       {active === "details" ? (
         <>
           <Panel className="profile-photo">
@@ -121,7 +122,7 @@ export default function ProfileView() {
                 saveProfile.mutate();
               }}
             >
-              <fieldset disabled={saveProfile.isPending} className="ui-form-grid">
+              <FormGrid as="fieldset" disabled={saveProfile.isPending}>
                 <Input
                   label={t("profile.firstName")}
                   autoComplete="given-name"
@@ -169,7 +170,7 @@ export default function ProfileView() {
                   value={values.phone ?? ""}
                   onChange={(event) => setField("phone", event.target.value)}
                 />
-              </fieldset>
+              </FormGrid>
               {(!sources || sources.editable_fields.length > 0) && (
                 <FormActions
                   dirty={model.dirty}

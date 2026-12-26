@@ -71,7 +71,7 @@ function SchoolSetupContent({ model }: { model: Model }) {
   const completed = model.steps.filter((step) => step.done).length;
   const progress = t("setup.progress", { count: completed, total: model.steps.length });
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel stack="compact">
       {next && (
         <>
           <PanelHeader title={t("setup.title")} />

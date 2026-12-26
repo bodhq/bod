@@ -1,13 +1,15 @@
 import type { ContentState } from "@bod/core";
 import type { ReactNode } from "react";
 
-import { AsyncList, Panel, PanelHeader, SectionLink } from "@bod/core";
+import { AsyncList, DisclosureButton, Panel, PanelHeader, SectionLink, Skeleton } from "@bod/core";
+import { useId, useState } from "react";
 
 import { PendingOverviewRow } from "./OverviewList";
 
 // pro prehled ukolu, upravy ponech v agende ukolu.
 export function TaskPanel<T>({
   title,
+  collapsible = false,
   description,
   summary,
   href,
@@ -20,6 +22,7 @@ export function TaskPanel<T>({
   children,
 }: {
   title: string;
+  collapsible?: boolean;
   description?: string;
   summary?: ReactNode;
   href: string;
@@ -31,25 +34,56 @@ export function TaskPanel<T>({
   getKey: (item: T) => string;
   children: (item: T) => ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const compact = collapsible && state.status === "ready" && !state.refreshError;
+  const canExpand = compact && state.data.length > 0;
+  const waiting = collapsible && state.status === "loading";
+  const showList = !waiting && (!compact || (canExpand && expanded));
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel
+      stack="compact"
+      surface={collapsible ? "card" : "default"}
+      className={collapsible ? "overview-priority" : undefined}
+      aria-busy={waiting || undefined}
+    >
       <PanelHeader
-        title={title}
+        title={
+          canExpand ? (
+            <DisclosureButton
+              expanded={expanded}
+              controls={listId}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {title}
+            </DisclosureButton>
+          ) : waiting ? (
+            <>
+              {title} <Skeleton variant="value" className="overview-pending-count" />
+            </>
+          ) : (
+            title
+          )
+        }
         description={description}
         actionLayout="inline"
         actions={<SectionLink href={href}>{linkLabel}</SectionLink>}
       />
-      <AsyncList
-        state={state}
-        onRetry={retry}
-        limit={limit}
-        getKey={getKey}
-        label={title}
-        className="ui-flat-list"
-        empty={<p className="overview-note">{empty}</p>}
-      >
-        {(item) => (item.status === "loading" ? <PendingOverviewRow /> : children(item.data))}
-      </AsyncList>
+      <div hidden={!showList} id={listId}>
+        {showList && (
+          <AsyncList
+            state={state}
+            onRetry={retry}
+            limit={limit}
+            getKey={getKey}
+            label={title}
+            className="ui-flat-list"
+            empty={<p className="overview-note">{empty}</p>}
+          >
+            {(item) => (item.status === "loading" ? <PendingOverviewRow /> : children(item.data))}
+          </AsyncList>
+        )}
+      </div>
       {summary}
     </Panel>
   );

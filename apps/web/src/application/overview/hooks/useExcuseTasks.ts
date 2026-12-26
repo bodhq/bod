@@ -1,4 +1,4 @@
-import { usePermissions } from "@bod/core";
+import { queryContent, usePermissions } from "@bod/core";
 import { useQuery } from "@tanstack/react-query";
 
 import { useOverviewApis } from "../api";
@@ -10,5 +10,5 @@ export function useExcuseTasks() {
     ...(classbook?.classbookQueries.inbox() ?? { queryKey: ["overview", "no-inbox"] }),
     enabled: !!classbook && can("attendance.excuse"),
   });
-  return { query, requests: query.data ?? [] };
+  return { state: queryContent(query), retry: query.refetch };
 }

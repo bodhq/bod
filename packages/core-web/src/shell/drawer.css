@@ -1,0 +1,142 @@
+@layer components {
+  .mobile-navigation.app-dialog {
+    width: min(360px, 100vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    max-width: none;
+    overflow: hidden;
+    padding: 0;
+    margin: 0;
+    border-radius: 0;
+  }
+  .mobile-navigation:is([open], [data-exiting]) {
+    display: flex;
+    flex-direction: column;
+  }
+  /* webkit pri close okamzite odstrani dialog z horni vrstvy */
+  .mobile-navigation.app-dialog[data-exiting]:not([open]) {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-popup);
+    pointer-events: none;
+  }
+  .mobile-navigation > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mobile-navigation .app-sidebar {
+    --sidebar-row: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    --brand-inset: var(--bod-space-3);
+    --brand-top: max(var(--brand-inset), var(--bod-safe-top));
+    --brand-height: max(
+      var(--sidebar-end-row),
+      var(--brand-top) +
+      var(--bod-layout-touch) +
+      var(--brand-inset)
+    );
+    scroll-padding-block: calc(var(--brand-height) + var(--bod-space-1)) var(--bod-space-2);
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    border: 0;
+    box-shadow: none;
+    padding: 0 max(var(--bod-space-4), var(--bod-safe-right))
+      max(var(--bod-space-4), var(--bod-safe-bottom)) max(var(--bod-space-4), var(--bod-safe-left));
+  }
+  .mobile-navigation .sidebar-brand {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex-shrink: 0;
+    gap: var(--bod-space-4);
+    margin-block-end: 0;
+    padding: var(--brand-top) 0 var(--brand-inset);
+    background: var(--surface-navigation);
+  }
+  .mobile-navigation .app-sidebar > .nav-list:not(.sidebar-overview) {
+    /* posouva se cely panel, vcetne uctu a dlouhych skupin */
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+  @media (height < 44rem) {
+    .mobile-navigation .app-sidebar {
+      --sidebar-row: var(--bod-layout-touch);
+      --brand-inset: var(--bod-space-2);
+    }
+  }
+  @media (height < 480px) {
+    .mobile-navigation .app-sidebar {
+      --sidebar-row: var(--bod-layout-touch);
+      --brand-inset: var(--bod-space-1);
+      padding-block-end: max(var(--bod-space-2), var(--bod-safe-bottom));
+    }
+  }
+  .mobile-navigation .app-sidebar > .nav-list .nav-link > .nav-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mobile-navigation .sidebar-account .ui-profile-preview-copy {
+    grid-template-rows: auto auto;
+  }
+  .mobile-navigation .sidebar-account .ui-profile-preview-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mobile-navigation .sidebar-user {
+    --control-size: var(--bod-layout-touch);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--bod-space-2);
+  }
+  .mobile-navigation .sidebar-user > .sidebar-account {
+    padding-inline-end: var(--sidebar-icon-padding);
+  }
+  .mobile-navigation .sidebar-bottom {
+    flex-shrink: 0;
+    padding-top: var(--bod-space-2);
+    container-type: inline-size;
+  }
+  /* odhlaseni zustava v dosahu, na nizkem okne ma prednost prostor pro odkazy */
+  @media (min-height: 28rem) {
+    .mobile-navigation .sidebar-bottom {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 1;
+      background: var(--surface-navigation);
+      box-shadow: 0 calc(-1 * var(--bod-space-2)) var(--bod-space-3) var(--surface-navigation);
+      margin-inline: calc(-1 * max(var(--bod-space-4), var(--bod-safe-left)))
+        calc(-1 * max(var(--bod-space-4), var(--bod-safe-right)));
+      padding-inline: max(var(--bod-space-4), var(--bod-safe-left))
+        max(var(--bod-space-4), var(--bod-safe-right));
+      padding-block-end: max(var(--bod-space-2), var(--bod-safe-bottom));
+    }
+    .mobile-navigation .app-sidebar {
+      padding-block-end: 0;
+    }
+    .mobile-navigation .nav-link {
+      scroll-margin-block-end: calc(
+        var(--sidebar-end-row) +
+        var(--bod-safe-bottom) +
+        var(--bod-space-4)
+      );
+    }
+  }
+  /* pri zvetsenem pismu ma prednost jmeno a role */
+  @container (width < 17rem) {
+    .mobile-navigation .sidebar-user > .sidebar-account {
+      padding-inline: var(--bod-space-1);
+    }
+    .mobile-navigation .sidebar-account :is(.ui-avatar, svg) {
+      display: none;
+    }
+  }
+}

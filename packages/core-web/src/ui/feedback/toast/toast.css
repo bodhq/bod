@@ -23,6 +23,11 @@
     outline: none;
     container-type: inline-size;
   }
+  /* prazdna oblast oznameni nema tvorit pevny pruh pod listou prohlizece */
+  .ui-toaster:empty {
+    position: static;
+    padding: 0;
+  }
   .ui-toast {
     --feedback-tone: var(--color-text-secondary);
     --toast-slide: 0px;

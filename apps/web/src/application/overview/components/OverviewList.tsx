@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
-import { RecordRow } from "@bod/core";
+import { ItemTitle, RecordRow } from "@bod/core";
 
 // pro skupinu radku prehledu, samostatny odkaz vloz pres OverviewLink.
 export function OverviewList(props: Omit<ComponentPropsWithoutRef<"ul">, "className">) {
@@ -55,6 +55,7 @@ export function ScheduleRow({
   action,
   open,
   current,
+  upcoming,
 }: {
   title: ReactNode;
   detail?: ReactNode;
@@ -62,12 +63,18 @@ export function ScheduleRow({
   action?: ReactNode;
   open?: ReactNode;
   current?: boolean;
+  upcoming?: boolean;
 }) {
   return (
-    <li className="overview-row" data-current={current || undefined}>
+    <li
+      className="overview-row"
+      aria-current={current ? "time" : undefined}
+      data-current={current || undefined}
+      data-next={upcoming || undefined}
+    >
       {leading && <div className="overview-row-leading">{leading}</div>}
       <div className="overview-row-copy">
-        <h3 className="ui-item-title">{title}</h3>
+        <ItemTitle>{title}</ItemTitle>
         {detail && <div className="overview-row-detail">{detail}</div>}
       </div>
       {open}

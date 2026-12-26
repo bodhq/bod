@@ -26,7 +26,7 @@ export default function AccessView() {
   if (!visibleSections.length) return <ErrorState message={t("access.notAllowed")} />;
   return (
     <>
-      <SubNavigation label={t("access.title")} items={items} />
+      <SubNavigation showTitle={false} label={t("access.title")} items={items} />
       {activeSection === "accounts" && canManageUsers && <AccountsPanel model={model} />}
 
       {activeSection === "roles" && canManageRoles && <RolesPanel model={model} />}

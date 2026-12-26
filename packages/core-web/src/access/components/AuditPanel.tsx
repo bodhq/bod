@@ -11,6 +11,7 @@ import { DateText } from "../../time/components/DateText";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
 import { Checkbox } from "../../ui/forms/Checkbox";
+import { Stack } from "../../ui/layout/Flow";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { ValueGroup, ValueText } from "../../ui/layout/ValueText";
@@ -72,9 +73,8 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
     );
   }
   return (
-    <Panel className="ui-stack gap-3">
+    <Panel stack="compact">
       <PanelHeader
-        variant="page"
         title={t(auditScope.entity || auditScope.record ? "access.auditScope" : "access.audit")}
         description={t("access.auditDescription")}
         actions={
@@ -140,7 +140,7 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
           onClose={() => setSelectedId(undefined)}
           showCancel
         >
-          <div className="ui-stack">
+          <Stack>
             {eventInfo(selected)}
             {isProfileEvent(selected) && (
               <p className="panel-description">{t("access.profileStorage")}</p>
@@ -149,7 +149,7 @@ export function AuditPanel({ model }: { model: ReturnType<typeof useAccessManage
               <p className="panel-description">{t("access.textStorage")}</p>
             )}
             <AuditChanges event={selected} />
-          </div>
+          </Stack>
         </Dialog>
       )}
     </Panel>

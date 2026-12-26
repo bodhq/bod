@@ -10,6 +10,8 @@ import { DateRangePicker, type DateRangeValue } from "../../ui/forms/DateRangePi
 import { DateTimeRangePicker, TimeRangePicker } from "../../ui/forms/DateTimeRangePicker";
 import { FormActions } from "../../ui/forms/FormActions";
 import { DisclosureSummary } from "../../ui/layout/DisclosureSummary";
+import { SupportingText } from "../../ui/layout/Flow";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { recordRanges } from "../fields";
 import { useRecordForm } from "../hooks/useRecordForm";
 import { RecordField } from "./RecordField";
@@ -131,7 +133,7 @@ export function RecordForm({
         save.mutate();
       }}
     >
-      <fieldset disabled={save.isPending} className="ui-form-grid">
+      <FormGrid as="fieldset" disabled={save.isPending}>
         {interval && (
           <div className="space-y-2">
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
@@ -151,11 +153,11 @@ export function RecordForm({
               {moduleI18n.t("core:copy.entireSchoolYear")}
               {interval.label}
             </label>
-            <p className="text-sm text-(--color-muted-foreground)">
+            <SupportingText>
               {wholeYear
                 ? `${dateLabel(interval.start)} – ${dateLabel(addDays(interval.end, -1))}.`
                 : moduleI18n.t("core:copy.useACustomPeriodForATransfer")}
-            </p>
+            </SupportingText>
           </div>
         )}
         {controls.filter((field) => !isAdvanced(field)).map(renderField)}
@@ -178,14 +180,14 @@ export function RecordForm({
             </DisclosureSummary>
             <div id={advancedId}>
               {advancedOpen && (
-                <fieldset className="ui-form-grid" aria-label={t("records.additionalOptions")}>
+                <FormGrid as="fieldset" aria-label={t("records.additionalOptions")}>
                   {additionalFields.map(renderField)}
-                </fieldset>
+                </FormGrid>
               )}
             </div>
           </details>
         )}
-      </fieldset>
+      </FormGrid>
       <FormActions
         form={formId}
         dirty={dirty}

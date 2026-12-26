@@ -2,6 +2,62 @@ import { expect, test } from "@playwright/test";
 
 test.use({ colorScheme: "light" });
 
+test("the public entry waits for the session without showing school navigation", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let checks = 0;
+  await page.route("**/api/v1/auth/me", async (route) => {
+    checks++;
+    await pending;
+    await route.fulfill({ status: 401, json: { error: { code: "AUTH_UNAUTHENTICATED" } } });
+  });
+  await page.setViewportSize({ width: 400, height: 850 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const header = page.locator(".ui-entry-header");
+  const start = await header.boundingBox();
+  try {
+    await expect(page.locator(".auth-preview [role=status]")).toBeVisible();
+    await expect(page.locator(".app-shell")).toHaveCount(0);
+    await expect(page.locator(".login-panel")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator('input[name="username"]')).toBeVisible();
+  await expect(header.getByRole("img")).toHaveCount(0);
+  await expect(page.locator(".login-footer").getByRole("img")).toHaveCount(1);
+  expect((await header.boundingBox())?.y).toBe(start?.y);
+  expect(checks).toBe(1);
+});
+
+test("login and activation fit the phone without an extra scroll range", async ({ page }) => {
+  await page.route("**/api/v1/auth/methods", (route) =>
+    route.fulfill({
+      json: { origin: new URL(route.request().url()).origin, school: false, email: false },
+    }),
+  );
+  for (const path of ["/login", "/activate"]) {
+    await page.goto(path);
+    await page.locator(".login-main input").first().waitFor();
+    await page.addStyleTag({ content: ":root { --bod-safe-top: 47px; --bod-safe-bottom: 32px; }" });
+    await page.evaluate(() => document.fonts.ready);
+    for (const height of [700, 750, 780]) {
+      await page.setViewportSize({ width: 390, height });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
+        .toBe(height);
+    }
+    await page.setViewportSize({ width: 320, height: 410 });
+    const footer = page.locator(".login-footer");
+    await footer.scrollIntoViewIfNeeded();
+    await expect(footer).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("account forms keep one raised submit and flat alternative routes", async ({ page }) => {
   // Secondary school address offers device login without an origin-bound passkey.
   await page.route("**/api/v1/auth/methods", (route) =>
@@ -150,6 +206,9 @@ test("shared form styles survive stylesheet ordering and theme changes", async (
 
 test("login keeps its layout during validation, submission and recovery", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
+  await page.route("**/api/v1/auth/methods", (route) =>
+    route.fulfill({ json: { origin: "https://school.invalid", school: false, email: false } }),
+  );
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
@@ -164,19 +223,39 @@ test("login keeps its layout during validation, submission and recovery", async 
   const password = form.getByLabel("Heslo", { exact: true });
   const submit = form.getByRole("button", { name: "Přihlásit se" });
   await expect(username).toBeVisible();
+  await expect(page.getByText("Jiné přihlášené zařízení")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const layout = () =>
     Promise.all(
-      [page.locator(".login-panel"), username, password, submit].map((el) => el.boundingBox()),
+      [
+        page.locator(".login-panel"),
+        username,
+        password,
+        submit,
+        page.locator(".login-recovery"),
+        page.locator(".login-footer"),
+      ].map((el) => el.boundingBox()),
     );
   const initial = await layout();
   await submit.click();
   await expect(username).toHaveAttribute("aria-invalid", "true");
   await expect(password).toHaveAttribute("aria-invalid", "true");
-  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(form.getByRole("alert")).toHaveCount(2);
+  await expect(username).toHaveAccessibleDescription("Zadejte uživatelské jméno.");
+  await expect(password).toHaveAccessibleDescription("Zadejte heslo.");
+  expect(await layout()).toEqual(initial);
+  await username.fill("x");
+  await expect(username).toHaveAccessibleDescription(/3 až 64 znaků/);
+  expect(await layout()).toEqual(initial);
+  await username.fill("test@example");
+  await expect(username).toHaveAccessibleDescription(/podtržítko/);
   expect(await layout()).toEqual(initial);
   await username.fill("test.teacher");
+  await expect(form.getByRole("alert")).toHaveCount(1);
+  expect(await layout()).toEqual(initial);
   await password.fill("test-password");
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  expect(await layout()).toEqual(initial);
   try {
     await submit.click();
     await expect(submit).toHaveAttribute("aria-busy", "true");

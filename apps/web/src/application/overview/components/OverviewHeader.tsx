@@ -26,6 +26,7 @@ export function OverviewHeader({
   const time = clock?.time ?? initial.slice(11, 16);
   return (
     <BrandHeader
+      inline
       className="overview-welcome"
       compact={compact}
       glass={glass}

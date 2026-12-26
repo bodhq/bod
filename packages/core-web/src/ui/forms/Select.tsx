@@ -2,14 +2,17 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { Combobox } from "@base-ui/react/combobox";
 import { Select as ListSelect } from "@base-ui/react/select";
-import { Check, ChevronDown, type LucideIcon } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 import { forwardRef, useCallback, useId, useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
 import { LoadMore, type LoadMoreProps } from "../navigation/LoadMore";
+import { MenuChevron } from "../navigation/MenuChevron";
+import { observeScrollEdges } from "../navigation/scroll-edges";
 import { PopupBounds } from "../overlays/PopupBounds";
 import { ChoiceGroup } from "./ChoiceGroup";
 import { Field, type FieldProps, fieldDescription } from "./Field";
+import { SearchControl } from "./SearchControl";
 import {
   matchesOption,
   type SelectCategory,
@@ -134,6 +137,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     "aria-invalid": invalid ?? Boolean(error),
     "aria-describedby": fieldDescription(fieldId, description, error, describedBy),
   };
+  const offsetScale = variant === "navigation" ? 2 : 1;
   const root = { name, form, required, disabled, modal: false };
   const content = (
     <>
@@ -141,7 +145,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
       <span className="ui-select-value" lang={current?.lang}>
         {current?.label ?? t("records.select")}
       </span>
-      <ChevronDown size={16} className="ui-select-chevron" aria-hidden="true" />
+      <MenuChevron />
     </>
   );
   return (
@@ -167,10 +171,11 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         >
           <Combobox.Trigger {...control}>{content}</Combobox.Trigger>
           <Combobox.Portal container={container ?? undefined}>
-            <PopupBounds gap={12}>
+            <PopupBounds>
               {(bounds) => (
                 <Combobox.Positioner
                   {...bounds}
+                  sideOffset={bounds.sideOffset * offsetScale}
                   className="ui-select-positioner"
                   positionMethod="fixed"
                   collisionBoundary={[]}
@@ -180,12 +185,14 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                     className="ui-panel ui-select-popup"
                     data-categories={grouped || undefined}
                   >
-                    <Combobox.Input
-                      className="ui-control ui-select-search"
-                      aria-label={t("select.search")}
-                      placeholder={t("select.search")}
-                      autoComplete="off"
-                    />
+                    <SearchControl>
+                      <Combobox.Input
+                        className="ui-control"
+                        aria-label={t("select.search")}
+                        placeholder={t("select.placeholder")}
+                        autoComplete="off"
+                      />
+                    </SearchControl>
                     {grouped && (
                       <ChoiceGroup
                         variant="categories"
@@ -203,7 +210,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
                         {t("select.empty")}
                       </Combobox.Empty>
                     )}
-                    <div className="ui-select-list">
+                    <div ref={observeScrollEdges} className="ui-select-list">
                       <Combobox.List className="ui-selection-list">
                         {!grouped ? renderOption : active ? renderGroupedOption : renderCategory}
                       </Combobox.List>
@@ -225,18 +232,22 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
         >
           <ListSelect.Trigger {...control}>{content}</ListSelect.Trigger>
           <ListSelect.Portal container={container ?? undefined}>
-            <PopupBounds gap={12}>
+            <PopupBounds>
               {(bounds) => (
                 <ListSelect.Positioner
                   {...bounds}
+                  sideOffset={bounds.sideOffset * offsetScale}
                   className="ui-select-positioner"
                   positionMethod="fixed"
                   collisionBoundary={[]}
                   align="start"
                   alignItemWithTrigger={false}
                 >
-                  <ListSelect.Popup className="ui-panel ui-select-popup">
-                    <ListSelect.List className="ui-selection-list ui-select-list">
+                  <ListSelect.Popup className="ui-panel ui-select-popup" data-variant={variant}>
+                    <ListSelect.List
+                      ref={observeScrollEdges}
+                      className="ui-selection-list ui-select-list"
+                    >
                       {options.map((item) => (
                         <ListSelect.Item
                           key={item.value}

@@ -1,0 +1,62 @@
+@layer components {
+  .ui-option-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--bod-space-2);
+    padding: var(--bod-space-2) max(var(--bod-space-3), var(--control-inset-min)) var(--bod-space-1);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-caption);
+    font-weight: var(--bod-type-semibold);
+    overflow-wrap: anywhere;
+  }
+  .ui-option-heading > span {
+    font-variant-numeric: tabular-nums;
+    font-weight: normal;
+    flex: none;
+  }
+  .ui-select-list {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--bod-space-4);
+  }
+  .ui-select-option {
+    min-height: var(--bod-layout-touch);
+    justify-content: space-between;
+    cursor: var(--cursor-link, pointer);
+  }
+  .ui-select-option > :first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .ui-select-option[data-highlighted]:where(:not([data-disabled])) {
+    background: var(--theme-surface-hover);
+    color: var(--color-text-primary);
+  }
+  /* vyber drzi fajfka, pohyb sipkami zvyraznuje prave prochazeny radek */
+  .ui-select-option[data-selected] {
+    color: var(--selection-text);
+    font-weight: var(--bod-type-semibold);
+  }
+  .ui-select-option[data-selected]:not([data-highlighted]) {
+    background: var(--selection-background);
+  }
+  .ui-select-option[data-disabled] {
+    opacity: var(--opacity-disabled);
+    cursor: var(--cursor-blocked, not-allowed);
+  }
+  .ui-select-indicator {
+    color: var(--control-focus);
+    display: flex;
+    flex-shrink: 0;
+  }
+  .ui-select-empty:empty {
+    display: none;
+  }
+  .ui-select-empty {
+    padding: var(--bod-space-3);
+    color: var(--color-text-secondary);
+    font-size: var(--bod-type-small);
+  }
+}

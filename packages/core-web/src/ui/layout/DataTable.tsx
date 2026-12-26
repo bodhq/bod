@@ -108,7 +108,7 @@ export function DataTable<T extends object>({
                         </span>
                         <div className="ui-data-table-value">
                           {row === null ? (
-                            <Skeleton />
+                            <Skeleton grouped />
                           ) : columnIndex === 0 && selection ? (
                             <button
                               type="button"

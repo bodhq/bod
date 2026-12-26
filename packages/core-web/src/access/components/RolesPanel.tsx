@@ -13,6 +13,7 @@ import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
 import { DetailList, DetailSection } from "../../ui/layout/Detail";
+import { Stack } from "../../ui/layout/Flow";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { ValueText } from "../../ui/layout/ValueText";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
@@ -88,9 +89,8 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
     });
   }
   return (
-    <Panel className="ui-stack gap-3">
+    <Panel stack="compact">
       <PanelHeader
-        variant="page"
         title={t("access.roles")}
         description={t("access.rolesDescription")}
         actions={
@@ -190,7 +190,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
             {Help && <Help context={roleContext} permissions={rolePermissions} />}
             <PermissionSummary changes={permissionChanges} label={label} />
             {roleConflict ? (
-              <div className="ui-stack">
+              <Stack>
                 <p role="alert" ref={conflictNotice} tabIndex={-1}>
                   {t(reapplyPermissions ? "access.permissionsConflict" : "access.roleConflict")}
                 </p>
@@ -207,7 +207,7 @@ export function RolesPanel({ model }: { model: ReturnType<typeof useAccessManage
                     {t("access.reapplyChanges")}
                   </Button>
                 )}
-              </div>
+              </Stack>
             ) : (
               saveRole.isError && <ErrorState error={saveRole.error} />
             )}

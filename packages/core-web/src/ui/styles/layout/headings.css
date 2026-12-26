@@ -1,0 +1,15 @@
+@layer components {
+  .dialog-title,
+  .ui-detail-heading > h3,
+  .panel-header h1,
+  .panel-header h2,
+  .panel-header h3 {
+    min-width: 0;
+    font-size: var(--bod-type-section);
+    font-weight: var(--bod-type-strong);
+    line-height: var(--leading-compact);
+    letter-spacing: var(--bod-tracking-heading);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}

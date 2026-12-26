@@ -1,0 +1,30 @@
+@layer components {
+  .ui-row-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+  }
+  /* na uzkem radku sdileji viditelne akce misto vedle nabidky */
+  @container (max-width: 36rem) {
+    .page-actions:has(> .ui-row-actions[data-menu-only]) {
+      inline-size: 100%;
+      gap: var(--bod-space-1);
+    }
+    .page-actions:has(> .ui-row-actions[data-menu-only]) > :is(.ui-button, .ui-navigation-button) {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      padding-inline: var(--bod-space-2);
+      justify-content: center;
+    }
+  }
+  /* pri zvetsenem pismu ma kazdy nazev vlastni radek, nabidka zustava vpravo */
+  @container (width < 17rem) {
+    .page-actions:has(> .ui-row-actions[data-menu-only]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .page-actions > .ui-row-actions[data-menu-only] {
+      grid-area: 1 / 2;
+    }
+  }
+}

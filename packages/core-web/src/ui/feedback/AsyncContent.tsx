@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { cn } from "../../utils";
 import { ContentColumns } from "../layout/ContentColumns";
+import { SelectionList } from "../layout/SelectionList";
 import { ErrorState } from "./ErrorState";
 
 export type ContentValue<T> = { status: "loading" } | { status: "ready"; data: T };
@@ -74,10 +75,11 @@ export function AsyncList<T>({
   getKey: (item: T) => string;
   className?: string;
   loadingCount?: number;
-  layout?: "list" | "columns";
+  layout?: "list" | "columns" | "selection";
   limit?: number;
 }) {
-  const List = layout === "columns" ? ContentColumns : "ul";
+  const List =
+    layout === "columns" ? ContentColumns : layout === "selection" ? SelectionList : "ul";
   return (
     <AsyncContent state={state} onRetry={onRetry}>
       {(value) =>

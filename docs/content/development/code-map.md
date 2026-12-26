@@ -34,6 +34,8 @@ Pro konkrétní obrazovku, dotaz nebo překlad použijte
 | [Sestavení slovníků](../../../packages/core-web/src/i18n/catalog.ts) | Skládá české a anglické texty oblastí a při vývoji hlídá duplicitní klíče. |
 | [Vizuální tokeny](../../../packages/core-web/src/ui/styles/tokens.css) | Jsou jediným zdrojem společných barev, typografie a dalších vizuálních hodnot. |
 
+[Mapa komponent a stylů](./design-system.md) ukazuje, kde najít vykreslení, chování a vzhled prvku. Pořadí stylů určuje [vstupní stylopis webu](../../../packages/core-web/src/styles.css).
+
 ## Instalátor
 
 Vstupní bod [deploy/__main__.py](../../../deploy/__main__.py) předá řízení

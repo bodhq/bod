@@ -9,7 +9,9 @@ import { EmptyState } from "../../ui/feedback/EmptyState";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { SelectionButton } from "../../ui/forms/SelectionButton";
+import { Stack } from "../../ui/layout/Flow";
 import { PanelHeader } from "../../ui/layout/Panel";
+import { SelectionList } from "../../ui/layout/SelectionList";
 import { NavigationButton, NavigationLink } from "../../ui/navigation/NavigationButton";
 import { Popover } from "../../ui/overlays/Popover";
 import { Tooltip } from "../../ui/overlays/Tooltip";
@@ -38,14 +40,19 @@ function InboxBell({ className }: { className?: string }) {
       label={t("notifications.title")}
       trigger={(props) => (
         <Tooltip label={label} side="right" disabled={props["aria-expanded"]}>
-          <NavigationButton {...props} className={className} aria-label={label}>
+          <NavigationButton
+            {...props}
+            className={className}
+            aria-label={label}
+            data-unread={count > 0 || undefined}
+          >
             {count ? <BellDot size={18} /> : <Bell size={18} />}
           </NavigationButton>
         </Tooltip>
       )}
     >
       {(close) => (
-        <div className="ui-stack">
+        <Stack>
           <PanelHeader
             actionLayout="inline"
             title={t("notifications.title")}
@@ -82,7 +89,7 @@ function InboxBell({ className }: { className?: string }) {
           ) : !inbox.data.items.length ? (
             <EmptyState title={t("notifications.empty")} icon={<Bell size={24} />} />
           ) : (
-            <ul className="ui-plain-list ui-selection-list">
+            <SelectionList>
               {inbox.data.items.slice(0, 5).map((item) => (
                 <li key={item.id}>
                   <SelectionButton
@@ -93,14 +100,14 @@ function InboxBell({ className }: { className?: string }) {
                       router.push(href(item) ?? accountPaths.notifications);
                     }}
                   >
-                    <span className="ui-stack gap-1">
+                    <span className="ui-stack" data-spacing="label">
                       <strong>{title(item)}</strong>
                       <NotificationMeta item={item} />
                     </span>
                   </SelectionButton>
                 </li>
               ))}
-            </ul>
+            </SelectionList>
           )}
           {read.isError && <ErrorState error={read.error} />}
           <div className="page-actions">
@@ -108,7 +115,7 @@ function InboxBell({ className }: { className?: string }) {
               {t("notifications.all")}
             </NavigationLink>
           </div>
-        </div>
+        </Stack>
       )}
     </Popover>
   );

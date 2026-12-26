@@ -9,6 +9,7 @@ import { LoadingState } from "../../ui/feedback/LoadingState";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Input } from "../../ui/forms/Input";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { Section } from "../../ui/layout/Page";
 import { StepProgress } from "../../ui/navigation/StepProgress";
 import { AuthenticatorSetup } from "../components/AuthenticatorSetup";
@@ -90,7 +91,7 @@ export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => v
                   error={incorrect ? t("identity.invalidOtp") : undefined}
                 />
               ) : (
-                <div className={enabled ? "ui-form-grid" : undefined}>
+                <FormGrid>
                   <Input
                     required
                     label={t("security.currentPassword")}
@@ -107,7 +108,7 @@ export function MfaView({ onEnrollment }: { onEnrollment: (codes: string[]) => v
                       onChange={(event) => model.setFactor(event.target.value.trim())}
                     />
                   )}
-                </div>
+                </FormGrid>
               )}
               {(enrollment || enabled) && (
                 <p className="field-description">

@@ -1,0 +1,6 @@
+@layer components {
+  .panel-header-copy {
+    flex: 1;
+    min-width: 0;
+  }
+}

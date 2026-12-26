@@ -12,6 +12,7 @@ export function BrandHeader({
   className,
   glass = true,
   compact = false,
+  inline = false,
 }: {
   heading: ReactNode;
   children?: ReactNode;
@@ -19,9 +20,15 @@ export function BrandHeader({
   className?: string;
   glass?: boolean;
   compact?: boolean;
+  inline?: boolean;
 }) {
   return (
-    <Panel as="div" className={cn("ui-brand-header", className)} data-compact={compact}>
+    <Panel
+      as="div"
+      className={cn("ui-brand-header", className)}
+      data-compact={compact}
+      data-inline={inline || undefined}
+    >
       {glass && <GlassBand />}
       <div className="ui-brand-intro">
         {heading}

@@ -1,0 +1,10 @@
+@layer components {
+  .ui-entry-header {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 100%;
+    min-height: var(--bod-layout-touch);
+    align-self: start;
+  }
+}

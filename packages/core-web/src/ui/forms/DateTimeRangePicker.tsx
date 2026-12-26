@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { formatLocale, useTranslation } from "../../i18n/runtime";
 import { dateLabel, schoolInstant, schoolTimeZone, today } from "../../time/school";
+import { NavigationButton } from "../navigation/NavigationButton";
 import { Calendar } from "./Calendar";
 import { ClockInputs, clockValue, readClock } from "./ClockFields";
 import { DatePickerField } from "./DatePickerField";
@@ -19,6 +20,7 @@ interface RangeProps extends FieldProps {
 }
 
 interface DateTimeRangeProps extends RangeProps {
+  presets?: readonly { label: string; resolve: () => DateRangeValue }[];
   singleDay?: boolean;
   endForStart?: (start: string) => string;
 }
@@ -40,6 +42,7 @@ function ClockRangePicker({
   required,
   timeOnly,
   singleDay,
+  presets,
   endForStart,
   ...field
 }: DateTimeRangeProps & { timeOnly?: boolean }) {
@@ -92,6 +95,15 @@ function ClockRangePicker({
         ? `${dateLabel(startDay)} ${times}`
         : `${dateTime(startDay, value.from)} – ${dateTime(endDay, value.to)}`;
 
+  function stage(range: DateRangeValue) {
+    const initial = calendarDate(range.from.slice(0, 10));
+    setDays({ from: initial, to: calendarDate(range.to.slice(0, 10)) });
+    setMonth(initial ?? calendarDate(today()) ?? new Date());
+    setStart(readClock(time(range.from)));
+    const initialEnd = range.to || endForStart?.(range.from || `${today()}T08:00`);
+    setEnd(readClock((initialEnd && time(initialEnd)) || "09:00"));
+    setFollowStart(!!endForStart);
+  }
   return (
     <DatePickerField
       {...field}
@@ -104,15 +116,7 @@ function ClockRangePicker({
       onClear={
         !required && (value.from || value.to) ? () => onChange({ from: "", to: "" }) : undefined
       }
-      onOpen={() => {
-        const initial = calendarDate(startDay);
-        setDays({ from: initial, to: calendarDate(endDay) });
-        setMonth(initial ?? calendarDate(today()) ?? new Date());
-        setStart(readClock(time(value.from)));
-        const initialEnd = value.to || endForStart?.(value.from || `${today()}T08:00`);
-        setEnd(readClock((initialEnd && time(initialEnd)) || "09:00"));
-        setFollowStart(!!endForStart);
-      }}
+      onOpen={() => stage(value)}
       applyLabel={t(timeOnly ? "date.applyTime" : "date.applyDateTime")}
       onApply={from && to && !error ? () => onChange({ from, to }) : undefined}
     >
@@ -120,7 +124,17 @@ function ClockRangePicker({
         <>
           <p className="ui-date-range-hint" role="status">
             {dateSummary || t(singleDay ? "date.chooseDay" : "date.chooseDayOrRange")}
+            {presets && from && to && ` ${time(from)} – ${time(to)}`}
           </p>
+          {presets && (
+            <div className="ui-date-range-presets">
+              {presets.map(({ label, resolve }) => (
+                <NavigationButton key={label} size="default" onClick={() => stage(resolve())}>
+                  {label}
+                </NavigationButton>
+              ))}
+            </div>
+          )}
           {singleDay ? (
             <Calendar
               mode="single"

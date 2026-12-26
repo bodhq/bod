@@ -1,7 +1,7 @@
-import { ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import { Skeleton } from "../feedback/Skeleton";
+import { ForwardIndicator } from "../navigation/ForwardIndicator";
 import { Link } from "../navigation/Link";
 import { contextSurface } from "../overlays/context-menu";
 import { ValueGroup } from "./ValueText";
@@ -72,7 +72,7 @@ export function RecordRow({
         )}
         {children}
       </div>
-      {destination && <ChevronRight className="ui-record-chevron" aria-hidden="true" />}
+      {destination && <ForwardIndicator className="ui-record-chevron" />}
       {actions && <div className="page-actions">{actions}</div>}
     </li>
   );

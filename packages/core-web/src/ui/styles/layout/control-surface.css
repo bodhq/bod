@@ -1,0 +1,34 @@
+@layer components {
+  /* jeden podklad pro celou skupinu, nezavisle na poctu filtru */
+  .ui-control-surface,
+  .module-topbar .responsive-navigation-links:has(> .nav-list[data-orientation="horizontal"]),
+  .ui-settings-navigation:not(:empty),
+  .ui-form-grid[data-layout="filters"],
+  .ui-panel-toolbar:has(> .ui-field .ui-select-control, > .ui-field input[type="search"]) {
+    --surface-inset: var(--bod-space-1);
+    padding: var(--surface-inset);
+    background-color: var(--surface-elevated);
+    box-shadow: var(--surface-raised);
+    border-radius: calc(var(--radius-control) + var(--surface-inset));
+  }
+  :is(.ui-panel-toolbar, .ui-form-grid[data-layout="filters"]):has(
+    > .ui-field > :is(label, legend)
+  ) {
+    --surface-inset: var(--bod-space-3);
+  }
+  .ui-choice-group[data-segmented][data-variant="filter"]:not(.ui-option-categories) {
+    background-color: var(--surface-elevated);
+    box-shadow: var(--surface-raised);
+    --selection-background: var(--surface-navigation-active);
+    --selection-border: var(--surface-navigation-edge);
+  }
+  :is(.ui-panel-toolbar, .ui-form-grid[data-layout="filters"]):has(
+      > .ui-field .ui-select-control,
+      > .ui-field input[type="search"]
+    )
+    .ui-choice-group[data-segmented][data-variant="filter"] {
+    background-color: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+}

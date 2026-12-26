@@ -16,6 +16,8 @@ import { Input } from "../../ui/forms/Input";
 import { Textarea } from "../../ui/forms/Textarea";
 import { DetailList } from "../../ui/layout/Detail";
 import { DisclosureSummary } from "../../ui/layout/DisclosureSummary";
+import { Stack } from "../../ui/layout/Flow";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { ValueText } from "../../ui/layout/ValueText";
@@ -41,7 +43,7 @@ export function DataPolicies({ canManage }: { canManage: boolean }) {
       />
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader title={t("system.policies")} description={t("system.policiesHint")} />
       {!canManage && <p className="panel-description">{t("system.readOnly")}</p>}
       {query.isPending ? (
@@ -196,7 +198,7 @@ function PolicyForm({
         <ErrorState message={t("system.policyReload")} onRetry={reload} />
       ) : (
         comparison && (
-          <div className="ui-stack">
+          <Stack>
             <p role="alert">{t("system.policyChanged")}</p>
             <DetailList
               items={comparison.changed.map((key) => ({
@@ -242,11 +244,11 @@ function PolicyForm({
                 </Button>
               )}
             </div>
-          </div>
+          </Stack>
         )
       )}
       <p className="panel-description">{t("system.policyRequired")}</p>
-      <div className="ui-form-grid" data-layout="filters">
+      <FormGrid layout="filters">
         <Textarea
           required
           maxLength={2000}
@@ -261,8 +263,8 @@ function PolicyForm({
           value={values.lawful_basis}
           onChange={(event) => set({ ...values, lawful_basis: event.target.value })}
         />
-      </div>
-      <div className="ui-form-grid" data-layout="filters">
+      </FormGrid>
+      <FormGrid layout="filters">
         <Textarea
           required
           maxLength={2000}
@@ -278,8 +280,8 @@ function PolicyForm({
           value={values.recipients}
           onChange={(event) => set({ ...values, recipients: event.target.value })}
         />
-      </div>
-      <div className="ui-form-grid" data-layout="filters">
+      </FormGrid>
+      <FormGrid layout="filters">
         <Input
           type="number"
           min={1}
@@ -297,7 +299,7 @@ function PolicyForm({
           value={values.retention_rule}
           onChange={(event) => set({ ...values, retention_rule: event.target.value })}
         />
-      </div>
+      </FormGrid>
       {policy.dataset === "core.audit" && !invalidDays && <AuditRetention days={days} />}
     </CommandForm>
   );

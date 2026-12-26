@@ -20,21 +20,23 @@ export function RowActions({
   actions,
 }: {
   label: string;
-  primary: RowAction;
+  primary?: RowAction;
   actions: RowAction[];
 }) {
   const { t } = useTranslation();
   return (
-    <div className="ui-row-actions">
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={primary.onClick}
-        disabled={primary.disabled}
-        isLoading={primary.isLoading}
-      >
-        {primary.label}
-      </Button>
+    <div className="ui-row-actions" data-menu-only={!primary || undefined}>
+      {primary && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={primary.onClick}
+          disabled={primary.disabled}
+          isLoading={primary.isLoading}
+        >
+          {primary.label}
+        </Button>
+      )}
       {actions.length > 0 && (
         <ActionDropdown
           lazy
@@ -51,7 +53,11 @@ export function RowActions({
           )}
         >
           {(close) => (
-            <RowActionItems primary={primary} actions={[primary, ...actions]} close={close} />
+            <RowActionItems
+              primary={primary}
+              actions={primary ? [primary, ...actions] : actions}
+              close={close}
+            />
           )}
         </ActionDropdown>
       )}

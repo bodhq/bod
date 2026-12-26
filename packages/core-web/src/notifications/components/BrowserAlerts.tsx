@@ -9,6 +9,7 @@ import { Button } from "../../ui/actions/Button";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
+import { Stack } from "../../ui/layout/Flow";
 import { LoadMore } from "../../ui/navigation/LoadMore";
 import { notificationsApi } from "../api";
 
@@ -85,7 +86,7 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
     return <p>{t("notifications.unsupported")}</p>;
   if (Notification.permission === "denied") return <p>{t("notifications.denied")}</p>;
   return (
-    <div className="ui-stack">
+    <Stack>
       <Input
         label={t("notifications.deviceName")}
         description={t("notifications.labelAudit")}
@@ -111,7 +112,7 @@ export function BrowserAlerts({ canEdit }: { canEdit: boolean }) {
       {register.isError && (
         <ErrorState title={t("notifications.failedSetup")} error={register.error} />
       )}
-    </div>
+    </Stack>
   );
 }
 
@@ -129,7 +130,7 @@ export function DeliveryHistory({ id }: { id: string }) {
     10,
   );
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       <div>
         <Button size="sm" variant="secondary" aria-expanded={open} onClick={() => toggle(!open)}>
           {t("notifications.history")}
@@ -153,6 +154,6 @@ export function DeliveryHistory({ id }: { id: string }) {
             <LoadMore {...list.continuation} />
           </>
         ))}
-    </div>
+    </Stack>
   );
 }

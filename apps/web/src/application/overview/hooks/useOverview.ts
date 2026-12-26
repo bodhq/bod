@@ -71,9 +71,28 @@ export function useOverview() {
     (hasSchoolRecords ||
       available.some(
         ({ id }) =>
-          ["attendance", "excuses", "deadlines", "sizes"].includes(id) ||
-          (teacher && id === "records"),
+          ["attendance", "deadlines", "sizes"].includes(id) || (teacher && id === "records"),
       ));
+  const day = visible("day");
+  const attendance = visible("attendance");
+  const records = visible("records");
+  const week = visible("week");
+  const drafts = visible("drafts");
+  const canDecide = visible("excuses");
+  const work = visible("deadlines");
+  const hasSchoolTasks = school && (records || drafts);
+  const dashboard = hasSchoolRecords || hasSchoolTasks || week;
+  // stejna volba obsahu pri nacitani modulu i po nacteni dat
+  const view: "personal" | "teacher" | "school" | "tasks" | "agendas" =
+    personal && (day || attendance)
+      ? "personal"
+      : teacher && (day || records)
+        ? "teacher"
+        : dashboard
+          ? "school"
+          : canDecide || work
+            ? "tasks"
+            : "agendas";
   return {
     split,
     preferences,
@@ -83,16 +102,17 @@ export function useOverview() {
     personal,
     teacher,
     parent: role === "parent",
-    day: visible("day"),
-    attendance: visible("attendance"),
-    records: visible("records"),
-    schoolWeek: visible("week"),
-    deadlines: visible("deadlines"),
-    canDecide: visible("excuses"),
-    drafts: visible("drafts"),
+    view,
+    day,
+    attendance,
+    records,
+    schoolWeek: week,
+    deadlines: work,
+    canDecide,
+    drafts,
     summary: visible("summary"),
     sizes: visible("sizes"),
     hasSchoolRecords,
-    hasSchoolTasks: school && (visible("records") || visible("drafts")),
+    hasSchoolTasks,
   };
 }

@@ -100,7 +100,7 @@ export const cs = {
   "access.photoSaved": "Fotografie byla aktualizována.",
   "access.searchTitle": "Účty školy",
   "access.search": "Hledat účet",
-  "access.searchPlaceholder": "Jméno nebo přihlašovací jméno…",
+  "access.searchPlaceholder": "Jméno nebo login…",
   "access.status": "Stav účtu",
   "access.all": "Všechny",
   "access.accountRole": "Role účtu",

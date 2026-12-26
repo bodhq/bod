@@ -10,6 +10,7 @@ import { i18n as moduleI18n, useTranslation as useModuleTranslation } from "../.
 import { Button } from "../../ui/actions/Button";
 import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
+import { SupportingText } from "../../ui/layout/Flow";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
@@ -92,7 +93,7 @@ export function RelatedRecords({
   );
   if (!selected || current.isError)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader title={resource.title} actions={back} />
         {current.isError ? (
           <ErrorState error={current.error} onRetry={() => current.refetch()} />
@@ -113,7 +114,7 @@ export function RelatedRecords({
   const child = getResource(section.id);
   return (
     <section className="ui-stack">
-      <Panel className="ui-stack">
+      <Panel stack>
         <PanelHeader
           title={rowLabel(selected)}
           eyebrow={resource.title}
@@ -129,9 +130,7 @@ export function RelatedRecords({
           }
         />
         {locked && (
-          <p className="text-sm text-(--color-muted-foreground)">
-            {moduleI18n.t("core:copy.thisVersionIsLockedItsDataIs")}
-          </p>
+          <SupportingText>{moduleI18n.t("core:copy.thisVersionIsLockedItsDataIs")}</SupportingText>
         )}
         {available.length > 1 && (
           <ViewSwitcher

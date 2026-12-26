@@ -87,7 +87,7 @@ function ActiveTask({ title, description, busy, onClose, contentKey, children }:
         <BackButton label={t("common.returnToPage")} disabled={busy} onClick={onClose} />
       </div>
       <PageHeader title={title} description={description} showBreadcrumbs={false} />
-      <Panel className="ui-stack">{children}</Panel>
+      <Panel stack>{children}</Panel>
     </Page>
   );
   return host ? createPortal(content, host) : target ? null : content;

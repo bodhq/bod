@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { Input } from "../../ui/forms/Input";
+import { Stack } from "../../ui/layout/Flow";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
 import { QrCode } from "../../ui/visuals/QrCode";
 
@@ -31,7 +32,7 @@ export function AuthenticatorSetup({
     <div className="account-pairing">
       <div className="account-pairing-method">
         {manual ? (
-          <div className="ui-stack">
+          <Stack>
             <p className="field-description">{t("identity.secret")}</p>
             <code className="account-setup-key" dir="ltr">
               {enrollment.secret.match(/.{1,4}/g)?.map((part, index) => (
@@ -63,9 +64,9 @@ export function AuthenticatorSetup({
                 {t("identity.copyFailed")}
               </p>
             )}
-          </div>
+          </Stack>
         ) : (
-          <div className="account-qr">
+          <div className="ui-qr-frame">
             <QrCode
               value={enrollment.uri}
               size={224}
@@ -75,8 +76,8 @@ export function AuthenticatorSetup({
           </div>
         )}
       </div>
-      <div className="ui-stack">
-        <div className="ui-stack" data-compact="true">
+      <Stack>
+        <Stack spacing="compact">
           <p className="field-description" aria-live="polite">
             {t(manual ? "identity.manualHint" : "identity.enrollHint")}
           </p>
@@ -97,7 +98,7 @@ export function AuthenticatorSetup({
               {alternate}
             </NavigationButton>
           </div>
-        </div>
+        </Stack>
         <Input
           ref={otp}
           label={t("identity.otp")}
@@ -114,7 +115,7 @@ export function AuthenticatorSetup({
             if (/^\d{0,6}$/.test(next)) onChange(next);
           }}
         />
-      </div>
+      </Stack>
     </div>
   );
 }

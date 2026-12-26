@@ -1,21 +1,59 @@
 import type { OverviewWeek } from "../hooks/useWeek";
 
-import { ChoiceGroup, dateLabel, formatLocale, Skeleton, useTranslation } from "@bod/core";
+import {
+  ChoiceGroup,
+  dateLabel,
+  formatLocale,
+  ItemTitle,
+  Skeleton,
+  useTranslation,
+} from "@bod/core";
 
 // pri prvnim nacitani tydne, tyden bez vyuky je samostatny stav.
-export function WeekPlaceholder() {
+export function WeekPlaceholder({ chart = false }: { chart?: boolean }) {
   return (
-    <div className="overview-week-loading" aria-hidden="true">
-      {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((i) => (
-        <Skeleton key={i} variant="control" />
-      ))}
-    </div>
+    <>
+      <div className="overview-week-loading" aria-hidden="true">
+        {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((day) => (
+          <span key={day} className="overview-bar">
+            <span>
+              <Skeleton grouped />
+            </span>
+            <strong>
+              <Skeleton grouped />
+            </strong>
+            {chart && (
+              <span className="overview-load">
+                <Skeleton grouped />
+              </span>
+            )}
+            <span className="overview-bar-count">
+              <Skeleton grouped />
+            </span>
+          </span>
+        ))}
+      </div>
+      {chart && (
+        <>
+          <div className="overview-period" aria-hidden="true">
+            <ItemTitle>
+              <Skeleton variant="value" />
+            </ItemTitle>
+          </div>
+          <div className="overview-row-detail" aria-hidden="true">
+            <Skeleton variant="value" />
+            <Skeleton variant="value" />
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
 // pro tydenni souhrn, hodiny vybraneho dne zobraz v DaySchedule.
-export function WeekChart({ week }: { week: OverviewWeek }) {
+export function WeekChart({ week, chart = false }: { week: OverviewWeek; chart?: boolean }) {
   const { t, i18n } = useTranslation("overview");
+  const peak = Math.max(1, ...week.counts);
   const weekday = new Intl.DateTimeFormat(formatLocale(i18n.language), {
     weekday: "short",
     timeZone: "UTC",
@@ -44,6 +82,11 @@ export function WeekChart({ week }: { week: OverviewWeek }) {
             <span className="overview-bar" aria-hidden="true">
               <span>{day}</span>
               <strong>{dateNumber.format(value)}</strong>
+              {chart && (
+                <span className="overview-load">
+                  <span style={{ height: `${(count / peak) * 100}%` }} />
+                </span>
+              )}
               <span className="overview-bar-count">
                 <span>{t("week.count", { count })}</span>
                 <span>{t("week.compact", { count })}</span>

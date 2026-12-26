@@ -9,7 +9,7 @@ export function ClassSizes({ model }: { model: ReturnType<typeof useSchoolSetup>
   if (model.pending || model.error || !peak || !year) return null;
   const href = `/app/school?evidence=classes&schoolYear=${encodeURIComponent(String(year.id))}`;
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel stack="compact">
       <PanelHeader
         title={t(sizes.length > 5 ? "school.largest" : "school.classSizes")}
         actionLayout="inline"

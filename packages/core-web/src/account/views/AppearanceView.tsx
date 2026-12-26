@@ -1,6 +1,7 @@
-import { Check, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { AccentChoice } from "../../appearance/components/AccentChoice";
 import { ThemeChoice } from "../../appearance/components/ThemeChoice";
 import { appearanceDefaults, useAppearanceStore } from "../../appearance/preferences";
 import { useQueryValue } from "../../hooks/useQueryValue";
@@ -8,7 +9,7 @@ import { useTranslation } from "../../i18n/runtime";
 import { Button } from "../../ui/actions/Button";
 import { type Choice, ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { SwitchField } from "../../ui/forms/Switch";
-import { Panel, PanelHeader } from "../../ui/layout/Panel";
+import { Panel } from "../../ui/layout/Panel";
 import { SearchableSettings, SettingRow } from "../../ui/layout/Settings";
 import { useConfirm } from "../../ui/overlays/ConfirmProvider";
 import { accentOptions } from "../../ui/styles/accents";
@@ -18,19 +19,8 @@ export default function AppearanceView() {
   const { theme, setTheme } = useTheme();
   const state = useAppearanceStore();
   const confirm = useConfirm();
-  const accents = accentOptions.map((value) => ({
-    value,
-    label: t(`appearance.${value}`),
-    content: (
-      <span
-        aria-hidden="true"
-        className="ui-swatch"
-        style={{ backgroundColor: `var(--swatch-${value})` }}
-      >
-        <Check size={16} strokeWidth={2.5} />
-      </span>
-    ),
-  }));
+  const accents = accentOptions.map((value) => ({ value, label: t(`appearance.${value}`) }));
+  const accentName = accents.find(({ value }) => value === state.accentColor)?.label;
   const customized =
     (theme ?? "system") !== "system" ||
     (Object.keys(appearanceDefaults) as (keyof typeof appearanceDefaults)[]).some(
@@ -57,15 +47,15 @@ export default function AppearanceView() {
             </SettingRow>
           ),
         },
-        choice(
-          "accent",
-          t("appearance.accent"),
-          state.accentColor,
-          state.setAccentColor,
-          accents,
-          accents.find(({ value }) => value === state.accentColor)?.label,
-          "swatches",
-        ),
+        {
+          id: "accent",
+          terms: [t("appearance.accent"), ...accents.map(({ label }) => label)],
+          content: (
+            <SettingRow title={t("appearance.accent")} description={accentName}>
+              <AccentChoice value={state.accentColor} onChange={state.setAccentColor} />
+            </SettingRow>
+          ),
+        },
         choice("corners", t("appearance.corners"), state.corners, state.setCorners, [
           { value: "subtle", label: t("appearance.subtle") },
           { value: "soft", label: t("appearance.roundedDefault") },
@@ -178,8 +168,7 @@ export default function AppearanceView() {
     },
   ];
   return (
-    <Panel className="ui-stack">
-      <PanelHeader variant="page" title={t("appearance.title")} />
+    <Panel stack>
       <SearchableSettings
         label={t("appearance.title")}
         searchLabel={t("appearance.search")}
@@ -187,29 +176,31 @@ export default function AppearanceView() {
         groups={groups}
         value={area}
         onChange={setArea}
+        footer={
+          <div className="page-actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!customized}
+              onClick={() =>
+                confirm({
+                  title: t("appearance.resetTitle"),
+                  description: t("appearance.resetConfirm"),
+                  confirmLabel: t("appearance.reset"),
+                  tone: "warning",
+                  onConfirm: () => {
+                    state.reset();
+                    setTheme("system");
+                  },
+                })
+              }
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              {t("appearance.reset")}
+            </Button>
+          </div>
+        }
       />
-      <div className="page-actions">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!customized}
-          onClick={() =>
-            confirm({
-              title: t("appearance.resetTitle"),
-              description: t("appearance.resetConfirm"),
-              confirmLabel: t("appearance.reset"),
-              tone: "warning",
-              onConfirm: () => {
-                state.reset();
-                setTheme("system");
-              },
-            })
-          }
-        >
-          <RotateCcw size={16} aria-hidden="true" />
-          {t("appearance.reset")}
-        </Button>
-      </div>
     </Panel>
   );
 }
@@ -221,20 +212,13 @@ function choice(
   onChange: (value: string) => void,
   options: Choice<string>[],
   description?: string,
-  layout?: "swatches",
 ) {
   return {
     id,
     terms: [label, description ?? "", ...options.map((option) => option.label)],
     content: (
       <SettingRow title={label} description={description}>
-        <ChoiceGroup
-          label={label}
-          layout={layout}
-          value={value}
-          onChange={onChange}
-          options={options}
-        />
+        <ChoiceGroup label={label} value={value} onChange={onChange} options={options} />
       </SettingRow>
     ),
   };

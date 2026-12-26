@@ -19,7 +19,7 @@ import {
   useTranslation,
 } from "@bod/core";
 import { lazy, useState } from "react";
-import { Navigate, Route, Routes, useMatch } from "react-router";
+import { matchPath, Navigate, Route, Routes, useMatch } from "react-router";
 
 import { useModules } from "./catalog";
 import "./i18n";
@@ -83,11 +83,19 @@ function AgendaRoutes({ onEnrollment }: { onEnrollment: (codes: string[]) => voi
   );
 }
 
+const Gallery = import.meta.env.DEV ? lazy(() => import("./gallery/views/GalleryView")) : null;
+
 export function Application() {
   const protectedPath = useMatch(`${authPaths.home}/*`);
   const root = useMatch("/");
-  if (root) return <Navigate to={authPaths.home} replace />;
-  if (protectedPath) return <Protected />;
+  if (
+    import.meta.env.DEV &&
+    Gallery &&
+    protectedPath &&
+    matchPath("/app/dev/ui/:section?", protectedPath.pathname)
+  )
+    return <Gallery />;
+  if (root || protectedPath) return <Protected />;
   return (
     <AuthScene>
       <Routes>

@@ -135,7 +135,7 @@ export function NotificationPreferences() {
     </>
   );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <PanelHeader
         title={t("notifications.preferences")}
         description={t(

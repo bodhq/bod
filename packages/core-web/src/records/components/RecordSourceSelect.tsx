@@ -10,6 +10,8 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { LoadingState } from "../../ui/feedback/LoadingState";
 import { Input } from "../../ui/forms/Input";
 import { SelectionButton } from "../../ui/forms/SelectionButton";
+import { Stack } from "../../ui/layout/Flow";
+import { SelectionList } from "../../ui/layout/SelectionList";
 import { LoadMore } from "../../ui/navigation/LoadMore";
 import { searchText } from "../../ui/search";
 
@@ -59,7 +61,7 @@ function SourceOptionsList<T extends RecordSourceOption>({
   }, [valid, onChange]);
   if (!rows.length) return <EmptyState title={t("select.empty")} />;
   return (
-    <div className="ui-stack" data-compact="true">
+    <Stack spacing="compact">
       {rows.length > 1 && (
         <Input
           ref={search}
@@ -86,11 +88,7 @@ function SourceOptionsList<T extends RecordSourceOption>({
         />
       )}
       {matches.length ? (
-        <ul
-          ref={list}
-          className="ui-plain-list ui-selection-list ui-record-options"
-          aria-label={label}
-        >
+        <SelectionList ref={list} className="ui-record-options" aria-label={label}>
           {matches.slice(0, limit).map((row) => {
             const selected = row.sourceId === value;
             return (
@@ -143,10 +141,10 @@ function SourceOptionsList<T extends RecordSourceOption>({
               />
             </li>
           )}
-        </ul>
+        </SelectionList>
       ) : (
         <EmptyState title={t("select.empty")} />
       )}
-    </div>
+    </Stack>
   );
 }

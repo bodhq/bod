@@ -45,7 +45,7 @@ export default function ModuleLibrary() {
     return <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />;
   if (Profiles)
     return (
-      <Panel className="ui-stack">
+      <Panel stack>
         <div>
           <NavigationButton size="default" onClick={closeImport}>
             {t("backToModule", { module: ownerName })}
@@ -57,7 +57,7 @@ export default function ModuleLibrary() {
       </Panel>
     );
   return (
-    <Panel className="ui-stack">
+    <Panel stack>
       <ChoiceGroup
         label={t("libraryTitle")}
         variant="filter"

@@ -1,0 +1,158 @@
+@layer components {
+  .ui-choice {
+    --choice-tone: var(--selection-text);
+    --choice-background: var(--selection-background);
+    --choice-border: var(--selection-border);
+    position: relative;
+    flex: 1 1 auto;
+    min-width: var(--bod-layout-touch);
+    overflow-wrap: anywhere;
+    cursor: var(--cursor-link, pointer);
+  }
+  .ui-choice-group[data-stretch="false"] > .ui-choice {
+    flex: 0 1 auto;
+  }
+  .ui-selection {
+    --choice-justify: flex-start;
+    max-width: 100%;
+    --choice-padding: var(--bod-space-3) max(var(--bod-space-3), var(--control-inset-min));
+    --choice-text-align: left;
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    outline: none;
+    text-align: left;
+  }
+  .ui-selection-content {
+    display: flex;
+    align-items: center;
+    gap: var(--bod-space-2);
+    min-width: 0;
+    width: 100%;
+  }
+  .ui-pane-item > .ui-stack {
+    flex: 1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-weight: var(--bod-type-regular);
+  }
+  .ui-pane-item > .ui-stack > strong {
+    color: var(--color-text-primary);
+    font-size: var(--bod-type-control);
+    font-weight: var(--bod-type-semibold);
+  }
+  .ui-selection[aria-pressed="true"] .ui-pane-item > .ui-stack > strong {
+    color: inherit;
+  }
+  .ui-selection-content > .ui-stack {
+    gap: var(--bod-space-1);
+  }
+  .ui-choice[data-tone="danger"] {
+    --choice-tone: var(--status-destructive);
+  }
+  .ui-choice[data-tone="warning"] {
+    --choice-tone: var(--status-warning);
+  }
+  .ui-choice[data-tone="success"] {
+    --choice-tone: var(--status-success);
+  }
+  .ui-choice[data-tone="info"] {
+    --choice-tone: var(--status-info);
+  }
+  .ui-choice[data-tone] {
+    --choice-background: color-mix(in srgb, var(--choice-tone) 10%, var(--theme-surface-100));
+    --choice-border: color-mix(in srgb, var(--choice-tone) 40%, var(--theme-border-subtle));
+  }
+  .ui-choice-group[data-layout="scroll"][data-variant="default"] > .ui-choice {
+    flex: 1 0 var(--bod-layout-touch);
+  }
+  .ui-choice-group[data-layout="scroll"][data-variant="filter"] > .ui-choice {
+    flex-shrink: 0;
+    flex-basis: max-content;
+    max-width: 100%;
+  }
+  .ui-choice > input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  .ui-choice-content {
+    flex: 1;
+  }
+  :where(.ui-choice > span) > span {
+    min-width: 0;
+  }
+  .ui-choice > span {
+    display: flex;
+    align-items: center;
+    justify-content: var(--choice-justify, center);
+    gap: var(--control-gap);
+    height: 100%;
+    min-height: var(--control-size);
+    padding: var(--choice-padding, 0.429em max(0.571em, var(--control-inset-min)));
+    border-radius: var(--radius-control);
+    color: var(--color-text-secondary);
+    background: var(--choice-surface, var(--theme-surface-100));
+    font-size: var(--bod-type-small);
+    line-height: var(--leading-copy);
+    text-align: var(--choice-text-align, center);
+    font-weight: var(--bod-type-semibold);
+  }
+  :where(.ui-choice > span, .ui-selection-content) > svg {
+    flex-shrink: 0;
+  }
+  .ui-selection:is([data-variant="quiet"], [data-variant="row"], [data-variant="list"]) {
+    --choice-surface: transparent;
+    --choice-padding: var(--bod-space-2) max(var(--bod-space-2), var(--control-inset-min));
+  }
+  .ui-selection[data-variant="row"] {
+    width: 100%;
+  }
+  .ui-selection[data-variant="list"] {
+    width: 100%;
+    --choice-border: transparent;
+  }
+  @media (hover: hover) {
+    .ui-selection-list
+      > li:hover
+      > .ui-selection[data-variant="list"][aria-pressed="false"]:enabled
+      > span {
+      background: var(--theme-surface-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-choice:where(:not(:has(input:disabled), :disabled)):hover > span {
+      background: var(--theme-surface-hover);
+    }
+  }
+  .ui-selection[aria-pressed="true"] > span,
+  .ui-choice > input:checked + span {
+    color: var(--choice-tone);
+    background: var(--choice-background);
+    box-shadow: inset 0 0 0 1px var(--choice-border);
+    font-weight: var(--bod-type-semibold);
+  }
+  /* webkit pri prepnuti sipkou ztraci :focus-visible na nativnim radiu */
+  .ui-selection:focus-visible > span,
+  .ui-choice > input:focus-visible + span,
+  :where(:root:not([data-pointer-focus])) .ui-choice > input:focus + span {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+  .ui-selection:disabled,
+  .ui-choice:has(input:disabled) {
+    cursor: var(--cursor-blocked, not-allowed);
+  }
+  .ui-selection:disabled > span,
+  .ui-choice > input:disabled:not(:checked) + span {
+    opacity: var(--opacity-disabled);
+  }
+}

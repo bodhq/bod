@@ -39,7 +39,7 @@ export function IssuedCredentials({
         title={t("access.credentialsReady")}
         description={t("access.credentialsDescription")}
       />
-      <ul className="divide-y divide-(--color-border)">
+      <ul>
         {accounts.map(({ username, password }) => (
           <li key={username} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">

@@ -26,7 +26,7 @@ export function SubNavigation({
   return insidePanel ? (
     navigation
   ) : (
-    <Panel className="ui-stack gap-3">
+    <Panel stack="compact">
       {showTitle && <PanelHeader title={label} description={description} />}
       {navigation}
     </Panel>

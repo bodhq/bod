@@ -10,6 +10,7 @@ import { ErrorState } from "../../ui/feedback/ErrorState";
 import { Skeleton } from "../../ui/feedback/Skeleton";
 import { FormActions } from "../../ui/forms/FormActions";
 import { Slider } from "../../ui/forms/Slider";
+import { Stack } from "../../ui/layout/Flow";
 import { Dialog } from "../../ui/overlays/Dialog";
 import { cropAvatar } from "../crop-avatar";
 
@@ -58,7 +59,7 @@ export function AvatarCropDialog({
       {loadError ? (
         <ErrorState message={t("profile.photoLoadError")} />
       ) : (
-        <div className="ui-stack">
+        <Stack>
           <div className="avatar-crop-canvas" aria-busy={!area}>
             {source && (
               <Suspense fallback={<Skeleton className="size-full" />}>
@@ -98,7 +99,7 @@ export function AvatarCropDialog({
             submitLabel={t("profile.cropSave")}
             onSubmit={() => save.mutate()}
           />
-        </div>
+        </Stack>
       )}
     </Dialog>
   );

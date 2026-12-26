@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Bell, ClipboardCheck, Settings } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 
@@ -16,9 +15,9 @@ import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { RecordRow } from "../../ui/layout/RecordRow";
 import { NavigationLink } from "../../ui/navigation/NavigationButton";
 import { ViewSwitcher } from "../../ui/navigation/ViewSwitcher";
-import { notificationsApi } from "../api";
 import { NotificationMeta } from "../components/NotificationMeta";
 import { useInbox } from "../hooks/useInbox";
+import { useWorkOverview } from "../hooks/useWorkOverview";
 
 const NotificationPreferences = lazy(async () => ({
   default: (await import("../components/NotificationPreferences")).NotificationPreferences,
@@ -40,13 +39,8 @@ export function NotificationsView() {
     markRead,
     href: itemHref,
     title,
-    presentation,
   } = useInbox({ enabled: can("profile.self.read") && tab === "inbox", unread, before });
-  const work = useQuery({
-    queryKey: ["notifications", "work"],
-    queryFn: ({ signal }) => notificationsApi.work(signal),
-    enabled: can("profile.self.read") && tab === "work",
-  });
+  const { work, href: workHref } = useWorkOverview(tab === "work");
   const navigation = (
     <ViewSwitcher
       label={t("notifications.title")}
@@ -72,7 +66,7 @@ export function NotificationsView() {
           <NotificationPreferences />
         </Suspense>
       ) : tab === "work" ? (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader title={t("notifications.work")} />
           {work.isPending ? (
             <LoadingState />
@@ -86,9 +80,7 @@ export function NotificationsView() {
                 {provider.truncated && <p>{t("notifications.truncated")}</p>}
                 <ul className="ui-plain-list">
                   {provider.items.map((item) => {
-                    const href =
-                      presentation?.workHref?.(item) ??
-                      presentation?.href(item.source_type, item.source_id);
+                    const href = workHref(item);
                     return (
                       <RecordRow
                         key={`${item.source_type}:${item.source_id}`}
@@ -109,7 +101,7 @@ export function NotificationsView() {
           )}
         </Panel>
       ) : (
-        <Panel className="ui-stack">
+        <Panel stack>
           <PanelHeader
             title={t("notifications.title")}
             description={inbox.data?.items.length || before != null ? summary : undefined}

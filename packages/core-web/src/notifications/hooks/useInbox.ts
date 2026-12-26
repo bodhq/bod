@@ -46,5 +46,5 @@ export function useInbox({ enabled, preview, unread = false, before }: InboxOpti
     if (item.event_type === "identity.recovered") return t("methods.recoveryAlert");
     return presentation?.title(item.event_type) ?? t("notifications.generic");
   }
-  return { inbox, read, count, summary, canMarkAll, markAll, markRead, href, title, presentation };
+  return { inbox, read, count, summary, canMarkAll, markAll, markRead, href, title };
 }

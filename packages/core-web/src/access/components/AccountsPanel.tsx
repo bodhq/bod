@@ -7,9 +7,12 @@ import { queryContent } from "../../api/query-content";
 import { useTranslation } from "../../i18n/runtime";
 import { AsyncList } from "../../ui/feedback/AsyncContent";
 import { EmptyState } from "../../ui/feedback/EmptyState";
+import { Skeleton } from "../../ui/feedback/Skeleton";
 import { ChoiceGroup } from "../../ui/forms/ChoiceGroup";
 import { Input } from "../../ui/forms/Input";
 import { Select } from "../../ui/forms/Select";
+import { Stack, SupportingText } from "../../ui/layout/Flow";
+import { FormGrid } from "../../ui/layout/FormGrid";
 import { Panel, PanelHeader } from "../../ui/layout/Panel";
 import { LoadMore } from "../../ui/navigation/LoadMore";
 import { NavigationButton } from "../../ui/navigation/NavigationButton";
@@ -37,7 +40,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
   const filtering =
     focused || !!accountsSearch.trim() || accountsFilter.status !== "all" || !!accountsFilter.role;
   return (
-    <div className="ui-stack">
+    <Stack>
       <IssuedCredentials
         accounts={issuedAccounts.map(({ user, temporary_password }) => ({
           username: user.username,
@@ -45,9 +48,9 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
         }))}
         onDismiss={dismissIssuedAccounts}
       />
-      <Panel as="div" className="ui-stack gap-3">
+      <Panel as="div" stack="compact">
         <PanelHeader
-          variant="page"
+          actionLayout={focused ? "wrap" : "fixed"}
           title={t("access.searchTitle")}
           description={
             accountsQuery.isSuccess ? (
@@ -58,6 +61,8 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
                     })
                   : t("access.pageAccounts", { count: accounts.length })}
               </span>
+            ) : accountsQuery.isPending ? (
+              <Skeleton variant="value" />
             ) : undefined
           }
           actions={
@@ -70,11 +75,9 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
             )
           }
         />
-        {!!issuedAccounts.length && (
-          <p className="text-sm text-(--color-muted-foreground)">{t("access.credentialsFirst")}</p>
-        )}
+        {!!issuedAccounts.length && <SupportingText>{t("access.credentialsFirst")}</SupportingText>}
         {!focused && (
-          <div className="ui-form-grid gap-2" data-layout="filters">
+          <FormGrid layout="filters">
             <Input
               type="search"
               aria-label={t("access.search")}
@@ -115,7 +118,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
                   </option>
                 ))}
             </Select>
-          </div>
+          </FormGrid>
         )}
         {!focused && filtering && (
           <div className="page-actions">
@@ -134,7 +137,7 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
           state={queryContent(accountsQuery, () => accounts)}
           onRetry={() => accountsQuery.refetch()}
           label={t("access.accounts")}
-          className="ui-plain-list"
+          className="ui-flat-list account-directory"
           empty={
             <EmptyState
               title={filtering ? t("access.noMatchingAccounts") : t("access.noAccounts")}
@@ -169,6 +172,6 @@ export function AccountsPanel({ model }: { model: ReturnType<typeof useAccessMan
           onClose={() => setEditing(null)}
         />
       )}
-    </div>
+    </Stack>
   );
 }

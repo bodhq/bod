@@ -1,0 +1,160 @@
+@layer components {
+  .ui-group-list:empty {
+    display: none;
+  }
+  /* seznam na souvisle plose, bez dalsiho pozadi i pro radky zaznamu */
+  .ui-flat-list,
+  .ui-plain-list,
+  .ui-group-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ui-group-list {
+    min-width: 0;
+  }
+  .ui-group-list,
+  .ui-plain-list:has(> .ui-record-row):not(
+    .section-content *,
+    .ui-data-group *,
+    dialog *,
+    [popover] *
+  ),
+  .record-list:not(:empty) {
+    padding-inline: var(--context-inset);
+    border-radius: var(--radius-group);
+    background-color: var(--surface-elevated);
+    box-shadow: var(--surface-raised);
+    /* pruh vede az k okraji seznamu, obsah zustava zarovnany s hlavickou */
+    > :is(.record-list-item, .ui-record-row) {
+      margin-inline: calc(-1 * var(--context-inset));
+      padding-inline: var(--context-inset);
+      --row-inline-inset: var(--bod-space-1);
+    }
+  }
+  .ui-plain-list > li > .ui-selection {
+    width: 100%;
+  }
+  .ui-record-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--group-gap) var(--content-gap);
+    min-width: 0;
+    padding-block: var(--content-gap);
+  }
+  .ui-flat-list > .ui-record-row {
+    gap: var(--related-gap) var(--group-gap);
+    padding-block: var(--group-gap);
+    --row-inline-inset: 0px;
+  }
+  .ui-record-row[data-interactive] {
+    position: relative;
+    isolation: isolate;
+    flex-wrap: nowrap;
+    min-height: calc(var(--bod-layout-touch) + var(--bod-space-2));
+    padding-block: var(--group-gap);
+  }
+  .ui-record-target {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    text-align: start;
+    cursor: var(--cursor-link, pointer);
+  }
+  .ui-record-row[data-interactive]::before,
+  .ui-record-target::after {
+    content: "";
+    position: absolute;
+    inset: var(--bod-space-1) var(--row-inline-inset, calc(-1 * var(--bod-space-2)));
+    border-radius: var(--radius-control);
+  }
+  /* podklad zustava pod textem, klikaci plocha a obrys se nemeni */
+  .ui-record-row[data-interactive]::before {
+    z-index: -1;
+    pointer-events: none;
+    transition: background-color var(--bod-motion-fast) var(--bod-easing-enter);
+  }
+  @media (hover: hover) {
+    .ui-record-row[data-interactive]:hover::before {
+      background-color: var(--theme-surface-hover);
+    }
+  }
+  .ui-record-row[data-interactive]:has(.ui-record-target:active)::before {
+    background-color: var(--theme-surface-300);
+    transition-duration: var(--bod-motion-instant);
+  }
+  .ui-record-target:focus-visible {
+    outline: none;
+  }
+  .ui-record-target:focus-visible::after {
+    outline: var(--focus-ring-width) solid var(--color-ring);
+    outline-offset: 0;
+  }
+  .ui-record-chevron {
+    width: calc(var(--bod-space-6) + var(--bod-space-1));
+    flex: none;
+    pointer-events: none;
+    color: var(--color-text-secondary);
+    transition: color var(--bod-motion-fast);
+  }
+  .ui-record-row[data-interactive]:is(:focus-within, :hover)
+    :is(.ui-record-target, .ui-record-chevron) {
+    color: var(--color-text-primary);
+  }
+  .ui-record-content {
+    flex: 1 1 12rem;
+    display: grid;
+    min-width: 0;
+    gap: var(--bod-space-2);
+    overflow-wrap: anywhere;
+  }
+  .ui-flat-list > .ui-record-row .ui-record-content {
+    flex-basis: 9rem;
+    gap: var(--bod-space-1);
+  }
+  .ui-record-row[data-interactive] .ui-record-content {
+    gap: var(--bod-space-1);
+  }
+  .ui-record-content:empty,
+  .ui-record-content > h3:empty {
+    display: none;
+  }
+  .ui-record-content h3 {
+    font-weight: var(--bod-type-semibold);
+    font-size: var(--bod-type-control);
+  }
+  /* zastupny pruh je nizsi nez radek textu, ktery nahradi */
+  .ui-record-content > :is(h3, .ui-value-group):has(> .ui-skeleton) {
+    min-block-size: 1lh;
+  }
+  .ui-record-content > :where(h3) > .ui-skeleton {
+    max-inline-size: 12ch;
+  }
+  .ui-flat-list[aria-busy="true"] .ui-record-content {
+    display: flex;
+    flex-direction: column;
+    padding-inline-end: calc(var(--bod-space-6) + var(--bod-space-1) + var(--group-gap));
+    & > .ui-value-group > .ui-skeleton {
+      display: grid;
+      align-items: center;
+      height: 1lh;
+      width: 5rem;
+      max-width: 100%;
+    }
+    & > .ui-value-group > .ui-skeleton:last-child {
+      width: 12rem;
+    }
+    & > .ui-value-group > .ui-skeleton > span {
+      height: 1em;
+    }
+  }
+  .ui-record-content p {
+    font-size: var(--bod-type-small);
+    color: var(--color-text-secondary);
+  }
+}

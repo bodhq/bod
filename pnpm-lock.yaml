@@ -146,6 +146,9 @@ importers:
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
+      lucide-react:
+        specifier: ^1.23.0
+        version: 1.23.0(react@19.2.8)
       rollup-plugin-sbom:
         specifier: 5.0.4
         version: 5.0.4(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.1.2)(jiti@2.7.0)(yaml@2.9.1))

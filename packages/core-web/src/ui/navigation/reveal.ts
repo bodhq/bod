@@ -1,3 +1,5 @@
+import { observeScrollEdges } from "./scroll-edges";
+
 // posouvame jen seznam, aby zustal na miste i okolni dialog
 export function revealItem(
   container: HTMLElement,
@@ -10,23 +12,26 @@ export function revealItem(
   if (!size || (vertical ? container.scrollHeight : container.scrollWidth) <= size) return;
   const item = target.getBoundingClientRect();
   const bounds = container.getBoundingClientRect();
+  // pri animaci nabidky jsou souradnice na obrazovce zmensene, posuv je v puvodnich pixelech
+  const extent = vertical ? bounds.height : bounds.width;
+  if (!extent) return;
+  const scale = (vertical ? container.offsetHeight : container.offsetWidth) / extent;
+  const itemSize = (vertical ? item.height : item.width) * scale;
   // nech vyber mimo prechod na okraji, dlouhe volbe ponech celou sirku
-  const gap = vertical
-    ? 0
-    : Math.min(
-        Number.parseFloat(getComputedStyle(container).scrollPaddingLeft) || 0,
-        Math.max(0, Math.floor((size - item.width) / 2)),
-      );
-  const start = vertical ? item.top - bounds.top : item.left - bounds.left - gap;
-  const end = vertical ? item.bottom - bounds.top - size : item.right - bounds.left - size + gap;
+  const padding = getComputedStyle(container);
+  const gap = Math.min(
+    Number.parseFloat(vertical ? padding.scrollPaddingTop : padding.scrollPaddingLeft) || 0,
+    Math.max(0, Math.floor((size - itemSize) / 2)),
+  );
+  const start =
+    (vertical ? item.top - bounds.top : item.left - bounds.left) * scale -
+    (vertical ? container.clientTop : container.clientLeft) -
+    gap;
+  const end = start + itemSize + 2 * gap - size;
   if ((start >= 0 && end <= 0) || (start <= 0 && end >= 0)) return;
   const delta = start < 0 ? Math.max(start, end) : Math.min(start, end);
   if (vertical) {
-    const padding = getComputedStyle(container);
-    const gap =
-      Number.parseFloat(delta < 0 ? padding.scrollPaddingTop : padding.scrollPaddingBottom) || 0;
-    container.scrollTop +=
-      delta + Math.sign(delta) * Math.max(0, Math.min(gap, size - item.height));
+    container.scrollTop += delta;
   } else {
     container.scrollLeft += delta < 0 ? Math.floor(delta) : Math.ceil(delta);
   }
@@ -39,5 +44,9 @@ export function observeHighlightedItem(container: HTMLElement | null) {
     revealItem(container, container.querySelector("[data-highlighted]"), "vertical");
   });
   observer.observe(container);
-  return () => observer.disconnect();
+  const stop = observeScrollEdges(container);
+  return () => {
+    stop?.();
+    observer.disconnect();
+  };
 }

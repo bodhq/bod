@@ -1,8 +1,11 @@
-import { Panel, PanelHeader, useTranslation } from "@bod/core";
+import { Panel, PanelHeader, Skeleton, useTranslation } from "@bod/core";
 
+import { AvailableAgendas } from "../components/AvailableAgendas";
 import { DaySchedule } from "../components/DaySchedule";
+import { ExcusePanel } from "../components/ExcuseTasks";
 import { PendingSchoolSummary } from "../components/Metrics";
 import { OverviewList, PendingOverviewRow } from "../components/OverviewList";
+import { PersonalDayPlaceholder } from "../components/PersonalDayPlaceholder";
 import { WeekPlaceholder } from "../components/WeekChart";
 import { useOverview } from "../hooks/useOverview";
 import { OverviewColumns, OverviewLayout } from "./OverviewLayout";
@@ -10,50 +13,59 @@ import { OverviewColumns, OverviewLayout } from "./OverviewLayout";
 export function OverviewLoading() {
   const { t } = useTranslation("overview");
   const model = useOverview();
-  const day = model.day;
+  const { view, day } = model;
+  const tasks = model.deadlines && (
+    <PendingPanel title={t(model.parent ? "work.account" : "work.title")} />
+  );
   return (
     <OverviewLayout model={model} loading>
-      <div aria-busy="true" className="ui-stack">
-        {model.summary && <PendingSchoolSummary />}
+      {model.canDecide && (
+        <ExcusePanel
+          state={{ status: "loading" }}
+          retry={() => undefined}
+          collapsible={view !== "tasks"}
+        />
+      )}
+      {view === "personal" ? (
+        <PersonalDayPlaceholder display={model} side={tasks} />
+      ) : view === "agendas" ? (
+        !model.pinned.length && <AvailableAgendas model={model} />
+      ) : view === "tasks" ? (
+        tasks
+      ) : (
         <OverviewColumns
           main={
             <>
               {day && <DaySchedule title={t("day.title")} state={{ status: "loading" }} />}
               {model.schoolWeek && (
-                <Panel className="ui-stack" data-compact>
-                  <PanelHeader title={t("week.title")} />
-                  <WeekPlaceholder />
+                <Panel stack="compact">
+                  <PanelHeader title={t("week.title")} description={<Skeleton variant="value" />} />
+                  <WeekPlaceholder chart />
                 </Panel>
               )}
               {model.hasSchoolTasks && model.records && <PendingPanel title={t("tasks.records")} />}
               {model.drafts && <PendingPanel title={t("tasks.drafts")} />}
-              {!model.hasSchoolRecords &&
-                !model.pinned.length &&
-                !model.available.some(
-                  ({ id }) => !model.preferences.values.hidden.includes(id),
-                ) && <PendingPanel title={t("account.agendas")} />}
             </>
           }
           side={
             <>
-              {model.canDecide && <PendingPanel title={t("excuses.title")} />}
-              {model.deadlines && <PendingPanel title={t("work.title")} />}
-              {model.teacher && model.records && !day && (
+              {tasks}
+              {view === "teacher" && model.records && !day && (
                 <PendingPanel title={t("tasks.records")} />
               )}
+              {model.summary && <PendingSchoolSummary />}
               {model.sizes && <PendingPanel title={t("school.classSizes")} />}
-              {model.attendance && <PendingPanel title={t("attendance.title")} />}
             </>
           }
         />
-      </div>
+      )}
     </OverviewLayout>
   );
 }
 
 function PendingPanel({ title }: { title: string }) {
   return (
-    <Panel className="ui-stack" data-compact>
+    <Panel stack="compact">
       <PanelHeader title={title} />
       <OverviewList aria-hidden="true">
         <PendingOverviewRow />

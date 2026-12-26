@@ -3,6 +3,7 @@ import type { PickerChoice } from "./ChoicePicker";
 import { useState } from "react";
 
 import { useTranslation } from "../../i18n/runtime";
+import { FormGrid } from "../layout/FormGrid";
 import { MoreRows } from "../navigation/LoadMore";
 import { NavigationButton } from "../navigation/NavigationButton";
 import { searchText } from "../search";
@@ -84,7 +85,7 @@ export function SelectionPicker({
         </NavigationButton>
       </div>
       {(pool.length > size || query !== "" || !!groups?.length || !!scope) && (
-        <div className="ui-form-grid" data-layout="filters">
+        <FormGrid layout="filters">
           <Input
             type="search"
             aria-label={t("records.searchOptions", { label })}
@@ -114,7 +115,7 @@ export function SelectionPicker({
               ))}
             </Select>
           )}
-        </div>
+        </FormGrid>
       )}
       {!review && !!matches.length && (bulk || group) && (
         <Checkbox

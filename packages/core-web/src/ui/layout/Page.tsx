@@ -13,9 +13,9 @@ import {
 } from "react";
 
 import { cn } from "../../utils";
-import { playContentMotion } from "../motion";
 import { CommandNavigation } from "../navigation/commands";
 import { PageBreadcrumbs } from "../navigation/PageBreadcrumbs";
+import { SingleModuleNavigation } from "../navigation/ResponsiveNavigation";
 import { Panel, PanelHeader, PanelToolbar } from "./Panel";
 import { resetPageScroll } from "./page-scroll";
 import { observeBarHeight } from "./viewport";
@@ -67,25 +67,17 @@ export function ModuleLayout({
   useDocumentTitle(title);
   const content = useRef<HTMLDivElement>(null);
   const topbar = useRef<HTMLElement>(null);
-  const lastTab = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (contentKey === undefined) return;
     resetPageScroll(content.current);
     // pri prepinani zalozek zustava klavesnice na ovladaci
     const focused = document.activeElement;
-    if (!focused?.closest(".module-topbar, .app-sidebar, dialog[open], [popover]"))
+    if (
+      !focused?.closest(
+        ".module-topbar, .mobile-shell-navigation, .app-sidebar, dialog[open], [popover]",
+      )
+    )
       content.current?.focus({ preventScroll: true });
-    const bar = topbar.current;
-    const before = lastTab.current;
-    const current =
-      bar?.querySelector<HTMLElement>('[aria-current="page"], [aria-pressed="true"]') ?? null;
-    lastTab.current = current;
-    if (!before || !current || before === current || !bar?.contains(before) || !content.current)
-      return;
-    // smer prechodu urcuje poradi sousednich zalozek
-    const direction =
-      before.nextElementSibling === current ? 1 : current.nextElementSibling === before ? -1 : 0;
-    return playContentMotion(content.current, direction);
   }, [contentKey]);
   useLayoutEffect(() => {
     const header = topbar.current;
@@ -124,11 +116,13 @@ export function ModuleLayout({
   return (
     <div className="module-layout" data-layout={variant}>
       <header ref={topbar} className="module-topbar">
-        <CommandNavigation.Provider value>
-          {navigations.map(({ id, content }) => (
-            <Fragment key={id}>{content}</Fragment>
-          ))}
-        </CommandNavigation.Provider>
+        <SingleModuleNavigation.Provider value={navigations.length === 1}>
+          <CommandNavigation.Provider value>
+            {navigations.map(({ id, content }) => (
+              <Fragment key={id}>{content}</Fragment>
+            ))}
+          </CommandNavigation.Provider>
+        </SingleModuleNavigation.Provider>
       </header>
       <Page
         ref={content}

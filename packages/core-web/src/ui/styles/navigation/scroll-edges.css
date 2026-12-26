@@ -1,0 +1,20 @@
+@layer components {
+  @media (forced-colors: none) {
+    :is([data-fade-top], [data-fade-bottom]):not(:has(:focus-visible)) {
+      --fade-depth: min(var(--scroll-fade, var(--bod-space-4)), 20%);
+      mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        black var(--fade-top, 0px),
+        black calc(100% - var(--fade-bottom, 0px)),
+        transparent
+      );
+      &[data-fade-top] {
+        --fade-top: var(--fade-depth);
+      }
+      &[data-fade-bottom] {
+        --fade-bottom: var(--fade-depth);
+      }
+    }
+  }
+}

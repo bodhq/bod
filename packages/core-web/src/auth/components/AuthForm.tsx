@@ -13,7 +13,30 @@ type AuthFormProps = {
   submitLabel: string;
   children: ReactNode;
   alternatives: ReactNode;
+  stackAlternatives?: boolean;
 };
+
+// pro jednotny odstup napovedy, obsahu a navratu ve vsech vstupnich krocich.
+export function AuthStep({
+  children,
+  alternatives,
+  stackAlternatives,
+}: {
+  children: ReactNode;
+  alternatives?: ReactNode;
+  stackAlternatives?: boolean;
+}) {
+  return (
+    <div className="login-step">
+      {children}
+      {alternatives && (
+        <div className="login-recovery" data-stack={stackAlternatives || undefined}>
+          {alternatives}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // pro odeslani jednoho kroku prihlaseni, formulare nevnoruj.
 export function AuthForm({
@@ -26,9 +49,10 @@ export function AuthForm({
   submitLabel,
   children,
   alternatives,
+  stackAlternatives,
 }: AuthFormProps) {
   return (
-    <>
+    <AuthStep alternatives={alternatives} stackAlternatives={stackAlternatives}>
       <form
         className="login-form"
         noValidate
@@ -42,10 +66,9 @@ export function AuthForm({
           <Button disabled={disabled} type="submit" variant="primary" isLoading={pending}>
             {submitLabel}
           </Button>
-          {afterSubmit}
+          {afterSubmit && <div className="login-alternative">{afterSubmit}</div>}
         </fieldset>
       </form>
-      <div className="login-recovery">{alternatives}</div>
-    </>
+    </AuthStep>
   );
 }
